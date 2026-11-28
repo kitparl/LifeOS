@@ -354,7 +354,7 @@ import { TasksService } from './services/tasks.service';
                 @for (a of activity; track a.id) {
                   <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
                     <div>
-                      <span class="font-medium capitalize">{{ a.action.replace(/_/g, ' ') }}</span>
+                      <span class="font-medium capitalize">{{ a.action.replaceAll('_', ' ') }}</span>
                       @if (a.field) {
                         <span style="color: var(--text-muted)"> · {{ a.field }}</span>
                       }
