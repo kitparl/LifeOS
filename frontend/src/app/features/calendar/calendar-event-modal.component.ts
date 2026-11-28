@@ -1,13 +1,12 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { CalendarEvent, categoryColor } from './models/calendar.models';
 
 /** Read-only event summary opened by clicking an event on the calendar. */
 @Component({
   selector: 'app-calendar-event-modal',
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [DatePipe],
   template: `
     <div class="modal-backdrop" (click)="closed.emit()">
       <div class="modal" (click)="$event.stopPropagation()" style="max-width: 440px">
@@ -20,6 +19,7 @@ import { CalendarEvent, categoryColor } from './models/calendar.models';
           <button type="button" class="btn-ghost !px-2 text-xs" (click)="closed.emit()">✕</button>
         </div>
         <div class="modal-body space-y-3 text-sm">
+
           <!-- Date / time -->
           <div class="flex items-start gap-2" style="color: var(--text-muted)">
             <span>📅</span>
@@ -38,21 +38,32 @@ import { CalendarEvent, categoryColor } from './models/calendar.models';
             </span>
           </div>
 
-          <!-- Category -->
-          <div class="flex items-center gap-2">
+          <!-- Category + badges -->
+          <div class="flex items-center gap-2 flex-wrap">
             <span
               class="inline-block px-2 py-0.5 rounded-full text-xs font-medium text-white capitalize"
               [style.background]="categoryColor(event.category)"
             >
               {{ event.category }}
             </span>
-            @if (event.recurrence !== 'none') {
+            @if (event.recurrence && event.recurrence !== 'none') {
               <span class="text-xs" style="color: var(--text-muted)">
                 🔁 {{ event.recurrence }}
               </span>
             }
+            @if (event.event_kind && event.event_kind !== 'normal') {
+              <span
+                class="inline-block px-2 py-0.5 rounded-full text-xs font-medium"
+                style="background: var(--surface-2); color: var(--text-muted)"
+              >
+                {{ event.event_kind === 'birthday' ? '🎂 Birthday' : '📌 Immutable' }}
+              </span>
+            }
             @if (event.source_module === 'google_calendar') {
-              <span class="qa-type-badge">Google</span>
+              <span
+                class="inline-block px-2 py-0.5 rounded-full text-xs font-medium text-white"
+                style="background: #4285f4"
+              >Google</span>
             }
           </div>
 
@@ -72,6 +83,7 @@ import { CalendarEvent, categoryColor } from './models/calendar.models';
             </div>
           }
         </div>
+
         <div class="modal-footer">
           @if (!event.read_only) {
             <button
@@ -88,13 +100,13 @@ import { CalendarEvent, categoryColor } from './models/calendar.models';
           }
           <div class="flex-1"></div>
           @if (!event.read_only) {
-            <a
-              [routerLink]="['/calendar', event.id, 'edit']"
-              class="btn-secondary text-xs no-underline"
-              (click)="closed.emit()"
+            <button
+              type="button"
+              class="btn-secondary text-xs"
+              (click)="editRequested.emit(event)"
             >
               Edit
-            </a>
+            </button>
           }
           <button type="button" class="btn-primary text-xs" (click)="closed.emit()">Done</button>
         </div>
@@ -107,6 +119,8 @@ export class CalendarEventModalComponent {
   @Input() deleting = false;
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly deleteRequested = new EventEmitter<string>();
+  /** Emits the full event so the parent can open the inline edit form. */
+  @Output() readonly editRequested = new EventEmitter<CalendarEvent>();
 
   readonly categoryColor = categoryColor;
 }

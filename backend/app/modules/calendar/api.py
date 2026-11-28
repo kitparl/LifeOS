@@ -17,13 +17,18 @@ async def list_events(
     response: Response,
     start: datetime | None = Query(default=None),
     end: datetime | None = Query(default=None),
-    limit: int = Query(default=25, ge=1, le=100),
+    # When start+end are provided (FullCalendar windowed fetch) all matching events
+    # are returned — the caller already scoped the window, so an artificial page cap
+    # would silently drop events from the calendar view. Pagination only applies when
+    # neither bound is given (unbounded list fallback).
+    limit: int | None = Query(default=None, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    effective_limit = None if (start is not None and end is not None) else (limit or 25)
     items, total = await CalendarService(db).list_events(
-        user.id, start=start, end=end, limit=limit, offset=offset
+        user.id, start=start, end=end, limit=effective_limit, offset=offset
     )
     response.headers["X-Total-Count"] = str(total)
     return items

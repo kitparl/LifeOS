@@ -14,17 +14,27 @@ import { CalendarService } from './services/calendar.service';
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h1 class="text-lg font-semibold">{{ e.title }}</h1>
-            <p class="text-xs capitalize" style="color: var(--text-muted)">
-              {{ e.category }} · {{ e.recurrence }}
-              @if (e.source_module) {
-                · <span class="qa-type-badge">{{ e.source_module === 'google_calendar' ? 'Google' : e.source_module }}</span>
+            <p class="text-xs capitalize flex items-center flex-wrap gap-1" style="color: var(--text-muted)">
+              <span>{{ e.category }} · {{ e.recurrence }}</span>
+              @if (e.source_module === 'google_calendar') {
+                <span
+                  class="inline-block px-2 py-0.5 rounded-full text-xs font-medium text-white"
+                  style="background: #4285f4"
+                >Google</span>
+              } @else if (e.source_module) {
+                <span
+                  class="inline-block px-2 py-0.5 rounded-full text-xs font-medium"
+                  style="background: var(--surface-2); color: var(--text-muted)"
+                >{{ e.source_module }}</span>
               }
             </p>
           </div>
           @if (!e.read_only) {
             <div class="flex gap-2">
               <a [routerLink]="['/calendar', e.id, 'edit']" class="btn-primary text-xs no-underline">Edit</a>
-              <button type="button" class="btn-danger text-xs" (click)="remove()">Delete</button>
+              <button type="button" class="btn-danger text-xs" (click)="remove()" [disabled]="deleting">
+                {{ deleting ? 'Deleting…' : 'Delete' }}
+              </button>
             </div>
           }
         </div>
@@ -58,6 +68,7 @@ export class EventDetailComponent implements OnInit {
 
   event: CalendarEvent | null = null;
   loading = false;
+  deleting = false;
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -79,9 +90,14 @@ export class EventDetailComponent implements OnInit {
   }
 
   remove(): void {
-    if (!this.event || !confirm('Delete this event permanently?')) return;
+    if (!this.event) return;
+    // Use the browser's built-in confirm only as a fallback on the direct-URL page;
+    // the inline modal flow on the main calendar page has its own delete button.
+    if (!window.confirm('Delete this event permanently?')) return;
+    this.deleting = true;
     this.calendarService.delete(this.event.id).subscribe({
       next: () => this.router.navigate(['/calendar']),
+      error: () => { this.deleting = false; },
     });
   }
 }
