@@ -162,6 +162,14 @@ class RunningRepository:
             return rows, len(rows)
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset))
 
+    async def list_races_between(self, user_id: str, start: date, end: date) -> list[RaceEvent]:
+        result = await self.db.execute(
+            select(RaceEvent).where(
+                RaceEvent.user_id == user_id, RaceEvent.race_date >= start, RaceEvent.race_date <= end
+            )
+        )
+        return list(result.scalars().all())
+
     async def get_race(self, user_id: str, race_id: str) -> RaceEvent | None:
         result = await self.db.execute(
             select(RaceEvent).where(RaceEvent.id == race_id, RaceEvent.user_id == user_id)

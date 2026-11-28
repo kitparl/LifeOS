@@ -166,6 +166,15 @@ async def delete_race(
     await RunningService(db).delete_race(user.id, race_id)
 
 
+@router.get("/runs/{run_id}/race-candidates", response_model=list[RaceResponse])
+async def list_run_race_candidates(
+    run_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await RunningService(db).list_run_race_candidates(user.id, run_id)
+
+
 @router.get("/races/{race_id}/candidates", response_model=list[RunListItem])
 async def list_race_candidates(
     race_id: str,

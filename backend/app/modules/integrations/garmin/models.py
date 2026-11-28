@@ -18,7 +18,8 @@ ORIGIN_SYNC = "sync"  # pulled from the Garmin Personal API
 
 
 class GarminImportJob(Base):
-    """One import (uploaded files or an API sync). The list of these rows is the sync log; they are never purged."""
+    """One import (uploaded files or an API sync). The list of these rows is the sync log; they are never purged,
+    except scheduled syncs that saved no new activity."""
 
     __tablename__ = "garmin_import_jobs"
 

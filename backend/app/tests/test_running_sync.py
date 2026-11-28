@@ -230,6 +230,24 @@ async def test_race_candidates_are_synced_runs_within_three_days_closest_first(c
 
 
 @pytest.mark.asyncio
+async def test_run_race_candidates_are_free_races_within_three_days_closest_first(client):
+    headers, user_id = await _register(client)
+    race = await _race(client, headers)
+    taken = await _race(client, headers, name="Taken 10K")
+    await _race(client, headers, name="Far 10K", day=RUN_DAY + timedelta(days=9))
+    run_id = (await _sync(client, user_id, _activity("a-1"))).run_id
+    other_run = (await _sync(client, user_id, _activity("a-2", km=10.0))).run_id
+    await client.put(f"/api/v1/running/races/{taken['id']}/attachment", headers=headers, json={"run_id": other_run})
+
+    candidates = await client.get(f"/api/v1/running/runs/{run_id}/race-candidates", headers=headers)
+    manual = await _manual_run(client, headers)
+    manual_candidates = await client.get(f"/api/v1/running/runs/{manual['id']}/race-candidates", headers=headers)
+
+    assert [c["id"] for c in candidates.json()] == [race["id"]]
+    assert manual_candidates.json() == []
+
+
+@pytest.mark.asyncio
 async def test_attach_sets_result_and_detach_restores_previous_values(client):
     headers, user_id = await _register(client)
     race = await _race(client, headers, finish_time_seconds=6730, bib_number="A12", medal=True, position=40)

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
@@ -44,6 +44,9 @@ class GarminImportRepository:
     async def update_fields(self, job_id: str, **values: object) -> None:
         """Write plain values with an UPDATE, so no ORM object has to survive a rollback."""
         await self.db.execute(update(GarminImportJob).where(GarminImportJob.id == job_id).values(**values))
+
+    async def delete(self, job_id: str) -> None:
+        await self.db.execute(delete(GarminImportJob).where(GarminImportJob.id == job_id))
 
     async def mark_interrupted(self, now: datetime | None = None) -> int:
         result = await self.db.execute(

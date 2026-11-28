@@ -5,13 +5,14 @@ import { ActivatedRoute } from '@angular/router';
 import { ConfirmService } from '../../shared/confirm/confirm.service';
 import { RunReadinessComponent } from '../health/components/run-readiness.component';
 import { ActivitySectionsComponent } from './components/activity-sections.component';
+import { RunRaceAttachDialogComponent } from './components/run-race-attach-dialog.component';
 import { Run, formatDuration, formatPace } from './models/running.models';
 import { RunningService } from './services/running.service';
 
 @Component({
   selector: 'app-run-detail',
   standalone: true,
-  imports: [RouterLink, DatePipe, ActivitySectionsComponent, RunReadinessComponent],
+  imports: [RouterLink, DatePipe, ActivitySectionsComponent, RunReadinessComponent, RunRaceAttachDialogComponent],
   template: `
     @if (run; as r) {
       <div class="space-y-3">
@@ -29,6 +30,9 @@ import { RunningService } from './services/running.service';
             </div>
           </div>
           <div class="flex gap-2">
+            @if (r.activity_id && !r.race_id) {
+              <button type="button" class="btn-secondary text-xs" data-testid="run-attach-event-button" (click)="attachOpen = true">Attach to event</button>
+            }
             <a [routerLink]="['/running', r.id, 'edit']" class="btn-primary text-xs no-underline">Edit</a>
             <button type="button" class="btn-danger text-xs" (click)="remove()">Delete</button>
           </div>
@@ -77,6 +81,8 @@ import { RunningService } from './services/running.service';
         }
 
         <a routerLink="/running" class="link text-sm">Back to running</a>
+
+        <app-run-race-attach-dialog [open]="attachOpen" [runId]="r.id" (closed)="attachOpen = false" (attached)="onAttached()" />
       </div>
     } @else if (loading) {
       <p class="text-sm">Loading run…</p>
@@ -96,6 +102,7 @@ export class RunDetailComponent implements OnInit {
 
   run: Run | null = null;
   loading = false;
+  attachOpen = false;
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -114,6 +121,11 @@ export class RunDetailComponent implements OnInit {
         this.loading = false;
       },
     });
+  }
+
+  onAttached(): void {
+    this.attachOpen = false;
+    if (this.run) this.load(this.run.id);
   }
 
   async remove(): Promise<void> {

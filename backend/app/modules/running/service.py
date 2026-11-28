@@ -417,6 +417,17 @@ class RunningService:
         )
         return [self._to_list_item(r, race if race.run_id == r.id else None) for r in free]
 
+    async def list_run_race_candidates(self, user_id: str, run_id: str) -> list[RaceResponse]:
+        """Races held near a synced run that have no run attached yet, closest first."""
+        run = get_or_404(await self.repo.get_run(user_id, run_id), "Run not found")
+        if not run.activity_id:
+            return []
+        window = timedelta(days=RACE_ATTACH_WINDOW_DAYS)
+        races = await self.repo.list_races_between(user_id, run.run_date - window, run.run_date + window)
+        free = [r for r in races if not r.run_id]
+        free.sort(key=lambda r: abs((r.race_date - run.run_date).days))
+        return [self._to_race_response(r) for r in free]
+
     async def _detach(self, user_id: str, race: RaceEvent) -> None:
         """Restore the race to what it was before a run was attached."""
         if not race.run_id:

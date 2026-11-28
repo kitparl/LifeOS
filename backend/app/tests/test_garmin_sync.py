@@ -482,9 +482,22 @@ async def test_scheduled_sync_runs_for_every_connected_user(api, garmin, monkeyp
     await sync_all_enabled()
 
     jobs = await jobs_of(api, headers)
-    assert [(j["origin"], j["range_mode"], j["status"]) for j in jobs] == [
-        ("sync", "recent", "finished"), ("sync", "1m", "finished"),
-    ]
+    assert [(j["origin"], j["range_mode"], j["status"]) for j in jobs] == [("sync", "1m", "finished")]
+
+
+@pytest.mark.asyncio
+async def test_scheduled_sync_keeps_a_log_row_only_when_it_saved_a_new_activity(api, garmin, monkeypatch):  # noqa: F811
+    headers, _ = await register(api, "gschedlog")
+    await connect(api, headers)
+    monkeypatch.setattr(database, "async_session_factory", api.session_factory)
+    garmin.activities = [(9701, _day(0), zip_of({"s.fit": fit(9701, days_ago=0)}))]
+
+    await sync_all_enabled()
+    await sync_all_enabled()
+
+    jobs = await jobs_of(api, headers)
+    # The connect-time sync and the first scheduled run stay; the second scheduled run saved nothing new.
+    assert [(j["range_mode"], j["created"]) for j in jobs] == [("recent", 1), ("1m", 0)]
 
 
 @pytest.mark.asyncio

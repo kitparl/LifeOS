@@ -91,6 +91,10 @@ export class RunningService {
     return this.http.get<RunListItem[]>(`${this.api}/races/${raceId}/candidates`);
   }
 
+  listRunRaceCandidates(runId: string): Observable<RaceEvent[]> {
+    return this.http.get<RaceEvent[]>(`${this.api}/runs/${runId}/race-candidates`);
+  }
+
   attachRun(raceId: string, runId: string): Observable<RaceEvent> {
     return this.http.put<RaceEvent>(`${this.api}/races/${raceId}/attachment`, { run_id: runId });
   }

@@ -427,4 +427,16 @@ async def sync_all_enabled() -> None:
         except AppError as exc:
             logger.info("Scheduled Garmin sync skipped for user=%s: %s", user_id, exc)
             continue
-        await run_sync(async_session_factory, job_id, user_id)
+        outcome = await run_sync(async_session_factory, job_id, user_id)
+        if outcome.status == JOB_FINISHED and outcome.progress.created == 0 and outcome.progress.failed == 0:
+            await _drop_empty_job(async_session_factory, job_id)
+
+
+async def _drop_empty_job(factory: async_sessionmaker, job_id: str) -> None:
+    """A scheduled sync that saved no new activity adds nothing to the sync log, so it is not kept."""
+    try:
+        async with factory() as session:
+            await GarminImportRepository(session).delete(job_id)
+            await session.commit()
+    except Exception:
+        logger.exception("Could not remove the empty Garmin sync job %s", job_id)
