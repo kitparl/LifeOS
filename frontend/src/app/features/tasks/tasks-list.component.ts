@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, Observable, tap } from 'rxjs';
 import { TaskListSectionComponent } from './task-list-section.component';
 import { combineDueDate } from './task-due-date.util';
-import { TaskListItem, TaskScope } from './models/task.models';
+import { TaskListItem, TaskScope, TASK_PRIORITIES, TASK_STATUSES } from './models/task.models';
 import { TasksService } from './services/tasks.service';
 import { localIsoDate } from '../../core/utils/date';
 import { DateInputComponent } from '../../shared/date-input/date-input.component';
@@ -53,14 +53,14 @@ interface TaskListState {
         </div>
         <div class="flex items-center gap-3">
           @if (scope === 'owned') {
-            <p class="text-xs" style="color: var(--text-muted)">
+            <p class="hidden sm:block text-xs" style="color: var(--text-muted)">
               {{ stats.completedToday }} done today
               @if (stats.streakDays > 0) {
-                · {{ stats.streakDays }}-day streak
+                · {{ stats.streakDays }}-day streak 🔥
               }
             </p>
           }
-          <a routerLink="/tasks/new" class="btn-secondary text-xs no-underline">New task</a>
+          <a routerLink="/tasks/new" class="btn-primary text-xs no-underline">+ New</a>
         </div>
       </div>
 
@@ -81,21 +81,47 @@ interface TaskListState {
         </form>
       }
 
+      <!-- Search + filter bar -->
+      <form [formGroup]="filters" class="flex flex-wrap gap-2 items-center" (ngSubmit)="applyFilters()">
+        <input
+          class="input-field flex-1 min-w-[8rem] text-xs"
+          formControlName="search"
+          placeholder="Search tasks…"
+          (input)="applyFilters()"
+        />
+        <select class="input-field w-28 text-xs" formControlName="status" (change)="applyFilters()">
+          <option value="">Any status</option>
+          @for (s of statusOptions; track s.value) {
+            <option [value]="s.value">{{ s.label }}</option>
+          }
+        </select>
+        <select class="input-field w-28 text-xs" formControlName="priority" (change)="applyFilters()">
+          <option value="">Any priority</option>
+          @for (p of priorityOptions; track p.value) {
+            <option [value]="p.value">{{ p.label }}</option>
+          }
+        </select>
+        @if (hasActiveFilters) {
+          <button type="button" class="btn-ghost text-xs shrink-0" (click)="clearFilters()">Clear</button>
+        }
+      </form>
+
       <div class="flex gap-1 text-xs" role="tablist" aria-label="Task views">
         @for (view of views; track view.key) {
           <button
             type="button"
             role="tab"
-            class="flex-1 rounded-lg border px-2 py-1.5 md:flex-none md:px-3"
+            class="flex-1 rounded-lg border px-2 py-1.5 md:flex-none md:px-3 truncate"
             [class.bg-[var(--primary-soft)]]="activeView === view.key"
             [class.font-medium]="activeView === view.key"
             [style.border-color]="'var(--xp-border)'"
             [attr.aria-selected]="activeView === view.key"
             (click)="setView(view.key)"
           >
-            {{ view.label }} {{ lists[view.key].total }}
+            {{ view.label }}
+            <span class="ml-0.5 opacity-70">{{ lists[view.key].total }}</span>
             @if (view.key === 'today' && lists.overdue.total > 0) {
-              <span style="color: var(--warning)">· {{ lists.overdue.total }} overdue</span>
+              <span class="ml-0.5" style="color: var(--warning)">+{{ lists.overdue.total }}</span>
             }
           </button>
         }
@@ -246,6 +272,9 @@ export class TasksListComponent implements OnInit {
   activeView: TaskView = 'today';
   readonly pageSize = 25;
 
+  readonly statusOptions = TASK_STATUSES;
+  readonly priorityOptions = TASK_PRIORITIES;
+
   stats = { completedToday: 0, streakDays: 0 };
   quickTitle = '';
   quickAdding = false;
@@ -269,6 +298,22 @@ export class TasksListComponent implements OnInit {
 
   get canSchedule(): boolean {
     return this.scope === 'owned';
+  }
+
+  get hasActiveFilters(): boolean {
+    const { search, status, priority } = this.filters.getRawValue();
+    return !!(search || status || priority);
+  }
+
+  applyFilters(): void {
+    this.resetPages();
+    this.refresh(false);
+  }
+
+  clearFilters(): void {
+    this.filters.reset({ search: '', status: '', priority: '' });
+    this.resetPages();
+    this.refresh(false);
   }
 
   ngOnInit(): void {

@@ -30,11 +30,16 @@ import { TaskListItem } from './models/task.models';
               } @else {
                 <span>No date</span>
               }
-              @if (task.priority === 'high' || task.priority === 'urgent') {
-                <span class="capitalize">· {{ task.priority }}</span>
+              @if (task.priority === 'high') {
+                <span class="font-medium" style="color: var(--warning)">· High</span>
+              } @else if (task.priority === 'urgent') {
+                <span class="font-semibold" style="color: var(--danger)">· Urgent</span>
               }
               @if (task.subtask_count > 0) {
                 <span>· {{ task.completed_subtasks }}/{{ task.subtask_count }} subtasks</span>
+              }
+              @if (task.category) {
+                <span class="rounded px-1" style="background: var(--surface-3); color: var(--text-muted)">{{ task.category }}</span>
               }
             </div>
           </div>
@@ -93,7 +98,7 @@ import { TaskListItem } from './models/task.models';
         font-size: 0.75rem;
         font-weight: 600;
         color: #fff;
-        background: var(--primary, #0066cc);
+        background: var(--primary);
         opacity: 0;
       }
       .task-swipe-done--show {
@@ -103,7 +108,7 @@ import { TaskListItem } from './models/task.models';
         position: relative;
         border: 1px solid var(--xp-border);
         border-radius: 0.5rem;
-        background: var(--surface-1, #fff);
+        background: var(--surface);
         transition: transform 0.15s ease-out;
         touch-action: pan-y;
       }

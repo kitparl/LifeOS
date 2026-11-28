@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map } from 'rxjs';
 import { PublicUser } from '../../core/models/auth.models';
@@ -21,7 +21,7 @@ import { TasksService } from './services/tasks.service';
 @Component({
   selector: 'app-task-detail',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, UserPickerComponent, AttachmentListComponent],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, DatePipe, UserPickerComponent, AttachmentListComponent],
   template: `
     @if (task; as t) {
       <div class="space-y-3">
@@ -106,12 +106,28 @@ import { TasksService } from './services/tasks.service';
         @if (t.assignment_status === 'pending' && t.permissions?.role === 'assignee' && t.assignment_id) {
           <div class="panel !p-0 overflow-hidden" style="border-color: color-mix(in srgb, var(--xp-blue) 40%, var(--xp-border))">
             <div class="title-bar rounded-none border-x-0 border-t-0">Assignment pending</div>
-            <div class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+            <div class="space-y-2 p-3 text-sm">
               <p style="color: var(--text-muted)">Accept this task to start working on it.</p>
-              <div class="flex gap-2">
-                <button type="button" class="btn-primary text-xs" (click)="accept()">Accept</button>
-                <button type="button" class="btn-ghost text-xs" (click)="reject()">Reject</button>
-              </div>
+              @if (!showRejectForm) {
+                <div class="flex gap-2">
+                  <button type="button" class="btn-primary text-xs" (click)="accept()">Accept</button>
+                  <button type="button" class="btn-ghost text-xs" (click)="showRejectForm = true">Reject…</button>
+                </div>
+              } @else {
+                <div class="space-y-2">
+                  <label class="block text-xs font-medium" style="color: var(--text-muted)">Reason (optional)</label>
+                  <textarea
+                    class="input-field w-full text-sm min-h-[60px]"
+                    [(ngModel)]="rejectReason"
+                    placeholder="Why are you rejecting this task?"
+                    maxlength="300"
+                  ></textarea>
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-ghost text-xs" style="color: var(--danger)" (click)="reject()">Reject</button>
+                    <button type="button" class="btn-secondary text-xs" (click)="showRejectForm = false; rejectReason = ''">Cancel</button>
+                  </div>
+                </div>
+              }
             </div>
           </div>
         }
@@ -338,7 +354,7 @@ import { TasksService } from './services/tasks.service';
                 @for (a of activity; track a.id) {
                   <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
                     <div>
-                      <span class="font-medium capitalize">{{ a.action.replace('_', ' ') }}</span>
+                      <span class="font-medium capitalize">{{ a.action.replace(/_/g, ' ') }}</span>
                       @if (a.field) {
                         <span style="color: var(--text-muted)"> · {{ a.field }}</span>
                       }
@@ -410,6 +426,8 @@ export class TaskDetailComponent implements OnInit {
   watcherUsername: string | null = null;
   assigningSubtaskId: string | null = null;
   subtaskAssigneeUsername: string | null = null;
+  showRejectForm = false;
+  rejectReason = '';
 
   subtaskForm = this.fb.nonNullable.group({ title: [''] });
   noteForm = this.fb.nonNullable.group({ body: [''] });
@@ -428,6 +446,8 @@ export class TaskDetailComponent implements OnInit {
           this.moreOpen = false;
           this.assigneeUsername = null;
           this.watcherUsername = null;
+          this.showRejectForm = false;
+          this.rejectReason = '';
           this.assigningSubtaskId = null;
           this.subtaskAssigneeUsername = null;
           this.subtaskForm.reset({ title: '' });
@@ -543,9 +563,13 @@ export class TaskDetailComponent implements OnInit {
 
   reject(): void {
     if (!this.task?.assignment_id) return;
-    const reason = prompt('Reason (optional)') || undefined;
+    const reason = this.rejectReason.trim() || undefined;
     this.tasksService.rejectAssignment(this.task.id, this.task.assignment_id, reason).subscribe({
-      next: () => this.load(this.task!.id),
+      next: () => {
+        this.showRejectForm = false;
+        this.rejectReason = '';
+        this.load(this.task!.id);
+      },
     });
   }
 
@@ -601,7 +625,9 @@ export class TaskDetailComponent implements OnInit {
 
   complete(): void {
     if (!this.task) return;
-    this.tasksService.complete(this.task.id).subscribe({ next: () => this.load(this.task!.id) });
+    this.tasksService.complete(this.task.id).subscribe({
+      next: () => this.router.navigate(['/tasks']),
+    });
   }
 
   archive(): void {
