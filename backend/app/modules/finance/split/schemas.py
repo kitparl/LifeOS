@@ -44,11 +44,13 @@ class ExpenseCreate(BaseModel):
     """Split equally between `member_ids`, or by exact `shares` that add up to the bill.
 
     Exactly one of the two is given. The payer need not be on the bill (paying for someone else).
+    `expense_date` defaults to today (IST) when omitted so existing clients keep working.
     """
 
     title: BillTitle
     amount_rupees: RupeeAmount
     paid_by: MemberId
+    expense_date: date | None = None
     member_ids: list[MemberId] | None = Field(default=None, min_length=1, max_length=MAX_MEMBERS)
     shares: list[ShareCreate] | None = Field(default=None, min_length=1, max_length=MAX_MEMBERS)
 

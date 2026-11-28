@@ -34,6 +34,8 @@ export type SplitExpensePayload = {
   title: string;
   amount_rupees: number;
   paid_by: string;
+  /** ISO date string (YYYY-MM-DD). Defaults to today on the server when omitted. */
+  expense_date?: string;
 } & ({ member_ids: string[]; shares?: never } | { shares: SplitShareInput[]; member_ids?: never });
 
 export interface SplitSettlementPayload {

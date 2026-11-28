@@ -275,7 +275,7 @@ class SplitService:
             paid_by=data.paid_by,
             title=data.title,
             amount_paise=amount_paise,
-            expense_date=ist_now().date(),
+            expense_date=data.expense_date or ist_now().date(),
             created_by=me.id,
         )
         await self.repo.add(expense)
