@@ -292,6 +292,23 @@ class FinanceRepository:
         )
         return row.first() is not None
 
+    async def count_recurring_expenses(self, recurring_id: str, start: date, end: date) -> int:
+        """Count how many expense rows exist for a definition inside [start, end].
+
+        Used as a post-create duplicate check: if the count is > 1 after we just
+        inserted one, a concurrent restore snuck in and we should roll ours back.
+        """
+        result = await self.db.execute(
+            select(func.count())
+            .select_from(FinanceTransaction)
+            .where(
+                FinanceTransaction.recurring_id == recurring_id,
+                FinanceTransaction.txn_date >= start,
+                FinanceTransaction.txn_date <= end,
+            )
+        )
+        return int(result.scalar() or 0)
+
     async def relink_run(self, recurring_id: str, period: str, expense_id: str) -> None:
         await self.db.execute(
             update(FinanceRecurringRun)

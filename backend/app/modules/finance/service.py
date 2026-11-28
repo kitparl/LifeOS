@@ -158,19 +158,40 @@ class FinanceService:
         return result
 
     async def _restore_recurring(self, user_id: str, start: date, end: date) -> int:
+        """Re-create generated recurring expenses the user deleted inside [start, end].
+
+        Two duplicate-prevention layers:
+        1. `restored_this_pass` — prevents the same slot being processed twice
+           within a single call (defensive; monthly frequency makes this impossible
+           normally, but guard it anyway).
+        2. Post-create count check — if two concurrent sync requests both pass the
+           pre-create `has_recurring_expense` check before either commits, one of
+           them will see a count > 1 after flushing and will delete its own row,
+           leaving exactly one expense for the month.
+        """
         restored = 0
         for definition in await self.repo.list_recurring(user_id, active_only=True):
             claimed = await self.repo.claimed_periods(definition.id)
+            restored_this_pass: set[str] = set()
             for due in recurring_due_dates(
                 definition.start_date, definition.end_date, definition.day_of_month, end
             ):
                 slot = period_key(due)
                 if due < start or slot not in claimed:
                     continue
+                if slot in restored_this_pass:
+                    continue
                 if await self.repo.has_recurring_expense(definition.id, *month_bounds(due)):
                     continue
                 expense = await self._materialise_recurring(user_id, definition, due)
+                # Post-create guard: if a concurrent request also just inserted one,
+                # count will be > 1. Discard ours and let the other one win.
+                if await self.repo.count_recurring_expenses(definition.id, *month_bounds(due)) > 1:
+                    await self.repo.delete_transaction(expense)
+                    await self.repo.flush()
+                    continue
                 await self.repo.relink_run(definition.id, slot, expense.id)
+                restored_this_pass.add(slot)
                 restored += 1
         return restored
 
