@@ -47,6 +47,26 @@ export function stickyNoteMonthLabel(month: string): string {
 
 
 /** Years with notes, the selected year, and the last 10 calendar years. */
+export interface StickyNoteMonthGroup {
+  month: string;
+  notes: StickyNote[];
+}
+
+/** Pinned notes grouped by month, newest month first and newest note first inside each month. */
+export function groupPinnedByMonth(notes: StickyNote[]): StickyNoteMonthGroup[] {
+  const groups = new Map<string, StickyNote[]>();
+  for (const note of notes) {
+    if (!note.is_pinned) continue;
+    groups.set(note.note_month, [...(groups.get(note.note_month) ?? []), note]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([month, items]) => ({
+      month,
+      notes: items.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    }));
+}
+
 export function stickyNoteYearOptions(
   noteMonths: Pick<StickyNoteMonth, 'month'>[],
   selectedYear: number,

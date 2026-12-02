@@ -16,14 +16,6 @@ export function currentMonth(now = new Date()): number {
   return now.getMonth() + 1;
 }
 
-export function yearOptions(now = new Date()): number[] {
-  const end = currentYear(now);
-  const start = end - 10;
-  const years: number[] = [];
-  for (let year = end; year >= start; year -= 1) years.push(year);
-  return years;
-}
-
 export function lastDayOfMonthIso(year: number, month: number): string {
   const day = new Date(year, month, 0).getDate();
   return `${year}-${pad2(month)}-${pad2(day)}`;

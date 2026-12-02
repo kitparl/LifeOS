@@ -1,6 +1,8 @@
+import { StickyNote } from './sticky-note.models';
 import {
   STICKY_NOTES_PURGE_AFTER_DAYS,
   daysUntilPurge,
+  groupPinnedByMonth,
   normalizeTag,
   stickyNoteDisplayTitle,
   stickyNoteMonthLabel,
@@ -29,6 +31,23 @@ describe('sticky-note.models', () => {
   describe('stickyNoteMonthLabel', () => {
     it('formats a YYYY-MM key as a month/year label', () => {
       expect(stickyNoteMonthLabel('2026-01')).toBe('January 2026');
+    });
+  });
+
+  describe('groupPinnedByMonth', () => {
+    const note = (id: string, note_month: string, created_at: string, is_pinned = true) =>
+      ({ id, note_month, created_at, is_pinned }) as StickyNote;
+
+    it('keeps only pinned notes, newest month first and newest note first within a month', () => {
+      const groups = groupPinnedByMonth([
+        note('a', '2026-10', '2026-10-02T10:00:00Z'),
+        note('b', '2026-11', '2026-11-01T10:00:00Z'),
+        note('c', '2026-10', '2026-10-20T10:00:00Z'),
+        note('d', '2026-11', '2026-11-05T10:00:00Z', false),
+      ]);
+      expect(groups.map((g) => g.month)).toEqual(['2026-11', '2026-10']);
+      expect(groups[1].notes.map((n) => n.id)).toEqual(['c', 'a']);
+      expect(groups[0].notes.map((n) => n.id)).toEqual(['b']);
     });
   });
 

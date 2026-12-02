@@ -12,6 +12,7 @@ import {
   STICKY_NOTES_PURGE_AFTER_DAYS,
   StickyNote,
   StickyNoteMonth,
+  groupPinnedByMonth,
   stickyNoteDisplayTitle,
   stickyNoteMonthLabel,
   stickyNoteYearOptions,
@@ -19,7 +20,7 @@ import {
 import { StickyNotesService } from './services/sticky-notes.service';
 import { yearMonthKey } from '../../core/utils/date';
 
-type NotesView = 'period' | 'all' | 'deleted';
+type NotesView = 'period' | 'pinned' | 'all' | 'deleted';
 
 @Component({
   selector: 'app-sticky-notes-page',
@@ -93,6 +94,7 @@ type NotesView = 'period' | 'all' | 'deleted';
               (ngModelChange)="onViewPicked($event)"
             >
               <option [ngValue]="'period'">Selected month</option>
+              <option [ngValue]="'pinned'">Pinned</option>
               <option [ngValue]="'all'">All Notes</option>
               <option [ngValue]="'deleted'">Deleted</option>
             </select>
@@ -129,6 +131,21 @@ type NotesView = 'period' | 'all' | 'deleted';
             </div>
           }
         </div>
+      } @else if (isPinnedView()) {
+        @if (pinnedByMonth().length === 0) {
+          <div class="panel"><p class="text-sm" style="color: var(--text-muted)">No pinned notes.</p></div>
+        } @else {
+          @for (group of pinnedByMonth(); track group.month) {
+            <div>
+              <p class="mb-2 text-xs font-medium" style="color: var(--text-muted)">{{ monthLabel(group.month) }}</p>
+              <div class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                @for (note of group.notes; track note.id) {
+                  <app-sticky-note-card [note]="note" [draggable]="false" (open)="openNote(note)" (togglePin)="togglePin(note)" (colorChange)="changeColor(note, $event)" (deleteNote)="deleteNote(note)" />
+                }
+              </div>
+            </div>
+          }
+        }
       } @else if (isAllView()) {
         @if (notes().length === 0) {
           <div class="panel text-center">
@@ -225,12 +242,14 @@ export class StickyNotesPageComponent implements OnInit {
   readonly view = signal<NotesView>('period');
   readonly monthKey = computed(() => yearMonthKey(this.year(), this.month()));
   readonly isPeriodView = computed(() => this.view() === 'period');
+  readonly isPinnedView = computed(() => this.view() === 'pinned');
   readonly isAllView = computed(() => this.view() === 'all');
   readonly isDeletedView = computed(() => this.view() === 'deleted');
   readonly notes = signal<StickyNote[]>([]);
   readonly loading = signal(false);
   readonly purgeAfterDays = STICKY_NOTES_PURGE_AFTER_DAYS;
   readonly monthOptions = MONTH_OPTIONS;
+  readonly monthLabel = stickyNoteMonthLabel;
   readonly yearOptions = computed(() => stickyNoteYearOptions(this.months(), this.year()));
 
   readonly searchQuery = signal('');
@@ -241,6 +260,7 @@ export class StickyNotesPageComponent implements OnInit {
   readonly selectedNote = signal<StickyNote | null>(null);
 
   readonly pinnedNotes = computed(() => this.notes().filter((n) => n.is_pinned));
+  readonly pinnedByMonth = computed(() => groupPinnedByMonth(this.notes()));
   readonly unpinnedNotes = computed(() => this.notes().filter((n) => !n.is_pinned));
 
   private readonly search$ = new Subject<string>();
@@ -297,7 +317,7 @@ export class StickyNotesPageComponent implements OnInit {
 
   private applyView(view: NotesView): void {
     this.view.set(view);
-    if (view === 'all') {
+    if (view === 'all' || view === 'pinned') {
       this.loadAllNotes();
     } else if (view === 'deleted') {
       this.loadDeletedNotes();
@@ -387,7 +407,7 @@ export class StickyNotesPageComponent implements OnInit {
 
   onNoteCreated(note: StickyNote): void {
     this.selectedNote.set(note);
-    if (this.isAllView() || note.note_month === this.monthKey()) {
+    if (this.isAllView() || this.isPinnedView() || note.note_month === this.monthKey()) {
       this.notes.set([note, ...this.notes()]);
     }
     this.loadMonths();
