@@ -42,13 +42,14 @@ async def list_wishlist_items(
         default=None,
         pattern="^(incomplete|in_progress|completed|delayed)$",
     ),
+    target_year: int | None = Query(default=None, ge=1900, le=9999),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     items, total = await WishlistService(db).list_items(
-        user.id, category=category, status=status, limit=limit, offset=offset
+        user.id, category=category, status=status, limit=limit, offset=offset, target_year=target_year
     )
     response.headers["X-Total-Count"] = str(total)
     return items

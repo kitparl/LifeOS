@@ -239,7 +239,9 @@ async def test_dispatcher_sends_markup():
         reply_markup_json='{"inline_keyboard":[[{"text":"Home","callback_data":"nav:home"}]]}',
     )
     dispatcher = NotificationDispatcher(db)
+    dispatcher.repo.mark_interrupted = AsyncMock()
     dispatcher.repo.fetch_dispatchable = AsyncMock(return_value=[row])
+    dispatcher.repo.reserve = AsyncMock(return_value=True)
     dispatcher.repo.mark_sent = AsyncMock()
     dispatcher.repo.mark_failed = AsyncMock()
 

@@ -1,8 +1,9 @@
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.exceptions import ConflictError
 from app.core.pagination import Pagination, paginate
 from app.core.retention import purge_older_than
 from app.core.timezone import utc_now
@@ -166,12 +167,22 @@ class KnowledgeNotesRepository:
 
     async def update_section(self, section: KnowledgeSection, data: SectionUpdate) -> KnowledgeSection:
         payload = data.model_dump(exclude_unset=True)
+        base_revision = payload.pop("base_revision", None)
         closed = payload.pop("closed", None)
         if closed is not None:
-            section.closed_at = utc_now() if closed else None
-        for key, value in payload.items():
-            setattr(section, key, value)
-        await self.db.flush()
+            payload["closed_at"] = utc_now() if closed else None
+        if not payload:
+            return section
+        query = update(KnowledgeSection).where(
+            KnowledgeSection.id == section.id, KnowledgeSection.user_id == section.user_id,
+        )
+        if base_revision is not None:
+            query = query.where(KnowledgeSection.revision == base_revision)
+        if payload.keys() & {"title", "content", "closed_at"}:
+            payload["revision"] = KnowledgeSection.revision + 1
+        updated = await self.db.scalar(query.values(**payload).returning(KnowledgeSection.id))
+        if updated is None:
+            raise ConflictError("This section changed elsewhere. Reload it before saving.")
         await self.db.refresh(section)
         return section
 

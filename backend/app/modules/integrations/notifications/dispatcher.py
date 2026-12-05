@@ -33,13 +33,17 @@ class NotificationDispatcher:
 
     async def dispatch_pending(self, *, limit: int = 50) -> int:
         """Send up to `limit` pending notifications. Returns count sent successfully."""
+        await self.repo.mark_interrupted()
         rows = await self.repo.fetch_dispatchable(limit=limit)
         sent = 0
         for row in rows:
+            if not await self.repo.reserve(row):
+                continue
             try:
                 notifier = await build_user_notifier(self.db, row.user_id, provider=row.channel)
                 if notifier is None:
                     await self.repo.mark_failed(row, "Notifier not configured or disabled")
+                    await self.db.commit()
                     continue
                 markup = _parse_markup(getattr(row, "reply_markup_json", None))
                 result = await notifier.send(
@@ -57,7 +61,7 @@ class NotificationDispatcher:
             except Exception as exc:
                 logger.exception("Dispatcher error for notification %s", row.id)
                 await self.repo.mark_failed(row, str(exc) or type(exc).__name__)
-        await self.db.commit()
+            await self.db.commit()
         return sent
 
 

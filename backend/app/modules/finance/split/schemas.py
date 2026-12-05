@@ -2,6 +2,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
@@ -85,6 +86,7 @@ SettlementMethod = Literal["upi", "cash"]
 
 
 class SettlementCreate(BaseModel):
+    request_id: UUID | None = None
     payee_member_id: MemberId
     amount_rupees: RupeeAmount
     method: SettlementMethod

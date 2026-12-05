@@ -24,10 +24,10 @@ def is_completed_for_period(habit: Habit, ref: date | None = None) -> bool:
     return any(_month_start(ld) == ms for ld in log_dates)
 
 
-def calculate_streak(habit: Habit) -> int:
+def calculate_streak(habit: Habit, today: date | None = None) -> int:
     if not habit.logs:
         return 0
-    today = utc_today()
+    today = today or utc_today()
     streak = 0
 
     if habit.frequency == "daily":
@@ -57,12 +57,12 @@ def calculate_streak(habit: Habit) -> int:
     return streak
 
 
-def calculate_completion_rate(habit: Habit, lookback_days: int = 30) -> float:
+def calculate_completion_rate(habit: Habit, lookback_days: int = 30, *, today: date | None = None) -> float:
     if not habit.logs:
         return 0.0
-    today = utc_today()
+    today = today or utc_today()
     start = today - timedelta(days=lookback_days - 1)
-    log_dates = [log.log_date for log in habit.logs if log.log_date >= start]
+    log_dates = [log.log_date for log in habit.logs if start <= log.log_date <= today]
 
     if habit.frequency == "daily":
         expected = lookback_days
@@ -89,8 +89,8 @@ def calculate_completion_rate(habit: Habit, lookback_days: int = 30) -> float:
     return round(len(completed_months & months) / max(len(months), 1) * 100, 1)
 
 
-def count_missed_periods(habit: Habit, lookback_days: int = 30) -> int:
-    rate = calculate_completion_rate(habit, lookback_days)
+def count_missed_periods(habit: Habit, lookback_days: int = 30, *, today: date | None = None) -> int:
+    rate = calculate_completion_rate(habit, lookback_days, today=today)
     if habit.frequency == "daily":
         expected = lookback_days
         completed = int(expected * rate / 100)

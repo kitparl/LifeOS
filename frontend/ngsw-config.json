@@ -18,27 +18,5 @@
         "files": ["/icons/**"]
       }
     }
-  ],
-  "dataGroups": [
-    {
-      "name": "api-freshness",
-      "urls": ["/api/**", "!/api/v1/auth/**", "!/api/v1/travel/shared/**", "!/api/v1/planner/**"],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 100,
-        "maxAge": "1d",
-        "timeout": "5s"
-      }
-    },
-    {
-      "name": "api-performance",
-      "urls": ["/api/**/list", "/api/**/summary", "/api/**/search*", "!/api/v1/auth/**", "!/api/v1/travel/shared/**", "!/api/v1/planner/**"],
-      "cacheConfig": {
-        "strategy": "performance",
-        "maxSize": 50,
-        "maxAge": "12h",
-        "timeout": "3s"
-      }
-    }
   ]
 }

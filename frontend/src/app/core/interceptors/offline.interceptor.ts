@@ -1,61 +1,46 @@
-import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Observable, from, of, throwError } from 'rxjs';
-import { catchError, switchMap, tap } from 'rxjs';
+import { filter, firstValueFrom, from, map, tap } from 'rxjs';
 import { SyncService } from '../../sync/sync.service';
+import { SKIP_LIFEOS_AUTH } from '../utils/http';
 
 export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.headers.has('X-Sync-Replay') || req.context.get(SKIP_LIFEOS_AUTH)) return next(req);
   const sync = inject(SyncService);
+  const accountId = sync.accountId();
+  if (!accountId) return next(req);
 
-  if (req.headers.has('X-Sync-Replay') || sync.shouldBypass(req.url)) {
-    return next(req);
-  }
-
-  if (req.method === 'GET') {
+  if (req.method === 'GET' && req.responseType === 'json' && sync.canCache(req.url)) {
     if (!sync.isOnline()) {
-      return from(sync.getCached(req.urlWithParams)).pipe(
-        switchMap((cached) => {
-          if (cached != null) {
-            return of(sync.asHttpResponse(cached));
-          }
-          return throwError(
-            () => new HttpErrorResponse({ status: 0, statusText: 'Offline', url: req.url }),
-          );
-        }),
-      );
-    }
-    return next(req).pipe(
-      tap((event) => {
-        if (event instanceof HttpResponse && event.body != null) {
-          void sync.cacheResponse(req.urlWithParams, event.body);
+      return from(sync.getCached(accountId, req.urlWithParams)).pipe(map((cached) => {
+        if (!cached || sync.accountId() !== accountId) {
+          throw new HttpErrorResponse({ status: 0, statusText: 'Offline', url: req.url });
         }
-      }),
-    );
-  }
-
-  if (!sync.isMutating(req.method)) {
-    return next(req);
-  }
-
-  const queueIfOffline = (): Observable<HttpEvent<unknown>> =>
-    from(sync.enqueue(req.method, req.url, req.body)).pipe(
-      switchMap(() => {
-        const optimistic = sync.buildOptimisticResponse(req.method, req.body);
-        const status = req.method === 'DELETE' ? 204 : req.method === 'POST' ? 201 : 200;
-        return of(sync.asHttpResponse(optimistic, status));
-      }),
-    );
-
-  if (!sync.isOnline()) {
-    return queueIfOffline();
-  }
-
-  return next(req).pipe(
-    catchError((err: unknown) => {
-      if (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= HttpStatusCode.InternalServerError)) {
-        return queueIfOffline();
+        let headers = new HttpHeaders();
+        if (cached.totalCount !== undefined) headers = headers.set('X-Total-Count', cached.totalCount);
+        if (cached.totalAmount !== undefined) headers = headers.set('X-Total-Amount', cached.totalAmount);
+        return new HttpResponse({ body: cached.data, headers });
+      }));
+    }
+    return next(req).pipe(tap((event) => {
+      if (event instanceof HttpResponse && event.body != null && sync.accountId() === accountId) {
+        void sync.cacheResponse(accountId, req.urlWithParams, event).catch(() => undefined);
       }
-      return throwError(() => err);
-    }),
-  );
+    }));
+  }
+
+  const body = req.body;
+  if (sync.canQueue(req.method, req.urlWithParams, body)) {
+    if (sync.isOnline()) {
+      return from(sync.writePreference(accountId, req.urlWithParams, () => firstValueFrom(
+        next(req).pipe(filter((event): event is HttpResponse<unknown> => event instanceof HttpResponse)),
+      )));
+    }
+    return from(sync.enqueue(accountId, req.urlWithParams, body)).pipe(map(() => new HttpResponse({
+      status: 202,
+      body: { value: body.value, key: req.url.split('/').at(-1), updated_at: null },
+    })));
+  }
+
+  return next(req);
 };

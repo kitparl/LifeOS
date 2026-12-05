@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import bcrypt
@@ -23,9 +23,12 @@ def create_access_token(subject: str) -> str:
     return jwt.encode({"sub": subject, "exp": expire, "type": "access"}, settings.secret_key, algorithm=settings.algorithm)
 
 
-def create_refresh_token(subject: str) -> str:
-    expire = utc_now() + timedelta(days=settings.refresh_token_expire_days)
-    return jwt.encode({"sub": subject, "exp": expire, "type": "refresh"}, settings.secret_key, algorithm=settings.algorithm)
+def create_refresh_token(subject: str, session_id: str, token_id: str, expires_at: datetime) -> str:
+    return jwt.encode(
+        {"sub": subject, "exp": expires_at, "type": "refresh", "sid": session_id, "jti": token_id},
+        settings.secret_key,
+        algorithm=settings.algorithm,
+    )
 
 
 def decode_token(token: str) -> dict[str, Any]:

@@ -33,6 +33,10 @@ class SplitRepository:
         result = await self.db.execute(select(SplitGroup).where(SplitGroup.code == code))
         return result.scalar_one_or_none()
 
+    async def lock_ledger(self, group_id: str) -> None:
+        # An UPDATE takes a write lock on SQLite and a row lock on PostgreSQL.
+        await self.db.execute(update(SplitGroup).where(SplitGroup.id == group_id).values(id=SplitGroup.id))
+
     async def list_members(self, group_id: str) -> list[SplitMember]:
         result = await self.db.execute(
             select(SplitMember).where(SplitMember.group_id == group_id).order_by(SplitMember.seat_no)
@@ -80,6 +84,12 @@ class SplitRepository:
             .where(SplitExpense.group_id == group_id)
         )
         return list(result.scalars().all())
+
+    async def find_payment_request(self, group_id: str, payer_id: str, request_id: str) -> SplitSettlement | None:
+        return await self.db.scalar(select(SplitSettlement).where(
+            SplitSettlement.group_id == group_id, SplitSettlement.payer_member_id == payer_id,
+            SplitSettlement.request_id == request_id,
+        ))
 
     async def list_settlements(self, group_id: str) -> list[SplitSettlement]:
         result = await self.db.execute(

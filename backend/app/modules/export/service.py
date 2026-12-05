@@ -4,17 +4,44 @@ import json
 from typing import Any
 
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.modules.calendar.models import CalendarEvent
 from app.modules.communication.vocabulary.models import UserVocabulary, Vocabulary
-from app.modules.habits.models import Habit
+from app.modules.files.models import FileRecord
+from app.modules.finance.models import (
+    FinanceBudget,
+    FinanceRecurring,
+    FinanceTransaction,
+    Loan,
+    LoanEMI,
+    LoanPartPayment,
+)
+from app.modules.habits.models import Habit, HabitLog
+from app.modules.health.models import HealthDay, HealthMeasurement
 from app.modules.journal.models import JournalEntry
+from app.modules.knowledge_notes.models import KnowledgeChapter, KnowledgeSection, KnowledgeSubject
+from app.modules.mood.models import MoodEntry
+from app.modules.planner.models import PlannerNode
 from app.modules.qa.models import QAEntry
-from app.modules.running.models import Run
+from app.modules.running.models import RaceEvent, Run
+from app.modules.sticky_notes.models import StickyNote
 from app.modules.tasks.models import Task
+from app.modules.travel.models import (
+    TravelAdventure,
+    TravelAdventureWaypoint,
+    TravelItineraryDay,
+    TravelItineraryItem,
+    TravelJournalEntry,
+    TravelPhoto,
+    TravelPlace,
+    TravelRoute,
+    TravelRouteWaypoint,
+    TravelTrip,
+    TravelTripPlace,
+)
 from app.modules.wishlist.models import WishlistItem
 
 EXPORT_MODULES = (
@@ -26,14 +53,70 @@ EXPORT_MODULES = (
     "qa",
     "wishlist",
     "vocabulary",
+    "finance",
+    "planner",
+    "knowledge_notes",
+    "mood",
+    "files",
+    "travel",
+    "health",
+    "sticky_notes",
     "all",
 )
+
+_TABLE_EXPORTS = {
+    "finance": (FinanceTransaction, FinanceBudget, FinanceRecurring, Loan, LoanEMI, LoanPartPayment),
+    "planner": (PlannerNode,),
+    "knowledge_notes": (KnowledgeSubject, KnowledgeChapter, KnowledgeSection),
+    "mood": (MoodEntry,),
+    "files": (FileRecord,),
+    "travel": (
+        TravelPlace, TravelTrip, TravelTripPlace, TravelItineraryDay, TravelItineraryItem,
+        TravelRoute, TravelRouteWaypoint, TravelAdventure, TravelAdventureWaypoint, TravelPhoto, TravelJournalEntry,
+    ),
+    "health": (HealthDay, HealthMeasurement),
+    "sticky_notes": (StickyNote,),
+}
+
 
 class ExportService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def _table_rows(self, user_id: str, models: tuple) -> list[dict[str, Any]]:
+        rows = []
+        for model in models:
+            table = inspect(model).local_table
+            # File bytes and internal storage locators belong to the file backup, not this export.
+            columns = [c for c in table.c if c.name not in {"user_id", "storage_key", "storage_backend"}]
+            query = select(*columns)
+            if "user_id" in table.c:
+                query = query.where(table.c.user_id == user_id)
+            elif model in (LoanEMI, LoanPartPayment):
+                query = query.where(table.c.loan_id.in_(select(Loan.id).where(Loan.user_id == user_id)))
+            elif model is TravelItineraryItem:
+                days = select(TravelItineraryDay.id).where(
+                    TravelItineraryDay.trip_id.in_(select(TravelTrip.id).where(TravelTrip.user_id == user_id))
+                )
+                query = query.where(table.c.day_id.in_(days))
+            else:
+                owner, column = {
+                    HabitLog: (Habit, "habit_id"),
+                    TravelTripPlace: (TravelTrip, "trip_id"),
+                    TravelItineraryDay: (TravelTrip, "trip_id"),
+                    TravelRouteWaypoint: (TravelRoute, "route_id"),
+                    TravelAdventureWaypoint: (TravelAdventure, "adventure_id"),
+                }[model]
+                query = query.where(table.c[column].in_(select(owner.id).where(owner.user_id == user_id)))
+            if "deleted_at" in table.c:
+                query = query.where(table.c.deleted_at.is_(None))
+            ordered = query.order_by(*table.primary_key.columns)
+            rows.extend({"record_type": table.name, **dict(row)} for row in (await self.db.execute(ordered)).mappings())
+        return rows
+
     async def _rows_for_module(self, user_id: str, module: str) -> list[dict[str, Any]]:
+        if module in _TABLE_EXPORTS:
+            return await self._table_rows(user_id, _TABLE_EXPORTS[module])
         if module == "tasks":
             result = await self.db.execute(select(Task).where(Task.user_id == user_id, Task.deleted_at.is_(None)))
             return [
@@ -140,11 +223,20 @@ class ExportService:
             raise BadRequestError("Use json format for all-modules export",)
 
         if module == "all":
-            payload = {}
+            payload = {
+                "_manifest": {
+                    "format_version": 1,
+                    "modules": [name for name in EXPORT_MODULES if name != "all"],
+                    "includes_file_bytes": False,
+                    "additional_collections": ["habit_logs", "race_events"],
+                }
+            }
             for m in EXPORT_MODULES:
                 if m == "all":
                     continue
                 payload[m] = await self._rows_for_module(user_id, m)
+            payload["habit_logs"] = await self._table_rows(user_id, (HabitLog,))
+            payload["race_events"] = await self._table_rows(user_id, (RaceEvent,))
             rows = None
         else:
             payload = None
@@ -164,9 +256,13 @@ class ExportService:
             writer = csv.writer(buffer)
             writer.writerow(["empty"])
         else:
-            writer = csv.DictWriter(buffer, fieldnames=list(rows[0].keys()))
+            fieldnames = list(dict.fromkeys(field for row in rows for field in row))
+            writer = csv.DictWriter(buffer, fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows({
+                key: f"'{value}" if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
+                for key, value in row.items()
+            } for row in rows)
         return Response(
             content=buffer.getvalue(),
             media_type="text/csv",

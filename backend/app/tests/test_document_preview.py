@@ -176,6 +176,22 @@ async def test_office_conversion_success_and_cache_hit(client, tmp_path, monkeyp
     assert ranged.status_code == 206
     assert ranged.content == b"%PDF-"
 
+    from datetime import timedelta
+
+    from app.core.timezone import utc_now
+    from app.modules.files.preview_models import DocumentPreview
+
+    async with client.session_factory() as db:
+        row = await db.get(DocumentPreview, file_id)
+        row.status = "processing"
+        row.updated_at = utc_now() - timedelta(hours=1)
+        await db.commit()
+
+    recovered = await _wait_until_ready_or_failed(client, headers, file_id)
+    assert recovered["status"] == "ready"
+    assert calls["count"] == 2
+
+
 
 @pytest.mark.asyncio
 async def test_office_conversion_failure_reports_failed_without_path_leak(client, tmp_path, monkeypatch):

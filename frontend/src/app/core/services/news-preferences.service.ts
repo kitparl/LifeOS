@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  STORAGE_ACCOUNT_ID,
+  accountStorageKey,
   readJsonLocalStorage,
   writeJsonLocalStorage,
 } from './preferences-sync';
@@ -46,6 +48,7 @@ function normalizePrefs(raw: unknown): NewsPrefsValue {
 @Injectable({ providedIn: 'root' })
 export class NewsPreferencesService {
   private readonly prefsApi = inject(PreferencesApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
 
   /** Seed from localStorage immediately so News opens on the right view before init() resolves. */
   private readonly prefs = signal<NewsPrefsValue>(this.readLocal());
@@ -58,10 +61,12 @@ export class NewsPreferencesService {
   );
 
   init(): void {
+    const accountId = this.accountId();
     this.applyPrefs(this.readLocal());
 
     this.prefsApi.get<NewsPrefsValue>(PREFS_KEY).subscribe({
       next: (resp) => {
+        if (accountId !== this.accountId()) return;
         if (resp.value && typeof resp.value === 'object') {
           const normalized = normalizePrefs(resp.value);
           this.applyPrefs(normalized);
@@ -98,10 +103,10 @@ export class NewsPreferencesService {
   }
 
   private cacheLocal(value: NewsPrefsValue): void {
-    writeJsonLocalStorage(STORAGE_KEY, value);
+    writeJsonLocalStorage(accountStorageKey(STORAGE_KEY, this.accountId()), value);
   }
 
   private readLocal(): NewsPrefsValue {
-    return normalizePrefs(readJsonLocalStorage<unknown>(STORAGE_KEY, DEFAULT_PREFS));
+    return normalizePrefs(readJsonLocalStorage<unknown>(accountStorageKey(STORAGE_KEY, this.accountId()), DEFAULT_PREFS));
   }
 }

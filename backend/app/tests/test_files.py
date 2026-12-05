@@ -189,6 +189,7 @@ async def test_quota_413(client, tmp_path, monkeypatch):
     )
     assert second.status_code == 413
     assert "quota" in second.json()["detail"].lower()
+    assert sum(path.is_file() for path in tmp_path.rglob("*")) == 1
 
 
 @pytest.mark.asyncio

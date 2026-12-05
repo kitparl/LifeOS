@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.pagination import Pagination, paginate
 from app.core.timezone import utc_now
 from app.modules.integrations.garmin.models import ACTIVE_STATUSES, JOB_INTERRUPTED, GarminImportJob
+
+JOB_LEASE = timedelta(minutes=15)
 
 
 class GarminImportRepository:
@@ -48,10 +50,20 @@ class GarminImportRepository:
     async def delete(self, job_id: str) -> None:
         await self.db.execute(delete(GarminImportJob).where(GarminImportJob.id == job_id))
 
+    async def heartbeat(self, job_id: str) -> None:
+        await self.db.execute(update(GarminImportJob).where(
+            GarminImportJob.id == job_id, GarminImportJob.status.in_(ACTIVE_STATUSES),
+        ).values(heartbeat_at=utc_now()))
+
     async def mark_interrupted(self, now: datetime | None = None) -> int:
+        now = now or utc_now()
         result = await self.db.execute(
             update(GarminImportJob)
-            .where(GarminImportJob.status.in_(ACTIVE_STATUSES))
-            .values(status=JOB_INTERRUPTED, finished_at=now or utc_now())
+            .where(
+                GarminImportJob.status.in_(ACTIVE_STATUSES),
+                func.coalesce(GarminImportJob.heartbeat_at, GarminImportJob.started_at, GarminImportJob.created_at)
+                < now - JOB_LEASE,
+            )
+            .values(status=JOB_INTERRUPTED, finished_at=now)
         )
         return result.rowcount or 0

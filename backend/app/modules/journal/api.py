@@ -62,3 +62,20 @@ async def delete_entry(
     db: AsyncSession = Depends(get_db),
 ):
     await JournalService(db).delete_entry(user.id, entry_id)
+
+
+@router.get("/trash", response_model=list[JournalListItem])
+async def list_deleted(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await JournalService(db).list_deleted(user.id)
+
+
+@router.post("/entries/{entry_id}/restore", response_model=JournalResponse)
+async def restore_entry(
+    entry_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await JournalService(db).restore_entry(user.id, entry_id)

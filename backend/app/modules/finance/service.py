@@ -12,9 +12,11 @@ Two rules shape this module:
 import calendar
 from datetime import date
 
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, get_or_404
+from app.modules.auth.models import User
 from app.modules.finance.generation import (
     add_months,
     clamp_day,
@@ -122,6 +124,8 @@ class FinanceService:
     # ==================================================================
 
     async def run_generation(self, user_id: str, through: date | None = None) -> GenerationResult:
+        # Serialize materialization across requests and scheduled workers.
+        await self.repo.db.execute(update(User).where(User.id == user_id).values(id=User.id, updated_at=User.updated_at))
         through = through or self._today()
         recurring_created = await self._generate_recurring(user_id, through)
         emi_created = await self._generate_emi_expenses(user_id, through)
@@ -275,7 +279,6 @@ class FinanceService:
         end: date | None = None,
     ) -> FinanceOverview:
         period_start, period_end = period_bounds(preset, self._today(), start, end)
-        await self.run_generation(user_id)
         totals = await self.repo.period_totals(user_id, period_start, period_end)
         return FinanceOverview(
             period_start=period_start,
@@ -292,7 +295,6 @@ class FinanceService:
         end: date | None = None,
     ) -> ExpenseBreakdown:
         period_start, period_end = period_bounds(preset, self._today(), start, end)
-        await self.run_generation(user_id)
         rows = await self.repo.category_totals(user_id, period_start, period_end)
         totals = await self.repo.period_totals(user_id, period_start, period_end)
         return ExpenseBreakdown(
@@ -357,7 +359,6 @@ class FinanceService:
     ) -> tuple[list[ExpenseResponse], int, float]:
         """One page of expenses, the matching row count, and the matching amount total."""
         period_start, period_end = period_bounds(preset, self._today(), start, end)
-        await self.run_generation(user_id)
         rows, total = await self.repo.list_in_period(
             user_id,
             "expense",
@@ -572,7 +573,6 @@ class FinanceService:
         return response
 
     async def list_loans(self, user_id: str, status: str | None = None) -> list[LoanResponse]:
-        await self.run_generation(user_id)
         return [await self._loan_response(loan) for loan in await self.repo.list_loans(user_id, status)]
 
     async def get_loan(self, user_id: str, loan_id: str) -> LoanResponse:
@@ -845,7 +845,6 @@ class FinanceService:
 
     async def list_emis(self, user_id: str, loan_id: str) -> list[LoanEMIResponse]:
         get_or_404(await self.repo.get_loan(user_id, loan_id), "Loan not found")
-        await self.run_generation(user_id)
         return [LoanEMIResponse.model_validate(emi) for emi in await self.repo.list_emis(loan_id)]
 
     async def mark_emi_paid(self, user_id: str, loan_id: str, emi_id: str, paid_date: date | None = None) -> LoanEMIResponse:

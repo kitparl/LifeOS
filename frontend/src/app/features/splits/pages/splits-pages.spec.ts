@@ -265,7 +265,7 @@ describe('Split bills pages', () => {
       };
       fixture.componentInstance.markPaid({ debt, method: 'cash' });
       const post = http.expectOne({ method: 'POST', url: `${api}/groups/k7mq2p/settlements` });
-      expect(post.request.body).toEqual({ payee_member_id: 'm-a', amount_rupees: 33.34, method: 'cash' });
+      expect(post.request.body).toEqual({ payee_member_id: 'm-a', amount_rupees: 33.34, method: 'cash', request_id: jasmine.any(String) });
       expect(post.request.headers.get('X-Split-Seat')).toBe('secret-b');
       post.flush({});
       http.expectOne(`${api}/groups/k7mq2p`).flush(groupView({ my_member_id: 'm-b' }));

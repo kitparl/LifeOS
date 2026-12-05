@@ -1,18 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.rate_limit import SlidingWindowLimiter, enforce_ip_limit
-from app.core.security import (
-    cookie_kwargs,
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    verify_token_type,
-)
+from app.core.security import cookie_kwargs
 from app.modules.auth.models import User
 from app.modules.auth.registration_gate import (
     REG_UNLOCK_COOKIE,
@@ -21,7 +14,6 @@ from app.modules.auth.registration_gate import (
     require_registration_unlock,
     verify_gate_credentials,
 )
-from app.modules.auth.repository import UserRepository
 from app.modules.auth.schemas import (
     ChangePasswordRequest,
     GoogleConfigResponse,
@@ -66,7 +58,8 @@ async def register(
     _: None = Depends(require_registration_unlock),
 ):
     service = AuthService(db)
-    _user, access, refresh = await service.register(data)
+    user = await service.register(data)
+    access, refresh = await service.open_session(user.id)
     _set_refresh_cookie(response, refresh)
     return TokenResponse(access_token=access)
 
@@ -79,8 +72,7 @@ async def admin_create_user(
 ):
     """Create a user without logging the caller in as that user."""
     service = AuthService(db)
-    user, _access, _refresh = await service.register(data)
-    return user
+    return await service.register(data)
 
 
 @router.post("/registration-gate/login")
@@ -112,7 +104,8 @@ async def registration_gate_status(request: Request):
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
     service = AuthService(db)
-    _user, access, refresh = await service.login(data.identifier, data.password)
+    user = await service.login(data.identifier, data.password)
+    access, refresh = await service.open_session(user.id)
     _set_refresh_cookie(response, refresh)
     return TokenResponse(access_token=access)
 
@@ -120,13 +113,14 @@ async def login(data: LoginRequest, response: Response, db: AsyncSession = Depen
 @router.get("/google/config", response_model=GoogleConfigResponse)
 async def google_config():
     """Public Google OAuth client ID for the Sign in with Google button (empty = disabled)."""
-    return GoogleConfigResponse(client_id=settings.google_client_id)
+    return GoogleConfigResponse(client_id=get_settings().google_client_id)
 
 
 @router.post("/google", response_model=TokenResponse)
 async def google_login(data: GoogleLoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
     service = AuthService(db)
-    _user, access, refresh = await service.google_login(data.credential)
+    user = await service.google_login(data.credential)
+    access, refresh = await service.open_session(user.id)
     _set_refresh_cookie(response, refresh)
     return TokenResponse(access_token=access)
 
@@ -136,23 +130,16 @@ async def refresh(request: Request, response: Response, db: AsyncSession = Depen
     token = request.cookies.get(REFRESH_COOKIE)
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No refresh token")
-    try:
-        payload = decode_token(token)
-        user_id = verify_token_type(payload, "refresh")
-    except JWTError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token") from exc
-
-    if await UserRepository(db).get_by_id(user_id) is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-
-    new_access = create_access_token(user_id)
-    new_refresh = create_refresh_token(user_id)
-    _set_refresh_cookie(response, new_refresh)
-    return TokenResponse(access_token=new_access)
+    access, refresh_token = await AuthService(db).refresh_session(token)
+    _set_refresh_cookie(response, refresh_token)
+    return TokenResponse(access_token=access)
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    token = request.cookies.get(REFRESH_COOKIE)
+    if token:
+        await AuthService(db).close_session(token)
     _clear_cookie(response, REFRESH_COOKIE)
     return {"ok": True}
 

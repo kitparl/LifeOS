@@ -25,6 +25,7 @@ export interface NewsArticlePage {
   offset: number;
   limit: number;
   has_more: boolean;
+  fetched_at?: string | null;
 }
 
 export interface NewsArticleDetail extends NewsArticle {

@@ -5,20 +5,22 @@ import logging
 import tempfile
 import uuid
 from collections.abc import AsyncIterator
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import Request, status
 from fastapi.responses import Response, StreamingResponse
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import ConflictError, NotFoundError, get_or_404
+from app.core.timezone import as_utc, utc_now
 from app.modules.files.backends import resolve_backend
 from app.modules.files.models import FileRecord
 from app.modules.files.preview.office_converter import (
     ConversionError,
-    ConversionTimeoutError,
     convert_to_pdf,
 )
 from app.modules.files.preview.ooxml import is_ooxml_mime, verify_ooxml_structure
@@ -32,21 +34,7 @@ logger = logging.getLogger(__name__)
 
 CHUNK_SIZE = 64 * 1024
 
-# Per-cache-key locks preventing duplicate conversions of the same document
-# within one worker process. In-process only — see README "known limitations":
-# with multiple uvicorn workers, two workers could each convert a document
-# once concurrently, which is wasteful but not corrupting (cache writes are
-# atomic via temp-file + os.replace, same as LocalStorageBackend).
-_conversion_locks: dict[str, asyncio.Lock] = {}
 _background_tasks: set[asyncio.Task] = set()
-
-
-def _get_lock(cache_key: str) -> asyncio.Lock:
-    lock = _conversion_locks.get(cache_key)
-    if lock is None:
-        lock = asyncio.Lock()
-        _conversion_locks[cache_key] = lock
-    return lock
 
 
 def _cache_key_for(record: FileRecord) -> str:
@@ -122,54 +110,51 @@ class DocumentPreviewService:
         )
 
     async def _ensure_conversion_scheduled(self, record: FileRecord, *, retry: bool = False) -> DocumentPreview:
-        """Idempotent: returns the current (possibly just-created) status row.
-
-        Only the request that wins the insert/reset schedules a conversion —
-        concurrent callers for the same file just observe "processing". A
-        "failed" row is a STABLE terminal state on plain polling — it is only
-        re-attempted when the file changed (cache_key differs) or the caller
-        explicitly asks to retry (`retry=True`). Without this, every routine
-        status poll after a failure would silently reschedule and flip the
-        status back to "processing" before the caller could ever observe
-        "failed".
-        """
+        """Claim stale or retryable conversions before starting detached work."""
         cache_key = _cache_key_for(record)
-        row = await self.db.get(DocumentPreview, record.id)
+        file_id = record.id
+        now = utc_now()
+        stale_before = now - timedelta(seconds=self.settings.conversion_timeout_seconds + 120)
+        row = await self.db.get(DocumentPreview, file_id)
 
-        if row is not None and row.cache_key == cache_key and (row.status != "failed" or not retry):
-            return row
+        if row is None:
+            row = DocumentPreview(
+                file_id=file_id, cache_key=cache_key, preview_type="pdf", status="processing", updated_at=now
+            )
+            try:
+                async with self.db.begin_nested():
+                    self.db.add(row)
+                    await self.db.flush()
+            except IntegrityError:
+                return get_or_404(await self.db.get(DocumentPreview, file_id), "Preview state missing")
+        else:
+            stale = row.status == "processing" and as_utc(row.updated_at) < stale_before
+            if row.cache_key == cache_key and not (stale or (retry and row.status == "failed")):
+                return row
+            claimed = await self.db.scalar(
+                update(DocumentPreview)
+                .where(
+                    DocumentPreview.file_id == file_id,
+                    DocumentPreview.cache_key == row.cache_key,
+                    DocumentPreview.status == row.status,
+                    DocumentPreview.updated_at == row.updated_at,
+                )
+                .values(cache_key=cache_key, status="processing", error=None, cache_path=None, updated_at=now)
+                .returning(DocumentPreview.file_id)
+            )
+            await self.db.refresh(row)
+            if claimed is None:
+                return row
 
-        if row is not None:
-            # Stale cache (re-uploaded) or an explicit retry — (re)convert in place.
-            row.cache_key = cache_key
-            row.status = "processing"
-            row.error = None
-            row.cache_path = None
-            await self.db.flush()
-            self._schedule_conversion(record.id, cache_key)
-            return row
-
-        row = DocumentPreview(file_id=record.id, cache_key=cache_key, preview_type="pdf", status="processing")
-        self.db.add(row)
-        try:
-            await self.db.flush()
-        except IntegrityError:
-            # Lost a race with a concurrent request creating the same row first.
-            await self.db.rollback()
-            return get_or_404(await self.db.get(DocumentPreview, record.id), "Preview state missing")
-        self._schedule_conversion(record.id, cache_key)
-        return row
-
-    def _schedule_conversion(self, file_id: str, cache_key: str) -> None:
-        lock = _get_lock(cache_key)
-        if lock.locked():
-            return  # Already converting in this worker process.
-        task = asyncio.create_task(self._convert(file_id, cache_key, lock))
+        # The detached converter uses a separate session and must see the claim.
+        await self.db.commit()
+        task = asyncio.create_task(self._convert(file_id, cache_key, now))
         _background_tasks.add(task)
         task.add_done_callback(_background_tasks.discard)
+        return row
 
-    async def _convert(self, file_id: str, cache_key: str, lock: asyncio.Lock) -> None:
-        async with lock, self._session_factory() as db:
+    async def _convert(self, file_id: str, cache_key: str, claimed_at: datetime) -> None:
+        async with self._session_factory() as db:
             try:
                 record = await FileRepository(db).get_by_id(file_id)
                 if record is None or _cache_key_for(record) != cache_key:
@@ -186,8 +171,7 @@ class DocumentPreviewService:
                             tmp.write(chunk)
 
                     if is_ooxml_mime(record.content_type) and not verify_ooxml_structure(tmp_input):
-                        await self._mark_failed(db, file_id, "File does not match its declared type")
-                        return
+                        raise ConversionError("File does not match its declared type")
 
                     pdf_bytes = await convert_to_pdf(
                         tmp_input, timeout_seconds=self.settings.conversion_timeout_seconds
@@ -202,24 +186,34 @@ class DocumentPreviewService:
                 tmp_out.write_bytes(pdf_bytes)
                 tmp_out.replace(cache_path)
 
-                row = await db.get(DocumentPreview, file_id)
-                if row is not None:
-                    row.status = "ready"
-                    row.cache_path = str(cache_path)
-                    row.error = None
-                    await db.commit()
-            except (ConversionError, ConversionTimeoutError) as exc:
-                await self._mark_failed(db, file_id, str(exc))
+                await self._finish_conversion(
+                    db, file_id, cache_key, claimed_at, status="ready", cache_path=str(cache_path)
+                )
+            except ConversionError as exc:
+                await self._finish_conversion(
+                    db, file_id, cache_key, claimed_at, status="failed", error=str(exc)
+                )
             except Exception:
                 logger.exception("Unexpected error converting file_id=%s", file_id)
-                await self._mark_failed(db, file_id, "Conversion failed")
+                await db.rollback()
+                await self._finish_conversion(
+                    db, file_id, cache_key, claimed_at, status="failed", error="Conversion failed"
+                )
 
-    async def _mark_failed(self, db: AsyncSession, file_id: str, error: str) -> None:
-        row = await db.get(DocumentPreview, file_id)
-        if row is not None:
-            row.status = "failed"
-            row.error = error
-            await db.commit()
+    async def _finish_conversion(
+        self, db: AsyncSession, file_id: str, cache_key: str, claimed_at: datetime, **values
+    ) -> None:
+        await db.execute(
+            update(DocumentPreview)
+            .where(
+                DocumentPreview.file_id == file_id,
+                DocumentPreview.cache_key == cache_key,
+                DocumentPreview.updated_at == claimed_at,
+                DocumentPreview.status == "processing",
+            )
+            .values(**values)
+        )
+        await db.commit()
 
     async def stream_preview(
         self,

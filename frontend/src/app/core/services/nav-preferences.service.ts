@@ -8,6 +8,8 @@ import {
   isSidebarDestination,
 } from '../../shared/layout/nav-registry';
 import {
+  STORAGE_ACCOUNT_ID,
+  accountStorageKey,
   readJsonLocalStorage,
   writeJsonLocalStorage,
 } from './preferences-sync';
@@ -65,6 +67,7 @@ function migrateFromLegacyPinned(ids: string[]): NavPrefsValue {
 @Injectable({ providedIn: 'root' })
 export class NavPreferencesService {
   private readonly prefsApi = inject(PreferencesApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
 
   private readonly prefs = signal<NavPrefsValue>(buildDefaultPrefs());
 
@@ -81,12 +84,14 @@ export class NavPreferencesService {
   readonly navGroups = computed(() => (NAV_CATEGORIES_ENABLED ? this.categoryGroups() : this.flatGroups()));
 
   init(): void {
+    const accountId = this.accountId();
     // Seed from localStorage while API loads
     const legacy = this.readLegacyLocal();
-    this.prefs.set(migrateFromLegacyPinned(legacy));
+    this.prefs.set(legacy.length ? migrateFromLegacyPinned(legacy) : buildDefaultPrefs());
 
     this.prefsApi.get<NavPrefsValue>(PREFS_KEY).subscribe({
       next: (resp) => {
+        if (accountId !== this.accountId()) return;
         if (resp.value && typeof resp.value === 'object' && Array.isArray(resp.value.visible)) {
           this.prefs.set(this.normalize(resp.value));
           this.cacheLocal(resp.value.visible);
@@ -267,12 +272,12 @@ export class NavPreferencesService {
   }
 
   private cacheLocal(visible: string[]): void {
-    writeJsonLocalStorage(STORAGE_KEY, visible);
+    writeJsonLocalStorage(accountStorageKey(STORAGE_KEY, this.accountId()), visible);
   }
 
   private readLegacyLocal(): string[] {
-    const parsed = readJsonLocalStorage<unknown>(STORAGE_KEY, null);
-    if (!Array.isArray(parsed)) return [...DEFAULT_PINNED_IDS];
+    const parsed = readJsonLocalStorage<unknown>(accountStorageKey(STORAGE_KEY, this.accountId()), null);
+    if (!Array.isArray(parsed)) return [];
     const valid = parsed.filter(
       (id): id is string => typeof id === 'string' && getDestinationById(id) !== undefined,
     );

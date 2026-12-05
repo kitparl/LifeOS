@@ -1,5 +1,6 @@
 import {
   APP_INITIALIZER,
+  computed,
   ApplicationConfig,
   inject,
   isDevMode,
@@ -10,6 +11,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
 
 import { routes } from './app.routes';
+import { STORAGE_ACCOUNT_ID } from './core/services/preferences-sync';
 import { AuthService } from './core/services/auth.service';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { offlineInterceptor } from './core/interceptors/offline.interceptor';
@@ -43,6 +45,13 @@ export const appConfig: ApplicationConfig = {
       useFactory: authBootstrapFactory,
       deps: [AuthService],
       multi: true,
+    },
+    {
+      provide: STORAGE_ACCOUNT_ID,
+      useFactory: () => {
+        const auth = inject(AuthService);
+        return computed(() => auth.user()?.id ?? null);
+      },
     },
     ...NAV_LUCIDE_ICON_PROVIDERS,
   ],

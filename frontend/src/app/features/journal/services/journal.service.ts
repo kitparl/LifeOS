@@ -28,6 +28,14 @@ export class JournalService {
     );
   }
 
+  listDeleted(): Observable<JournalListItem[]> {
+    return this.http.get<JournalListItem[]>(`${environment.apiUrl}/journal/trash`);
+  }
+
+  restore(id: string): Observable<JournalEntry> {
+    return this.http.post<JournalEntry>(`${this.api}/${id}/restore`, {});
+  }
+
   get(id: string): Observable<JournalEntry> {
     return this.http.get<JournalEntry>(`${this.api}/${id}`);
   }

@@ -7,6 +7,7 @@ export interface Notification {
   is_read: boolean;
   channel: string;
   telegram_sent: boolean;
+  telegram_status?: string | null;
   created_at: string;
 }
 

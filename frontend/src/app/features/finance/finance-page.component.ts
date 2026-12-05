@@ -1,4 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { LucideDynamicIcon, LucideRefreshCw, provideLucideIcons } from '@lucide/angular';
 import { ConfirmService } from '../../shared/confirm/confirm.service';
 import { PaginatedListState } from '../../shared/pagination/paginated-list.state';
@@ -276,7 +278,13 @@ export class FinancePageComponent implements OnInit {
 
   readonly activeLoans = signal<Loan[]>([]);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private overviewRead = new Subscription();
+  private expenseRead?: Subscription;
+  private incomeRead?: Subscription;
+
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.overviewRead.unsubscribe());
     this.loadCategories();
     this.loadAll();
   }
@@ -370,28 +378,32 @@ export class FinancePageComponent implements OnInit {
   }
 
   private loadOverview(): void {
+    this.overviewRead.unsubscribe();
+    this.overviewRead = new Subscription();
     const period = this.period();
-    this.finance.overview(period).subscribe({
+    this.overviewRead.add(this.finance.overview(period).subscribe({
       next: (data) => this.overview.set(data),
       error: () => this.error.set('Could not load the finance overview.'),
-    });
-    this.finance.breakdown(period).subscribe({ next: (data) => this.breakdown.set(data) });
-    this.finance
+    }));
+    this.overviewRead.add(this.finance.breakdown(period).subscribe({ next: (data) => this.breakdown.set(data) }));
+    this.overviewRead.add(this.finance
       .listExpenses(period, { limit: 5, offset: 0 })
-      .subscribe({ next: (result) => this.recentExpenses.set(result.items) });
-    this.finance.upcoming(30).subscribe({ next: (items) => this.upcoming.set(items) });
-    this.finance.loanSummary().subscribe({ next: (summary) => this.loanSummary.set(summary) });
-    this.finance.listLoans('ACTIVE').subscribe({ next: (loans) => this.activeLoans.set(loans) });
+      .subscribe({ next: (result) => this.recentExpenses.set(result.items) }));
+    this.finance.upcoming(30).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (items) => this.upcoming.set(items) });
+    this.finance.loanSummary().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (summary) => this.loanSummary.set(summary) });
+    this.finance.listLoans('ACTIVE').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (loans) => this.activeLoans.set(loans) });
   }
 
   private loadExpenses(): void {
-    this.finance
+    this.expenseRead?.unsubscribe();
+    this.expenseRead = this.finance
       .listExpenses(this.period(), {
         kind: this.kindFilter(),
         category: this.categoryFilter(),
         limit: this.expensePaging.pageSize,
         offset: this.expensePaging.offset,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.expenses.set(result.items);
@@ -403,11 +415,13 @@ export class FinancePageComponent implements OnInit {
   }
 
   private loadIncome(): void {
-    this.finance
+    this.incomeRead?.unsubscribe();
+    this.incomeRead = this.finance
       .listIncome(this.period(), {
         limit: this.incomePaging.pageSize,
         offset: this.incomePaging.offset,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.income.set(result.items);

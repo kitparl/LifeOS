@@ -127,6 +127,11 @@
                 "glob": "**/*",
                 "input": "drawio-dist",
                 "output": "drawio"
+              },
+              {
+                "glob": "leaflet.css",
+                "input": "node_modules/leaflet/dist",
+                "output": "leaflet/"
               }
             ],
             "styles": [

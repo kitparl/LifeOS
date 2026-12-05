@@ -166,16 +166,6 @@ class FileService:
         size_bytes = stored.size_bytes
         checksum = stored.checksum_sha256 or hasher.hexdigest()
 
-        existing = await self.repo.find_duplicate(user_id, checksum, module, entity_id)
-        if existing:
-            try:
-                await storage.delete(storage_key)
-            except Exception:
-                logger.exception("Failed to clean up duplicate upload: %s", storage_key)
-            raise ConflictError("This file has already been uploaded")
-
-        await self._enforce_quota(user_id, additional=size_bytes)
-
         url = _derived_url(file_id)
         record = FileRecord(
             id=file_id,
@@ -194,12 +184,16 @@ class FileService:
             updated_at=utc_now(),
         )
         try:
+            existing = await self.repo.find_duplicate(user_id, checksum, module, entity_id)
+            if existing:
+                raise ConflictError("This file has already been uploaded")
+            await self._enforce_quota(user_id, additional=size_bytes)
             saved = await self.repo.create(record)
         except Exception:
             try:
                 await storage.delete(storage_key)
             except Exception:
-                logger.exception("Failed to clean up storage object after DB error: %s", storage_key)
+                logger.exception("Failed to clean up an unregistered storage object: %s", storage_key)
             raise
         return _to_response(saved)
 
@@ -303,6 +297,7 @@ class FileService:
                 await backend.delete(record.storage_key)
             except Exception:
                 logger.exception("Failed to delete bytes for %s", record.id)
+                continue
             await self.repo.hard_delete(record)
             purged += 1
         return PurgeResponse(purged=purged)

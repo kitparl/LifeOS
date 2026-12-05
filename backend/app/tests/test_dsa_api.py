@@ -216,6 +216,7 @@ async def test_submit_accepted_updates_progress(client, dsa):
     assert history["total"] == 1 and "code" not in history["items"][0]
 
 
+@pytest.mark.parametrize("test_database_url", ["file"], indirect=True)
 async def test_parallel_first_submissions_all_finish_and_count(client, dsa):
     await dsa()  # 2 workers
     h = await _user(client, "pat")
@@ -294,6 +295,22 @@ async def test_run_checks_example_cases_and_runs_custom_ones(client, dsa):
     assert "debug" in result["stdout"]
     async with client.session_factory() as db:
         assert (await db.execute(select(DsaSubmission))).first() is None  # runs are not stored
+
+
+async def test_run_result_is_readable_from_another_worker(client, dsa):
+    queue = await dsa()
+    headers = await _user(client, "shared_run")
+    accepted = await client.post(
+        f"{BASE}/problems/array-sum/run",
+        json={"language": "python", "code": GOOD, "inputs": [[[1, 2, 3]]]},
+        headers=headers,
+    )
+    assert accepted.status_code == 202, accepted.text
+    await queue.drain()
+    install_queue(None)
+    result = await client.get(f"{BASE}/runs/{accepted.json()['id']}", headers=headers)
+    assert result.status_code == 200, result.text
+    assert result.json()["status"] == "done"
 
 
 async def test_run_wrong_answer_on_example_case(client, dsa):

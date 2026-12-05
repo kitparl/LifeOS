@@ -1,4 +1,4 @@
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ai.service import AiService
@@ -26,16 +26,32 @@ class SearchService:
             return SearchResponse(query=q, total=0, results=[])
         pattern = f"%{q}%"
         results: list[SearchResultItem] = []
+        remaining_offset = offset
+        total = 0
+
+        async def fetch_page(statement, key):
+            nonlocal remaining_offset, total
+            count = await self.db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+            total += count
+            if remaining_offset >= count:
+                remaining_offset -= count
+                return ()
+            if len(results) == limit:
+                return ()
+            page = statement.order_by(key).offset(remaining_offset).limit(limit - len(results))
+            remaining_offset = 0
+            return (await self.db.execute(page)).scalars()
 
         async def add_task_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(Task).where(
                     Task.user_id == user_id,
                     Task.deleted_at.is_(None),
                     or_(Task.title.ilike(pattern), Task.description.ilike(pattern)),
-                )
+                ),
+                Task.id,
             )
-            for t in rows.scalars().all():
+            for t in rows:
                 results.append(
                     SearchResultItem(
                         module="tasks",
@@ -48,13 +64,14 @@ class SearchService:
                 )
 
         async def add_habit_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(Habit).where(
                     Habit.user_id == user_id,
                     or_(Habit.name.ilike(pattern), Habit.description.ilike(pattern)),
-                )
+                ),
+                Habit.id,
             )
-            for h in rows.scalars().all():
+            for h in rows:
                 results.append(
                     SearchResultItem(
                         module="habits",
@@ -67,11 +84,12 @@ class SearchService:
                 )
 
         async def add_run_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 # Only runs the user logged by hand: synced data stays out of search.
-                select(Run).where(Run.user_id == user_id, Run.notes.ilike(pattern), manual_origin_clause())
+                select(Run).where(Run.user_id == user_id, Run.notes.ilike(pattern), manual_origin_clause()),
+                Run.id,
             )
-            for r in rows.scalars().all():
+            for r in rows:
                 results.append(
                     SearchResultItem(
                         module="running",
@@ -84,13 +102,14 @@ class SearchService:
                 )
 
         async def add_calendar_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(CalendarEvent).where(
                     CalendarEvent.user_id == user_id,
                     or_(CalendarEvent.title.ilike(pattern), CalendarEvent.description.ilike(pattern)),
-                )
+                ),
+                CalendarEvent.id,
             )
-            for e in rows.scalars().all():
+            for e in rows:
                 results.append(
                     SearchResultItem(
                         module="calendar",
@@ -103,7 +122,7 @@ class SearchService:
                 )
 
         async def add_journal_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(JournalEntry).where(
                     JournalEntry.user_id == user_id,
                     or_(
@@ -111,9 +130,10 @@ class SearchService:
                         JournalEntry.content.ilike(pattern),
                         JournalEntry.gratitude.ilike(pattern),
                     ),
-                )
+                ),
+                JournalEntry.id,
             )
-            for j in rows.scalars().all():
+            for j in rows:
                 results.append(
                     SearchResultItem(
                         module="journal",
@@ -126,16 +146,17 @@ class SearchService:
                 )
 
         async def add_vocab_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(Vocabulary)
                 .join(UserVocabulary, UserVocabulary.vocabulary_id == Vocabulary.id)
                 .where(
                     UserVocabulary.user_id == user_id,
                     UserVocabulary.accepted_at.is_not(None),
                     or_(Vocabulary.term.ilike(pattern), Vocabulary.simple_meaning.ilike(pattern)),
-                )
+                ),
+                Vocabulary.id,
             )
-            for v in rows.scalars().all():
+            for v in rows:
                 results.append(
                     SearchResultItem(
                         module="communication",
@@ -148,13 +169,14 @@ class SearchService:
                 )
 
         async def add_writing_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(WritingPractice).where(
                     WritingPractice.user_id == user_id,
                     or_(WritingPractice.title.ilike(pattern), WritingPractice.content.ilike(pattern)),
-                )
+                ),
+                WritingPractice.id,
             )
-            for w in rows.scalars().all():
+            for w in rows:
                 results.append(
                     SearchResultItem(
                         module="communication",
@@ -167,13 +189,14 @@ class SearchService:
                 )
 
         async def add_speaking_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(SpeakingPractice).where(
                     SpeakingPractice.user_id == user_id,
                     or_(SpeakingPractice.title.ilike(pattern), SpeakingPractice.prompt.ilike(pattern)),
-                )
+                ),
+                SpeakingPractice.id,
             )
-            for s in rows.scalars().all():
+            for s in rows:
                 results.append(
                     SearchResultItem(
                         module="communication",
@@ -186,14 +209,15 @@ class SearchService:
                 )
 
         async def add_qa_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(QAEntry).where(
                     QAEntry.user_id == user_id,
                     QAEntry.deleted_at.is_(None),
                     or_(QAEntry.question.ilike(pattern), QAEntry.current_answer.ilike(pattern)),
-                )
+                ),
+                QAEntry.id,
             )
-            for e in rows.scalars().all():
+            for e in rows:
                 results.append(
                     SearchResultItem(
                         module="qa",
@@ -206,13 +230,14 @@ class SearchService:
                 )
 
         async def add_wishlist_rows():
-            rows = await self.db.execute(
+            rows = await fetch_page(
                 select(WishlistItem).where(
                     WishlistItem.user_id == user_id,
                     or_(WishlistItem.title.ilike(pattern), WishlistItem.description.ilike(pattern)),
-                )
+                ),
+                WishlistItem.id,
             )
-            for w in rows.scalars().all():
+            for w in rows:
                 results.append(
                     SearchResultItem(
                         module="wishlist",
@@ -235,9 +260,7 @@ class SearchService:
         await add_qa_rows()
         await add_wishlist_rows()
 
-        total = len(results)
-        page = results[offset : offset + limit]
-        return SearchResponse(query=q, total=total, results=page)
+        return SearchResponse(query=q, total=total, results=results)
 
     async def semantic_search(
         self, user_id: str, query: str, limit: int = 25, offset: int = 0
@@ -250,7 +273,7 @@ class SearchService:
         if not rows:
             await ai.index(user_id)
             rows = await ai.repo.list_for_user(user_id)
-        sources = await ai._retrieve(user_id, q, rows)
+        sources = await ai._retrieve(user_id, q, rows, limit=None)
         all_results = [
             SearchResultItem(
                 module=s.source_type,

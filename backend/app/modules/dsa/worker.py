@@ -12,8 +12,11 @@ import json
 import logging
 from dataclasses import replace
 
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.timezone import as_utc, utc_now
+from app.modules.auth.models import User
 from app.modules.dsa.content.references import find_reference, reference_program
 from app.modules.dsa.judge.client import JudgeUnavailableError
 from app.modules.dsa.judge.queue import RunJob
@@ -28,9 +31,9 @@ from app.modules.dsa.judge.verdict import (
     decide,
     internal_error,
 )
-from app.modules.dsa.models import DsaSubmission, DsaTestCase
+from app.modules.dsa.models import DsaRun, DsaSubmission, DsaTestCase
 from app.modules.dsa.progress import ProgressState, SubmissionFacts, apply_verdict
-from app.modules.dsa.repository import UNFINISHED, CatalogRepository, SubmissionRepository
+from app.modules.dsa.repository import CatalogRepository, SubmissionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +53,17 @@ class JudgeWorker:
 
     async def load_unfinished(self) -> list[str]:
         async with self._sessions() as db:
-            ids = await SubmissionRepository(db).claim_unfinished()
+            await db.execute(delete(DsaRun).where(DsaRun.expires_at <= utc_now()))
+            ids = await SubmissionRepository(db).list_available()
             await db.commit()
         if ids:
             logger.info("dsa: re-queued %d unfinished submission(s)", len(ids))
         return ids
+
+    async def publish_run(self, job: RunJob, *, values: dict) -> None:
+        async with self._sessions() as db:
+            await db.execute(update(DsaRun).where(DsaRun.id == job.id).values(**values))
+            await db.commit()
 
     async def judge_run(self, job: RunJob) -> None:
         job.status = "running"
@@ -70,13 +79,15 @@ class JudgeWorker:
     async def judge_submission(self, submission_id: str) -> None:
         async with self._sessions() as db:
             submissions = SubmissionRepository(db)
+            lease = await submissions.claim(submission_id)
+            if lease is None:
+                return
             submission = await submissions.get_for_judging(submission_id)
-            if submission is None or submission.status not in UNFINISHED:
+            if submission is None:
                 return
             catalog = CatalogRepository(db)
             problem = await catalog.get_problem_by_id(submission.problem_id)
             tests = await catalog.list_tests(submission.problem_id, samples_only=False) if problem else []
-            await submissions.mark_running(submission)
             await db.commit()
             language, code = submission.language, submission.code
 
@@ -97,6 +108,12 @@ class JudgeWorker:
             submissions = SubmissionRepository(db)
             submission = await submissions.get_for_judging(submission_id)
             if submission is None:
+                return
+            await db.execute(update(User).where(User.id == submission.user_id).values(
+                id=User.id, updated_at=User.updated_at,
+            ))
+            await db.refresh(submission)
+            if submission.lease_until is None or as_utc(submission.lease_until) != lease:
                 return
             status = "error" if outcome.verdict == Verdict.INTERNAL_ERROR else "done"
             await submissions.finish(submission, outcome, status=status, failed_test=failed_test(outcome, tests))

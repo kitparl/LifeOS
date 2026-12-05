@@ -16,12 +16,14 @@ export class WishlistService {
   list(opts?: {
     category?: string;
     status?: WishlistStatusFilter;
+    targetYear?: number;
     limit?: number;
     offset?: number;
   }): Observable<WishlistListResult> {
     let params = new HttpParams();
     if (opts?.category) params = params.set('category', opts.category);
     if (opts?.status) params = params.set('status', opts.status);
+    if (opts?.targetYear) params = params.set('target_year', String(opts.targetYear));
     if (opts?.limit != null) params = params.set('limit', String(opts.limit));
     if (opts?.offset != null) params = params.set('offset', String(opts.offset));
     return this.http.get<WishlistListItem[]>(this.api, { params, observe: 'response' }).pipe(

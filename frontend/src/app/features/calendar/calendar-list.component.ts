@@ -5,7 +5,6 @@ import {
   signal,
   inject,
   OnInit,
-  computed,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule, FullCalendarComponent } from '@fullcalendar/angular';

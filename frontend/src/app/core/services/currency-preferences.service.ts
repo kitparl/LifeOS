@@ -6,6 +6,8 @@ import {
   findCurrency,
 } from '../constants/currencies';
 import {
+  STORAGE_ACCOUNT_ID,
+  accountStorageKey,
   readJsonLocalStorage,
   writeJsonLocalStorage,
 } from './preferences-sync';
@@ -34,6 +36,7 @@ function normalize(raw: unknown): CurrencyPrefsValue {
 @Injectable({ providedIn: 'root' })
 export class CurrencyPreferencesService {
   private readonly prefsApi = inject(PreferencesApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
 
   private readonly prefs = signal<CurrencyPrefsValue>({ code: DEFAULT_CURRENCY.code });
 
@@ -43,10 +46,12 @@ export class CurrencyPreferencesService {
   readonly symbol = computed(() => this.currency().symbol);
 
   init(): void {
+    const accountId = this.accountId();
     this.prefs.set(this.readLocal());
 
     this.prefsApi.get<CurrencyPrefsValue>(PREFS_KEY).subscribe({
       next: (resp) => {
+        if (accountId !== this.accountId()) return;
         if (resp.value) {
           const normalized = normalize(resp.value);
           this.prefs.set(normalized);
@@ -84,10 +89,10 @@ export class CurrencyPreferencesService {
   }
 
   private cacheLocal(value: CurrencyPrefsValue): void {
-    writeJsonLocalStorage(STORAGE_KEY, value);
+    writeJsonLocalStorage(accountStorageKey(STORAGE_KEY, this.accountId()), value);
   }
 
   private readLocal(): CurrencyPrefsValue {
-    return normalize(readJsonLocalStorage<unknown>(STORAGE_KEY, { code: DEFAULT_CURRENCY.code }));
+    return normalize(readJsonLocalStorage<unknown>(accountStorageKey(STORAGE_KEY, this.accountId()), { code: DEFAULT_CURRENCY.code }));
   }
 }

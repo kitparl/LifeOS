@@ -24,9 +24,27 @@ import { JournalService } from './services/journal.service';
           <input class="input-field !w-40" formControlName="search" placeholder="Search…" />
           <button type="submit" class="btn-primary text-xs">Filter</button>
         </div>
-        <a routerLink="/journal/new" class="btn-primary text-xs no-underline">New Entry</a>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn-ghost text-xs" (click)="toggleTrash()" [attr.aria-expanded]="trashOpen">
+            Recently deleted
+          </button>
+          <a routerLink="/journal/new" class="btn-primary text-xs no-underline">New Entry</a>
+        </div>
       </form>
 
+      @if (trashOpen) {
+        <section class="panel space-y-2 text-sm" aria-label="Recently deleted entries">
+          @if (trashError) { <p role="alert">{{ trashError }}</p> }
+          @for (entry of deletedEntries; track entry.id) {
+            <div class="flex items-center justify-between gap-2">
+              <span>{{ entry.title || entry.entry_type }} · {{ entry.entry_date | date: 'mediumDate' }}</span>
+              <button type="button" class="btn-ghost text-xs" (click)="restore(entry.id)">Restore</button>
+            </div>
+          } @empty {
+            @if (!trashError) { <p>No entries in the last seven days.</p> }
+          }
+        </section>
+      }
       @if (loading) {
         <p class="text-sm" style="color: var(--text-muted)">Loading entries…</p>
       } @else if (total === 0) {
@@ -107,6 +125,30 @@ export class JournalListComponent implements OnInit {
     return this.markdown.toPlainText(content, 80);
   }
   entries: JournalListItem[] = [];
+  deletedEntries: JournalListItem[] = [];
+  trashOpen = false;
+  trashError = '';
+
+  toggleTrash(): void {
+    this.trashOpen = !this.trashOpen;
+    if (this.trashOpen) this.loadTrash();
+  }
+
+  private loadTrash(): void {
+    this.trashError = '';
+    this.journalService.listDeleted().subscribe({
+      next: (entries) => (this.deletedEntries = entries),
+      error: () => (this.trashError = 'Could not load recently deleted entries.'),
+    });
+  }
+
+  restore(id: string): void {
+    this.journalService.restore(id).subscribe({
+      next: () => { this.loadTrash(); this.load(); },
+      error: (err) => (this.trashError = err.error?.detail || 'Could not restore the entry.'),
+    });
+  }
+
   total = 0;
   loading = false;
   currentPage = 1;

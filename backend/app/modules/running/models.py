@@ -129,6 +129,7 @@ class RaceEvent(Base):
     run_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     finish_time_before_attach: Mapped[int | None] = mapped_column(Integer, nullable=True)
     attended_before_attach: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    skipped_before_attach: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now

@@ -11,6 +11,7 @@ class SectionCreate(BaseModel):
 
 
 class SectionUpdate(BaseModel):
+    base_revision: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=200)
     content: str | None = None
     order_index: int | None = None
@@ -24,6 +25,7 @@ class SectionResponse(BaseModel):
     title: str
     content: str
     order_index: int
+    revision: int
     archived_at: datetime | None = None
     closed_at: datetime | None = None
     created_at: datetime

@@ -6,6 +6,8 @@ import {
   isAvailableHomeModule,
 } from '../../shared/layout/nav-registry';
 import {
+  STORAGE_ACCOUNT_ID,
+  accountStorageKey,
   readJsonLocalStorage,
   writeJsonLocalStorage,
 } from './preferences-sync';
@@ -35,6 +37,7 @@ function normalizePrefs(raw: unknown): HomePrefsValue {
 @Injectable({ providedIn: 'root' })
 export class HomePreferencesService {
   private readonly prefsApi = inject(PreferencesApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
 
   /** Seed from localStorage immediately so `/` can redirect before init(). */
   private readonly prefs = signal<HomePrefsValue>(this.readLocal());
@@ -44,10 +47,12 @@ export class HomePreferencesService {
   readonly groupedOptions = groupedHomeDestinations();
 
   init(): void {
+    const accountId = this.accountId();
     this.applyPrefs(this.readLocal());
 
     this.prefsApi.get<HomePrefsValue>(PREFS_KEY).subscribe({
       next: (resp) => {
+        if (accountId !== this.accountId()) return;
         if (resp.value != null) {
           const normalized = normalizePrefs(resp.value);
           this.applyPrefs(normalized);
@@ -80,10 +85,10 @@ export class HomePreferencesService {
   }
 
   private cacheLocal(value: HomePrefsValue): void {
-    writeJsonLocalStorage(STORAGE_KEY, value);
+    writeJsonLocalStorage(accountStorageKey(STORAGE_KEY, this.accountId()), value);
   }
 
   private readLocal(): HomePrefsValue {
-    return normalizePrefs(readJsonLocalStorage<unknown>(STORAGE_KEY, DEFAULT_PREFS));
+    return normalizePrefs(readJsonLocalStorage<unknown>(accountStorageKey(STORAGE_KEY, this.accountId()), DEFAULT_PREFS));
   }
 }

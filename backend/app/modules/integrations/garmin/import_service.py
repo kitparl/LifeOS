@@ -260,7 +260,7 @@ class GarminImportService:
 
 
 async def mark_interrupted_jobs(factory: async_sessionmaker) -> int:
-    """At startup: imports that were running when the server stopped cannot continue."""
+    """Recover unfinished jobs after their heartbeat has expired."""
     async with factory() as db:
         count = await GarminImportRepository(db).mark_interrupted()
         await db.commit()
@@ -294,15 +294,27 @@ class JobOutcome:
     progress: Progress
 
 
+async def _keep_job_alive(factory: async_sessionmaker, job_id: str) -> None:
+    while True:
+        await asyncio.sleep(30)
+        try:
+            async with factory() as db:
+                await GarminImportRepository(db).heartbeat(job_id)
+                await db.commit()
+        except Exception:
+            logger.exception("Could not renew Garmin import job %s", job_id)
+
+
 async def run_job(factory: async_sessionmaker, job_id: str, user_id: str, work: JobWork, *, label: str) -> JobOutcome:
     """Background entry point shared by uploads and syncs: own session, own failure handling, one notification."""
     progress = Progress()
     started = time.monotonic()
     status, job_error = JOB_FINISHED, None
+    heartbeat = asyncio.create_task(_keep_job_alive(factory, job_id))
     try:
         async with factory() as db:
             repo = GarminImportRepository(db)
-            await repo.update_fields(job_id, status=JOB_RUNNING, started_at=utc_now())
+            await repo.update_fields(job_id, status=JOB_RUNNING, started_at=utc_now(), heartbeat_at=utc_now())
             await db.commit()
             try:
                 await work(db, repo, progress)
@@ -321,6 +333,8 @@ async def run_job(factory: async_sessionmaker, job_id: str, user_id: str, work: 
     except Exception:
         logger.exception("Garmin %s job %s could not be finalised", label, job_id)
     finally:
+        heartbeat.cancel()
+        await asyncio.gather(heartbeat, return_exceptions=True)
         logger.info(
             "Garmin %s finished job=%s user=%s status=%s files=%s created=%s duplicates=%s failed=%s "
             "health_days=%s seconds=%.1f",

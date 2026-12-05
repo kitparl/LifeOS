@@ -26,7 +26,7 @@ import {
   normalizeTag,
   stickyNoteDisplayTitle,
 } from '../models/sticky-note.models';
-import { StickyNoteUpdate, StickyNotesService } from '../services/sticky-notes.service';
+import { StickyNotesService } from '../services/sticky-notes.service';
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -176,6 +176,9 @@ const AUTOSAVE_DEBOUNCE_MS = 1500;
 
         <div class="flex items-center gap-2 text-xs text-[var(--text-muted)]">
           <span aria-live="polite">{{ saveStatusLabel() }}</span>
+          @if (saveStatus() === 'error') {
+            <button type="button" class="btn-ghost text-xs" (click)="retrySave()">Retry</button>
+          }
           @if (note?.updated_at) {
             <span>Edited {{ note!.updated_at | date: 'MMM d, h:mm a' }}</span>
           }
@@ -216,11 +219,12 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
   readonly color = signal<StickyNoteColor>('yellow');
   readonly isPinned = signal(false);
   readonly tags = signal<string[]>([]);
-  readonly saveStatus = signal<'idle' | 'saving' | 'saved'>('idle');
+  readonly saveStatus = signal<'idle' | 'saving' | 'saved' | 'error'>('idle');
   tagDraft = '';
 
   private readonly dirty$ = new Subject<void>();
   private focused = false;
+  private closing = false;
   /** id of the note whose text is currently loaded into title()/content(); undefined = not yet loaded this open. */
   private syncedNoteId: string | null | undefined = undefined;
 
@@ -243,6 +247,7 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
     this.moreMenuOpen = false;
     if (!this.open) {
       this.focused = false;
+      this.closing = false;
       this.syncedNoteId = undefined;
       return;
     }
@@ -275,6 +280,8 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
         return 'Saving…';
       case 'saved':
         return 'Saved';
+      case 'error':
+        return 'Could not save';
       default:
         return '';
     }
@@ -310,13 +317,13 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
     this.colorMenuOpen = false;
     // Only persist immediately if the note already exists — choosing a
     // color before typing anything shouldn't create an empty note.
-    if (this.note?.id) this.patchExisting({ color });
+    if (this.note?.id) this.save();
   }
 
   togglePin(): void {
     const next = !this.isPinned();
     this.isPinned.set(next);
-    if (this.note?.id) this.patchExisting({ is_pinned: next });
+    if (this.note?.id) this.save();
   }
 
   async onDelete(): Promise<void> {
@@ -336,8 +343,12 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
 
   onClose(): void {
     this.commitTagDraft();
-    if (this.isDirty()) this.save();
-    this.closed.emit();
+    if (this.isDirty() || this.saveStatus() === 'saving') {
+      this.closing = true;
+      this.save();
+    } else {
+      this.closed.emit();
+    }
   }
 
   private isDirty(): boolean {
@@ -345,7 +356,9 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
       return this.title().trim().length > 0 || this.content().trim().length > 0 || this.tags().length > 0;
     }
     return (
-      this.title() !== (this.note.title ?? '') ||
+      this.title().trim() !== (this.note.title ?? '') ||
+      this.color() !== this.note.color ||
+      this.isPinned() !== this.note.is_pinned ||
       this.content() !== (this.note.content ?? '') ||
       !this.tagsEqual(this.tags(), this.note.tags ?? [])
     );
@@ -357,25 +370,36 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
 
   /** Debounced autosave while typing: creates the note on first non-blank input, updates it after. */
   private save(): void {
-    if (!this.isDirty()) return;
-    const title = this.title().trim() || null;
-    const content = this.content();
-    const tags = this.tags();
-    if (this.note?.id) {
-      this.patchExisting({ title, content, tags });
-      return;
-    }
-    // Tags alone are enough to create a note — tagging is an intentional act.
-    if (!title && !content.trim() && tags.length === 0) return;
+    if (this.saveStatus() === 'saving' || !this.isDirty()) return;
+    const payload = {
+      title: this.title().trim() || null,
+      content: this.content(),
+      color: this.color(),
+      is_pinned: this.isPinned(),
+      tags: this.tags(),
+    };
+    const id = this.note?.id;
     this.saveStatus.set('saving');
-    this.service
-      .create({ title, content, color: this.color(), is_pinned: this.isPinned(), tags })
-      .subscribe((created) => {
-        this.note = created;
-        this.tags.set(created.tags ?? []);
+    const operation = id ? this.service.update(id, payload) : this.service.create(payload);
+    operation.subscribe({
+      next: (saved) => {
+        this.note = saved;
+        this.syncedNoteId = saved.id;
         this.saveStatus.set('saved');
-        this.created.emit(created);
-      });
+        if (id) this.updated.emit(saved);
+        else this.created.emit(saved);
+        if (this.isDirty()) this.save();
+        else if (this.closing) this.closed.emit();
+      },
+      error: () => {
+        this.closing = false;
+        this.saveStatus.set('error');
+      },
+    });
+  }
+
+  retrySave(): void {
+    this.save();
   }
 
   onTagDraftInput(event: Event): void {
@@ -414,21 +438,6 @@ export class StickyNoteEditorModalComponent implements AfterViewInit, OnChanges 
 
   /** Tag chips change is a discrete action — persist immediately rather than waiting on the debounce. */
   private persistTags(): void {
-    if (this.note?.id) {
-      this.patchExisting({ tags: this.tags() });
-    } else {
-      this.save();
-    }
-  }
-
-  /** Immediate PATCH for a note that already exists. */
-  private patchExisting(payload: StickyNoteUpdate): void {
-    if (!this.note?.id) return;
-    this.saveStatus.set('saving');
-    this.service.update(this.note.id, payload).subscribe((updated) => {
-      this.note = updated;
-      this.saveStatus.set('saved');
-      this.updated.emit(updated);
-    });
+    this.save();
   }
 }

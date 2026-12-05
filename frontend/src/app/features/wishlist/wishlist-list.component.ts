@@ -34,6 +34,8 @@ import { WishlistService } from './services/wishlist.service';
               </button>
             }
           </div>
+          <input type="number" aria-label="Target year" placeholder="Target year" min="1900" max="9999"
+                 class="input-field !w-28" formControlName="targetYear" (change)="applyFilters()" />
           <select class="input-field !w-auto" formControlName="category" (change)="applyFilters()">
             <option value="">All categories</option>
             @for (c of categories(); track c) {
@@ -126,6 +128,7 @@ export class WishlistListComponent implements OnInit {
   filters = this.fb.nonNullable.group({
     status: '' as WishlistStatusFilter,
     category: '',
+    targetYear: this.fb.control<number | null>(null),
   });
 
   ngOnInit(): void {
@@ -192,12 +195,13 @@ export class WishlistListComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    const { category, status } = this.filters.getRawValue();
+    const { category, status, targetYear } = this.filters.getRawValue();
     const offset = (this.currentPage - 1) * this.pageSize;
     this.wishlistService
       .list({
         category: category || undefined,
         status: status || undefined,
+        targetYear: targetYear !== null && targetYear >= 1900 && targetYear <= 9999 ? targetYear : undefined,
         limit: this.pageSize,
         offset,
       })

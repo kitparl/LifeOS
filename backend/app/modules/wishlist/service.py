@@ -19,9 +19,10 @@ class WishlistService:
         status: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        target_year: int | None = None,
     ) -> tuple[list[WishlistListItem], int]:
         items, total = await self.repo.list_items(
-            user_id, category=category, status=status, limit=limit, offset=offset
+            user_id, category=category, status=status, limit=limit, offset=offset, target_year=target_year
         )
         return [WishlistListItem.model_validate(i) for i in items], total
 

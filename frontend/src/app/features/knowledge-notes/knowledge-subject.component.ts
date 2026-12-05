@@ -580,7 +580,7 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      this.service.updateSection(sec.id, { title: raw.title, content: raw.content }).subscribe({
+      this.service.updateSection(sec.id, { title: raw.title, content: raw.content, base_revision: sec.revision }).subscribe({
         next: (updated) => {
           this.lastSavedTitle = raw.title;
           this.lastSavedContent = raw.content;
@@ -774,10 +774,10 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
   }
 
   toggleSectionClosed(sec: KnowledgeSection, closed: boolean): void {
-    this.service.updateSection(sec.id, { closed }).subscribe({
+    this.service.updateSection(sec.id, { closed, base_revision: sec.revision }).subscribe({
       next: (updated) => {
         sec.closed_at = updated.closed_at ?? null;
-        this.patchSection({ ...sec, closed_at: updated.closed_at ?? null });
+        this.patchSection({ ...sec, closed_at: sec.closed_at, revision: updated.revision });
         if (closed && this.selected()?.id === sec.id) {
           this.previewOnly.set(true);
         }
@@ -879,7 +879,7 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
     if (!section) return;
     const next = stripFileMarkdown(section.content, doc.id);
     if (next === section.content) return;
-    this.service.updateSection(section.id, { title: section.title, content: next }).subscribe({
+    this.service.updateSection(section.id, { title: section.title, content: next, base_revision: section.revision }).subscribe({
       next: (updated) => this.patchSection({ ...updated, content: next }),
     });
   }
@@ -920,7 +920,7 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
     }
     const wasNew = this.newlyCreatedSectionIds.has(sec.id);
     this.syncState.set('saving');
-    this.service.updateSection(sec.id, { title: raw.title, content: raw.content }).subscribe({
+    this.service.updateSection(sec.id, { title: raw.title, content: raw.content, base_revision: sec.revision }).subscribe({
       next: (updated) => {
         this.lastSavedTitle = raw.title;
         this.lastSavedContent = raw.content;
@@ -941,7 +941,10 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
           }
         }
       },
-      error: () => this.syncState.set('unsaved'),
+      error: (err) => {
+        this.syncState.set('unsaved');
+        if (err.status === 409) this.importError.set('This section was changed elsewhere. Copy your draft before reloading.');
+      },
     });
   }
 
@@ -1059,9 +1062,10 @@ export class KnowledgeSubjectComponent implements OnInit, AfterViewChecked {
     const s = this.subject();
     const section = s?.chapters.flatMap((c) => c.sections).find((sec) => sec.id === target.id);
     if (!section || value === section.title) return;
-    this.service.updateSection(target.id, { title: value }).subscribe({
-      next: () => {
+    this.service.updateSection(target.id, { title: value, base_revision: section.revision }).subscribe({
+      next: (updated) => {
         section.title = value;
+        section.revision = updated.revision;
         if (this.selected()?.id === section.id) {
           this.suppressDirty = true;
           this.form.controls.title.setValue(value);

@@ -1,7 +1,10 @@
 
+from sqlalchemy import or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import get_or_404
+from app.modules.integrations.notifications.outbox_repository import OutboxRepository
+from app.modules.notifications.models import Notification
 from app.modules.notifications.repository import NotificationRepository
 from app.modules.notifications.schemas import (
     NotificationCreate,
@@ -57,17 +60,21 @@ class NotificationService:
     async def send_telegram(self, user_id: str, notification_id: str) -> TelegramSendResponse:
         n = get_or_404(await self.repo.get_by_id(user_id, notification_id), "Notification not found")
 
-        from app.modules.integrations.notifications.notifier import NotifierMessage
         from app.modules.integrations.notifications.notifier_registry import build_user_notifier
 
         notifier = await build_user_notifier(self.repo.db, user_id, provider="telegram")
         if notifier is None:
             return TelegramSendResponse(sent=False, detail="Telegram not configured")
 
-        result = await notifier.send(NotifierMessage(text=n.message, parse_mode="HTML"))
-        if not result.ok:
-            return TelegramSendResponse(sent=False, detail=result.detail or "Telegram send failed")
+        claimed = await self.repo.db.scalar(update(Notification).where(
+            Notification.id == n.id, Notification.user_id == user_id,
+            Notification.telegram_sent.is_(False),
+            or_(Notification.telegram_status.is_(None), Notification.telegram_status == "failed"),
+        ).values(telegram_status="queued").returning(Notification.id))
+        if claimed is None:
+            if n.telegram_sent:
+                return TelegramSendResponse(sent=True, detail="Telegram message already sent")
+            return TelegramSendResponse(sent=False, queued=True, detail="Telegram delivery already queued")
 
-        n.telegram_sent = True
-        await self.repo.db.flush()
-        return TelegramSendResponse(sent=True, detail="Telegram message sent")
+        await OutboxRepository(self.repo.db).enqueue(user_id, n.message, parse_mode="", notification_id=n.id)
+        return TelegramSendResponse(sent=False, queued=True, detail="Telegram delivery queued")

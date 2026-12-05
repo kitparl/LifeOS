@@ -1,10 +1,11 @@
 
+from datetime import date
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.pagination import Pagination, paginate
-from app.core.timezone import utc_today
 from app.modules.habits.models import Habit, HabitLog
 from app.modules.habits.schemas import HabitCreate, HabitUpdate
 
@@ -60,8 +61,7 @@ class HabitRepository:
         await self.db.delete(habit)
         await self.db.flush()
 
-    async def complete_today(self, habit: Habit) -> HabitLog:
-        today = utc_today()
+    async def complete_today(self, habit: Habit, today: date) -> HabitLog:
         existing = next((log for log in habit.logs if log.log_date == today), None)
         if existing:
             return existing
@@ -71,8 +71,7 @@ class HabitRepository:
         await self.db.refresh(habit, ["logs"])
         return log
 
-    async def uncomplete_today(self, habit: Habit) -> None:
-        today = utc_today()
+    async def uncomplete_today(self, habit: Habit, today: date) -> None:
         log = next((entry for entry in habit.logs if entry.log_date == today), None)
         if log:
             await self.db.delete(log)

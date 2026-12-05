@@ -32,7 +32,7 @@ import { LineChartComponent } from '../../../shared/charts/line-chart.component'
             title="Focus Hours"
             [value]="data()!.focus_hours"
             unit="h"
-            [subtitle]="'Planned from routines'"
+            [subtitle]="'Estimated using currently active routines'"
           />
           <app-kpi-card
             title="Deep Work"

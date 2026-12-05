@@ -59,7 +59,7 @@ describe('HomePreferencesService', () => {
   });
 
   it('keeps the local seed when the API has no preference', () => {
-    localStorage.setItem('lifeos-home-prefs', JSON.stringify({ moduleId: 'finance' }));
+    localStorage.setItem('lifeos-home-prefs:guest', JSON.stringify({ moduleId: 'finance' }));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -86,7 +86,7 @@ describe('HomePreferencesService', () => {
     expect(req.request.body).toEqual({ value: { moduleId: 'journal' } });
     req.flush({ key: 'home', value: { moduleId: 'journal' } });
 
-    const cached = JSON.parse(localStorage.getItem('lifeos-home-prefs') || '{}');
+    const cached = JSON.parse(localStorage.getItem('lifeos-home-prefs:guest') || '{}');
     expect(cached.moduleId).toBe('journal');
   });
 

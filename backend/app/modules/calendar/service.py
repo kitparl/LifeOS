@@ -1,10 +1,10 @@
 import calendar
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import CALENDAR_EVENT_CREATED, EntityCreated, event_bus
-from app.core.exceptions import get_or_404
+from app.core.exceptions import BadRequestError, get_or_404
 from app.core.timezone import as_utc
 from app.modules.calendar.models import CalendarEvent
 from app.modules.calendar.repository import CalendarRepository
@@ -28,14 +28,16 @@ def expand_recurring_event(
         return [EventListItem.model_validate(event)]
 
     duration = None
-    if event.ends_at is not None:
+    if event.ends_at is not None and event.ends_at > event.starts_at:
         duration = event.ends_at - event.starts_at
 
     items: list[EventListItem] = []
-    # Walk from a few days before the window so weekly/monthly anchors aren't missed.
-    cursor_date = (start - timedelta(days=1)).date()
-    last_date = (end + timedelta(days=1)).date()
-    anchor = event.starts_at
+    anchor = as_utc(event.starts_at)
+    start = as_utc(start)
+    end = as_utc(end)
+    window_tz = anchor.tzinfo
+    cursor_date = max(anchor.date(), (start.astimezone(window_tz) - (duration or timedelta())).date())
+    last_date = end.astimezone(window_tz).date()
     event_kind = getattr(event, "event_kind", None) or "normal"
 
     while cursor_date <= last_date:
@@ -55,16 +57,9 @@ def expand_recurring_event(
 
         if include and cursor_date >= anchor.date():
             starts_at = datetime.combine(cursor_date, anchor.timetz())
-            # SQLite often returns naive datetimes; align with the query window tz.
-            if starts_at.tzinfo is None:
-                tz = anchor.tzinfo or start.tzinfo or end.tzinfo
-                if tz is not None:
-                    starts_at = starts_at.replace(tzinfo=tz)
             ends_at = starts_at + duration if duration is not None else None
-            if ends_at is not None and ends_at < start:
-                cursor_date += timedelta(days=1)
-                continue
-            if starts_at > end:
+            before_window = ends_at <= start if duration and ends_at else starts_at < start
+            if starts_at >= end or before_window:
                 cursor_date += timedelta(days=1)
                 continue
             items.append(
@@ -84,7 +79,7 @@ def expand_recurring_event(
             )
         cursor_date += timedelta(days=1)
 
-    return items or [EventListItem.model_validate(event)]
+    return items
 
 
 class CalendarService:
@@ -100,6 +95,12 @@ class CalendarService:
         limit: int | None = 25,
         offset: int = 0,
     ) -> tuple[list[EventListItem], int]:
+        if start is not None:
+            start = as_utc(start).astimezone(timezone.utc)
+        if end is not None:
+            end = as_utc(end).astimezone(timezone.utc)
+        if start is not None and end is not None and end <= start:
+            raise BadRequestError("end must be after start")
         events = await self.repo.list_events(user_id, start=start, end=end)
         items: list[EventListItem] = []
         if start is not None and end is not None:

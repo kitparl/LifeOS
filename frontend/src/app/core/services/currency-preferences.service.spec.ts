@@ -7,7 +7,7 @@ describe('CurrencyPreferencesService', () => {
   let service: CurrencyPreferencesService;
 
   beforeEach(() => {
-    localStorage.removeItem('lifeos-currency-prefs');
+    localStorage.removeItem('lifeos-currency-prefs:guest');
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });

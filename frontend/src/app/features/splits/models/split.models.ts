@@ -39,6 +39,7 @@ export type SplitExpensePayload = {
 } & ({ member_ids: string[]; shares?: never } | { shares: SplitShareInput[]; member_ids?: never });
 
 export interface SplitSettlementPayload {
+  request_id?: string;
   payee_member_id: string;
   amount_rupees: number;
   method: SplitSettlementMethod;

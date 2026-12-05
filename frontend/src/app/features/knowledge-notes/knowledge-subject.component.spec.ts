@@ -34,6 +34,7 @@ const subject: KnowledgeSubjectDetail = {
       sections: [
         {
           id: 's1',
+          revision: 1,
           chapter_id: 'c1',
           title: 'Test',
           content: 'hello',
@@ -379,15 +380,15 @@ describe('KnowledgeSubjectComponent', () => {
 
   it('marks a section completed and reopens it', () => {
     notes.updateSection.and.returnValue(
-      of({ ...structuredClone(subject.chapters[0].sections[0]), closed_at: now })
+      of({ ...structuredClone(subject.chapters[0].sections[0]), closed_at: now, revision: 2 })
     );
     component.toggleSectionClosed(component.subject()!.chapters[0].sections[0], true);
-    expect(notes.updateSection).toHaveBeenCalledWith('s1', { closed: true });
+    expect(notes.updateSection).toHaveBeenCalledWith('s1', { closed: true, base_revision: 1 });
     notes.updateSection.and.returnValue(
       of({ ...structuredClone(subject.chapters[0].sections[0]), closed_at: null })
     );
     component.toggleSectionClosed(component.subject()!.chapters[0].sections[0], false);
-    expect(notes.updateSection).toHaveBeenCalledWith('s1', { closed: false });
+    expect(notes.updateSection).toHaveBeenCalledWith('s1', { closed: false, base_revision: 2 });
   });
 
   it('opens subject rename, edit details, and delete from the overflow menu', () => {
@@ -556,6 +557,7 @@ describe('KnowledgeSubjectComponent', () => {
     expect(notes.updateSection).toHaveBeenCalledWith('s1', {
       title: 'Changed title',
       content: 'hello',
+      base_revision: 1,
     });
     expect(component.syncState()).toBe('synced');
     expect(component.previewOnly()).toBeTrue();
@@ -599,6 +601,7 @@ describe('KnowledgeSubjectComponent', () => {
     expect(notes.updateSection).toHaveBeenCalledWith('s1', {
       title: 'Test',
       content: 'See\nmore',
+      base_revision: 1,
     });
   });
 
@@ -646,6 +649,7 @@ describe('KnowledgeSubjectComponent', () => {
       chapter_id: 'c1',
       title: 'Other',
       content: 'See [notes.pdf](/api/v1/files/pdf1/content)',
+      revision: 3,
       order_index: 1,
       created_at: now,
       updated_at: now,
@@ -669,6 +673,7 @@ describe('KnowledgeSubjectComponent', () => {
     expect(notes.updateSection).toHaveBeenCalledWith('s9', {
       title: 'Other',
       content: 'See',
+      base_revision: 3,
     });
     expect(notes.listDocuments).toHaveBeenCalled();
   });

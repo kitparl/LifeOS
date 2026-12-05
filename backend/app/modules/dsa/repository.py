@@ -2,12 +2,14 @@
 
 CatalogRepository reads/writes the global catalog. SubmissionRepository and NoteRepository own per-user data:
 every user-facing method takes `user_id` and filters by it (a foreign id simply isn't found).
-The `*_for_judging` / `claim_unfinished` methods are for the judge worker only (system context).
+The claim and completion methods are for the judge worker only (system context).
 """
 
 from __future__ import annotations
 
-from sqlalchemy import delete, func, select, update
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
@@ -16,7 +18,7 @@ from app.modules.dsa.judge.verdict import JudgeOutcome
 from app.modules.dsa.models import DsaNote, DsaPattern, DsaProblem, DsaSubmission, DsaTestCase, DsaUserProgress
 from app.modules.dsa.progress import ProgressState
 
-UNFINISHED = ("pending", "running")
+SUBMISSION_LEASE = timedelta(minutes=15)
 
 
 class CatalogRepository:
@@ -166,9 +168,21 @@ class SubmissionRepository:
     async def get_for_judging(self, submission_id: str) -> DsaSubmission | None:
         return await self.db.get(DsaSubmission, submission_id)
 
-    async def mark_running(self, submission: DsaSubmission) -> None:
-        submission.status = "running"
-        await self.db.flush()
+    @staticmethod
+    def _available(now: datetime):
+        return or_(
+            DsaSubmission.status == "pending",
+            (DsaSubmission.status == "running")
+            & or_(DsaSubmission.lease_until.is_(None), DsaSubmission.lease_until <= now),
+        )
+
+    async def claim(self, submission_id: str) -> datetime | None:
+        now = utc_now()
+        until = now + SUBMISSION_LEASE
+        result = await self.db.execute(update(DsaSubmission).where(
+            DsaSubmission.id == submission_id, self._available(now),
+        ).values(status="running", lease_until=until))
+        return until if result.rowcount else None
 
     async def finish(
         self, submission: DsaSubmission, outcome: JudgeOutcome, *, status: str, failed_test: dict | None
@@ -183,17 +197,12 @@ class SubmissionRepository:
         submission.failed_test = failed_test
         submission.message = outcome.message
         submission.finished_at = utc_now()
+        submission.lease_until = None
         await self.db.flush()
 
-    async def claim_unfinished(self) -> list[str]:
-        """Ids of submissions left pending/running (e.g. by a restart), reset to pending, oldest first."""
-        result = await self.db.execute(
-            select(DsaSubmission.id).where(DsaSubmission.status.in_(UNFINISHED)).order_by(DsaSubmission.created_at)
-        )
-        ids = list(result.scalars())
-        if ids:
-            await self.db.execute(update(DsaSubmission).where(DsaSubmission.id.in_(ids)).values(status="pending"))
-        return ids
+    async def list_available(self) -> list[str]:
+        return list(await self.db.scalars(select(DsaSubmission.id)
+            .where(self._available(utc_now())).order_by(DsaSubmission.created_at).limit(200)))
 
 
 class NoteRepository:

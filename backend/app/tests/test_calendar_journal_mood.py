@@ -76,3 +76,45 @@ async def test_mood_upsert_and_stats(client):
     stats = await client.get("/api/v1/mood/stats", headers=headers)
     assert stats.status_code == 200
     assert stats.json()["avg_happiness"] == 4.0
+
+
+@pytest.mark.asyncio
+async def test_calendar_list_uses_half_open_overlapping_windows(client):
+    token = await _auth_token(client, "calendar-window@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    for title, starts, ends, recurrence in [
+        ("Monthly anchor", "2025-01-31T08:00:00Z", None, "monthly"),
+        ("Old point", "2025-02-02T08:00:00Z", None, "none"),
+        ("Start boundary", "2025-02-03T00:00:00Z", None, "none"),
+        ("End boundary", "2025-02-08T00:00:00Z", None, "none"),
+        ("Overlap", "2025-02-02T08:00:00Z", "2025-02-04T00:00:00Z", "none"),
+    ]:
+        created = await client.post("/api/v1/calendar/events", headers=headers, json={
+            "title": title, "starts_at": starts, "ends_at": ends, "recurrence": recurrence,
+        })
+        assert created.status_code == 201, created.text
+    listed = await client.get("/api/v1/calendar/events", headers=headers, params={
+        "start": "2025-02-03T00:00:00Z", "end": "2025-02-08T00:00:00Z",
+    })
+    assert listed.status_code == 200, listed.text
+    assert [row["title"] for row in listed.json()] == ["Overlap", "Start boundary"]
+
+
+@pytest.mark.asyncio
+async def test_journal_delete_and_restore_preserves_entry(client):
+    token = await _auth_token(client, "journal-trash@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    response = await client.post("/api/v1/journal/entries", headers=headers, json={
+        "entry_date": "2025-02-03", "entry_type": "reflection", "content": "Keep this draft",
+    })
+    assert response.status_code == 201, response.text
+    original = response.json()
+    entry_id = original["id"]
+    url = f"/api/v1/journal/entries/{entry_id}"
+    assert (await client.delete(url, headers=headers)).status_code == 204
+    assert (await client.get(url, headers=headers)).status_code == 404
+    deleted = await client.get("/api/v1/journal/trash", headers=headers)
+    assert [row["id"] for row in deleted.json()] == [entry_id]
+    restored = await client.post(f"{url}/restore", headers=headers)
+    assert restored.status_code == 200, restored.text
+    assert restored.json() == original

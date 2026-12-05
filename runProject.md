@@ -163,19 +163,44 @@ Remember: with `ENV=production`, startup fails if `SECRET_KEY` is still the defa
 
 ---
 
-## Database
+## Database and attachment backups
+
+Run the backup from `backend/` with the virtual environment active. It uses the configured SQLite or PostgreSQL database and collects attachments from the storage backend recorded for each file. This includes recoverable files in the trash. Pause LifeOS and any other workers that write or purge files while making a backup so the database snapshot and attachment contents agree.
 
 ```bash
-# SQLite (default local / simple VPS setups)
-ls -lh ~/LifeOS/backend/*.db 2>/dev/null
-sqlite3 ~/LifeOS/backend/lifeos_dev.db '.tables'
-# Backup
-cp ~/LifeOS/backend/lifeos_dev.db ~/backups/lifeos-$(date +%F).db
-
-# Postgres (if DATABASE_URL points there)
-# echo $DATABASE_URL from .env, then:
-# pg_dump "$DATABASE_URL" > ~/backups/lifeos-$(date +%F).sql
+cd ~/LifeOS/backend
+source .venv/bin/activate
+mkdir -p ~/backups
+bundle="$HOME/backups/lifeos-$(date +%Y%m%d-%H%M%S)"
+python -m app.backup create "$bundle"
+python -m app.backup verify "$bundle"
 ```
+
+Keep the whole bundle together in private storage. It contains personal data, password hashes, and encrypted integration credentials. Save the deployment configuration and encryption keys separately so you can recover the credentials. The bundle includes the database and registered attachments. Browser-only data, server configuration, and generated preview files are outside that scope.
+
+### Restore SQLite
+
+Choose a destination directory that does not yet exist. The restore creates `lifeos.sqlite3` and an `uploads/` directory under it, including bytes originally stored in S3 or R2. The source database and storage are unchanged.
+
+```bash
+python -m app.backup restore "$bundle" "$HOME/backups/lifeos-rehearsal"
+```
+
+For the restored instance, set `DATABASE_URL` to `sqlite+aiosqlite:////absolute/path/to/lifeos-rehearsal/lifeos.sqlite3`, set `UPLOAD_DIR` to the restored `uploads/` path, and use `STORAGE_BACKEND=local`. Use a separate `PREVIEW_CACHE_DIR` so cached documents can be regenerated.
+
+### Restore PostgreSQL
+
+Install `pg_dump` for backup and `pg_restore` for recovery. Use compatible PostgreSQL client tools and create a dedicated empty target database before running the restore. Database roles and server-level configuration are managed separately. [pg_dump documentation](https://www.postgresql.org/docs/current/app-pgdump.html) · [pg_restore documentation](https://www.postgresql.org/docs/current/app-pgrestore.html)
+
+Supply the target connection in `LIFEOS_RESTORE_DATABASE_URL` through your environment or secret manager. Leave the production `DATABASE_URL` alone during rehearsal.
+
+```bash
+python -m app.backup restore "$bundle" "$HOME/backups/lifeos-pg-rehearsal"
+```
+
+The target database receives the restored records. The output directory contains `uploads/` and a `RESTORED` marker after both the database and file work finish. If a restore fails after the database load begins, inspect the dedicated target and use a new empty database for retries. For the restored instance, point `DATABASE_URL` to the target, set `UPLOAD_DIR` to the restored directory, and use `STORAGE_BACKEND=local`.
+
+For a recovery rehearsal, check representative records and attachments before switching the service to the recovered database. Keep an instance used for rehearsal isolated from external services because starting LifeOS can activate saved integrations and scheduled deliveries. Restore only bundles from trusted sources.
 
 ---
 

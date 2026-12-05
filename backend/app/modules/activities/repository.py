@@ -32,6 +32,11 @@ class ActivityRepository:
             self.db.add(series)
             await self.db.flush()
 
+    async def has_series(self, activity_id: str) -> bool:
+        return await self.db.scalar(select(ActivitySeries.activity_id).where(
+            ActivitySeries.activity_id == activity_id
+        )) is not None
+
     async def get_series(self, activity_id: str) -> ActivitySeries | None:
         return await self.db.get(ActivitySeries, activity_id)
 

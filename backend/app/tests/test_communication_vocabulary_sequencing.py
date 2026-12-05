@@ -222,6 +222,7 @@ async def test_reload_returns_same_active_set(client):
 # PRD §47 "Concurrency" — no two simultaneous Change requests get the same vocabulary
 # --------------------------------------------------------------------------
 
+@pytest.mark.parametrize("test_database_url", ["file"], indirect=True)
 async def test_concurrent_changes_never_allocate_duplicate_vocabulary(client):
     await _seed_vocab(client, count=40)
     h = await _auth(client, "seq7@example.com")

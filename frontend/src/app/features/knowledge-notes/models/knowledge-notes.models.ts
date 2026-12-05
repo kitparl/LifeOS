@@ -25,6 +25,7 @@ export interface KnowledgeSection {
   chapter_id: string;
   title: string;
   content: string;
+  revision?: number;
   order_index: number;
   created_at: string;
   updated_at: string;
@@ -104,6 +105,7 @@ export interface SectionCreate {
 }
 
 export interface SectionUpdate {
+  base_revision?: number;
   title?: string;
   content?: string;
   order_index?: number;

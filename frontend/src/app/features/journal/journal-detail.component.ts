@@ -81,7 +81,7 @@ export class JournalDetailComponent implements OnInit {
   }
 
   remove(): void {
-    if (!this.entry || !confirm('Delete this journal entry permanently?')) return;
+    if (!this.entry || !confirm('Move this journal entry to Recently deleted for seven days?')) return;
     this.journalService.delete(this.entry.id).subscribe({
       next: () => this.router.navigate(['/journal']),
     });

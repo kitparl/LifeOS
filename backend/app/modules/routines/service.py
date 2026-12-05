@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, get_or_404
 from app.core.taxonomy import merge_names
+from app.core.timezone import utc_now
 from app.modules.calendar.schemas import EventListItem
 from app.modules.routines.expiry import period_is_outside_today
 from app.modules.routines.models import ROUTINE_AREAS, ROUTINE_CATEGORIES
@@ -97,7 +98,8 @@ class RoutineService:
         end_date = end if end is not None else getattr(routine, "end_date", None)
         if is_active is None:
             is_active = bool(getattr(routine, "is_active", True))
-        if period_is_outside_today(start_date, end_date):
+        today = utc_now().astimezone(self._resolve_tz(routine.timezone)).date()
+        if period_is_outside_today(start_date, end_date, today):
             return False
         return is_active
 
@@ -144,10 +146,11 @@ class RoutineService:
         return clean
 
     async def deactivate_expired(self, today: date | None = None) -> int:
-        today = today or date.today()
+        now = utc_now()
         count = 0
         for routine in await self.repo.list_active_all():
-            if period_is_outside_today(routine.start_date, routine.end_date, today):
+            local_today = today or now.astimezone(self._resolve_tz(routine.timezone)).date()
+            if period_is_outside_today(routine.start_date, routine.end_date, local_today):
                 routine.is_active = False
                 count += 1
         if count:
@@ -179,7 +182,8 @@ class RoutineService:
             for routine in routines:
                 if weekday not in routine.days_of_week:
                     continue
-                start_bound = getattr(routine, "start_date", None) or date.today()
+                tz = self._resolve_tz(routine.timezone)
+                start_bound = routine.start_date or utc_now().astimezone(tz).date()
                 end_bound = getattr(routine, "end_date", None)
                 if day < start_bound:
                     continue
@@ -188,12 +192,11 @@ class RoutineService:
                 skip_set = set(getattr(routine, "skip_dates", []) or [])
                 if day.isoformat() in skip_set:
                     continue
-                tz = self._resolve_tz(routine.timezone)
                 for block in routine.blocks:
                     starts_at = datetime.combine(day, block.start_time, tzinfo=tz)
                     ends_at = datetime.combine(day, block.end_time, tzinfo=tz)
                     # Keep only occurrences overlapping the requested window
-                    if ends_at < start or starts_at > end:
+                    if ends_at <= start or starts_at >= end:
                         continue
                     items.append(
                         EventListItem(

@@ -64,3 +64,16 @@ async def test_export_tasks_json(client):
     resp = await client.get("/api/v1/export/tasks", headers=headers, params={"format": "json"})
     assert resp.status_code == 200
     assert "Export task" in resp.text
+
+
+@pytest.mark.asyncio
+async def test_all_export_lists_supported_modules_and_preserves_scope(client):
+    token = await _auth_token(client, "manifest-export@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    result = await client.get("/api/v1/export/all", headers=headers, params={"format": "json"})
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert body["_manifest"]["format_version"] == 1
+    assert body["_manifest"]["includes_file_bytes"] is False
+    assert {"finance", "planner", "knowledge_notes", "mood", "files", "travel"} <= set(body["_manifest"]["modules"])
+    assert body["files"] == []

@@ -1,9 +1,11 @@
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError
-from app.core.timezone import as_utc, start_of_day_utc
+from app.core.timezone import as_utc, local_day_start_utc, safe_zone
+from app.modules.auth.repository import UserRepository
 from app.modules.calendar.schemas import EventListItem
 from app.modules.calendar.service import CalendarService
 from app.modules.tasks.due_dates import noon_utc
@@ -83,10 +85,11 @@ class TimelineService:
     async def _calendar(
         self, user_id: str, start: date, end: date, enabled: set[str]
     ) -> list[TimelineItem]:
+        zone = safe_zone(await UserRepository(self.db).get_timezone(user_id), ZoneInfo("UTC"))
         events, _ = await CalendarService(self.db).list_events(
             user_id,
-            start=start_of_day_utc(start),
-            end=start_of_day_utc(end + timedelta(days=1)),
+            start=local_day_start_utc(start, zone),
+            end=local_day_start_utc(end + timedelta(days=1), zone),
             limit=None,
         )
         items: list[TimelineItem] = []
@@ -111,8 +114,9 @@ class TimelineService:
         return items
 
     async def _tasks(self, user_id: str, start: date, end: date) -> list[TimelineItem]:
+        zone = safe_zone(await UserRepository(self.db).get_timezone(user_id), ZoneInfo("UTC"))
         tasks = await self.repo.tasks_due(
-            user_id, start_of_day_utc(start), start_of_day_utc(end + timedelta(days=1))
+            user_id, local_day_start_utc(start, zone), local_day_start_utc(end + timedelta(days=1), zone)
         )
         return [
             TimelineItem(

@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  STORAGE_ACCOUNT_ID,
+  accountStorageKey,
   readJsonLocalStorage,
   writeJsonLocalStorage,
 } from './preferences-sync';
@@ -29,17 +31,20 @@ function normalizePrefs(raw: unknown): EditorPrefsValue {
 @Injectable({ providedIn: 'root' })
 export class EditorPreferencesService {
   private readonly prefsApi = inject(PreferencesApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
 
   private readonly prefs = signal<EditorPrefsValue>({ ...DEFAULT_PREFS });
 
   readonly keymap = computed(() => this.prefs().keymap);
 
   init(): void {
+    const accountId = this.accountId();
     const local = this.readLocal();
     this.applyPrefs(local);
 
     this.prefsApi.get<EditorPrefsValue>(PREFS_KEY).subscribe({
       next: (resp) => {
+        if (accountId !== this.accountId()) return;
         if (resp.value && typeof resp.value === 'object') {
           const normalized = normalizePrefs(resp.value);
           this.applyPrefs(normalized);
@@ -72,10 +77,10 @@ export class EditorPreferencesService {
   }
 
   private cacheLocal(value: EditorPrefsValue): void {
-    writeJsonLocalStorage(STORAGE_KEY, value);
+    writeJsonLocalStorage(accountStorageKey(STORAGE_KEY, this.accountId()), value);
   }
 
   private readLocal(): EditorPrefsValue {
-    return normalizePrefs(readJsonLocalStorage<unknown>(STORAGE_KEY, DEFAULT_PREFS));
+    return normalizePrefs(readJsonLocalStorage<unknown>(accountStorageKey(STORAGE_KEY, this.accountId()), DEFAULT_PREFS));
   }
 }

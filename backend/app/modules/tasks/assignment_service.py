@@ -60,6 +60,19 @@ class AssignmentService:
         )
         return result.scalar_one_or_none()
 
+    async def active_for_tasks(self, task_ids: list[str]) -> dict[str, TaskAssignment]:
+        if not task_ids:
+            return {}
+        rows = await self.db.scalars(
+            select(TaskAssignment)
+            .where(TaskAssignment.task_id.in_(task_ids), TaskAssignment.status.in_(ACTIVE_ASSIGNMENT_STATUSES))
+            .order_by(TaskAssignment.assigned_at.desc(), TaskAssignment.id)
+        )
+        active: dict[str, TaskAssignment] = {}
+        for row in rows:
+            active.setdefault(row.task_id, row)
+        return active
+
     async def list_for_task(self, task_id: str) -> list[TaskAssignment]:
         result = await self.db.execute(
             select(TaskAssignment)

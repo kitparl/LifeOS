@@ -333,14 +333,18 @@ async def test_only_one_import_runs_at_a_time(api):
 async def test_unfinished_jobs_are_marked_interrupted_at_startup(api):
     _, user_id = await register(api)
     async with api.session_factory() as db:
-        db.add(GarminImportJob(user_id=user_id, status=JOB_RUNNING))
+        from app.core.timezone import utc_now
+
+        db.add(GarminImportJob(user_id=user_id, status=JOB_RUNNING, created_at=utc_now() - timedelta(hours=1)))
+        db.add(GarminImportJob(user_id=user_id, status=JOB_RUNNING, heartbeat_at=utc_now()))
         await db.commit()
 
     assert await mark_interrupted_jobs(api.session_factory) == 1
 
     async with api.session_factory() as db:
-        job = (await db.execute(select(GarminImportJob))).scalar_one()
-    assert job.status == JOB_INTERRUPTED and job.finished_at is not None
+        old_job, active_job = (await db.scalars(select(GarminImportJob).order_by(GarminImportJob.created_at))).all()
+    assert old_job.status == JOB_INTERRUPTED and old_job.finished_at is not None
+    assert active_job.status == JOB_RUNNING
 
 
 @pytest.mark.asyncio

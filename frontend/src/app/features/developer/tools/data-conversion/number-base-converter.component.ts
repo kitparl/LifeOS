@@ -44,9 +44,9 @@ const BASES: { base: Base; label: string; prefix: string }[] = [
             <div class="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-3 py-2">
               <div class="min-w-0 flex-1">
                 <p class="text-xs text-[var(--text-muted)]">{{ b.label }}</p>
-                <p class="truncate font-mono text-sm">{{ b.prefix }}{{ converted()[b.base] }}</p>
+                <p class="truncate font-mono text-sm">{{ converted()[b.base] }}</p>
               </div>
-              <app-copy-button [text]="b.prefix + converted()[b.base]" />
+              <app-copy-button [text]="converted()[b.base]" />
             </div>
           }
         </div>
@@ -60,18 +60,31 @@ export class NumberBaseConverterToolComponent {
   readonly input = signal('42');
   readonly error = signal<string | null>(null);
 
-  readonly decimalValue = computed<number | null>(() => {
-    const cleaned = this.input().trim().replace(/^0[bxo]/i, '');
-    if (!cleaned) return null;
-    const n = parseInt(cleaned, this.inputBase());
-    return Number.isNaN(n) ? null : n;
+  readonly decimalValue = computed<bigint | null>(() => {
+    const { base, prefix } = this.bases.find((option) => option.base === this.inputBase())!;
+    const value = this.input().trim().match(/^([+-]?)(.+)$/);
+    if (!value) return null;
+    const [, sign, raw] = value;
+    const digits = prefix && raw.toLowerCase().startsWith(prefix) ? raw.slice(2) : raw;
+    const allowed = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[0-9a-f]+$/i };
+    if (!allowed[base].test(digits)) return null;
+    const magnitude = BigInt(prefix + digits);
+    return sign === '-' ? -magnitude : magnitude;
   });
 
-  readonly converted = computed<Record<Base, string>>(() => {
-    const n = this.decimalValue();
-    if (n === null) return { 2: '', 8: '', 10: '', 16: '' };
-    return { 2: n.toString(2), 8: n.toString(8), 10: n.toString(10), 16: n.toString(16) };
-  });
+  private format(base: Base, prefix: string): string {
+    const value = this.decimalValue();
+    if (value === null) return '';
+    const magnitude = value < 0n ? -value : value;
+    return (value < 0n ? '-' : '') + prefix + magnitude.toString(base);
+  }
+
+  protected readonly converted = computed<Record<Base, string>>(() => ({
+    2: this.format(2, '0b'),
+    8: this.format(8, '0o'),
+    10: this.format(10, ''),
+    16: this.format(16, '0x'),
+  }));
 
   setInputBase(base: Base): void {
     this.inputBase.set(base);

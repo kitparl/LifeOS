@@ -4,10 +4,12 @@ Pure money logic is tested directly (with Hypothesis for the invariants); everyt
 that crosses the trust boundary (seat secrets, open/closed links) is tested through the API.
 """
 
+import asyncio
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import pytest
 from app.core.short_codes import SHORT_CODE_ALPHABET
@@ -603,6 +605,31 @@ async def test_pending_payment_reduces_the_price_and_blocks_paying_twice(client)
     assert (await _pay(client, code, bala["seat_secret"], asha["member_id"], 200)).status_code == 201
     debt = (await _balances(client, code))["debts"][0]
     assert debt["amount_paise"] == 0 and debt["upi_uri"] is None
+
+
+@pytest.mark.parametrize("test_database_url", ["file"], indirect=True)
+async def test_concurrent_split_payments_and_replay_only_record_one_payment(client):
+    code, (asha, bala) = await _group_with(client, "Asha", "Bala")
+    ids = [asha["member_id"], bala["member_id"]]
+    assert (await _bill(client, code, asha["seat_secret"], asha["member_id"], ids, 100)).status_code == 201
+
+    async def pay(request_id):
+        return await client.post(
+            f"{BASE}/groups/{code}/settlements", headers=_seat(bala["seat_secret"]),
+            json={
+                "payee_member_id": asha["member_id"], "amount_rupees": 50, "method": "cash",
+                "request_id": str(request_id),
+            },
+        )
+
+    request_ids = (uuid4(), uuid4())
+    first, second = await asyncio.gather(*(pay(request_id) for request_id in request_ids))
+    assert sorted([first.status_code, second.status_code]) == [201, 400]
+    winner = 0 if first.status_code == 201 else 1
+    replay = await pay(request_ids[winner])
+    assert replay.status_code == 201
+    assert replay.json()["id"] == (first, second)[winner].json()["id"]
+    assert (await _balances(client, code))["debts"][0]["pending_paise"] == 5000
 
 
 async def test_debt_has_upi_uri_only_when_the_payee_has_a_vpa(client):

@@ -464,6 +464,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   syncLabel(): string | null {
     const status = this.sync.status();
     if (status === 'offline') return 'Offline';
+    if (status === 'error') return 'Sync error';
     const pending = this.sync.pendingCount();
     if (pending > 0) return `${pending} pending`;
     return status === 'syncing' ? 'Syncing…' : null;
@@ -472,6 +473,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   syncDotColor(): string {
     const status = this.sync.status();
     if (status === 'syncing') return 'var(--warning)';
+    if (status === 'error') return 'var(--danger)';
     if (status === 'offline') return 'var(--text-faint)';
     return 'var(--success)';
   }

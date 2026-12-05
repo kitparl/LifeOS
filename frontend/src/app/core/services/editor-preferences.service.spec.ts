@@ -46,7 +46,7 @@ describe('EditorPreferencesService', () => {
   });
 
   it('seeds from localStorage before API responds', () => {
-    localStorage.setItem('lifeos-editor-prefs', JSON.stringify({ keymap: 'vim' }));
+    localStorage.setItem('lifeos-editor-prefs:guest', JSON.stringify({ keymap: 'vim' }));
 
     service.init();
     expect(service.keymap()).toBe('vim');
@@ -64,7 +64,7 @@ describe('EditorPreferencesService', () => {
     expect(req.request.body).toEqual({ value: { keymap: 'vim' } });
     req.flush({ key: 'editor', value: { keymap: 'vim' } });
 
-    const cached = JSON.parse(localStorage.getItem('lifeos-editor-prefs') || '{}');
+    const cached = JSON.parse(localStorage.getItem('lifeos-editor-prefs:guest') || '{}');
     expect(cached.keymap).toBe('vim');
   });
 });

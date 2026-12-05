@@ -4,6 +4,9 @@ import { Router } from '@angular/router';
 import {
   Observable,
   catchError,
+  defer,
+  firstValueFrom,
+  from,
   map,
   of,
   share,
@@ -40,6 +43,7 @@ export class AuthService {
   /** Single-flight subject: ongoing refresh observable shared across concurrent 401s */
   private refreshInFlight$: Observable<string> | null = null;
 
+  private sessionGeneration = 0;
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
   /** Called once at app startup via APP_INITIALIZER */
@@ -122,6 +126,7 @@ export class AuthService {
   }
 
   logout(): Observable<void> {
+    this.sessionGeneration += 1;
     this.cancelRefreshTimer();
     return this.http
       .post<{ ok: boolean }>(`${environment.apiUrl}/auth/logout`, {}, { withCredentials: true })
@@ -167,6 +172,7 @@ export class AuthService {
   refresh(): Observable<string> {
     if (this.refreshInFlight$) return this.refreshInFlight$;
 
+    const generation = this.sessionGeneration;
     this.refreshInFlight$ = this.attemptRefresh().pipe(
       tap(() => {
         this.refreshInFlight$ = null;
@@ -174,7 +180,7 @@ export class AuthService {
       }),
       catchError((err) => {
         this.refreshInFlight$ = null;
-        this.clearSession();
+        if (generation === this.sessionGeneration) this.clearSession();
         return throwError(() => err);
       }),
       share(),
@@ -183,12 +189,22 @@ export class AuthService {
   }
 
   private attemptRefresh(): Observable<string> {
-    return this.http
-      .post<TokenResponse>(`${environment.apiUrl}/auth/refresh`, {}, { withCredentials: true })
-      .pipe(
-        tap((res) => this.setToken(res.access_token)),
-        map((res) => res.access_token),
+    const generation = this.sessionGeneration;
+    const request = () => {
+      if (generation !== this.sessionGeneration) return throwError(() => new Error('Session changed during refresh'));
+      return this.http.post<TokenResponse>(
+        `${environment.apiUrl}/auth/refresh`, {}, { withCredentials: true },
       );
+    };
+    // Tabs share one rotating cookie. Read and rotate it one tab at a time.
+    const refresh = typeof navigator !== 'undefined' && navigator.locks
+      ? defer(() => from(navigator.locks.request('lifeos.auth.refresh', () => firstValueFrom(request()))))
+      : request();
+    return refresh.pipe(map((res) => {
+      if (generation !== this.sessionGeneration) throw new Error('Session changed during refresh');
+      this.setToken(res.access_token);
+      return res.access_token;
+    }));
   }
 
   private setToken(token: string): void {
@@ -196,6 +212,7 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.sessionGeneration += 1;
     this.cancelRefreshTimer();
     this.accessToken.set(null);
     this.user.set(null);

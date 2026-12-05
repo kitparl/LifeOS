@@ -19,6 +19,7 @@ class NotificationResponse(BaseModel):
     is_read: bool
     channel: str
     telegram_sent: bool
+    telegram_status: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -45,4 +46,5 @@ class NotificationSettingsUpdate(BaseModel):
 
 class TelegramSendResponse(BaseModel):
     sent: bool
+    queued: bool = False
     detail: str

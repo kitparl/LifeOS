@@ -11,6 +11,8 @@ export class LifeOSDatabase extends Dexie {
       syncOperations: 'id, createdAt',
       entityCache: 'key, fetchedAt',
     });
+    this.version(2).stores({ syncOperations: 'id, accountId, createdAt' })
+      .upgrade((transaction) => transaction.table('entityCache').clear());
   }
 }
 

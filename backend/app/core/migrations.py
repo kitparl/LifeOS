@@ -51,6 +51,9 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("integration_connections", "webhook_secret", "VARCHAR(64)"),
     # Integrations: actionable notification keyboards
     ("pending_notifications", "reply_markup_json", "TEXT"),
+    ("pending_notifications", "notification_id", "VARCHAR(36)"),
+    ("pending_notifications", "dispatch_started_at", "TIMESTAMP WITH TIME ZONE"),
+    ("notifications", "telegram_status", "VARCHAR(16)"),
     # Running: optional shoe name on runs and race events
     ("runs", "shoe", "VARCHAR(80)"),
     ("race_events", "shoe", "VARCHAR(80)"),
@@ -67,8 +70,10 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("race_events", "run_id", "VARCHAR(36)"),
     ("race_events", "finish_time_before_attach", "INTEGER"),
     ("race_events", "attended_before_attach", "BOOLEAN"),
+    ("race_events", "skipped_before_attach", "BOOLEAN"),
     ("garmin_import_jobs", "origin", "VARCHAR(8) DEFAULT 'upload'"),
     ("garmin_import_jobs", "health_days", "INTEGER DEFAULT 0"),
+    ("garmin_import_jobs", "heartbeat_at", "TIMESTAMP WITH TIME ZONE"),
     # Routines: period window + skip dates
     ("routines", "start_date", "DATE"),
     ("routines", "end_date", "DATE"),
@@ -81,6 +86,7 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("wishlist_items", "photos", "TEXT"),  # JSON list of image URLs
     # Auth: public username system (nullable until backfill_usernames)
     ("users", "username", "VARCHAR(30)"),
+    ("split_settlements", "request_id", "VARCHAR(36)"),
     ("users", "username_changed_at", "TIMESTAMP"),
     ("users", "username_change_count", "INTEGER DEFAULT 0"),
     ("users", "is_admin", "BOOLEAN DEFAULT FALSE"),
@@ -96,6 +102,7 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("file_records", "updated_at", "TIMESTAMP"),
     # Knowledge notes: section archive (7-day retention before purge)
     ("knowledge_sections", "archived_at", "TIMESTAMP"),
+    ("knowledge_sections", "revision", "INTEGER NOT NULL DEFAULT 1"),
     # Knowledge notes: closed/completed chapters and sections
     ("knowledge_chapters", "closed_at", "TIMESTAMP"),
     ("knowledge_sections", "closed_at", "TIMESTAMP"),
@@ -128,6 +135,7 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("travel_routes", "legs", "JSON"),
     # DSA: snapshot of a submission's first failing test (NULL when accepted or for older rows).
     ("dsa_submissions", "failed_test", "JSON"),
+    ("dsa_submissions", "lease_until", "TIMESTAMP WITH TIME ZONE"),
 ]
 
 _BOOLEAN_DEFAULTS_TO_BACKFILL: list[tuple[str, str]] = [

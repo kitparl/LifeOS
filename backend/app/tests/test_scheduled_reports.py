@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -227,6 +230,37 @@ async def test_report_gate_telegram_disabled(client: AsyncClient):
     assert runs.status_code == 200
     rows = runs.json()
     assert any(r["status"] == "skipped" and r["skip_reason"] == "telegram_disabled" for r in rows)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database_url", ["file"], indirect=True)
+async def test_scheduled_report_delivers_once_across_worker_sessions(client, monkeypatch):
+    from app.core.security import decode_token
+    from app.modules.integrations.scheduling import scheduled_report_service as reports
+
+    token = await _auth_token(client)
+    user_id = decode_token(token)["sub"]
+    updated = await client.put(
+        "/api/v1/integrations/telegram/config",
+        json={"enabled": True, "morning_enabled": True, "timezone": "UTC"},
+        headers=_auth(token),
+    )
+    assert updated.status_code == 200, updated.text
+    send = AsyncMock(return_value=SimpleNamespace(ok=True, detail="sent"))
+    monkeypatch.setattr(reports, "build_user_notifier", AsyncMock(return_value=SimpleNamespace(send=send)))
+    monkeypatch.setitem(reports.BUILDERS, "morning", AsyncMock(
+        return_value=SimpleNamespace(text="Scheduled report", sections={}, is_empty=False),
+    ))
+
+    async def run():
+        async with client.session_factory() as db:
+            result = await reports.ScheduledReportService(db).run(user_id, "morning", scheduled=True)
+            await db.commit()
+            return result
+
+    results = await asyncio.gather(run(), run())
+    assert sum(result.sent for result in results) == 1
+    send.assert_awaited_once()
 
 
 @pytest.mark.asyncio

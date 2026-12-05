@@ -68,7 +68,7 @@ _PARAGRAPH_SPLIT_RE = re.compile(r"\n+")
 _TRUNCATION_MARKER_RE = re.compile(r"\s*…?\s*\[\+\d+ chars\]\s*$")
 
 # Process-local vendor state: short-lived response cache and per-user proxy limiter.
-_vendor_cache: TtlCache[NewsSearchResult | NewsArticleDetail] = TtlCache(
+_vendor_cache: TtlCache[tuple[datetime, NewsSearchResult] | NewsArticleDetail] = TtlCache(
     VENDOR_CACHE_TTL_SECONDS, VENDOR_CACHE_MAX_ENTRIES
 )
 _proxy_limiter: SlidingWindowLimiter | None = None
@@ -179,14 +179,17 @@ class NewsService:
         self._enforce_proxy_limit(proxy_key)
         params = _vendor_params(query)
         key = _cache_key("/v1/search", params)
-        result = _vendor_cache.get(key)
-        if not isinstance(result, NewsSearchResult):
+        cached = _vendor_cache.get(key)
+        if isinstance(cached, tuple):
+            fetched_at, result = cached
+        else:
             try:
                 result = await (await self._client(user_id)).search(params)
             except NewsApiError as exc:
                 logger.warning("FreeNewsAPI search failed: %s", exc.code)
                 raise _to_app_error(exc) from exc
-            _vendor_cache.set(key, result)
+            fetched_at = utc_now()
+            _vendor_cache.set(key, (fetched_at, result))
 
         items = await self._annotate_saved(user_id, dedupe_articles(result.articles))
         next_offset = query.offset + query.limit
@@ -196,6 +199,7 @@ class NewsService:
             total_is_lower_bound=result.total_is_lower_bound,
             offset=query.offset,
             limit=query.limit,
+            fetched_at=fetched_at,
             has_more=bool(result.articles) and next_offset < result.total and next_offset <= VENDOR_MAX_OFFSET,
         )
 

@@ -37,3 +37,12 @@ class UsernameHistory(Base):
     )
     changed_by: Mapped[str] = mapped_column(String(36), nullable=False)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class RefreshSession(Base):
+    __tablename__ = "auth_refresh_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

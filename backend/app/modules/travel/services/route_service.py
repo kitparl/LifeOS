@@ -7,6 +7,7 @@ makes it "stale" as soon as stop order, a stop or the mode changes; the UI then 
 from __future__ import annotations
 
 import logging
+from itertools import pairwise
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -108,12 +109,12 @@ class RouteService:
         if exc.code != "provider_unavailable" or len(stops) < 3:
             return straight_line(stops), exc.code
         legs: list[RouteLeg] = []
-        for a, b in zip(points, points[1:]):
+        for a, b in pairwise(points):
             try:
                 legs.append((await self._google_route(user_id, [a, b], mode)).legs[0])
             except (MapsError, IndexError):
                 legs.append(_straight_leg(a, b))
-        if all(leg.polyline == encode_polyline([a, b]) for leg, (a, b) in zip(legs, zip(points, points[1:]))):
+        if all(leg.polyline == encode_polyline([a, b]) for leg, (a, b) in zip(legs, pairwise(points), strict=True)):
             return straight_line(stops), exc.code
         path = [pt for leg in legs for pt in decode_polyline(leg.polyline)]
         durations = [leg.duration_s for leg in legs]

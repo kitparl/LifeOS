@@ -68,13 +68,13 @@ describe('NEWS_ROUTES', () => {
   });
 
   it('opens on the default category when no tab is given', async () => {
-    localStorage.setItem('lifeos-news-prefs', JSON.stringify({ layout: 'cards', defaultView: 'sports' }));
+    localStorage.setItem('lifeos-news-prefs:guest', JSON.stringify({ layout: 'cards', defaultView: 'sports' }));
     await harness.navigateByUrl('/news');
     expect(el().querySelector('#news-categories-heading')).not.toBeNull();
   });
 
   it('an explicit tab wins over the default category', async () => {
-    localStorage.setItem('lifeos-news-prefs', JSON.stringify({ layout: 'cards', defaultView: 'sports' }));
+    localStorage.setItem('lifeos-news-prefs:guest', JSON.stringify({ layout: 'cards', defaultView: 'sports' }));
     await harness.navigateByUrl('/news?tab=latest');
     expect(el().querySelector('#news-latest-heading')).not.toBeNull();
   });

@@ -28,6 +28,9 @@ class UserRepository:
             return await self.get_by_email(value)
         return await self.get_by_username(value)
 
+    async def get_timezone(self, user_id: str) -> str | None:
+        return await self.db.scalar(select(User.timezone).where(User.id == user_id))
+
     async def get_by_id(self, user_id: str) -> User | None:
         result = await self.db.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()

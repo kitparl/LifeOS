@@ -28,7 +28,7 @@ describe('TimelinePreferencesService', () => {
   });
 
   it('seeds from localStorage before init', () => {
-    localStorage.setItem('lifeos-timeline-prefs', JSON.stringify({ sources: { tasks: false } }));
+    localStorage.setItem('lifeos-timeline-prefs:guest', JSON.stringify({ sources: { tasks: false } }));
     expect(create().overrides()).toEqual({ tasks: false });
   });
 
@@ -50,7 +50,7 @@ describe('TimelinePreferencesService', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ value: { sources: { tasks: false, routines: true } } });
     req.flush({});
-    expect(JSON.parse(localStorage.getItem('lifeos-timeline-prefs') ?? '{}')).toEqual({
+    expect(JSON.parse(localStorage.getItem('lifeos-timeline-prefs:guest') ?? '{}')).toEqual({
       sources: { tasks: false, routines: true },
     });
   });

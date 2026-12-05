@@ -96,8 +96,9 @@ class TaskService:
             offset=offset,
         )
         items: list[TaskListItem] = []
+        assignments = await self.assignments.active_for_tasks([task.id for task in tasks])
         for t in tasks:
-            active = await self.assignments.get_active(t.id)
+            active = assignments.get(t.id)
             visible_subs = [s for s in t.subtasks if s.deleted_at is None]
             items.append(
                 TaskListItem(

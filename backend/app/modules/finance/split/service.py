@@ -255,6 +255,8 @@ class SplitService:
 
     async def add_expense(self, code: str, seat_secret: str | None, data: ExpenseCreate) -> ExpenseOut:
         group = await self._group(code)
+        await self.repo.lock_ledger(group.id)
+        await self.repo.db.refresh(group)
         me = await self._require_seat(group, seat_secret)
         self._require_open(group)
         if await self.repo.count_expenses(group.id) >= MAX_EXPENSES:
@@ -286,6 +288,8 @@ class SplitService:
     async def delete_expense(self, code: str, seat_secret: str | None, expense_id: str) -> None:
         """Remove a wrong bill. Only whoever added it, or the group creator, while the link is open."""
         group = await self._group(code)
+        await self.repo.lock_ledger(group.id)
+        await self.repo.db.refresh(group)
         me = await self._require_seat(group, seat_secret)
         self._require_open(group)
         expense = await self.repo.get_expense(group.id, expense_id)
@@ -344,11 +348,20 @@ class SplitService:
     async def mark_paid(self, code: str, seat_secret: str | None, data: SettlementCreate) -> SettlementOut:
         """The payer records a payment. It moves balances only once the payee confirms."""
         group = await self._group(code)
+        await self.repo.lock_ledger(group.id)
+        await self.repo.db.refresh(group)
         payer = await self._require_seat(group, seat_secret)
         payee = await self._member(group, data.payee_member_id)
         if payee.id == payer.id:
             raise BadRequestError("You cannot pay yourself")
         amount = rupees_to_paise(data.amount_rupees)
+        request_id = str(data.request_id) if data.request_id else None
+        if request_id:
+            existing = await self.repo.find_payment_request(group.id, payer.id, request_id)
+            if existing:
+                if (existing.payee_member_id, existing.amount_paise, existing.method) != (payee.id, amount, data.method):
+                    raise ConflictError("This payment request was already used")
+                return _settlement_out(existing)
         ledger = await self._ledger(group)
         debt = next((d for d in ledger.debts() if (d.payer, d.payee) == (payer.id, payee.id)), None)
         remaining = payable(debt, ledger.payments(SETTLEMENT_PAID)) if debt else 0
@@ -360,6 +373,7 @@ class SplitService:
             payee_member_id=payee.id,
             amount_paise=amount,
             status=SETTLEMENT_PAID,
+            request_id=request_id,
             method=data.method,
         )
         await self.repo.add(settlement)
@@ -372,6 +386,8 @@ class SplitService:
         if settlement is None or group is None:
             raise NotFoundError("Payment not found")
         seat = await self._require_seat(group, seat_secret)
+        await self.repo.lock_ledger(group.id)
+        await self.repo.db.refresh(settlement)
         if seat.id != settlement.payee_member_id:
             raise ForbiddenError("Only the person who was paid can confirm")
         if settlement.status != SETTLEMENT_CONFIRMED:
@@ -386,6 +402,8 @@ class SplitService:
 
     async def end(self, code: str, seat_secret: str | None) -> None:
         group = await self._group(code)
+        await self.repo.lock_ledger(group.id)
+        await self.repo.db.refresh(group)
         seat = await self._require_seat(group, seat_secret)
         if not seat.is_creator:
             raise ForbiddenError("Only the person who created the group can end it")

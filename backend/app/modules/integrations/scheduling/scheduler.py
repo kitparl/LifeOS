@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime
+from datetime import datetime
 from typing import TypeVar
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -86,7 +86,7 @@ async def _run_user_report(user_id: str, job_type: str) -> None:
 
     async with async_session_factory() as session:
         try:
-            result = await ScheduledReportService(session).run(user_id, job_type)
+            result = await ScheduledReportService(session).run(user_id, job_type, scheduled=True)
             await session.commit()
             logger.info(
                 "Scheduled %s for user=%s sent=%s", job_type, user_id, result.sent
@@ -116,6 +116,12 @@ async def _run_outbox_drain() -> None:
     from app.modules.integrations.notifications.dispatcher import dispatch_pending_notifications
 
     await dispatch_pending_notifications(limit=50)
+
+
+async def _run_journal_purge() -> None:
+    from app.modules.journal.service import JournalService
+
+    await _run_in_session("Journal trash purge", lambda session: JournalService(session).purge_deleted())
 
 
 async def _run_qa_purge() -> None:
@@ -159,6 +165,27 @@ async def _run_google_calendar_sync() -> None:
         logger.exception("Google Calendar sync job failed")
 
 
+async def _run_finance_generation() -> None:
+    from sqlalchemy import select, union
+
+    from app.modules.finance.models import FinanceRecurring, Loan
+    from app.modules.finance.service import FinanceService
+
+    async with async_session_factory() as session:
+        users = list(await session.scalars(union(
+            select(FinanceRecurring.user_id).where(FinanceRecurring.is_active.is_(True)),
+            select(Loan.user_id).where(Loan.status == "ACTIVE"),
+        )))
+    for user_id in users:
+        await _run_in_session("Finance generation", lambda session, user_id=user_id: FinanceService(session).run_generation(user_id))
+
+
+async def _run_garmin_recovery() -> None:
+    from app.modules.integrations.garmin.import_service import mark_interrupted_jobs
+
+    await mark_interrupted_jobs(async_session_factory)
+
+
 async def _run_garmin_sync() -> None:
     from app.modules.integrations.garmin.sync_service import sync_all_enabled as sync_all_garmin
 
@@ -172,7 +199,7 @@ async def _run_routines_expire() -> None:
     from app.modules.routines.service import RoutineService
 
     n = await _run_in_session(
-        "Routine expiry", lambda session: RoutineService(session).deactivate_expired(date.today())
+        "Routine expiry", lambda session: RoutineService(session).deactivate_expired()
     )
     if n is not None:
         logger.info("Expired %s routines", n)
@@ -314,6 +341,10 @@ def start_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=3600,
     )
     _scheduler.add_job(
+        _run_journal_purge, trigger=CronTrigger(hour=0, minute=8, timezone=IST),
+        id="journal_purge", replace_existing=True, max_instances=1,
+    )
+    _scheduler.add_job(
         _run_qa_purge,
         trigger=CronTrigger(hour=0, minute=5, timezone=IST),
         id="qa_purge",
@@ -354,6 +385,14 @@ def start_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=600,
     )
     # Once a day, late morning: by then last night's sleep has usually reached Garmin.
+    _scheduler.add_job(
+        _run_finance_generation, trigger=IntervalTrigger(minutes=15), id="finance_generation",
+        replace_existing=True, max_instances=1,
+    )
+    _scheduler.add_job(
+        _run_garmin_recovery, trigger=IntervalTrigger(minutes=5), id="garmin_recovery",
+        replace_existing=True, max_instances=1,
+    )
     _scheduler.add_job(
         _run_garmin_sync,
         trigger=CronTrigger(hour=10, minute=30, timezone=IST),

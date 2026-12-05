@@ -163,6 +163,7 @@ export class KnowledgeNotesService {
       this.updateSection(section.id, {
         title: section.title,
         content: section.content,
+        base_revision: section.revision,
       })
     );
   }

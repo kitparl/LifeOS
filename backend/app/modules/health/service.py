@@ -117,8 +117,8 @@ class HealthService:
 
     async def get_today(self, user_id: str) -> HealthTodayResponse:
         today = await self._user_today(user_id)
-        upper = today + timedelta(days=1)
-        merged = self._merge(await self.repo.days_between(user_id, upper - timedelta(days=LOOKBACK_FOR_TODAY_DAYS), upper))
+        start = today - timedelta(days=LOOKBACK_FOR_TODAY_DAYS - 1)
+        merged = self._merge(await self.repo.days_between(user_id, start, today))
         if not merged:
             return HealthTodayResponse(day=None, is_today=False, metrics=[])
         latest = max(merged)

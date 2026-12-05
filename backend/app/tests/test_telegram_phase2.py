@@ -171,7 +171,9 @@ async def test_dispatcher_marks_sent():
         max_attempts=5,
     )
     dispatcher = NotificationDispatcher(db)
+    dispatcher.repo.mark_interrupted = AsyncMock()
     dispatcher.repo.fetch_dispatchable = AsyncMock(return_value=[row])
+    dispatcher.repo.reserve = AsyncMock(return_value=True)
     dispatcher.repo.mark_sent = AsyncMock()
     dispatcher.repo.mark_failed = AsyncMock()
 

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import timedelta
 
 from pydantic import ValidationError
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,16 +21,17 @@ from app.core.exceptions import (
 )
 from app.core.pagination import Pagination
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.timezone import as_utc, utc_now
 from app.modules.auth.models import User
 from app.modules.dsa import schemas
 from app.modules.dsa.judge import drivers
 from app.modules.dsa.judge.compare import CHECKERS
 from app.modules.dsa.judge.languages import LANGUAGE_IDS
-from app.modules.dsa.judge.queue import JudgeQueue, RunJob
+from app.modules.dsa.judge.queue import RUN_TTL_SECONDS, JudgeQueue, RunJob
 from app.modules.dsa.judge.runner import Limits, per_test_limit_ms
 from app.modules.dsa.judge.signature import SignatureError, parse_spec, validate_expected, validate_input
 from app.modules.dsa.judge.verdict import Grading
-from app.modules.dsa.models import DsaNote, DsaPattern, DsaProblem, DsaSubmission, DsaTestCase
+from app.modules.dsa.models import DsaNote, DsaPattern, DsaProblem, DsaRun, DsaSubmission, DsaTestCase
 from app.modules.dsa.repository import CatalogRepository, NoteRepository, SubmissionRepository
 
 logger = logging.getLogger(__name__)
@@ -390,9 +393,6 @@ class DsaJudgeService:
             except SignatureError as exc:
                 raise BadRequestError(f"Case {i + 1}: {exc}") from exc
         samples = await self.catalog.list_tests(problem.id, samples_only=True)
-        # No awaits from here to enqueue_run, so two concurrent requests can't both pass this check.
-        if queue.has_active_run(user_id):
-            raise ConflictError("A run is already in progress")
         run_limiter, _ = _limiters(self.settings)
         if not run_limiter.hit(user_id):
             raise TooManyRequestsError("Too many runs; wait a moment")
@@ -408,43 +408,26 @@ class DsaJudgeService:
         )
         custom = [value is None for value in grading.expected]
         job = RunJob(user_id, req.language, req.code, problem.signature, grading, limits, slug=problem.slug, custom=custom)
+        now = utc_now()
+        await self.db.execute(delete(DsaRun).where(DsaRun.expires_at <= now))
+        self.db.add(DsaRun(
+            id=job.id, user_id=user_id, active_user_id=user_id,
+            result=run_result(job).model_dump(mode="json"),
+            expires_at=now + timedelta(seconds=RUN_TTL_SECONDS),
+        ))
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError("A run is already in progress") from exc
         queue.enqueue_run(job)
         return schemas.JobAccepted(id=job.id, status=job.status)
 
-    def get_run(self, user_id: str, run_id: str) -> schemas.RunResult:
-        job = self.queue.get_run(user_id, run_id) if self.queue is not None else None
-        if job is None:
+    async def get_run(self, user_id: str, run_id: str) -> schemas.RunResult:
+        row = await self.db.scalar(select(DsaRun).where(DsaRun.user_id == user_id, DsaRun.id == run_id))
+        if row is None or as_utc(row.expires_at) <= utc_now():
             raise NotFoundError("Run not found")
-        result = schemas.RunResult(id=job.id, status=job.status)
-        outcome = job.outcome
-        if outcome is None:
-            return result
-        g = job.grading
-        cases = []
-        for report in outcome.cases:
-            cases.append(
-                schemas.RunCaseResult(
-                    index=report.index,
-                    input=g.inputs[report.index],
-                    expected=g.expected[report.index],
-                    actual=report.actual,
-                    passed=report.passed,
-                    ms=report.ms,
-                    error=report.error,
-                    is_custom=job.custom[report.index],
-                    unchecked_reason=job.unchecked.get(report.index),
-                )
-            )
-        return result.model_copy(
-            update={
-                "verdict": outcome.verdict.value,
-                "message": outcome.message,
-                "failed_case": outcome.failed_case,
-                "cases": cases,
-                "stdout": outcome.stdout,
-                "stderr": outcome.stderr,
-            }
-        )
+        return schemas.RunResult.model_validate(row.result)
 
     async def submit(self, user_id: str, slug: str, req: schemas.SubmitRequest) -> schemas.JobAccepted:
         queue = self._require_queue()
@@ -479,6 +462,39 @@ class DsaJudgeService:
             raise NotFoundError("Problem not found")
         rows, total = await self.submissions.list_for_problem(user_id, problem.id, pagination)
         return schemas.SubmissionPage(items=[_summary(s) for s in rows], total=total)
+
+
+def run_result(job: RunJob) -> schemas.RunResult:
+    result = schemas.RunResult(id=job.id, status=job.status)
+    outcome = job.outcome
+    if outcome is None:
+        return result
+    g = job.grading
+    cases = []
+    for report in outcome.cases:
+        cases.append(
+            schemas.RunCaseResult(
+                index=report.index,
+                input=g.inputs[report.index],
+                expected=g.expected[report.index],
+                actual=report.actual,
+                passed=report.passed,
+                ms=report.ms,
+                error=report.error,
+                is_custom=job.custom[report.index],
+                unchecked_reason=job.unchecked.get(report.index),
+            )
+        )
+    return result.model_copy(
+        update={
+            "verdict": outcome.verdict.value,
+            "message": outcome.message,
+            "failed_case": outcome.failed_case,
+            "cases": cases,
+            "stdout": outcome.stdout,
+            "stderr": outcome.stderr,
+        }
+    )
 
 
 def _json_key(value: object) -> str:

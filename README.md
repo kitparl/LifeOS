@@ -170,6 +170,7 @@ requirements/      Feature specs and cleanup briefs (local only, gitignored)
 | Document | Description |
 |----------|-------------|
 | [runProject.md](runProject.md) | Local run commands + VPS operations cheatsheet |
+| [Database and attachment backups](runProject.md#database-and-attachment-backups) | Create, verify, and restore SQLite or PostgreSQL recovery bundles |
 | [code-quality.md](code-quality.md) | Code conventions, shared helpers, and quality gates |
 | [setup/TRAVEL_SETUP.md](setup/TRAVEL_SETUP.md) | Travel: features, install, configuration, limits, troubleshooting |
 | [setup/GOOGLE_MAPS_SETUP.md](setup/GOOGLE_MAPS_SETUP.md) | Travel: optional Google Maps key, Google Cloud billing protection, usage and cost protection |

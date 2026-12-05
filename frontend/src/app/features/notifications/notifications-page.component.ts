@@ -20,6 +20,7 @@ import { NotificationsService } from './services/notifications.service';
         <button type="button" class="btn-primary text-xs" (click)="markAllRead()">Mark all read</button>
       </div>
 
+      @if (deliveryMessage) { <p role="status" class="text-sm">{{ deliveryMessage }}</p> }
       @if (paging.loading) {
         <div class="empty-state"><div class="skeleton" style="width: 120px; height: 14px"></div></div>
       } @else if (paging.total === 0) {
@@ -43,6 +44,15 @@ import { NotificationsService } from './services/notifications.service';
                 @if (!n.is_read) {
                   <button type="button" class="btn-ghost text-xs" (click)="markRead(n.id)">Mark read</button>
                 }
+                @if (n.telegram_sent) {
+                  <span class="text-xs">Sent to Telegram</span>
+                } @else if (n.telegram_status === 'queued') {
+                  <button type="button" class="btn-ghost text-xs" (click)="load()">Queued · Refresh</button>
+                } @else {
+                  <button type="button" class="btn-ghost text-xs" (click)="sendTelegram(n.id)">
+                    {{ n.telegram_status === 'failed' ? 'Retry Telegram' : 'Send to Telegram' }}
+                  </button>
+                }
                 <button type="button" class="btn-ghost text-xs" style="color: var(--danger)" (click)="remove(n.id)">Delete</button>
               </div>
             </li>
@@ -62,6 +72,17 @@ export class NotificationsPageComponent implements OnInit {
   private readonly notificationsService = inject(NotificationsService);
 
   notifications: Notification[] = [];
+  deliveryMessage = '';
+
+  sendTelegram(id: string): void {
+    this.notificationsService.sendTelegram(id).subscribe({
+      next: (result) => {
+        this.deliveryMessage = result.detail;
+        this.load();
+      },
+      error: () => (this.deliveryMessage = 'Could not queue Telegram delivery.'),
+    });
+  }
   readonly paging = new PaginatedListState();
 
   ngOnInit(): void {

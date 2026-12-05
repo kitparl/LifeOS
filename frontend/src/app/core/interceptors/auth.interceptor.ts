@@ -23,6 +23,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.context.get(SKIP_LIFEOS_AUTH)) return next(req);
   const auth = inject(AuthService);
   const token = auth.getToken();
+  const accountId = auth.user()?.id;
 
   let authReq = req;
   if (token && !req.headers.has('Authorization')) {
@@ -45,6 +46,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       // auth.refresh() is single-flight — concurrent 401s share one refresh call
       return auth.refresh().pipe(
         switchMap((newToken) => {
+          if (accountId && auth.user()?.id !== accountId) return throwError(() => err);
           const retry = authReq.clone({
             setHeaders: {
               Authorization: `Bearer ${newToken}`,

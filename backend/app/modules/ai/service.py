@@ -222,7 +222,7 @@ class AiService:
         return AiChatResponse(reply=reply, sources=sources[:8])
 
     async def _retrieve(
-        self, user_id: str, query: str, rows: list[ContentEmbedding]
+        self, user_id: str, query: str, rows: list[ContentEmbedding], *, limit: int | None = 12
     ) -> list[AiSourceItem]:
         q = query.lower()
         scored: list[AiSourceItem] = []
@@ -265,7 +265,7 @@ class AiService:
             )
 
         scored.sort(key=lambda s: s.score, reverse=True)
-        return scored[:12]
+        return scored[:limit]
 
     async def suggest_task_breakdown(self, user_id: str, task_text: str) -> str:
         """Ask the AI to break a task into concrete sub-steps. Telegram only displays the result."""

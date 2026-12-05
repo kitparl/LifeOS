@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, input, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, Subscription, catchError, distinctUntilChanged, merge, switchMap, tap } from 'rxjs';
@@ -28,8 +29,11 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-news-feed',
   standalone: true,
-  imports: [ArticleCardComponent, ArticleRowComponent, NewsSkeletonComponent, NewsStateComponent, NewsSaveButtonComponent],
+  imports: [DatePipe, ArticleCardComponent, ArticleRowComponent, NewsSkeletonComponent, NewsStateComponent, NewsSaveButtonComponent],
   template: `
+    @if (fetchedAt(); as stamp) {
+      <p class="mb-2 text-xs text-[var(--text-muted)]">Fetched {{ stamp | date: 'medium' }}</p>
+    }
     @if (loading()) {
       <app-news-skeleton [layout]="layout()" />
     } @else if (error()) {
@@ -79,6 +83,7 @@ export class NewsFeedComponent {
   readonly emptyTitle = input('No news found');
 
   readonly items = signal<NewsArticle[]>([]);
+  readonly fetchedAt = signal<string | null>(null);
   readonly loading = signal(false);
   readonly loadingMore = signal(false);
   readonly hasMore = signal(false);
@@ -103,6 +108,7 @@ export class NewsFeedComponent {
       )
       .subscribe((page) => {
         this.items.set(page.items);
+        this.fetchedAt.set(page.fetched_at ?? null);
         this.applyPage(page);
         this.loading.set(false);
       });
@@ -155,6 +161,7 @@ export class NewsFeedComponent {
     this.error.set(null);
     this.moreError.set(null);
     this.items.set([]);
+    this.fetchedAt.set(null);
     this.hasMore.set(false);
     this.nextOffset = 0;
   }

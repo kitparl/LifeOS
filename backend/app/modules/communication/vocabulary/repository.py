@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Text, and_, func, or_, select
+from sqlalchemy import Text, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
@@ -31,17 +31,15 @@ class VocabularyRepository:
     # ------------------------------------------------------------------
 
     async def get_progress_locked(self, user_id: str) -> UserVocabularyProgress | None:
-        """Row-lock the user's progress row for the duration of the current transaction.
-
-        Postgres: real row lock (SELECT ... FOR UPDATE). SQLite: the clause is accepted
-        but not enforced by the dialect — correctness there relies on SQLite's own
-        single-writer semantics plus the UniqueConstraint(user_id, vocabulary_id) backstop
-        in allocate_next(). See design doc §3.
-        """
-        stmt = select(UserVocabularyProgress).where(
-            UserVocabularyProgress.user_id == user_id
-        ).with_for_update()
-        return (await self.db.execute(stmt)).scalar_one_or_none()
+        """Serialize allocations against the user's pointer on SQLite and PostgreSQL."""
+        await self.db.execute(
+            update(UserVocabularyProgress)
+            .where(UserVocabularyProgress.user_id == user_id)
+            .values(next_sequence_number=UserVocabularyProgress.next_sequence_number)
+            .execution_options(synchronize_session=False)
+        )
+        stmt = select(UserVocabularyProgress).where(UserVocabularyProgress.user_id == user_id)
+        return await self.db.scalar(stmt.execution_options(populate_existing=True))
 
     def new_progress(self, user_id: str) -> UserVocabularyProgress:
         progress = UserVocabularyProgress(user_id=user_id, next_sequence_number=1)

@@ -278,6 +278,15 @@ async def test_knowledge_notes_full_flow(client):
     assert search.status_code == 200
     assert any(h["section_id"] == section_id for h in search.json())
 
+    section_url = f"/api/v1/knowledge-notes/sections/{section_id}"
+    revision = section.json()["revision"]
+    saved = await client.patch(section_url, headers=headers, json={"content": "New notes", "base_revision": revision})
+    assert saved.status_code == 200
+    assert saved.json()["revision"] == revision + 1
+    stale = await client.patch(section_url, headers=headers, json={"content": "Stale draft", "base_revision": revision})
+    assert stale.status_code == 409
+    assert (await client.get(section_url, headers=headers)).json()["content"] == "New notes"
+
     # Cascade delete.
     deleted = await client.delete(f"/api/v1/knowledge-notes/subjects/{subject_id}", headers=headers)
     assert deleted.status_code == 204

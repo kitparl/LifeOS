@@ -1,7 +1,8 @@
-export type SyncStatus = 'synced' | 'syncing' | 'offline';
+export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'error';
 
 export interface SyncOperationRecord {
   id: string;
+  accountId?: string;
   method: string;
   url: string;
   body: string | null;
@@ -13,4 +14,6 @@ export interface EntityCacheRecord {
   key: string;
   data: unknown;
   fetchedAt: number;
+  totalCount?: string;
+  totalAmount?: string;
 }

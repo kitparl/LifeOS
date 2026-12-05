@@ -19,9 +19,12 @@ class CalendarRepository:
             # Overlap query, plus recurring templates that began before the window
             # but still generate occurrences inside it.
             q = q.where(
-                CalendarEvent.starts_at <= end,
-                (CalendarEvent.ends_at >= start)
-                | (CalendarEvent.ends_at.is_(None))
+                CalendarEvent.starts_at < end,
+                (CalendarEvent.ends_at > start)
+                | (
+                    (CalendarEvent.starts_at >= start)
+                    & (CalendarEvent.ends_at.is_(None) | (CalendarEvent.ends_at <= CalendarEvent.starts_at))
+                )
                 | (CalendarEvent.recurrence != "none"),
             )
         elif start is not None:

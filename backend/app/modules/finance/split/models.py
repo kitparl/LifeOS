@@ -85,6 +85,7 @@ class SplitSettlement(Base):
     amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(12), nullable=False)
     method: Mapped[str] = mapped_column(String(8), nullable=False)
+    request_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     upi_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -8,16 +8,9 @@ def period_is_outside_today(
     end: date | None,
     today: date | None = None,
 ) -> bool:
-    """True when the routine period is in the past / does not contain today.
-
-    - end_date set and end_date < today
-    - both start and end set and today not in [start, end]
-    Future-only (start > today, no end) stays active.
-    """
+    """True once the routine's last scheduled date has passed."""
     today = today or date.today()
-    if end is not None and end < today:
-        return True
-    return start is not None and end is not None and not (start <= today <= end)
+    return end is not None and end < today
 
 
 def runs_on(routine: Routine, day: date) -> bool:

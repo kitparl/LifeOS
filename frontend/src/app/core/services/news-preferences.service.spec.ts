@@ -31,7 +31,7 @@ describe('NewsPreferencesService', () => {
   });
 
   it('seeds from localStorage before init', () => {
-    localStorage.setItem('lifeos-news-prefs', JSON.stringify({ layout: 'list', defaultView: 'sports' }));
+    localStorage.setItem('lifeos-news-prefs:guest', JSON.stringify({ layout: 'list', defaultView: 'sports' }));
     const service = create();
     expect(service.layout()).toBe('list');
     expect(service.defaultCategory()).toBe('sports');
@@ -64,7 +64,7 @@ describe('NewsPreferencesService', () => {
 
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ value: { layout: 'list', defaultView: 'business' } });
-    expect(JSON.parse(localStorage.getItem('lifeos-news-prefs') ?? '{}')).toEqual({ layout: 'list', defaultView: 'business' });
+    expect(JSON.parse(localStorage.getItem('lifeos-news-prefs:guest') ?? '{}')).toEqual({ layout: 'list', defaultView: 'business' });
     req.flush({});
   });
 });

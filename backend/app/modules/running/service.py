@@ -434,10 +434,14 @@ class RunningService:
             return
         race.finish_time_seconds = race.finish_time_before_attach
         race.attended = bool(race.attended_before_attach)
+        if race.skipped_before_attach is not None:
+            race.skipped = race.skipped_before_attach
         race.run_id = None
         race.finish_time_before_attach = None
         race.attended_before_attach = None
+        race.skipped_before_attach = None
         await self.repo.save(race)
+        await self._sync_race_to_calendar(user_id, race)
 
     async def attach_run_to_race(self, user_id: str, race_id: str, run_id: str) -> RaceResponse:
         race = get_or_404(await self.repo.get_race(user_id, race_id), "Race not found")
@@ -453,6 +457,7 @@ class RunningService:
         await self._detach(user_id, race)
         race.finish_time_before_attach = race.finish_time_seconds
         race.attended_before_attach = self._bool_field(race, "attended")
+        race.skipped_before_attach = self._bool_field(race, "skipped")
         race.run_id = run.id
         race.finish_time_seconds = run.elapsed_seconds or run.duration_seconds
         race.attended = True

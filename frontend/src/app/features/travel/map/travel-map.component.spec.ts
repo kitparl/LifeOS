@@ -30,7 +30,7 @@ describe('TravelMapComponent labels', () => {
     host.style.height = '300px';
     document.body.appendChild(host);
     fixture.componentRef.setInput('markers', MARKERS);
-    fixture.detectChanges();
+    fixture.autoDetectChanges();
     await waitFor(() => !!host.querySelector('.leaflet-container canvas'));
     fixture.detectChanges();
     await afterFade();

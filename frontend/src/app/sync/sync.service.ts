@@ -1,10 +1,13 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/services/auth.service';
 import { lifeosDb } from './lifeos-db';
-import { SyncOperationRecord, SyncStatus } from './sync.models';
+import { EntityCacheRecord, SyncOperationRecord, SyncStatus } from './sync.models';
 
-const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const CACHE_AGE_MS = 24 * 60 * 60 * 1000;
+const CACHEABLE_MODULES = new Set(['tasks', 'habits', 'calendar', 'routines', 'preferences', 'timeline']);
 const MAX_RETRIES = 15;
 /** Client errors that replay will not fix by retrying. */
 const NON_RETRYABLE_STATUSES = new Set([400, 404, 405, 409, 422]);
@@ -12,6 +15,8 @@ const NON_RETRYABLE_STATUSES = new Set([400, 404, 405, 409, 422]);
 @Injectable({ providedIn: 'root' })
 export class SyncService {
   private readonly http = inject(HttpClient);
+  readonly accountId = computed(() => this.auth.user()?.id ?? null);
+  private readonly auth = inject(AuthService);
 
   readonly online = signal(typeof navigator !== 'undefined' ? navigator.onLine : true);
   readonly syncing = signal(false);
@@ -21,6 +26,7 @@ export class SyncService {
 
   readonly status = computed<SyncStatus>(() => {
     if (!this.online()) return 'offline';
+    if (this.lastFlushError()) return 'error';
     if (this.syncing() || this.pendingCount() > 0) return 'syncing';
     return 'synced';
   });
@@ -36,11 +42,23 @@ export class SyncService {
     return summary ?? err;
   });
 
-  private flushTimer?: ReturnType<typeof setInterval>;
+  private initialized = false;
+  private readonly writeLocks = new Map<string, Promise<unknown>>();
+
+  constructor() {
+    effect(() => {
+      const accountId = this.accountId();
+      this.lastFlushError.set(null);
+      this.pendingCount.set(0);
+      this.pendingSummary.set(null);
+      void this.refreshPendingCount(accountId);
+    });
+  }
 
   async init(): Promise<void> {
+    if (this.initialized || typeof window === 'undefined') return;
+    this.initialized = true;
     await this.refreshPendingCount();
-    if (typeof window === 'undefined') return;
 
     window.addEventListener('online', () => {
       this.online.set(true);
@@ -48,7 +66,7 @@ export class SyncService {
     });
     window.addEventListener('offline', () => this.online.set(false));
 
-    this.flushTimer = setInterval(() => {
+    setInterval(() => {
       if (this.online()) void this.flush();
     }, 30_000);
 
@@ -59,111 +77,139 @@ export class SyncService {
     return this.online();
   }
 
-  shouldBypass(url: string): boolean {
-    return (
-      url.includes('/auth/') ||
-      // Split Bills needs the server's code / seat secret; never queue or fake it offline.
-      url.includes('/splits/') ||
-      // Travel is online-only for now (offline deferred): saves need real server ids and map lookups are live.
-      url.includes('/travel/') ||
-      // Planner saves need real server revisions; a queued/faked offline save must never show "Saved".
-      url.includes('/planner/') ||
-      url.includes('/files/upload') ||
-      (url.includes('/files/') && url.includes('/content')) ||
-      (url.includes('/files/') && url.includes('/download-token'))
-    );
+  canCache(url: string): boolean {
+    const path = this.apiPath(url);
+    return path !== null && CACHEABLE_MODULES.has(path.split('/')[0]);
   }
 
-  isMutating(method: string): boolean {
-    return MUTATING.has(method.toUpperCase());
+  canQueue(method: string, url: string, body: unknown): body is { value: unknown } {
+    // Preferences are complete replacements. Replaying them after a lost response
+    // preserves the same value, even if the first request already committed.
+    return method === 'PUT' && /^preferences\/[a-z0-9_.-]+$/i.test(this.apiPath(url) ?? '')
+      && typeof body === 'object' && body !== null && 'value' in body;
   }
 
-  async cacheResponse(key: string, data: unknown): Promise<void> {
-    await lifeosDb.entityCache.put({ key, data, fetchedAt: Date.now() });
+  private apiPath(url: string): string | null {
+    const prefix = environment.apiUrl + '/';
+    return url.startsWith(prefix) ? url.slice(prefix.length).split('?')[0] : null;
   }
 
-  async getCached(key: string): Promise<unknown | null> {
+  async cacheResponse(accountId: string, url: string, response: HttpResponse<unknown>): Promise<void> {
+    const key = JSON.stringify([accountId, url]);
+    await lifeosDb.entityCache.put({
+      key,
+      data: response.body,
+      fetchedAt: Date.now(),
+      totalCount: response.headers.get('X-Total-Count') ?? undefined,
+      totalAmount: response.headers.get('X-Total-Amount') ?? undefined,
+    });
+  }
+
+  async getCached(accountId: string, url: string): Promise<EntityCacheRecord | null> {
+    const key = JSON.stringify([accountId, url]);
     const row = await lifeosDb.entityCache.get(key);
-    return row?.data ?? null;
+    return row && Date.now() - row.fetchedAt <= CACHE_AGE_MS ? row : null;
   }
 
-  async enqueue(method: string, url: string, body: unknown): Promise<SyncOperationRecord> {
+  private operationId(accountId: string, url: string): string {
+    return JSON.stringify([accountId, url]);
+  }
+
+  private async serializeWrite<T>(id: string, work: () => Promise<T>): Promise<T> {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      return navigator.locks.request(`lifeos.preference.${id}`, work);
+    }
+    const previous = this.writeLocks.get(id);
+    const pending = previous ? previous.catch(() => undefined).then(work) : work();
+    this.writeLocks.set(id, pending);
+    try {
+      return await pending;
+    } finally {
+      if (this.writeLocks.get(id) === pending) this.writeLocks.delete(id);
+    }
+  }
+
+  async writePreference(
+    accountId: string, url: string, send: () => Promise<HttpResponse<unknown>>,
+  ): Promise<HttpResponse<unknown>> {
+    const id = this.operationId(accountId, url);
+    return this.serializeWrite(id, async () => {
+      if (accountId !== this.accountId()) throw new HttpErrorResponse({ status: 401, url });
+      const response = await send();
+      // A newer successful write replaces any queued value for this same key.
+      await lifeosDb.syncOperations.delete(id).catch(() => undefined);
+      if (accountId === this.accountId()) this.lastFlushError.set(null);
+      await this.refreshPendingCount(accountId).catch(() => undefined);
+      return response;
+    });
+  }
+
+  async enqueue(accountId: string, url: string, body: unknown): Promise<void> {
     const op: SyncOperationRecord = {
-      id: crypto.randomUUID(),
-      method: method.toUpperCase(),
+      id: this.operationId(accountId, url),
+      accountId,
+      method: 'PUT',
       url,
-      body: body != null ? JSON.stringify(body) : null,
+      body: JSON.stringify(body),
       createdAt: Date.now(),
       retries: 0,
     };
-    await lifeosDb.syncOperations.add(op);
-    await this.refreshPendingCount();
-    return op;
+    await this.serializeWrite(op.id, () => lifeosDb.syncOperations.put(op));
+    await this.refreshPendingCount(accountId);
   }
 
-  buildOptimisticResponse(method: string, body: unknown): unknown {
-    const now = new Date().toISOString();
-    const localId = `local-${crypto.randomUUID()}`;
-    if (method === 'DELETE') {
-      return null;
-    }
-    if (body && typeof body === 'object') {
-      return { ...(body as object), id: localId, created_at: now, updated_at: now };
-    }
-    return { id: localId, created_at: now, updated_at: now };
+  private async operations(accountId: string | null): Promise<SyncOperationRecord[]> {
+    return accountId === null ? [] : lifeosDb.syncOperations.where('accountId').equals(accountId).sortBy('createdAt');
   }
 
-  async refreshPendingCount(): Promise<void> {
-    const ops = await lifeosDb.syncOperations.orderBy('createdAt').toArray();
+  private async removeIfCurrent(op: SyncOperationRecord): Promise<void> {
+    await lifeosDb.syncOperations.where('id').equals(op.id)
+      .filter((current) => current.createdAt === op.createdAt && current.body === op.body).delete();
+  }
+
+  async refreshPendingCount(accountId = this.accountId()): Promise<void> {
+    const ops = await this.operations(accountId);
+    if (accountId !== this.accountId()) return;
     this.pendingCount.set(ops.length);
     this.pendingSummary.set(ops.length > 0 ? this.describeOp(ops[0]) : null);
-    if (ops.length === 0) {
-      this.lastFlushError.set(null);
-    }
   }
 
   async flush(): Promise<void> {
     if (this.syncing() || !this.online()) return;
-    const ops = await lifeosDb.syncOperations.orderBy('createdAt').toArray();
-    if (ops.length === 0) return;
-
+    const accountId = this.accountId();
+    if (!accountId) return;
     this.syncing.set(true);
     try {
-      for (const op of ops) {
-        try {
-          const body = op.body ? JSON.parse(op.body) : undefined;
-          await firstValueFrom(
-            this.http.request(op.method, op.url, {
+      for (const op of await this.operations(accountId)) {
+        if (accountId !== this.accountId()) return;
+        await this.serializeWrite(op.id, async () => {
+          const current = await lifeosDb.syncOperations.get(op.id);
+          if (accountId !== this.accountId() || !current) return;
+          try {
+            const body = current.body ? JSON.parse(current.body) : undefined;
+            await firstValueFrom(this.http.request(current.method, current.url, {
               body,
               headers: new HttpHeaders({ 'X-Sync-Replay': '1' }),
               observe: 'response',
-            }),
-          );
-          await lifeosDb.syncOperations.delete(op.id);
-          this.lastFlushError.set(null);
-        } catch (err) {
-          const message = this.formatFlushError(op, err);
-          this.lastFlushError.set(message);
-          console.warn('[LifeOS sync]', message);
-
-          if (this.shouldDropOperation(op, err)) {
-            console.warn('[LifeOS sync] Dropping non-retryable operation:', this.describeOp(op));
-            await lifeosDb.syncOperations.delete(op.id);
-            continue;
+            }));
+            await this.removeIfCurrent(current);
+            if (accountId === this.accountId()) this.lastFlushError.set(null);
+          } catch (err) {
+            if (accountId !== this.accountId()) return;
+            this.lastFlushError.set(this.formatFlushError(current, err));
+            if (this.shouldDropOperation(current, err)) {
+              await this.removeIfCurrent(current);
+            } else {
+              await lifeosDb.syncOperations.update(current.id, { retries: current.retries + 1 });
+            }
           }
-
-          await lifeosDb.syncOperations.update(op.id, { retries: op.retries + 1 });
-          break;
-        }
+        });
+        if (this.lastFlushError()) break;
       }
     } finally {
-      await this.refreshPendingCount();
       this.syncing.set(false);
+      await this.refreshPendingCount();
     }
-  }
-
-  asHttpResponse<T>(body: T, status = 200): HttpResponse<T> {
-    return new HttpResponse({ body, status });
   }
 
   private shouldDropOperation(op: SyncOperationRecord, err: unknown): boolean {

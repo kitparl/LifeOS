@@ -1,5 +1,6 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthService } from '../services/auth.service';
@@ -12,7 +13,7 @@ describe('authInterceptor', () => {
   let auth: jasmine.SpyObj<AuthService>;
 
   beforeEach(() => {
-    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getToken', 'refresh']);
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getToken', 'refresh'], { user: signal(null) });
     auth.getToken.and.returnValue('lifeos-access');
     auth.refresh.and.returnValue(of('new-access'));
     TestBed.configureTestingModule({

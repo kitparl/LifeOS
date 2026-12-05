@@ -47,6 +47,7 @@ class NewsArticlePage(BaseModel):
     offset: int
     limit: int
     has_more: bool
+    fetched_at: datetime | None = None
 
 
 class NewsArticleDetail(NewsArticle):

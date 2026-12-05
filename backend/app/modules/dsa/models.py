@@ -90,6 +90,18 @@ class DsaTestCase(Base):
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class DsaRun(Base):
+    """Short-lived poll result shared by every API worker."""
+
+    __tablename__ = "dsa_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    active_user_id: Mapped[str | None] = mapped_column(String(36), unique=True)
+    result: Mapped[dict] = mapped_column(JSON, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class DsaSubmission(Base):
     __tablename__ = "dsa_submissions"
     __table_args__ = (Index("ix_dsa_sub_user_problem_created", "user_id", "problem_id", "created_at"),)
@@ -116,6 +128,7 @@ class DsaSubmission(Base):
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class DsaUserProgress(Base):

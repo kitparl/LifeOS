@@ -435,11 +435,18 @@ export class SplitGroupPageComponent implements OnInit {
     this.run(request, 'Could not save the bill.', () => this.addOpen.set(false));
   }
 
+  private readonly paymentRequests = new Map<string, string>();
+
   markPaid({ debt, method }: MarkPaidRequest): void {
     const seat = this.seat();
     if (!seat) return;
-    const payload = { payee_member_id: debt.payee_member_id, amount_rupees: debt.amount_paise / 100, method };
-    this.run(this.api.markPaid(this.code, seat, payload), 'Could not mark as paid.', () => undefined);
+    const key = JSON.stringify([this.code, debt.payer_member_id, debt.payee_member_id, debt.amount_paise, method]);
+    const requestId = this.paymentRequests.get(key) ?? crypto.randomUUID();
+    this.paymentRequests.set(key, requestId);
+    const payload = {
+      payee_member_id: debt.payee_member_id, amount_rupees: debt.amount_paise / 100, method, request_id: requestId,
+    };
+    this.run(this.api.markPaid(this.code, seat, payload), 'Could not mark as paid.', () => this.paymentRequests.delete(key));
   }
 
   confirmPayment(settlementId: string): void {

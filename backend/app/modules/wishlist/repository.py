@@ -18,10 +18,13 @@ class WishlistRepository:
         status: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        target_year: int | None = None,
     ) -> tuple[list[WishlistItem], int]:
         q = select(WishlistItem).where(WishlistItem.user_id == user_id)
         if category:
             q = q.where(WishlistItem.category == category)
+        if target_year is not None:
+            q = q.where(WishlistItem.target_year == target_year)
         if status == "incomplete":
             q = q.where(WishlistItem.status.in_(("in_progress", "delayed")))
         elif status:

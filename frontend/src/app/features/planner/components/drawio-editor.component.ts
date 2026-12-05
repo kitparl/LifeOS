@@ -1,3 +1,4 @@
+import { STORAGE_ACCOUNT_ID, accountStorageKey } from '../../../core/services/preferences-sync';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -51,7 +52,7 @@ interface DrawioMessage {
       </span>
     } @else if (current === 'conflict') {
       <span class="chip absolute bottom-3 right-3" role="alert" style="color: var(--warning)">
-        This diagram changed elsewhere.
+        {{ recoveredDraft() ? "Unsaved draft recovered." : "This diagram changed elsewhere." }}
         <button type="button" class="btn-ghost" style="min-height: 0; padding: 0 0.25rem" (click)="reloadFromServer()">
           Reload
         </button>
@@ -64,6 +65,7 @@ interface DrawioMessage {
 })
 export class DrawioEditorComponent implements OnDestroy {
   private readonly api = inject(PlannerApiService);
+  private readonly accountId = inject(STORAGE_ACCOUNT_ID);
   private readonly themeService = inject(ThemeService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
@@ -79,6 +81,44 @@ export class DrawioEditorComponent implements OnDestroy {
 
   /** Latest xml not yet sent to the server (also kept after a failed save). */
   private pendingXml: string | null = null;
+  protected readonly recoveredDraft = signal(false);
+
+  private draftKey(): string | null {
+    const user = this.accountId();
+    return user ? accountStorageKey(`lifeos.planner.draft.${this.nodeId()}`, user) : null;
+  }
+
+  private readDraft(): { xml: string; revision: number } | null {
+    const key = this.draftKey();
+    if (!key) return null;
+    try {
+      const draft = JSON.parse(localStorage.getItem(key) ?? 'null');
+      return typeof draft?.xml === 'string' && Number.isInteger(draft.revision) ? draft : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private cacheDraft(xml: string): void {
+    const key = this.draftKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify({ xml, revision: this.revision }));
+    } catch {
+      // Saving to the server still works if local storage is unavailable.
+    }
+  }
+
+  private clearDraft(xml?: string): void {
+    const key = this.draftKey();
+    if (!key || (xml !== undefined && this.readDraft()?.xml !== xml)) return;
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Local storage may be unavailable.
+    }
+  }
+
   private revision = 0;
   private inFlight = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -132,7 +172,9 @@ export class DrawioEditorComponent implements OnDestroy {
   /** Conflict resolution: discard local changes and show the server's version. */
   reloadFromServer(): void {
     this.clearDebounce();
+    this.clearDraft();
     this.pendingXml = null;
+    this.recoveredDraft.set(false);
     this.loadFromServer();
   }
 
@@ -164,6 +206,7 @@ export class DrawioEditorComponent implements OnDestroy {
 
   private onChange(xml: string): void {
     this.pendingXml = xml;
+    this.cacheDraft(xml);
     if (this.status() === 'conflict') {
       return; // keep the latest xml for "Keep mine"; saving would only conflict again
     }
@@ -189,6 +232,8 @@ export class DrawioEditorComponent implements OnDestroy {
         this.inFlight = false;
         this.revision = revision;
         if (this.pendingXml === null) {
+          this.clearDraft(xml);
+          this.recoveredDraft.set(false);
           this.setStatus('saved');
         } else if (this.debounceTimer === null) {
           this.saveNow();
@@ -207,8 +252,17 @@ export class DrawioEditorComponent implements OnDestroy {
     this.api.getContent(this.nodeId()).subscribe({
       next: ({ content, revision }) => {
         this.revision = revision;
-        this.postToDrawio({ action: 'load', xml: content, autosave: 1 });
-        this.setStatus('idle');
+        const draft = this.readDraft();
+        if (draft && draft.xml !== content) {
+          this.pendingXml = draft.xml;
+          this.recoveredDraft.set(true);
+          this.setStatus('conflict');
+          this.postToDrawio({ action: 'load', xml: draft.xml, autosave: 1 });
+        } else {
+          if (draft) this.clearDraft(draft.xml);
+          this.postToDrawio({ action: 'load', xml: content, autosave: 1 });
+          this.setStatus('idle');
+        }
       },
       error: () => this.setStatus('error'),
     });

@@ -29,6 +29,10 @@ def start_of_day_utc(day: date) -> datetime:
     return datetime.combine(day, time.min, tzinfo=timezone.utc)
 
 
+def local_day_start_utc(day: date, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=zone).astimezone(timezone.utc)
+
+
 def as_utc(value: datetime) -> datetime:
     """Treat a naive datetime as UTC (SQLite returns naive values; every stored timestamp is UTC)."""
     return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)

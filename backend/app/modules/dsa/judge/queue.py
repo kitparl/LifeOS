@@ -1,8 +1,6 @@
-"""In-process judge queue: N asyncio workers, persisted submissions, in-memory Run jobs.
+"""Process-local execution queue for persisted submissions and short-lived Run jobs.
 
-Submissions live in the DB (status pending/running/done/error); unfinished ones are re-queued on
-start. Run jobs are ephemeral: kept in memory for RUN_TTL_SECONDS, one active run per user. The
-deployed shape is a single uvicorn worker (same assumption as core/rate_limit.py).
+Submission leases and Run poll results are kept in the database by the worker.
 """
 
 from __future__ import annotations
@@ -68,10 +66,14 @@ class JudgeQueue:
         self._queue: asyncio.Queue[tuple[str, str | RunJob]] = asyncio.Queue()
         self._workers: list[asyncio.Task] = []
         self._runs: dict[str, RunJob] = {}
+        self._submission_ids: set[str] = set()
+
+    async def enqueue_unfinished(self) -> None:
+        for submission_id in await self._load_unfinished():
+            self.enqueue_submission(submission_id)
 
     async def start(self) -> None:
-        for submission_id in await self._load_unfinished():
-            self._queue.put_nowait(("submission", submission_id))
+        await self.enqueue_unfinished()
         self._workers = [asyncio.create_task(self._work(), name=f"dsa-judge-{i}") for i in range(self._concurrency)]
 
     async def stop(self) -> None:
@@ -85,7 +87,9 @@ class JudgeQueue:
         await self._queue.join()
 
     def enqueue_submission(self, submission_id: str) -> None:
-        self._queue.put_nowait(("submission", submission_id))
+        if submission_id not in self._submission_ids:
+            self._submission_ids.add(submission_id)
+            self._queue.put_nowait(("submission", submission_id))
 
     def enqueue_run(self, job: RunJob) -> None:
         self._purge_expired()
@@ -118,4 +122,6 @@ class JudgeQueue:
                 # Handlers record failures themselves; this only guards the worker loop.
                 logger.exception("dsa judge job failed (%s)", kind)
             finally:
+                if isinstance(payload, str):
+                    self._submission_ids.discard(payload)
                 self._queue.task_done()

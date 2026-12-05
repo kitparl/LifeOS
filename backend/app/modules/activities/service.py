@@ -124,7 +124,7 @@ class ActivityService:
 
     async def get_activity(self, user_id: str, activity_id: str) -> ActivityDetail:
         activity = get_or_404(await self.repo.get(user_id, activity_id), "Activity not found")
-        series = await self.repo.get_series(activity.id)
+        has_series = await self.repo.has_series(activity.id)
         return ActivityDetail(
             id=activity.id,
             source=activity.source,
@@ -146,7 +146,7 @@ class ActivityService:
             laps=[LapOut(**lap) for lap in json.loads(activity.laps_json or "[]")],
             splits=[SplitOut(**s) for s in json.loads(activity.splits_json or "[]")],
             has_route=bool(activity.polyline),
-            has_series=series is not None,
+            has_series=has_series,
             has_original_file=activity.file_id is not None,
         )
 

@@ -206,12 +206,22 @@ def fake_news():
     news_service.reset_vendor_state()
 
 
+@pytest.fixture
+def test_database_url(request):
+    if getattr(request, "param", None) == "file":
+        tmp_path = request.getfixturevalue("tmp_path")
+        return f"sqlite+aiosqlite:///{tmp_path / 'isolated.db'}"
+    return TEST_DB
+
+
 @pytest_asyncio.fixture
-async def client():
+async def client(test_database_url):
     # In-memory SQLite uses one connection shared by every session (StaticPool). Its default
     # rollback-on-return would let any session that closes wipe another session's flushed but
     # uncommitted writes (e.g. concurrent DSA judge workers); real databases isolate sessions.
-    engine = create_async_engine(TEST_DB, echo=False, pool_reset_on_return=None)
+    engine = create_async_engine(
+        test_database_url, echo=False, pool_reset_on_return=None if test_database_url == TEST_DB else "rollback",
+    )
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

@@ -17,7 +17,11 @@ import { apiErrorMessage } from '../../core/utils/http';
   template: `
     <div class="panel max-w-2xl">
       <div class="space-y-3 text-sm">
-        @if (loading()) {
+        @if (loadError()) {
+          <p role="alert" class="text-sm">Could not load integrations.
+            <button type="button" class="btn-ghost text-xs" (click)="load()">Retry</button>
+          </p>
+        } @else if (loading()) {
           <p class="text-xs" style="color: var(--text-muted)">Loading…</p>
         } @else if (!connections().length) {
           <p class="text-xs" style="color: var(--text-muted)">
@@ -74,6 +78,7 @@ export class SettingsIntegrationsSectionComponent implements OnInit {
 
   readonly connections = signal<IntegrationConnection[]>([]);
   readonly loading = signal(false);
+  readonly loadError = signal(false);
   readonly busyId = signal<string | null>(null);
   readonly message = signal<string | null>(null);
   readonly ok = signal(false);
@@ -84,12 +89,13 @@ export class SettingsIntegrationsSectionComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(false);
     this.integrations.list().subscribe({
       next: (list) => {
         this.connections.set(list);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => { this.loading.set(false); this.loadError.set(true); },
     });
   }
 

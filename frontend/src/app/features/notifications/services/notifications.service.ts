@@ -50,7 +50,7 @@ export class NotificationsService {
     return this.http.patch<NotificationSettings>(`${this.api}/settings`, data);
   }
 
-  sendTelegram(id: string): Observable<{ sent: boolean; detail: string }> {
-    return this.http.post<{ sent: boolean; detail: string }>(`${this.api}/${id}/telegram`, {});
+  sendTelegram(id: string): Observable<{ sent: boolean; queued?: boolean; detail: string }> {
+    return this.http.post<{ sent: boolean; queued?: boolean; detail: string }>(`${this.api}/${id}/telegram`, {});
   }
 }

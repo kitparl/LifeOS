@@ -83,7 +83,7 @@ async def run_code(
 
 @router.get("/runs/{run_id}", response_model=schemas.RunResult)
 async def get_run(run_id: Id, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    return _judge(db).get_run(user.id, run_id)
+    return await _judge(db).get_run(user.id, run_id)
 
 
 @router.post("/problems/{slug}/submissions", response_model=schemas.JobAccepted, status_code=status.HTTP_202_ACCEPTED)
