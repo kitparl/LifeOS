@@ -39,6 +39,8 @@ describe('RoutineFormComponent', () => {
   let page: HTMLElement;
   let routineResponse: Subject<Routine>;
   let saveResponse: Subject<Routine>;
+  let route: { snapshot: { paramMap: ReturnType<typeof convertToParamMap> } };
+  let create: jasmine.Spy;
   let update: jasmine.Spy;
 
   function button(label: string): HTMLButtonElement {
@@ -52,22 +54,18 @@ describe('RoutineFormComponent', () => {
   beforeEach(() => {
     routineResponse = new Subject<Routine>();
     saveResponse = new Subject<Routine>();
+    route = { snapshot: { paramMap: convertToParamMap({}) } };
+    create = jasmine.createSpy('create').and.returnValue(saveResponse);
     update = jasmine.createSpy('update').and.returnValue(saveResponse);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({ id: routine.id }),
-            },
-          },
-        },
+        { provide: ActivatedRoute, useValue: route },
         {
           provide: RoutinesService,
           useValue: {
             get: () => routineResponse,
+            create,
             update,
             listAreas: () => of(['other', 'learning']),
             listCategories: () => of(['personal', 'learning']),
@@ -76,14 +74,30 @@ describe('RoutineFormComponent', () => {
         { provide: HabitsService, useValue: { list: () => of({ items: [] }) } },
       ],
     });
+  });
+
+  function openEditor(id: string | null = routine.id): void {
+    route.snapshot.paramMap = convertToParamMap(id === null ? {} : { id });
     fixture = TestBed.createComponent(RoutineFormComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-  });
+  }
 
   function loadRoutine(): void {
+    openEditor();
     routineResponse.next(routine);
     routineResponse.complete();
+    fixture.detectChanges();
+  }
+
+  async function selectSpreadsheet(file: File): Promise<void> {
+    const importBlocks = spyOn(fixture.componentInstance, 'importBlocks').and.callThrough();
+    const input = page.querySelector<HTMLInputElement>('#routine-block-file')!;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    await importBlocks.calls.mostRecent().returnValue;
     fixture.detectChanges();
   }
 
@@ -95,6 +109,7 @@ describe('RoutineFormComponent', () => {
   });
 
   it('keeps the editor closed if the routine cannot be loaded', () => {
+    openEditor();
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading routine');
     expect(titles()).toEqual([]);
 
@@ -145,5 +160,59 @@ describe('RoutineFormComponent', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('Failed to save changes');
     expect(titles()[0].value).toBe('Read more');
     expect(button('Save').disabled).toBeFalse();
+  });
+
+  it('previews all CSV rows in a new routine and submits them together on Save', async () => {
+    openEditor(null);
+    const csv = '\uFEFFTitle,Start,End,Area,Notes\r\n"Read, review",7:00 AM,7:30 AM,book,"Part ""one"""\r\nWalk,18:00,18:30,,';
+
+    await selectSpreadsheet(new File([csv], 'schedule.csv'));
+
+    expect(titles().map((input) => input.value)).toEqual(['Read, review', 'Walk']);
+    expect(create).not.toHaveBeenCalled();
+    button('Save').click();
+    expect(create).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      blocks: [
+        {
+          title: 'Read, review', start_time: '07:00:00', end_time: '07:30:00', area: 'book',
+          category: 'learning', notes: 'Part "one"', sort_order: 0, habit_ids: [],
+        },
+        {
+          title: 'Walk', start_time: '18:00:00', end_time: '18:30:00', area: 'other',
+          category: 'personal', notes: null, sort_order: 1, habit_ids: [],
+        },
+      ],
+    }));
+  });
+
+  it('appends native Excel time cells to a saved routine without replacing existing blocks', async () => {
+    loadRoutine();
+    const template = await fetch('/_karma_webpack_/routine-blocks-template.xlsx');
+    expect(template.ok).toBeTrue();
+
+    await selectSpreadsheet(new File([await template.arrayBuffer()], 'schedule.xlsx'));
+
+    expect(titles().map((input) => input.value)).toEqual(['Read', 'Practice', 'Read', 'Gym']);
+    expect(update).not.toHaveBeenCalled();
+    button('Save').click();
+    expect(update).toHaveBeenCalledOnceWith(routine.id, jasmine.objectContaining({
+      blocks: [
+        jasmine.objectContaining({ title: 'Read', start_time: '08:30:00', sort_order: 0 }),
+        jasmine.objectContaining({ title: 'Practice', sort_order: 1 }),
+        jasmine.objectContaining({ title: 'Read', start_time: '07:00:00', end_time: '07:30:00', sort_order: 2 }),
+        jasmine.objectContaining({ title: 'Gym', start_time: '18:00:00', end_time: '19:00:00', sort_order: 3 }),
+      ],
+    }));
+  });
+
+  it('reports the invalid row without adding any blocks from a failed import', async () => {
+    loadRoutine();
+    const csv = 'title,start_time,end_time\nRead,07:00,07:30\nWalk,18:00,17:30';
+
+    await selectSpreadsheet(new File([csv], 'schedule.csv'));
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('Row 3 must end after it starts.');
+    expect(titles().map((input) => input.value)).toEqual(['Read', 'Practice']);
+    expect(update).not.toHaveBeenCalled();
   });
 });

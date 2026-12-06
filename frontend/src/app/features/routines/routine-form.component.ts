@@ -21,6 +21,7 @@ import {
   WEEKDAYS,
   defaultCategoryForArea,
 } from './models/routine.models';
+import { readRoutineBlocks } from './routine-block-import';
 import { RoutinesService } from './services/routines.service';
 import { utcIsoDate } from '../../core/utils/date';
 import { DateInputComponent } from '../../shared/date-input/date-input.component';
@@ -114,6 +115,37 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
             <div class="flex justify-end">
               <button type="button" class="btn-secondary text-xs" (click)="addBlock()">+ Block</button>
             </div>
+
+            <details class="rounded border border-[var(--xp-border)] p-3">
+              <summary class="cursor-pointer font-medium">Import CSV or Excel</summary>
+              <div class="mt-2 space-y-2 text-xs">
+                <p>
+                  Use one row per block with <code>title</code>, <code>start_time</code>, and <code>end_time</code>.
+                  <code>area</code>, <code>category</code>, and <code>notes</code> are optional.
+                </p>
+                <p>Use times like 09:30. For .xlsx files, put the blocks on the first worksheet.</p>
+                <div class="flex flex-wrap gap-3">
+                  <a class="underline" href="routine-blocks-template.csv" download>Download CSV template</a>
+                  <a class="underline" href="routine-blocks-template.xlsx" download>Download Excel template</a>
+                </div>
+                <label class="block" for="routine-block-file">Spreadsheet (.csv or .xlsx, up to 5 MB)</label>
+                <input
+                  id="routine-block-file"
+                  class="input-field"
+                  type="file"
+                  accept=".csv,.xlsx"
+                  [disabled]="importing || saving"
+                  (change)="importBlocks($event)"
+                />
+              </div>
+            </details>
+            @if (importing) {
+              <p class="text-xs" role="status">Reading time blocks…</p>
+            } @else if (importError) {
+              <p class="text-xs" role="alert" style="color: var(--danger)">{{ importError }}</p>
+            } @else if (importMessage) {
+              <p class="text-xs" role="status">{{ importMessage }}</p>
+            }
 
             <div class="space-y-3" formArrayName="blocks">
               @for (ctrl of blocks.controls; track ctrl; let i = $index) {
@@ -250,7 +282,7 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
               <p class="text-xs" role="alert" style="color: var(--danger)">{{ error }}</p>
             }
             <div class="flex gap-2">
-              <button type="submit" class="btn-primary" [disabled]="form.invalid || saving || !hasDays()">
+              <button type="submit" class="btn-primary" [disabled]="form.invalid || saving || importing || !hasDays()">
                 {{ saving ? 'Saving…' : 'Save' }}
               </button>
               <a routerLink="/routines" class="btn-secondary no-underline">Cancel</a>
@@ -269,6 +301,7 @@ export class RoutineFormComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly blockTitles = viewChildren<ElementRef<HTMLInputElement>>('blockTitle');
+  private readonly initialBlock = this.newBlockGroup();
 
   weekdays = WEEKDAYS;
   areaOptions = signal<string[]>(ROUTINE_AREAS.map((a) => a.value));
@@ -280,6 +313,9 @@ export class RoutineFormComponent implements OnInit {
   loadError = false;
   saving = false;
   error = '';
+  importing = false;
+  importError = '';
+  importMessage = '';
   selectedDays = new Set<number>([0, 1, 2, 3, 4]);
 
   form = this.fb.nonNullable.group({
@@ -290,7 +326,7 @@ export class RoutineFormComponent implements OnInit {
     end_date: [''],
     skip_dates: [[] as string[]],
     is_active: [true],
-    blocks: this.fb.array([this.newBlockGroup()]),
+    blocks: this.fb.array([this.initialBlock]),
   });
 
   get blocks() {
@@ -408,6 +444,43 @@ export class RoutineFormComponent implements OnInit {
     );
   }
 
+  async importBlocks(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.importing || this.saving) return;
+
+    this.importing = true;
+    this.importError = '';
+    this.importMessage = '';
+    try {
+      const imported = await readRoutineBlocks(file);
+      const groups = imported.map((block) =>
+        this.newBlockGroup(
+          block.title,
+          block.start_time,
+          block.end_time,
+          block.area,
+          block.category,
+          block.notes ?? '',
+        ),
+      );
+      for (const group of groups) this.blocks.push(group);
+      if (this.blocks.at(0) === this.initialBlock &&
+          this.initialBlock.pristine &&
+          this.initialBlock.controls.link_mode.value === 'custom') {
+        this.blocks.removeAt(0);
+      }
+      this.blocks.markAsDirty();
+      const label = groups.length === 1 ? 'time block' : 'time blocks';
+      this.importMessage = `Added ${groups.length} ${label} to the draft. Review the blocks and select Save.`;
+    } catch (error) {
+      this.importError = error instanceof Error ? error.message : 'Could not read this file.';
+    } finally {
+      this.importing = false;
+    }
+  }
+
   removeBlock(index: number): void {
     if (this.blocks.length <= 1) return;
     this.blocks.removeAt(index);
@@ -434,7 +507,7 @@ export class RoutineFormComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.loading || this.loadError || this.saving || this.form.invalid || !this.hasDays()) return;
+    if (this.loading || this.loadError || this.saving || this.importing || this.form.invalid || !this.hasDays()) return;
     this.saving = true;
     this.error = '';
     const raw = this.form.getRawValue();
