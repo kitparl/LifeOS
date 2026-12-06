@@ -11,16 +11,16 @@ from app.modules.routines.models import Routine
 GOAL_STATUSES = ("active", "completed", "archived")
 
 goal_habits = Table(
-    "goal_habits",
+    "life_goal_habits",
     Base.metadata,
-    Column("goal_id", String(36), ForeignKey("goals.id", ondelete="CASCADE"), primary_key=True),
+    Column("goal_id", String(36), ForeignKey("life_goals.id", ondelete="CASCADE"), primary_key=True),
     Column("habit_id", String(36), ForeignKey("habits.id", ondelete="CASCADE"), primary_key=True),
 )
 
 goal_routines = Table(
-    "goal_routines",
+    "life_goal_routines",
     Base.metadata,
-    Column("goal_id", String(36), ForeignKey("goals.id", ondelete="CASCADE"), primary_key=True),
+    Column("goal_id", String(36), ForeignKey("life_goals.id", ondelete="CASCADE"), primary_key=True),
     Column("routine_id", String(36), ForeignKey("routines.id", ondelete="CASCADE"), primary_key=True),
 )
 
@@ -28,7 +28,7 @@ goal_routines = Table(
 class Goal(Base):
     """A goal with an ordered table of contents (items) and an optional self-reward."""
 
-    __tablename__ = "goals"
+    __tablename__ = "life_goals"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True, nullable=False)
@@ -56,11 +56,11 @@ class Goal(Base):
 class GoalItem(Base):
     """One entry in a goal's table of contents."""
 
-    __tablename__ = "goal_items"
+    __tablename__ = "life_goal_items"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     goal_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("goals.id", ondelete="CASCADE"), index=True, nullable=False
+        String(36), ForeignKey("life_goals.id", ondelete="CASCADE"), index=True, nullable=False
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

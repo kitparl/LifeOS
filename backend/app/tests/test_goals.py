@@ -180,3 +180,12 @@ async def test_cannot_link_another_users_habit(client):
 
     res = await client.put(f"/api/v1/goals/{goal['id']}/habits/{habit['id']}", headers=owner)
     assert res.status_code == 404
+
+
+def test_goal_tables_survive_startup_cleanup():
+    """Startup drops tables of removed modules (incl. the old `goals`); ours must never share a name."""
+    from app.core.database import Base
+    from app.core.migrations import _TABLES_TO_DROP
+    from app.modules.goals import models  # noqa: F401
+
+    assert not set(Base.metadata.tables) & set(_TABLES_TO_DROP)
