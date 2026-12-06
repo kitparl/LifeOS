@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, Input, OnChanges, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { toDatetimeLocalValue, utcIsoDate } from '../../../core/utils/date';
@@ -7,9 +7,10 @@ import { apiErrorMessage } from '../../../core/utils/http';
 import { ChartPoint } from '../../../shared/charts/chart-types';
 import { LineChartComponent } from '../../../shared/charts/line-chart.component';
 import { ConfirmService } from '../../../shared/confirm/confirm.service';
-import { cleanMessage } from '../health.utils';
+import { bloodPressureRange, cleanMessage } from '../health.utils';
 import { Measurement } from '../models/health.models';
 import { HealthService } from '../services/health.service';
+import { BloodPressureChartComponent } from './blood-pressure-chart.component';
 
 const WINDOW_DAYS = 90;
 
@@ -17,7 +18,7 @@ const WINDOW_DAYS = 90;
 @Component({
   selector: 'app-health-body-tab',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, LineChartComponent],
+  imports: [ReactiveFormsModule, DatePipe, LineChartComponent, BloodPressureChartComponent],
   host: { class: 'contents' },
   template: `
     <div class="grid gap-3 md:grid-cols-2">
@@ -98,6 +99,8 @@ const WINDOW_DAYS = 90;
       <p class="text-xs" style="color: var(--danger)" data-testid="health-body-error">{{ error() }}</p>
     }
 
+    <app-blood-pressure-chart [readings]="pressureReadings()" [days]="windowDays" />
+
     <div class="panel !p-0 overflow-hidden">
       @if (!readings().length) {
         <div class="empty-state"><p class="empty-state__title">No readings in the last {{ windowDays }} days</p></div>
@@ -108,6 +111,12 @@ const WINDOW_DAYS = 90;
               <span>
                 {{ r.measured_at | date: 'medium' }}
                 <span style="color: var(--text-muted)"> · {{ describe(r) }}</span>
+                @if (r.kind === 'blood_pressure') {
+                  @let range = pressureRange(r.values['systolic'], r.values['diastolic']);
+                  <span class="inline-flex items-center gap-1.5 ml-2 text-xs">
+                    <span class="size-2 rounded-full" [style.background-color]="range.color" aria-hidden="true"></span>{{ range.label }}
+                  </span>
+                }
               </span>
               <button type="button" class="link text-xs" style="color: var(--danger)" [attr.data-testid]="'health-reading-delete-' + r.id" (click)="remove(r)">Delete</button>
             </li>
@@ -126,6 +135,8 @@ export class HealthBodyTabComponent implements OnInit, OnChanges {
 
   readonly windowDays = WINDOW_DAYS;
   readonly readings = signal<Measurement[]>([]);
+  readonly pressureReadings = computed(() => this.readings().filter((reading) => reading.kind === 'blood_pressure'));
+  readonly pressureRange = bloodPressureRange;
   readonly weightPoints = signal<ChartPoint[]>([]);
   readonly latestWeight = signal<number | null>(null);
   readonly latestBodyFat = signal<number | null>(null);

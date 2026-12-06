@@ -1,4 +1,5 @@
 import {
+  bloodPressureRange,
   buildDayPayload,
   chartSegments,
   clockToMinutes,
@@ -32,6 +33,20 @@ const catalogue: MetricInfo[] = [
 ];
 
 describe('health utils', () => {
+  it('uses the higher blood pressure category when either value reaches its threshold', () => {
+    expect(bloodPressureRange(119, 79).label).toBe('Normal range');
+    expect(bloodPressureRange(120, 79).label).toBe('Elevated range');
+    expect(bloodPressureRange(130, 79).label).toBe('Stage 1 range');
+    expect(bloodPressureRange(119, 80).label).toBe('Stage 1 range');
+    expect(bloodPressureRange(140, 79).label).toBe('Stage 2 range');
+    expect(bloodPressureRange(119, 90).label).toBe('Stage 2 range');
+    expect(bloodPressureRange(180, 120).label).toBe('Stage 2 range');
+    expect(bloodPressureRange(181, 79).label).toBe('Severely high range');
+    expect(bloodPressureRange(119, 121).label).toBe('Severely high range');
+    expect(bloodPressureRange(89, 61).label).toBe('Low range');
+    expect(bloodPressureRange(110, 59).label).toBe('Low range');
+  });
+
   it('converts clock times both ways and rejects bad times', () => {
     expect(minutesToClock(1410)).toBe('23:30');
     expect(minutesToClock(5)).toBe('00:05');

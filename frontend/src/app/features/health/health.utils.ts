@@ -109,6 +109,19 @@ export function cleanMessage(message: string): string {
   return message.replace(/^Value error,\s*/i, '');
 }
 
+export const NORMAL_SYSTOLIC_LIMIT = 120;
+export const NORMAL_DIASTOLIC_LIMIT = 80;
+
+/** AHA adult reference categories for a single reading. Either value can put it in a higher range. */
+export function bloodPressureRange(systolic: number, diastolic: number): { label: string; color: string } {
+  if (systolic > 180 || diastolic > 120) return { label: 'Severely high range', color: 'var(--danger)' };
+  if (systolic >= 140 || diastolic >= 90) return { label: 'Stage 2 range', color: 'var(--danger)' };
+  if (systolic >= 130 || diastolic >= NORMAL_DIASTOLIC_LIMIT) return { label: 'Stage 1 range', color: 'var(--danger)' };
+  if (systolic >= NORMAL_SYSTOLIC_LIMIT) return { label: 'Elevated range', color: 'var(--warning)' };
+  if (systolic < 90 || diastolic < 60) return { label: 'Low range', color: 'var(--info)' };
+  return { label: 'Normal range', color: 'var(--success)' };
+}
+
 /** Values of a day that were entered by hand (a day form edits only these). */
 export function manualValues(day: HealthDay): Record<string, number> {
   return Object.fromEntries(Object.entries(day.values).filter(([key]) => day.sources[key] === 'manual'));

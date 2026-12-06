@@ -27,6 +27,26 @@ describe('HealthBodyTabComponent blood pressure log', () => {
 
   afterEach(() => jasmine.clock().uninstall());
 
+  it('plots both pressure values by time and labels the readings by range', () => {
+    health.listMeasurements.withArgs('blood_pressure', jasmine.any(String), jasmine.any(String)).and.returnValue(of([
+      { id: 'latest', kind: 'blood_pressure', measured_at: now.toISOString(),
+        values: { systolic: 118, diastolic: 80 }, source: 'manual' },
+      { id: 'earlier', kind: 'blood_pressure', measured_at: new Date(2026, 11, 5, 8).toISOString(),
+        values: { systolic: 118, diastolic: 76 }, source: 'manual' },
+    ]));
+    const fixture = TestBed.createComponent(HealthBodyTabComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const chart = element.querySelector('[data-testid="health-bp-chart"]')!;
+
+    expect(chart.textContent).toContain('118/80 mmHg');
+    expect(chart.textContent).toContain('Stage 1 range');
+    expect(chart.querySelectorAll('polyline').length).toBe(2);
+    expect(chart.querySelectorAll('circle').length).toBe(4);
+    expect(chart.querySelector('title')?.textContent).toContain('Normal range');
+    expect(element.querySelector('[data-testid="health-body-readings"]')?.textContent).toContain('Normal range');
+  });
+
   it('saves just the pressure values and lets the server timestamp the reading', () => {
     const fixture = TestBed.createComponent(HealthBodyTabComponent);
     fixture.detectChanges();
