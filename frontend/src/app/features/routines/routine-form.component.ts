@@ -1,10 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
 import {
-  FormArray,
-  FormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DateChipsComponent } from '../../shared/date-chips/date-chips.component';
 import { TypeSelectComponent } from '../../shared/type-select/type-select.component';
@@ -26,141 +30,145 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
   standalone: true,
   imports: [DateInputComponent, ReactiveFormsModule, RouterLink, DateChipsComponent, TypeSelectComponent],
   template: `
-    <div class="max-w-2xl space-y-3">
-      <div class="panel !p-0 overflow-hidden">
-        <div class="title-bar rounded-none border-x-0 border-t-0">
-          {{ isEdit ? 'Edit Routine' : 'New Routine' }} — Details
-        </div>
-        <form class="space-y-4 p-4 text-sm" [formGroup]="form" (ngSubmit)="submit()">
-          <div>
-            <label class="mb-1 block">Name</label>
-            <input class="input-field" formControlName="name" placeholder="Weekday Focus" />
-          </div>
-
-          <div>
-            <label class="mb-1 block">Description</label>
-            <textarea
-              class="input-field min-h-[60px]"
-              formControlName="description"
-              placeholder="Protect time for DSA, gym, learning…"
-            ></textarea>
-          </div>
-
-          <div>
-            <label class="mb-1 block">Timezone</label>
-            <input class="input-field" formControlName="timezone" placeholder="Asia/Kolkata" />
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label class="mb-1 block">Period start</label>
-              <app-date-input formControlName="start_date" ariaLabel="Period start" />
-            </div>
-            <div>
-              <label class="mb-1 block">Period end (optional)</label>
-              <app-date-input formControlName="end_date" ariaLabel="Period end" />
-            </div>
-          </div>
-
-          <div>
-            <label class="mb-1 block">Skip days</label>
-            <p class="mb-1 text-xs" style="color: var(--text-muted)">
-              Exclude specific dates even if that weekday is normally active.
-            </p>
-            <app-date-chips formControlName="skip_dates" />
-          </div>
-
-          <div>
-            <label class="mb-1 block">Active days</label>
-            <div class="flex flex-wrap gap-2">
-              @for (d of weekdays; track d.value) {
-                <label class="flex items-center gap-1 text-xs border border-[var(--xp-border)] px-2 py-1">
-                  <input
-                    type="checkbox"
-                    [checked]="isDaySelected(d.value)"
-                    (change)="toggleDay(d.value, $event)"
-                  />
-                  {{ d.short }}
-                </label>
-              }
-            </div>
-          </div>
-
-          @if (isEdit) {
-            <label class="flex items-center gap-2">
-              <input type="checkbox" formControlName="is_active" />
-              Active (show on Calendar)
-            </label>
-          }
-
-          <div class="flex gap-2">
-            <button type="submit" class="btn-primary" [disabled]="form.invalid || saving || !hasDays()">
-              {{ saving ? 'Saving…' : 'Save' }}
+    @if (loading) {
+      <p class="text-sm" role="status">Loading routine…</p>
+    } @else if (loadError) {
+      <p class="mb-2 text-sm" role="alert" style="color: var(--danger)">Could not load this routine.</p>
+      <a routerLink="/routines" class="btn-secondary no-underline">Back to routines</a>
+    } @else {
+      <form class="max-w-2xl space-y-3" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="panel !p-0 overflow-hidden">
+          <div class="title-bar justify-between rounded-none border-x-0 border-t-0">
+            <span>{{ isEdit ? 'Edit Routine' : 'New Routine' }} — Details</span>
+            <button type="button" class="text-xs underline" (click)="blocksHeading.focus()">
+              Time blocks ({{ blocks.length }})
             </button>
-            <a routerLink="/routines" class="btn-secondary no-underline">Cancel</a>
           </div>
-          @if (error) {
-            <p class="text-xs" style="color: var(--danger)">{{ error }}</p>
-          }
-        </form>
-      </div>
+          <div class="space-y-4 p-4 text-sm">
+            <div>
+              <label class="mb-1 block">Name</label>
+              <input class="input-field" formControlName="name" placeholder="Weekday Focus" />
+            </div>
 
-      <div class="panel !p-0 overflow-hidden">
-        <div class="title-bar rounded-none border-x-0 border-t-0">Time blocks</div>
-        <div class="space-y-3 p-4 text-sm" [formGroup]="form">
-          <div class="mb-2 flex items-center justify-between">
-            <p class="text-xs" style="color: var(--text-muted)">One block by default — add more as needed.</p>
-            <button type="button" class="btn-secondary text-xs" (click)="addBlock()">+ Block</button>
+            <div>
+              <label class="mb-1 block">Description</label>
+              <textarea
+                class="input-field min-h-[60px]"
+                formControlName="description"
+                placeholder="Protect time for DSA, gym, learning…"
+              ></textarea>
+            </div>
+
+            <div>
+              <label class="mb-1 block">Timezone</label>
+              <input class="input-field" formControlName="timezone" placeholder="Asia/Kolkata" />
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block">Period start</label>
+                <app-date-input formControlName="start_date" ariaLabel="Period start" />
+              </div>
+              <div>
+                <label class="mb-1 block">Period end (optional)</label>
+                <app-date-input formControlName="end_date" ariaLabel="Period end" />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block">Skip days</label>
+              <p class="mb-1 text-xs" style="color: var(--text-muted)">
+                Exclude specific dates even if that weekday is normally active.
+              </p>
+              <app-date-chips formControlName="skip_dates" />
+            </div>
+
+            <div>
+              <label class="mb-1 block">Active days</label>
+              <div class="flex flex-wrap gap-2">
+                @for (d of weekdays; track d.value) {
+                  <label class="flex items-center gap-1 text-xs border border-[var(--xp-border)] px-2 py-1">
+                    <input
+                      type="checkbox"
+                      [checked]="isDaySelected(d.value)"
+                      (change)="toggleDay(d.value, $event)"
+                    />
+                    {{ d.short }}
+                  </label>
+                }
+              </div>
+            </div>
+
+            @if (isEdit) {
+              <label class="flex items-center gap-2">
+                <input type="checkbox" formControlName="is_active" />
+                Active (show on Calendar)
+              </label>
+            }
           </div>
+        </div>
 
-          <div class="space-y-3" formArrayName="blocks">
-            @for (ctrl of blocks.controls; track $index; let i = $index) {
-              <div class="border border-[var(--xp-border)] p-3 space-y-2" [formGroupName]="i">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs" style="color: var(--text-muted)">Block {{ i + 1 }}</span>
-                  <button
-                    type="button"
-                    class="text-xs text-red-700 underline"
-                    (click)="removeBlock(i)"
-                    [disabled]="blocks.length <= 1"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <div>
-                  <label class="mb-1 block text-xs">Title</label>
-                  <input class="input-field" formControlName="title" placeholder="DSA practice" />
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="mb-1 block text-xs">Start</label>
-                    <app-date-input mode="time" formControlName="start_time" ariaLabel="Start time" />
+        <div class="panel !p-0">
+          <h2 #blocksHeading tabindex="-1" class="title-bar rounded-none border-x-0 border-t-0">Time blocks</h2>
+          <div class="space-y-3 p-4 text-sm">
+            <div class="flex justify-end">
+              <button type="button" class="btn-secondary text-xs" (click)="addBlock()">+ Block</button>
+            </div>
+
+            <div class="space-y-3" formArrayName="blocks">
+              @for (ctrl of blocks.controls; track ctrl; let i = $index) {
+                <div class="border border-[var(--xp-border)] p-3 space-y-2" [formGroupName]="i">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs" style="color: var(--text-muted)">Block {{ i + 1 }}</span>
+                    <button
+                      type="button"
+                      class="text-xs text-red-700 underline"
+                      (click)="removeBlock(i)"
+                      [disabled]="blocks.length <= 1"
+                    >
+                      Remove
+                    </button>
                   </div>
                   <div>
-                    <label class="mb-1 block text-xs">End</label>
-                    <app-date-input mode="time" formControlName="end_time" ariaLabel="End time" />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="mb-1 block text-xs">Area</label>
-                    <app-type-select
-                      formControlName="area"
-                      placeholder="Select or create area…"
-                      [options]="areaOptions()"
-                      (created)="onAreaCreated($event)"
+                    <label class="mb-1 block text-xs" [attr.for]="'routine-block-title-' + i">Title</label>
+                    <input
+                      #blockTitle
+                      [id]="'routine-block-title-' + i"
+                      class="input-field"
+                      formControlName="title"
+                      placeholder="DSA practice"
                     />
                   </div>
-                  <div>
-                    <label class="mb-1 block text-xs">Calendar category</label>
-                    <app-type-select
-                      formControlName="category"
-                      placeholder="Select or create category…"
-                      [options]="categoryOptions()"
-                      (created)="onCategoryCreated($event)"
-                    />
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="mb-1 block text-xs">Start</label>
+                      <app-date-input mode="time" formControlName="start_time" ariaLabel="Start time" />
+                    </div>
+                    <div>
+                      <label class="mb-1 block text-xs">End</label>
+                      <app-date-input mode="time" formControlName="end_time" ariaLabel="End time" />
+                    </div>
                   </div>
-                </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="mb-1 block text-xs">Area</label>
+                      <app-type-select
+                        formControlName="area"
+                        placeholder="Select or create area…"
+                        [options]="areaOptions()"
+                        (created)="onAreaCreated($event)"
+                      />
+                    </div>
+                    <div>
+                      <label class="mb-1 block text-xs">Calendar category</label>
+                      <app-type-select
+                        formControlName="category"
+                        placeholder="Select or create category…"
+                        [options]="categoryOptions()"
+                        (created)="onCategoryCreated($event)"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label class="mb-1 block text-xs">Notes</label>
                     <input class="input-field" formControlName="notes" placeholder="Optional" />
@@ -238,15 +246,19 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
               }
             </div>
 
-          <div class="flex gap-2">
-            <button type="button" class="btn-primary" [disabled]="form.invalid || saving || !hasDays()" (click)="submit()">
-              {{ saving ? 'Saving…' : 'Save' }}
-            </button>
-            <a routerLink="/routines" class="btn-secondary no-underline">Cancel</a>
+            @if (error) {
+              <p class="text-xs" role="alert" style="color: var(--danger)">{{ error }}</p>
+            }
+            <div class="flex gap-2">
+              <button type="submit" class="btn-primary" [disabled]="form.invalid || saving || !hasDays()">
+                {{ saving ? 'Saving…' : 'Save' }}
+              </button>
+              <a routerLink="/routines" class="btn-secondary no-underline">Cancel</a>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </form>
+    }
   `,
 })
 export class RoutineFormComponent implements OnInit {
@@ -255,13 +267,17 @@ export class RoutineFormComponent implements OnInit {
   private readonly habitsService = inject(HabitsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly blockTitles = viewChildren<ElementRef<HTMLInputElement>>('blockTitle');
 
   weekdays = WEEKDAYS;
   areaOptions = signal<string[]>(ROUTINE_AREAS.map((a) => a.value));
   categoryOptions = signal<string[]>(ROUTINE_CATEGORIES.map((c) => c.value));
   availableHabits: HabitListItem[] = [];
-  isEdit = false;
-  routineId: string | null = null;
+  readonly routineId = this.route.snapshot.paramMap.get('id');
+  readonly isEdit = this.routineId !== null;
+  loading = this.isEdit;
+  loadError = false;
   saving = false;
   error = '';
   selectedDays = new Set<number>([0, 1, 2, 3, 4]);
@@ -277,8 +293,8 @@ export class RoutineFormComponent implements OnInit {
     blocks: this.fb.array([this.newBlockGroup()]),
   });
 
-  get blocks(): FormArray {
-    return this.form.get('blocks') as FormArray;
+  get blocks() {
+    return this.form.controls.blocks;
   }
 
   ngOnInit(): void {
@@ -287,12 +303,8 @@ export class RoutineFormComponent implements OnInit {
     });
     this.routinesService.listAreas().subscribe({ next: (a) => this.areaOptions.set(a) });
     this.routinesService.listCategories().subscribe({ next: (c) => this.categoryOptions.set(c) });
-    const id = this.route.snapshot.paramMap.get('id');
-    const url = this.route.snapshot.url.map((s) => s.path).join('/');
-    if (id && url.endsWith('edit')) {
-      this.isEdit = true;
-      this.routineId = id;
-      this.routinesService.get(id).subscribe({
+    if (this.routineId) {
+      this.routinesService.get(this.routineId).subscribe({
         next: (r) => {
           this.selectedDays = new Set(r.days_of_week);
           this.form.patchValue({
@@ -304,24 +316,25 @@ export class RoutineFormComponent implements OnInit {
             skip_dates: r.skip_dates ?? [],
             is_active: r.is_active,
           });
-          this.blocks.clear();
-          if (r.blocks.length === 0) {
-            this.addBlock();
-          } else {
-            for (const b of r.blocks) {
-              this.blocks.push(
-                this.newBlockGroup(
-                  b.title,
-                  b.start_time.slice(0, 5),
-                  b.end_time.slice(0, 5),
-                  b.area,
-                  b.category,
-                  b.notes ?? '',
-                  b.habit_ids ?? b.habits?.map((h) => h.id) ?? [],
-                ),
-              );
-            }
+          if (r.blocks.length > 0) {
+            const blockGroups = r.blocks.map((b) =>
+              this.newBlockGroup(
+                b.title,
+                b.start_time.slice(0, 5),
+                b.end_time.slice(0, 5),
+                b.area,
+                b.category,
+                b.notes ?? '',
+                b.habit_ids ?? b.habits?.map((h) => h.id) ?? [],
+              ),
+            );
+            this.form.setControl('blocks', this.fb.array(blockGroups));
           }
+          this.loading = false;
+        },
+        error: () => {
+          this.loading = false;
+          this.loadError = true;
         },
       });
     }
@@ -340,10 +353,10 @@ export class RoutineFormComponent implements OnInit {
       title: [title, Validators.required],
       start_time: [start, Validators.required],
       end_time: [end, Validators.required],
-      area: [area as RoutineArea, Validators.required],
+      area: [area, Validators.required],
       category: [category, Validators.required],
       notes: [notes],
-      habit_ids: [habitIds as string[]],
+      habit_ids: [habitIds],
       link_mode: [habitIds.length > 0 ? ('habits' as const) : ('custom' as const)],
     });
   }
@@ -359,11 +372,11 @@ export class RoutineFormComponent implements OnInit {
   }
 
   habitIdsAt(index: number): string[] {
-    return (this.blocks.at(index).get('habit_ids')?.value as string[]) || [];
+    return this.blocks.at(index).controls.habit_ids.value;
   }
 
   linkModeAt(index: number): 'custom' | 'habits' {
-    return (this.blocks.at(index).get('link_mode')?.value as 'custom' | 'habits') || 'custom';
+    return this.blocks.at(index).controls.link_mode.value;
   }
 
   setLinkMode(index: number, mode: 'custom' | 'habits'): void {
@@ -389,6 +402,10 @@ export class RoutineFormComponent implements OnInit {
 
   addBlock(): void {
     this.blocks.push(this.newBlockGroup());
+    afterNextRender(
+      () => this.blockTitles().at(-1)?.nativeElement.focus(),
+      { injector: this.injector },
+    );
   }
 
   removeBlock(index: number): void {
@@ -417,7 +434,7 @@ export class RoutineFormComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid || !this.hasDays()) return;
+    if (this.loading || this.loadError || this.saving || this.form.invalid || !this.hasDays()) return;
     this.saving = true;
     this.error = '';
     const raw = this.form.getRawValue();

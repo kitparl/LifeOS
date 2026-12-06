@@ -71,10 +71,29 @@ async def test_routine_crud_and_calendar_expansion(client):
     assert "Gym" in titles
     assert all(e.get("source_module") == "routine" for e in cal.json() if e["title"] in {"DSA", "Gym"})
 
-    detail = await client.get(f"/api/v1/routines/{routine_id}", headers=headers)
+    routine_url = f"/api/v1/routines/{routine_id}"
+    detail = await client.get(routine_url, headers=headers)
     assert detail.status_code == 200
+    saved_blocks = detail.json()["blocks"]
+    assert [b["title"] for b in saved_blocks] == ["DSA", "Gym"]
 
-    delete = await client.delete(f"/api/v1/routines/{routine_id}", headers=headers)
+    update = await client.patch(
+        routine_url,
+        headers=headers,
+        json={
+            "blocks": [
+                {**saved_blocks[1], "title": "Strength training", "sort_order": 0},
+                {"title": "Read", "start_time": "20:00:00", "end_time": "21:00:00", "sort_order": 1},
+            ],
+        },
+    )
+    assert update.status_code == 200, update.text
+    reopened = await client.get(routine_url, headers=headers)
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["blocks"] == update.json()["blocks"]
+    assert [b["title"] for b in reopened.json()["blocks"]] == ["Strength training", "Read"]
+
+    delete = await client.delete(routine_url, headers=headers)
     assert delete.status_code == 204
 
 
