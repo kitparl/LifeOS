@@ -124,6 +124,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
       { id: 'documents-scan', label: 'Documents: Scan / OCR', group: 'Documents', route: '/documents?tab=scan' },
       { id: 'logout', label: 'Log out', group: 'Actions', action: () => this.auth.logout().subscribe() },
       { id: 'new-habit', label: 'New Habit', group: 'Actions', route: '/habits/new' },
+      { id: 'new-goal', label: 'New Goal', group: 'Actions', route: '/goals/new' },
       { id: 'log-run', label: 'Log Run', group: 'Actions', route: '/running/new' },
       { id: 'new-event', label: 'New Event', group: 'Actions', route: '/calendar/new' },
       { id: 'new-routine', label: 'New Routine', group: 'Actions', route: '/routines/new' },

@@ -9,11 +9,12 @@ import {
 } from './models/routine.models';
 import { ConfirmService } from '../../shared/confirm/confirm.service';
 import { RoutinesService } from './services/routines.service';
+import { GoalLinksComponent } from '../goals/goal-links.component';
 
 @Component({
   selector: 'app-routine-detail',
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, GoalLinksComponent],
   template: `
     @if (routine; as r) {
       <div class="space-y-3">
@@ -106,6 +107,8 @@ import { RoutinesService } from './services/routines.service';
             </table>
           }
         </div>
+
+        <app-goal-links kind="routines" [targetId]="r.id" />
 
         <p class="text-xs" style="color: var(--text-muted)">
           Active routines appear automatically on

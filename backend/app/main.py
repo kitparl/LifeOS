@@ -20,6 +20,7 @@ from app.modules.export.api import router as export_router
 from app.modules.files.api import router as files_router
 from app.modules.finance.api import router as finance_router
 from app.modules.finance.split.api import router as split_router
+from app.modules.goals.api import router as goals_router
 from app.modules.habits.api import router as habits_router
 from app.modules.health.api import router as health_router
 from app.modules.integrations.api import router as integrations_router
@@ -117,6 +118,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
 app.include_router(habits_router, prefix="/api/v1")
+app.include_router(goals_router, prefix="/api/v1")
 app.include_router(running_router, prefix="/api/v1")
 app.include_router(calendar_router, prefix="/api/v1")
 app.include_router(timeline_router, prefix="/api/v1")

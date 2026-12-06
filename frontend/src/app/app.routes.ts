@@ -119,6 +119,26 @@ export const routes: Routes = [
           import('./features/habits/habit-detail.component').then((m) => m.HabitDetailComponent),
       },
       {
+        path: 'goals',
+        loadComponent: () =>
+          import('./features/goals/goals-list.component').then((m) => m.GoalsListComponent),
+      },
+      {
+        path: 'goals/new',
+        loadComponent: () =>
+          import('./features/goals/goal-form.component').then((m) => m.GoalFormComponent),
+      },
+      {
+        path: 'goals/:id/edit',
+        loadComponent: () =>
+          import('./features/goals/goal-form.component').then((m) => m.GoalFormComponent),
+      },
+      {
+        path: 'goals/:id',
+        loadComponent: () =>
+          import('./features/goals/goal-detail.component').then((m) => m.GoalDetailComponent),
+      },
+      {
         path: 'running/new',
         loadComponent: () =>
           import('./features/running/run-form.component').then((m) => m.RunFormComponent),

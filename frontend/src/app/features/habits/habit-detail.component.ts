@@ -6,6 +6,7 @@ import { Habit } from './models/habit.models';
 import { ConfirmService } from '../../shared/confirm/confirm.service';
 import { HabitsService } from './services/habits.service';
 import { utcIsoDate } from '../../core/utils/date';
+import { GoalLinksComponent } from '../goals/goal-links.component';
 
 interface HeatmapDay {
   date: string;
@@ -15,7 +16,7 @@ interface HeatmapDay {
 @Component({
   selector: 'app-habit-detail',
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, GoalLinksComponent],
   template: `
     @if (habit; as h) {
       <div class="space-y-3">
@@ -87,6 +88,8 @@ interface HeatmapDay {
             </ul>
           }
         </div>
+
+        <app-goal-links kind="habits" [targetId]="h.id" />
 
         <a routerLink="/habits" class="text-sm text-[var(--xp-blue)] underline">Back to habits</a>
       </div>

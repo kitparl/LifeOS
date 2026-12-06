@@ -23,6 +23,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { id: 'running', label: 'Running', route: '/running', icon: 'footprints', category: 'Health' },
   { id: 'health', label: 'Health', route: '/health', icon: 'heart-pulse', category: 'Health' },
   { id: 'habits', label: 'Habits', route: '/habits', icon: 'flame', category: 'Health' },
+  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target', category: 'Growth' },
   { id: 'communication', label: 'Communication', route: '/communication', icon: 'message-square', category: 'Knowledge' },
   { id: 'finance', label: 'Finance', route: '/finance', icon: 'wallet', category: 'Growth' },
   { id: 'documents', label: 'Documents', route: '/documents', icon: 'file-text', category: 'Knowledge' },

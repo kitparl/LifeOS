@@ -51,6 +51,7 @@ def _import_models() -> None:
     import app.modules.files.preview_models  # noqa: F401
     import app.modules.finance.models  # noqa: F401
     import app.modules.finance.split.models  # noqa: F401
+    import app.modules.goals.models  # noqa: F401
     import app.modules.habits.models  # noqa: F401
     import app.modules.health.models  # noqa: F401
     import app.modules.integrations.garmin.models  # noqa: F401
