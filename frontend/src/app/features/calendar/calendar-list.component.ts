@@ -1,20 +1,26 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import {
   Component,
+  DestroyRef,
   HostListener,
   ViewChild,
   signal,
   inject,
   OnInit,
+  computed,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule, FullCalendarComponent } from '@fullcalendar/angular';
-import { CalendarOptions, EventInput, EventApi, DateSelectArg, EventClickArg } from '@fullcalendar/core';
+import { CalendarOptions, EventInput, EventApi, DateSelectArg, DatesSetArg, EventClickArg, EventMountArg } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
 import { CategoryPickerComponent } from './category-picker.component';
 import { CalendarEventModalComponent } from './calendar-event-modal.component';
+import { CalendarRoutineDay, groupRoutineDays, isRoutineEvent, routineBlockTime, routineIdFromEvent } from './calendar-routine-days';
 import { CalendarService } from './services/calendar.service';
 import {
   CalendarEvent,
@@ -31,13 +37,17 @@ import {
 } from './models/calendar.models';
 import { toDatetimeLocalValue } from '../../core/utils/date';
 import { DateInputComponent } from '../../shared/date-input/date-input.component';
-import { Router } from '@angular/router';
+import { ModalComponent } from '../../shared/modal/modal.component';
+import { Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 interface QuickCreateState {
   startStr: string;
   endStr: string;
   allDay: boolean;
 }
+
+type CalendarRange = Pick<DatesSetArg, 'start' | 'end' | 'startStr' | 'endStr'>;
 
 /** True when `id` is a recurring expansion — format `{uuid}:{YYYY-MM-DD}`. */
 function isRecurringInstance(id: string): boolean {
@@ -48,19 +58,19 @@ function baseEventId(id: string): string {
   return isRecurringInstance(id) ? id.slice(0, 36) : id;
 }
 
-function isRoutineEvent(id: string, sourceModule: string | null): boolean {
-  return sourceModule === 'routine' || id.startsWith('routine:');
-}
-
 @Component({
   selector: 'app-calendar-list',
   standalone: true,
   imports: [
+    A11yModule,
     CategoryPickerComponent,
     DateInputComponent,
     FullCalendarModule,
     FormsModule,
     CalendarEventModalComponent,
+    DatePipe,
+    ModalComponent,
+    RouterLink,
   ],
   template: `
     <!-- ====== Quick-Create Modal ====== -->
@@ -327,6 +337,38 @@ function isRoutineEvent(id: string, sourceModule: string | null): boolean {
       />
     }
 
+    @if (selectedRoutineDay(); as dayKey) {
+      @if (routineDays().get(dayKey); as day) {
+        <app-modal
+          [open]="true"
+          title="Routine blocks"
+          maxWidth="480px"
+          cdkTrapFocus
+          [cdkTrapFocusAutoCapture]="true"
+          (closed)="selectedRoutineDay.set(null)"
+        >
+          <div body>
+            <p class="mb-3 text-sm font-medium">{{ day.date | date: 'EEEE, MMMM d' }}</p>
+            <ul class="calendar-routine-list" aria-label="Scheduled routine blocks">
+              @for (block of day.blocks; track block.id) {
+                <li [style.--event-accent]="categoryColor(block.category)">
+                  <p class="calendar-routine-list-time">{{ routineBlockTime(block, day.date) }}</p>
+                  @if (routineIdFromEvent(block.id); as routineId) {
+                    <a [routerLink]="['/routines', routineId]" (click)="selectedRoutineDay.set(null)">{{ block.title }}</a>
+                  } @else {
+                    <span>{{ block.title }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+          <div footer class="flex justify-end">
+            <button type="button" class="btn-secondary text-xs" (click)="openDayView(dayKey)">View full day</button>
+          </div>
+        </app-modal>
+      }
+    }
+
     <!-- ====== Calendar ====== -->
     <div class="space-y-0">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -336,16 +378,12 @@ function isRoutineEvent(id: string, sourceModule: string | null): boolean {
           @for (cat of allCategories(); track cat) {
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-opacity"
-              [style.background]="hiddenCategories().has(cat) ? 'var(--surface-2)' : categoryColor(cat)"
-              [style.color]="hiddenCategories().has(cat) ? 'var(--text-muted)' : 'white'"
-              [style.outline]="hiddenCategories().has(cat) ? '1px solid var(--xp-border)' : 'none'"
+              class="calendar-category-filter"
+              [style.--event-accent]="categoryColor(cat)"
+              [attr.aria-pressed]="!hiddenCategories().has(cat)"
               [title]="(hiddenCategories().has(cat) ? 'Show ' : 'Hide ') + categoryLabel(cat)"
               (click)="toggleCategory(cat)"
             >
-              @if (hiddenCategories().has(cat)) {
-                <span style="opacity:0.45">●</span>
-              }
               {{ categoryLabel(cat) }}
             </button>
           }
@@ -394,7 +432,7 @@ function isRoutineEvent(id: string, sourceModule: string | null): boolean {
         </div>
       }
 
-      <div class="relative calendar-page">
+      <div class="relative calendar-page" [class.calendar-page--month]="calendarView() === 'dayGridMonth'">
         @if (calendarLoading()) {
           <div
             class="absolute inset-0 z-10 flex items-center justify-center rounded"
@@ -403,7 +441,7 @@ function isRoutineEvent(id: string, sourceModule: string | null): boolean {
             <span class="text-sm" style="color: var(--text-muted)">Loading…</span>
           </div>
         }
-        <full-calendar #calendar [options]="calendarOptions" />
+        <full-calendar #calendar [options]="calendarOptions()" [events]="calendarEvents()" />
       </div>
     </div>
   `,
@@ -413,6 +451,10 @@ export class CalendarListComponent implements OnInit {
 
   private readonly calendarService = inject(CalendarService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private range: CalendarRange | null = null;
+  private eventRequest?: Subscription;
+  private readonly loaded = signal<{ events: EventListItem[]; range: CalendarRange } | null>(null);
 
   // All categories returned by the server (built-ins + custom)
   readonly allCategories = signal<string[]>([...EVENT_CATEGORIES.map((c) => c.value)]);
@@ -420,6 +462,39 @@ export class CalendarListComponent implements OnInit {
   readonly hiddenCategories = signal<Set<string>>(new Set());
   // Visible categories for the picker (always full list)
   readonly categories = this.allCategories;
+  readonly calendarView = signal(this.getInitialView());
+  readonly selectedRoutineDay = signal<string | null>(null);
+  private readonly visibleEvents = computed(() => {
+    const hidden = this.hiddenCategories();
+    return (this.loaded()?.events ?? []).filter((event) => !hidden.has(event.category));
+  });
+  readonly routineDays = computed(() => {
+    const range = this.loaded()?.range;
+    return range ? groupRoutineDays(this.visibleEvents(), range.start, range.end) : new Map<string, CalendarRoutineDay>();
+  });
+  readonly calendarEvents = computed<EventInput[]>(() => {
+    const visible = this.visibleEvents();
+    if (this.calendarView() !== 'dayGridMonth') return visible.map((event) => this.toFCEvent(event));
+
+    const events = visible
+      .filter((event) => !isRoutineEvent(event.id, event.source_module))
+      .map((event) => this.toFCEvent(event));
+    for (const [date, day] of this.routineDays()) {
+      const count = day.blocks.length;
+      events.push({
+        id: `routine-day:${date}`,
+        title: `${count} routine ${count === 1 ? 'block' : 'blocks'}`,
+        start: date,
+        allDay: true,
+        editable: false,
+        classNames: ['calendar-routine-summary'],
+        extendedProps: { routineDay: date, monthPriority: 1 },
+      });
+    }
+    return events;
+  });
+  readonly routineBlockTime = routineBlockTime;
+  readonly routineIdFromEvent = routineIdFromEvent;
 
   readonly recurrences = EVENT_RECURRENCE;
   readonly kinds = EVENT_KINDS;
@@ -460,9 +535,9 @@ export class CalendarListComponent implements OnInit {
   readonly detailEvent = signal<CalendarEvent | null>(null);
   readonly deleting = signal(false);
 
-  readonly calendarOptions: CalendarOptions = {
+  private readonly calendarConfig: CalendarOptions = {
     plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
-    initialView: this.getInitialView(),
+    initialView: this.calendarView(),
     headerToolbar: {
       left: 'prev,next today',
       center: 'title',
@@ -479,17 +554,31 @@ export class CalendarListComponent implements OnInit {
     selectMirror: true,
     editable: true,
     dayMaxEvents: true,
+    navLinks: true,
+    navLinkDayClick: 'timeGridDay',
+    views: {
+      dayGridMonth: {
+        dayMaxEvents: false,
+        dayMaxEventRows: 4,
+        eventOrder: 'monthPriority,start,-duration,allDay,title',
+        eventOrderStrict: true,
+      },
+    },
     weekends: true,
     nowIndicator: true,
     scrollTime: '08:00:00',
-    events: this.loadEvents.bind(this),
-    loading: this.onCalendarLoading.bind(this),
+    datesSet: this.handleVisibleRange.bind(this),
     select: this.handleDateSelect.bind(this),
     eventClick: this.handleEventClick.bind(this),
     eventDrop: this.handleEventDrop.bind(this),
     eventResize: this.handleEventResize.bind(this),
-    eventDidMount: this.applyEventColor.bind(this),
+    eventInteractive: true,
+    eventDidMount: this.labelEvent.bind(this),
   };
+  readonly calendarOptions = computed<CalendarOptions>(() => ({
+    ...this.calendarConfig,
+    height: this.calendarView() === 'dayGridMonth' ? 'auto' : undefined,
+  }));
 
   readonly categoryColor = categoryColor;
   readonly categoryLabel = categoryLabel;
@@ -518,44 +607,44 @@ export class CalendarListComponent implements OnInit {
       next.add(cat);
     }
     this.hiddenCategories.set(next);
-    this.calendarRef?.getApi().refetchEvents();
   }
 
   clearCategoryFilter(): void {
     this.hiddenCategories.set(new Set());
-    this.calendarRef?.getApi().refetchEvents();
   }
 
   // ── FullCalendar callbacks ──────────────────────────────────────────────────
 
-  private onCalendarLoading(isLoading: boolean): void {
-    this.calendarLoading.set(isLoading);
-    if (isLoading) this.loadError.set(false);
+  private handleVisibleRange(info: DatesSetArg): void {
+    this.calendarView.set(info.view.type);
+    this.selectedRoutineDay.set(null);
+    if (this.range?.startStr === info.startStr && this.range.endStr === info.endStr) return;
+    this.range = info;
+    this.reloadEvents();
   }
 
   retryLoad(): void {
-    this.loadError.set(false);
-    this.calendarRef?.getApi().refetchEvents();
+    this.reloadEvents();
   }
 
-  private loadEvents(
-    fetchInfo: { startStr: string; endStr: string },
-    successCallback: (events: EventInput[]) => void,
-    failureCallback: (error: Error) => void,
-  ): void {
-    this.calendarService.list(fetchInfo.startStr, fetchInfo.endStr).subscribe({
-      next: (events) => {
-        const hidden = this.hiddenCategories();
-        const filtered = hidden.size > 0
-          ? events.filter((e) => !hidden.has(e.category))
-          : events;
-        successCallback(filtered.map((e) => this.toFCEvent(e)));
-      },
-      error: (err: Error) => {
-        this.loadError.set(true);
-        failureCallback(err);
-      },
-    });
+  private reloadEvents(): void {
+    const range = this.range;
+    if (!range) return;
+    this.eventRequest?.unsubscribe();
+    this.calendarLoading.set(true);
+    this.loadError.set(false);
+    this.eventRequest = this.calendarService.list(range.startStr, range.endStr)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (events) => {
+          this.loaded.set({ events, range });
+          this.calendarLoading.set(false);
+        },
+        error: () => {
+          this.loadError.set(true);
+          this.calendarLoading.set(false);
+        },
+      });
   }
 
   private toFCEvent(e: EventListItem): EventInput {
@@ -567,26 +656,28 @@ export class CalendarListComponent implements OnInit {
       start: e.starts_at,
       end: e.ends_at ?? undefined,
       allDay: e.all_day,
-      backgroundColor: color,
+      backgroundColor: `color-mix(in srgb, ${color} 14%, var(--surface))`,
       borderColor: color,
+      textColor: 'var(--text)',
       editable: !locked,
       startEditable: !locked,
       durationEditable: !locked,
       extendedProps: {
-        category: e.category,
         source_module: e.source_module ?? null,
         source_id: e.source_id ?? null,
+        monthPriority: 0,
       },
     };
   }
 
-  private applyEventColor(info: { event: EventApi; el: HTMLElement }): void {
-    const cat = info.event.extendedProps['category'] as EventCategory;
-    if (cat) {
-      const color = this.categoryColor(cat);
-      info.el.style.backgroundColor = color;
-      info.el.style.borderColor = color;
-    }
+  private labelEvent({ el, event }: EventMountArg): void {
+    el.title = event.title;
+    if (event.extendedProps['routineDay']) el.setAttribute('aria-haspopup', 'dialog');
+  }
+
+  openDayView(date: string): void {
+    this.selectedRoutineDay.set(null);
+    this.calendarRef.getApi().changeView('timeGridDay', date);
   }
 
   handleDateSelect(selectInfo: DateSelectArg): void {
@@ -609,16 +700,16 @@ export class CalendarListComponent implements OnInit {
 
   handleEventClick(clickInfo: EventClickArg): void {
     clickInfo.jsEvent.preventDefault();
+    const day = clickInfo.event.extendedProps['routineDay'] as string | undefined;
+    if (day) {
+      this.selectedRoutineDay.set(day);
+      return;
+    }
     const id = clickInfo.event.id;
-    const sourceModule = clickInfo.event.extendedProps['source_module'] as string | null;
-
-    if (isRoutineEvent(id, sourceModule)) {
-      const parts = id.split(':');
-      const routineId = parts.length >= 2 ? parts[1] : null;
-      if (routineId) {
-        this.router.navigate(['/routines', routineId]);
-        return;
-      }
+    const routineId = routineIdFromEvent(id);
+    if (routineId) {
+      this.router.navigate(['/routines', routineId]);
+      return;
     }
 
     this.calendarService.get(baseEventId(id)).subscribe({
@@ -638,7 +729,7 @@ export class CalendarListComponent implements OnInit {
         ends_at: ev.end ? ev.end.toISOString() : null,
         all_day: ev.allDay,
       })
-      .subscribe({ error: () => dropInfo.revert() });
+      .subscribe({ next: () => this.reloadEvents(), error: () => dropInfo.revert() });
   }
 
   handleEventResize(resizeInfo: { event: EventApi; revert: () => void }): void {
@@ -652,7 +743,7 @@ export class CalendarListComponent implements OnInit {
         starts_at: ev.start!.toISOString(),
         ends_at: ev.end ? ev.end.toISOString() : null,
       })
-      .subscribe({ error: () => resizeInfo.revert() });
+      .subscribe({ next: () => this.reloadEvents(), error: () => resizeInfo.revert() });
   }
 
   // ── Quick-create form ───────────────────────────────────────────────────────
@@ -705,7 +796,7 @@ export class CalendarListComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.closeQuickCreate();
-        this.calendarRef.getApi().refetchEvents();
+        this.reloadEvents();
         this.loadCategories();
       },
       error: () => this.saving.set(false),
@@ -802,7 +893,7 @@ export class CalendarListComponent implements OnInit {
       next: () => {
         this.saving.set(false);
         this.closeEdit();
-        this.calendarRef.getApi().refetchEvents();
+        this.reloadEvents();
         this.loadCategories();
       },
       error: () => {
@@ -825,7 +916,7 @@ export class CalendarListComponent implements OnInit {
         this.deleting.set(false);
         this.closeDetail();
         this.closeEdit();
-        this.calendarRef.getApi().refetchEvents();
+        this.reloadEvents();
       },
       error: () => this.deleting.set(false),
     });
@@ -849,7 +940,7 @@ export class CalendarListComponent implements OnInit {
   onKeydown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
     const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-    if (inInput || this.quickCreate() || this.detailEvent() || this.editEvent()) return;
+    if (inInput || this.quickCreate() || this.detailEvent() || this.editEvent() || this.selectedRoutineDay()) return;
 
     const api = this.calendarRef?.getApi();
     if (!api) return;
