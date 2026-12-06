@@ -48,6 +48,11 @@ class PatternSummary(BaseModel):
     attempted: int
 
 
+class LeetCodeLink(BaseModel, frozen=True):
+    url: str
+    related: bool
+
+
 class ProblemRow(BaseModel):
     slug: str
     title: str
@@ -56,6 +61,7 @@ class ProblemRow(BaseModel):
     is_variant: bool
     status: ProblemStatus
     progress: ProgressStatus
+    leetcode: LeetCodeLink | None = None
 
 
 class PatternDetail(PatternSummary):
@@ -86,6 +92,7 @@ class ProblemDetail(BaseModel):
     starter_code: dict[str, str]
     languages: list[LanguageId]
     progress: ProgressStatus
+    leetcode: LeetCodeLink | None = None
 
 
 # ---------------------------------------------------------------- run / submit

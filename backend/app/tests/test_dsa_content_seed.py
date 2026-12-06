@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 
 import pytest
 from app.modules.auth.models import User
@@ -121,6 +122,11 @@ def test_committed_seeds_match_the_catalog():
         data = json.loads(path.read_text(encoding="utf-8"))
         assert path.name == build.seed_path(data["pattern"], catalog).name
         assert all(owner[p["slug"]] == data["pattern"] for p in data["problems"])
+
+
+def test_catalog_problems_have_leetcode_slugs():
+    for problem in build.load_catalog()["problems"]:
+        assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", problem["leetcode_slug"]), problem["slug"]
 
 
 @pytest.mark.skipif(os.environ.get("DSA_CONTENT_E2E") != "1", reason="full rebuild; set DSA_CONTENT_E2E=1")

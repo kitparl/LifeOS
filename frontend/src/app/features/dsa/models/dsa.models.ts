@@ -58,6 +58,11 @@ export interface PatternSummary {
   attempted: number;
 }
 
+export interface LeetCodeLink {
+  url: string;
+  related: boolean;
+}
+
 export interface ProblemRow {
   slug: string;
   title: string;
@@ -66,6 +71,7 @@ export interface ProblemRow {
   is_variant: boolean;
   status: ProblemStatus;
   progress: ProgressStatus;
+  leetcode: LeetCodeLink | null;
 }
 
 export interface PatternDetail extends PatternSummary {
@@ -102,6 +108,7 @@ export interface ProblemDetail {
   starter_code: Partial<Record<DsaLanguage, string>>;
   languages: DsaLanguage[];
   progress: ProgressStatus;
+  leetcode: LeetCodeLink | null;
 }
 
 export interface SubmitRequest {

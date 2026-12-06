@@ -211,6 +211,7 @@
    "title": "3Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "3sum",
    "order": 0
   },
   {
@@ -219,6 +220,7 @@
    "title": "Remove nth Node from End of List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-nth-node-from-end-of-list",
    "order": 1
   },
   {
@@ -227,6 +229,7 @@
    "title": "Sort Colors",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sort-colors",
    "order": 2
   },
   {
@@ -235,6 +238,7 @@
    "title": "Reverse Words in a String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reverse-words-in-a-string",
    "order": 3
   },
   {
@@ -245,6 +249,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "valid-palindrome",
    "order": 4
   },
   {
@@ -253,6 +258,7 @@
    "title": "Valid Word Abbreviation",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "valid-word-abbreviation",
    "order": 5
   },
   {
@@ -261,6 +267,7 @@
    "title": "Valid Palindrome II",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "valid-palindrome-ii",
    "order": 6
   },
   {
@@ -269,6 +276,7 @@
    "title": "Lowest Common Ancestor of a Binary Tree III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "lowest-common-ancestor-of-a-binary-tree-iii",
    "order": 7
   },
   {
@@ -277,6 +285,7 @@
    "title": "Strobogrammatic Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "strobogrammatic-number",
    "order": 8
   },
   {
@@ -285,6 +294,7 @@
    "title": "Minimum Number of Moves to Make Palindrome",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-moves-to-make-palindrome",
    "order": 9
   },
   {
@@ -293,6 +303,7 @@
    "title": "Next Palindrome Using Same Digits",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "next-palindrome-using-same-digits",
    "order": 10
   },
   {
@@ -301,6 +312,7 @@
    "title": "Count Subarrays With Fixed Bounds",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "count-subarrays-with-fixed-bounds",
    "order": 11
   },
   {
@@ -309,6 +321,7 @@
    "title": "Find the Lexicographically Largest String From Box II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-the-lexicographically-largest-string-from-the-box-ii",
    "order": 12
   },
   {
@@ -317,6 +330,7 @@
    "title": "Get the Maximum Score",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "get-the-maximum-score",
    "order": 13
   },
   {
@@ -325,6 +339,7 @@
    "title": "Create Maximum Number",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "create-maximum-number",
    "order": 14
   },
   {
@@ -333,6 +348,7 @@
    "title": "Append Characters to String to Make Subsequence",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "append-characters-to-string-to-make-subsequence",
    "order": 15
   },
   {
@@ -341,6 +357,7 @@
    "title": "Squares of a Sorted Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "squares-of-a-sorted-array",
    "order": 16
   },
   {
@@ -349,6 +366,7 @@
    "title": "Reverse String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "reverse-string",
    "order": 17
   },
   {
@@ -357,6 +375,7 @@
    "title": "Intersection of Two Linked Lists",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "intersection-of-two-linked-lists",
    "order": 18
   },
   {
@@ -365,6 +384,7 @@
    "title": "Partition Labels",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "partition-labels",
    "order": 19
   },
   {
@@ -373,6 +393,7 @@
    "title": "Remove Element",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "remove-element",
    "order": 20
   },
   {
@@ -381,6 +402,7 @@
    "title": "String Compression",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "string-compression",
    "order": 21
   },
   {
@@ -389,6 +411,7 @@
    "title": "Rotate Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rotate-array",
    "order": 22
   },
   {
@@ -397,6 +420,7 @@
    "title": "Next Permutation",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "next-permutation",
    "order": 23
   },
   {
@@ -405,6 +429,7 @@
    "title": "Remove Duplicates from Sorted Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "remove-duplicates-from-sorted-array",
    "order": 24
   },
   {
@@ -413,6 +438,7 @@
    "title": "Reverse Vowels of a String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "reverse-vowels-of-a-string",
    "order": 25
   },
   {
@@ -421,6 +447,7 @@
    "title": "Is Subsequence",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "is-subsequence",
    "order": 26
   },
   {
@@ -429,6 +456,7 @@
    "title": "Merge Strings Alternately",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "merge-strings-alternately",
    "order": 27
   },
   {
@@ -437,6 +465,7 @@
    "title": "Compare Version Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "compare-version-numbers",
    "order": 28
   },
   {
@@ -445,6 +474,7 @@
    "title": "Move Zeroes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "move-zeroes",
    "order": 29
   },
   {
@@ -453,6 +483,7 @@
    "title": "Longest Subarray of 1's After Deleting One Element",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-subarray-of-1s-after-deleting-one-element",
    "order": 30
   },
   {
@@ -461,6 +492,7 @@
    "title": "Backspace String Compare",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "backspace-string-compare",
    "order": 31
   },
   {
@@ -469,6 +501,7 @@
    "title": "Next Greater Element III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "next-greater-element-iii",
    "order": 32
   },
   {
@@ -477,6 +510,7 @@
    "title": "Rotating the Box",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rotating-the-box",
    "order": 33
   },
   {
@@ -485,6 +519,7 @@
    "title": "Count the Number of Fair Pairs",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-the-number-of-fair-pairs",
    "order": 34
   },
   {
@@ -493,6 +528,7 @@
    "title": "Remove Duplicates from Sorted List II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-duplicates-from-sorted-list-ii",
    "order": 35
   },
   {
@@ -501,6 +537,7 @@
    "title": "Sum of Square Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sum-of-square-numbers",
    "order": 36
   },
   {
@@ -509,6 +546,7 @@
    "title": "Happy Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "happy-number",
    "order": 0
   },
   {
@@ -519,6 +557,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "linked-list-cycle",
    "order": 1
   },
   {
@@ -527,6 +566,7 @@
    "title": "Middle of the Linked List",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "middle-of-the-linked-list",
    "order": 2
   },
   {
@@ -535,6 +575,7 @@
    "title": "Circular Array Loop",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "circular-array-loop",
    "order": 3
   },
   {
@@ -543,6 +584,7 @@
    "title": "Find The Duplicate Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-duplicate-number",
    "order": 4
   },
   {
@@ -551,6 +593,7 @@
    "title": "Palindrome Linked List",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "palindrome-linked-list",
    "order": 5
   },
   {
@@ -559,6 +602,8 @@
    "title": "Linked List Cycle III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "linked-list-cycle-ii",
+   "leetcode_related": true,
    "order": 6
   },
   {
@@ -567,6 +612,8 @@
    "title": "Linked List Cycle IV",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "linked-list-cycle-ii",
+   "leetcode_related": true,
    "order": 7
   },
   {
@@ -575,6 +622,7 @@
    "title": "Maximum Twin Sum of a Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-twin-sum-of-a-linked-list",
    "order": 8
   },
   {
@@ -583,6 +631,7 @@
    "title": "Split a Circular Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "split-a-circular-linked-list",
    "order": 9
   },
   {
@@ -593,6 +642,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-repeating-character-replacement",
    "order": 0
   },
   {
@@ -603,6 +653,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "minimum-window-substring",
    "order": 1
   },
   {
@@ -613,6 +664,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-substring-without-repeating-characters",
    "order": 2
   },
   {
@@ -623,6 +675,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "best-time-to-buy-and-sell-stock",
    "order": 3
   },
   {
@@ -631,6 +684,7 @@
    "title": "Repeated DNA Sequences",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "repeated-dna-sequences",
    "order": 4
   },
   {
@@ -639,6 +693,7 @@
    "title": "Sliding Window Maximum",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sliding-window-maximum",
    "order": 5
   },
   {
@@ -647,6 +702,7 @@
    "title": "Minimum Window Subsequence",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-window-subsequence",
    "order": 6
   },
   {
@@ -655,6 +711,7 @@
    "title": "Minimum Size Subarray Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-size-subarray-sum",
    "order": 7
   },
   {
@@ -663,6 +720,7 @@
    "title": "Fruit Into Baskets",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "fruit-into-baskets",
    "order": 8
   },
   {
@@ -671,6 +729,7 @@
    "title": "Frequency of the Most Frequent Element",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "frequency-of-the-most-frequent-element",
    "order": 9
   },
   {
@@ -679,6 +738,7 @@
    "title": "Maximum Average Subarray I",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "maximum-average-subarray-i",
    "order": 10
   },
   {
@@ -687,6 +747,7 @@
    "title": "Diet Plan Performance",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "diet-plan-performance",
    "order": 11
   },
   {
@@ -695,6 +756,7 @@
    "title": "Subarrays with K Different Integers",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "subarrays-with-k-different-integers",
    "order": 12
   },
   {
@@ -703,6 +765,7 @@
    "title": "Count Subarrays With Score Less Than K",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "count-subarrays-with-score-less-than-k",
    "order": 13
   },
   {
@@ -711,6 +774,7 @@
    "title": "Count Substrings With K-Frequency Characters II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "count-substrings-with-k-frequency-characters-ii",
    "order": 14
   },
   {
@@ -719,6 +783,7 @@
    "title": "Substring with Concatenation of All Words",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "substring-with-concatenation-of-all-words",
    "order": 15
   },
   {
@@ -727,6 +792,7 @@
    "title": "Binary Subarrays With Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "binary-subarrays-with-sum",
    "order": 16
   },
   {
@@ -735,6 +801,7 @@
    "title": "Permutation in String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "permutation-in-string",
    "order": 17
   },
   {
@@ -743,6 +810,7 @@
    "title": "Number of Substrings Containing All Three Characters",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-substrings-containing-all-three-characters",
    "order": 18
   },
   {
@@ -751,6 +819,7 @@
    "title": "Find the Index of the First Occurrence in a String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-index-of-the-first-occurrence-in-a-string",
    "order": 19
   },
   {
@@ -759,6 +828,7 @@
    "title": "Max Consecutive Ones III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "max-consecutive-ones-iii",
    "order": 20
   },
   {
@@ -767,6 +837,7 @@
    "title": "Longest Subarray With Diff At Most Limit",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit",
    "order": 21
   },
   {
@@ -775,6 +846,7 @@
    "title": "Subarray Product Less Than K",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "subarray-product-less-than-k",
    "order": 22
   },
   {
@@ -783,6 +855,7 @@
    "title": "Count Number of Nice Subarrays",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-number-of-nice-subarrays",
    "order": 23
   },
   {
@@ -793,6 +866,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "merge-intervals",
    "order": 0
   },
   {
@@ -803,6 +877,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "insert-interval",
    "order": 1
   },
   {
@@ -813,6 +888,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "meeting-rooms-ii",
    "order": 2
   },
   {
@@ -821,6 +897,7 @@
    "title": "Interval List Intersections",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "interval-list-intersections",
    "order": 3
   },
   {
@@ -829,6 +906,7 @@
    "title": "Employee Free Time",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "employee-free-time",
    "order": 4
   },
   {
@@ -837,6 +915,7 @@
    "title": "Task Scheduler",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "task-scheduler",
    "order": 5
   },
   {
@@ -845,6 +924,7 @@
    "title": "Remove Covered Intervals",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-covered-intervals",
    "order": 6
   },
   {
@@ -853,6 +933,7 @@
    "title": "Count Days Without Meetings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-days-without-meetings",
    "order": 7
   },
   {
@@ -861,6 +942,7 @@
    "title": "Car Pooling",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "car-pooling",
    "order": 8
   },
   {
@@ -869,6 +951,7 @@
    "title": "Data Stream as Disjoint Intervals",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "data-stream-as-disjoint-intervals",
    "order": 9
   },
   {
@@ -877,6 +960,7 @@
    "title": "Minimum Interval to Include Each Query",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-interval-to-include-each-query",
    "order": 10
   },
   {
@@ -887,6 +971,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "reverse-linked-list",
    "order": 0
   },
   {
@@ -897,6 +982,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "reorder-list",
    "order": 1
   },
   {
@@ -905,6 +991,7 @@
    "title": "Reverse Nodes in k-Group",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "reverse-nodes-in-k-group",
    "order": 2
   },
   {
@@ -913,6 +1000,7 @@
    "title": "Reverse Linked List II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reverse-linked-list-ii",
    "order": 3
   },
   {
@@ -921,6 +1009,7 @@
    "title": "Swapping Nodes in a Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "swapping-nodes-in-a-linked-list",
    "order": 4
   },
   {
@@ -929,6 +1018,7 @@
    "title": "Reverse Nodes In Even Length Groups",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reverse-nodes-in-even-length-groups",
    "order": 5
   },
   {
@@ -937,6 +1027,7 @@
    "title": "Swap Nodes in Pairs",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "swap-nodes-in-pairs",
    "order": 6
   },
   {
@@ -945,6 +1036,7 @@
    "title": "Split Linked List in Parts",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "split-linked-list-in-parts",
    "order": 7
   },
   {
@@ -953,6 +1045,7 @@
    "title": "Remove Linked List Elements",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "remove-linked-list-elements",
    "order": 8
   },
   {
@@ -961,6 +1054,7 @@
    "title": "Delete N Nodes After M Nodes of a Linked List",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "delete-n-nodes-after-m-nodes-of-a-linked-list",
    "order": 9
   },
   {
@@ -969,6 +1063,7 @@
    "title": "Remove Duplicates from Sorted List",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "remove-duplicates-from-sorted-list",
    "order": 10
   },
   {
@@ -977,6 +1072,7 @@
    "title": "Insert into a Sorted Circular Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "insert-into-a-sorted-circular-linked-list",
    "order": 11
   },
   {
@@ -985,6 +1081,7 @@
    "title": "Odd Even Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "odd-even-linked-list",
    "order": 12
   },
   {
@@ -993,6 +1090,7 @@
    "title": "Rotate List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rotate-list",
    "order": 13
   },
   {
@@ -1003,6 +1101,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "find-median-from-data-stream",
    "order": 0
   },
   {
@@ -1011,6 +1110,7 @@
    "title": "Maximize Capital",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "ipo",
    "order": 1
   },
   {
@@ -1019,6 +1119,7 @@
    "title": "Sliding Window Median",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sliding-window-median",
    "order": 2
   },
   {
@@ -1027,6 +1128,7 @@
    "title": "Schedule Tasks on Minimum Machines",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "meeting-rooms-ii",
    "order": 3
   },
   {
@@ -1035,6 +1137,7 @@
    "title": "Meeting Rooms III",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "meeting-rooms-iii",
    "order": 4
   },
   {
@@ -1043,6 +1146,7 @@
    "title": "Minimum Cost to Connect Sticks",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-cost-to-connect-sticks",
    "order": 5
   },
   {
@@ -1051,6 +1155,7 @@
    "title": "Longest Happy String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-happy-string",
    "order": 6
   },
   {
@@ -1059,6 +1164,7 @@
    "title": "Maximum Average Pass Ratio",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-average-pass-ratio",
    "order": 7
   },
   {
@@ -1067,6 +1173,7 @@
    "title": "The Number of the Smallest Unoccupied Chair",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "the-number-of-the-smallest-unoccupied-chair",
    "order": 8
   },
   {
@@ -1075,6 +1182,7 @@
    "title": "Largest Number After Digit Swaps by Parity",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "largest-number-after-digit-swaps-by-parity",
    "order": 9
   },
   {
@@ -1083,6 +1191,7 @@
    "title": "Find Right Interval",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-right-interval",
    "order": 10
   },
   {
@@ -1091,6 +1200,7 @@
    "title": "Construct Target Array with Multiple Sums",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "construct-target-array-with-multiple-sums",
    "order": 11
   },
   {
@@ -1099,6 +1209,7 @@
    "title": "Sort Characters By Frequency",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sort-characters-by-frequency",
    "order": 12
   },
   {
@@ -1107,6 +1218,7 @@
    "title": "Maximum Number of Events That Can Be Attended",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-number-of-events-that-can-be-attended",
    "order": 13
   },
   {
@@ -1115,6 +1227,7 @@
    "title": "Furthest Building You Can Reach",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "furthest-building-you-can-reach",
    "order": 14
   },
   {
@@ -1123,6 +1236,7 @@
    "title": "Trapping Rain Water II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "trapping-rain-water-ii",
    "order": 15
   },
   {
@@ -1131,6 +1245,7 @@
    "title": "Last Stone Weight",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "last-stone-weight",
    "order": 16
   },
   {
@@ -1141,6 +1256,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "merge-sorted-array",
    "order": 0
   },
   {
@@ -1151,6 +1267,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "merge-k-sorted-lists",
    "order": 1
   },
   {
@@ -1159,6 +1276,8 @@
    "title": "Kth Smallest Number in M Sorted Lists",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "kth-smallest-element-in-a-sorted-matrix",
+   "leetcode_related": true,
    "order": 2
   },
   {
@@ -1167,6 +1286,7 @@
    "title": "Find K Pairs with Smallest Sums",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-k-pairs-with-smallest-sums",
    "order": 3
   },
   {
@@ -1175,6 +1295,7 @@
    "title": "Kth Smallest Element in a Sorted Matrix",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "kth-smallest-element-in-a-sorted-matrix",
    "order": 4
   },
   {
@@ -1183,6 +1304,7 @@
    "title": "K-th Smallest Prime Fraction",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "k-th-smallest-prime-fraction",
    "order": 5
   },
   {
@@ -1191,6 +1313,7 @@
    "title": "Super Ugly Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "super-ugly-number",
    "order": 6
   },
   {
@@ -1201,6 +1324,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "top-k-frequent-elements",
    "order": 0
   },
   {
@@ -1209,6 +1333,7 @@
    "title": "Kth Largest Element in a Stream",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "kth-largest-element-in-a-stream",
    "order": 1
   },
   {
@@ -1217,6 +1342,7 @@
    "title": "Reorganize String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reorganize-string",
    "order": 2
   },
   {
@@ -1225,6 +1351,7 @@
    "title": "K Closest Points to Origin",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "k-closest-points-to-origin",
    "order": 3
   },
   {
@@ -1233,6 +1360,7 @@
    "title": "Kth Largest Element in an Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "kth-largest-element-in-an-array",
    "order": 4
   },
   {
@@ -1241,6 +1369,7 @@
    "title": "Maximal Score After Applying K Operations",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximal-score-after-applying-k-operations",
    "order": 5
   },
   {
@@ -1249,6 +1378,7 @@
    "title": "Find the Kth Largest Integer in the Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-kth-largest-integer-in-the-array",
    "order": 6
   },
   {
@@ -1257,6 +1387,7 @@
    "title": "Third Maximum Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "third-maximum-number",
    "order": 7
   },
   {
@@ -1265,6 +1396,7 @@
    "title": "Find Subsequence of Length K with the Largest Sum",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-subsequence-of-length-k-with-the-largest-sum",
    "order": 8
   },
   {
@@ -1273,6 +1405,7 @@
    "title": "Minimum Cost to Hire K Workers",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-cost-to-hire-k-workers",
    "order": 9
   },
   {
@@ -1281,6 +1414,7 @@
    "title": "Smallest Range Covering Elements from K Lists",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "smallest-range-covering-elements-from-k-lists",
    "order": 10
   },
   {
@@ -1289,6 +1423,7 @@
    "title": "Maximum Performance of a Team",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximum-performance-of-a-team",
    "order": 11
   },
   {
@@ -1297,6 +1432,8 @@
    "title": "K Maximum Sum Combinations From Two Arrays",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-k-pairs-with-smallest-sums",
+   "leetcode_related": true,
    "order": 12
   },
   {
@@ -1305,6 +1442,7 @@
    "title": "K Empty Slots",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "k-empty-slots",
    "order": 13
   },
   {
@@ -1313,6 +1451,7 @@
    "title": "Find the K-Sum of an Array",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-the-k-sum-of-an-array",
    "order": 14
   },
   {
@@ -1321,6 +1460,7 @@
    "title": "Maximum Product After K Increments",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-product-after-k-increments",
    "order": 15
   },
   {
@@ -1329,6 +1469,7 @@
    "title": "Least Number of Unique Integers after K Removals",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "least-number-of-unique-integers-after-k-removals",
    "order": 16
   },
   {
@@ -1337,6 +1478,7 @@
    "title": "Final Array State After K Multiplication Operations I",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "final-array-state-after-k-multiplication-operations-i",
    "order": 17
   },
   {
@@ -1347,6 +1489,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "search-in-rotated-sorted-array",
    "order": 0
   },
   {
@@ -1355,6 +1498,7 @@
    "title": "Binary Search",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "binary-search",
    "order": 1
   },
   {
@@ -1363,6 +1507,7 @@
    "title": "First Bad Version",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "first-bad-version",
    "order": 2
   },
   {
@@ -1371,6 +1516,7 @@
    "title": "Find K Closest Elements",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-k-closest-elements",
    "order": 3
   },
   {
@@ -1379,6 +1525,7 @@
    "title": "Single Element in a Sorted Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "single-element-in-a-sorted-array",
    "order": 4
   },
   {
@@ -1387,6 +1534,7 @@
    "title": "Split Array Largest Sum",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "split-array-largest-sum",
    "order": 5
   },
   {
@@ -1395,6 +1543,7 @@
    "title": "The K Weakest Rows in a Matrix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "the-k-weakest-rows-in-a-matrix",
    "order": 6
   },
   {
@@ -1403,6 +1552,7 @@
    "title": "Maximum Value at a Given Index in a Bounded Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-value-at-a-given-index-in-a-bounded-array",
    "order": 7
   },
   {
@@ -1411,6 +1561,7 @@
    "title": "Search in Rotated Sorted Array II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "search-in-rotated-sorted-array-ii",
    "order": 8
   },
   {
@@ -1419,6 +1570,7 @@
    "title": "Count Pairs Whose Sum is Less than Target",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "count-pairs-whose-sum-is-less-than-target",
    "order": 9
   },
   {
@@ -1427,6 +1579,7 @@
    "title": "Find Minimum in Rotated Sorted Array II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-minimum-in-rotated-sorted-array-ii",
    "order": 10
   },
   {
@@ -1435,6 +1588,7 @@
    "title": "Maximum Running Time of N Computers",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximum-running-time-of-n-computers",
    "order": 11
   },
   {
@@ -1443,6 +1597,7 @@
    "title": "Minimize Max Distance to Gas Station",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimize-max-distance-to-gas-station",
    "order": 12
   },
   {
@@ -1451,6 +1606,7 @@
    "title": "Divide Chocolate",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "divide-chocolate",
    "order": 13
   },
   {
@@ -1459,6 +1615,7 @@
    "title": "Split Array Into Two Arrays to Minimize Sum Difference",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "partition-array-into-two-arrays-to-minimize-sum-difference",
    "order": 14
   },
   {
@@ -1467,6 +1624,7 @@
    "title": "Number of Flowers in Full Bloom",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "number-of-flowers-in-full-bloom",
    "order": 15
   },
   {
@@ -1475,6 +1633,7 @@
    "title": "Koko Eating Bananas",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "koko-eating-bananas",
    "order": 16
   },
   {
@@ -1483,6 +1642,7 @@
    "title": "Search Insert Position",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "search-insert-position",
    "order": 17
   },
   {
@@ -1491,6 +1651,7 @@
    "title": "Find Peak Element",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-peak-element",
    "order": 18
   },
   {
@@ -1499,6 +1660,7 @@
    "title": "Find First and Last Position of Element in Sorted Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-first-and-last-position-of-element-in-sorted-array",
    "order": 19
   },
   {
@@ -1507,6 +1669,7 @@
    "title": "Kth Smallest Product of Two Sorted Arrays",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "kth-smallest-product-of-two-sorted-arrays",
    "order": 20
   },
   {
@@ -1515,6 +1678,7 @@
    "title": "Sqrt(x)",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sqrtx",
    "order": 21
   },
   {
@@ -1523,6 +1687,7 @@
    "title": "Reaching Points",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "reaching-points",
    "order": 22
   },
   {
@@ -1531,6 +1696,7 @@
    "title": "Kth Missing Positive Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "kth-missing-positive-number",
    "order": 23
   },
   {
@@ -1539,6 +1705,7 @@
    "title": "Find the Smallest Divisor Given a Threshold",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-smallest-divisor-given-a-threshold",
    "order": 24
   },
   {
@@ -1547,6 +1714,7 @@
    "title": "Search a 2D Matrix",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "search-a-2d-matrix",
    "order": 25
   },
   {
@@ -1555,6 +1723,7 @@
    "title": "Zero Array Transformation II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "zero-array-transformation-ii",
    "order": 26
   },
   {
@@ -1563,6 +1732,7 @@
    "title": "House Robber IV",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "house-robber-iv",
    "order": 27
   },
   {
@@ -1571,6 +1741,8 @@
    "title": "Find K-Sum Subsets",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "combination-sum-ii",
+   "leetcode_related": true,
    "order": 0
   },
   {
@@ -1579,6 +1751,7 @@
    "title": "Subsets",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "subsets",
    "order": 1
   },
   {
@@ -1587,6 +1760,7 @@
    "title": "Permutations",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "permutations",
    "order": 2
   },
   {
@@ -1595,6 +1769,7 @@
    "title": "Letter Combinations of a Phone Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "letter-combinations-of-a-phone-number",
    "order": 3
   },
   {
@@ -1603,6 +1778,7 @@
    "title": "Generate Parentheses",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "generate-parentheses",
    "order": 4
   },
   {
@@ -1611,6 +1787,7 @@
    "title": "Letter Case Permutation",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "letter-case-permutation",
    "order": 5
   },
   {
@@ -1619,6 +1796,7 @@
    "title": "Letter Tile Possibilities",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "letter-tile-possibilities",
    "order": 6
   },
   {
@@ -1627,6 +1805,7 @@
    "title": "Subsets II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "subsets-ii",
    "order": 7
   },
   {
@@ -1637,6 +1816,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "jump-game",
    "order": 0
   },
   {
@@ -1645,6 +1825,7 @@
    "title": "Boats to Save People",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "boats-to-save-people",
    "order": 1
   },
   {
@@ -1653,6 +1834,7 @@
    "title": "Gas Stations",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "gas-station",
    "order": 2
   },
   {
@@ -1661,6 +1843,7 @@
    "title": "Two City Scheduling",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "two-city-scheduling",
    "order": 3
   },
   {
@@ -1669,6 +1852,7 @@
    "title": "Minimum Number of Refueling Stops",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-refueling-stops",
    "order": 4
   },
   {
@@ -1677,6 +1861,7 @@
    "title": "Largest Palindromic Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "largest-palindromic-number",
    "order": 5
   },
   {
@@ -1685,6 +1870,7 @@
    "title": "Jump Game II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "jump-game-ii",
    "order": 6
   },
   {
@@ -1693,6 +1879,7 @@
    "title": "Number of Steps to Reduce a Binary Number to One",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-steps-to-reduce-a-number-in-binary-representation-to-one",
    "order": 7
   },
   {
@@ -1701,6 +1888,7 @@
    "title": "Rearranging Fruits",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "rearranging-fruits",
    "order": 8
   },
   {
@@ -1709,6 +1897,7 @@
    "title": "Maximum Swap",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-swap",
    "order": 9
   },
   {
@@ -1717,6 +1906,7 @@
    "title": "Can Place Flowers",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "can-place-flowers",
    "order": 10
   },
   {
@@ -1725,6 +1915,7 @@
    "title": "Largest Odd Number in String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "largest-odd-number-in-string",
    "order": 11
   },
   {
@@ -1733,6 +1924,7 @@
    "title": "Assign Cookies",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "assign-cookies",
    "order": 12
   },
   {
@@ -1741,6 +1933,7 @@
    "title": "Candy",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "candy",
    "order": 13
   },
   {
@@ -1749,6 +1942,7 @@
    "title": "Minimum Replacements to Sort the Array",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-replacements-to-sort-the-array",
    "order": 14
   },
   {
@@ -1757,6 +1951,7 @@
    "title": "Sort an Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sort-an-array",
    "order": 15
   },
   {
@@ -1765,6 +1960,7 @@
    "title": "Text Justification",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "text-justification",
    "order": 16
   },
   {
@@ -1773,6 +1969,7 @@
    "title": "Best Time to Buy and Sell Stock II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "best-time-to-buy-and-sell-stock-ii",
    "order": 17
   },
   {
@@ -1781,6 +1978,7 @@
    "title": "Wildcard Matching",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "wildcard-matching",
    "order": 18
   },
   {
@@ -1789,6 +1987,7 @@
    "title": "Remove K Digits",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-k-digits",
    "order": 19
   },
   {
@@ -1797,6 +1996,7 @@
    "title": "Largest Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "largest-number",
    "order": 20
   },
   {
@@ -1805,6 +2005,7 @@
    "title": "Strong Password Checker",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "strong-password-checker",
    "order": 21
   },
   {
@@ -1813,6 +2014,7 @@
    "title": "Maximum Points After Enemy Battles",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-points-after-enemy-battles",
    "order": 22
   },
   {
@@ -1821,6 +2023,7 @@
    "title": "Integer to Roman",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "integer-to-roman",
    "order": 23
   },
   {
@@ -1829,6 +2032,7 @@
    "title": "Minimum Adjacent Swaps to Make a Valid Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-adjacent-swaps-to-make-a-valid-array",
    "order": 24
   },
   {
@@ -1837,6 +2041,7 @@
    "title": "Special Binary String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "special-binary-string",
    "order": 25
   },
   {
@@ -1845,6 +2050,7 @@
    "title": "Maximize Distance to Closest Person",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximize-distance-to-closest-person",
    "order": 26
   },
   {
@@ -1853,6 +2059,7 @@
    "title": "Minimum Number of Taps to Open to Water a Garden",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-taps-to-open-to-water-a-garden",
    "order": 27
   },
   {
@@ -1861,6 +2068,7 @@
    "title": "Valid Parenthesis String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "valid-parenthesis-string",
    "order": 28
   },
   {
@@ -1869,6 +2077,7 @@
    "title": "Minimum Number of Swaps to Make the String Balanced",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-swaps-to-make-the-string-balanced",
    "order": 29
   },
   {
@@ -1879,6 +2088,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "word-search",
    "order": 0
   },
   {
@@ -1889,6 +2099,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "house-robber-iii",
    "order": 1
   },
   {
@@ -1897,6 +2108,7 @@
    "title": "N-Queens II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "n-queens-ii",
    "order": 2
   },
   {
@@ -1905,6 +2117,7 @@
    "title": "Restore IP Addresses",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "restore-ip-addresses",
    "order": 3
   },
   {
@@ -1913,6 +2126,7 @@
    "title": "Flood Fill",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "flood-fill",
    "order": 4
   },
   {
@@ -1921,6 +2135,7 @@
    "title": "Minimum Moves to Spread Stones Over Grid",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-moves-to-spread-stones-over-grid",
    "order": 5
   },
   {
@@ -1929,6 +2144,7 @@
    "title": "Sudoku Solver",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sudoku-solver",
    "order": 6
   },
   {
@@ -1937,6 +2153,7 @@
    "title": "Matchsticks to Square",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "matchsticks-to-square",
    "order": 7
   },
   {
@@ -1945,6 +2162,7 @@
    "title": "Binary Watch",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "binary-watch",
    "order": 8
   },
   {
@@ -1953,6 +2171,7 @@
    "title": "Optimal Account Balancing",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "optimal-account-balancing",
    "order": 9
   },
   {
@@ -1961,6 +2180,7 @@
    "title": "Split a String Into the Max Number of Unique Substrings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "split-a-string-into-the-max-number-of-unique-substrings",
    "order": 10
   },
   {
@@ -1969,6 +2189,7 @@
    "title": "Binary Tree Paths",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "binary-tree-paths",
    "order": 11
   },
   {
@@ -1977,6 +2198,7 @@
    "title": "All Paths From Source to Target",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "all-paths-from-source-to-target",
    "order": 12
   },
   {
@@ -1985,6 +2207,7 @@
    "title": "Remove Invalid Parentheses",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "remove-invalid-parentheses",
    "order": 13
   },
   {
@@ -1993,6 +2216,7 @@
    "title": "Unique Paths III",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "unique-paths-iii",
    "order": 14
   },
   {
@@ -2001,6 +2225,7 @@
    "title": "N-Queens",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "n-queens",
    "order": 15
   },
   {
@@ -2009,6 +2234,7 @@
    "title": "Combinations",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "combinations",
    "order": 16
   },
   {
@@ -2017,6 +2243,7 @@
    "title": "Word Ladder II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "word-ladder-ii",
    "order": 17
   },
   {
@@ -2025,6 +2252,7 @@
    "title": "Flip Game",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "flip-game",
    "order": 18
   },
   {
@@ -2033,6 +2261,7 @@
    "title": "Additive Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "additive-number",
    "order": 19
   },
   {
@@ -2041,6 +2270,7 @@
    "title": "Combination Sum II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "combination-sum-ii",
    "order": 20
   },
   {
@@ -2051,6 +2281,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "coin-change",
    "order": 0
   },
   {
@@ -2061,6 +2292,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "counting-bits",
    "order": 1
   },
   {
@@ -2071,6 +2303,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "maximum-product-subarray",
    "order": 2
   },
   {
@@ -2081,6 +2314,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "combination-sum",
    "order": 3
   },
   {
@@ -2091,6 +2325,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "word-break",
    "order": 4
   },
   {
@@ -2101,6 +2336,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "palindromic-substrings",
    "order": 5
   },
   {
@@ -2111,6 +2347,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-common-subsequence",
    "order": 6
   },
   {
@@ -2121,6 +2358,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "decode-ways",
    "order": 7
   },
   {
@@ -2131,6 +2369,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "climbing-stairs",
    "order": 8
   },
   {
@@ -2139,6 +2378,8 @@
    "title": "0/1 Knapsack",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "ones-and-zeroes",
+   "leetcode_related": true,
    "order": 9
   },
   {
@@ -2147,6 +2388,7 @@
    "title": "N-th Tribonacci Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "n-th-tribonacci-number",
    "order": 10
   },
   {
@@ -2155,6 +2397,7 @@
    "title": "Partition Equal Subset Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "partition-equal-subset-sum",
    "order": 11
   },
   {
@@ -2163,6 +2406,7 @@
    "title": "01 Matrix",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "01-matrix",
    "order": 12
   },
   {
@@ -2171,6 +2415,7 @@
    "title": "House Robber II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "house-robber-ii",
    "order": 13
   },
   {
@@ -2179,6 +2424,7 @@
    "title": "Word Break II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "word-break-ii",
    "order": 14
   },
   {
@@ -2187,6 +2433,7 @@
    "title": "Count the Number of Good Subsequences",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-the-number-of-good-subsequences",
    "order": 15
   },
   {
@@ -2195,6 +2442,7 @@
    "title": "Binary Tree Cameras",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "binary-tree-cameras",
    "order": 16
   },
   {
@@ -2203,6 +2451,7 @@
    "title": "Number of Ways to Form a Target String Given a Dictionary",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "number-of-ways-to-form-a-target-string-given-a-dictionary",
    "order": 17
   },
   {
@@ -2211,6 +2460,7 @@
    "title": "Pascal's Triangle",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "pascals-triangle",
    "order": 18
   },
   {
@@ -2219,6 +2469,7 @@
    "title": "Triangle",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "triangle",
    "order": 19
   },
   {
@@ -2227,6 +2478,7 @@
    "title": "Frog Jump",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "frog-jump",
    "order": 20
   },
   {
@@ -2235,6 +2487,7 @@
    "title": "Cherry Pickup",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "cherry-pickup",
    "order": 21
   },
   {
@@ -2243,6 +2496,7 @@
    "title": "Regular Expression Matching",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "regular-expression-matching",
    "order": 22
   },
   {
@@ -2251,6 +2505,7 @@
    "title": "Dungeon Game",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "dungeon-game",
    "order": 23
   },
   {
@@ -2259,6 +2514,7 @@
    "title": "Burst Balloons",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "burst-balloons",
    "order": 24
   },
   {
@@ -2267,6 +2523,7 @@
    "title": "Shortest Common Supersequence",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "shortest-common-supersequence",
    "order": 25
   },
   {
@@ -2275,6 +2532,7 @@
    "title": "Interleaving String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "interleaving-string",
    "order": 26
   },
   {
@@ -2283,6 +2541,7 @@
    "title": "Maximal Rectangle",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximal-rectangle",
    "order": 27
   },
   {
@@ -2291,6 +2550,7 @@
    "title": "Longest Increasing Path in a Matrix",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-increasing-path-in-a-matrix",
    "order": 28
   },
   {
@@ -2299,6 +2559,7 @@
    "title": "Min Cost Climbing Stairs",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "min-cost-climbing-stairs",
    "order": 29
   },
   {
@@ -2307,6 +2568,7 @@
    "title": "Number of Longest Increasing Subsequence",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-longest-increasing-subsequence",
    "order": 30
   },
   {
@@ -2315,6 +2577,7 @@
    "title": "Distinct Subsequences",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "distinct-subsequences",
    "order": 31
   },
   {
@@ -2323,6 +2586,7 @@
    "title": "Cheapest Flights Within K Stops",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "cheapest-flights-within-k-stops",
    "order": 32
   },
   {
@@ -2331,6 +2595,7 @@
    "title": "Minimum Path Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-path-sum",
    "order": 33
   },
   {
@@ -2339,6 +2604,7 @@
    "title": "Best Time to Buy and Sell Stock III",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "best-time-to-buy-and-sell-stock-iii",
    "order": 34
   },
   {
@@ -2347,6 +2613,7 @@
    "title": "Maximal Square",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximal-square",
    "order": 35
   },
   {
@@ -2355,6 +2622,7 @@
    "title": "The Number of Good Subsets",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "the-number-of-good-subsets",
    "order": 36
   },
   {
@@ -2363,6 +2631,7 @@
    "title": "Freedom Trail",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "freedom-trail",
    "order": 37
   },
   {
@@ -2371,6 +2640,7 @@
    "title": "Soup Servings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "soup-servings",
    "order": 38
   },
   {
@@ -2379,6 +2649,7 @@
    "title": "Number of People Aware of a Secret",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-people-aware-of-a-secret",
    "order": 39
   },
   {
@@ -2387,6 +2658,7 @@
    "title": "Edit Distance",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "edit-distance",
    "order": 40
   },
   {
@@ -2395,6 +2667,7 @@
    "title": "Unique Paths II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "unique-paths-ii",
    "order": 41
   },
   {
@@ -2403,6 +2676,7 @@
    "title": "Minimum Cost For Tickets",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-cost-for-tickets",
    "order": 42
   },
   {
@@ -2411,6 +2685,7 @@
    "title": "Count Palindromic Subsequences",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-palindromic-subsequences",
    "order": 43
   },
   {
@@ -2419,6 +2694,7 @@
    "title": "Delete and Earn",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "delete-and-earn",
    "order": 44
   },
   {
@@ -2427,6 +2703,7 @@
    "title": "Longest String Chain",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-string-chain",
    "order": 45
   },
   {
@@ -2435,6 +2712,7 @@
    "title": "Last Stone Weight II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "last-stone-weight-ii",
    "order": 46
   },
   {
@@ -2443,6 +2721,7 @@
    "title": "Stickers to Spell Word",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "stickers-to-spell-word",
    "order": 47
   },
   {
@@ -2451,6 +2730,7 @@
    "title": "Target Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "target-sum",
    "order": 48
   },
   {
@@ -2459,6 +2739,7 @@
    "title": "Maximum Sum Circular Subarray",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-sum-circular-subarray",
    "order": 49
   },
   {
@@ -2467,6 +2748,7 @@
    "title": "Maximum Sum of 3 Non-Overlapping Subarrays",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-sum-of-3-non-overlapping-subarrays",
    "order": 50
   },
   {
@@ -2475,6 +2757,7 @@
    "title": "Coin Change II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "coin-change-ii",
    "order": 51
   },
   {
@@ -2483,6 +2766,7 @@
    "title": "Ugly Number II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "ugly-number-ii",
    "order": 52
   },
   {
@@ -2491,6 +2775,7 @@
    "title": "Different Ways to Add Parentheses",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "different-ways-to-add-parentheses",
    "order": 53
   },
   {
@@ -2499,6 +2784,7 @@
    "title": "Longest Palindromic Subsequence",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-palindromic-subsequence",
    "order": 54
   },
   {
@@ -2507,6 +2793,7 @@
    "title": "Best Time to Buy and Sell Stock IV",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "best-time-to-buy-and-sell-stock-iv",
    "order": 55
   },
   {
@@ -2517,6 +2804,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "missing-number",
    "order": 0
   },
   {
@@ -2525,6 +2813,7 @@
    "title": "First Missing Positive",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "first-missing-positive",
    "order": 1
   },
   {
@@ -2533,6 +2822,7 @@
    "title": "Find the Corrupt Pair",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "set-mismatch",
    "order": 2
   },
   {
@@ -2541,6 +2831,8 @@
    "title": "Find the First K Missing Positive Numbers",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "kth-missing-positive-number",
+   "leetcode_related": true,
    "order": 3
   },
   {
@@ -2549,6 +2841,7 @@
    "title": "Sort Array By Parity II",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "sort-array-by-parity-ii",
    "order": 4
   },
   {
@@ -2557,6 +2850,8 @@
    "title": "Cyclic Sort",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-all-numbers-disappeared-in-an-array",
+   "leetcode_related": true,
    "order": 5
   },
   {
@@ -2567,6 +2862,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "alien-dictionary",
    "order": 0
   },
   {
@@ -2577,6 +2873,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "course-schedule",
    "order": 1
   },
   {
@@ -2585,6 +2882,8 @@
    "title": "Compilation Order",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "course-schedule-ii",
+   "leetcode_related": true,
    "order": 2
   },
   {
@@ -2593,6 +2892,7 @@
    "title": "Verifying an Alien Dictionary",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "verifying-an-alien-dictionary",
    "order": 3
   },
   {
@@ -2601,6 +2901,7 @@
    "title": "Course Schedule II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "course-schedule-ii",
    "order": 4
   },
   {
@@ -2609,6 +2910,7 @@
    "title": "Find All Possible Recipes from Given Supplies",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-all-possible-recipes-from-given-supplies",
    "order": 5
   },
   {
@@ -2617,6 +2919,7 @@
    "title": "Build a Matrix with Conditions",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "build-a-matrix-with-conditions",
    "order": 6
   },
   {
@@ -2625,6 +2928,7 @@
    "title": "Longest Path With Different Adjacent Characters",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-path-with-different-adjacent-characters",
    "order": 7
   },
   {
@@ -2633,6 +2937,7 @@
    "title": "Parallel Courses III",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "parallel-courses-iii",
    "order": 8
   },
   {
@@ -2641,6 +2946,7 @@
    "title": "Parallel Courses",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "parallel-courses",
    "order": 9
   },
   {
@@ -2649,6 +2955,7 @@
    "title": "Sort Items by Groups Respecting Dependencies",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sort-items-by-groups-respecting-dependencies",
    "order": 10
   },
   {
@@ -2657,6 +2964,7 @@
    "title": "Collect Coins in a Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "collect-coins-in-a-tree",
    "order": 11
   },
   {
@@ -2665,6 +2973,7 @@
    "title": "Sum of Mutated Array Closest to Target",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sum-of-mutated-array-closest-to-target",
    "order": 0
   },
   {
@@ -2673,6 +2982,7 @@
    "title": "Contains Duplicate II",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "contains-duplicate-ii",
    "order": 1
   },
   {
@@ -2681,6 +2991,7 @@
    "title": "Find K-th Smallest Pair Distance",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-k-th-smallest-pair-distance",
    "order": 2
   },
   {
@@ -2689,6 +3000,7 @@
    "title": "Maximum Number of Integers to Choose from a Range I",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-number-of-integers-to-choose-from-a-range-i",
    "order": 3
   },
   {
@@ -2697,6 +3009,7 @@
    "title": "Find the Distance Value Between Two Arrays",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-the-distance-value-between-two-arrays",
    "order": 4
   },
   {
@@ -2705,6 +3018,7 @@
    "title": "Find Target Indices After Sorting Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-target-indices-after-sorting-array",
    "order": 5
   },
   {
@@ -2713,6 +3027,7 @@
    "title": "Russian Doll Envelopes",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "russian-doll-envelopes",
    "order": 6
   },
   {
@@ -2721,6 +3036,7 @@
    "title": "Minimum Operations to Make All Array Elements Equal",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-operations-to-make-all-array-elements-equal",
    "order": 7
   },
   {
@@ -2729,6 +3045,7 @@
    "title": "Longest Subsequence With Limited Sum",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "longest-subsequence-with-limited-sum",
    "order": 8
   },
   {
@@ -2737,6 +3054,7 @@
    "title": "Range Sum of Sorted Subarray Sums",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "range-sum-of-sorted-subarray-sums",
    "order": 9
   },
   {
@@ -2745,6 +3063,7 @@
    "title": "Magnetic Force Between Two Balls",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "magnetic-force-between-two-balls",
    "order": 10
   },
   {
@@ -2753,6 +3072,7 @@
    "title": "Minimum Space Wasted from Packaging",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-space-wasted-from-packaging",
    "order": 11
   },
   {
@@ -2761,6 +3081,7 @@
    "title": "Two Sum Less Than K",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "two-sum-less-than-k",
    "order": 12
   },
   {
@@ -2769,6 +3090,7 @@
    "title": "Valid Triangle Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "valid-triangle-number",
    "order": 13
   },
   {
@@ -2777,6 +3099,7 @@
    "title": "Count Pairs in Two Arrays",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-pairs-in-two-arrays",
    "order": 14
   },
   {
@@ -2785,6 +3108,7 @@
    "title": "Put Marbles in Bags",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "put-marbles-in-bags",
    "order": 15
   },
   {
@@ -2793,6 +3117,7 @@
    "title": "H-Index",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "h-index",
    "order": 16
   },
   {
@@ -2801,6 +3126,7 @@
    "title": "Reverse Pairs",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "reverse-pairs",
    "order": 17
   },
   {
@@ -2809,6 +3135,7 @@
    "title": "Minimum Time Difference",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-time-difference",
    "order": 18
   },
   {
@@ -2817,6 +3144,7 @@
    "title": "Minimum Absolute Difference",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-absolute-difference",
    "order": 19
   },
   {
@@ -2827,6 +3155,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "set-matrix-zeroes",
    "order": 0
   },
   {
@@ -2837,6 +3166,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "rotate-image",
    "order": 1
   },
   {
@@ -2847,6 +3177,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "spiral-matrix",
    "order": 2
   },
   {
@@ -2855,6 +3186,7 @@
    "title": "Where Will the Ball Fall",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "where-will-the-ball-fall",
    "order": 3
   },
   {
@@ -2863,6 +3195,7 @@
    "title": "Island Perimeter",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "island-perimeter",
    "order": 4
   },
   {
@@ -2871,6 +3204,7 @@
    "title": "Convert 1D Array Into 2D Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "convert-1d-array-into-2d-array",
    "order": 5
   },
   {
@@ -2879,6 +3213,7 @@
    "title": "Spiral Matrix II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "spiral-matrix-ii",
    "order": 6
   },
   {
@@ -2887,6 +3222,7 @@
    "title": "Flip Columns For Maximum Number of Equal Rows",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "flip-columns-for-maximum-number-of-equal-rows",
    "order": 7
   },
   {
@@ -2895,6 +3231,7 @@
    "title": "Number of Spaces Cleaning Robot Cleaned",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-spaces-cleaning-robot-cleaned",
    "order": 8
   },
   {
@@ -2903,6 +3240,7 @@
    "title": "Transpose Matrix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "transpose-matrix",
    "order": 9
   },
   {
@@ -2911,6 +3249,7 @@
    "title": "Count Negative Numbers in a Sorted Matrix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "count-negative-numbers-in-a-sorted-matrix",
    "order": 10
   },
   {
@@ -2919,6 +3258,7 @@
    "title": "Minimum Time Takes to Reach Destination Without Drowning",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-time-takes-to-reach-destination-without-drowning",
    "order": 11
   },
   {
@@ -2927,6 +3267,7 @@
    "title": "Smallest Rectangle Enclosing Black Pixels",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "smallest-rectangle-enclosing-black-pixels",
    "order": 12
   },
   {
@@ -2935,6 +3276,7 @@
    "title": "Minimize Maximum Value in a Grid",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimize-maximum-value-in-a-grid",
    "order": 13
   },
   {
@@ -2943,6 +3285,7 @@
    "title": "Kth Smallest Number in Multiplication Table",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "kth-smallest-number-in-multiplication-table",
    "order": 14
   },
   {
@@ -2951,6 +3294,7 @@
    "title": "Swim in Rising Water",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "swim-in-rising-water",
    "order": 15
   },
   {
@@ -2959,6 +3303,7 @@
    "title": "Best Meeting Point",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "best-meeting-point",
    "order": 16
   },
   {
@@ -2967,6 +3312,7 @@
    "title": "Game of Life",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "game-of-life",
    "order": 17
   },
   {
@@ -2975,6 +3321,7 @@
    "title": "Toeplitz Matrix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "toeplitz-matrix",
    "order": 18
   },
   {
@@ -2983,6 +3330,7 @@
    "title": "Diagonal Traverse",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "diagonal-traverse",
    "order": 19
   },
   {
@@ -2991,6 +3339,7 @@
    "title": "Search a 2D Matrix II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "search-a-2d-matrix-ii",
    "order": 20
   },
   {
@@ -3001,6 +3350,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "valid-parentheses",
    "order": 0
   },
   {
@@ -3009,6 +3359,7 @@
    "title": "Basic Calculator",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "basic-calculator",
    "order": 1
   },
   {
@@ -3017,6 +3368,7 @@
    "title": "Remove All Adjacent Duplicates In String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "remove-all-adjacent-duplicates-in-string",
    "order": 2
   },
   {
@@ -3025,6 +3377,7 @@
    "title": "Minimum Remove to Make Valid Parentheses",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-remove-to-make-valid-parentheses",
    "order": 3
   },
   {
@@ -3033,6 +3386,7 @@
    "title": "Exclusive Time of Functions",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "exclusive-time-of-functions",
    "order": 4
   },
   {
@@ -3041,6 +3395,7 @@
    "title": "Flatten Nested List Iterator",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "flatten-nested-list-iterator",
    "order": 5
   },
   {
@@ -3049,6 +3404,7 @@
    "title": "Implement Queue Using Stacks",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "implement-queue-using-stacks",
    "order": 6
   },
   {
@@ -3057,6 +3413,7 @@
    "title": "Decode String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "decode-string",
    "order": 7
   },
   {
@@ -3065,6 +3422,7 @@
    "title": "Daily Temperatures",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "daily-temperatures",
    "order": 8
   },
   {
@@ -3073,6 +3431,7 @@
    "title": "Minimum String Length After Removing Substrings",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "minimum-string-length-after-removing-substrings",
    "order": 9
   },
   {
@@ -3081,6 +3440,7 @@
    "title": "Number of Valid Subarrays",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "number-of-valid-subarrays",
    "order": 10
   },
   {
@@ -3089,6 +3449,7 @@
    "title": "Number of Visible People in a Queue",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "number-of-visible-people-in-a-queue",
    "order": 11
   },
   {
@@ -3097,6 +3458,7 @@
    "title": "Parsing A Boolean Expression",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "parsing-a-boolean-expression",
    "order": 12
   },
   {
@@ -3105,6 +3467,7 @@
    "title": "Remove Duplicate Letters",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-duplicate-letters",
    "order": 13
   },
   {
@@ -3113,6 +3476,7 @@
    "title": "Longest Valid Parentheses",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-valid-parentheses",
    "order": 14
   },
   {
@@ -3121,6 +3485,7 @@
    "title": "Next Greater Element IV",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "next-greater-element-iv",
    "order": 15
   },
   {
@@ -3129,6 +3494,7 @@
    "title": "Maximum Width Ramp",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-width-ramp",
    "order": 16
   },
   {
@@ -3137,6 +3503,7 @@
    "title": "Basic Calculator II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "basic-calculator-ii",
    "order": 17
   },
   {
@@ -3145,6 +3512,7 @@
    "title": "Remove All Adjacent Duplicates in String II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "remove-all-adjacent-duplicates-in-string-ii",
    "order": 18
   },
   {
@@ -3153,6 +3521,7 @@
    "title": "Simplify Path",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "simplify-path",
    "order": 19
   },
   {
@@ -3161,6 +3530,7 @@
    "title": "Sum of Subarray Minimums",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sum-of-subarray-minimums",
    "order": 20
   },
   {
@@ -3169,6 +3539,7 @@
    "title": "Car Fleet",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "car-fleet",
    "order": 21
   },
   {
@@ -3179,6 +3550,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "clone-graph",
    "order": 0
   },
   {
@@ -3189,6 +3561,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "graph-valid-tree",
    "order": 1
   },
   {
@@ -3197,6 +3570,7 @@
    "title": "Network Delay Time",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "network-delay-time",
    "order": 2
   },
   {
@@ -3205,6 +3579,7 @@
    "title": "Paths in Maze That Lead to Same Room",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "paths-in-maze-that-lead-to-same-room",
    "order": 3
   },
   {
@@ -3213,6 +3588,7 @@
    "title": "Bus Routes",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "bus-routes",
    "order": 4
   },
   {
@@ -3221,6 +3597,7 @@
    "title": "Reconstruct Itinerary",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "reconstruct-itinerary",
    "order": 5
   },
   {
@@ -3229,6 +3606,7 @@
    "title": "Lucky Numbers in a Matrix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "lucky-numbers-in-a-matrix",
    "order": 6
   },
   {
@@ -3237,6 +3615,7 @@
    "title": "Path with Maximum Probability",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "path-with-maximum-probability",
    "order": 7
   },
   {
@@ -3245,6 +3624,7 @@
    "title": "Reorder Routes to Make All Paths Lead to the City Zero",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reorder-routes-to-make-all-paths-lead-to-the-city-zero",
    "order": 8
   },
   {
@@ -3253,6 +3633,7 @@
    "title": "Tree Diameter",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "tree-diameter",
    "order": 9
   },
   {
@@ -3261,6 +3642,7 @@
    "title": "Find the Town Judge",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-the-town-judge",
    "order": 10
   },
   {
@@ -3269,6 +3651,7 @@
    "title": "Find Center of Star Graph",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-center-of-star-graph",
    "order": 11
   },
   {
@@ -3277,6 +3660,7 @@
    "title": "Longest Cycle in a Graph",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-cycle-in-a-graph",
    "order": 12
   },
   {
@@ -3285,6 +3669,7 @@
    "title": "Minimum Cost to Make at Least One Valid Path in a Grid",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-cost-to-make-at-least-one-valid-path-in-a-grid",
    "order": 13
   },
   {
@@ -3293,6 +3678,7 @@
    "title": "Shortest Cycle in a Graph",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "shortest-cycle-in-a-graph",
    "order": 14
   },
   {
@@ -3301,6 +3687,7 @@
    "title": "Shortest Path Visiting All Nodes",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "shortest-path-visiting-all-nodes",
    "order": 15
   },
   {
@@ -3309,6 +3696,7 @@
    "title": "Max Area of Island",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "max-area-of-island",
    "order": 16
   },
   {
@@ -3317,6 +3705,7 @@
    "title": "Shortest Path in a Grid with Obstacles Elimination",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-path-in-a-grid-with-obstacles-elimination",
    "order": 17
   },
   {
@@ -3325,6 +3714,7 @@
    "title": "Snakes and Ladders",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "snakes-and-ladders",
    "order": 18
   },
   {
@@ -3333,6 +3723,7 @@
    "title": "Walls and Gates",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "walls-and-gates",
    "order": 19
   },
   {
@@ -3341,6 +3732,7 @@
    "title": "The Maze",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "the-maze",
    "order": 20
   },
   {
@@ -3349,6 +3741,7 @@
    "title": "Shortest Path in Binary Matrix",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-path-in-binary-matrix",
    "order": 21
   },
   {
@@ -3357,6 +3750,7 @@
    "title": "Making A Large Island",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "making-a-large-island",
    "order": 22
   },
   {
@@ -3365,6 +3759,7 @@
    "title": "Minimum Edge Reversals So Every Node Is Reachable",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-edge-reversals-so-every-node-is-reachable",
    "order": 23
   },
   {
@@ -3373,6 +3768,7 @@
    "title": "Keys and Rooms",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "keys-and-rooms",
    "order": 24
   },
   {
@@ -3381,6 +3777,7 @@
    "title": "Minimum Knight Moves",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-knight-moves",
    "order": 25
   },
   {
@@ -3391,6 +3788,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "serialize-and-deserialize-binary-tree",
    "order": 0
   },
   {
@@ -3401,6 +3799,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "invert-binary-tree",
    "order": 1
   },
   {
@@ -3411,6 +3810,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "binary-tree-maximum-path-sum",
    "order": 2
   },
   {
@@ -3421,6 +3821,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "construct-binary-tree-from-preorder-and-inorder-traversal",
    "order": 3
   },
   {
@@ -3431,6 +3832,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "lowest-common-ancestor-of-a-binary-tree",
    "order": 4
   },
   {
@@ -3441,6 +3843,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "validate-binary-search-tree",
    "order": 5
   },
   {
@@ -3451,6 +3854,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "maximum-depth-of-binary-tree",
    "order": 6
   },
   {
@@ -3461,6 +3865,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "kth-smallest-element-in-a-bst",
    "order": 7
   },
   {
@@ -3469,6 +3874,7 @@
    "title": "Flatten Binary Tree to Linked List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "flatten-binary-tree-to-linked-list",
    "order": 8
   },
   {
@@ -3477,6 +3883,7 @@
    "title": "Diameter of Binary Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "diameter-of-binary-tree",
    "order": 9
   },
   {
@@ -3485,6 +3892,7 @@
    "title": "Convert Sorted Array to Binary Search Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "convert-sorted-array-to-binary-search-tree",
    "order": 10
   },
   {
@@ -3493,6 +3901,7 @@
    "title": "Binary Tree Right Side View",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "binary-tree-right-side-view",
    "order": 11
   },
   {
@@ -3501,6 +3910,7 @@
    "title": "Nested List Weight Sum II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "nested-list-weight-sum-ii",
    "order": 12
   },
   {
@@ -3509,6 +3919,7 @@
    "title": "Inorder Successor in BST",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "inorder-successor-in-bst",
    "order": 13
   },
   {
@@ -3517,6 +3928,7 @@
    "title": "Height of Binary Tree After Subtree Removal Queries",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "height-of-binary-tree-after-subtree-removal-queries",
    "order": 14
   },
   {
@@ -3525,6 +3937,7 @@
    "title": "Delete Nodes And Return Forest",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "delete-nodes-and-return-forest",
    "order": 15
   },
   {
@@ -3533,6 +3946,7 @@
    "title": "Sum of Distances in a Tree",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sum-of-distances-in-tree",
    "order": 16
   },
   {
@@ -3541,6 +3955,7 @@
    "title": "Recover a Tree From Preorder Traversal",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "recover-a-tree-from-preorder-traversal",
    "order": 17
   },
   {
@@ -3549,6 +3964,7 @@
    "title": "Binary Tree Preorder Traversal",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "binary-tree-preorder-traversal",
    "order": 18
   },
   {
@@ -3557,6 +3973,7 @@
    "title": "Univalued Binary Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "univalued-binary-tree",
    "order": 19
   },
   {
@@ -3565,6 +3982,7 @@
    "title": "Path Sum",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "path-sum",
    "order": 20
   },
   {
@@ -3573,6 +3991,7 @@
    "title": "Closest Binary Search Tree Value",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "closest-binary-search-tree-value",
    "order": 21
   },
   {
@@ -3581,6 +4000,7 @@
    "title": "Path Sum III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "path-sum-iii",
    "order": 22
   },
   {
@@ -3589,6 +4009,7 @@
    "title": "Boundary of Binary Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "boundary-of-binary-tree",
    "order": 23
   },
   {
@@ -3597,6 +4018,7 @@
    "title": "Convert Sorted List to Binary Search Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "convert-sorted-list-to-binary-search-tree",
    "order": 24
   },
   {
@@ -3605,6 +4027,7 @@
    "title": "Sum Root to Leaf Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sum-root-to-leaf-numbers",
    "order": 25
   },
   {
@@ -3613,6 +4036,7 @@
    "title": "Count Complete Tree Nodes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-complete-tree-nodes",
    "order": 26
   },
   {
@@ -3623,6 +4047,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "binary-tree-level-order-traversal",
    "order": 0
   },
   {
@@ -3631,6 +4056,7 @@
    "title": "Binary Tree Zigzag Level Order Traversal",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "binary-tree-zigzag-level-order-traversal",
    "order": 1
   },
   {
@@ -3639,6 +4065,7 @@
    "title": "Populating Next Right Pointers in Each Node",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "populating-next-right-pointers-in-each-node",
    "order": 2
   },
   {
@@ -3647,6 +4074,7 @@
    "title": "Vertical Order Traversal of a Binary Tree",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "vertical-order-traversal-of-a-binary-tree",
    "order": 3
   },
   {
@@ -3655,6 +4083,7 @@
    "title": "Symmetric Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "symmetric-tree",
    "order": 4
   },
   {
@@ -3663,6 +4092,7 @@
    "title": "Word Ladder",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "word-ladder",
    "order": 5
   },
   {
@@ -3671,6 +4101,8 @@
    "title": "Connect All Siblings of a Binary Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "populating-next-right-pointers-in-each-node-ii",
+   "leetcode_related": true,
    "order": 6
   },
   {
@@ -3679,6 +4111,7 @@
    "title": "Two Sum IV - Input is a BST",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "two-sum-iv-input-is-a-bst",
    "order": 7
   },
   {
@@ -3687,6 +4120,7 @@
    "title": "Find Minimum Diameter After Merging Two Trees",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-minimum-diameter-after-merging-two-trees",
    "order": 8
   },
   {
@@ -3695,6 +4129,7 @@
    "title": "Closest Node to Path in Tree",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "closest-node-to-path-in-tree",
    "order": 9
   },
   {
@@ -3703,6 +4138,7 @@
    "title": "Frog Position After T Seconds",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "frog-position-after-t-seconds",
    "order": 10
   },
   {
@@ -3711,6 +4147,7 @@
    "title": "Average of Levels in Binary Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "average-of-levels-in-binary-tree",
    "order": 11
   },
   {
@@ -3719,6 +4156,7 @@
    "title": "Open the Lock",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "open-the-lock",
    "order": 12
   },
   {
@@ -3727,6 +4165,7 @@
    "title": "Shortest Distance from All Buildings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-distance-from-all-buildings",
    "order": 13
   },
   {
@@ -3735,6 +4174,7 @@
    "title": "Binary Tree Vertical Order Traversal",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "binary-tree-vertical-order-traversal",
    "order": 14
   },
   {
@@ -3743,6 +4183,7 @@
    "title": "Minimum Depth of Binary Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-depth-of-binary-tree",
    "order": 15
   },
   {
@@ -3753,6 +4194,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "implement-trie-prefix-tree",
    "order": 0
   },
   {
@@ -3763,6 +4205,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "design-add-and-search-words-data-structure",
    "order": 1
   },
   {
@@ -3773,6 +4216,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "word-search-ii",
    "order": 2
   },
   {
@@ -3781,6 +4225,7 @@
    "title": "Search Suggestions System",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "search-suggestions-system",
    "order": 3
   },
   {
@@ -3789,6 +4234,7 @@
    "title": "Replace Words",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "replace-words",
    "order": 4
   },
   {
@@ -3797,6 +4243,7 @@
    "title": "Top K Frequent Words",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "top-k-frequent-words",
    "order": 5
   },
   {
@@ -3805,6 +4252,7 @@
    "title": "Lexicographical Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "lexicographical-numbers",
    "order": 6
   },
   {
@@ -3813,6 +4261,7 @@
    "title": "Longest Common Prefix",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "longest-common-prefix",
    "order": 7
   },
   {
@@ -3821,6 +4270,7 @@
    "title": "Index Pairs of a String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "index-pairs-of-a-string",
    "order": 8
   },
   {
@@ -3829,6 +4279,7 @@
    "title": "K-th Smallest in Lexicographical Order",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "k-th-smallest-in-lexicographical-order",
    "order": 9
   },
   {
@@ -3837,6 +4288,7 @@
    "title": "Palindrome Pairs",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "palindrome-pairs",
    "order": 10
   },
   {
@@ -3845,6 +4297,7 @@
    "title": "Longest Common Suffix Queries",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-common-suffix-queries",
    "order": 11
   },
   {
@@ -3853,6 +4306,7 @@
    "title": "Map Sum Pairs",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "map-sum-pairs",
    "order": 12
   },
   {
@@ -3861,6 +4315,7 @@
    "title": "Check If a Word is a Prefix of Any Word in a Sentence",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "check-if-a-word-occurs-as-a-prefix-of-any-word-in-a-sentence",
    "order": 13
   },
   {
@@ -3869,6 +4324,7 @@
    "title": "Longest Word With All Prefixes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-word-with-all-prefixes",
    "order": 14
   },
   {
@@ -3877,6 +4333,7 @@
    "title": "Design HashMap",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "design-hashmap",
    "order": 0
   },
   {
@@ -3885,6 +4342,7 @@
    "title": "Fraction to Recurring Decimal",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "fraction-to-recurring-decimal",
    "order": 1
   },
   {
@@ -3893,6 +4351,7 @@
    "title": "Logger Rate Limiter",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "logger-rate-limiter",
    "order": 2
   },
   {
@@ -3901,6 +4360,7 @@
    "title": "Next Greater Element I",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "next-greater-element-i",
    "order": 3
   },
   {
@@ -3909,6 +4369,7 @@
    "title": "Isomorphic Strings",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "isomorphic-strings",
    "order": 4
   },
   {
@@ -3917,6 +4378,7 @@
    "title": "Find Duplicate File in System",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-duplicate-file-in-system",
    "order": 5
   },
   {
@@ -3925,6 +4387,7 @@
    "title": "Longest Palindrome",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "longest-palindrome",
    "order": 6
   },
   {
@@ -3933,6 +4396,7 @@
    "title": "Continuous Subarray Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "continuous-subarray-sum",
    "order": 7
   },
   {
@@ -3941,6 +4405,7 @@
    "title": "Unique Number of Occurrences",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "unique-number-of-occurrences",
    "order": 8
   },
   {
@@ -3949,6 +4414,7 @@
    "title": "High Five",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "high-five",
    "order": 9
   },
   {
@@ -3957,6 +4423,7 @@
    "title": "Bulls and Cows",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "bulls-and-cows",
    "order": 10
   },
   {
@@ -3965,6 +4432,7 @@
    "title": "Number of Wonderful Substrings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-wonderful-substrings",
    "order": 11
   },
   {
@@ -3973,6 +4441,7 @@
    "title": "Number of Distinct Islands",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-distinct-islands",
    "order": 12
   },
   {
@@ -3981,6 +4450,7 @@
    "title": "Custom Sort String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "custom-sort-string",
    "order": 13
   },
   {
@@ -3989,6 +4459,7 @@
    "title": "Total Appeal of a String",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "total-appeal-of-a-string",
    "order": 14
   },
   {
@@ -3997,6 +4468,7 @@
    "title": "Dot Product of Two Sparse Vectors",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "dot-product-of-two-sparse-vectors",
    "order": 15
   },
   {
@@ -4005,6 +4477,7 @@
    "title": "Longest Happy Prefix",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "longest-happy-prefix",
    "order": 16
   },
   {
@@ -4013,6 +4486,7 @@
    "title": "Find Longest Self-Contained Substring",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "find-longest-self-contained-substring",
    "order": 17
   },
   {
@@ -4021,6 +4495,7 @@
    "title": "Intersection of Two Arrays",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "intersection-of-two-arrays",
    "order": 18
   },
   {
@@ -4029,6 +4504,7 @@
    "title": "Word Pattern",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "word-pattern",
    "order": 19
   },
   {
@@ -4037,6 +4513,7 @@
    "title": "Valid Sudoku",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "valid-sudoku",
    "order": 20
   },
   {
@@ -4045,6 +4522,7 @@
    "title": "Roman to Integer",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "roman-to-integer",
    "order": 21
   },
   {
@@ -4053,6 +4531,7 @@
    "title": "Contiguous Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "contiguous-array",
    "order": 22
   },
   {
@@ -4061,6 +4540,7 @@
    "title": "Jewels and Stones",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "jewels-and-stones",
    "order": 23
   },
   {
@@ -4069,6 +4549,7 @@
    "title": "Vowel Spellchecker",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "vowel-spellchecker",
    "order": 24
   },
   {
@@ -4077,6 +4558,7 @@
    "title": "N-Repeated Element in Size 2N Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "n-repeated-element-in-size-2n-array",
    "order": 25
   },
   {
@@ -4085,6 +4567,7 @@
    "title": "Powerful Integers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "powerful-integers",
    "order": 26
   },
   {
@@ -4093,6 +4576,7 @@
    "title": "Before and After Puzzle",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "before-and-after-puzzle",
    "order": 27
   },
   {
@@ -4101,6 +4585,7 @@
    "title": "Intersection of Two Arrays II",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "intersection-of-two-arrays-ii",
    "order": 28
   },
   {
@@ -4109,6 +4594,7 @@
    "title": "Subarray Sum Equals K",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "subarray-sum-equals-k",
    "order": 29
   },
   {
@@ -4117,6 +4603,7 @@
    "title": "Identify the Largest Outlier in an Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "identify-the-largest-outlier-in-an-array",
    "order": 30
   },
   {
@@ -4125,6 +4612,7 @@
    "title": "Find the Length of the Longest Common Prefix",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-length-of-the-longest-common-prefix",
    "order": 31
   },
   {
@@ -4133,6 +4621,7 @@
    "title": "Subarray Sums Divisible by K",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "subarray-sums-divisible-by-k",
    "order": 32
   },
   {
@@ -4141,6 +4630,7 @@
    "title": "Number of Black Blocks",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-black-blocks",
    "order": 33
   },
   {
@@ -4149,6 +4639,7 @@
    "title": "Reordered Power of 2",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reordered-power-of-2",
    "order": 34
   },
   {
@@ -4159,6 +4650,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "valid-anagram",
    "order": 0
   },
   {
@@ -4169,6 +4661,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "group-anagrams",
    "order": 1
   },
   {
@@ -4177,6 +4670,7 @@
    "title": "Palindrome Permutation",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "palindrome-permutation",
    "order": 2
   },
   {
@@ -4185,6 +4679,7 @@
    "title": "Design Tic-Tac-Toe",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "design-tic-tac-toe",
    "order": 3
   },
   {
@@ -4193,6 +4688,7 @@
    "title": "Maximum Frequency Stack",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximum-frequency-stack",
    "order": 4
   },
   {
@@ -4201,6 +4697,7 @@
    "title": "First Unique Character in a String",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "first-unique-character-in-a-string",
    "order": 5
   },
   {
@@ -4209,6 +4706,7 @@
    "title": "Find All Anagrams in a String",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-all-anagrams-in-a-string",
    "order": 6
   },
   {
@@ -4217,6 +4715,7 @@
    "title": "Longest Palindrome by Concatenating Two-Letter Words",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-palindrome-by-concatenating-two-letter-words",
    "order": 7
   },
   {
@@ -4225,6 +4724,7 @@
    "title": "Ransom Note",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "ransom-note",
    "order": 8
   },
   {
@@ -4233,6 +4733,7 @@
    "title": "Minimum Number of Pushes to Type Word II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-pushes-to-type-word-ii",
    "order": 9
   },
   {
@@ -4241,6 +4742,7 @@
    "title": "Rank Teams by Votes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rank-teams-by-votes",
    "order": 10
   },
   {
@@ -4249,6 +4751,7 @@
    "title": "Pairs of Songs With Total Durations Divisible by 60",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "pairs-of-songs-with-total-durations-divisible-by-60",
    "order": 11
   },
   {
@@ -4257,6 +4760,7 @@
    "title": "Count Anagrams",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "count-anagrams",
    "order": 12
   },
   {
@@ -4265,6 +4769,7 @@
    "title": "Divide Array Into Increasing Sequences",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "divide-array-into-increasing-sequences",
    "order": 13
   },
   {
@@ -4273,6 +4778,7 @@
    "title": "Max Consecutive Ones",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "max-consecutive-ones",
    "order": 14
   },
   {
@@ -4281,6 +4787,7 @@
    "title": "Count and Say",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-and-say",
    "order": 15
   },
   {
@@ -4289,6 +4796,7 @@
    "title": "Find Words That Can Be Formed by Characters",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-words-that-can-be-formed-by-characters",
    "order": 16
   },
   {
@@ -4297,6 +4805,7 @@
    "title": "Check if One String Swap Can Make Strings Equal",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "check-if-one-string-swap-can-make-strings-equal",
    "order": 17
   },
   {
@@ -4305,6 +4814,7 @@
    "title": "Find Pivot Index",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-pivot-index",
    "order": 18
   },
   {
@@ -4313,6 +4823,7 @@
    "title": "Sort Array by Increasing Frequency",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sort-array-by-increasing-frequency",
    "order": 19
   },
   {
@@ -4321,6 +4832,7 @@
    "title": "Concatenation of Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "concatenation-of-array",
    "order": 20
   },
   {
@@ -4329,6 +4841,7 @@
    "title": "Zigzag Conversion",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "zigzag-conversion",
    "order": 21
   },
   {
@@ -4337,6 +4850,7 @@
    "title": "Zero Array Transformation I",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "zero-array-transformation-i",
    "order": 22
   },
   {
@@ -4345,6 +4859,7 @@
    "title": "Count Binary Substrings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-binary-substrings",
    "order": 23
   },
   {
@@ -4353,6 +4868,7 @@
    "title": "Find the Celebrity",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-celebrity",
    "order": 24
   },
   {
@@ -4361,6 +4877,7 @@
    "title": "Minimum Operations to Write the Letter Y on a Grid",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-operations-to-write-the-letter-y-on-a-grid",
    "order": 25
   },
   {
@@ -4369,6 +4886,7 @@
    "title": "Fruits Into Baskets II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "fruits-into-baskets-ii",
    "order": 26
   },
   {
@@ -4377,6 +4895,7 @@
    "title": "Number of Good Pairs",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-good-pairs",
    "order": 27
   },
   {
@@ -4385,6 +4904,7 @@
    "title": "Maximum Product of Three Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-product-of-three-numbers",
    "order": 28
   },
   {
@@ -4393,6 +4913,7 @@
    "title": "Shortest Unsorted Continuous Subarray",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-unsorted-continuous-subarray",
    "order": 29
   },
   {
@@ -4401,6 +4922,7 @@
    "title": "Bitwise ORs of Subarrays",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "bitwise-ors-of-subarrays",
    "order": 30
   },
   {
@@ -4409,6 +4931,7 @@
    "title": "Count Hills and Valleys in an Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-hills-and-valleys-in-an-array",
    "order": 31
   },
   {
@@ -4419,6 +4942,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "number-of-islands",
    "order": 0
   },
   {
@@ -4429,6 +4953,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-consecutive-sequence",
    "order": 1
   },
   {
@@ -4437,6 +4962,7 @@
    "title": "Redundant Connection",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "redundant-connection",
    "order": 2
   },
   {
@@ -4445,6 +4971,7 @@
    "title": "Most Stones Removed with Same Row or Column",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "most-stones-removed-with-same-row-or-column",
    "order": 3
   },
   {
@@ -4453,6 +4980,7 @@
    "title": "Last Day Where You Can Still Cross",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "last-day-where-you-can-still-cross",
    "order": 4
   },
   {
@@ -4461,6 +4989,7 @@
    "title": "Regions Cut by Slashes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "regions-cut-by-slashes",
    "order": 5
   },
   {
@@ -4469,6 +4998,7 @@
    "title": "Accounts Merge",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "accounts-merge",
    "order": 6
   },
   {
@@ -4477,6 +5007,7 @@
    "title": "Minimize Malware Spread",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimize-malware-spread",
    "order": 7
   },
   {
@@ -4485,6 +5016,7 @@
    "title": "Evaluate Division",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "evaluate-division",
    "order": 8
   },
   {
@@ -4493,6 +5025,7 @@
    "title": "Find if Path Exists in Graph",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-if-path-exists-in-graph",
    "order": 9
   },
   {
@@ -4501,6 +5034,7 @@
    "title": "The Skyline Problem",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "the-skyline-problem",
    "order": 10
   },
   {
@@ -4509,6 +5043,7 @@
    "title": "Similar String Groups",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "similar-string-groups",
    "order": 11
   },
   {
@@ -4517,6 +5052,7 @@
    "title": "Optimize Water Distribution in a Village",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "optimize-water-distribution-in-a-village",
    "order": 12
   },
   {
@@ -4525,6 +5061,7 @@
    "title": "Number of Islands II",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "number-of-islands-ii",
    "order": 13
   },
   {
@@ -4533,6 +5070,7 @@
    "title": "Snapshot Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "snapshot-array",
    "order": 0
   },
   {
@@ -4541,6 +5079,7 @@
    "title": "Time-Based Key-Value Store",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "time-based-key-value-store",
    "order": 1
   },
   {
@@ -4549,6 +5088,7 @@
    "title": "Implement LRU Cache",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "lru-cache",
    "order": 2
   },
   {
@@ -4557,6 +5097,7 @@
    "title": "Insert Delete GetRandom O(1)",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "insert-delete-getrandom-o1",
    "order": 3
   },
   {
@@ -4565,6 +5106,7 @@
    "title": "Min Stack",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "min-stack",
    "order": 4
   },
   {
@@ -4573,6 +5115,7 @@
    "title": "Range Module",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "range-module",
    "order": 5
   },
   {
@@ -4581,6 +5124,7 @@
    "title": "Shortest Word Distance II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-word-distance-ii",
    "order": 6
   },
   {
@@ -4589,6 +5133,7 @@
    "title": "LFU Cache",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "lfu-cache",
    "order": 7
   },
   {
@@ -4597,6 +5142,7 @@
    "title": "Moving Average from Data Stream",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "moving-average-from-data-stream",
    "order": 8
   },
   {
@@ -4605,6 +5151,7 @@
    "title": "Two Sum III - Data structure design",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "two-sum-iii-data-structure-design",
    "order": 9
   },
   {
@@ -4613,6 +5160,7 @@
    "title": "Range Sum Query - Immutable",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "range-sum-query-immutable",
    "order": 10
   },
   {
@@ -4621,6 +5169,7 @@
    "title": "Design HashSet",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "design-hashset",
    "order": 11
   },
   {
@@ -4629,6 +5178,7 @@
    "title": "Max Stack",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "max-stack",
    "order": 12
   },
   {
@@ -4637,6 +5187,7 @@
    "title": "Stream of Characters",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "stream-of-characters",
    "order": 13
   },
   {
@@ -4645,6 +5196,7 @@
    "title": "All O`one Data Structures",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "all-oone-data-structure",
    "order": 14
   },
   {
@@ -4653,6 +5205,7 @@
    "title": "Finding MK Average",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "finding-mk-average",
    "order": 15
   },
   {
@@ -4663,6 +5216,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "encode-and-decode-strings",
    "order": 0
   },
   {
@@ -4673,6 +5227,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "reverse-bits",
    "order": 1
   },
   {
@@ -4681,6 +5236,7 @@
    "title": "Find the Difference",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-the-difference",
    "order": 2
   },
   {
@@ -4689,6 +5245,7 @@
    "title": "Complement of Base 10 Integer",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "complement-of-base-10-integer",
    "order": 3
   },
   {
@@ -4697,6 +5254,7 @@
    "title": "Flipping an Image",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "flipping-an-image",
    "order": 4
   },
   {
@@ -4705,6 +5263,7 @@
    "title": "Single Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "single-number",
    "order": 5
   },
   {
@@ -4713,6 +5272,7 @@
    "title": "Single Number II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "single-number-ii",
    "order": 6
   },
   {
@@ -4721,6 +5281,7 @@
    "title": "Find the Longest Substring Having Vowels in Even Counts",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-longest-substring-containing-vowels-in-even-counts",
    "order": 7
   },
   {
@@ -4729,6 +5290,7 @@
    "title": "Longest Subarray With Maximum Bitwise AND",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "longest-subarray-with-maximum-bitwise-and",
    "order": 8
   },
   {
@@ -4737,6 +5299,7 @@
    "title": "Count Triplets That Can Form Two Arrays of Equal XOR",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-triplets-that-can-form-two-arrays-of-equal-xor",
    "order": 9
   },
   {
@@ -4745,6 +5308,7 @@
    "title": "Sum of All Subset XOR Totals",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "sum-of-all-subset-xor-totals",
    "order": 10
   },
   {
@@ -4753,6 +5317,7 @@
    "title": "Find The K-th Lucky Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-k-th-lucky-number",
    "order": 11
   },
   {
@@ -4761,6 +5326,7 @@
    "title": "Minimum Number of K Consecutive Bit Flips",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-k-consecutive-bit-flips",
    "order": 12
   },
   {
@@ -4769,6 +5335,7 @@
    "title": "Minimum One Bit Operations to Make Integers Zero",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimum-one-bit-operations-to-make-integers-zero",
    "order": 13
   },
   {
@@ -4777,6 +5344,7 @@
    "title": "Triples with Bitwise AND Equal To Zero",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "triples-with-bitwise-and-equal-to-zero",
    "order": 14
   },
   {
@@ -4785,6 +5353,7 @@
    "title": "Power of Two",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "power-of-two",
    "order": 15
   },
   {
@@ -4793,6 +5362,7 @@
    "title": "Hamming Distance",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "hamming-distance",
    "order": 16
   },
   {
@@ -4801,6 +5371,7 @@
    "title": "Minimum Operations to Make the Integer Zero",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-operations-to-make-the-integer-zero",
    "order": 17
   },
   {
@@ -4809,6 +5380,7 @@
    "title": "Single Number III",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "single-number-iii",
    "order": 18
   },
   {
@@ -4817,6 +5389,7 @@
    "title": "Minimum Area Rectangle",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-area-rectangle",
    "order": 0
   },
   {
@@ -4825,6 +5398,7 @@
    "title": "Maximum Area Rectangle With Point Constraints I",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "maximum-area-rectangle-with-point-constraints-i",
    "order": 1
   },
   {
@@ -4833,6 +5407,7 @@
    "title": "Reverse Integer",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "reverse-integer",
    "order": 2
   },
   {
@@ -4841,6 +5416,7 @@
    "title": "Minimum Number of Lines to Cover Points",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-lines-to-cover-points",
    "order": 3
   },
   {
@@ -4849,6 +5425,7 @@
    "title": "Minimize Manhattan Distances",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "minimize-manhattan-distances",
    "order": 4
   },
   {
@@ -4857,6 +5434,7 @@
    "title": "Convex Polygon",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "convex-polygon",
    "order": 5
   },
   {
@@ -4865,6 +5443,7 @@
    "title": "Check If It Is a Straight Line",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "check-if-it-is-a-straight-line",
    "order": 6
   },
   {
@@ -4873,6 +5452,7 @@
    "title": "Minimum Cuts to Divide a Circle",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "minimum-cuts-to-divide-a-circle",
    "order": 7
   },
   {
@@ -4881,6 +5461,7 @@
    "title": "Valid Square",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "valid-square",
    "order": 8
   },
   {
@@ -4889,6 +5470,7 @@
    "title": "Rectangle Overlap",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "rectangle-overlap",
    "order": 9
   },
   {
@@ -4897,6 +5479,7 @@
    "title": "Minimum Time Visiting All Points",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "minimum-time-visiting-all-points",
    "order": 10
   },
   {
@@ -4905,6 +5488,7 @@
    "title": "Rectangle Area",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rectangle-area",
    "order": 11
   },
   {
@@ -4913,6 +5497,7 @@
    "title": "Queries on Number of Points Inside a Circle",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "queries-on-number-of-points-inside-a-circle",
    "order": 12
   },
   {
@@ -4921,6 +5506,7 @@
    "title": "Max Points on a Line",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "max-points-on-a-line",
    "order": 13
   },
   {
@@ -4929,6 +5515,7 @@
    "title": "Maximum Number of Visible Points",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximum-number-of-visible-points",
    "order": 14
   },
   {
@@ -4937,6 +5524,7 @@
    "title": "Detonate the Maximum Bombs",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "detonate-the-maximum-bombs",
    "order": 15
   },
   {
@@ -4945,6 +5533,7 @@
    "title": "Self Crossing",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "self-crossing",
    "order": 16
   },
   {
@@ -4953,6 +5542,7 @@
    "title": "Erect the Fence",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "erect-the-fence",
    "order": 17
   },
   {
@@ -4961,6 +5551,7 @@
    "title": "Nth Magical Number",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "nth-magical-number",
    "order": 18
   },
   {
@@ -4969,6 +5560,7 @@
    "title": "Add Strings",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "add-strings",
    "order": 19
   },
   {
@@ -4977,6 +5569,7 @@
    "title": "Perfect Squares",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "perfect-squares",
    "order": 20
   },
   {
@@ -4985,6 +5578,7 @@
    "title": "Palindrome Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "palindrome-number",
    "order": 21
   },
   {
@@ -4993,6 +5587,7 @@
    "title": "Fibonacci Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "fibonacci-number",
    "order": 22
   },
   {
@@ -5001,6 +5596,7 @@
    "title": "Integer to English Words",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "integer-to-english-words",
    "order": 23
   },
   {
@@ -5009,6 +5605,7 @@
    "title": "Add Two Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "add-two-numbers",
    "order": 24
   },
   {
@@ -5017,6 +5614,7 @@
    "title": "Plus One",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "plus-one",
    "order": 25
   },
   {
@@ -5025,6 +5623,7 @@
    "title": "Confusing Number",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "confusing-number",
    "order": 26
   },
   {
@@ -5033,6 +5632,7 @@
    "title": "Nim Game",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "nim-game",
    "order": 27
   },
   {
@@ -5041,6 +5641,7 @@
    "title": "Bulb Switcher",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "bulb-switcher",
    "order": 28
   },
   {
@@ -5049,6 +5650,7 @@
    "title": "Water and Jug Problem",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "water-and-jug-problem",
    "order": 29
   },
   {
@@ -5057,6 +5659,7 @@
    "title": "Poor Pigs",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "poor-pigs",
    "order": 30
   },
   {
@@ -5065,6 +5668,7 @@
    "title": "Add to Array-Form of Integer",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "add-to-array-form-of-integer",
    "order": 31
   },
   {
@@ -5073,6 +5677,7 @@
    "title": "Greatest Common Divisor of Strings",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "greatest-common-divisor-of-strings",
    "order": 32
   },
   {
@@ -5081,6 +5686,7 @@
    "title": "Count Substrings with Only One Distinct Letter",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "count-substrings-with-only-one-distinct-letter",
    "order": 33
   },
   {
@@ -5089,6 +5695,7 @@
    "title": "Equal Rational Numbers",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "equal-rational-numbers",
    "order": 34
   },
   {
@@ -5097,6 +5704,7 @@
    "title": "Adding Two Negabinary Numbers",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "adding-two-negabinary-numbers",
    "order": 35
   },
   {
@@ -5105,6 +5713,7 @@
    "title": "Power of Three",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "power-of-three",
    "order": 36
   },
   {
@@ -5113,6 +5722,7 @@
    "title": "Base 7",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "base-7",
    "order": 37
   },
   {
@@ -5121,6 +5731,7 @@
    "title": "Sum of k-Mirror Numbers",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "sum-of-k-mirror-numbers",
    "order": 38
   },
   {
@@ -5129,6 +5740,7 @@
    "title": "Sum of Squares of Special Elements",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "sum-of-squares-of-special-elements",
    "order": 39
   },
   {
@@ -5137,6 +5749,7 @@
    "title": "Add Digits",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "add-digits",
    "order": 40
   },
   {
@@ -5145,6 +5758,7 @@
    "title": "Count Primes",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "count-primes",
    "order": 41
   },
   {
@@ -5153,6 +5767,7 @@
    "title": "Pow(x, n)",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "powx-n",
    "order": 42
   },
   {
@@ -5161,6 +5776,7 @@
    "title": "Find the Winner of the Circular Game",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-the-winner-of-the-circular-game",
    "order": 43
   },
   {
@@ -5169,6 +5785,7 @@
    "title": "Build Array from Permutation",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "build-array-from-permutation",
    "order": 44
   },
   {
@@ -5177,6 +5794,7 @@
    "title": "Excel Sheet Column Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "excel-sheet-column-number",
    "order": 45
   },
   {
@@ -5185,6 +5803,7 @@
    "title": "The kth Factor of n",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "the-kth-factor-of-n",
    "order": 46
   },
   {
@@ -5193,6 +5812,7 @@
    "title": "Perfect Number",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "perfect-number",
    "order": 47
   },
   {
@@ -5203,6 +5823,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "number-of-connected-components-in-an-undirected-graph",
    "order": 0
   },
   {
@@ -5213,6 +5834,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "pacific-atlantic-water-flow",
    "order": 1
   },
   {
@@ -5223,6 +5845,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "contains-duplicate",
    "order": 2
   },
   {
@@ -5233,6 +5856,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "maximum-subarray",
    "order": 3
   },
   {
@@ -5243,6 +5867,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "two-sum",
    "order": 4
   },
   {
@@ -5253,6 +5878,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "find-minimum-in-rotated-sorted-array",
    "order": 5
   },
   {
@@ -5263,6 +5889,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "non-overlapping-intervals",
    "order": 6
   },
   {
@@ -5273,6 +5900,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "meeting-rooms",
    "order": 7
   },
   {
@@ -5283,6 +5911,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "subtree-of-another-tree",
    "order": 8
   },
   {
@@ -5293,6 +5922,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "number-of-1-bits",
    "order": 9
   },
   {
@@ -5303,6 +5933,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "container-with-most-water",
    "order": 10
   },
   {
@@ -5313,6 +5944,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "product-of-array-except-self",
    "order": 11
   },
   {
@@ -5323,6 +5955,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-increasing-subsequence",
    "order": 12
   },
   {
@@ -5333,6 +5966,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "sum-of-two-integers",
    "order": 13
   },
   {
@@ -5343,6 +5977,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "unique-paths",
    "order": 14
   },
   {
@@ -5353,6 +5988,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "longest-palindromic-substring",
    "order": 15
   },
   {
@@ -5363,6 +5999,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "house-robber",
    "order": 16
   },
   {
@@ -5373,6 +6010,7 @@
    "tags": [
     "blind75"
    ],
+   "leetcode_slug": "same-tree",
    "order": 17
   },
   {
@@ -5381,6 +6019,7 @@
    "title": "Shortest Bridge",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "shortest-bridge",
    "order": 18
   },
   {
@@ -5389,6 +6028,7 @@
    "title": "Median of Two Sorted Arrays",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "median-of-two-sorted-arrays",
    "order": 19
   },
   {
@@ -5397,6 +6037,7 @@
    "title": "Largest Rectangle in Histogram",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "largest-rectangle-in-histogram",
    "order": 20
   },
   {
@@ -5405,6 +6046,7 @@
    "title": "Sort List",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "sort-list",
    "order": 21
   },
   {
@@ -5413,6 +6055,7 @@
    "title": "Evaluate Reverse Polish Notation",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "evaluate-reverse-polish-notation",
    "order": 22
   },
   {
@@ -5421,6 +6064,7 @@
    "title": "4Sum",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "4sum",
    "order": 23
   },
   {
@@ -5429,6 +6073,7 @@
    "title": "Loud and Rich",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "loud-and-rich",
    "order": 24
   },
   {
@@ -5437,6 +6082,7 @@
    "title": "Majority Element",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "majority-element",
    "order": 25
   },
   {
@@ -5445,6 +6091,7 @@
    "title": "Permutations II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "permutations-ii",
    "order": 26
   },
   {
@@ -5453,6 +6100,7 @@
    "title": "Number of Provinces",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "number-of-provinces",
    "order": 27
   },
   {
@@ -5461,6 +6109,7 @@
    "title": "Linked List Cycle II",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "linked-list-cycle-ii",
    "order": 28
   },
   {
@@ -5469,6 +6118,7 @@
    "title": "Minimum Flips to Make the Binary String Alternate",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-number-of-flips-to-make-the-binary-string-alternating",
    "order": 29
   },
   {
@@ -5477,6 +6127,7 @@
    "title": "Lemonade Change",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "lemonade-change",
    "order": 30
   },
   {
@@ -5485,6 +6136,7 @@
    "title": "Find All Numbers Disappeared in an Array",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "find-all-numbers-disappeared-in-an-array",
    "order": 31
   },
   {
@@ -5493,6 +6145,7 @@
    "title": "Find All Duplicates in an Array",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "find-all-duplicates-in-an-array",
    "order": 32
   },
   {
@@ -5501,6 +6154,7 @@
    "title": "Design In-Memory File System",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "design-in-memory-file-system",
    "order": 33
   },
   {
@@ -5509,6 +6163,7 @@
    "title": "Design File System",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "design-file-system",
    "order": 34
   },
   {
@@ -5517,6 +6172,7 @@
    "title": "Asteroid Collision",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "asteroid-collision",
    "order": 35
   },
   {
@@ -5525,6 +6181,7 @@
    "title": "Rotting Oranges",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "rotting-oranges",
    "order": 36
   },
   {
@@ -5533,6 +6190,7 @@
    "title": "Add Binary",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "add-binary",
    "order": 37
   },
   {
@@ -5541,6 +6199,7 @@
    "title": "Multiply Strings",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "multiply-strings",
    "order": 38
   },
   {
@@ -5549,6 +6208,7 @@
    "title": "Lowest Common Ancestor of a Binary Search Tree",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "lowest-common-ancestor-of-a-binary-search-tree",
    "order": 39
   },
   {
@@ -5557,6 +6217,7 @@
    "title": "Merge Two Sorted Lists",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "merge-two-sorted-lists",
    "order": 40
   },
   {
@@ -5565,6 +6226,7 @@
    "title": "Balanced Binary Tree",
    "difficulty": "easy",
    "tags": [],
+   "leetcode_slug": "balanced-binary-tree",
    "order": 41
   },
   {
@@ -5573,6 +6235,7 @@
    "title": "Maximum Profit in Job Scheduling",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "maximum-profit-in-job-scheduling",
    "order": 42
   },
   {
@@ -5581,6 +6244,7 @@
    "title": "Minimum Height Trees",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "minimum-height-trees",
    "order": 43
   },
   {
@@ -5589,6 +6253,7 @@
    "title": "String to Integer (atoi)",
    "difficulty": "medium",
    "tags": [],
+   "leetcode_slug": "string-to-integer-atoi",
    "order": 44
   },
   {
@@ -5597,6 +6262,7 @@
    "title": "Trapping Rain Water",
    "difficulty": "hard",
    "tags": [],
+   "leetcode_slug": "trapping-rain-water",
    "order": 45
   }
  ]

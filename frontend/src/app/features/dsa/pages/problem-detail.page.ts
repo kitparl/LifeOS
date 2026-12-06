@@ -13,6 +13,7 @@ import { ConfirmService } from '../../../shared/confirm/confirm.service';
 import { DifficultyBadgeComponent } from '../components/difficulty-badge.component';
 import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
+import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { RunResultsComponent } from '../components/run-results.component';
 import { SubmissionHistoryComponent } from '../components/submission-history.component';
@@ -72,6 +73,7 @@ export function actionErrorMessage(err: unknown): string {
     DifficultyBadgeComponent,
     DsaStateComponent,
     DsaNoteEditorComponent,
+    LeetCodeLinkComponent,
     ProgressIconComponent,
     RunResultsComponent,
     SubmissionHistoryComponent,
@@ -126,8 +128,13 @@ export function actionErrorMessage(err: unknown): string {
               @if (tab() === 'description') {
                 <div class="space-y-3">
                   <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="text-lg font-semibold">{{ p.title }}</h1>
-                    <app-dsa-progress-icon [status]="p.progress" />
+                    <div class="flex min-w-0 items-center gap-2">
+                      <h1 class="text-lg font-semibold [overflow-wrap:anywhere]">{{ p.title }}</h1>
+                      <app-dsa-progress-icon class="shrink-0" [status]="p.progress" />
+                    </div>
+                    @if (p.leetcode; as link) {
+                      <app-dsa-leetcode-link class="ml-auto" [link]="link" [problemTitle]="p.title" />
+                    }
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <app-dsa-difficulty-badge [difficulty]="p.difficulty" />

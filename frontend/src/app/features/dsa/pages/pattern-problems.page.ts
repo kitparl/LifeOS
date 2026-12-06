@@ -7,6 +7,7 @@ import { ChipOption, ChipRowComponent } from '../../../shared/chip-row/chip-row.
 import { DifficultyBadgeComponent } from '../components/difficulty-badge.component';
 import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
+import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { PatternDetail, ProblemRow } from '../models/dsa.models';
 import { DsaService } from '../services/dsa.service';
@@ -34,6 +35,7 @@ const STATUS_FILTERS: ChipOption[] = [
     DifficultyBadgeComponent,
     DsaStateComponent,
     DsaNoteEditorComponent,
+    LeetCodeLinkComponent,
     ProgressIconComponent,
   ],
   template: `
@@ -98,6 +100,7 @@ const STATUS_FILTERS: ChipOption[] = [
                 <tr class="text-left text-xs" style="color: var(--text-muted); border-bottom: 1px solid var(--border)">
                   <th class="w-10 px-3 py-2" scope="col"><span class="sr-only">Status</span></th>
                   <th class="px-3 py-2" scope="col">Problem</th>
+                  <th class="w-px px-2 py-2 text-center" scope="col">LeetCode</th>
                   <th class="w-24 px-3 py-2" scope="col">Difficulty</th>
                 </tr>
               </thead>
@@ -105,7 +108,7 @@ const STATUS_FILTERS: ChipOption[] = [
                 @for (row of visible(); track row.slug) {
                   <tr style="border-bottom: 1px solid var(--border)" [attr.data-testid]="'dsa-problem-row-' + row.slug">
                     <td class="px-3 py-2"><app-dsa-progress-icon [status]="row.progress" /></td>
-                    <td class="px-3 py-2">
+                    <td class="px-3 py-2 [overflow-wrap:anywhere]">
                       <div class="flex flex-wrap items-center gap-1.5">
                         @if (row.status === 'published') {
                           <a class="link" [routerLink]="['../../problems', row.slug]" [attr.data-testid]="'dsa-problem-link-' + row.slug">
@@ -122,6 +125,11 @@ const STATUS_FILTERS: ChipOption[] = [
                           <span class="chip !py-0 text-[0.6875rem]" title="Our own definition of a course-specific title">Variant</span>
                         }
                       </div>
+                    </td>
+                    <td class="px-1 py-1 text-center">
+                      @if (row.leetcode; as link) {
+                        <app-dsa-leetcode-link [link]="link" [problemTitle]="row.title" [compact]="true" />
+                      }
                     </td>
                     <td class="px-3 py-2"><app-dsa-difficulty-badge [difficulty]="row.difficulty" /></td>
                   </tr>

@@ -7,6 +7,7 @@ import {
   LucideCircle,
   LucideCircleCheck,
   LucideCircleDot,
+  LucideExternalLink,
   LucideNotebookPen,
   LucidePencil,
   LucidePlay,
@@ -32,6 +33,7 @@ const icons = provideLucideIcons(
   LucideCircle,
   LucideCircleCheck,
   LucideCircleDot,
+  LucideExternalLink,
   LucideNotebookPen,
   LucidePencil,
   LucidePlay,
@@ -51,6 +53,8 @@ const summary = (slug: string, week: number, number: number): PatternSummary => 
   solved: 1,
   attempted: 2,
 });
+
+const TWO_SUM_LEETCODE_URL = 'https://leetcode.com/problems/two-sum/';
 
 const PROBLEM: ProblemDetail = {
   slug: 'two-sum',
@@ -78,6 +82,7 @@ const PROBLEM: ProblemDetail = {
   starter_code: { python: 'class Solution: ...', cpp: '// cpp starter' },
   languages: ['python', 'cpp'],
   progress: 'not_started',
+  leetcode: { url: TWO_SUM_LEETCODE_URL, related: false },
 };
 
 function setup(params: Record<string, string> = {}, query$ = new BehaviorSubject(convertToParamMap({}))) {
@@ -132,8 +137,12 @@ describe('PatternProblemsPageComponent', () => {
   const detail: PatternDetail = {
     ...summary('two-pointers', 1, 1),
     problems: [
-      { slug: 'easy-one', title: 'Easy One', difficulty: 'easy', tags: [], is_variant: false, status: 'published', progress: 'solved' },
-      { slug: 'hard-draft', title: 'Hard Draft', difficulty: 'hard', tags: ['blind75'], is_variant: true, status: 'draft', progress: 'not_started' },
+      { slug: 'easy-one', title: 'Easy One', difficulty: 'easy', tags: [], is_variant: false, status: 'published', progress: 'solved', leetcode: PROBLEM.leetcode },
+      {
+        slug: 'hard-draft', title: 'Hard Draft', difficulty: 'hard', tags: ['blind75'], is_variant: true,
+        status: 'draft', progress: 'not_started',
+        leetcode: { url: 'https://leetcode.com/problems/linked-list-cycle-ii/', related: true },
+      },
     ],
   };
 
@@ -148,6 +157,13 @@ describe('PatternProblemsPageComponent', () => {
     expect(el.querySelector('[data-testid="dsa-problem-link-easy-one"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="dsa-problem-link-hard-draft"]')).toBeNull();
     expect(el.querySelector('[data-testid="dsa-problem-row-hard-draft"]')?.textContent).toContain('Coming soon');
+    const links = el.querySelectorAll<HTMLAnchorElement>('[data-testid="dsa-leetcode-link"]');
+    expect(Array.from(links, (link) => link.href)).toEqual([
+      TWO_SUM_LEETCODE_URL,
+      'https://leetcode.com/problems/linked-list-cycle-ii/',
+    ]);
+    expect(Array.from(links, (link) => link.target)).toEqual(['_blank', '_blank']);
+    expect(links[1].textContent).toContain('Related');
 
     query$.next(convertToParamMap({ difficulty: 'hard' }));
     fixture.detectChanges();
@@ -210,6 +226,10 @@ describe('ProblemDetailPageComponent', () => {
     expect(el().querySelector('[data-testid="dsa-detail-example-0"]')?.textContent).toContain('2 + 7 = 9');
     expect(fixture.componentInstance.initialCode).toBe('class Solution: ...');
     expect(el().querySelector('[data-testid="dsa-detail-edit-link"]')).toBeNull();
+    const leetcode = el().querySelector<HTMLAnchorElement>('[data-testid="dsa-leetcode-link"]');
+    expect(leetcode?.href).toBe(TWO_SUM_LEETCODE_URL);
+    expect(leetcode?.target).toBe('_blank');
+    expect(leetcode?.rel).toBe('noopener noreferrer');
     http.verify();
   });
 

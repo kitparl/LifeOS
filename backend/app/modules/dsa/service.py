@@ -24,6 +24,7 @@ from app.core.rate_limit import SlidingWindowLimiter
 from app.core.timezone import as_utc, utc_now
 from app.modules.auth.models import User
 from app.modules.dsa import schemas
+from app.modules.dsa.content.leetcode import leetcode_link
 from app.modules.dsa.judge import drivers
 from app.modules.dsa.judge.compare import CHECKERS
 from app.modules.dsa.judge.languages import LANGUAGE_IDS
@@ -81,6 +82,7 @@ def _to_detail(
         starter_code=_starters(problem.signature) if problem.status == "published" else {},
         languages=list(LANGUAGE_IDS) if problem.status == "published" else [],
         progress=progress,
+        leetcode=leetcode_link(problem.slug),
     )
 
 
@@ -131,6 +133,7 @@ class DsaCatalogService:
                 is_variant=p.is_variant,
                 status=p.status,
                 progress=statuses.get(p.id, "not_started"),
+                leetcode=leetcode_link(p.slug),
             )
             for p in problems
         ]

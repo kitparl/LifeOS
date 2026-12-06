@@ -188,6 +188,7 @@ async def test_catalog_views_hide_hidden_tests_and_drafts(client, dsa):
         ("coming-later", "draft", "not_started"),
     ]
     problem = (await client.get(f"{BASE}/problems/array-sum", headers=h)).json()
+    assert problem["leetcode"] is None
     assert len(problem["samples"]) == 2 and problem["samples"][0]["explanation"] == "1 + 2 + 3 = 6."
     assert set(problem["starter_code"]) == {"python", "javascript", "cpp", "java"}
     assert "tests" not in problem
@@ -195,6 +196,16 @@ async def test_catalog_views_hide_hidden_tests_and_drafts(client, dsa):
     assert draft["status"] == "draft" and draft["samples"] == [] and draft["starter_code"] == {}
     assert (await client.get(f"{BASE}/problems/nope", headers=h)).status_code == 404
     assert (await client.get(f"{BASE}/patterns")).status_code == 401
+
+
+async def test_leetcode_link_in_pattern_and_problem_views(client, squares):
+    h = await _user(client, "alice")
+    pattern = (await client.get(f"{BASE}/patterns/extra", headers=h)).json()
+    problem = (await client.get(f"{BASE}/problems/sum-of-square-numbers", headers=h)).json()
+    assert pattern["problems"][0]["leetcode"] == problem["leetcode"] == {
+        "url": "https://leetcode.com/problems/sum-of-square-numbers/",
+        "related": False,
+    }
 
 
 async def test_submit_accepted_updates_progress(client, dsa):
