@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, Input, OnChanges, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
-import { localIsoDate, toDatetimeLocalValue } from '../../../core/utils/date';
+import { toDatetimeLocalValue, utcIsoDate } from '../../../core/utils/date';
 import { apiErrorMessage } from '../../../core/utils/http';
 import { ChartPoint } from '../../../shared/charts/chart-types';
 import { LineChartComponent } from '../../../shared/charts/line-chart.component';
@@ -70,11 +70,27 @@ const WINDOW_DAYS = 90;
             <input id="bp-dia" class="input-field mt-1" type="number" formControlName="diastolic" data-testid="health-bp-diastolic-input" />
           </div>
           <div>
-            <label class="form-label" for="bp-pulse">Pulse</label>
+            <label class="form-label" for="bp-pulse">Pulse (optional)</label>
             <input id="bp-pulse" class="input-field mt-1" type="number" formControlName="pulse" />
           </div>
         </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="min-w-0">
+            <label class="form-label" for="bp-date">Date (optional)</label>
+            <input id="bp-date" class="input-field mt-1 min-w-0" type="date" formControlName="date" aria-describedby="bp-timestamp-hint" />
+          </div>
+          <div class="min-w-0">
+            <label class="form-label" for="bp-time">Time (optional)</label>
+            <input id="bp-time" class="input-field mt-1 min-w-0" type="time" formControlName="time" aria-describedby="bp-timestamp-hint" />
+          </div>
+        </div>
+        <p id="bp-timestamp-hint" class="text-xs" style="color: var(--text-muted)">Blank fields use today's date and the current time when you save.</p>
         <button type="submit" class="btn-primary text-xs" data-testid="health-bp-save-button" [disabled]="pressureForm.invalid || busy()">Save reading</button>
+        <p role="status" class="text-xs" style="color: var(--text-muted)">
+          @if (savedPressure(); as reading) {
+            {{ describe(reading) }} saved for {{ reading.measured_at | date: 'medium' }}.
+          }
+        </p>
       </form>
     </div>
 
@@ -115,6 +131,7 @@ export class HealthBodyTabComponent implements OnInit, OnChanges {
   readonly latestBodyFat = signal<number | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly savedPressure = signal<Measurement | null>(null);
 
   readonly weighForm = this.fb.group({
     weight_kg: this.fb.control<number | null>(null, [Validators.required, Validators.min(20), Validators.max(400)]),
@@ -126,6 +143,8 @@ export class HealthBodyTabComponent implements OnInit, OnChanges {
     systolic: this.fb.control<number | null>(null, [Validators.required, Validators.min(50), Validators.max(260)]),
     diastolic: this.fb.control<number | null>(null, [Validators.required, Validators.min(30), Validators.max(160)]),
     pulse: this.fb.control<number | null>(null, [Validators.min(20), Validators.max(250)]),
+    date: this.fb.nonNullable.control(''),
+    time: this.fb.nonNullable.control(''),
   });
 
   ngOnInit(): void {
@@ -165,30 +184,47 @@ export class HealthBodyTabComponent implements OnInit, OnChanges {
   }
 
   addPressure(): void {
-    if (this.pressureForm.invalid) return;
+    if (this.pressureForm.invalid || this.busy()) return;
     const raw = this.pressureForm.getRawValue();
     const values: Record<string, number> = { systolic: raw.systolic as number, diastolic: raw.diastolic as number };
     if (raw.pulse !== null) values['pulse'] = raw.pulse;
-    this.save([this.health.addMeasurement({ kind: 'blood_pressure', values })], () =>
-      this.pressureForm.reset({ systolic: null, diastolic: null, pulse: null }),
-    );
+    this.savedPressure.set(null);
+    let measuredAt: string | undefined;
+    if (raw.date || raw.time) {
+      const [today, currentTime] = toDatetimeLocalValue(new Date()).split('T');
+      const localTimestamp = `${raw.date || today}T${raw.time || currentTime}`;
+      const timestamp = new Date(localTimestamp);
+      if (Number.isNaN(timestamp.getTime()) || toDatetimeLocalValue(timestamp) !== localTimestamp) {
+        this.error.set('Choose a valid date and time for the reading.');
+        return;
+      }
+      measuredAt = timestamp.toISOString();
+    }
+    const request = measuredAt ? { measured_at: measuredAt } : {};
+    this.save([this.health.addMeasurement({ kind: 'blood_pressure', values, ...request })], ([reading]) => {
+      this.pressureForm.reset();
+      this.savedPressure.set(reading);
+    });
   }
 
   async remove(reading: Measurement): Promise<void> {
     const ok = await this.confirm.confirm('Delete this reading?');
     if (!ok) return;
     this.health.deleteMeasurement(reading.id).subscribe({
-      next: () => this.load(),
+      next: () => {
+        if (reading.id === this.savedPressure()?.id) this.savedPressure.set(null);
+        this.load();
+      },
       error: (err) => this.error.set(cleanMessage(apiErrorMessage(err, 'The reading could not be deleted'))),
     });
   }
 
-  private save(requests: Observable<Measurement>[], reset: () => void): void {
+  private save(requests: Observable<Measurement>[], onSaved: (readings: Measurement[]) => void): void {
     this.busy.set(true);
     this.error.set('');
     forkJoin(requests).subscribe({
-      next: () => {
-        reset();
+      next: (readings) => {
+        onSaved(readings);
         this.busy.set(false);
         this.load();
       },
@@ -200,22 +236,35 @@ export class HealthBodyTabComponent implements OnInit, OnChanges {
   }
 
   private load(): void {
-    const end = localIsoDate();
-    const start = localIsoDate(new Date(Date.now() - WINDOW_DAYS * 86_400_000));
+    const localEnd = new Date();
+    localEnd.setHours(23, 59, 59, 999);
+    const localStart = new Date(localEnd);
+    localStart.setDate(localStart.getDate() - WINDOW_DAYS);
+    localStart.setHours(0, 0, 0, 0);
+    // The API filters by UTC dates. Include every UTC day touched by the local window.
+    const start = utcIsoDate(localStart);
+    const end = utcIsoDate(localEnd);
+    const inWindow = (reading: Measurement) => {
+      const measuredAt = new Date(reading.measured_at);
+      return measuredAt >= localStart && measuredAt <= localEnd;
+    };
     forkJoin({
       weight: this.health.listMeasurements('weight', start, end),
       bodyComp: this.health.listMeasurements('body_comp', start, end),
       pressure: this.health.listMeasurements('blood_pressure', start, end),
     }).subscribe({
       next: ({ weight, bodyComp, pressure }) => {
-        const newestFirst = [...weight, ...bodyComp, ...pressure].sort((a, b) => b.measured_at.localeCompare(a.measured_at));
+        const newestFirst = [...weight, ...bodyComp, ...pressure]
+          .filter(inWindow)
+          .sort((a, b) => b.measured_at.localeCompare(a.measured_at));
         this.readings.set(newestFirst);
-        const oldestFirst = [...weight].reverse();
+        const recentWeight = weight.filter(inWindow);
+        const oldestFirst = [...recentWeight].reverse();
         this.weightPoints.set(
           oldestFirst.map((w) => ({ label: w.measured_at.slice(0, 10), value: w.values['weight_kg'] })),
         );
-        this.latestWeight.set(weight[0]?.values['weight_kg'] ?? null);
-        this.latestBodyFat.set(bodyComp.find((m) => m.values['body_fat_pct'] !== undefined)?.values['body_fat_pct'] ?? null);
+        this.latestWeight.set(recentWeight[0]?.values['weight_kg'] ?? null);
+        this.latestBodyFat.set(bodyComp.find((m) => inWindow(m) && m.values['body_fat_pct'] !== undefined)?.values['body_fat_pct'] ?? null);
       },
       error: () => this.error.set('Readings could not be loaded.'),
     });
