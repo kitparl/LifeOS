@@ -162,13 +162,14 @@ describe('RoutineFormComponent', () => {
     expect(button('Save').disabled).toBeFalse();
   });
 
-  it('previews all CSV rows in a new routine and submits them together on Save', async () => {
+  it('previews CSV rows including an overnight block and submits them together on Save', async () => {
     openEditor(null);
-    const csv = '\uFEFFTitle,Start,End,Area,Notes\r\n"Read, review",7:00 AM,7:30 AM,book,"Part ""one"""\r\nWalk,18:00,18:30,,';
+    const csv = '\uFEFFTitle,Start,End,Area,Notes\r\n"Read, review",7:00 AM,7:30 AM,book,"Part ""one"""\r\nSleep,21:30,05:00,,';
 
     await selectSpreadsheet(new File([csv], 'schedule.csv'));
 
-    expect(titles().map((input) => input.value)).toEqual(['Read, review', 'Walk']);
+    expect(titles().map((input) => input.value)).toEqual(['Read, review', 'Sleep']);
+    expect(page.textContent).toContain('Ends next day');
     expect(create).not.toHaveBeenCalled();
     button('Save').click();
     expect(create).toHaveBeenCalledOnceWith(jasmine.objectContaining({
@@ -178,7 +179,7 @@ describe('RoutineFormComponent', () => {
           category: 'learning', notes: 'Part "one"', sort_order: 0, habit_ids: [],
         },
         {
-          title: 'Walk', start_time: '18:00:00', end_time: '18:30:00', area: 'other',
+          title: 'Sleep', start_time: '21:30:00', end_time: '05:00:00', area: 'other',
           category: 'personal', notes: null, sort_order: 1, habit_ids: [],
         },
       ],
@@ -207,11 +208,11 @@ describe('RoutineFormComponent', () => {
 
   it('reports the invalid row without adding any blocks from a failed import', async () => {
     loadRoutine();
-    const csv = 'title,start_time,end_time\nRead,07:00,07:30\nWalk,18:00,17:30';
+    const csv = 'title,start_time,end_time\nRead,07:00,07:30\nWalk,18:00,18:00';
 
     await selectSpreadsheet(new File([csv], 'schedule.csv'));
 
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain('Row 3 must end after it starts.');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('Row 3 needs different start and end times.');
     expect(titles().map((input) => input.value)).toEqual(['Read', 'Practice']);
     expect(update).not.toHaveBeenCalled();
   });

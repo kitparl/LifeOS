@@ -127,6 +127,10 @@ class RoutineBlock(Base):
         lazy="selectin",
     )
 
+    @property
+    def ends_next_day(self) -> bool:
+        return self.end_time < self.start_time
+
 
 class RoutineAreaOption(Base):
     """User-defined reusable life-area labels for routine blocks."""

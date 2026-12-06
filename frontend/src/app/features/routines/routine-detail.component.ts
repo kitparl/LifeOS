@@ -85,6 +85,9 @@ import { RoutinesService } from './services/routines.service';
                   <tr class="border-b border-[var(--xp-border)]">
                     <td class="px-3 py-2 whitespace-nowrap">
                       {{ formatTime(b.start_time) }} – {{ formatTime(b.end_time) }}
+                      @if (b.end_time < b.start_time) {
+                        <span class="block text-xs" style="color: var(--text-muted)">Ends next day</span>
+                      }
                     </td>
                     <td class="px-3 py-2">
                       {{ b.title }}

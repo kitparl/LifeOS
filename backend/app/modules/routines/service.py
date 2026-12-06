@@ -7,8 +7,8 @@ from app.core.exceptions import BadRequestError, get_or_404
 from app.core.taxonomy import merge_names
 from app.core.timezone import utc_now
 from app.modules.calendar.schemas import EventListItem
-from app.modules.routines.expiry import period_is_outside_today
-from app.modules.routines.models import ROUTINE_AREAS, ROUTINE_CATEGORIES
+from app.modules.routines.expiry import routine_has_ended, runs_on
+from app.modules.routines.models import ROUTINE_AREAS, ROUTINE_CATEGORIES, Routine
 from app.modules.routines.repository import RoutineRepository
 from app.modules.routines.schemas import (
     LinkedHabitBrief,
@@ -93,29 +93,21 @@ class RoutineService:
         routine = get_or_404(await self.repo.get_by_block_id(user_id, block_id), "Routine block not found")
         return self._to_response(routine)
 
-    def _apply_expiry(self, routine, start=None, end=None, is_active: bool | None = True) -> bool:
-        start_date = start if start is not None else getattr(routine, "start_date", None)
-        end_date = end if end is not None else getattr(routine, "end_date", None)
-        if is_active is None:
-            is_active = bool(getattr(routine, "is_active", True))
-        today = utc_now().astimezone(self._resolve_tz(routine.timezone)).date()
-        if period_is_outside_today(start_date, end_date, today):
-            return False
-        return is_active
+    def _has_ended(self, routine: Routine, now: datetime, today: date | None = None) -> bool:
+        tz = self._resolve_tz(routine.timezone)
+        local_now = datetime.combine(today, datetime.min.time(), tzinfo=tz) if today else now.astimezone(tz)
+        return routine_has_ended(routine, local_now)
 
     async def create_routine(self, user_id: str, data: RoutineCreate) -> RoutineResponse:
         routine = await self.repo.create(user_id, data)
-        routine.is_active = self._apply_expiry(routine, data.start_date, data.end_date, True)
+        routine.is_active = not self._has_ended(routine, utc_now())
         await self.db.flush()
         return self._to_response(routine)
 
     async def update_routine(self, user_id: str, routine_id: str, data: RoutineUpdate) -> RoutineResponse:
         routine = get_or_404(await self.repo.get_by_id(user_id, routine_id), "Routine not found")
         updated = await self.repo.update(routine, data)
-        start = data.start_date if "start_date" in data.model_fields_set else updated.start_date
-        end = data.end_date if "end_date" in data.model_fields_set else updated.end_date
-        desired = data.is_active if data.is_active is not None else updated.is_active
-        updated.is_active = self._apply_expiry(updated, start, end, desired)
+        updated.is_active = bool(updated.is_active) and not self._has_ended(updated, utc_now())
         await self.db.flush()
         return self._to_response(updated)
 
@@ -149,8 +141,7 @@ class RoutineService:
         now = utc_now()
         count = 0
         for routine in await self.repo.list_active_all():
-            local_today = today or now.astimezone(self._resolve_tz(routine.timezone)).date()
-            if period_is_outside_today(routine.start_date, routine.end_date, local_today):
+            if self._has_ended(routine, now, today):
                 routine.is_active = False
                 count += 1
         if count:
@@ -170,50 +161,38 @@ class RoutineService:
         routines = await self.repo.list_routines(user_id, active_only=True, limit=None)
         items: list[EventListItem] = []
 
-        # Normalize range to dates in UTC for iteration bounds, then apply each routine's TZ.
-        start_date = start.date() if isinstance(start, datetime) else start
-        end_date = end.date() if isinstance(end, datetime) else end
-        # Inclusive walk: FullCalendar end is exclusive; still cover each day we might need.
-        day = start_date - timedelta(days=1)
-        last = end_date + timedelta(days=1)
-
-        while day <= last:
-            weekday = day.weekday()  # Mon=0
-            for routine in routines:
-                if weekday not in routine.days_of_week:
-                    continue
-                tz = self._resolve_tz(routine.timezone)
-                start_bound = routine.start_date or utc_now().astimezone(tz).date()
-                end_bound = getattr(routine, "end_date", None)
-                if day < start_bound:
-                    continue
-                if end_bound and day > end_bound:
-                    continue
-                skip_set = set(getattr(routine, "skip_dates", []) or [])
-                if day.isoformat() in skip_set:
-                    continue
-                for block in routine.blocks:
-                    starts_at = datetime.combine(day, block.start_time, tzinfo=tz)
-                    ends_at = datetime.combine(day, block.end_time, tzinfo=tz)
-                    # Keep only occurrences overlapping the requested window
-                    if ends_at <= start or starts_at >= end:
-                        continue
-                    items.append(
-                        EventListItem(
-                            id=f"routine:{routine.id}:{block.id}:{day.isoformat()}",
-                            title=block.title,
-                            starts_at=starts_at,
-                            ends_at=ends_at,
-                            all_day=False,
-                            category=block.category,
-                            recurrence="none",
-                            event_kind="normal",
-                            location=None,
-                            source_module=ROUTINE_SOURCE_MODULE,
-                            source_id=block.id,
+        one_day = timedelta(days=1)
+        now = utc_now()
+        for routine in routines:
+            tz = self._resolve_tz(routine.timezone)
+            start_bound = routine.start_date or now.astimezone(tz).date()
+            # The prior local day may have a block that continues into the window.
+            day = max(start.astimezone(tz).date() - one_day, start_bound)
+            last = end.astimezone(tz).date()
+            while day <= last:
+                if runs_on(routine, day):
+                    for block in routine.blocks:
+                        starts_at = datetime.combine(day, block.start_time, tzinfo=tz)
+                        end_day = day + one_day if block.ends_next_day else day
+                        ends_at = datetime.combine(end_day, block.end_time, tzinfo=tz)
+                        if ends_at <= start or starts_at >= end:
+                            continue
+                        items.append(
+                            EventListItem(
+                                id=f"routine:{routine.id}:{block.id}:{day.isoformat()}",
+                                title=block.title,
+                                starts_at=starts_at,
+                                ends_at=ends_at,
+                                all_day=False,
+                                category=block.category,
+                                recurrence="none",
+                                event_kind="normal",
+                                location=None,
+                                source_module=ROUTINE_SOURCE_MODULE,
+                                source_id=block.id,
+                            )
                         )
-                    )
-            day += timedelta(days=1)
+                day += one_day
 
         return items
 

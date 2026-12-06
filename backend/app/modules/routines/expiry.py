@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from app.modules.routines.models import Routine
 
@@ -22,3 +22,14 @@ def runs_on(routine: Routine, day: date) -> bool:
     if day.isoformat() in routine.skip_dates:
         return False
     return day.weekday() in routine.days_of_week
+
+
+def routine_has_ended(routine: Routine, local_now: datetime) -> bool:
+    """Allow the final scheduled day's overnight blocks to finish."""
+    end = routine.end_date
+    today = local_now.date()
+    if end is None or not period_is_outside_today(routine.start_date, end, today):
+        return False
+    if today - end == timedelta(days=1) and runs_on(routine, end):
+        return not any(block.ends_next_day and local_now.time() < block.end_time for block in routine.blocks)
+    return True

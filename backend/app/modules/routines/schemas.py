@@ -19,9 +19,9 @@ class RoutineBlockCreate(BaseModel):
     habit_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def end_after_start(self):
-        if self.end_time <= self.start_time:
-            raise ValueError("end_time must be after start_time")
+    def distinct_times(self):
+        if self.end_time.replace(tzinfo=None) == self.start_time.replace(tzinfo=None):
+            raise ValueError("start_time and end_time must be different")
         return self
 
 

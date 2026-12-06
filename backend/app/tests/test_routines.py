@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
+from app.modules.routines.service import RoutineService
 
 
 async def _auth_token(client):
@@ -95,6 +97,60 @@ async def test_routine_crud_and_calendar_expansion(client):
 
     delete = await client.delete(routine_url, headers=headers)
     assert delete.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_overnight_routine_block_continues_past_the_last_scheduled_day(client, monkeypatch):
+    token = await _auth_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    tz = ZoneInfo("Asia/Kolkata")
+    friday = datetime(2026, 12, 4, tzinfo=tz)
+    saturday = friday + timedelta(days=1)
+    now = friday
+    monkeypatch.setattr("app.modules.routines.service.utc_now", lambda: now)
+
+    block = {"title": "Sleep", "start_time": "21:30:00", "end_time": "05:00:00"}
+    create = await client.post(
+        "/api/v1/routines",
+        headers=headers,
+        json={
+            "name": "Weekday routine",
+            "days_of_week": [friday.weekday()],
+            "timezone": tz.key,
+            "start_date": friday.date().isoformat(),
+            "end_date": friday.date().isoformat(),
+            "blocks": [block],
+        },
+    )
+    assert create.status_code == 201, create.text
+    routine = create.json()
+    invalid = await client.patch(
+        f"/api/v1/routines/{routine['id']}",
+        headers=headers,
+        json={"blocks": [{**block, "end_time": block["start_time"]}]},
+    )
+    assert invalid.status_code == 422, invalid.text
+
+    now = saturday + timedelta(minutes=1)
+    async with client.session_factory() as session:
+        assert await RoutineService(session).deactivate_expired() == 0
+
+    calendar = await client.get(
+        "/api/v1/calendar/events",
+        headers=headers,
+        params={"start": saturday.isoformat(), "end": (saturday + timedelta(hours=6)).isoformat()},
+    )
+    assert calendar.status_code == 200, calendar.text
+    [event] = calendar.json()
+    assert event["title"] == "Sleep"
+    assert datetime.fromisoformat(event["starts_at"]) == friday.replace(hour=21, minute=30)
+    assert datetime.fromisoformat(event["ends_at"]) == saturday.replace(hour=5)
+    assert event["id"].endswith(friday.date().isoformat())
+
+    now = saturday.replace(hour=5)
+    async with client.session_factory() as session:
+        assert await RoutineService(session).deactivate_expired() == 1
+        await session.commit()
 
 
 @pytest.mark.asyncio

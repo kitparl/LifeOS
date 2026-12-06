@@ -58,7 +58,7 @@ function parseBlockRows(rows: Cell[][]): RoutineBlockInput[] {
     if (start === null || end === null) {
       throw new Error(`Row ${rowNumber} needs a valid start and end time (for example 09:30).`);
     }
-    if (end <= start) throw new Error(`Row ${rowNumber} must end after it starts.`);
+    if (end === start) throw new Error(`Row ${rowNumber} needs different start and end times.`);
 
     const area = cellText(row[headers.indexOf('area')]) || 'other';
     const category = cellText(row[headers.indexOf('category')]) || defaultCategoryForArea(area);

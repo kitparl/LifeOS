@@ -137,7 +137,9 @@ class RoutineRepository:
         await self.db.flush()
 
     async def list_active_all(self) -> list[Routine]:
-        result = await self.db.execute(select(Routine).where(Routine.is_active.is_(True)))
+        result = await self.db.execute(
+            select(Routine).where(Routine.is_active.is_(True)).options(selectinload(Routine.blocks))
+        )
         return list(result.scalars().all())
 
     async def list_area_names(self, user_id: str) -> list[str]:

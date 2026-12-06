@@ -124,6 +124,7 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
                   <code>area</code>, <code>category</code>, and <code>notes</code> are optional.
                 </p>
                 <p>Use times like 09:30. For .xlsx files, put the blocks on the first worksheet.</p>
+                <p>An earlier end time means the block ends the next day.</p>
                 <div class="flex flex-wrap gap-3">
                   <a class="underline" href="routine-blocks-template.csv" download>Download CSV template</a>
                   <a class="underline" href="routine-blocks-template.xlsx" download>Download Excel template</a>
@@ -179,6 +180,9 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
                     <div>
                       <label class="mb-1 block text-xs">End</label>
                       <app-date-input mode="time" formControlName="end_time" ariaLabel="End time" />
+                      @if (ctrl.controls.end_time.value && ctrl.controls.end_time.value < ctrl.controls.start_time.value) {
+                        <p class="mt-1 text-xs" style="color: var(--text-muted)">Ends next day</p>
+                      }
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
