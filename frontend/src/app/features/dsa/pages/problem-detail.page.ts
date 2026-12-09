@@ -14,6 +14,7 @@ import { DifficultyBadgeComponent } from '../components/difficulty-badge.compone
 import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
 import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
+import { DoneElsewhereComponent } from '../components/done-elsewhere.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { RunResultsComponent } from '../components/run-results.component';
 import { SubmissionHistoryComponent } from '../components/submission-history.component';
@@ -30,6 +31,7 @@ import {
   MAX_RUN_CASES,
   MAX_RUN_INPUT_BYTES,
   ProblemDetail,
+  ProblemProgress,
   RunResult,
   SubmissionDetail,
   formatJson,
@@ -74,6 +76,7 @@ export function actionErrorMessage(err: unknown): string {
     DsaStateComponent,
     DsaNoteEditorComponent,
     LeetCodeLinkComponent,
+    DoneElsewhereComponent,
     ProgressIconComponent,
     RunResultsComponent,
     SubmissionHistoryComponent,
@@ -132,9 +135,17 @@ export function actionErrorMessage(err: unknown): string {
                       <h1 class="text-lg font-semibold [overflow-wrap:anywhere]">{{ p.title }}</h1>
                       <app-dsa-progress-icon class="shrink-0" [status]="p.progress" />
                     </div>
-                    @if (p.leetcode; as link) {
-                      <app-dsa-leetcode-link class="ml-auto" [link]="link" [problemTitle]="p.title" />
-                    }
+                    <div class="ml-auto flex items-center gap-2">
+                      @if (p.leetcode; as link) {
+                        <app-dsa-leetcode-link [link]="link" [problemTitle]="p.title" />
+                      }
+                      <app-dsa-done-elsewhere
+                        [slug]="p.slug"
+                        [problemTitle]="p.title"
+                        [checked]="p.solved_elsewhere"
+                        (changed)="setProgress($event)"
+                      />
+                    </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <app-dsa-difficulty-badge [difficulty]="p.difficulty" />
@@ -590,6 +601,10 @@ export class ProblemDetailPageComponent implements OnInit, OnDestroy {
   private fail(err: unknown): void {
     this.actionError.set(actionErrorMessage(err));
     this.busy.set(null);
+  }
+
+  setProgress(progress: ProblemProgress): void {
+    this.problem.update((p) => (p ? { ...p, ...progress } : p));
   }
 
   private afterSubmit(p: ProblemDetail, s: SubmissionDetail): void {

@@ -44,6 +44,16 @@ async def get_problem(slug: Slug, user: User = Depends(get_current_user), db: As
     return await DsaCatalogService(db).problem(user.id, slug)
 
 
+@router.put("/problems/{slug}/solved-elsewhere", response_model=schemas.ProblemProgress)
+async def set_solved_elsewhere(
+    slug: Slug,
+    body: schemas.SolvedElsewhereWrite,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await DsaCatalogService(db).set_solved_elsewhere(user.id, slug, body.done)
+
+
 # ------------------------------------------------------------------ notes (per user)
 
 

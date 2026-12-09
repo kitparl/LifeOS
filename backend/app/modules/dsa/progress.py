@@ -4,6 +4,8 @@
   that leaves progress untouched.
 - The first Accepted marks the problem solved; solved never regresses.
 - Best submission = the Accepted one with the lowest runtime; ties keep the earlier one.
+- "Done elsewhere" (ticked by the user) shows as solved; the judge's own status stays underneath,
+  so unticking reveals it again.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from datetime import datetime
 
 from app.modules.dsa.judge.verdict import Verdict
 
+NOT_STARTED = "not_started"
 ATTEMPTED = "attempted"
 SOLVED = "solved"
 
@@ -32,6 +35,10 @@ class ProgressState:
     best_submission_id: str | None
     last_attempted_at: datetime | None
     solved_at: datetime | None
+
+
+def effective_status(status: str, solved_elsewhere: bool) -> str:
+    return SOLVED if solved_elsewhere else status
 
 
 def counts_as_attempt(verdict: Verdict) -> bool:

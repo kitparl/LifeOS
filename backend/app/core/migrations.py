@@ -136,6 +136,8 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     # DSA: snapshot of a submission's first failing test (NULL when accepted or for older rows).
     ("dsa_submissions", "failed_test", "JSON"),
     ("dsa_submissions", "lease_until", "TIMESTAMP WITH TIME ZONE"),
+    # DSA: the user marked the problem as done outside this platform.
+    ("dsa_user_progress", "solved_elsewhere", "BOOLEAN DEFAULT FALSE"),
 ]
 
 _BOOLEAN_DEFAULTS_TO_BACKFILL: list[tuple[str, str]] = [
@@ -145,6 +147,7 @@ _BOOLEAN_DEFAULTS_TO_BACKFILL: list[tuple[str, str]] = [
     ("race_events", "skipped"),
     ("users", "is_admin"),
     ("vocabulary", "exclude_from_daily"),
+    ("dsa_user_progress", "solved_elsewhere"),
 ]
 
 _STRING_DEFAULTS_TO_BACKFILL: list[tuple[str, str, str]] = [

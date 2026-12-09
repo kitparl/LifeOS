@@ -32,7 +32,16 @@ from app.modules.dsa.judge.queue import RUN_TTL_SECONDS, JudgeQueue, RunJob
 from app.modules.dsa.judge.runner import Limits, per_test_limit_ms
 from app.modules.dsa.judge.signature import SignatureError, parse_spec, validate_expected, validate_input
 from app.modules.dsa.judge.verdict import Grading
-from app.modules.dsa.models import DsaNote, DsaPattern, DsaProblem, DsaRun, DsaSubmission, DsaTestCase
+from app.modules.dsa.models import (
+    DsaNote,
+    DsaPattern,
+    DsaProblem,
+    DsaRun,
+    DsaSubmission,
+    DsaTestCase,
+    DsaUserProgress,
+)
+from app.modules.dsa.progress import NOT_STARTED, effective_status
 from app.modules.dsa.repository import CatalogRepository, NoteRepository, SubmissionRepository
 
 logger = logging.getLogger(__name__)
@@ -61,10 +70,19 @@ def _starters(signature: dict | None) -> dict[str, str]:
     return {lang: drivers.starter(lang, signature) for lang in LANGUAGE_IDS}
 
 
+def _to_progress(row: DsaUserProgress | None) -> schemas.ProblemProgress:
+    if row is None:
+        return schemas.ProblemProgress(progress=NOT_STARTED)
+    return schemas.ProblemProgress(
+        progress=effective_status(row.status, row.solved_elsewhere), solved_elsewhere=row.solved_elsewhere
+    )
+
+
 def _to_detail(
-    problem: DsaProblem, pattern: DsaPattern, samples: list[DsaTestCase], progress: str
+    problem: DsaProblem, pattern: DsaPattern, samples: list[DsaTestCase], progress: schemas.ProblemProgress
 ) -> schemas.ProblemDetail:
     return schemas.ProblemDetail(
+        **progress.model_dump(),
         slug=problem.slug,
         title=problem.title,
         difficulty=problem.difficulty,
@@ -81,7 +99,6 @@ def _to_detail(
         samples=[schemas.SampleCase(input=t.input, expected=t.expected, explanation=t.explanation) for t in samples],
         starter_code=_starters(problem.signature) if problem.status == "published" else {},
         languages=list(LANGUAGE_IDS) if problem.status == "published" else [],
-        progress=progress,
         leetcode=leetcode_link(problem.slug),
     )
 
@@ -118,21 +135,22 @@ class DsaCatalogService:
         if pattern is None:
             raise NotFoundError("Pattern not found")
         problems = await self.catalog.list_problems(pattern.id)
-        statuses = await self.submissions.progress_by_problem(user_id, [p.id for p in problems])
+        rows_by_id = await self.submissions.progress_by_problem(user_id, [p.id for p in problems])
+        progress = {p.id: _to_progress(rows_by_id.get(p.id)) for p in problems}
         published = [p for p in problems if p.status == "published"]
         counts = {"solved": 0, "attempted": 0}
         for p in published:
-            if p.id in statuses:
-                counts[statuses[p.id]] += 1
+            if progress[p.id].progress != NOT_STARTED:
+                counts[progress[p.id].progress] += 1
         rows = [
             schemas.ProblemRow(
+                **progress[p.id].model_dump(),
                 slug=p.slug,
                 title=p.title,
                 difficulty=p.difficulty,
                 tags=p.tags,
                 is_variant=p.is_variant,
                 status=p.status,
-                progress=statuses.get(p.id, "not_started"),
                 leetcode=leetcode_link(p.slug),
             )
             for p in problems
@@ -155,8 +173,15 @@ class DsaCatalogService:
     async def problem(self, user_id: str, slug: str) -> schemas.ProblemDetail:
         problem, pattern = await self._problem_and_pattern(slug)
         samples = await self.catalog.list_tests(problem.id, samples_only=True) if problem.status == "published" else []
-        progress = await self.submissions.progress_by_problem(user_id, [problem.id])
-        return _to_detail(problem, pattern, samples, progress.get(problem.id, "not_started"))
+        rows = await self.submissions.progress_by_problem(user_id, [problem.id])
+        return _to_detail(problem, pattern, samples, _to_progress(rows.get(problem.id)))
+
+    async def set_solved_elsewhere(self, user_id: str, slug: str, done: bool) -> schemas.ProblemProgress:
+        """Drafts included: the user may have solved it on LeetCode before we publish ours."""
+        problem = await self.catalog.get_problem(slug)
+        if problem is None:
+            raise NotFoundError("Problem not found")
+        return _to_progress(await self.submissions.set_solved_elsewhere(user_id, problem.id, done))
 
     async def _problem_and_pattern(self, slug: str) -> tuple[DsaProblem, DsaPattern]:
         problem = await self.catalog.get_problem(slug)
@@ -171,7 +196,7 @@ class DsaCatalogService:
     async def admin_problem(self, slug: str) -> schemas.AdminProblemDetail:
         problem, pattern = await self._problem_and_pattern(slug)
         tests = await self.catalog.list_tests(problem.id, samples_only=False)
-        detail = _to_detail(problem, pattern, [t for t in tests if t.is_sample], "not_started")
+        detail = _to_detail(problem, pattern, [t for t in tests if t.is_sample], _to_progress(None))
         return schemas.AdminProblemDetail(
             **detail.model_dump(),
             compare_mode=problem.compare_mode,

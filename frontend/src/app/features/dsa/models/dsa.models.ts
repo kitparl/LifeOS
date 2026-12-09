@@ -63,14 +63,19 @@ export interface LeetCodeLink {
   related: boolean;
 }
 
-export interface ProblemRow {
+export interface ProblemProgress {
+  progress: ProgressStatus;
+  /** Ticked "done elsewhere" (e.g. on LeetCode); `progress` then reads solved. */
+  solved_elsewhere: boolean;
+}
+
+export interface ProblemRow extends ProblemProgress {
   slug: string;
   title: string;
   difficulty: Difficulty;
   tags: string[];
   is_variant: boolean;
   status: ProblemStatus;
-  progress: ProgressStatus;
   leetcode: LeetCodeLink | null;
 }
 
@@ -90,7 +95,7 @@ export interface SignatureSpec {
   [key: string]: JsonValue;
 }
 
-export interface ProblemDetail {
+export interface ProblemDetail extends ProblemProgress {
   slug: string;
   title: string;
   difficulty: Difficulty;
@@ -107,7 +112,6 @@ export interface ProblemDetail {
   samples: SampleCase[];
   starter_code: Partial<Record<DsaLanguage, string>>;
   languages: DsaLanguage[];
-  progress: ProgressStatus;
   leetcode: LeetCodeLink | null;
 }
 

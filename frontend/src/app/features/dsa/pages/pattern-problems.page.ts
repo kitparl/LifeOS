@@ -7,6 +7,7 @@ import { ChipOption, ChipRowComponent } from '../../../shared/chip-row/chip-row.
 import { DifficultyBadgeComponent } from '../components/difficulty-badge.component';
 import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
+import { DoneElsewhereComponent } from '../components/done-elsewhere.component';
 import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { PatternDetail, ProblemRow } from '../models/dsa.models';
@@ -36,6 +37,7 @@ const STATUS_FILTERS: ChipOption[] = [
     DsaStateComponent,
     DsaNoteEditorComponent,
     LeetCodeLinkComponent,
+    DoneElsewhereComponent,
     ProgressIconComponent,
   ],
   template: `
@@ -126,10 +128,19 @@ const STATUS_FILTERS: ChipOption[] = [
                         }
                       </div>
                     </td>
-                    <td class="px-1 py-1 text-center">
-                      @if (row.leetcode; as link) {
-                        <app-dsa-leetcode-link [link]="link" [problemTitle]="row.title" [compact]="true" />
-                      }
+                    <td class="px-1 py-1">
+                      <div class="flex items-center justify-center gap-2">
+                        @if (row.leetcode; as link) {
+                          <app-dsa-leetcode-link [link]="link" [problemTitle]="row.title" [compact]="true" />
+                        }
+                        <app-dsa-done-elsewhere
+                          [slug]="row.slug"
+                          [problemTitle]="row.title"
+                          [checked]="row.solved_elsewhere"
+                          [compact]="true"
+                          (changed)="refresh()"
+                        />
+                      </div>
                     </td>
                     <td class="px-3 py-2"><app-dsa-difficulty-badge [difficulty]="row.difficulty" /></td>
                   </tr>
@@ -175,6 +186,11 @@ export class PatternProblemsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** Reloads without the spinner, so the solved/attempted counts follow a "done elsewhere" tick. */
+  refresh(): void {
+    this.dsa.pattern(this.slug()).subscribe({ next: (p) => this.pattern.set(p) });
   }
 
   load(): void {

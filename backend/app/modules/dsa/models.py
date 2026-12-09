@@ -151,6 +151,8 @@ class DsaUserProgress(Base):
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The user ticked "done elsewhere" (e.g. on LeetCode); counts as solved without touching the judge's status.
+    solved_elsewhere: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class DsaNote(Base):

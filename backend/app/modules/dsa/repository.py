@@ -16,7 +16,7 @@ from app.core.pagination import Pagination, paginate
 from app.core.timezone import utc_now
 from app.modules.dsa.judge.verdict import JudgeOutcome
 from app.modules.dsa.models import DsaNote, DsaPattern, DsaProblem, DsaSubmission, DsaTestCase, DsaUserProgress
-from app.modules.dsa.progress import ProgressState
+from app.modules.dsa.progress import ATTEMPTED, ProgressState, effective_status
 
 SUBMISSION_LEASE = timedelta(minutes=15)
 
@@ -127,29 +127,47 @@ class SubmissionRepository:
         )
         return result.scalar_one_or_none()
 
-    async def progress_by_problem(self, user_id: str, problem_ids: list[str]) -> dict[str, str]:
-        """{problem_id: status} for problems the user has touched."""
+    async def progress_by_problem(self, user_id: str, problem_ids: list[str]) -> dict[str, DsaUserProgress]:
+        """{problem_id: progress row} for problems the user has touched."""
         if not problem_ids:
             return {}
         result = await self.db.execute(
-            select(DsaUserProgress.problem_id, DsaUserProgress.status).where(
+            select(DsaUserProgress).where(
                 DsaUserProgress.user_id == user_id, DsaUserProgress.problem_id.in_(problem_ids)
             )
         )
-        return dict(result.all())
+        return {row.problem_id: row for row in result.scalars()}
 
     async def progress_counts(self, user_id: str) -> dict[str, dict[str, int]]:
-        """{pattern_id: {"solved": n, "attempted": m}} over published problems."""
+        """{pattern_id: {"solved": n, "attempted": m}} over published problems ("done elsewhere" is solved)."""
         result = await self.db.execute(
-            select(DsaProblem.pattern_id, DsaUserProgress.status, func.count())
+            select(DsaProblem.pattern_id, DsaUserProgress.status, DsaUserProgress.solved_elsewhere, func.count())
             .join(DsaProblem, DsaProblem.id == DsaUserProgress.problem_id)
             .where(DsaUserProgress.user_id == user_id, DsaProblem.status == "published")
-            .group_by(DsaProblem.pattern_id, DsaUserProgress.status)
+            .group_by(DsaProblem.pattern_id, DsaUserProgress.status, DsaUserProgress.solved_elsewhere)
         )
         counts: dict[str, dict[str, int]] = {}
-        for pattern_id, status, n in result.all():
-            counts.setdefault(pattern_id, {"solved": 0, "attempted": 0})[status] = int(n)
+        for pattern_id, status, solved_elsewhere, n in result.all():
+            bucket = counts.setdefault(pattern_id, {"solved": 0, "attempted": 0})
+            bucket[effective_status(status, solved_elsewhere)] += int(n)
         return counts
+
+    async def set_solved_elsewhere(self, user_id: str, problem_id: str, done: bool) -> DsaUserProgress | None:
+        """Tick or untick "done elsewhere"; returns the row, or None when nothing is left to record."""
+        row = await self.get_progress(user_id, problem_id)
+        if row is None:
+            if not done:
+                return None
+            # Placeholder judge status: hidden while ticked, and the row is removed on untick.
+            row = DsaUserProgress(user_id=user_id, problem_id=problem_id, status=ATTEMPTED, attempt_count=0)
+            self.db.add(row)
+        elif not done and row.attempt_count == 0:
+            await self.db.delete(row)
+            await self.db.flush()
+            return None
+        row.solved_elsewhere = done
+        await self.db.flush()
+        return row
 
     async def save_progress(self, user_id: str, problem_id: str, state: ProgressState) -> None:
         row = await self.get_progress(user_id, problem_id)

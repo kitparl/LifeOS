@@ -53,14 +53,22 @@ class LeetCodeLink(BaseModel, frozen=True):
     related: bool
 
 
-class ProblemRow(BaseModel):
+class ProblemProgress(BaseModel):
+    progress: ProgressStatus
+    solved_elsewhere: bool = False
+
+
+class SolvedElsewhereWrite(BaseModel):
+    done: bool
+
+
+class ProblemRow(ProblemProgress):
     slug: str
     title: str
     difficulty: Difficulty
     tags: list[str]
     is_variant: bool
     status: ProblemStatus
-    progress: ProgressStatus
     leetcode: LeetCodeLink | None = None
 
 
@@ -74,7 +82,7 @@ class SampleCase(BaseModel):
     explanation: str | None = None
 
 
-class ProblemDetail(BaseModel):
+class ProblemDetail(ProblemProgress):
     slug: str
     title: str
     difficulty: Difficulty
@@ -91,7 +99,6 @@ class ProblemDetail(BaseModel):
     samples: list[SampleCase]
     starter_code: dict[str, str]
     languages: list[LanguageId]
-    progress: ProgressStatus
     leetcode: LeetCodeLink | None = None
 
 

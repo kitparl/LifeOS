@@ -619,6 +619,43 @@ async def test_admin_keeps_a_sample_on_published_problems(client, dsa):
     assert moved.status_code == 409  # position taken: a clean conflict, not a 500
 
 
+async def test_solved_elsewhere_counts_as_solved_until_unticked(client, dsa):
+    await dsa()
+    h = await _user(client, "sam")
+    other = await _user(client, "tina")
+    url = f"{BASE}/problems/array-sum/solved-elsewhere"
+
+    marked = await client.put(url, json={"done": True}, headers=h)
+    assert marked.status_code == 200 and marked.json() == {"progress": "solved", "solved_elsewhere": True}
+    problem = (await client.get(f"{BASE}/problems/array-sum", headers=h)).json()
+    assert problem["progress"] == "solved" and problem["solved_elsewhere"] is True
+    pattern = (await client.get(f"{BASE}/patterns/two-pointers", headers=h)).json()
+    assert pattern["solved"] == 1 and pattern["problems"][0]["solved_elsewhere"] is True
+    assert (await client.get(f"{BASE}/patterns", headers=h)).json()[0]["solved"] == 1
+    assert (await client.get(f"{BASE}/patterns", headers=other)).json()[0]["solved"] == 0
+
+    # unticking with no attempts here goes back to not started (no progress row left)
+    cleared = await client.put(url, json={"done": False}, headers=h)
+    assert cleared.json() == {"progress": "not_started", "solved_elsewhere": False}
+    async with client.session_factory() as db:
+        assert (await db.execute(select(DsaUserProgress))).first() is None
+
+    # a failed attempt here survives the tick and untick
+    wrong = await client.post(
+        f"{BASE}/problems/array-sum/submissions", json={"language": "python", "code": WRONG_ON_HIDDEN}, headers=h
+    )
+    await _wait(client, f"{BASE}/submissions/{wrong.json()['id']}", h)
+    assert (await client.put(url, json={"done": True}, headers=h)).json()["progress"] == "solved"
+    assert (await client.put(url, json={"done": False}, headers=h)).json() == {
+        "progress": "attempted",
+        "solved_elsewhere": False,
+    }
+
+    assert (await client.put(f"{BASE}/problems/nope/solved-elsewhere", json={"done": True}, headers=h)).status_code == 404
+    assert (await client.put(url, json={}, headers=h)).status_code == 422
+    assert (await client.put(url, json={"done": True})).status_code == 401
+
+
 async def test_notes_per_pattern_and_problem(client, dsa):
     alice = await _user(client, "nora")
     bob = await _user(client, "otto")

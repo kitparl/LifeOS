@@ -82,6 +82,7 @@ const PROBLEM: ProblemDetail = {
   starter_code: { python: 'class Solution: ...', cpp: '// cpp starter' },
   languages: ['python', 'cpp'],
   progress: 'not_started',
+  solved_elsewhere: false,
   leetcode: { url: TWO_SUM_LEETCODE_URL, related: false },
 };
 
@@ -137,10 +138,10 @@ describe('PatternProblemsPageComponent', () => {
   const detail: PatternDetail = {
     ...summary('two-pointers', 1, 1),
     problems: [
-      { slug: 'easy-one', title: 'Easy One', difficulty: 'easy', tags: [], is_variant: false, status: 'published', progress: 'solved', leetcode: PROBLEM.leetcode },
+      { slug: 'easy-one', title: 'Easy One', difficulty: 'easy', tags: [], is_variant: false, status: 'published', progress: 'solved', solved_elsewhere: false, leetcode: PROBLEM.leetcode },
       {
         slug: 'hard-draft', title: 'Hard Draft', difficulty: 'hard', tags: ['blind75'], is_variant: true,
-        status: 'draft', progress: 'not_started',
+        status: 'draft', progress: 'not_started', solved_elsewhere: false,
         leetcode: { url: 'https://leetcode.com/problems/linked-list-cycle-ii/', related: true },
       },
     ],
@@ -169,6 +170,26 @@ describe('PatternProblemsPageComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="dsa-problem-row-easy-one"]')).toBeNull();
     expect(el.querySelector('[data-testid="dsa-problem-row-hard-draft"]')).toBeTruthy();
+    http.verify();
+  });
+
+  it('ticks "done elsewhere" next to the LeetCode link and reloads the counts', () => {
+    const http = setup({ slug: 'two-pointers' });
+    const fixture = TestBed.createComponent(PatternProblemsPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('[data-testid="dsa-problem-row-hard-draft"]') as HTMLElement;
+    const box = row.querySelector('[data-testid="dsa-done-elsewhere"]') as HTMLInputElement;
+    expect(box.checked).toBeFalse();
+
+    box.click();
+    const put = http.expectOne(`${api}/problems/hard-draft/solved-elsewhere`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ done: true });
+    put.flush({ progress: 'solved', solved_elsewhere: true });
+    http.expectOne(`${api}/patterns/two-pointers`).flush({ ...detail, solved: 2 });
+    expect(fixture.componentInstance.pattern()?.solved).toBe(2);
     http.verify();
   });
 
@@ -230,6 +251,23 @@ describe('ProblemDetailPageComponent', () => {
     expect(leetcode?.href).toBe(TWO_SUM_LEETCODE_URL);
     expect(leetcode?.target).toBe('_blank');
     expect(leetcode?.rel).toBe('noopener noreferrer');
+    http.verify();
+  });
+
+  it('marks the problem done elsewhere, and unticks the box if saving fails', () => {
+    create();
+    const box = () => el().querySelector('[data-testid="dsa-done-elsewhere"]') as HTMLInputElement;
+    box().click();
+    http.expectOne(`${api}/problems/two-sum/solved-elsewhere`).flush({ progress: 'solved', solved_elsewhere: true });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.problem()?.progress).toBe('solved');
+    expect(box().checked).toBeTrue();
+
+    box().click();
+    http.expectOne(`${api}/problems/two-sum/solved-elsewhere`).flush('boom', { status: 500, statusText: 'err' });
+    fixture.detectChanges();
+    expect(box().checked).toBeTrue();
+    expect(fixture.componentInstance.problem()?.solved_elsewhere).toBeTrue();
     http.verify();
   });
 

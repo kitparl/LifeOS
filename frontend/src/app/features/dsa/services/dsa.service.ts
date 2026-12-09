@@ -15,6 +15,7 @@ import {
   PatternDetail,
   PatternSummary,
   ProblemDetail,
+  ProblemProgress,
   ProblemUpdate,
   RunRequest,
   RunResult,
@@ -82,6 +83,10 @@ export class DsaService {
 
   problem(slug: string): Observable<ProblemDetail> {
     return this.http.get<ProblemDetail>(`${this.api}/problems/${encodeURIComponent(slug)}`);
+  }
+
+  setSolvedElsewhere(slug: string, done: boolean): Observable<ProblemProgress> {
+    return this.http.put<ProblemProgress>(`${this.api}/problems/${encodeURIComponent(slug)}/solved-elsewhere`, { done });
   }
 
   /** Starts a Run and emits every poll result until the run finishes. */
