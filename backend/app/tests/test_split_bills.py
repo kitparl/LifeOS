@@ -123,7 +123,9 @@ async def test_create_returns_short_code_and_url_path(client):
 async def test_expiry_presets(client, expiry, hours):
     created = await _create(client, expiry=expiry)
     group = (await client.get(f"{BASE}/groups/{created['code']}")).json()
-    span = datetime.fromisoformat(group["expires_at"]) - datetime.fromisoformat(group["created_at"])
+    span = datetime.fromisoformat(group["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(
+        group["created_at"].replace("Z", "+00:00")
+    )
     assert span == timedelta(hours=hours)
     assert group["is_open"] is True
 

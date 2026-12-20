@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.modules.habits.models import Habit, HabitLog
 from app.modules.habits.schemas import HabitCreate, HabitUpdate
@@ -29,6 +30,9 @@ class HabitRepository:
             result = await self.db.execute(q)
             return list(result.scalars().unique().all())
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset), unique=True)
+
+    async def name_candidates(self, user_id: str, name: str) -> list[str]:
+        return await ids_with_name(self.db, Habit.name, name, Habit.user_id == user_id, Habit.is_active.is_(True))
 
     async def get_by_id(self, user_id: str, habit_id: str) -> Habit | None:
         result = await self.db.execute(

@@ -27,3 +27,10 @@
 - Keep the current design unless the user explicitly requests a redesign. Reuse LifeOS components, colors, spacing, typography, icons, and interactions, including the Ubuntu-style theme where present.
 - Preserve the existing folder structure and coding conventions. Prefer adapting existing components. Avoid unnecessary animation, gradients, shadows, and decorative elements.
 - Follow the shared [UI design rules](.claude/rules/ui-style.md) for UI changes.
+
+## MCP review
+
+For every new, significantly changed or removed capability, follow the shared
+[feature checklist](docs/mcp/README.md#feature-checklist). Record an explicit
+reason for exclusions. Keep all new exposure opt-in and run the MCP contract
+tests as part of the backend gate.

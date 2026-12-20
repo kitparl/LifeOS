@@ -212,7 +212,7 @@ async def test_status_shows_each_keys_remaining_quota_after_a_test(client, fake_
     await client.post(f"{API}/integrations/freenewsapi/test", headers=h)
     keys = (await client.get(f"{API}/integrations/freenewsapi", headers=h)).json()["keys"]
     assert [(k["quota_remaining"], k["quota_limit"]) for k in keys] == [(2500, 3000), (12, 3000)]
-    renews = datetime.fromisoformat(keys[0]["quota_renews_at"])
+    renews = datetime.fromisoformat(keys[0]["quota_renews_at"].replace("Z", "+00:00"))
     assert renews.day == 1 and renews.hour == 0 and renews > datetime.now(timezone.utc)
 
 

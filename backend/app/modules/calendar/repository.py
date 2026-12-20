@@ -44,10 +44,11 @@ class CalendarRepository:
         )
         return [c for c in result.scalars().all() if c]
 
-    async def get_by_id(self, user_id: str, event_id: str) -> CalendarEvent | None:
-        result = await self.db.execute(
-            select(CalendarEvent).where(CalendarEvent.id == event_id, CalendarEvent.user_id == user_id)
-        )
+    async def get_by_id(self, user_id: str, event_id: str, *, lock: bool = False) -> CalendarEvent | None:
+        query = select(CalendarEvent).where(CalendarEvent.id == event_id, CalendarEvent.user_id == user_id)
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await self.db.execute(query)
         return result.scalar_one_or_none()
 
     async def create(self, user_id: str, data: EventCreate) -> CalendarEvent:

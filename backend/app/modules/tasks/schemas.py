@@ -162,6 +162,7 @@ class TaskListItem(BaseModel):
     assigned_to: str | None = None
     assignment_status: str | None = None
     archived_at: datetime | None = None
+    parent_id: str | None = None
 
     model_config = {"from_attributes": True}
 

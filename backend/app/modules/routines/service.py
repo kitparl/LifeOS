@@ -98,6 +98,9 @@ class RoutineService:
         local_now = datetime.combine(today, datetime.min.time(), tzinfo=tz) if today else now.astimezone(tz)
         return routine_has_ended(routine, local_now)
 
+    async def name_candidates(self, user_id: str, name: str) -> list[str]:
+        return await self.repo.name_candidates(user_id, name)
+
     async def create_routine(self, user_id: str, data: RoutineCreate) -> RoutineResponse:
         routine = await self.repo.create(user_id, data)
         routine.is_active = not self._has_ended(routine, utc_now())

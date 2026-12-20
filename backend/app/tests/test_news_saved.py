@@ -216,7 +216,7 @@ async def test_save_has_no_expiry_and_prevents_duplicates(client):
     first = await client.post("/api/v1/news/saved", headers=headers, json=_snapshot())
     assert first.status_code == 201
     body = first.json()
-    assert datetime.fromisoformat(body["saved_at"]).tzinfo is not None
+    assert datetime.fromisoformat(body["saved_at"].replace("Z", "+00:00")).tzinfo is not None
     assert body["expires_at"] is None
     assert body["already_saved"] is False
 
@@ -258,7 +258,7 @@ async def test_unsave_archives_and_restore_brings_back_collection_membership(cli
     assert (await client.get("/api/v1/news/collections", headers=headers)).json()[0]["article_count"] == 0
     archived = (await client.get("/api/v1/news/saved", headers=headers, params={"filter": "archived"})).json()
     assert [a["id"] for a in archived["items"]] == [saved["id"]]
-    deletes_at = datetime.fromisoformat(archived["items"][0]["expires_at"])
+    deletes_at = datetime.fromisoformat(archived["items"][0]["expires_at"].replace("Z", "+00:00"))
     assert deletes_at - datetime.now(timezone.utc) > timedelta(days=9)
     # An archived article cannot be added to a collection.
     other = (await client.post("/api/v1/news/collections", headers=headers, json={"name": "Other"})).json()

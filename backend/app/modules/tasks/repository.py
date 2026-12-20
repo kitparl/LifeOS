@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.name_match import ids_with_name
 from app.core.timezone import as_utc, local_day_start_utc, safe_zone, utc_now
 from app.modules.auth.repository import UserRepository
 from app.modules.tasks.models import ACTIVE_ASSIGNMENT_STATUSES, OPEN_TASK_STATUSES, Task, TaskAssignment
@@ -37,6 +38,8 @@ class TaskRepository:
         include_archived: bool = False,
         limit: int | None = None,
         offset: int = 0,
+        due_from: datetime | None = None,
+        due_before: datetime | None = None,
     ) -> tuple[list[Task], int]:
         q = select(Task).options(selectinload(Task.subtasks)).where(self._not_deleted())
         if not include_archived:
@@ -45,6 +48,9 @@ class TaskRepository:
         effective_parent_only = False if scope == "assigned_to_me" else parent_only
         if effective_parent_only:
             q = q.where(Task.parent_id.is_(None))
+        elif not parent_only and not include_archived:
+            # Archiving a task hides its subtasks without archiving them.
+            q = q.where(~Task.parent.has(Task.archived_at.is_not(None)))
 
         if scope == "owned":
             q = q.where(Task.user_id == user_id)
@@ -80,6 +86,10 @@ class TaskRepository:
                 Task.due_date >= today_start,
                 Task.due_date < today_end,
             )
+        if due_from is not None:
+            q = q.where(Task.due_date >= due_from)
+        if due_before is not None:
+            q = q.where(Task.due_date < due_before)
         if has_due_date is True:
             q = q.where(Task.due_date.is_not(None))
         elif has_due_date is False:
@@ -117,6 +127,13 @@ class TaskRepository:
         result = await self.db.execute(q)
         return list(result.scalars().unique().all()), int(total)
 
+    async def title_candidates(self, user_id: str, title: str, parent_id: str | None) -> list[str]:
+        return await ids_with_name(
+            self.db, Task.title, title,
+            Task.user_id == user_id, Task.parent_id == parent_id, self._not_deleted(),
+            Task.archived_at.is_(None), Task.status.in_(OPEN_TASK_STATUSES),
+        )
+
     async def get_by_id(self, user_id: str, task_id: str) -> Task | None:
         """Owner-scoped get (backward compatible)."""
         result = await self.db.execute(
@@ -126,12 +143,15 @@ class TaskRepository:
         )
         return result.scalar_one_or_none()
 
-    async def get_by_id_any(self, task_id: str) -> Task | None:
-        result = await self.db.execute(
+    async def get_by_id_any(self, task_id: str, *, lock: bool = False) -> Task | None:
+        query = (
             select(Task)
             .where(Task.id == task_id, Task.deleted_at.is_(None))
             .options(selectinload(Task.subtasks), selectinload(Task.assignments))
         )
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await self.db.execute(query)
         return result.scalar_one_or_none()
 
     async def create(self, user_id: str, data: TaskCreate) -> Task:

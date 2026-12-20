@@ -33,6 +33,8 @@ class CalendarEvent(Base):
     source_module: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # 255 fits Google Calendar event ids (recurring instances exceed 36 chars).
     source_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Google's "Show me as: Free" (transparency=transparent). Such events do not take up time.
+    is_free: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now

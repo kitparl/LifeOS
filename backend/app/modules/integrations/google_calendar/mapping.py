@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.core.timezone import as_utc
+
 MAX_TITLE = 200
 MAX_LOCATION = 200
 MAX_SOURCE_ID = 255
@@ -20,9 +22,10 @@ class MappedEvent:
     starts_at: datetime
     ends_at: datetime | None
     all_day: bool
+    is_free: bool = False
 
 
-def _zone(tz_name: str | None) -> timezone | ZoneInfo:
+def calendar_zone(tz_name: str | None) -> timezone | ZoneInfo:
     if tz_name:
         try:
             return ZoneInfo(tz_name)
@@ -62,7 +65,7 @@ def map_google_event(item: dict, calendar_tz: str | None) -> MappedEvent | None:
             ends_at = _parse_dt(str(end["dateTime"])) if end.get("dateTime") else None
             all_day = False
         elif start.get("date"):
-            tz = _zone(start.get("timeZone") or calendar_tz)
+            tz = calendar_zone(start.get("timeZone") or calendar_tz)
             start_day = date.fromisoformat(str(start["date"]))
             end_day = date.fromisoformat(str(end["date"])) - timedelta(days=1) if end.get("date") else start_day
             end_day = max(end_day, start_day)
@@ -82,7 +85,22 @@ def map_google_event(item: dict, calendar_tz: str | None) -> MappedEvent | None:
         starts_at=starts_at,
         ends_at=ends_at,
         all_day=all_day,
+        is_free=item.get("transparency") == "transparent",
     )
+
+
+_TIME_FIELDS = frozenset({"starts_at", "ends_at", "all_day"})
+PUSHED_FIELDS = frozenset({"title", "description", "location"}) | _TIME_FIELDS
+
+
+def changed_fields(event: object, changes: dict) -> frozenset[str]:
+    """Google-backed fields whose new value differs from the local copy."""
+
+    def comparable(value: object) -> object:
+        # Google and LifeOS both treat a missing and an empty text as the same.
+        return as_utc(value) if isinstance(value, datetime) else value or None
+
+    return frozenset(k for k in PUSHED_FIELDS & changes.keys() if comparable(changes[k]) != comparable(getattr(event, k)))
 
 
 def to_google_patch(
@@ -94,15 +112,23 @@ def to_google_patch(
     ends_at: datetime | None,
     all_day: bool,
     calendar_tz: str | None = None,
+    fields: frozenset[str] = PUSHED_FIELDS,
 ) -> dict:
-    """Build a PATCH body for a LifeOS edit of a Google-linked event (two-way only)."""
+    """Build a PATCH body for a LifeOS edit of a Google-linked event (two-way only).
+
+    Only ``fields`` are sent, so an edit does not undo other changes made in Google since the
+    last import. Start, end and all-day form one unit in Google and are sent together.
+    """
     if starts_at.tzinfo is None:
         starts_at = starts_at.replace(tzinfo=timezone.utc)
     if ends_at is not None and ends_at.tzinfo is None:
         ends_at = ends_at.replace(tzinfo=timezone.utc)
-    body: dict = {"summary": title, "description": description or "", "location": location or ""}
+    texts = {"title": ("summary", title), "description": ("description", description), "location": ("location", location)}
+    body: dict = {name: value or "" for key, (name, value) in texts.items() if key in fields}
+    if not fields & _TIME_FIELDS:
+        return body
     if all_day:
-        tz = _zone(calendar_tz)
+        tz = calendar_zone(calendar_tz)
         first = starts_at.astimezone(tz).date()
         last = (ends_at or starts_at).astimezone(tz).date()
         last = max(last, first)

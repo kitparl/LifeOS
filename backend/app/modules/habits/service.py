@@ -84,6 +84,9 @@ class HabitService:
         habit = get_or_404(await self.repo.get_by_id(user_id, habit_id), "Habit not found")
         return self._to_response(habit, await self._today(user_id))
 
+    async def name_candidates(self, user_id: str, name: str) -> list[str]:
+        return await self.repo.name_candidates(user_id, name)
+
     async def create_habit(self, user_id: str, data: HabitCreate) -> HabitResponse:
         habit = await self.repo.create(user_id, data)
         await event_bus.emit(

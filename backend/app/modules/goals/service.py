@@ -82,6 +82,9 @@ class GoalService:
     async def get_goal(self, user_id: str, goal_id: str) -> GoalResponse:
         return self._to_response(await self._get(user_id, goal_id))
 
+    async def title_candidates(self, user_id: str, title: str) -> list[str]:
+        return await self.repo.title_candidates(user_id, title)
+
     async def create_goal(self, user_id: str, data: GoalCreate) -> GoalResponse:
         goal = await self.repo.add(Goal(user_id=user_id, **data.model_dump()))
         return self._to_response(goal)

@@ -11,14 +11,15 @@ the user's Google Calendar from every local entry is too invasive for an MVP.
 Loop safety: imports write at the repository level (``CalendarSyncService``) and
 never go through ``CalendarService``, so an import can never trigger a push. A
 push only happens inside a user-initiated ``CalendarService`` edit; the next
-import simply re-reads the same values (idempotent). Conflicts: last write wins.
+import simply re-reads the same values (idempotent). Only changed fields are pushed.
+Conflicts on the same field: last write wins.
 """
 
 from __future__ import annotations
 
 import logging
 import time as _time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,7 +40,12 @@ from app.modules.integrations.google_calendar.config import (
     parse_config,
     serialize_config,
 )
-from app.modules.integrations.google_calendar.mapping import map_google_event, to_google_patch
+from app.modules.integrations.google_calendar.mapping import (
+    calendar_zone,
+    changed_fields,
+    map_google_event,
+    to_google_patch,
+)
 from app.modules.integrations.repository import IntegrationRepository
 from app.modules.integrations.schemas import (
     GoogleCalendarConfigStatus,
@@ -246,6 +252,7 @@ class GoogleCalendarSyncService:
                 starts_at=mapped.starts_at,
                 ends_at=mapped.ends_at,
                 all_day=mapped.all_day,
+                is_free=mapped.is_free,
                 location=mapped.location,
                 # "" (not None) so a description removed on Google is cleared locally too.
                 description=mapped.description or "",
@@ -304,6 +311,11 @@ class GoogleCalendarSyncService:
         """Google-sourced events are read-only unless two-way write-back is active."""
         return await self._write_back_config(user_id) is None
 
+    async def calendar_zone(self, user_id: str) -> tzinfo:
+        """Zone that decides which dates an all-day Google event covers."""
+        conn = await self.repo.get_by_provider(user_id, PROVIDER)
+        return calendar_zone(parse_config(conn.config_json).time_zone if conn else None)
+
     async def _client(self, cfg: GoogleCalendarConfig) -> GoogleCalendarClient:
         access = await oauth.refresh_access_token(cfg.refresh_token)
         return GoogleCalendarClient(access, cfg.calendar_id)
@@ -323,6 +335,10 @@ class GoogleCalendarSyncService:
         ):
             raise BadRequestError("Recurrence and event type of Google Calendar events are managed in Google.")
 
+        fields = changed_fields(event, changes)
+        if not fields:
+            return
+
         def pick(key: str):
             return changes[key] if key in changes else getattr(event, key)
 
@@ -334,6 +350,7 @@ class GoogleCalendarSyncService:
             ends_at=as_utc(pick("ends_at")) if pick("ends_at") else None,
             all_day=bool(pick("all_day")),
             calendar_tz=cfg.time_zone,
+            fields=fields,
         )
         try:
             await (await self._client(cfg)).patch_event(event.source_id, body)

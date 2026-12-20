@@ -1,5 +1,5 @@
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -70,7 +70,9 @@ async def lifespan(app: FastAPI):
         start_scheduler,
     )
 
-    start_scheduler()
+    scheduler = start_scheduler()
+    if mcp_endpoint:
+        mcp_endpoint.schedule(scheduler)
     await load_all_scheduled_jobs()
 
     from app.modules.dsa.runtime import start_judge, stop_judge
@@ -84,12 +86,14 @@ async def lifespan(app: FastAPI):
         start_polling()
         polling_started = True
 
-    yield
-
-    if polling_started:
-        await stop_polling()
-    await stop_judge()
-    await shutdown_scheduler()
+    try:
+        async with mcp_endpoint.run() if mcp_endpoint else nullcontext():
+            yield
+    finally:
+        if polling_started:
+            await stop_polling()
+        await stop_judge()
+        await shutdown_scheduler()
 
 
 app = FastAPI(
@@ -114,6 +118,14 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Total-Count", "X-Total-Amount", "Content-Range", "Accept-Ranges", "Content-Length", "ETag"],
 )
+mcp_endpoint = None
+if settings.mcp_config_file:
+    from app.modules.integrations.mcp.server import create_endpoint
+
+    mcp_endpoint = create_endpoint(settings.mcp_config_file)
+    if mcp_endpoint:
+        mcp_endpoint.install(app)
+
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
@@ -201,7 +213,7 @@ def _static_headers(path: Path) -> dict[str, str]:
 
 
 async def spa_files(full_path: str):
-    if full_path.startswith("api/") or full_path == "health":
+    if full_path.startswith(("api/", "mcp/", ".well-known/oauth-protected-resource")) or full_path in {"health", "mcp"}:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     candidate = (STATIC_DIR / full_path).resolve()
     if candidate.is_relative_to(STATIC_DIR.resolve()) and candidate.is_file():

@@ -9,6 +9,8 @@ import sys
 # httpx logs each request's full URL at INFO, and for the Telegram API that URL
 # embeds the bot token — so it stays quiet regardless of the app's log level.
 _NOISY_LOGGERS = {
+    # SDK diagnostics may include raw JSON-RPC messages or caller-supplied names.
+    "mcp": logging.CRITICAL,
     "aiosqlite": logging.WARNING,
     "httpcore": logging.WARNING,
     "httpx": logging.WARNING,

@@ -60,6 +60,8 @@ class EventListItem(BaseModel):
     location: str | None
     source_module: str | None = None
     source_id: str | None = None
+    # True for Google events shown as "Free".
+    is_free: bool = False
     # True for Google Calendar-sourced events unless two-way sync is active.
     read_only: bool = False
 
@@ -79,6 +81,8 @@ class EventResponse(BaseModel):
     location: str | None
     source_module: str | None = None
     source_id: str | None = None
+    # True for Google events shown as "Free".
+    is_free: bool = False
     # True for Google Calendar-sourced events unless two-way sync is active.
     read_only: bool = False
     created_at: datetime

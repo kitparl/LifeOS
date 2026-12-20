@@ -270,11 +270,13 @@ class KnowledgeNotesService:
         subject_id: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        *, purge: bool = True,
     ) -> tuple[list[SearchHit], int]:
         query = (query or "").strip()
         if not query:
             return [], 0
-        await self._purge_expired(user_id)
+        if purge:
+            await self._purge_expired(user_id)
         rows, total = await self.repo.search_sections(
             user_id, query, subject_id, limit=limit, offset=offset
         )

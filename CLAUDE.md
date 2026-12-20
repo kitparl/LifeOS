@@ -115,3 +115,10 @@ These rules apply to ALL tasks, including:
 - Infrastructure architecture
 
 Always keep the production environment in mind, even when working locally.
+
+## MCP review
+
+For every new, significantly changed or removed capability, follow the shared
+[feature checklist](docs/mcp/README.md#feature-checklist). Record an explicit
+reason for exclusions. Keep all new exposure opt-in and run the MCP contract
+tests as part of the backend gate.

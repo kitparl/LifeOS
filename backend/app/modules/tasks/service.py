@@ -1,3 +1,4 @@
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -77,6 +78,9 @@ class TaskService:
         include_archived: bool = False,
         limit: int | None = None,
         offset: int = 0,
+        due_from: datetime | None = None,
+        due_before: datetime | None = None,
+        parent_only: bool = True,
     ) -> tuple[list[TaskListItem], int]:
         tasks, total = await self.repo.list_tasks(
             user_id,
@@ -94,6 +98,9 @@ class TaskService:
             include_archived=include_archived,
             limit=limit,
             offset=offset,
+            due_from=due_from,
+            due_before=due_before,
+            parent_only=parent_only,
         )
         items: list[TaskListItem] = []
         assignments = await self.assignments.active_for_tasks([task.id for task in tasks])
@@ -115,6 +122,7 @@ class TaskService:
                     assigned_to=active.assignee_user_id if active else None,
                     assignment_status=active.status if active else None,
                     archived_at=t.archived_at,
+                    parent_id=t.parent_id,
                 )
             )
         return items, total
@@ -125,6 +133,9 @@ class TaskService:
     async def get_task(self, user_id: str, task_id: str) -> TaskResponse:
         task = await load_task_for_actor(self.db, task_id, user_id)
         return await self._to_response(task, user_id)
+
+    async def title_candidates(self, user_id: str, title: str, parent_id: str | None = None) -> list[str]:
+        return await self.repo.title_candidates(user_id, title, parent_id)
 
     async def create_task(self, user_id: str, data: TaskCreate) -> TaskResponse:
         if data.parent_id:
@@ -173,7 +184,7 @@ class TaskService:
         return await self._to_response(refreshed, user_id)
 
     async def update_task(self, user_id: str, task_id: str, data: TaskUpdate) -> TaskResponse:
-        task = await load_task_for_actor(self.db, task_id, user_id)
+        task = await load_task_for_actor(self.db, task_id, user_id, lock=True)
         payload = data.model_dump(exclude_unset=True)
 
         # Optimistic concurrency
@@ -243,8 +254,10 @@ class TaskService:
         assert refreshed is not None
         return await self._to_response(refreshed, user_id)
 
-    async def complete_task(self, user_id: str, task_id: str) -> TaskResponse:
-        task = await load_task_for_actor(self.db, task_id, user_id)
+    async def complete_task(self, user_id: str, task_id: str, *, version: int | None = None) -> TaskResponse:
+        task = await load_task_for_actor(self.db, task_id, user_id, lock=True)
+        if version is not None and version != task.version:
+            raise ConflictError("Version conflict")
         await self.perms.require(user_id, task, "change_status")
         await self.status_svc.change_status(task, user_id, "completed")
         await self.assignments.mark_completed_for_task(task)

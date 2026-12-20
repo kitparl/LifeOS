@@ -1,3 +1,5 @@
+import os
+import uuid
 from unittest.mock import patch
 
 import app.modules.activities.models  # noqa: F401
@@ -36,6 +38,9 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 TEST_DB = "sqlite+aiosqlite:///:memory:"
+# Optional. SQLite ignores row locks, so lock and deadlock tests need a disposable PostgreSQL server, e.g.
+# TEST_POSTGRES_URL=postgresql://postgres:test@127.0.0.1:55432/postgres. Each test gets its own new database.
+POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
 
 # Sarvam's public model lists, returned whenever a test saves a Sarvam key.
 SARVAM_MODEL_LISTS = {
@@ -206,12 +211,26 @@ def fake_news():
     news_service.reset_vendor_state()
 
 
-@pytest.fixture
-def test_database_url(request):
+@pytest_asyncio.fixture
+async def test_database_url(request):
+    if POSTGRES_URL:
+        import asyncpg
+
+        name = f"lifeos_test_{uuid.uuid4().hex}"
+        server = await asyncpg.connect(POSTGRES_URL)
+        try:
+            await server.execute(f"CREATE DATABASE {name}")
+            base = POSTGRES_URL.rsplit("/", 1)[0].replace("postgresql://", "postgresql+asyncpg://", 1)
+            yield f"{base}/{name}"
+            await server.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+        finally:
+            await server.close()
+        return
     if getattr(request, "param", None) == "file":
         tmp_path = request.getfixturevalue("tmp_path")
-        return f"sqlite+aiosqlite:///{tmp_path / 'isolated.db'}"
-    return TEST_DB
+        yield f"sqlite+aiosqlite:///{tmp_path / 'isolated.db'}"
+        return
+    yield TEST_DB
 
 
 @pytest_asyncio.fixture

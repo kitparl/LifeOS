@@ -39,6 +39,8 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("calendar_events", "source_id", "VARCHAR(36)"),
     # Calendar: birthday / immutable event kind
     ("calendar_events", "event_kind", "VARCHAR(16) DEFAULT 'normal'"),
+    # Calendar: Google events marked "Free"; filled in by the next import
+    ("calendar_events", "is_free", "BOOLEAN NOT NULL DEFAULT FALSE"),
     # Q&A: extensible type/category
     ("qa_entries", "type", "VARCHAR(64)"),
     ("qa_entries", "is_deep_personal", "BOOLEAN DEFAULT FALSE"),
