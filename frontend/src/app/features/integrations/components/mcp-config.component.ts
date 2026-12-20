@@ -98,10 +98,18 @@ import { IntegrationsService, McpKey, McpKeyCreated, McpKeyDays, McpStatus } fro
                 @for (d of s.domains; track d.name) {
                   <label class="flex items-center gap-2 capitalize">
                     <input type="checkbox" [checked]="selected.has(d.name)" (change)="toggle(d.name)" />
-                    {{ d.name }}
+                    {{ domainLabel(d.name) }}
+                    @if (d.private) {
+                      <span class="normal-case" style="color: var(--warning)">(private)</span>
+                    }
                   </label>
                 }
               </fieldset>
+              @if (selectedPrivate(s); as names) {
+                <p style="color: var(--text-muted)" data-testid="mcp-private">
+                  Claude will receive your {{ names }} records when it uses them.
+                </p>
+              }
               <label class="flex items-center gap-2">
                 <input type="checkbox" [(ngModel)]="write" />
                 Also allow adding and changing items
@@ -155,6 +163,17 @@ export class McpConfigComponent implements OnInit {
     if (!status.enabled) return 'Off';
     const active = status.keys.filter((k) => !this.isExpired(k)).length;
     return active ? `${active} active ${active === 1 ? 'key' : 'keys'}` : 'Not connected';
+  }
+
+  domainLabel(name: string): string {
+    return name === 'dsa' ? 'DSA' : name;
+  }
+
+  selectedPrivate(status: McpStatus): string {
+    return status.domains
+      .filter((d) => d.private && this.selected.has(d.name))
+      .map((d) => d.name)
+      .join(', ');
   }
 
   isExpired(key: McpKey): boolean {

@@ -36,8 +36,9 @@ async def get_status(
     if endpoint is None:
         return McpStatus(enabled=False, keys=keys)
     grantable = endpoint.registry.grantable(endpoint.policy)
+    private = endpoint.registry.sensitive_domains(endpoint.policy)
     domains = [
-        DomainInfo(name=name, writable=f"{name}:write" in scopes)
+        DomainInfo(name=name, writable=f"{name}:write" in scopes, private=name in private)
         for name, scopes in grantable.items()
         if name != BASE_DOMAIN
     ]

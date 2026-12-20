@@ -90,19 +90,29 @@ async def test_read_only_key_sees_only_its_tools_until_it_expires(client, mcp):
         assert (await http.post("/mcp", headers=bearer(made["key"]), json=RPC)).status_code == 401
 
 
-async def test_sensitive_and_unknown_access_cannot_be_requested(client, mcp):
+async def test_offered_access_marks_private_areas(client, mcp):
     headers = await sign_up(client, "curious")
-    offered = {d["name"]: d["writable"] for d in (await client.get(API, headers=headers)).json()["domains"]}
-    assert offered == {
-        "calendar": True,
-        "goals": True,
-        "habits": True,
-        "planner": False,
-        "routines": True,
-        "tasks": True,
-        "wishlist": False,
+    offered = {d["name"]: d for d in (await client.get(API, headers=headers)).json()["domains"]}
+    assert {name for name, d in offered.items() if d["private"]} == {"finance", "health", "notes"}
+    assert {name for name, d in offered.items() if not d["writable"]} == {"dsa", "news", "planner"}
+    assert offered.keys() == {
+        "calendar",
+        "communication",
+        "dsa",
+        "finance",
+        "goals",
+        "habits",
+        "health",
+        "news",
+        "notes",
+        "planner",
+        "routines",
+        "running",
+        "tasks",
+        "travel",
+        "wishlist",
     }
-    for domain in ("notes", "memory", "knowledge", "finance", "context"):
+    for domain in ("memory", "knowledge", "context", "unknown"):
         reply = await client.post(f"{API}/keys", headers=headers, json={"name": "x", "domains": ["tasks", domain]})
         assert reply.status_code == 400
     for bad in ({"domains": []}, {"name": " "}, {"expires_in_days": 9999}):
@@ -112,6 +122,24 @@ async def test_sensitive_and_unknown_access_cannot_be_requested(client, mcp):
     async with client.session_factory() as db:
         scopes = (await db.execute(select(UserKey.scopes))).scalar_one()
     assert scopes == "calendar:read calendar:write context:read"
+
+
+async def test_private_areas_work_only_for_keys_that_include_them(client, mcp):
+    headers = await sign_up(client, "private")
+    plain = await create(client, headers, domains=["tasks"], write=True)
+    reader = await create(client, headers, domains=["health", "notes"])
+    writer = await create(client, headers, domains=["health", "notes"], write=True)
+    note = tool_call("create_note", content="Buy milk", idempotency_key="private-1")
+    reading = tool_call("log_measurement", kind="weight", weight_kg=70, idempotency_key="private-2")
+    async with mcp.run(), transport(mcp) as http:
+        for key, refused in ((plain, True), (reader, True), (writer, False)):
+            for body in (note, reading):
+                result = (await http.post("/mcp", headers=bearer(key["key"]), json=body)).json()["result"]
+                assert result["isError"] is refused
+        listing = (await http.post("/mcp", headers=bearer(writer["key"]), json=RPC)).json()["result"]["tools"]
+    names = {t["name"] for t in listing}
+    assert "lifeos_list_recent_notes" in names
+    assert not names & {"lifeos_list_memory", "lifeos_search_knowledge", "lifeos_list_expenses"}
 
 
 async def test_off_by_default_but_old_keys_can_still_be_revoked(client, mcp):

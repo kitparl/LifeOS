@@ -51,9 +51,21 @@ class PlaceService:
     async def get(self, user_id: str, place_id: str) -> PlaceOut:
         return await self._out(await self._require(user_id, place_id))
 
+    async def _duplicate(self, user_id: str, data: PlaceCreate) -> TravelPlace | None:
+        return await self.repo.find_duplicate(
+            user_id, external_place_id=data.external_place_id, lat=round_coord(data.lat), lng=round_coord(data.lng)
+        )
+
+    async def get_or_create(self, user_id: str, data: PlaceCreate) -> tuple[PlaceOut, bool]:
+        """The place already saved at this spot, unchanged, or a new one. The flag says whether it was created."""
+        duplicate = await self._duplicate(user_id, data)
+        if duplicate is not None:
+            return await self._out(duplicate), False
+        return await self.create(user_id, data), True
+
     async def create(self, user_id: str, data: PlaceCreate) -> PlaceOut:
         lat, lng = round_coord(data.lat), round_coord(data.lng)
-        duplicate = await self.repo.find_duplicate(user_id, external_place_id=data.external_place_id, lat=lat, lng=lng)
+        duplicate = await self._duplicate(user_id, data)
         if duplicate is not None:
             raise ConflictError({"code": "duplicate", "place_id": duplicate.id, "message": "Place already saved"})
         fields = data.model_dump(exclude={"tags"})

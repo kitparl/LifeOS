@@ -36,6 +36,8 @@ from .tools import build_registry
 
 logger = logging.getLogger(__name__)
 METADATA = "/.well-known/oauth-protected-resource"
+# Sensitive domains that users may tick for their own keys. Memory, knowledge and Google edits need an operator policy.
+PRIVATE_DOMAINS = frozenset({"finance", "health", "notes"})
 
 
 def network(host: str) -> str:
@@ -230,9 +232,11 @@ def build_policy(registry: Registry, filename: str, user_keys: bool, origin: str
         return policy.model_copy(update={"user_keys": True}) if user_keys else policy
     if not origin:
         raise RuntimeError("MCP_ENABLED needs PUBLIC_BASE_URL")
-    # Sensitive and destructive tools stay off. Each key still holds only what its owner ticked.
-    domains = {cap.domain for cap in registry.tools.values() if cap.risk in ("read", "write")}
-    return Policy(origin=origin, user_keys=True, domains=domains, writes=True)
+    # Destructive tools and every other sensitive tool stay off. Each key still holds only what its owner ticked.
+    caps = registry.tools.values()
+    domains = {cap.domain for cap in caps if cap.risk in ("read", "write")} | PRIVATE_DOMAINS
+    sensitive = {cap.tool.name for cap in caps if cap.domain in PRIVATE_DOMAINS and cap.risk.startswith("sensitive")}
+    return Policy(origin=origin, user_keys=True, domains=domains, sensitive_tools=sensitive, writes=True)
 
 
 def create_endpoint(filename: str, *, user_keys: bool = False, origin: str = "") -> Endpoint | None:

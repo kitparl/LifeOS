@@ -30,6 +30,7 @@ class KeyCreated(KeyInfo):
 class DomainInfo(BaseModel):
     name: str
     writable: bool
+    private: bool
 
 
 class McpStatus(BaseModel):

@@ -1,7 +1,7 @@
 """Small productivity capabilities. Never return linked records from other domains."""
 
 from datetime import date, time
-from typing import Annotated, Generic, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
 from fastapi import status
 from pydantic import BaseModel, Field
@@ -14,10 +14,12 @@ from app.modules.planner.schemas import PlannerNodeResponse
 from app.modules.planner.service import PlannerService
 from app.modules.routines.schemas import RoutineCreate, RoutineListItem
 from app.modules.routines.service import RoutineService
+from app.modules.wishlist.schemas import WishlistCreate, WishlistPriority, WishlistStatus, WishlistUpdate
 from app.modules.wishlist.service import WishlistService
 
 from ..errors import Refused, require_distinct
 from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
+from .common import LongText, changes
 from .dates import CalendarDate, day_for
 
 Item = TypeVar("Item", bound=BaseModel)
@@ -82,6 +84,12 @@ class NewRoutine(NamedWrite):
     blocks: list[Block] = Field(min_length=1, max_length=20)
 
 
+class WishFilter(Page):
+    status: Literal["incomplete"] | WishlistStatus | None = None
+    category: str | None = Field(None, max_length=32)
+    target_year: int | None = Field(None, ge=1900, le=2200)
+
+
 class Wish(BaseModel):
     id: str
     title: str
@@ -89,6 +97,36 @@ class Wish(BaseModel):
     target_year: int | None
     priority: str
     status: str
+
+
+class WishId(Input):
+    item_id: str = Field(min_length=1, max_length=36)
+
+
+class WishDetail(Wish):
+    description: str | None
+    notes: str | None
+    achieved_date: date | None
+
+
+class NewWish(NamedWrite):
+    title: str = Field(min_length=1, max_length=200)
+    description: LongText | None = None
+    category: str = Field("other", min_length=1, max_length=32)
+    target_year: int | None = Field(None, ge=1900, le=2200)
+    priority: WishlistPriority = "medium"
+    notes: LongText | None = None
+
+
+class WishPatch(Write, WishId):
+    title: str | None = Field(None, min_length=1, max_length=200)
+    description: LongText | None = None
+    category: str | None = Field(None, min_length=1, max_length=32)
+    target_year: int | None = Field(None, ge=1900, le=2200)
+    achieved_date: CalendarDate | None = None
+    status: WishlistStatus | None = None
+    priority: WishlistPriority | None = None
+    notes: LongText | None = None
 
 
 async def list_habits(ctx: Context, args: Active) -> Results[HabitListItem]:
@@ -145,10 +183,31 @@ async def create_routine(ctx: Context, args: NewRoutine) -> Saved:
     return Saved(id=(await service.create_routine(ctx.user_id, data)).id)
 
 
-async def list_wishlist(ctx: Context, args: Page) -> Results[Wish]:
+async def list_wishlist(ctx: Context, args: WishFilter) -> Results[Wish]:
     """List personal wishlist summaries without photos, notes or file links."""
     rows, total = await WishlistService(ctx.db).list_items(ctx.user_id, **args.model_dump())
     return Results[Wish](items=[Wish.model_validate(row, from_attributes=True) for row in rows], total=total)
+
+
+async def get_wishlist_item(ctx: Context, args: WishId) -> WishDetail:
+    """Read one wishlist item with its description and notes. Photos stay in the app."""
+    item = await WishlistService(ctx.db).get_item(ctx.user_id, args.item_id)
+    return WishDetail.model_validate(item, from_attributes=True)
+
+
+async def create_wishlist_item(ctx: Context, args: NewWish) -> Saved:
+    """Add one wishlist item. Check the existing items first and omit an unknown target year."""
+    service = WishlistService(ctx.db)
+    require_distinct(await service.title_candidates(ctx.user_id, args.title), args.distinct_from)
+    data = WishlistCreate(**args.model_dump(exclude=KEYS))
+    return Saved(id=(await service.create_item(ctx.user_id, data)).id)
+
+
+async def update_wishlist_item(ctx: Context, args: WishPatch) -> Saved:
+    """Patch one wishlist item. Omit unchanged fields. Set achieved_date together with status completed if the user gives it."""
+    fields = changes(args, "item_id", clearable=frozenset({"description", "target_year", "achieved_date", "notes"}))
+    item = await WishlistService(ctx.db).update_item(ctx.user_id, args.item_id, WishlistUpdate(**fields))
+    return Saved(id=item.id)
 
 
 async def list_planner_nodes(ctx: Context, args: Page) -> Results[PlannerNodeResponse]:
@@ -166,4 +225,7 @@ def register(registry: Registry) -> None:
     registry.register(list_routines, "routines", "read", "routines:read")
     registry.register(create_routine, "routines", "write", "routines:read", "routines:write")
     registry.register(list_wishlist, "wishlist", "read", "wishlist:read")
+    registry.register(get_wishlist_item, "wishlist", "read", "wishlist:read")
+    registry.register(create_wishlist_item, "wishlist", "write", "wishlist:read", "wishlist:write")
+    registry.register(update_wishlist_item, "wishlist", "write", "wishlist:read", "wishlist:write", replaces=True)
     registry.register(list_planner_nodes, "planner", "read", "planner:read")

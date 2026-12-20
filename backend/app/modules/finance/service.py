@@ -374,6 +374,13 @@ class FinanceService:
         )
         return [_expense_response(row) for row in rows], total, total_amount
 
+    async def transaction_candidates(self, user_id: str, txn_type: str, txn_date: date, amount: float) -> list[str]:
+        return await self.repo.transaction_candidates(user_id, txn_type, txn_date, amount)
+
+    async def get_expense(self, user_id: str, expense_id: str) -> ExpenseResponse:
+        txn = get_or_404(await self.repo.get_transaction(user_id, expense_id), "Expense not found")
+        return _expense_response(txn)
+
     async def create_expense(self, user_id: str, data: ExpenseCreate) -> ExpenseResponse:
         await self._remember_category(user_id, "expense", data.category)
         txn = await self.repo.add_transaction(
@@ -506,6 +513,9 @@ class FinanceService:
     async def list_recurring(self, user_id: str) -> list[RecurringResponse]:
         rows = await self.repo.list_recurring(user_id)
         return [RecurringResponse.model_validate(row) for row in rows]
+
+    async def recurring_candidates(self, user_id: str, title: str) -> list[str]:
+        return await self.repo.recurring_candidates(user_id, title)
 
     async def create_recurring(self, user_id: str, data: RecurringCreate) -> RecurringResponse:
         if data.end_date and data.end_date < data.start_date:

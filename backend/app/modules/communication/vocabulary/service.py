@@ -35,7 +35,7 @@ from app.modules.communication.vocabulary.schemas import (
     VocabularySetItemResponse,
     VocabularySetResponse,
 )
-from app.modules.communication.vocabulary.sequencing import allocate_next, create_set, resolve_daily_state
+from app.modules.communication.vocabulary.sequencing import allocate_next, create_set, next_set_due, resolve_daily_state
 
 # Game sources (PRD §28) map onto the same underlying learned-vocabulary query as
 # revision sources (PRD §21) — reused rather than duplicated (PRD §3).
@@ -94,6 +94,11 @@ class VocabularyService:
             progress_total=total,
             end_of_dataset=result.end_of_dataset,
         )
+
+    async def peek_daily_set(self, user_id: str) -> tuple[VocabularySetResponse | None, bool]:
+        """The latest set and whether a new one is due. Unlike get_daily_set, this never creates one."""
+        latest = await self.repo.get_latest_set(user_id)
+        return await _set_response(self.repo, latest, user_id) if latest else None, next_set_due(latest)
 
     async def _get_owned_set(self, user: User, set_id: str) -> VocabularySet:
         vset = await self.repo.get_set(set_id)

@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import taxonomy
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.core.timezone import utc_today
 from app.modules.running.models import ORIGIN_MANUAL, RaceEvent, Run, RunningAccreditation, RunningSettings, RunningShoe
@@ -88,6 +89,11 @@ class RunningRepository:
         result = await self.db.execute(select(Run).where(Run.user_id == user_id, Run.activity_id.in_(activity_ids)))
         return list(result.scalars().all())
 
+    async def run_ids_on(self, user_id: str, run_date: date) -> list[str]:
+        """Every run of one day, manual or synced."""
+        query = select(Run.id).where(Run.user_id == user_id, Run.run_date == run_date)
+        return list(await self.db.scalars(query.order_by(Run.updated_at.desc())))
+
     async def list_unlinked_runs_on(self, user_id: str, run_date: date) -> list[Run]:
         """Manual runs of one day that no activity is linked to yet (match candidates)."""
         result = await self.db.execute(
@@ -169,6 +175,11 @@ class RunningRepository:
             )
         )
         return list(result.scalars().all())
+
+    async def race_name_candidates(self, user_id: str, name: str, race_date: date) -> list[str]:
+        return await ids_with_name(
+            self.db, RaceEvent.name, name, RaceEvent.user_id == user_id, RaceEvent.race_date == race_date
+        )
 
     async def get_race(self, user_id: str, race_id: str) -> RaceEvent | None:
         result = await self.db.execute(

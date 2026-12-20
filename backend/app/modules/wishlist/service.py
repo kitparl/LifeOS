@@ -42,6 +42,9 @@ class WishlistService:
         item = get_or_404(await self.repo.get_by_id(user_id, item_id), "Wishlist item not found")
         return WishlistResponse.model_validate(item)
 
+    async def title_candidates(self, user_id: str, title: str) -> list[str]:
+        return await self.repo.title_candidates(user_id, title)
+
     async def create_item(self, user_id: str, data: WishlistCreate) -> WishlistResponse:
         item = await self.repo.create(user_id, data)
         return WishlistResponse.model_validate(item)

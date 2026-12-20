@@ -36,6 +36,8 @@ ERRORS = {
     status.HTTP_404_NOT_FOUND: "not_found",
     status.HTTP_403_FORBIDDEN: "forbidden",
     status.HTTP_409_CONFLICT: "conflict_refresh_before_retry",
+    status.HTTP_429_TOO_MANY_REQUESTS: "rate_limited_retry_later",
+    status.HTTP_503_SERVICE_UNAVAILABLE: "provider_unavailable",
     status.HTTP_502_BAD_GATEWAY: "sync_failed_reconcile_before_retry",
 }
 

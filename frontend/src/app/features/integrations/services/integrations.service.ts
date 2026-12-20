@@ -196,7 +196,7 @@ export interface McpKeyCreate {
 export interface McpStatus {
   enabled: boolean;
   url: string | null;
-  domains: { name: string; writable: boolean }[];
+  domains: { name: string; writable: boolean; private: boolean }[];
   keys: McpKey[];
 }
 

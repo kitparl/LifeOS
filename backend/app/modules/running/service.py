@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -225,6 +225,9 @@ class RunningService:
         run = get_or_404(await self.repo.get_run(user_id, run_id), "Run not found")
         return self._to_run_response(run, await self._race_id_for_run(user_id, run.id))
 
+    async def run_candidates(self, user_id: str, run_date: date) -> list[str]:
+        return await self.repo.run_ids_on(user_id, run_date)
+
     async def create_run(self, user_id: str, data: RunCreate) -> RunResponse:
         run = await self.repo.create_run(user_id, data)
         return self._to_run_response(run)
@@ -261,6 +264,9 @@ class RunningService:
     async def _race_response_with_activity(self, user_id: str, race: RaceEvent) -> RaceResponse:
         run = await self.repo.get_run(user_id, race.run_id) if race.run_id else None
         return self._to_race_response(race, run.activity_id if run else None)
+
+    async def race_name_candidates(self, user_id: str, name: str, race_date: date) -> list[str]:
+        return await self.repo.race_name_candidates(user_id, name, race_date)
 
     async def create_race(self, user_id: str, data: RaceCreate) -> RaceResponse:
         race = await self.repo.create_race(user_id, data)

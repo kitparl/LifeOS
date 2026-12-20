@@ -4,6 +4,7 @@ from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.modules.finance.models import (
     FinanceBudget,
@@ -120,6 +121,16 @@ class FinanceRepository:
             )
         )
         return result.scalar_one_or_none()
+
+    async def transaction_candidates(self, user_id: str, txn_type: str, txn_date: date, amount: float) -> list[str]:
+        """Entries with the same day and amount, which are probably the same payment."""
+        query = select(FinanceTransaction.id).where(
+            FinanceTransaction.user_id == user_id,
+            FinanceTransaction.txn_type == txn_type,
+            FinanceTransaction.txn_date == txn_date,
+            FinanceTransaction.amount == amount,
+        )
+        return list(await self.db.scalars(query.order_by(FinanceTransaction.updated_at.desc())))
 
     async def create_transaction(self, user_id: str, data: TransactionCreate) -> FinanceTransaction:
         txn = FinanceTransaction(user_id=user_id, **data.model_dump())
@@ -249,6 +260,15 @@ class FinanceRepository:
             q = q.where(FinanceRecurring.is_active.is_(True))
         result = await self.db.execute(q.order_by(FinanceRecurring.day_of_month.asc()))
         return list(result.scalars().all())
+
+    async def recurring_candidates(self, user_id: str, title: str) -> list[str]:
+        return await ids_with_name(
+            self.db,
+            FinanceRecurring.title,
+            title,
+            FinanceRecurring.user_id == user_id,
+            FinanceRecurring.is_active.is_(True),
+        )
 
     async def get_recurring(self, user_id: str, recurring_id: str) -> FinanceRecurring | None:
         result = await self.db.execute(

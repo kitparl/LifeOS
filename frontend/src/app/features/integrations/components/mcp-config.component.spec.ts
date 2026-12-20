@@ -17,9 +17,10 @@ const status = (over: Partial<McpStatus> = {}): McpStatus => ({
   enabled: true,
   url: 'https://lifeos.example.org/mcp',
   domains: [
-    { name: 'calendar', writable: true },
-    { name: 'habits', writable: true },
-    { name: 'tasks', writable: true },
+    { name: 'calendar', writable: true, private: false },
+    { name: 'habits', writable: true, private: false },
+    { name: 'health', writable: true, private: true },
+    { name: 'tasks', writable: true, private: false },
   ],
   keys: [],
   ...over,
@@ -71,6 +72,18 @@ describe('McpConfigComponent', () => {
     fixture.componentInstance.created.set(null);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('los_secret');
+  });
+
+  it('marks private areas, leaves them off and explains them once ticked', () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+    const health = [...el.querySelectorAll('fieldset label')].find((l) => l.textContent?.includes('health'))!;
+    expect(health.textContent).toContain('(private)');
+    expect(health.querySelector('input')!.checked).toBeFalse();
+    expect(el.querySelector('[data-testid="mcp-private"]')).toBeNull();
+    health.querySelector('input')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('your health records');
   });
 
   it('counts only keys that still work', () => {

@@ -78,6 +78,11 @@ class DailyStateResult:
     end_of_dataset: bool
 
 
+def next_set_due(latest: VocabularySet | None) -> bool:
+    """A new daily set opens for a new user, or the day after the current one was accepted."""
+    return latest is None or (latest.status == "accepted" and ist_today() > latest.set_date)
+
+
 async def resolve_daily_state(db: AsyncSession, repo: VocabularyRepository, user: User) -> DailyStateResult:
     """Compute daily eligibility on every read — no cron dependency (PRD §32).
 
@@ -96,7 +101,7 @@ async def resolve_daily_state(db: AsyncSession, repo: VocabularyRepository, user
         return DailyStateResult(state="ACTIVE", current_set=latest, end_of_dataset=False)
 
     # latest.status == "accepted"
-    if ist_today() > latest.set_date:
+    if next_set_due(latest):
         new_set = await create_set(db, repo, user, "daily")
         if new_set is None:
             return DailyStateResult(state="WAITING_FOR_NEXT_MIDNIGHT", current_set=latest, end_of_dataset=True)

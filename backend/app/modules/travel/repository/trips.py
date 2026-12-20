@@ -1,6 +1,7 @@
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.modules.travel.models import (
     TravelAdventure,
@@ -36,6 +37,11 @@ class TripRepository:
             stmt = stmt.where(TravelTrip.status == status)
         stmt = stmt.order_by(TravelTrip.start_date.desc().nulls_first(), TravelTrip.updated_at.desc())
         return await paginate(self.db, stmt, pagination)
+
+    async def name_candidates(self, user_id: str, name: str) -> list[str]:
+        return await ids_with_name(
+            self.db, TravelTrip.name, name, TravelTrip.user_id == user_id, TravelTrip.status != "completed"
+        )
 
     async def place_counts(self, trip_ids: list[str]) -> dict[str, int]:
         if not trip_ids:

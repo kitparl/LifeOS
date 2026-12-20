@@ -288,9 +288,12 @@ class NewsService:
             return await self._saved_response(existing, already_saved=True), False
         return self._to_saved_response(saved, []), True
 
-    async def list_saved(self, user_id: str, saved_filter: SavedFilter, pagination: Pagination) -> SavedArticlePage:
+    async def list_saved(
+        self, user_id: str, saved_filter: SavedFilter, pagination: Pagination, *, purge: bool = True
+    ) -> SavedArticlePage:
         now = utc_now()
-        await self._purge_archived(user_id)
+        if purge:
+            await self._purge_archived(user_id)
         rows, total = await self.repo.list_saved(user_id, saved_filter, now, pagination)
         return await self._saved_page(rows, total)
 

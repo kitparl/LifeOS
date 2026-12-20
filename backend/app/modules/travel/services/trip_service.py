@@ -66,6 +66,9 @@ class TripService:
             TripListItem(**TripSummary.model_validate(t).model_dump(), place_count=counts.get(t.id, 0)) for t in trips
         ], total
 
+    async def name_candidates(self, user_id: str, name: str) -> list[str]:
+        return await self.repo.name_candidates(user_id, name)
+
     async def create(self, user_id: str, data: TripCreate) -> TripDetail:
         trip = await self.repo.add(TravelTrip(user_id=user_id, status="draft", **data.model_dump()))
         return await self.detail(user_id, trip.id)

@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import taxonomy
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.modules.wishlist.models import WishlistCategory, WishlistItem
 from app.modules.wishlist.schemas import WishlistCreate, WishlistUpdate
@@ -38,6 +39,11 @@ class WishlistRepository:
     async def ensure_category(self, user_id: str, name: str) -> None:
         """Register a name for reuse (idempotent, case-insensitive)."""
         await taxonomy.ensure_name(self.db, WishlistCategory, user_id, name)
+
+    async def title_candidates(self, user_id: str, title: str) -> list[str]:
+        return await ids_with_name(
+            self.db, WishlistItem.title, title, WishlistItem.user_id == user_id, WishlistItem.status != "completed"
+        )
 
     async def get_by_id(self, user_id: str, item_id: str) -> WishlistItem | None:
         result = await self.db.execute(

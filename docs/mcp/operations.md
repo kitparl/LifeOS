@@ -15,7 +15,10 @@ How these keys behave:
 - The key is shown once and only its SHA-256 digest is stored, in the mcp_keys table. It expires after 30, 90 or 365 days.
 - A key belongs to the user who created it and holds only the domains they ticked, plus the profile clock (context:read). It is read-only unless they allow changes. Scopes are fixed at creation. A new tool that needs only those scopes does become available to existing keys.
 - Revoking takes effect on the next request in every worker, without a restart.
-- Sticky notes, memory, knowledge search, Google event editing and cancellation are not offered.
+- Finance, health and sticky notes are marked private and are off until ticked. Their records go to Claude when it uses them.
+- Memory, knowledge search, Google event editing and cancellation are not offered.
+- Keys created before an area was added do not include it. Create a new key, then revoke the old one.
+- Tick only what you use. Each area adds its tools to what the client has to load.
 - If MCP_CONFIG_FILE is also set, that policy supplies the origin and caps every user key. A broken file keeps MCP off.
 - Any signed-in user of the server can create keys for their own data while MCP_ENABLED is true.
 - Unrecognized keys share the anonymous request budget described under troubleshooting. A recognized one skips it for 10 minutes after its last use.
@@ -185,6 +188,7 @@ ORDER BY calls DESC;
 | invalid_arguments or invalid_request | Correct the named fields using the reason codes. Each result JSON is capped at 64 KiB before transport wrapping. For result_too_large_reduce_limit lower the limit. |
 | LifeOS works but /mcp returns 404 | Look for `MCP is disabled` in the log and fix the policy file. |
 | possible_duplicate or conflict_refresh_before_retry | Inspect candidate IDs or reread current state. Never overwrite a concurrent change automatically. A changed request needs a new operation key after reviewing the old outcome. |
+| rate_limited_retry_later or provider_unavailable | The news provider or its quota refused the call, or no news key is configured. Wait a minute, then check FreeNewsAPI in Integrations. |
 | timeout_check_state, sync_failed_reconcile_before_retry or internal_error | The tool budget is 15 seconds. Check committed records and Google first. For local transport retries reuse the exact key and arguments. After possible Google acceptance reconcile via normal sync before deciding on another edit. Check provider status, event revision and after-commit delivery separately. |
 
 **Google editing** — The call to Google happens inside the database transaction. On PostgreSQL the edited event stays locked and the same user's other MCP writes wait, for up to the 15-second tool budget. Other UI writes continue. Do not enable lifeos_update_google_event on SQLite, where the whole database would be locked for that time.

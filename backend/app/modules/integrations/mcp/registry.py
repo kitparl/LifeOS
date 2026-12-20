@@ -166,6 +166,12 @@ class Registry:
             for domain in sorted({s.split(":")[0] for s in scopes})
         }
 
+    def sensitive_domains(self, policy: Policy) -> frozenset[str]:
+        """Domains to point out as private before a user ticks them."""
+        return frozenset(
+            cap.domain for cap in self.tools.values() if cap.risk.startswith("sensitive") and cap.enabled(policy)
+        )
+
     def validate_policy(self, policy: Policy) -> None:
         if (
             (policy.disabled_tools | policy.sensitive_tools) - self.tools.keys()
