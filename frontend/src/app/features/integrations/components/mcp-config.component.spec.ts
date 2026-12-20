@@ -175,6 +175,20 @@ describe('McpConfigComponent', () => {
     expect(el.textContent).not.toContain('Copy client secret');
   });
 
+  it('registers the exact callback copied from ChatGPT', () => {
+    integrations.getChatGPTMcp.and.returnValue(of(status()));
+    integrations.createChatGPTClient.and.returnValue(of({ ...key(), client_secret: 'test-only' }));
+    const fixture = create(true);
+    const callback = 'https://chatgpt.com/connector/oauth/-example_1';
+    const input = fixture.nativeElement.querySelector('#chatgpt-callback');
+    input.value = callback;
+    input.dispatchEvent(new Event('input'));
+    fixture.componentInstance.toggle('tasks');
+    fixture.componentInstance.create();
+    expect(integrations.createChatGPTClient).toHaveBeenCalledWith(jasmine.objectContaining({ redirect_uri: callback }));
+    expect(fixture.componentInstance.callback).toBe('');
+  });
+
   it('keeps registration distinct from authorization and revokes only the chosen ChatGPT client', () => {
     integrations.getChatGPTMcp.and.returnValue(of(status({ keys: [key({ authorized: false })] })));
     integrations.revokeChatGPTClient.and.returnValue(of(undefined));

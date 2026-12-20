@@ -510,7 +510,7 @@ export class IntegrationsService {
     );
   }
 
-  createChatGPTClient(body: McpKeyCreate): Observable<ChatGPTClientCreated> {
+  createChatGPTClient(body: McpKeyCreate & { redirect_uri?: string }): Observable<ChatGPTClientCreated> {
     return this.http.post<ChatGPTClientCreated>(`${this.api}/mcp/chatgpt`, body);
   }
 

@@ -135,6 +135,15 @@ const DOMAIN_LABELS: Record<string, string> = { dsa: 'DSA', qa: 'Q&A' };
                 <label class="form-label" for="{{ prefix }}-name">Name</label>
                 <input id="{{ prefix }}-name" class="input-field" maxlength="60" autocomplete="off" [(ngModel)]="name" />
               </div>
+              @if (chatgpt) {
+                <div class="flex flex-col gap-1">
+                  <label class="form-label" for="chatgpt-callback">ChatGPT callback URL</label>
+                  <input id="chatgpt-callback" class="input-field" type="url" maxlength="256"
+                    autocomplete="off" [(ngModel)]="callback" />
+                  <p style="color: var(--text-muted)">Copy the exact Callback URL from Advanced OAuth settings.
+                    Leave blank only for the standard connector_platform_oauth_redirect callback.</p>
+                </div>
+              }
               <fieldset class="flex flex-wrap gap-3">
                 <legend class="form-label">{{ clientName }} can see</legend>
                 @for (d of s.domains; track d.name) {
@@ -216,6 +225,7 @@ export class McpConfigComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly selected = new Set<string>(['tasks', 'calendar']);
   name = 'Claude';
+  callback = '';
   write = false;
   days: McpKeyDays = 90;
 
@@ -284,9 +294,11 @@ export class McpConfigComponent implements OnInit {
     this.start();
     const body = { name: this.name.trim(), domains: [...this.selected], write: this.write, expires_in_days: this.days };
     if (this.chatgpt) {
-      this.integrations.createChatGPTClient(body).subscribe({
+      const redirect = this.callback.trim();
+      this.integrations.createChatGPTClient(redirect ? { ...body, redirect_uri: redirect } : body).subscribe({
         next: (client) => {
           this.registered.set(client);
+          this.callback = '';
           this.selected.clear();
           this.write = false;
           this.name = this.clientName;

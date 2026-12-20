@@ -56,6 +56,7 @@ class ChatGPTClient(Base):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(60))
     resource: Mapped[str] = mapped_column(Text)
+    redirect_uri: Mapped[str | None] = mapped_column(String(256))
     scopes: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

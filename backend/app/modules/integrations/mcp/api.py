@@ -18,6 +18,7 @@ from .chatgpt import ChatGPTService
 from .keys import BASE_DOMAIN, KeyService
 from .schemas import (
     ChatGPTStatus,
+    ClientCreate,
     ClientCreated,
     ConsentRequest,
     ConsentResult,
@@ -106,7 +107,7 @@ async def chatgpt_status(
 
 @router.post("/chatgpt", status_code=status.HTTP_201_CREATED)
 async def register_chatgpt(
-    data: KeyCreate,
+    data: ClientCreate,
     request: Request,
     response: Response,
     user: User = Depends(get_current_user),

@@ -40,6 +40,17 @@ class McpStatus(BaseModel):
     keys: list[KeyInfo]
 
 
+CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"
+
+
+class ClientCreate(KeyCreate):
+    redirect_uri: str = Field(
+        default=CALLBACK,
+        max_length=256,
+        pattern=r"^https://chatgpt\.com/(connector_platform_oauth_redirect|connector/oauth/[A-Za-z0-9_-]+)$",
+    )
+
+
 class ClientInfo(KeyInfo):
     authorized: bool
 

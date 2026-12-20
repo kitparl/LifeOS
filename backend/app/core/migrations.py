@@ -20,6 +20,7 @@ _LEGACY_TELEGRAM_TIMEZONE = "UTC"
 
 # List of (table, column, sql_type) tuples to ensure exist
 _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
+    ("mcp_chatgpt_clients", "redirect_uri", "VARCHAR(256)"),
     # Running: Run.location
     ("runs", "location", "VARCHAR(200)"),
     # Running: RaceEvent extended journal fields

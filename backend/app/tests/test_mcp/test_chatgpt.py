@@ -8,9 +8,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 from app.core.timezone import utc_now
-from app.modules.integrations.mcp.chatgpt import CALLBACK
 from app.modules.integrations.mcp.models import ChatGPTClient
 from app.modules.integrations.mcp.oauth import DISCOVERY, TOKEN
+from app.modules.integrations.mcp.schemas import CALLBACK
 from app.modules.integrations.mcp.server import METADATA
 from fastapi import FastAPI
 from mcp import ClientSession
@@ -153,12 +153,13 @@ async def test_consent_and_token_boundaries(client, mcp):
         for change in [
             dict(resource=ORIGIN),
             dict(scope="admin"),
-            dict(redirect_uri=CALLBACK + "/extra"),
             dict(code_challenge_method="plain"),
             dict(code_challenge="bad"),
             dict(state=""),
         ]:
-            assert (await consent(client, owner, query(registration, **change))).status_code == 400
+            response = await consent(client, owner, query(registration, **change))
+            assert response.status_code == 400
+            assert response.json()["detail"] == "Missing or invalid ChatGPT OAuth fields: " + next(iter(change))
         assert (await consent(client, owner, query(registration) + "&scope=lifeos")).status_code == 400
         form = await authorize(client, owner, registration, scope="lifeos")
         for field in ("code_verifier", "client_secret", "code", "resource", "redirect_uri", "client_id"):
@@ -260,3 +261,32 @@ async def test_separate_consent_page_blocks_framing_and_caching(tmp_path, monkey
     assert "no-store" in page.headers["cache-control"]
     assert page.headers["content-security-policy"] == "frame-ancestors 'none'"
     assert page.headers["referrer-policy"] == "no-referrer"
+
+
+async def test_exact_connector_callback(client, mcp):
+    async with linked(client, mcp) as (http, owner, original):
+        callback = "https://chatgpt.com/connector/oauth/-example_1"
+        body = {"name": "Personal", "domains": ["tasks"]}
+        for bad in (callback + "?x", callback + "/extra", callback + "#frag", callback.replace(".com/", ".com.evil/")):
+            assert (await client.post(URL, headers=owner, json={**body, "redirect_uri": bad})).status_code == 422
+        assert (await consent(client, owner, query(original, redirect_uri=callback))).status_code == 400
+        registration = (await client.post(URL, headers=owner, json={**body, "redirect_uri": callback})).json()
+        assert (await consent(client, owner, query(registration, redirect_uri=callback + "2"))).status_code == 400
+        args = query(registration, redirect_uri=callback, scope="offline_access lifeos", ui_locales="en-US")
+        for decision in ("deny", "allow"):
+            response = await consent(client, owner, args, decision)
+            redirect = response.json()["redirect"]
+            assert redirect.startswith(callback + "?")
+        code = parse_qs(urlsplit(redirect).query)["code"][0]
+        form = dict(
+            client_id=registration["id"],
+            client_secret=registration["client_secret"],
+            grant_type="authorization_code",
+            code=code,
+            resource=RESOURCE,
+            code_verifier=VERIFIER,
+            redirect_uri=CALLBACK,
+        )
+        assert (await http.post(TOKEN, data=form)).status_code == 400
+        form["redirect_uri"] = callback
+        assert (await http.post(TOKEN, data=form)).status_code == 200

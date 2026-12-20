@@ -17,10 +17,9 @@ from app.core.timezone import as_utc, utc_now
 from .config import Grant, Policy
 from .keys import selected_scopes, to_info
 from .models import ChatGPTClient
-from .schemas import ClientCreated, ClientInfo, ConsentRequest, ConsentResult, KeyCreate
+from .schemas import CALLBACK, ClientCreate, ClientCreated, ClientInfo, ConsentRequest, ConsentResult
 
 logger = logging.getLogger(__name__)
-CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect"
 ACCESS_PREFIX = "mcp_at_"
 SCOPE = "lifeos"
 OFFLINE = "offline_access"
@@ -51,13 +50,14 @@ class ChatGPTService:
         return [info(row) for row in await self.db.scalars(query)]
 
     async def register(
-        self, owner: str, data: KeyCreate, resource: str, grantable: dict[str, frozenset[str]]
+        self, owner: str, data: ClientCreate, resource: str, grantable: dict[str, frozenset[str]]
     ) -> ClientCreated:
         secret = secrets.token_urlsafe(32)
         row = ChatGPTClient(
             user_id=owner,
             name=data.name,
             resource=resource,
+            redirect_uri=data.redirect_uri,
             secret_hash=digest(secret),
             scopes=" ".join(sorted(selected_scopes(data, grantable))),
             expires_at=utc_now() + timedelta(days=data.expires_in_days),
@@ -83,18 +83,24 @@ class ChatGPTService:
         except ValueError:
             raise BadRequestError("Invalid OAuth parameters") from None
         scopes = set(args.get("scope", SCOPE).split())
-        if (
-            args.get("response_type") != "code"
-            or args.get("redirect_uri") != CALLBACK
-            or args.get("resource") != policy.resource
-            or args.get("code_challenge_method") != "S256"
-            or not re.fullmatch(r"[A-Za-z0-9_-]{43}", args.get("code_challenge", ""))
-            or not args.get("state")
-            or not args.get("client_id")
-            or scopes not in ({SCOPE}, {SCOPE, OFFLINE})
-        ):
-            raise BadRequestError("Invalid ChatGPT authorization request. Check the URL, client and scopes.")
+        # Report field names only. Never echo OAuth request values into errors or logs.
+        checks = {
+            "response_type": args.get("response_type") == "code",
+            "resource": args.get("resource") == policy.resource,
+            "code_challenge_method": args.get("code_challenge_method") == "S256",
+            "code_challenge": bool(re.fullmatch(r"[A-Za-z0-9_-]{43}", args.get("code_challenge", ""))),
+            "state": bool(args.get("state")),
+            "client_id": bool(args.get("client_id")),
+            "scope": scopes in ({SCOPE}, {SCOPE, OFFLINE}),
+        }
+        rejected = [name for name, valid in checks.items() if not valid]
+        if rejected:
+            raise BadRequestError("Missing or invalid ChatGPT OAuth fields: " + ", ".join(rejected))
         row = await self.owned(owner, args["client_id"])
+        # Registrations predating per-connector callbacks only allow the stable redirect.
+        callback = row.redirect_uri or CALLBACK
+        if args.get("redirect_uri") != callback:
+            raise BadRequestError("Callback mismatch. Create a new LifeOS client with the exact ChatGPT redirect_uri.")
         if row.resource != policy.resource or as_utc(row.expires_at) <= utc_now():
             raise BadRequestError("Create a new ChatGPT connection in Integrations")
         result = ConsentResult(client=info(row), offline=OFFLINE in scopes)
@@ -112,7 +118,7 @@ class ChatGPTService:
         else:
             params["error"] = "access_denied"
         logger.info("MCP ChatGPT consent client=%s decision=%s", row.id, data.decision)
-        result.redirect = CALLBACK + "?" + urlencode(params)
+        result.redirect = callback + "?" + urlencode(params)
         return result
 
     async def grant(self, token_hash: str, resource: str) -> Grant | None:
@@ -153,7 +159,9 @@ class ChatGPTService:
         change = update(ChatGPTClient).where(ChatGPTClient.id == row.id, ChatGPTClient.expires_at > now)
         if args.get("grant_type") == "authorization_code":
             verifier = args.get("code_verifier", "")
-            if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier) or args.get("redirect_uri") != CALLBACK:
+            if not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier) or args.get("redirect_uri") != (
+                row.redirect_uri or CALLBACK
+            ):
                 return {"error": "invalid_grant"}
             challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
             change = change.where(
