@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import taxonomy
 from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import RecordFilter
 from app.modules.wishlist.models import WishlistCategory, WishlistItem
 from app.modules.wishlist.schemas import WishlistCreate, WishlistUpdate
 
@@ -20,6 +21,8 @@ class WishlistRepository:
         limit: int = 25,
         offset: int = 0,
         target_year: int | None = None,
+        priority: str | None = None,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[WishlistItem], int]:
         q = select(WishlistItem).where(WishlistItem.user_id == user_id)
         if category:
@@ -30,7 +33,9 @@ class WishlistRepository:
             q = q.where(WishlistItem.status.in_(("in_progress", "delayed")))
         elif status:
             q = q.where(WishlistItem.status == status)
-        q = q.order_by(WishlistItem.updated_at.desc())
+        if priority:
+            q = q.where(WishlistItem.priority == priority)
+        q = records.apply(q, WishlistItem, WishlistItem.title, WishlistItem.description, WishlistItem.notes)
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset))
 
     async def list_category_names(self, user_id: str) -> list[str]:

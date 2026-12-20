@@ -28,6 +28,7 @@ from app.core.exceptions import (
 )
 from app.core.pagination import Pagination
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.record_filter import DateSort
 from app.core.text import clean_text
 from app.core.timezone import as_utc, utc_now
 from app.modules.integrations.freenewsapi.service import FreeNewsApiIntegrationService
@@ -289,12 +290,19 @@ class NewsService:
         return self._to_saved_response(saved, []), True
 
     async def list_saved(
-        self, user_id: str, saved_filter: SavedFilter, pagination: Pagination, *, purge: bool = True
+        self,
+        user_id: str,
+        saved_filter: SavedFilter,
+        pagination: Pagination,
+        *,
+        query: str | None = None,
+        sort: DateSort = "newest",
+        purge: bool = True,
     ) -> SavedArticlePage:
         now = utc_now()
         if purge:
             await self._purge_archived(user_id)
-        rows, total = await self.repo.list_saved(user_id, saved_filter, now, pagination)
+        rows, total = await self.repo.list_saved(user_id, saved_filter, now, pagination, query, sort)
         return await self._saved_page(rows, total)
 
     async def _saved_page(self, rows: list[NewsSavedArticle], total: int) -> SavedArticlePage:

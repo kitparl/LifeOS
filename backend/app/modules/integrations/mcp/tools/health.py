@@ -5,7 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.timezone import utc_now
+from app.core.record_filter import DateSort
+from app.core.timezone import as_utc, utc_now
 from app.modules.health.metrics import MEASUREMENT_KINDS, METRIC_BY_KEY, validate_value
 from app.modules.health.schemas import (
     HealthRange,
@@ -34,6 +35,9 @@ def bounded(kind: str, name: str) -> Any:
 class DayRange(Input):
     start: CalendarDate
     end: CalendarDate
+    metrics: list[Metric] | None = Field(
+        None, min_length=1, max_length=len(METRIC_BY_KEY), description="Only these metrics. Omit it for all."
+    )
 
 
 class HealthDay(BaseModel):
@@ -60,7 +64,9 @@ class MetricTrend(BaseModel):
 
 class MeasurementFilter(Page):
     kind: MeasurementKind
-    days: int = Field(90, ge=1, le=366, strict=True, description="How many days to look back.")
+    end: CalendarDate | None = Field(None, description="Last day, to reach older readings. Omit it for today.")
+    days: int = Field(90, ge=1, le=366, strict=True, description="How many days to look back from end.")
+    sort: DateSort = "newest"
 
 
 class HealthEntry(Write):
@@ -101,11 +107,16 @@ async def get_health_today(ctx: Context, args: Input) -> HealthTodayResponse:
 
 
 async def list_health_days(ctx: Context, args: DayRange) -> Results[HealthDay]:
-    """Read every recorded metric per day for up to 31 days, including sleep, heart, stress and activity. Days without data are left out."""
+    """Read recorded metrics per day for up to 31 days, including sleep, heart, stress and activity. Days without data are left out."""
     if not args.start <= args.end < args.start + timedelta(days=MAX_DAYS):
         raise Refused("range_must_be_1_to_31_days", "start", "end")
     rows = await HealthService(ctx.db).get_days(ctx.user_id, args.start, args.end)
-    return Results[HealthDay](items=[HealthDay(day=r.day, values=r.values) for r in rows], total=len(rows))
+    days = [HealthDay(day=r.day, values=r.values) for r in rows]
+    if args.metrics is not None:
+        for day in days:
+            day.values = {key: value for key, value in day.values.items() if key in args.metrics}
+        days = [day for day in days if day.values]
+    return Results[HealthDay](items=days, total=len(days))
 
 
 async def get_health_trend(ctx: Context, args: Trend) -> MetricTrend:
@@ -133,10 +144,16 @@ async def log_health_day(ctx: Context, args: HealthEntry) -> SavedDay:
 
 
 async def list_measurements(ctx: Context, args: MeasurementFilter) -> Results[MeasurementResponse]:
-    """List blood pressure, weight or body composition readings, newest first."""
+    """List blood pressure, weight or body composition readings, newest first by default."""
+    today = day_for("today", ctx.zone)
+    last = min(args.end or today, today)
     # One extra day, because readings are stored in UTC and the profile day can lag behind it.
-    end = day_for("today", ctx.zone) + timedelta(days=1)
+    end = last + timedelta(days=1)
     rows = await HealthService(ctx.db).list_measurements(ctx.user_id, args.kind, end - timedelta(days=args.days), end)
+    if args.end:
+        rows = [row for row in rows if as_utc(row.measured_at).astimezone(ctx.zone).date() <= last]
+    if args.sort == "oldest":
+        rows.reverse()
     return Results[MeasurementResponse](items=rows[args.offset : args.offset + args.limit], total=len(rows))
 
 

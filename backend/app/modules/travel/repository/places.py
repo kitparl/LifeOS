@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import taxonomy
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import RecordSort, record_order
 from app.modules.travel.geo import BBox
 from app.modules.travel.models import (
     TravelItineraryItem,
@@ -34,6 +35,7 @@ class PlaceRepository:
         tag: str | None,
         q: str | None,
         pagination: Pagination,
+        sort: RecordSort = "updated",
     ) -> tuple[list[TravelPlace], int]:
         stmt = select(TravelPlace).where(TravelPlace.user_id == user_id)
         if status:
@@ -51,7 +53,7 @@ class PlaceRepository:
                     .where(TravelTag.user_id == user_id, func.lower(TravelTag.name) == tag.lower())
                 )
             )
-        stmt = stmt.order_by(TravelPlace.updated_at.desc())
+        stmt = stmt.order_by(*record_order(TravelPlace, sort))
         return await paginate(self.db, stmt, pagination)
 
     async def get(self, user_id: str, place_id: str) -> TravelPlace | None:

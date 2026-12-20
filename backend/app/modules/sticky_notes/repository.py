@@ -1,7 +1,11 @@
 
-from sqlalchemy import String, and_, cast, func, or_, select
+from dataclasses import replace
+
+from sqlalchemy import ColumnElement, String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pagination import Pagination, paginate
+from app.core.record_filter import RecordFilter
 from app.core.retention import purge_older_than
 from app.core.timezone import utc_now
 from app.modules.sticky_notes.models import StickyNote
@@ -60,7 +64,16 @@ class StickyNoteRepository:
         )
         return list(result.scalars().all())
 
-    async def search(self, user_id: str, query: str) -> list[StickyNote]:
+    async def list_page(
+        self, user_id: str, records: RecordFilter, pagination: Pagination
+    ) -> tuple[list[StickyNote], int]:
+        q = select(StickyNote).where(StickyNote.user_id == user_id, StickyNote.deleted_at.is_(None))
+        if records.query:
+            q = q.where(self._matches(records.query))
+        return await paginate(self.db, replace(records, query=None).apply(q, StickyNote), pagination)
+
+    @staticmethod
+    def _matches(query: str) -> ColumnElement[bool]:
         # Text search matches title/content as before. Tag search: every
         # whitespace-separated token (with or without a leading '#') is
         # normalized the same way tags are stored, and a note must carry ALL
@@ -74,13 +87,15 @@ class StickyNoteRepository:
         if tag_tokens:
             tags_as_text = cast(StickyNote.tags, String)
             conditions.append(and_(*[tags_as_text.ilike(f'%"{t}"%') for t in tag_tokens]))
+        return or_(*conditions)
 
+    async def search(self, user_id: str, query: str) -> list[StickyNote]:
         result = await self.db.execute(
             select(StickyNote)
             .where(
                 StickyNote.user_id == user_id,
                 StickyNote.deleted_at.is_(None),
-                or_(*conditions),
+                self._matches(query),
             )
             .order_by(StickyNote.updated_at.desc())
         )

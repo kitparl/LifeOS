@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import taxonomy
 from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import DateSort
 from app.core.timezone import utc_today
 from app.modules.running.models import ORIGIN_MANUAL, RaceEvent, Run, RunningAccreditation, RunningSettings, RunningShoe
 from app.modules.running.schemas import RaceCreate, RaceUpdate, RunCreate, RunningSettingsUpdate, RunUpdate
@@ -155,13 +156,20 @@ class RunningRepository:
         upcoming_only: bool = False,
         limit: int | None = None,
         offset: int = 0,
+        start: date | None = None,
+        end: date | None = None,
+        sort: DateSort = "newest",
     ) -> tuple[list[RaceEvent], int]:
         q = select(RaceEvent).where(RaceEvent.user_id == user_id)
         if upcoming_only:
 
             today = utc_today()
             q = q.where(RaceEvent.race_date >= today)
-        q = q.order_by(RaceEvent.race_date.desc())
+        if start:
+            q = q.where(RaceEvent.race_date >= start)
+        if end:
+            q = q.where(RaceEvent.race_date <= end)
+        q = q.order_by(RaceEvent.race_date.asc() if sort == "oldest" else RaceEvent.race_date.desc(), RaceEvent.id)
         if limit is None:
             result = await self.db.execute(q)
             rows = list(result.scalars().all())

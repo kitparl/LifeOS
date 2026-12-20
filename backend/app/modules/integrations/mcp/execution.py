@@ -26,11 +26,12 @@ from .auth import Principal
 from .config import Policy
 from .errors import Candidates, Refused
 from .models import Audit, Receipt
-from .registry import Capability, Context, Registry, WholeText, Write, WriteResult
+from .registry import Brief, Capability, Context, Registry, WholeText, Write, WriteResult
 
 logger = logging.getLogger(__name__)
 MAX_TEXT = 8000
 TRUNCATED = "\n[Truncated by LifeOS. Open the app for the full text.]"
+SHORTENED = "\n[Shortened by max_text]"
 ERRORS = {
     status.HTTP_413_CONTENT_TOO_LARGE: "result_too_large_reduce_limit",
     status.HTTP_404_NOT_FOUND: "not_found",
@@ -51,23 +52,23 @@ def check_text(value: object) -> None:
     if isinstance(value, str):
         if "\x00" in value:
             raise Refused("nul_character_not_allowed")
-        if TRUNCATED.strip() in value:
+        if any(marker.strip() in value for marker in (TRUNCATED, SHORTENED)):
             raise Refused("truncated_text_not_allowed")
     elif isinstance(value, (list, dict)):
         for item in value.values() if isinstance(value, dict) else value:
             check_text(item)
 
 
-def presentable(value: object, shorten: bool = True) -> object:
+def presentable(value: object, limit: int | None = MAX_TEXT) -> object:
     """Mark SQLite's naive values as UTC and shorten long text so one record cannot exceed the result limit."""
     if isinstance(value, datetime):
         return as_utc(value)
-    if shorten and isinstance(value, str) and len(value) > MAX_TEXT:
-        return value[:MAX_TEXT] + TRUNCATED
+    if limit and isinstance(value, str) and len(value) > limit:
+        return value[:limit] + (TRUNCATED if limit == MAX_TEXT else SHORTENED)
     if isinstance(value, list):
-        return [presentable(v, shorten) for v in value]
+        return [presentable(v, limit) for v in value]
     if isinstance(value, dict):
-        return {key: presentable(v, shorten) for key, v in value.items()}
+        return {key: presentable(v, limit) for key, v in value.items()}
     return value
 
 
@@ -206,7 +207,8 @@ class Executor:
                 data = await cap.handler(ctx, args)
             if type(data) is not cap.output:
                 raise TypeError("Tool output does not match manifest")
-            visible = presentable(data.model_dump(), shorten=not isinstance(data, WholeText))
+            limit = args.max_text if isinstance(args, Brief) and args.max_text else MAX_TEXT
+            visible = presentable(data.model_dump(), None if isinstance(data, WholeText) else limit)
             result = cap.output.model_validate(visible).model_dump_json()
             if len(result.encode()) > 65536:
                 raise PayloadTooLargeError()

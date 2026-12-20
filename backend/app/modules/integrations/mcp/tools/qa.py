@@ -1,6 +1,6 @@
 """Q&A entries, including deep personal ones, which every result marks."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -9,8 +9,9 @@ from app.modules.qa.schemas import QA_LINKS_MAX, QACreate, QAUpdate
 from app.modules.qa.service import QAService
 
 from ..errors import require_distinct
-from ..registry import Context, Input, NamedWrite, Page, Registry, Write
-from .common import LongText, changes
+from ..registry import Context, Input, NamedWrite, Registry, Write
+from .common import LongText, Records, SearchText, changes
+from .dates import day_range
 from .productivity import KEYS, Results, Saved
 from .tasks import EntityId
 
@@ -21,8 +22,8 @@ EntryTags = Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]], 
 EntryLinks = Annotated[list[str], Field(max_length=QA_LINKS_MAX, description="http or https addresses.")]
 
 
-class QAFilter(Page):
-    query: str | None = Field(None, min_length=1, max_length=120, description="Words in the question or answer.")
+class QAFilter(Records):
+    query: SearchText | None = Field(None, description="Words in the question or answer.")
     type: EntryType | None = None
     tag: str | None = Field(None, min_length=1, max_length=64)
     is_deep_personal: bool | None = Field(None, description="Omit it for every entry.")
@@ -70,10 +71,16 @@ class QAPatch(Write, QAId):
 
 
 async def search_qa(ctx: Context, args: QAFilter) -> Results[QASummary]:
-    """List or search the user's Q&A entries, latest change first. Read one by ID for its answer."""
+    """List or search the user's Q&A entries, latest change first by default. Read one by ID for its answer."""
+    created_from, created_before = day_range(args.created_from, args.created_to, ctx.zone)
     rows, total = await QAService(ctx.db).list_entries(
         ctx.user_id,
         search=args.query,
+        created_from=created_from,
+        # The service includes its upper bound.
+        created_to=created_before and created_before - timedelta(microseconds=1),
+        sort_by="updated_at" if args.sort == "updated" else "created_at",
+        sort_dir="asc" if args.sort == "oldest" else "desc",
         type_filter=args.type,
         tag=args.tag,
         deep_personal=args.is_deep_personal,

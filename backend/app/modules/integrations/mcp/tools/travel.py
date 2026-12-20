@@ -7,6 +7,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from pydantic_core import PydanticCustomError
 
 from app.core.pagination import Pagination
+from app.core.record_filter import DateSort, RecordSort
 from app.modules.travel.schemas.common import Lat, Links, Lng, Name, OptLinks, OptText80, OptText120, OptText200
 from app.modules.travel.schemas.places import PlaceCategory, PlaceCreate, PlaceStatus
 from app.modules.travel.schemas.trips import (
@@ -25,8 +26,8 @@ from app.modules.travel.services.place_service import PlaceService
 from app.modules.travel.services.trip_service import TripService
 
 from ..errors import Refused, require_distinct
-from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
-from .common import LongText, changes
+from ..registry import Brief, Context, Input, NamedWrite, Page, Registry, Write, WriteResult
+from .common import LongText, SearchText, changes
 from .dates import CalendarDate
 from .productivity import KEYS, Results, Saved
 from .tasks import EntityId
@@ -41,8 +42,10 @@ def wall_time(value: time) -> time:
 LocalTime = Annotated[time, AfterValidator(wall_time)]
 
 
-class TripFilter(Page):
+class TripFilter(Brief, Page):
     status: TripStatus | None = None
+    query: SearchText | None = None
+    sort: DateSort = Field("newest", description="By start date.")
 
 
 class Trip(BaseModel):
@@ -164,10 +167,12 @@ class StopPatch(Write):
     place_id: EntityId | None = None
 
 
-class PlaceFilter(Page):
+class PlaceFilter(Brief, Page):
     status: PlaceStatus | None = None
     category: PlaceCategory | None = None
     query: str | None = Field(None, min_length=1, max_length=120)
+    tag: str | None = Field(None, min_length=1, max_length=64)
+    sort: RecordSort = "updated"
 
 
 class Place(BaseModel):
@@ -205,9 +210,9 @@ def check_dates(start: date | None, end: date | None) -> None:
 
 
 async def list_trips(ctx: Context, args: TripFilter) -> Results[Trip]:
-    """List trips with dates and status. Trips without dates come first."""
+    """List or search trips with dates and status, latest first by default. Trips without dates then come first."""
     rows, total = await TripService(ctx.db).list_trips(
-        ctx.user_id, args.status, Pagination(limit=args.limit, offset=args.offset)
+        ctx.user_id, args.status, Pagination(limit=args.limit, offset=args.offset), args.query, args.sort
     )
     return Results[Trip](items=[Trip.model_validate(row, from_attributes=True) for row in rows], total=total)
 
@@ -286,8 +291,9 @@ async def list_places(ctx: Context, args: PlaceFilter) -> Results[Place]:
         ctx.user_id,
         status=args.status,
         category=args.category,
-        tag=None,
+        tag=args.tag,
         q=args.query,
+        sort=args.sort,
         pagination=Pagination(limit=args.limit, offset=args.offset),
     )
     return Results[Place](items=[Place.model_validate(row, from_attributes=True) for row in rows], total=total)

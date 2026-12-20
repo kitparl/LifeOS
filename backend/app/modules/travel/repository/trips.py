@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import DateSort, contains, record_order
 from app.modules.travel.models import (
     TravelAdventure,
     TravelItineraryDay,
@@ -30,12 +31,22 @@ class TripRepository:
     # ---- trips ------------------------------------------------------------------------------
 
     async def list_trips(
-        self, user_id: str, status: str | None, pagination: Pagination
+        self,
+        user_id: str,
+        status: str | None,
+        pagination: Pagination,
+        query: str | None = None,
+        sort: DateSort = "newest",
     ) -> tuple[list[TravelTrip], int]:
         stmt = select(TravelTrip).where(TravelTrip.user_id == user_id)
         if status:
             stmt = stmt.where(TravelTrip.status == status)
-        stmt = stmt.order_by(TravelTrip.start_date.desc().nulls_first(), TravelTrip.updated_at.desc())
+        if query:
+            stmt = stmt.where(contains(query, TravelTrip.name, TravelTrip.description, TravelTrip.notes))
+        by_date = (
+            TravelTrip.start_date.asc().nulls_last() if sort == "oldest" else TravelTrip.start_date.desc().nulls_first()
+        )
+        stmt = stmt.order_by(by_date, *record_order(TravelTrip, "updated"))
         return await paginate(self.db, stmt, pagination)
 
     async def name_candidates(self, user_id: str, name: str) -> list[str]:

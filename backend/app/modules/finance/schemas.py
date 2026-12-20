@@ -3,11 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.record_filter import DateSort
+
 # Soft = variable/lifestyle spend. Hard = fixed/committed obligation.
 # The distinction exists to show expense burden and composition — it is not an
 # accounting classification.
 ExpenseKind = Literal["soft", "hard"]
 LoanStatus = Literal["ACTIVE", "COMPLETED", "FORECLOSED"]
+EntrySort = DateSort | Literal["largest"]
 EMIStatus = Literal["PENDING", "PAID", "CANCELLED"]
 PartPaymentImpact = Literal["REDUCE_TENURE", "REDUCE_EMI"]
 

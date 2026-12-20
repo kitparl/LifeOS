@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import taxonomy
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import RecordFilter
 from app.modules.communication.models import (
     SpeakingPractice,
     WritingAIRun,
@@ -29,11 +30,12 @@ class CommunicationRepository:
         category: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[WritingPractice], int]:
         q = select(WritingPractice).where(WritingPractice.user_id == user_id)
         if category:
             q = q.where(WritingPractice.category == category)
-        q = q.order_by(WritingPractice.updated_at.desc())
+        q = records.apply(q, WritingPractice, WritingPractice.title, WritingPractice.content)
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset))
 
     async def get_writing(self, user_id: str, item_id: str) -> WritingPractice | None:
@@ -84,11 +86,12 @@ class CommunicationRepository:
         category: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[SpeakingPractice], int]:
         q = select(SpeakingPractice).where(SpeakingPractice.user_id == user_id)
         if category:
             q = q.where(SpeakingPractice.category == category)
-        q = q.order_by(SpeakingPractice.updated_at.desc())
+        q = records.apply(q, SpeakingPractice, SpeakingPractice.title, SpeakingPractice.prompt, SpeakingPractice.response, SpeakingPractice.notes)
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset))
 
     async def get_speaking(self, user_id: str, item_id: str) -> SpeakingPractice | None:

@@ -10,7 +10,7 @@ from app.modules.goals.schemas import GoalCreate, GoalListItem, GoalStatus
 from app.modules.goals.service import GoalService
 from app.modules.habits.schemas import HabitCreate, HabitFrequency, HabitListItem
 from app.modules.habits.service import HabitService
-from app.modules.planner.schemas import PlannerNodeResponse
+from app.modules.planner.schemas import PlannerNodeKind, PlannerNodeResponse
 from app.modules.planner.service import PlannerService
 from app.modules.routines.schemas import RoutineCreate, RoutineListItem
 from app.modules.routines.service import RoutineService
@@ -19,7 +19,7 @@ from app.modules.wishlist.service import WishlistService
 
 from ..errors import Refused, require_distinct
 from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
-from .common import LongText, changes
+from .common import RECORD_FIELDS, LongText, Records, SearchText, changes
 from .dates import CalendarDate, day_for
 
 Item = TypeVar("Item", bound=BaseModel)
@@ -84,10 +84,17 @@ class NewRoutine(NamedWrite):
     blocks: list[Block] = Field(min_length=1, max_length=20)
 
 
-class WishFilter(Page):
+class WishFilter(Records):
     status: Literal["incomplete"] | WishlistStatus | None = None
     category: str | None = Field(None, max_length=32)
     target_year: int | None = Field(None, ge=1900, le=2200)
+    priority: WishlistPriority | None = None
+
+
+class NodeFilter(Page):
+    kind: PlannerNodeKind | None = None
+    parent_id: str | None = Field(None, min_length=1, max_length=36, description="Only direct children of this node.")
+    query: SearchText | None = None
 
 
 class Wish(BaseModel):
@@ -185,7 +192,9 @@ async def create_routine(ctx: Context, args: NewRoutine) -> Saved:
 
 async def list_wishlist(ctx: Context, args: WishFilter) -> Results[Wish]:
     """List personal wishlist summaries without photos, notes or file links."""
-    rows, total = await WishlistService(ctx.db).list_items(ctx.user_id, **args.model_dump())
+    rows, total = await WishlistService(ctx.db).list_items(
+        ctx.user_id, **args.model_dump(exclude=RECORD_FIELDS), records=args.record_filter(ctx.zone)
+    )
     return Results[Wish](items=[Wish.model_validate(row, from_attributes=True) for row in rows], total=total)
 
 
@@ -210,9 +219,15 @@ async def update_wishlist_item(ctx: Context, args: WishPatch) -> Saved:
     return Saved(id=item.id)
 
 
-async def list_planner_nodes(ctx: Context, args: Page) -> Results[PlannerNodeResponse]:
+async def list_planner_nodes(ctx: Context, args: NodeFilter) -> Results[PlannerNodeResponse]:
     """List planner tree names, kinds and revisions. Does not read diagram content."""
-    rows = await PlannerService(ctx.db).list_nodes(ctx.user_id)
+    rows = [
+        node
+        for node in await PlannerService(ctx.db).list_nodes(ctx.user_id)
+        if args.kind in (None, node.kind)
+        and args.parent_id in (None, node.parent_id)
+        and (args.query is None or args.query.casefold() in node.name.casefold())
+    ]
     return Results[PlannerNodeResponse](items=rows[args.offset : args.offset + args.limit], total=len(rows))
 
 

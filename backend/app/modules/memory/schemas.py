@@ -1,6 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.core.record_filter import RecordSort
+
+MemorySort = Literal["importance"] | RecordSort
 
 
 class MemoryCreate(BaseModel):

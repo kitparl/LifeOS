@@ -57,6 +57,23 @@ def deadline(value: datetime | Day | None, zone: ZoneInfo) -> datetime | None:
     return result
 
 
+def check_order(first: date | None, last: date | None) -> None:
+    if first and last and last < first:
+        raise Refused("end_before_start")
+
+
+def day_range(first: date | None, last: date | None, zone: ZoneInfo) -> tuple[datetime | None, datetime | None]:
+    """When the first day starts and when the last one is over, in the profile timezone."""
+    check_order(first, last)
+    try:
+        return (
+            local_day_start_utc(first, zone) if first else None,
+            local_day_start_utc(last + timedelta(days=1), zone) if last else None,
+        )
+    except OverflowError:
+        raise Refused("day_out_of_range") from None
+
+
 def day_window(day: date, zone: ZoneInfo, days: int = 1) -> tuple[datetime, datetime]:
     start, end = local_day_start_utc(day, zone), local_day_start_utc(day + timedelta(days=days), zone)
     if start >= end:

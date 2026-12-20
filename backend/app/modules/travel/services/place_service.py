@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, get_or_404
 from app.core.pagination import Pagination
+from app.core.record_filter import RecordSort
 from app.core.taxonomy import merge_names
 from app.modules.travel.geo import bbox_for_radius, haversine_m, round_coord
 from app.modules.travel.models import TravelPlace
@@ -41,9 +42,10 @@ class PlaceService:
         tag: str | None,
         q: str | None,
         pagination: Pagination,
+        sort: RecordSort = "updated",
     ) -> tuple[list[PlaceOut], int]:
         places, total = await self.repo.list_places(
-            user_id, status=status, category=category, tag=tag, q=q, pagination=pagination
+            user_id, status=status, category=category, tag=tag, q=q, pagination=pagination, sort=sort
         )
         tags = await self.repo.tags_for([p.id for p in places])
         return [_to_out(p, tags.get(p.id, [])) for p in places], total

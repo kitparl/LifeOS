@@ -2,8 +2,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import contains, record_order
 from app.modules.memory.models import AiMemoryItem
-from app.modules.memory.schemas import MemoryCreate, MemoryUpdate
+from app.modules.memory.schemas import MemoryCreate, MemorySort, MemoryUpdate
 
 
 class MemoryRepository:
@@ -16,11 +17,18 @@ class MemoryRepository:
         category: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        query: str | None = None,
+        sort: MemorySort = "importance",
     ) -> tuple[list[AiMemoryItem], int]:
         q = select(AiMemoryItem).where(AiMemoryItem.user_id == user_id)
         if category:
             q = q.where(AiMemoryItem.category == category)
-        q = q.order_by(AiMemoryItem.importance.desc(), AiMemoryItem.updated_at.desc())
+        if query:
+            q = q.where(contains(query, AiMemoryItem.memory_key, AiMemoryItem.memory_value))
+        if sort == "importance":
+            q = q.order_by(AiMemoryItem.importance.desc(), *record_order(AiMemoryItem, "updated"))
+        else:
+            q = q.order_by(*record_order(AiMemoryItem, sort))
         if limit is None:
             result = await self.db.execute(q)
             rows = list(result.scalars().all())

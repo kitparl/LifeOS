@@ -11,6 +11,7 @@ from app.modules.tasks.schemas import (
     TaskRecurrence,
     TaskResponse,
     TaskScope,
+    TaskSort,
     TaskStatsResponse,
     TaskStatus,
     TaskUpdate,
@@ -19,7 +20,7 @@ from app.modules.tasks.service import TaskService
 
 from ..errors import Refused, require_distinct
 from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
-from .dates import Deadline, deadline
+from .dates import CalendarDate, Deadline, day_range, deadline
 
 EntityId = Annotated[str, Field(min_length=1, max_length=36)]
 Title = Annotated[str, Field(min_length=1, max_length=200)]
@@ -33,9 +34,13 @@ class Filters(Page):
     category: str | None = Field(None, max_length=64)
     incomplete_only: bool = False
     due_today: bool = False
+    due_from: CalendarDate | None = Field(None, description="First due day.")
+    due_to: CalendarDate | None = Field(None, description="Last due day, included.")
+    has_due_date: bool | None = None
     overdue: bool = False
     include_archived: bool = False
     include_subtasks: bool = False
+    sort: TaskSort = Field("due", description="newest and oldest go by creation.")
 
 
 class Query(Filters):
@@ -103,8 +108,14 @@ class SavedTask(WriteResult):
 
 async def list_tasks(ctx: Context, args: Filters) -> Tasks:
     """Page through owned or assigned tasks. Top level only unless include_subtasks is set. Today and overdue follow the profile timezone."""
-    filters = args.model_dump(exclude={"include_subtasks"})
-    items, total = await TaskService(ctx.db).list_tasks(ctx.user_id, parent_only=not args.include_subtasks, **filters)
+    due_from, due_before = day_range(args.due_from, args.due_to, ctx.zone)
+    items, total = await TaskService(ctx.db).list_tasks(
+        ctx.user_id,
+        parent_only=not args.include_subtasks,
+        due_from=due_from,
+        due_before=due_before,
+        **args.model_dump(exclude={"include_subtasks", "due_from", "due_to"}),
+    )
     return Tasks(items=items, total=total)
 
 

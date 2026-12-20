@@ -44,6 +44,8 @@ from app.modules.finance.schemas import (
     BudgetResponse,
     CategoryOptions,
     CategoryTotal,
+    EMIStatus,
+    EntrySort,
     ExpenseBreakdown,
     ExpenseCreate,
     ExpenseResponse,
@@ -356,6 +358,8 @@ class FinanceService:
         category: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        query: str | None = None,
+        sort: EntrySort = "newest",
     ) -> tuple[list[ExpenseResponse], int, float]:
         """One page of expenses, the matching row count, and the matching amount total."""
         period_start, period_end = period_bounds(preset, self._today(), start, end)
@@ -368,9 +372,11 @@ class FinanceService:
             category=category,
             limit=limit,
             offset=offset,
+            query=query,
+            sort=sort,
         )
         total_amount = await self.repo.sum_in_period(
-            user_id, "expense", period_start, period_end, expense_kind, category
+            user_id, "expense", period_start, period_end, expense_kind, category, query
         )
         return [_expense_response(row) for row in rows], total, total_amount
 
@@ -438,13 +444,15 @@ class FinanceService:
         end: date | None = None,
         limit: int = 25,
         offset: int = 0,
+        query: str | None = None,
+        sort: EntrySort = "newest",
     ) -> tuple[list[IncomeResponse], int, float]:
         """One page of income, the matching row count, and the matching amount total."""
         period_start, period_end = period_bounds(preset, self._today(), start, end)
         rows, total = await self.repo.list_in_period(
-            user_id, "income", period_start, period_end, limit=limit, offset=offset
+            user_id, "income", period_start, period_end, limit=limit, offset=offset, query=query, sort=sort
         )
-        total_amount = await self.repo.sum_in_period(user_id, "income", period_start, period_end)
+        total_amount = await self.repo.sum_in_period(user_id, "income", period_start, period_end, query=query)
         return [_income_response(row) for row in rows], total, total_amount
 
     async def create_income(self, user_id: str, data: IncomeCreate) -> IncomeResponse:
@@ -510,8 +518,8 @@ class FinanceService:
     # Recurring definitions
     # ==================================================================
 
-    async def list_recurring(self, user_id: str) -> list[RecurringResponse]:
-        rows = await self.repo.list_recurring(user_id)
+    async def list_recurring(self, user_id: str, active_only: bool = False) -> list[RecurringResponse]:
+        rows = await self.repo.list_recurring(user_id, active_only)
         return [RecurringResponse.model_validate(row) for row in rows]
 
     async def recurring_candidates(self, user_id: str, title: str) -> list[str]:
@@ -853,9 +861,11 @@ class FinanceService:
             for row in await self.repo.list_part_payments(loan_id)
         ]
 
-    async def list_emis(self, user_id: str, loan_id: str) -> list[LoanEMIResponse]:
+    async def list_emis(
+        self, user_id: str, loan_id: str, status: EMIStatus | None = None
+    ) -> list[LoanEMIResponse]:
         get_or_404(await self.repo.get_loan(user_id, loan_id), "Loan not found")
-        return [LoanEMIResponse.model_validate(emi) for emi in await self.repo.list_emis(loan_id)]
+        return [LoanEMIResponse.model_validate(emi) for emi in await self.repo.list_emis(loan_id, status)]
 
     async def mark_emi_paid(self, user_id: str, loan_id: str, emi_id: str, paid_date: date | None = None) -> LoanEMIResponse:
         loan = get_or_404(await self.repo.get_loan(user_id, loan_id), "Loan not found")

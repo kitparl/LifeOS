@@ -2,6 +2,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, get_or_404
+from app.core.record_filter import RecordFilter
 from app.core.taxonomy import merge_names
 from app.modules.wishlist.models import SUGGESTED_WISHLIST_CATEGORIES
 from app.modules.wishlist.repository import WishlistRepository
@@ -20,9 +21,18 @@ class WishlistService:
         limit: int = 25,
         offset: int = 0,
         target_year: int | None = None,
+        priority: str | None = None,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[WishlistListItem], int]:
         items, total = await self.repo.list_items(
-            user_id, category=category, status=status, limit=limit, offset=offset, target_year=target_year
+            user_id,
+            category=category,
+            status=status,
+            limit=limit,
+            offset=offset,
+            target_year=target_year,
+            priority=priority,
+            records=records,
         )
         return [WishlistListItem.model_validate(i) for i in items], total
 

@@ -11,7 +11,7 @@ from app.modules.tasks.collaboration_service import CollaborationService
 from app.modules.tasks.models import TaskStatusHistory
 from app.modules.tasks.permissions import TaskPermissions
 from app.modules.tasks.repository import TaskRepository
-from app.modules.tasks.schemas import SubtaskResponse, TaskCreate, TaskListItem, TaskResponse, TaskUpdate
+from app.modules.tasks.schemas import SubtaskResponse, TaskCreate, TaskListItem, TaskResponse, TaskSort, TaskUpdate
 from app.modules.tasks.status_service import StatusService
 
 
@@ -81,6 +81,7 @@ class TaskService:
         due_from: datetime | None = None,
         due_before: datetime | None = None,
         parent_only: bool = True,
+        sort: TaskSort = "due",
     ) -> tuple[list[TaskListItem], int]:
         tasks, total = await self.repo.list_tasks(
             user_id,
@@ -101,6 +102,7 @@ class TaskService:
             due_from=due_from,
             due_before=due_before,
             parent_only=parent_only,
+            sort=sort,
         )
         items: list[TaskListItem] = []
         assignments = await self.assignments.active_for_tasks([task.id for task in tasks])

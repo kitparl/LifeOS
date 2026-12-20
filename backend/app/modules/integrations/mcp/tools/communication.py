@@ -27,12 +27,12 @@ from app.modules.communication.vocabulary.service import VocabularyService
 
 from ..errors import Refused
 from ..registry import Context, Input, Page, Registry, Write, WriteResult
-from .common import LongText, changes
+from .common import RECORD_FIELDS, LongText, Records, changes
 from .productivity import Results, Saved
 from .tasks import EntityId, Title
 
 
-class SpeakingFilter(Page):
+class SpeakingFilter(Records):
     category: SpeakingCategory | None = None
 
 
@@ -64,7 +64,7 @@ class SpeakingPatch(Write, SpeakingId):
     notes: LongText | None = None
 
 
-class WritingFilter(Page):
+class WritingFilter(Records):
     category: str | None = Field(None, max_length=64)
 
 
@@ -132,8 +132,10 @@ async def _user(ctx: Context) -> User:
 
 
 async def list_speaking(ctx: Context, args: SpeakingFilter) -> Results[SpeakingSummary]:
-    """List saved speaking practices, newest first. Read one by ID for the answer and feedback."""
-    rows, total = await CommunicationService(ctx.db).list_speaking(ctx.user_id, **args.model_dump())
+    """List or search saved speaking practices, latest change first by default. Read one by ID for the answer and feedback."""
+    rows, total = await CommunicationService(ctx.db).list_speaking(
+        ctx.user_id, **args.model_dump(exclude=RECORD_FIELDS), records=args.record_filter(ctx.zone)
+    )
     items = [SpeakingSummary.model_validate(row, from_attributes=True) for row in rows]
     return Results[SpeakingSummary](items=items, total=total)
 
@@ -157,8 +159,10 @@ async def update_speaking(ctx: Context, args: SpeakingPatch) -> Saved:
 
 
 async def list_writing(ctx: Context, args: WritingFilter) -> Results[WritingSummary]:
-    """List writing pieces, latest change first. Read one by ID for its text."""
-    rows, total = await CommunicationService(ctx.db).list_writing(ctx.user_id, **args.model_dump())
+    """List or search writing pieces, latest change first by default. Read one by ID for its text."""
+    rows, total = await CommunicationService(ctx.db).list_writing(
+        ctx.user_id, **args.model_dump(exclude=RECORD_FIELDS), records=args.record_filter(ctx.zone)
+    )
     items = [WritingSummary.model_validate(row, from_attributes=True) for row in rows]
     return Results[WritingSummary](items=items, total=total)
 

@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.record_filter import DateSort
+
 RaceDistanceType = Literal["5k", "10k", "15k", "half_marathon", "marathon", "other"]
 
 
@@ -35,6 +37,9 @@ class AccreditationCreate(BaseModel):
 
 
 AccreditationName = Annotated[str, Field(max_length=80)]
+
+
+RunSort = DateSort | Literal["longest"]
 
 
 class RunListItem(BaseModel):

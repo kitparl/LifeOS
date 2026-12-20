@@ -6,10 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.name_match import ids_with_name
+from app.core.record_filter import record_order
 from app.core.timezone import as_utc, local_day_start_utc, safe_zone, utc_now
 from app.modules.auth.repository import UserRepository
 from app.modules.tasks.models import ACTIVE_ASSIGNMENT_STATUSES, OPEN_TASK_STATUSES, Task, TaskAssignment
-from app.modules.tasks.schemas import TaskCreate, TaskUpdate
+from app.modules.tasks.schemas import TaskCreate, TaskSort, TaskUpdate
 from app.modules.tasks.status_utils import normalize_task_status
 
 
@@ -40,6 +41,7 @@ class TaskRepository:
         offset: int = 0,
         due_from: datetime | None = None,
         due_before: datetime | None = None,
+        sort: TaskSort = "due",
     ) -> tuple[list[Task], int]:
         q = select(Task).options(selectinload(Task.subtasks)).where(self._not_deleted())
         if not include_archived:
@@ -122,7 +124,11 @@ class TaskRepository:
         count_q = select(func.count()).select_from(q.order_by(None).distinct().subquery())
         total = (await self.db.execute(count_q)).scalar_one()
 
-        q = q.order_by(Task.due_date.asc().nullslast(), Task.updated_at.desc()).distinct()
+        if sort == "due":
+            q = q.order_by(Task.due_date.asc().nullslast(), *record_order(Task, "updated"))
+        else:
+            q = q.order_by(*record_order(Task, sort))
+        q = q.distinct()
         if offset:
             q = q.offset(offset)
         if limit is not None:

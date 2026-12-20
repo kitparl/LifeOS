@@ -60,6 +60,16 @@ class Page(Input):
     offset: int = Field(default=0, ge=0, le=10000, strict=True)
 
 
+class Brief(Input):
+    max_text: int | None = Field(
+        default=None,
+        ge=100,
+        le=8000,
+        strict=True,
+        description="Shorten every text to this many characters, for a cheap overview.",
+    )
+
+
 @dataclass(frozen=True)
 class Context:
     db: AsyncSession

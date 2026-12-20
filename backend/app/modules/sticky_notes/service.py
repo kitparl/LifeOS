@@ -2,6 +2,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import get_or_404
+from app.core.pagination import Pagination
+from app.core.record_filter import RecordFilter
 from app.core.timezone import utc_now
 from app.modules.sticky_notes.repository import StickyNoteRepository
 from app.modules.sticky_notes.schemas import (
@@ -40,6 +42,12 @@ class StickyNoteService:
         notes = await self.repo.list_recent(user_id, limit)
         return [StickyNoteResponse.model_validate(n) for n in notes]
 
+    async def list_page(
+        self, user_id: str, records: RecordFilter, pagination: Pagination
+    ) -> tuple[list[StickyNoteResponse], int]:
+        notes, total = await self.repo.list_page(user_id, records, pagination)
+        return [StickyNoteResponse.model_validate(n) for n in notes], total
+
     async def search(self, user_id: str, query: str) -> list[StickyNoteResponse]:
         clean = query.strip()
         if not clean:
@@ -47,8 +55,9 @@ class StickyNoteService:
         notes = await self.repo.search(user_id, clean)
         return [StickyNoteResponse.model_validate(n) for n in notes]
 
-    async def get_note(self, user_id: str, note_id: str) -> StickyNoteResponse:
-        await self.purge_expired()
+    async def get_note(self, user_id: str, note_id: str, *, purge: bool = True) -> StickyNoteResponse:
+        if purge:
+            await self.purge_expired()
         note = get_or_404(await self.repo.get_by_id(user_id, note_id), "Note not found")
         return StickyNoteResponse.model_validate(note)
 

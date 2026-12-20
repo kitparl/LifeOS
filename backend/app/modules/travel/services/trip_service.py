@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, get_or_404
 from app.core.pagination import Pagination
+from app.core.record_filter import DateSort
 from app.core.timezone import start_of_day_utc, utc_now
 from app.modules.calendar.sync_service import CalendarSyncService
 from app.modules.travel.itinerary import InvalidOrder, ItemRef, Stop, apply_order, stop_sequence, stops_fingerprint
@@ -58,9 +59,14 @@ class TripService:
     # ---- trips ------------------------------------------------------------------------------
 
     async def list_trips(
-        self, user_id: str, status: str | None, pagination: Pagination
+        self,
+        user_id: str,
+        status: str | None,
+        pagination: Pagination,
+        query: str | None = None,
+        sort: DateSort = "newest",
     ) -> tuple[list[TripListItem], int]:
-        trips, total = await self.repo.list_trips(user_id, status, pagination)
+        trips, total = await self.repo.list_trips(user_id, status, pagination, query, sort)
         counts = await self.repo.place_counts([t.id for t in trips])
         return [
             TripListItem(**TripSummary.model_validate(t).model_dump(), place_count=counts.get(t.id, 0)) for t in trips

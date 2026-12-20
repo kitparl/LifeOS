@@ -3,12 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.record_filter import RecordSort
 from app.modules.tasks.status_utils import normalize_task_status
 
 TaskStatus = Literal["pending", "in_progress", "hold", "delayed", "completed", "cancelled", "done"]
 TaskPriority = Literal["low", "medium", "high", "urgent"]
 TaskRecurrence = Literal["none", "daily", "weekly", "monthly"]
 TaskScope = Literal["owned", "assigned_to_me", "all"]
+TaskSort = Literal["due"] | RecordSort
 AssignmentStatus = Literal["pending", "accepted", "rejected", "cancelled", "reassigned", "completed"]
 
 

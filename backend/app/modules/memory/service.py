@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import get_or_404
 from app.modules.memory.repository import MemoryRepository
-from app.modules.memory.schemas import MemoryCreate, MemoryResponse, MemorySummary, MemoryUpdate
+from app.modules.memory.schemas import MemoryCreate, MemoryResponse, MemorySort, MemorySummary, MemoryUpdate
 
 
 class MemoryService:
@@ -16,9 +16,11 @@ class MemoryService:
         category: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        query: str | None = None,
+        sort: MemorySort = "importance",
     ) -> tuple[list[MemoryResponse], int]:
         items, total = await self.repo.list_items(
-            user_id, category, limit=limit, offset=offset
+            user_id, category, limit=limit, offset=offset, query=query, sort=sort
         )
         return [MemoryResponse.model_validate(i) for i in items], total
 

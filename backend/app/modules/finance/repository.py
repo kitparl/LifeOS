@@ -6,6 +6,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import contains
 from app.modules.finance.models import (
     FinanceBudget,
     FinanceCategory,
@@ -16,7 +17,7 @@ from app.modules.finance.models import (
     LoanEMI,
     LoanPartPayment,
 )
-from app.modules.finance.schemas import BudgetCreate, TransactionCreate, TransactionUpdate
+from app.modules.finance.schemas import BudgetCreate, EMIStatus, EntrySort, TransactionCreate, TransactionUpdate
 
 
 def _expense_sum(*conditions: ColumnElement[bool]) -> ColumnElement[float]:
@@ -65,11 +66,19 @@ class FinanceRepository:
         category: str | None = None,
         limit: int | None = None,
         offset: int = 0,
+        query: str | None = None,
+        sort: EntrySort = "newest",
     ) -> tuple[list[FinanceTransaction], int]:
         q = select(FinanceTransaction).where(
-            *self._period_filters(user_id, txn_type, start, end, expense_kind, category)
+            *self._period_filters(user_id, txn_type, start, end, expense_kind, category, query)
         )
-        q = q.order_by(FinanceTransaction.txn_date.desc(), FinanceTransaction.created_at.desc())
+        newest = (FinanceTransaction.txn_date.desc(), FinanceTransaction.created_at.desc(), FinanceTransaction.id)
+        if sort == "oldest":
+            q = q.order_by(FinanceTransaction.txn_date, FinanceTransaction.created_at, FinanceTransaction.id)
+        elif sort == "largest":
+            q = q.order_by(FinanceTransaction.amount.desc(), *newest)
+        else:
+            q = q.order_by(*newest)
         if limit is None:
             result = await self.db.execute(q)
             rows = list(result.scalars().all())
@@ -84,11 +93,12 @@ class FinanceRepository:
         end: date,
         expense_kind: str | None = None,
         category: str | None = None,
+        query: str | None = None,
     ) -> float:
         """Total amount across every row `list_in_period` matches, not just one page."""
         total = await self.db.scalar(
             select(func.coalesce(func.sum(FinanceTransaction.amount), 0.0)).where(
-                *self._period_filters(user_id, txn_type, start, end, expense_kind, category)
+                *self._period_filters(user_id, txn_type, start, end, expense_kind, category, query)
             )
         )
         return float(total or 0.0)
@@ -101,6 +111,7 @@ class FinanceRepository:
         end: date,
         expense_kind: str | None,
         category: str | None,
+        query: str | None,
     ) -> list[ColumnElement[bool]]:
         filters: list[ColumnElement[bool]] = [
             FinanceTransaction.user_id == user_id,
@@ -112,6 +123,8 @@ class FinanceRepository:
             filters.append(FinanceTransaction.expense_kind == expense_kind)
         if category:
             filters.append(FinanceTransaction.category == category)
+        if query:
+            filters.append(contains(query, FinanceTransaction.description, FinanceTransaction.notes))
         return filters
 
     async def get_transaction(self, user_id: str, txn_id: str) -> FinanceTransaction | None:
@@ -385,10 +398,11 @@ class FinanceRepository:
     # Loan EMIs — the source of truth for loan progress
     # ------------------------------------------------------------------
 
-    async def list_emis(self, loan_id: str) -> list[LoanEMI]:
-        result = await self.db.execute(
-            select(LoanEMI).where(LoanEMI.loan_id == loan_id).order_by(LoanEMI.emi_number.asc())
-        )
+    async def list_emis(self, loan_id: str, status: EMIStatus | None = None) -> list[LoanEMI]:
+        q = select(LoanEMI).where(LoanEMI.loan_id == loan_id)
+        if status:
+            q = q.where(LoanEMI.status == status)
+        result = await self.db.execute(q.order_by(LoanEMI.emi_number.asc()))
         return list(result.scalars().all())
 
     async def get_emi_for_user(self, user_id: str, emi_id: str) -> LoanEMI | None:

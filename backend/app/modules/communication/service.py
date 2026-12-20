@@ -8,6 +8,7 @@ from app.core.exceptions import (
     ServiceUnavailableError,
     get_or_404,
 )
+from app.core.record_filter import RecordFilter
 from app.core.taxonomy import merge_names
 from app.modules.ai.adapters.base import AiProviderError, MissingCredentialError
 from app.modules.ai.gateway import AiGateway, to_app_error
@@ -132,10 +133,15 @@ class CommunicationService:
         self.repo = CommunicationRepository(db)
 
     async def list_writing(
-        self, user_id: str, category: str | None = None, limit: int = 25, offset: int = 0
+        self,
+        user_id: str,
+        category: str | None = None,
+        limit: int = 25,
+        offset: int = 0,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[WritingResponse], int]:
         items, total = await self.repo.list_writing(
-            user_id, category=category, limit=limit, offset=offset
+            user_id, category=category, limit=limit, offset=offset, records=records
         )
         return [WritingResponse.model_validate(i) for i in items], total
 
@@ -169,10 +175,15 @@ class CommunicationService:
         await self.repo.delete_writing(item)
 
     async def list_speaking(
-        self, user_id: str, category: str | None = None, limit: int = 25, offset: int = 0
+        self,
+        user_id: str,
+        category: str | None = None,
+        limit: int = 25,
+        offset: int = 0,
+        records: RecordFilter = RecordFilter(),
     ) -> tuple[list[SpeakingResponse], int]:
         items, total = await self.repo.list_speaking(
-            user_id, category=category, limit=limit, offset=offset
+            user_id, category=category, limit=limit, offset=offset, records=records
         )
         return [SpeakingResponse.model_validate(i) for i in items], total
 

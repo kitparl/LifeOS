@@ -4,6 +4,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from app.core.record_filter import DateSort
 from app.modules.running.schemas import (
     ChartPoint,
     PersonalBest,
@@ -13,21 +14,28 @@ from app.modules.running.schemas import (
     RunCreate,
     RunListItem,
     RunResponse,
+    RunSort,
     RunUpdate,
     ShoeTotal,
 )
 from app.modules.running.service import SYNCED_RUN_LOCKED_FIELDS, RunningService
 
 from ..errors import Refused, require_distinct
-from ..registry import Context, Input, NamedWrite, Page, Registry, Write
+from ..registry import Brief, Context, Input, NamedWrite, Page, Registry, Write
 from .common import LongText, changes
-from .dates import CalendarDate, Day, day_for
+from .dates import CalendarDate, Day, check_order, day_for
 from .productivity import KEYS, Results, Saved
 from .tasks import EntityId
 
 
-class RunFilter(Page):
+class Days(Page):
+    start: CalendarDate | None = Field(None, description="First day.")
+    end: CalendarDate | None = Field(None, description="Last day, included.")
+
+
+class RunFilter(Days):
     shoe: str | None = Field(None, max_length=80)
+    sort: RunSort = "newest"
 
 
 class RunId(Input):
@@ -67,8 +75,9 @@ class RunningSummary(BaseModel):
     next_event_date: date | None
 
 
-class RaceFilter(Page):
+class RaceFilter(Brief, Days):
     upcoming_only: bool = False
+    sort: DateSort = "newest"
 
 
 class Race(BaseModel):
@@ -123,7 +132,8 @@ class RacePatch(Write):
 
 
 async def list_runs(ctx: Context, args: RunFilter) -> Results[RunListItem]:
-    """List runs, newest first. Entries with source race are attended races, so read those with list_races."""
+    """List runs, newest first by default. Entries with source race are attended races, so read those with list_races."""
+    check_order(args.start, args.end)
     items, total = await RunningService(ctx.db).list_runs(ctx.user_id, **args.model_dump())
     return Results[RunListItem](items=items, total=total)
 
@@ -161,8 +171,9 @@ async def update_run(ctx: Context, args: RunPatch) -> Saved:
 
 
 async def list_races(ctx: Context, args: RaceFilter) -> Results[Race]:
-    """List races with registration, result and notes, latest date first."""
-    rows, total = await RunningService(ctx.db).list_races(ctx.user_id, **args.model_dump())
+    """List races with registration, result and notes, latest date first by default. For the next race use upcoming_only with sort oldest."""
+    check_order(args.start, args.end)
+    rows, total = await RunningService(ctx.db).list_races(ctx.user_id, **args.model_dump(exclude={"max_text"}))
     return Results[Race](items=[Race.model_validate(row, from_attributes=True) for row in rows], total=total)
 
 

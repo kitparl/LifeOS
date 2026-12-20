@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.core.pagination import Pagination
+from app.core.record_filter import DateSort
 from app.core.text import is_http_url
 from app.modules.news.categories import CATEGORIES
 from app.modules.news.rate_limit import proxy_limit_key
@@ -14,6 +15,7 @@ from app.modules.news.service import ArticleQuery, NewsService
 
 from ..errors import Refused
 from ..registry import Context, Input, Page, Registry
+from .common import SearchText
 from .productivity import Results
 
 Category = Literal[tuple(c.id for c in CATEGORIES)]
@@ -51,6 +53,11 @@ class ArticleDetail(Article):
     excerpt: list[str]
 
 
+class SavedNewsFilter(Page):
+    query: SearchText | None = None
+    sort: DateSort = Field("newest", description="By the time it was saved.")
+
+
 class SavedArticle(BaseModel):
     id: str
     title: str
@@ -80,9 +87,16 @@ async def get_news_article(ctx: Context, args: ArticleUrl) -> ArticleDetail:
     return ArticleDetail.model_validate(article, from_attributes=True)
 
 
-async def list_saved_news(ctx: Context, args: Page) -> Results[SavedArticle]:
-    """List articles the user saved in LifeOS, latest first."""
-    page = await NewsService(ctx.db).list_saved(ctx.user_id, "all", Pagination(**args.model_dump()), purge=False)
+async def list_saved_news(ctx: Context, args: SavedNewsFilter) -> Results[SavedArticle]:
+    """List or search articles the user saved in LifeOS, latest first by default."""
+    page = await NewsService(ctx.db).list_saved(
+        ctx.user_id,
+        "all",
+        Pagination(limit=args.limit, offset=args.offset),
+        query=args.query,
+        sort=args.sort,
+        purge=False,
+    )
     items = [SavedArticle.model_validate(item, from_attributes=True) for item in page.items]
     return Results[SavedArticle](items=items, total=page.total)
 

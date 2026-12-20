@@ -10,6 +10,7 @@ from sqlalchemy import Select, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
+from app.core.record_filter import DateSort, contains
 from app.modules.news.models import NewsCollection, NewsCollectionArticle, NewsSavedArticle
 from app.modules.news.schemas import SavedFilter
 
@@ -86,9 +87,17 @@ class NewsRepository:
         await self.db.flush()
 
     async def list_saved(
-        self, user_id: str, saved_filter: SavedFilter, now: datetime, pagination: Pagination
+        self,
+        user_id: str,
+        saved_filter: SavedFilter,
+        now: datetime,
+        pagination: Pagination,
+        query: str | None = None,
+        sort: DateSort = "newest",
     ) -> tuple[list[NewsSavedArticle], int]:
         stmt: Select = select(NewsSavedArticle).where(NewsSavedArticle.user_id == user_id)
+        if query:
+            stmt = stmt.where(contains(query, NewsSavedArticle.title, NewsSavedArticle.description))
         if saved_filter == "archived":
             stmt = stmt.where(NewsSavedArticle.archived_at.is_not(None)).order_by(
                 NewsSavedArticle.archived_at.desc(), NewsSavedArticle.id
@@ -97,7 +106,8 @@ class NewsRepository:
             stmt = stmt.where(NewsSavedArticle.archived_at.is_(None))
             if saved_filter == "recent":
                 stmt = stmt.where(NewsSavedArticle.saved_at >= now - timedelta(days=RECENT_DAYS))
-            stmt = stmt.order_by(NewsSavedArticle.saved_at.desc(), NewsSavedArticle.id)
+            saved_at = NewsSavedArticle.saved_at
+            stmt = stmt.order_by(saved_at.asc() if sort == "oldest" else saved_at.desc(), NewsSavedArticle.id)
         return await paginate(self.db, stmt, pagination)
 
     async def collection_ids_for(self, saved_ids: list[str]) -> dict[str, list[str]]:

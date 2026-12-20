@@ -1,5 +1,6 @@
 """Income, expenses, recurring expenses and budgets. Loans and EMIs are read only. Bill splitting is not exposed."""
 
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -9,6 +10,8 @@ from app.modules.finance.schemas import (
     BudgetResponse,
     CategoryOptions,
     CategoryTotal,
+    EMIStatus,
+    EntrySort,
     ExpenseCreate,
     ExpenseKind,
     ExpenseResponse,
@@ -28,8 +31,8 @@ from app.modules.finance.schemas import (
 from app.modules.finance.service import FinanceService
 
 from ..errors import Refused, require_distinct
-from ..registry import Context, Input, NamedWrite, Page, Registry, Write
-from .common import LongText, changes
+from ..registry import Brief, Context, Input, NamedWrite, Page, Registry, Write
+from .common import LongText, SearchText, changes
 from .dates import CalendarDate, Day, day_for
 from .productivity import KEYS, Results, Saved
 from .tasks import EntityId
@@ -42,7 +45,7 @@ DayOfMonth = Annotated[int, Field(ge=1, le=31)]
 
 
 class Period(Input):
-    period: Literal["this_month", "last_month", "this_year", "custom"] = "this_month"
+    period: Literal["this_month", "last_month", "this_year", "all_time", "custom"] = "this_month"
     start: CalendarDate | None = Field(None, description="Only with custom.")
     end: CalendarDate | None = Field(None, description="Only with custom. Included.")
 
@@ -50,6 +53,8 @@ class Period(Input):
         dates = (self.start, self.end)
         if any(dates) if self.period != "custom" else not all(dates):
             raise Refused("custom_period_needs_start_and_end", "period", "start", "end")
+        if self.period == "all_time":
+            return {"preset": "custom", "start": date(1900, 1, 1), "end": date.max}
         return {"preset": self.period, "start": self.start, "end": self.end}
 
 
@@ -57,8 +62,9 @@ class Overview(FinanceOverview):
     categories: list[CategoryTotal]
 
 
-class IncomeFilter(Period, Page):
-    """One period, one page."""
+class IncomeFilter(Period, Brief, Page):
+    query: SearchText | None = None
+    sort: EntrySort = "newest"
 
 
 class ExpenseFilter(IncomeFilter):
@@ -89,8 +95,13 @@ class Loans(BaseModel):
     monthly_emi_total: float
 
 
+class RecurringFilter(Page):
+    active_only: bool = False
+
+
 class LoanPage(Page):
     loan_id: EntityId
+    status: EMIStatus | None = None
 
 
 class Horizon(Page):
@@ -173,17 +184,17 @@ async def get_finance_overview(ctx: Context, args: Period) -> Overview:
 
 
 async def list_expenses(ctx: Context, args: ExpenseFilter) -> Expenses:
-    """List expenses of one period, newest first. total_amount covers every match, not only this page."""
+    """List or search expenses of one period, newest first by default. total_amount covers every match, not only this page."""
     items, total, amount = await FinanceService(ctx.db).list_expenses(
-        ctx.user_id, **args.bounds(), **args.model_dump(exclude=Period.model_fields.keys())
+        ctx.user_id, **args.bounds(), **args.model_dump(exclude={*Period.model_fields, "max_text"})
     )
     return Expenses(items=items, total=total, total_amount=amount)
 
 
 async def list_income(ctx: Context, args: IncomeFilter) -> Incomes:
-    """List income of one period, newest first. total_amount covers every match, not only this page."""
+    """List or search income of one period, newest first by default. total_amount covers every match, not only this page."""
     items, total, amount = await FinanceService(ctx.db).list_income(
-        ctx.user_id, **args.bounds(), limit=args.limit, offset=args.offset
+        ctx.user_id, **args.bounds(), **args.model_dump(exclude={*Period.model_fields, "max_text"})
     )
     return Incomes(items=items, total=total, total_amount=amount)
 
@@ -193,9 +204,9 @@ async def list_finance_categories(ctx: Context, args: Input) -> CategoryOptions:
     return await FinanceService(ctx.db).category_options(ctx.user_id)
 
 
-async def list_recurring_expenses(ctx: Context, args: Page) -> Results[RecurringResponse]:
-    """List monthly recurring expenses, including paused ones."""
-    rows = await FinanceService(ctx.db).list_recurring(ctx.user_id)
+async def list_recurring_expenses(ctx: Context, args: RecurringFilter) -> Results[RecurringResponse]:
+    """List monthly recurring expenses, including paused ones by default."""
+    rows = await FinanceService(ctx.db).list_recurring(ctx.user_id, args.active_only)
     return Results[RecurringResponse](items=rows[args.offset : args.offset + args.limit], total=len(rows))
 
 
@@ -215,7 +226,7 @@ async def list_loans(ctx: Context, args: LoanFilter) -> Loans:
 
 async def list_loan_emis(ctx: Context, args: LoanPage) -> Results[LoanEMIResponse]:
     """List the EMI schedule of one loan. EMIs can only be changed in the app."""
-    rows = await FinanceService(ctx.db).list_emis(ctx.user_id, args.loan_id)
+    rows = await FinanceService(ctx.db).list_emis(ctx.user_id, args.loan_id, args.status)
     return Results[LoanEMIResponse](items=rows[args.offset : args.offset + args.limit], total=len(rows))
 
 

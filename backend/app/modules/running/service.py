@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import RACE_ADDED, EntityCreated, event_bus
 from app.core.exceptions import BadRequestError, ConflictError, get_or_404
+from app.core.record_filter import DateSort
 from app.core.taxonomy import merge_names
 from app.core.timezone import start_of_day_utc, utc_now
 from app.modules.calendar.sync_service import CalendarSyncService
@@ -24,6 +25,7 @@ from app.modules.running.schemas import (
     RunningSettingsUpdate,
     RunningStatsResponse,
     RunResponse,
+    RunSort,
     RunUpdate,
     ShoeTotal,
 )
@@ -182,6 +184,9 @@ class RunningService:
         shoe: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        start: date | None = None,
+        end: date | None = None,
+        sort: RunSort = "newest",
     ) -> tuple[list[RunListItem], int]:
         runs = await self.repo.list_runs(user_id, shoe=shoe)
         races, _ = await self.repo.list_races(user_id)
@@ -195,7 +200,14 @@ class RunningService:
             if shoe and race_shoe != shoe:
                 continue
             items.append(self._race_to_list_item(race))
-        items.sort(key=lambda item: (item.run_date, item.updated_at), reverse=True)
+        if start:
+            items = [item for item in items if item.run_date >= start]
+        if end:
+            items = [item for item in items if item.run_date <= end]
+        if sort == "longest":
+            items.sort(key=lambda item: (item.distance_km, item.run_date), reverse=True)
+        else:
+            items.sort(key=lambda item: (item.run_date, item.updated_at), reverse=sort == "newest")
         total = len(items)
         return items[offset : offset + limit], total
 
@@ -251,9 +263,12 @@ class RunningService:
         upcoming_only: bool = False,
         limit: int | None = 25,
         offset: int = 0,
+        start: date | None = None,
+        end: date | None = None,
+        sort: DateSort = "newest",
     ) -> tuple[list[RaceResponse], int]:
         races, total = await self.repo.list_races(
-            user_id, upcoming_only=upcoming_only, limit=limit, offset=offset
+            user_id, upcoming_only=upcoming_only, limit=limit, offset=offset, start=start, end=end, sort=sort
         )
         return [self._to_race_response(r) for r in races], total
 
