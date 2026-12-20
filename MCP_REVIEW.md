@@ -83,7 +83,7 @@ Paths are relative to `backend/app/` unless they start with `docs/`, `scripts/` 
 
 #### MCP-03. Database locks are held while waiting for Google
 
-- **Severity:** Medium on PostgreSQL. Treat as High if production uses SQLite
+- **Severity:** Medium. Production runs PostgreSQL. It would be High on SQLite
 - **Files:** `mcp/execution.py:61-79`, `mcp/execution.py:149-173`, `modules/calendar/service.py:159`, `modules/integrations/google_calendar/client.py:15`
 - **Explanation:** `update_google_event` writes its receipt and locks the user and event rows, then calls Google inside the same transaction. The locks last for the whole call, up to the 15-second tool limit.
 - **Evidence (reproduced):** Task creation during a simulated 7-second Google response.
@@ -165,7 +165,7 @@ Paths are relative to `backend/app/` unless they start with `docs/`, `scripts/` 
 
 - **Severity:** Medium
 - **Files:** `tests/conftest.py:210-214`, `tests/test_mcp/test_contract.py:22-37`, `docs/mcp/README.md`, `code-quality.md`
-- **Explanation:** README names PostgreSQL as the production database. The handover's PostgreSQL run used a temporary override kept outside the repository, so nobody else can repeat it. `SELECT ... FOR UPDATE` does nothing on SQLite, so no repository test exercises the new locks. There is also no CI workflow, so every gate is manual.
+- **Explanation:** Production runs PostgreSQL, as the owner confirmed. The handover's PostgreSQL run used a temporary override kept outside the repository, so nobody else can repeat it. `SELECT ... FOR UPDATE` does nothing on SQLite, so no repository test exercises the new locks. There is also no CI workflow, so every gate is manual.
 - **Evidence:** MCP-01 and MCP-16 appear only on PostgreSQL while all 41 MCP tests pass on both databases.
 - **Further gaps:** No test covers UI and MCP running together, replays across days, a rate limit exhausted by anonymous traffic, all-day Google edits or mixed timezones. The "positive case" check looks for a literal `call("...")` in test source and cannot judge what is asserted.
 - **Remediation:** Let `test_database_url` read an environment variable, document the command, and run the MCP suite on PostgreSQL before release. Add a CI job if the project adopts CI.
@@ -386,4 +386,4 @@ All runs used Python 3.10 in a separate environment, on exported copies of the c
 | Task and native calendar writes | No | Fix MCP-01, MCP-04 and MCP-09, and pass the MCP suite on PostgreSQL |
 | Google Calendar writes | No | Also fix MCP-03, MCP-06 and MCP-07 |
 
-**Open question for the owner:** which database does the VPS use? README says PostgreSQL, while the application default is SQLite. On PostgreSQL, MCP-01 is the main risk. On SQLite, MCP-01 does not occur but MCP-03 becomes High.
+**Production database:** the owner confirmed on 2026-12-20 that production runs PostgreSQL. MCP-01 therefore applies directly and is the first fix. MCP-03 stays Medium: a slow Google call delays only the same user's writes, and the MCP-01 fix removes that delay for unrelated records. The SQLite results matter only for local development.
