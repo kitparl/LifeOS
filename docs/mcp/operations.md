@@ -46,12 +46,82 @@ The resource should be the exact server URL ending in /mcp. The issuer is the HT
 
 ### Connect a private ChatGPT account
 
-1. In LifeOS → Integrations → ChatGPT (MCP), enter a distinct name such as ChatGPT Plus. Select only the areas needed, choose expiry and start with writes unchecked. Before creating the client, copy the Callback URL from ChatGPT Advanced OAuth settings into LifeOS. Create OAuth client. Leave this page open for the one-time secret.
-2. In [ChatGPT Plugins](https://chatgpt.com/plugins) select + → Add custom MCP server. Enter LifeOS, paste the **Server URL** from the card and choose **OAuth**. Open **Advanced OAuth settings**. Use discovered endpoints and a **predefined** client (manual client ID and secret). Copy both from the card. The default scopes are `lifeos offline_access`. Use Basic or POST if asked for the client authentication method. Never put secrets in a prompt or URL.
-3. [OpenAI supports two callback formats](https://developers.openai.com/plugins/build/auth). A blank callback in LifeOS selects `https://chatgpt.com/connector_platform_oauth_redirect` for compatibility with older registrations. For `https://chatgpt.com/connector/oauth/{callback_id}`, paste the full URL from ChatGPT. Each client permits exactly one URL. If it changes, create a new client, replace both credentials in ChatGPT and revoke the obsolete registration.
-4. Review the warning, create and install the plugin privately. When asked, sign in to the same LifeOS account, check the registration name, domains, writes, expiry and renewal permission, then choose Allow access or Deny. Click Done in LifeOS to clear the secret and refresh status. Lost secrets require revoking and recreating the registration. Keep a separate registration per account, as a new exchange replaces the previous session for that registration.
-5. In a new conversation select @LifeOS and ask “Call lifeos_get_local_time now. Return the timezone and exact server time.” Verify an actual successful `mcp_call` in the log. For a tasks grant, follow with “Use lifeos_list_tasks and return only the total.” Test writes only on a disposable staging account. Follow the [execution checklist](probe.md#execution-prompts-and-acceptance-criteria). Authorization alone does not verify tools or personal-plan availability.
-6. Revoke an individual registration from the ChatGPT card. This removes its outstanding code and both tokens. Revoking a ChatGPT registration leaves Claude keys usable. Turning off `MCP_ENABLED` and restarting disables the built-in issuer and, unless an operator policy still allows them, personal keys. Revoke registrations before disabling to prevent reactivation.
+Open LifeOS and ChatGPT in separate tabs. These steps use the built-in LifeOS issuer. Replace `https://lifeos.example.org` throughout with the public origin shown on your LifeOS card.
+
+#### 1. Get the callback from ChatGPT
+
+In **LifeOS → Integrations → ChatGPT (MCP)**, copy **Server URL**. In [ChatGPT Plugins](https://chatgpt.com/plugins), choose **+ → Add custom MCP server**.
+
+| Field | Value |
+| --- | --- |
+| Name | LifeOS App |
+| Description | Manage my LifeOS tasks and calendar |
+| Icon | Leave blank for initial setup |
+| Connection | Server URL |
+| Server URL | Paste the card URL, e.g. `https://lifeos.example.org/mcp` |
+| Authentication | OAuth |
+| Advanced OAuth settings → Registration method | User-Defined OAuth Client |
+
+Copy **Callback URL** from ChatGPT. Keep this form open.
+
+#### 2. Create the client in LifeOS
+
+On the ChatGPT card, enter a distinct name, paste the exact callback, select only the areas you need and choose an expiry. Start with writes unchecked. Choose **Create OAuth client**. Keep the one-time secret visible until you have copied it into ChatGPT. Never paste it into a chat, URL or screenshot.
+
+Use a separate registration per account. A new exchange replaces the previous session for that registration.
+
+#### 3. Finish Advanced OAuth settings in ChatGPT
+
+| Field | Value |
+| --- | --- |
+| OAuth client ID and OAuth client secret | Copy the matching pair from LifeOS |
+| Token endpoint auth method | `client_secret_basic` (LifeOS also accepts `client_secret_post`) |
+| PKCE | Enable S256 if prompted |
+| Default scopes | `lifeos` |
+| Base scopes | `offline_access` for session renewal |
+| Registration URL | Leave blank for this predefined client |
+| OIDC | Leave disabled |
+
+Keep the discovered endpoints. If discovery fails, run the deployment checks above. For manual entry use these values on your own origin.
+
+| Field | Example |
+| --- | --- |
+| Auth URL | `https://lifeos.example.org/connect/chatgpt` |
+| Token URL | `https://lifeos.example.org/mcp/oauth/token` |
+| Authorization server base | `https://lifeos.example.org` |
+| Resource | `https://lifeos.example.org/mcp` |
+
+Review the warning and create the private plugin. Sign in to the same LifeOS account, check the name, areas, write access, expiry and renewal permission, then choose **Allow access** if correct. Click **Done** on the LifeOS card to clear the secret and refresh status.
+
+#### 4. Verify a real tool call
+
+Seeing **LifeOS App** under connected plugins confirms the listing. **Allow low-risk tools** controls approval prompts. LifeOS still enforces the permissions you granted.
+
+In a new chat select **@LifeOS App** and try these prompts with the corresponding areas enabled.
+
+- Clock — “Call lifeos_get_local_time now. Return the exact time and timezone from the tool.”
+- Tasks — “Call lifeos_list_tasks and return only the total.”
+- Sequential calls — “Call lifeos_get_local_time twice. Show both results separately.”
+
+Check the tool activity in ChatGPT. On a systemd deployment, match the time, tool name and successful outcome for each call in the server log.
+
+```bash
+journalctl -u lifeos --since '10 minutes ago' --no-pager | grep mcp_call
+```
+
+Test writes only on a disposable staging account with writes explicitly enabled. Ask ChatGPT to create a uniquely named test task, then retrieve it in a new chat and compare its ID with the original result and the LifeOS UI. Remove the test task in LifeOS.
+
+#### Callback mismatch and recovery
+
+[OpenAI documents two callback formats](https://developers.openai.com/plugins/build/auth). A blank callback in LifeOS selects `https://chatgpt.com/connector_platform_oauth_redirect`. A specific connector may send `https://chatgpt.com/connector/oauth/{callback_id}` even when the form showed the first URL.
+
+1. On the LifeOS error page, inspect only the `redirect_uri` parameter in the browser address bar. Decode URL escapes such as `%2F` to `/`. Keep the full authorization link private.
+2. Verify the callback belongs to your ChatGPT connector on `https://chatgpt.com`. Create a replacement LifeOS client with that exact decoded URL, including the real callback ID. Each client allows one callback.
+3. Update both credentials on the same ChatGPT connector. Start a fresh connection from ChatGPT instead of refreshing the old consent page. Verify execution and revoke the obsolete registration.
+
+#### Revocation
+
+Revoke an individual registration from the ChatGPT card. This removes its outstanding code and both tokens. Revoking a ChatGPT registration leaves Claude keys usable. Turning off `MCP_ENABLED` and restarting disables the built-in issuer and, unless an operator policy still allows them, personal keys. Revoke registrations before disabling to prevent reactivation.
 
 The fixed `lifeos` scope represents the domains saved per registration, including the profile clock when permitted. `offline_access` enables refresh. Each code lasts two minutes and requires S256 PKCE. Access lasts at most 15 minutes. Refresh rotates both tokens and never extends the selected registration expiry. The token exchange requires the canonical resource for both grants. Missing, expired, replayed or mismatched credentials fail closed. Inspect sanitized registration, consent and token events and the existing execution audits. Do not publish a private registration or share its secret.
 
