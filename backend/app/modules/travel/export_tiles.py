@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.modules.travel.geo import Point
 
 TILE_PX = 256
+TILE_FORMATS = ("PNG", "JPEG")  # keeps Pillow's rarely used, riskier decoders away from downloaded data
 MAX_ZOOM = 16
 MAX_TILES_PER_MAP = 30
 TILE_BUDGET_PER_GUIDE = 160
@@ -126,9 +127,10 @@ class TileBasemap:
         try:
             for x in range(x0, x1 + 1):
                 for y in range(y0, y1 + 1):
-                    tile = Image.open(BytesIO(self._cache[(z, x % limit, y)])).convert("RGB")
+                    data = BytesIO(self._cache[(z, x % limit, y)])
+                    tile = Image.open(data, formats=TILE_FORMATS).convert("RGB")
                     sheet.paste(tile, ((x - x0) * TILE_PX, (y - y0) * TILE_PX))
-        except OSError:  # a corrupt tile: show the schematic map instead
+        except OSError:  # a corrupt tile or another format: show the schematic map instead
             return None
         left, top = view[0] - x0 * TILE_PX, view[1] - y0 * TILE_PX
         box = (round(left), round(top), round(left + frame.width / scale), round(top + frame.height / scale))

@@ -79,6 +79,7 @@ None blocks the merge. None was fixed, because this stage is review only.
 - **Impact:** The assistant may remind the user about work that is already finished.
 - **Recommendation:** Hide subtasks whose parent is completed or cancelled, next to the existing archived check in `modules/tasks/repository.py`. **Fix this before relying on the briefing.**
 - **Test:** Complete a parent with a dated open subtask and expect no overdue entry.
+- **Follow-up after this review:** fixed in `modules/tasks/repository.py` with the test `test_subtasks_of_a_finished_task_are_not_open_work`. Search still finds these subtasks, and reopening the task brings them back.
 
 ### FR-02. An import that overlaps an edit can show old data for a while
 
@@ -121,12 +122,14 @@ None blocks the merge. None was fixed, because this stage is review only.
 
 | Package | Advisories | Used for | Action |
 |---|---|---|---|
-| `pillow` 12.3.0 | 42 | Image handling in travel export and PDF reports | Upgrade to 13.0.0, which fixes the listed advisories |
+| `pillow` 12.3.0 | 42 | Reading map tiles for travel PDFs | Fixed in 13.0.0, which **needs Python 3.11 or newer**. Upgrade Python first |
 | `dnspython` 2.8.0 | 2 | Email address checks | Check for a newer version |
 | `ecdsa` 0.19.2 | 2 | Installed with `python-jose` | Timing attack on a signature type LifeOS does not appear to use |
 | `python-jose` 3.5.0 | 1 | LifeOS login tokens | Concerns public keys. LifeOS uses a shared secret with a fixed algorithm, so it appears not to apply (inspected) |
 
 `pillow` is not pinned in `requirements.txt`, so the version on the server may differ. Check it there.
+
+**Correction:** this report first recommended upgrading `pillow` directly. That is not possible on the production Python 3.10, where 12.3.0 is the newest version that installs. Exposure is limited: LifeOS opens images with it in one place, `modules/travel/export_tiles.py`, and only map tiles from the configured tile server. User uploads are not opened with it (inspected). After this review, that code was limited to PNG and JPEG tiles. Any other format now gives the plain map. This shuts out most of the affected decoders, but not flaws in PNG or JPEG handling, so the upgrade is still needed.
 
 ## 4. Test execution results
 
@@ -265,12 +268,12 @@ The production server has 2 CPU cores and 4 GB of memory, so it will be slower. 
 
 | Feature | Condition |
 |---|---|
-| Daily briefing as a trusted summary | Fix FR-01 |
+| Daily briefing as a trusted summary | FR-01, fixed after this review |
 | Task and calendar writes | Pass steps 1 to 4 with read-only access first |
 | Google editing | Test one edit against a real, non-critical Google calendar |
 | OAuth instead of a key | Choose and test a provider |
 
-**Recommended separately:** upgrade `pillow` (FR-07). This matters whether or not MCP is used.
+**Recommended separately:** upgrade Python to 3.11 or newer, then `pillow` (FR-07 and MCP-20). This matters whether or not MCP is used.
 
 ## 9. Final readiness verdict
 

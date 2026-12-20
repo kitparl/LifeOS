@@ -48,9 +48,12 @@ class TaskRepository:
         effective_parent_only = False if scope == "assigned_to_me" else parent_only
         if effective_parent_only:
             q = q.where(Task.parent_id.is_(None))
-        elif not parent_only and not include_archived:
-            # Archiving a task hides its subtasks without archiving them.
-            q = q.where(~Task.parent.has(Task.archived_at.is_not(None)))
+        elif not parent_only:
+            # Archiving or finishing a task leaves its subtasks unchanged, so check the parent too.
+            if not include_archived:
+                q = q.where(~Task.parent.has(Task.archived_at.is_not(None)))
+            if incomplete_only or overdue:
+                q = q.where(~Task.parent.has(Task.status.not_in(OPEN_TASK_STATUSES)))
 
         if scope == "owned":
             q = q.where(Task.user_id == user_id)

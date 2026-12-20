@@ -179,3 +179,22 @@ def test_tile_image_and_pins_share_one_projection():
     px, py = round(x * 2), round((frame.height - y) * 2)  # image is 2 px per point, origin top-left
     assert sum(image.getpixel((px, py))) < 300  # dark: the pin sits on the painted spot
     assert sum(image.getpixel((px + 40, py))) > 600  # and the area around it is the plain tile
+
+
+@pytest.mark.parametrize(
+    ("image_format", "accepted"), [("PNG", True), ("JPEG", True), ("GIF", False), ("BMP", False), ("TIFF", False)]
+)
+def test_only_png_and_jpeg_tiles_are_decoded(image_format, accepted):
+    """The tile server is outside our control, and Pillow's rarer decoders have known memory bugs."""
+    from io import BytesIO
+
+    from app.modules.travel.export_tiles import TILE_PX, MercFrame
+    from PIL import Image
+
+    def fetch(z: int, x: int, y: int) -> bytes:
+        out = BytesIO()
+        Image.new("RGB", (TILE_PX, TILE_PX), "white").save(out, image_format)
+        return out.getvalue()
+
+    image = TileBasemap(fetch).render(MercFrame([(12.97, 77.59), (12.30, 76.64)], 300, 200))
+    assert (image is not None) is accepted

@@ -442,3 +442,30 @@ async def test_large_task_is_shortened_and_the_original_is_safe(endpoint, call):
     await call("update_task", **edit, title="Renamed")
     async with endpoint.factory() as db:
         assert len((await TaskService(db).get_task("alice", task.id)).description) == 70000
+
+
+# FR-01 in MCP_FINAL_REVIEW.md
+
+
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+async def test_subtasks_of_a_finished_task_are_not_open_work(call, status):
+    parent = await call("create_task", title="Trip", idempotency_key="parent-01")
+    for number, day in enumerate(("2026-01-05", "today")):
+        await call(
+            "add_subtask",
+            title=f"Step {number}",
+            parent_id=parent["id"],
+            due_date=day,
+            idempotency_key=f"child-00{number}",
+        )
+    before = await call("get_daily_briefing")
+    assert (before["overdue"]["total"], before["due_today"]["total"]) == (1, 1)
+    done = await call("update_task", task_id=parent["id"], version=1, status=status, idempotency_key="finish-01")
+    after = await call("get_daily_briefing")
+    assert (after["overdue"]["total"], after["due_today"]["total"]) == (0, 0)
+    assert (await call("get_weekly_overview"))["deadlines"] == []
+    # Looking for a record still finds it, and reopening the task brings its steps back.
+    assert (await call("search_tasks", search="Step"))["total"] == 2
+    reopen = dict(task_id=parent["id"], version=done["version"], status="pending", idempotency_key="reopen-01")
+    await call("update_task", **reopen)
+    assert (await call("get_daily_briefing"))["overdue"]["total"] == 1
