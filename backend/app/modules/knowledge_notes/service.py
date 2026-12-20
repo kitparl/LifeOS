@@ -4,6 +4,7 @@ import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError, get_or_404
+from app.modules.files.models import FileRecord
 from app.modules.files.repository import FileRepository
 from app.modules.knowledge_notes.repository import KnowledgeNotesRepository
 from app.modules.knowledge_notes.schemas import (
@@ -24,7 +25,7 @@ from app.modules.knowledge_notes.schemas import (
 
 ARCHIVE_TTL_DAYS = 7
 _INLINE_FILE_RE = re.compile(r"/files/([0-9a-f-]{36})/content", re.I)
-_SECTION_FILE_MODULES = ("knowledge_notes", "knowledge_notes_extra")
+SECTION_FILE_MODULES = ("knowledge_notes", "knowledge_notes_extra")
 _DOCUMENT_CONTENT_TYPES = (
     "application/pdf",
     "application/msword",
@@ -34,7 +35,7 @@ _DOCUMENT_CONTENT_TYPES = (
 )
 
 
-def _file_content_url(file_id: str) -> str:
+def file_content_url(file_id: str) -> str:
     return f"/api/v1/files/{file_id}/content"
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ class KnowledgeNotesService:
     async def _cleanup_section_files(self, user_id: str, section_ids: list[str]) -> None:
         if not section_ids:
             return
-        for module in _SECTION_FILE_MODULES:
+        for module in SECTION_FILE_MODULES:
             await self.files.soft_delete_for_entities(user_id, module, section_ids)
 
     async def _sync_inline_files(self, user_id: str, section_id: str, content: str) -> None:
@@ -69,9 +70,10 @@ class KnowledgeNotesService:
 
     # ---- Subjects ----
     async def list_subjects(
-        self, user_id: str, limit: int | None = 25, offset: int = 0
+        self, user_id: str, limit: int | None = 25, offset: int = 0, *, purge: bool = True
     ) -> tuple[list[SubjectListItem], int]:
-        await self._purge_expired(user_id)
+        if purge:
+            await self._purge_expired(user_id)
         subjects, total = await self.repo.list_subjects(user_id, limit=limit, offset=offset)
         items: list[SubjectListItem] = []
         for s in subjects:
@@ -90,8 +92,9 @@ class KnowledgeNotesService:
             )
         return items, total
 
-    async def get_subject(self, user_id: str, subject_id: str) -> SubjectDetail:
-        await self._purge_expired(user_id)
+    async def get_subject(self, user_id: str, subject_id: str, *, purge: bool = True) -> SubjectDetail:
+        if purge:
+            await self._purge_expired(user_id)
         subject = get_or_404(await self.repo.get_subject(user_id, subject_id), "Subject not found")
         return self._subject_detail(subject)
 
@@ -128,18 +131,33 @@ class KnowledgeNotesService:
             archived_sections=archived,
         )
 
-    async def create_subject(self, user_id: str, data: SubjectCreate) -> SubjectDetail:
+    async def create_subject(self, user_id: str, data: SubjectCreate, *, purge: bool = True) -> SubjectDetail:
         subject = await self.repo.create_subject(user_id, data)
-        return await self.get_subject(user_id, subject.id)
+        return await self.get_subject(user_id, subject.id, purge=purge)
 
-    async def update_subject(self, user_id: str, subject_id: str, data: SubjectUpdate) -> SubjectDetail:
+    async def update_subject(self, user_id: str, subject_id: str, data: SubjectUpdate, *, purge: bool = True) -> SubjectDetail:
         subject = get_or_404(await self.repo.get_subject(user_id, subject_id), "Subject not found")
         await self.repo.update_subject(subject, data)
-        return await self.get_subject(user_id, subject_id)
+        return await self.get_subject(user_id, subject_id, purge=purge)
 
     async def delete_subject(self, user_id: str, subject_id: str) -> None:
         subject = get_or_404(await self.repo.get_subject(user_id, subject_id), "Subject not found")
         await self.repo.delete_subject(subject)
+
+    # ---- Files ----
+    async def list_section_files(self, user_id: str, section_id: str) -> list[FileRecord]:
+        return await self.files.list_for_entities(user_id, [section_id], modules=list(SECTION_FILE_MODULES))
+
+    async def get_section_file(self, user_id: str, file_id: str) -> FileRecord:
+        record = await self.files.get(user_id, file_id)
+        if record is None or record.module not in SECTION_FILE_MODULES:
+            raise NotFoundError("File not found")
+        return record
+
+    @staticmethod
+    def removed_files(before: str, after: str) -> bool:
+        """True if saving `after` would delete a file that `before` links to."""
+        return bool(set(_INLINE_FILE_RE.findall(before)) - set(_INLINE_FILE_RE.findall(after)))
 
     # ---- Chapters ----
     async def create_chapter(
@@ -180,7 +198,7 @@ class KnowledgeNotesService:
         rows = await self.files.list_for_entities(
             user_id,
             list(section_lookup.keys()),
-            modules=list(_SECTION_FILE_MODULES),
+            modules=list(SECTION_FILE_MODULES),
             content_types=list(_DOCUMENT_CONTENT_TYPES),
         )
         grouped: dict[str, list[ChapterDocument]] = {chapter.id: [] for chapter in chapters}
@@ -196,7 +214,7 @@ class KnowledgeNotesService:
                     content_type=row.content_type,
                     size_bytes=row.size_bytes,
                     storage_backend=row.storage_backend,
-                    url=_file_content_url(row.id),
+                    url=file_content_url(row.id),
                     module=row.module,
                     entity_id=row.entity_id,
                     created_at=row.created_at,
@@ -220,6 +238,12 @@ class KnowledgeNotesService:
         ]
 
     # ---- Sections ----
+    async def section_title_matches(self, user_id: str, chapter_id: str, title: str) -> list[str]:
+        """Active sections of a chapter that already have this title."""
+        chapter = get_or_404(await self.repo.get_chapter(user_id, chapter_id), "Chapter not found")
+        wanted = title.strip().casefold()
+        return [s.id for s in chapter.sections if s.archived_at is None and s.title.strip().casefold() == wanted]
+
     async def get_section(self, user_id: str, section_id: str) -> SectionResponse:
         section = get_or_404(await self.repo.get_section(user_id, section_id), "Section not found")
         return SectionResponse.model_validate(section)

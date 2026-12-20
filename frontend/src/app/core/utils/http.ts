@@ -20,6 +20,17 @@ export function toPage<T>(response: HttpResponse<T[]>): Page<T> {
   };
 }
 
+/** Like {@link apiErrorMessage}, for requests with `responseType: 'blob'`, whose error body is a blob too. */
+export async function blobErrorMessage(err: unknown, fallback: string): Promise<string> {
+  const body = (err as { error?: unknown } | null)?.error;
+  if (!(body instanceof Blob)) return apiErrorMessage(err, fallback);
+  try {
+    return apiErrorMessage({ error: JSON.parse(await body.text()) }, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
 /** API errors carry `detail` as a string, `{code, message}`, or a 422 validation list. */
 export function apiErrorMessage(err: unknown, fallback: string): string {
   const detail = (err as { error?: { detail?: unknown } } | null)?.error?.detail;

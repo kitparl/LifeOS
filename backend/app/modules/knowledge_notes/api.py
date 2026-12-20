@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.exceptions import UnauthorizedError
 from app.modules.auth.models import User
+from app.modules.files.upload_links import receive_file, upload_token
 from app.modules.knowledge_notes.schemas import (
     ChapterCreate,
     ChapterDocumentsGroup,
@@ -13,12 +16,14 @@ from app.modules.knowledge_notes.schemas import (
     SectionCreate,
     SectionResponse,
     SectionUpdate,
+    SectionUploadResult,
     SubjectCreate,
     SubjectDetail,
     SubjectListItem,
     SubjectUpdate,
 )
 from app.modules.knowledge_notes.service import KnowledgeNotesService
+from app.modules.knowledge_notes.uploads import KnowledgeUploadService
 
 router = APIRouter(prefix="/knowledge-notes", tags=["knowledge-notes"])
 
@@ -39,6 +44,23 @@ async def search_notes(
     )
     response.headers["X-Total-Count"] = str(total)
     return items
+
+
+# ---- Uploads ----
+@router.put("/upload", response_model=SectionUploadResult)
+async def upload_section_file(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(upload_token),
+    db: AsyncSession = Depends(get_db),
+):
+    """Receives one file from a bot. The bearer token comes from an upload link, not from a LifeOS session."""
+    if credentials is None:
+        raise UnauthorizedError("Upload token required")
+    service = KnowledgeUploadService(db)
+    await service.check(credentials.credentials)
+    # A slow upload must not hold a database connection.
+    await db.commit()
+    return await service.store(credentials.credentials, await receive_file(request))
 
 
 # ---- Subjects ----

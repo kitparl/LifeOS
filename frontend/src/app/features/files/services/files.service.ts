@@ -96,7 +96,7 @@ export class FilesService {
     });
   }
 
-  saveAsDownload(record: FileRecord): void {
+  saveAsDownload(record: Pick<FileRecord, 'id' | 'filename'>): void {
     this.downloadBlob(record.id).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);

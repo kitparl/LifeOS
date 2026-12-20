@@ -41,15 +41,23 @@ const FIT_PADDING = 16;
   `,
   styles: [
     `
+      /* Take the whole viewer: a shrink-to-content host would make the fit scale
+         depend on the size of the page it is fitting. */
+      :host {
+        display: block;
+        flex: 1;
+        min-width: 0;
+      }
       .pdf-renderer {
         display: flex;
-        align-items: center;
-        justify-content: center;
         width: 100%;
         height: 100%;
         overflow: auto;
       }
+      /* Auto margins, unlike justify/align centering, keep every edge of an
+         overflowing (zoomed-in) page reachable by scrolling. */
       .state-text {
+        margin: auto;
         color: var(--text-muted, #666);
         font-size: 0.875rem;
       }
@@ -59,6 +67,7 @@ const FIT_PADDING = 16;
       .page {
         position: relative;
         flex: none;
+        margin: auto;
       }
       canvas {
         display: block;

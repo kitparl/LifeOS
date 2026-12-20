@@ -15,6 +15,11 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        flex: 1;
+        min-width: 0;
+      }
       .image-renderer {
         display: flex;
         align-items: center;

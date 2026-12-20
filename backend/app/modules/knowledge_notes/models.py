@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, new_id
@@ -76,3 +76,20 @@ class KnowledgeSection(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     chapter: Mapped["KnowledgeChapter"] = relationship("KnowledgeChapter", back_populates="sections")
+
+
+class KnowledgeUploadLink(Base):
+    """Permission to send one file to one section."""
+
+    __tablename__ = "knowledge_upload_links"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True, nullable=False)
+    section_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("knowledge_sections.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    inline: Mapped[bool] = mapped_column(Boolean, nullable=False)  # linked in the text, or only attached
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    file_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # set once used
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

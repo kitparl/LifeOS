@@ -98,6 +98,11 @@ function clamp(value: number, min: number, max: number): number {
   `,
 })
 export class ModalComponent implements OnChanges, OnDestroy {
+  /** Open dialogs, the top one last. A confirmation can open above another dialog. */
+  private static openModals: ModalComponent[] = [];
+  /** One key press closes one dialog, although every open dialog hears it. */
+  private static handledEscape: Event | null = null;
+
   @Input() open = false;
   @Input() title = '';
   @Input() maxWidth = '520px';
@@ -138,13 +143,13 @@ export class ModalComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open']) {
-      this.lockScroll(this.open);
+      this.trackOpen(this.open);
       if (this.open && this.resizable) this.loadPersistedSize();
     }
   }
 
   ngOnDestroy(): void {
-    this.lockScroll(false);
+    this.trackOpen(false);
     this.stopResizeListeners();
   }
 
@@ -225,15 +230,20 @@ export class ModalComponent implements OnChanges, OnDestroy {
     document.removeEventListener('pointerup', this.onResizeEnd);
   }
 
-  private lockScroll(locked: boolean): void {
+  /** The page behind stays locked until the last dialog closes. */
+  private trackOpen(open: boolean): void {
+    const others = ModalComponent.openModals.filter((modal) => modal !== this);
+    ModalComponent.openModals = open ? [...others, this] : others;
     if (typeof document !== 'undefined') {
-      document.body.style.overflow = locked ? 'hidden' : '';
+      document.body.style.overflow = ModalComponent.openModals.length ? 'hidden' : '';
     }
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.open) this.close();
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    if (!this.open || ModalComponent.openModals.at(-1) !== this || ModalComponent.handledEscape === event) return;
+    ModalComponent.handledEscape = event;
+    this.close();
   }
 
   onBackdrop(): void {

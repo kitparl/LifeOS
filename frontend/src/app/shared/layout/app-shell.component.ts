@@ -50,9 +50,7 @@ const STORAGE_HIDDEN     = 'lifeos-sidebar-hidden';
   styleUrl: './shell-nav.css',
   template: `
     <app-command-palette />
-    <app-confirm-host />
     <app-markdown-import-choice-host />
-    <app-document-viewer-host />
 
     <!-- Mobile overlays backdrop -->
     @if (drawerOpen() || assistantShell.mobileOpen()) {
@@ -409,6 +407,9 @@ const STORAGE_HIDDEN     = 'lifeos-sidebar-hidden';
         </div>
       </section>
     }
+    <!-- Last, so they appear above dialogs opened by a page. -->
+    <app-document-viewer-host />
+    <app-confirm-host />
   `,
 })
 export class AppShellComponent implements OnInit, OnDestroy {

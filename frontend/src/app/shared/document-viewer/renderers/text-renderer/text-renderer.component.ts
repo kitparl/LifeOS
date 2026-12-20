@@ -6,6 +6,7 @@ import {
   Input,
   OnChanges,
   inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MarkdownPipe } from '../../../markdown/markdown.pipe';
@@ -49,12 +50,12 @@ function parseCsvLine(line: string): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="text-renderer">
-      @if (loading) {
+      @if (loading()) {
         <p class="state-text">Loading…</p>
-      } @else if (error) {
-        <p class="state-text error">{{ error }}</p>
+      } @else if (error()) {
+        <p class="state-text error">{{ error() }}</p>
       } @else {
-        @if (truncated) {
+        @if (truncated()) {
           <p class="truncated-notice">
             Showing the first {{ maxBytes / 1024 / 1024 | number: '1.0-1' }} MB — the rest was
             truncated. Download the file to see everything.
@@ -62,12 +63,12 @@ function parseCsvLine(line: string): string[] {
         }
         @switch (previewType) {
           @case ('markdown') {
-            <div class="markdown-body" [innerHTML]="content | markdown"></div>
+            <div class="markdown-body" [innerHTML]="content() | markdown"></div>
           }
           @case ('csv') {
             <div class="csv-table-wrap">
               <table class="csv-table">
-                @for (row of rows; track $index; let isHeader = $first) {
+                @for (row of rows(); track $index; let isHeader = $first) {
                   <tr>
                     @for (cell of row; track $index) {
                       @if (isHeader) {
@@ -82,7 +83,7 @@ function parseCsvLine(line: string): string[] {
             </div>
           }
           @default {
-            <pre class="plain-text">{{ content }}</pre>
+            <pre class="plain-text">{{ content() }}</pre>
           }
         }
       }
@@ -143,32 +144,34 @@ export class TextRendererComponent implements OnChanges {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly maxBytes = MAX_BYTES;
-  loading = true;
-  error: string | null = null;
-  content = '';
-  truncated = false;
-  rows: string[][] = [];
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly content = signal('');
+  readonly truncated = signal(false);
+  readonly rows = signal<string[][]>([]);
 
   ngOnChanges(): void {
     this.load();
   }
 
   private load(): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
     this.api
       .fetchText(this.documentId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (text) => {
-          this.truncated = text.length > MAX_BYTES;
-          this.content = this.truncated ? text.slice(0, MAX_BYTES) : text;
-          this.rows = this.previewType === 'csv' ? this.content.split(/\r?\n/).filter((l) => l.length > 0).map(parseCsvLine) : [];
-          this.loading = false;
+          const truncated = text.length > MAX_BYTES;
+          const content = truncated ? text.slice(0, MAX_BYTES) : text;
+          this.truncated.set(truncated);
+          this.content.set(content);
+          this.rows.set(this.previewType === 'csv' ? content.split(/\r?\n/).filter((l) => l.length > 0).map(parseCsvLine) : []);
+          this.loading.set(false);
         },
         error: () => {
-          this.error = 'Could not load this file.';
-          this.loading = false;
+          this.error.set('Could not load this file.');
+          this.loading.set(false);
         },
       });
   }

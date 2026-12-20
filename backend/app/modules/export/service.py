@@ -1,5 +1,3 @@
-import csv
-import io
 import json
 from typing import Any
 
@@ -7,6 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.csv_export import to_csv
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.modules.calendar.models import CalendarEvent
 from app.modules.communication.vocabulary.models import UserVocabulary, Vocabulary
@@ -21,6 +20,7 @@ from app.modules.finance.models import (
 )
 from app.modules.habits.models import Habit, HabitLog
 from app.modules.health.models import HealthDay, HealthMeasurement
+from app.modules.jobs.models import JobApplication
 from app.modules.journal.models import JournalEntry
 from app.modules.knowledge_notes.models import KnowledgeChapter, KnowledgeSection, KnowledgeSubject
 from app.modules.mood.models import MoodEntry
@@ -52,6 +52,7 @@ EXPORT_MODULES = (
     "calendar",
     "qa",
     "wishlist",
+    "jobs",
     "vocabulary",
     "finance",
     "planner",
@@ -68,6 +69,7 @@ _TABLE_EXPORTS = {
     "finance": (FinanceTransaction, FinanceBudget, FinanceRecurring, Loan, LoanEMI, LoanPartPayment),
     "planner": (PlannerNode,),
     "knowledge_notes": (KnowledgeSubject, KnowledgeChapter, KnowledgeSection),
+    "jobs": (JobApplication,),
     "mood": (MoodEntry,),
     "files": (FileRecord,),
     "travel": (
@@ -251,20 +253,9 @@ class ExportService:
                 headers={"Content-Disposition": f'attachment; filename="{filename}"'},
             )
 
-        buffer = io.StringIO()
-        if not rows:
-            writer = csv.writer(buffer)
-            writer.writerow(["empty"])
-        else:
-            fieldnames = list(dict.fromkeys(field for row in rows for field in row))
-            writer = csv.DictWriter(buffer, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows({
-                key: f"'{value}" if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value
-                for key, value in row.items()
-            } for row in rows)
+        fieldnames = list(dict.fromkeys(field for row in rows for field in row)) or ["empty"]
         return Response(
-            content=buffer.getvalue(),
+            content=to_csv(fieldnames, rows),
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )

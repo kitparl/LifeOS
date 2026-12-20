@@ -132,6 +132,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
       { id: 'add-word', label: 'Add Word', group: 'Actions', route: '/communication/vocabulary/new' },
       { id: 'add-qa', label: 'New Q&A', group: 'Actions', route: '/qa/new' },
       { id: 'add-wishlist', label: 'New Wishlist', group: 'Actions', route: '/wishlist/new' },
+      { id: 'add-job', label: 'New Job', group: 'Actions', route: '/jobs/new' },
     ]);
   }
 

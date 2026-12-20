@@ -84,7 +84,7 @@ async def test_read_only_key_sees_only_its_tools_until_it_expires(client, mcp):
 async def test_offered_access_marks_private_areas(client, mcp):
     headers = await sign_up(client, "curious")
     offered = {d["name"]: d for d in (await client.get(API, headers=headers)).json()["domains"]}
-    assert {name for name, d in offered.items() if d["private"]} == {"finance", "health", "notes", "qa"}
+    assert {name for name, d in offered.items() if d["private"]} == {"finance", "health", "jobs", "knowledge", "notes", "qa"}
     assert {name for name, d in offered.items() if not d["writable"]} == {"dsa", "news"}
     assert offered.keys() == {
         "calendar",
@@ -94,6 +94,8 @@ async def test_offered_access_marks_private_areas(client, mcp):
         "goals",
         "habits",
         "health",
+        "jobs",
+        "knowledge",
         "news",
         "notes",
         "planner",
@@ -104,7 +106,7 @@ async def test_offered_access_marks_private_areas(client, mcp):
         "travel",
         "wishlist",
     }
-    for domain in ("memory", "knowledge", "context", "unknown"):
+    for domain in ("memory", "context", "unknown"):
         reply = await client.post(f"{API}/keys", headers=headers, json={"name": "x", "domains": ["tasks", domain]})
         assert reply.status_code == 400
     for bad in ({"domains": []}, {"name": " "}, {"expires_in_days": 9999}):
@@ -131,7 +133,7 @@ async def test_private_areas_work_only_for_keys_that_include_them(client, mcp):
         listing = (await http.post("/mcp", headers=bearer(writer["key"]), json=RPC)).json()["result"]["tools"]
     names = {t["name"] for t in listing}
     assert "lifeos_list_recent_notes" in names
-    assert not names & {"lifeos_list_memory", "lifeos_search_knowledge", "lifeos_list_expenses"}
+    assert not names & {"lifeos_list_memory", "lifeos_list_expenses"}
 
 
 async def test_off_by_default_but_old_keys_can_still_be_revoked(client, mcp):

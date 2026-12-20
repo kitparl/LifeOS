@@ -19,6 +19,7 @@ ALLOWED_MODULES = frozenset(
         "running",
         "finance",
         "wishlist",
+        "jobs",
         "mood",
         "memory",
         "calendar",

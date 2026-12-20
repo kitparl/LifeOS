@@ -60,6 +60,7 @@ def _import_models() -> None:
     import app.modules.integrations.models  # noqa: F401
     import app.modules.integrations.notifications.outbox_models  # noqa: F401
     import app.modules.integrations.reports.models  # noqa: F401
+    import app.modules.jobs.models  # noqa: F401
     import app.modules.journal.models  # noqa: F401
     import app.modules.knowledge_notes.models  # noqa: F401
     import app.modules.memory.models  # noqa: F401

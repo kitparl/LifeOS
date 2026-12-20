@@ -348,6 +348,22 @@ export const routes: Routes = [
           import('./features/wishlist/wishlist-detail.component').then((m) => m.WishlistDetailComponent),
       },
       {
+        path: 'jobs',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/jobs/jobs-list.component').then((m) => m.JobsListComponent),
+      },
+      {
+        path: 'jobs/new',
+        loadComponent: () =>
+          import('./features/jobs/job-form.component').then((m) => m.JobFormComponent),
+      },
+      {
+        path: 'jobs/:id/edit',
+        loadComponent: () =>
+          import('./features/jobs/job-form.component').then((m) => m.JobFormComponent),
+      },
+      {
         path: 'travel',
         loadChildren: () => import('./features/travel/travel.routes').then((m) => m.TRAVEL_ROUTES),
       },

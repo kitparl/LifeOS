@@ -6,6 +6,8 @@ from . import (
     dsa,
     finance,
     health,
+    jobs,
+    knowledge,
     news,
     notes,
     planner,
@@ -34,6 +36,8 @@ def build_registry() -> Registry:
         finance,
         planner,
         qa,
+        jobs,
+        knowledge,
     ):
         module.register(registry)
     return registry

@@ -34,6 +34,14 @@ class SectionResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SectionUploadResult(BaseModel):
+    section_id: str
+    file_id: str
+    filename: str
+    size_bytes: int
+    inline: bool
+
+
 # ---- Chapters ----
 class ChapterCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)

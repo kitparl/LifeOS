@@ -1,0 +1,164 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, ParamMap, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { JobsListComponent } from './jobs-list.component';
+import { JobListItem } from './models/job.models';
+
+const API = `${environment.apiUrl}/jobs`;
+
+function job(overrides: Partial<JobListItem> = {}): JobListItem {
+  return {
+    id: 'j1',
+    company: 'Acme',
+    role: 'Backend Dev',
+    requirement_preview: 'Python',
+    job_url: 'https://acme.example/1',
+    source: 'LinkedIn',
+    searched_by: 'dot',
+    posted_date: '2026-12-18',
+    status: 'saved',
+    match_score: 82,
+    created_at: '2026-12-18T00:00:00Z',
+    updated_at: '2026-12-18T00:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('JobsListComponent', () => {
+  let fixture: ComponentFixture<JobsListComponent>;
+  let http: HttpTestingController;
+  let navigate: jasmine.Spy;
+  let params: BehaviorSubject<ParamMap>;
+
+  beforeEach(() => {
+    params = new BehaviorSubject(convertToParamMap({}));
+    TestBed.configureTestingModule({
+      imports: [JobsListComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: {} } },
+      ],
+    });
+    fixture = TestBed.createComponent(JobsListComponent);
+    http = TestBed.inject(HttpTestingController);
+    navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+  });
+
+  afterEach(() => http.verify());
+
+  function listRequest(): TestRequest {
+    return http.expectOne((r) => r.url === API);
+  }
+
+  function start(rows: JobListItem[], total = rows.length): TestRequest {
+    fixture.detectChanges();
+    http.expectOne(`${API}/options`).flush({ sources: ['LinkedIn'], searched_by: ['dot'] });
+    const request = listRequest();
+    request.flush(rows, { headers: { 'X-Total-Count': String(total) } });
+    fixture.detectChanges();
+    return request;
+  }
+
+  function row(): HTMLElement {
+    return fixture.nativeElement.querySelector('[data-testid="job-row"]');
+  }
+
+  it('shows each job with its link in a new tab', () => {
+    start([job()]);
+    const link = row().querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('https://acme.example/1');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+    expect(row().textContent).toContain('Acme');
+    expect(row().textContent).toContain('82/100');
+  });
+
+  it('shows a score of zero, and a dash when there is none', () => {
+    start([job({ match_score: 0 }), job({ id: 'j2', match_score: null })]);
+    const cells = fixture.nativeElement.querySelectorAll('[data-testid="job-match"]') as NodeListOf<HTMLElement>;
+    expect(Array.from(cells, (cell) => cell.textContent!.trim())).toEqual(['0/100', '—']);
+  });
+
+  it('reads the filters and page from the URL', () => {
+    params.next(convertToParamMap({ status: 'applied', posted_from: '2026-12-01', page: '2' }));
+    const { params: sent } = start([job()], 30).request;
+    expect(sent.get('status')).toBe('applied');
+    expect(sent.get('posted_from')).toBe('2026-12-01');
+    expect(sent.get('offset')).toBe('25');
+    expect(sent.has('source')).toBeFalse();
+    expect(fixture.componentInstance.filters.value.status).toBe('applied');
+  });
+
+  it('goes back to the first page when a filter changes', () => {
+    params.next(convertToParamMap({ page: '2' }));
+    start([job()], 30);
+    fixture.componentInstance.filters.patchValue({ source: 'LinkedIn' });
+    fixture.componentInstance.applyFilters();
+    const { queryParams } = navigate.calls.mostRecent().args[1];
+    expect(queryParams.source).toBe('LinkedIn');
+    expect(queryParams.page).toBeNull();
+  });
+
+  it('reloads when the same filter is applied again', () => {
+    start([job()]);
+    fixture.componentInstance.applyFilters();
+    expect(navigate).not.toHaveBeenCalled();
+    listRequest().flush([]);
+  });
+
+  it('moves to the last page when the current one no longer exists', () => {
+    params.next(convertToParamMap({ page: '9' }));
+    start([], 30);
+    expect(navigate.calls.mostRecent().args[1].queryParams.page).toBe(2);
+  });
+
+  it('saves a new status, and restores the old one when saving fails', () => {
+    start([job()]);
+    const select = row().querySelector('select')!;
+    expect(select.value).toBe('saved');
+
+    select.value = 'applied';
+    select.dispatchEvent(new Event('change'));
+    const saved = http.expectOne(`${API}/j1`);
+    expect(saved.request.body).toEqual({ status: 'applied' });
+    saved.flush({});
+    expect(fixture.componentInstance.jobs[0].status).toBe('applied');
+
+    select.value = 'offer';
+    select.dispatchEvent(new Event('change'));
+    http.expectOne(`${API}/j1`).flush({ detail: 'Nope' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(select.value).toBe('applied');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Nope');
+  });
+
+  it('opens the resume and cover letter of one job', () => {
+    start([job()]);
+    row().querySelector('button')!.click();
+    fixture.detectChanges();
+    http.expectOne(`${API}/j1`).flush({
+      ...job(),
+      requirement: 'Python, 4 years',
+      bot_note: 'Strong match',
+      notes: null,
+      resume_text: '# My resume',
+      resume_url: null,
+      cover_letter_text: 'Dear team',
+      cover_letter_url: null,
+    });
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${environment.apiUrl}/files`).flush([]);
+
+    const popup: HTMLElement = fixture.nativeElement.querySelector('app-job-details');
+    expect(popup.textContent).toContain('Strong match');
+    expect(popup.querySelector('[data-testid="job-document"]')!.textContent).toContain('My resume');
+    Array.from(popup.querySelectorAll('button')).find((b) => b.textContent!.includes('Cover letter'))!.click();
+    fixture.detectChanges();
+    expect(popup.querySelector('[data-testid="job-document"]')!.textContent).toContain('Dear team');
+  });
+});

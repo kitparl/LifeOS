@@ -82,6 +82,9 @@ _COLUMNS_TO_ENSURE: list[tuple[str, str, str]] = [
     ("routines", "end_date", "DATE"),
     ("routines", "skip_dates_json", "TEXT"),
     # Wishlist: target year / achieved date / status / priority (replaces cost & progress)
+    ("tracked_jobs", "match_score", "INTEGER"),
+    ("tracked_jobs", "resume_file_id", "VARCHAR(36)"),
+    ("tracked_jobs", "cover_letter_file_id", "VARCHAR(36)"),
     ("wishlist_items", "target_year", "INTEGER"),
     ("wishlist_items", "achieved_date", "DATE"),
     ("wishlist_items", "status", "VARCHAR(16) DEFAULT 'in_progress'"),

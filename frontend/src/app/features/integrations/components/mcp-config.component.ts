@@ -5,7 +5,7 @@ import { apiErrorMessage } from '../../../core/utils/http';
 import { CopyButtonComponent } from '../../developer/shared/copy-button.component';
 import { ChatGPTClientCreated, IntegrationsService, McpKey, McpKeyCreated, McpKeyDays, McpStatus } from '../services/integrations.service';
 
-const DOMAIN_LABELS: Record<string, string> = { dsa: 'DSA', qa: 'Q&A' };
+const DOMAIN_LABELS: Record<string, string> = { dsa: 'DSA', knowledge: 'Knowledge Notes', qa: 'Q&A' };
 
 /** Shared permission controls for Claude keys and ChatGPT OAuth clients. */
 @Component({

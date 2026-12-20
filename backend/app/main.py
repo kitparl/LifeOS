@@ -26,6 +26,7 @@ from app.modules.health.api import router as health_router
 from app.modules.integrations.api import router as integrations_router
 from app.modules.integrations.garmin.api import router as garmin_router
 from app.modules.integrations.mcp.api import router as mcp_router
+from app.modules.jobs.api import router as jobs_router
 from app.modules.journal.api import router as journal_router
 from app.modules.knowledge_notes.api import router as knowledge_notes_router
 from app.modules.memory.api import router as memory_router
@@ -144,6 +145,7 @@ app.include_router(communication_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(knowledge_notes_router, prefix="/api/v1")
 app.include_router(wishlist_router, prefix="/api/v1")
+app.include_router(jobs_router, prefix="/api/v1")
 app.include_router(search_router, prefix="/api/v1")
 app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(export_router, prefix="/api/v1")
