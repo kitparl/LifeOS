@@ -80,6 +80,7 @@ class TaskService:
         offset: int = 0,
         due_from: datetime | None = None,
         due_before: datetime | None = None,
+        parent_only: bool = True,
     ) -> tuple[list[TaskListItem], int]:
         tasks, total = await self.repo.list_tasks(
             user_id,
@@ -99,6 +100,7 @@ class TaskService:
             offset=offset,
             due_from=due_from,
             due_before=due_before,
+            parent_only=parent_only,
         )
         items: list[TaskListItem] = []
         assignments = await self.assignments.active_for_tasks([task.id for task in tasks])
@@ -120,6 +122,7 @@ class TaskService:
                     assigned_to=active.assignee_user_id if active else None,
                     assignment_status=active.status if active else None,
                     archived_at=t.archived_at,
+                    parent_id=t.parent_id,
                 )
             )
         return items, total

@@ -69,6 +69,8 @@ cd backend  && pytest -q && ruff check app
 cd frontend && npm run lint && npm run test:ci && npm run build
 ```
 
+Changes to row locks or transactions also need the [PostgreSQL test run](docs/mcp/README.md#feature-checklist), because SQLite ignores row locks.
+
 ## 5. Before/after ratings
 
 | Area | Before | After | Why |

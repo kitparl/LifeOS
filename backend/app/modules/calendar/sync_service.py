@@ -56,6 +56,7 @@ class CalendarSyncService:
         category: str = "personal",
         location: str | None = None,
         description: str | None = None,
+        is_free: bool = False,
     ) -> CalendarEvent:
         """Create or update the single calendar event linked to this source."""
         event = await self.get_by_source(user_id, source_module, source_id)
@@ -73,6 +74,7 @@ class CalendarSyncService:
         event.all_day = all_day
         event.category = category
         event.location = location
+        event.is_free = is_free
         if description is not None:
             event.description = description
 

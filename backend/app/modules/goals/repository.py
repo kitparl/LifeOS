@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.name_match import ids_with_name
 from app.core.pagination import Pagination, paginate
 from app.modules.goals.models import Goal, GoalItem, goal_habits, goal_routines
 from app.modules.habits.models import Habit
@@ -34,6 +35,9 @@ class GoalRepository:
             q = q.where(Goal.id.in_(select(goal_routines.c.goal_id).where(goal_routines.c.routine_id == routine_id)))
         q = q.order_by(Goal.updated_at.desc())
         return await paginate(self.db, q, Pagination(limit=limit, offset=offset), unique=True)
+
+    async def title_candidates(self, user_id: str, title: str) -> list[str]:
+        return await ids_with_name(self.db, Goal.title, title, Goal.user_id == user_id, Goal.status == "active")
 
     async def get_by_id(self, user_id: str, goal_id: str) -> Goal | None:
         result = await self.db.execute(self._base_query(user_id).where(Goal.id == goal_id))

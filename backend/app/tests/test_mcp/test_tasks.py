@@ -36,7 +36,8 @@ async def test_task_lifecycle_retries_and_notification(endpoint, call, caplog):
             )
         )
     task = await call("create_task", **CREATE)
-    assert task == await call("create_task", **CREATE)
+    assert task["replayed"] is False
+    assert await call("create_task", **CREATE) == {**task, "replayed": True}
     assert task["due_date"] == "2027-01-04T12:00:00Z"
     await call("create_task", error="conflict_refresh_before_retry", **{**CREATE, "title": "Other"})
     dup = await call("create_task", error="possible_duplicate", **{**CREATE, "idempotency_key": "invoice-2"})
@@ -44,7 +45,12 @@ async def test_task_lifecycle_retries_and_notification(endpoint, call, caplog):
     async with endpoint.factory() as db:
         assert await db.scalar(select(func.count()).select_from(PendingNotification)) == 1
         assert "private" not in (await db.scalar(select(Receipt.result)))
-        assert (await db.scalars(select(Audit.outcome).order_by(Audit.created_at))).all() == ["ok", "replayed"]
+        assert (await db.scalars(select(Audit.outcome).order_by(Audit.created_at))).all() == [
+            "ok",
+            "replayed",
+            "conflict_refresh_before_retry",
+            "possible_duplicate",
+        ]
     assert "private" not in caplog.text
     distinct = await call(
         "create_task", distinct_from=dup["candidate_ids"], **{**CREATE, "idempotency_key": "invoice-2"}
@@ -104,7 +110,7 @@ async def test_collaboration_and_scope(endpoint, actor, call):
 @pytest.mark.parametrize("test_database_url", ["file"], indirect=True)
 async def test_concurrent_retries_and_stale_updates(endpoint, actor, call):
     first, second = await asyncio.gather(call("create_task", **CREATE), call("create_task", **CREATE))
-    assert first == second
+    assert first["id"] == second["id"] and {first["replayed"], second["replayed"]} == {True, False}
     edits = await asyncio.gather(
         *(
             endpoint.executor.call(
@@ -127,11 +133,13 @@ async def test_rollback_retention_and_redaction(endpoint, call, monkeypatch, cap
         await call("create_task", **CREATE, error="internal_error")
     assert "secret-from-exception" not in caplog.text
     async with endpoint.factory() as db:
-        for table in (Task, Receipt, Audit, TaskStatusHistory):
+        for table in (Task, Receipt, TaskStatusHistory):
             assert await db.scalar(select(func.count()).select_from(table)) == 0
+        assert (await db.scalars(select(Audit.outcome))).all() == ["internal_error"]
     await call("create_task", **CREATE)
     async with endpoint.factory.begin() as db:
-        (await db.scalar(select(Audit))).created_at = utc_now() - timedelta(days=45)
+        for row in await db.scalars(select(Audit)):
+            row.created_at = utc_now() - timedelta(days=45)
     await endpoint.cleanup()
     async with endpoint.factory() as db:
         assert await db.scalar(select(Audit)) is None and await db.scalar(select(Receipt)) is not None
@@ -148,4 +156,5 @@ async def test_receipts_cannot_restore_lost_assignment_access(endpoint, call):
     args = dict(task_id=assigned.id, version=assigned.version, idempotency_key="complete-once")
     await call("complete_task", **args)
     # Completion closes the active assignment. Return no historical details to a former participant.
-    await call("complete_task", **args, error="not_found")
+    denied = await call("complete_task", **args, error="not_found")
+    assert denied["reason"] == "already_saved_but_no_longer_visible"

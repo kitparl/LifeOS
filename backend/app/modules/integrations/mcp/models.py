@@ -28,5 +28,5 @@ class Audit(Base):
     tool: Mapped[str] = mapped_column(String(64))
     operation: Mapped[str] = mapped_column(String(8))
     entity_id: Mapped[str | None] = mapped_column(String(36))
-    outcome: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(64))
     duration_ms: Mapped[int] = mapped_column(Integer)

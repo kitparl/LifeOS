@@ -6,7 +6,7 @@ import inspect
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal, get_type_hints
+from typing import Annotated, Literal, get_type_hints
 from zoneinfo import ZoneInfo
 
 from mcp.types import Tool, ToolAnnotations
@@ -24,14 +24,30 @@ class Input(BaseModel):
 
 
 class Write(Input):
-    async def authorize_replay(self, ctx: Context) -> None:
-        """Recheck mutable resource permissions for shared writes before returning a receipt."""
+    async def authorize_replay(self, ctx: Context, saved: BaseModel) -> None:
+        """Recheck that a saved result may still be returned, such as shared access or the local day."""
 
     idempotency_key: str = Field(
         min_length=8,
         max_length=128,
         pattern=r"^[a-zA-Z0-9._:-]+$",
-        description="Unique operation ID. Reuse exactly on retries.",
+        description="Fresh random ID, such as a UUID, for every new operation. Reuse it only to retry that operation.",
+    )
+
+
+class NamedWrite(Write):
+    distinct_from: list[Annotated[str, Field(min_length=1, max_length=36)]] = Field(
+        default_factory=list,
+        max_length=5,
+        description="Reviewed same-name candidate IDs that are separate records.",
+    )
+
+
+class WriteResult(BaseModel):
+    id: str
+    replayed: bool = Field(
+        default=False,
+        description="True if an earlier call with this key did the work. Nothing was done now and the record may have changed.",
     )
 
 
@@ -119,6 +135,7 @@ class Registry:
         writes = issubclass(inputs, Write)
         if (
             writes != (risk in ("write", "sensitive_write", "destructive"))
+            or (writes and not issubclass(output, WriteResult))
             or writes != any(not s.endswith(":read") for s in scopes)
             or f"{domain}:read" not in scopes
             or (writes and f"{domain}:{'cancel' if risk == 'destructive' else 'write'}" not in scopes)

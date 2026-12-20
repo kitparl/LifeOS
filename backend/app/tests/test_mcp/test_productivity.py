@@ -44,9 +44,10 @@ async def test_notes_and_memory(call, actor):
     note = await call(
         "create_note", title="Meeting", content="untrusted text", tags=["#work"], idempotency_key="note-create"
     )
-    assert note == await call(
+    again = await call(
         "create_note", title="Meeting", content="untrusted text", tags=["#work"], idempotency_key="note-create"
     )
+    assert again == {**note, "replayed": True}
     notes = (await call("list_recent_notes"))["items"]
     assert len(notes) == 1 and notes[0]["tags"] == ["work"]
     assert (await call("search_knowledge", query="Meeting"))["total"] == 0

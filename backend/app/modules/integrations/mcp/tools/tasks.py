@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from app.core.exceptions import BadRequestError
+from app.core.exceptions import NotFoundError
 from app.modules.tasks.schemas import (
     TaskCreate,
     TaskListItem,
@@ -17,8 +17,8 @@ from app.modules.tasks.schemas import (
 )
 from app.modules.tasks.service import TaskService
 
-from ..execution import Candidates
-from ..registry import Context, Input, Page, Registry, Write
+from ..errors import Refused, require_distinct
+from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
 from .dates import Deadline, deadline
 
 EntityId = Annotated[str, Field(min_length=1, max_length=36)]
@@ -35,10 +35,12 @@ class Filters(Page):
     due_today: bool = False
     overdue: bool = False
     include_archived: bool = False
+    include_subtasks: bool = False
 
 
 class Query(Filters):
     search: Title
+    include_subtasks: bool = True
 
 
 class Tasks(BaseModel):
@@ -50,7 +52,7 @@ class TaskId(Input):
     task_id: EntityId
 
 
-class NewTask(Write):
+class NewTask(NamedWrite):
     title: Title
     description: str | None = Field(None, max_length=8000)
     priority: TaskPriority = "medium"
@@ -58,11 +60,6 @@ class NewTask(Write):
     tags: Tags = Field(default_factory=list)
     due_date: Deadline | None = None
     recurrence: TaskRecurrence = "none"
-    distinct_from: list[EntityId] = Field(
-        default_factory=list,
-        max_length=5,
-        description="Reviewed same-title candidate IDs that are separate commitments.",
-    )
 
 
 class Subtask(NewTask):
@@ -72,8 +69,12 @@ class Subtask(NewTask):
 class Complete(Write, TaskId):
     version: int = Field(ge=1, strict=True)
 
-    async def authorize_replay(self, ctx: Context) -> None:
-        await TaskService(ctx.db).get_task(ctx.user_id, self.task_id)
+    async def authorize_replay(self, ctx: Context, saved: BaseModel) -> None:
+        try:
+            await TaskService(ctx.db).get_task(ctx.user_id, self.task_id)
+        except NotFoundError as exc:
+            # The earlier call worked, for example completing a shared task, which ends the assignment.
+            raise Refused("already_saved_but_no_longer_visible", status_code=exc.status_code) from None
 
 
 class Patch(Complete):
@@ -88,8 +89,7 @@ class Patch(Complete):
     recurrence: TaskRecurrence | None = None
 
 
-class SavedTask(BaseModel):
-    id: str
+class SavedTask(WriteResult):
     version: int
     status: str
     priority: str
@@ -102,13 +102,14 @@ class SavedTask(BaseModel):
 
 
 async def list_tasks(ctx: Context, args: Filters) -> Tasks:
-    """Page through owned or assigned tasks. Today and overdue follow the profile timezone."""
-    items, total = await TaskService(ctx.db).list_tasks(ctx.user_id, **args.model_dump())
+    """Page through owned or assigned tasks. Top level only unless include_subtasks is set. Today and overdue follow the profile timezone."""
+    filters = args.model_dump(exclude={"include_subtasks"})
+    items, total = await TaskService(ctx.db).list_tasks(ctx.user_id, parent_only=not args.include_subtasks, **filters)
     return Tasks(items=items, total=total)
 
 
 async def search_tasks(ctx: Context, args: Query) -> Tasks:
-    """Search task titles and descriptions before creating or moving a commitment. Clarify ambiguous matches."""
+    """Search task and subtask titles and descriptions before creating or moving a commitment. Clarify ambiguous matches."""
     return await list_tasks(ctx, args)
 
 
@@ -128,8 +129,7 @@ async def create_task(ctx: Context, args: NewTask) -> SavedTask:
     service = TaskService(ctx.db)
     parent = args.parent_id if isinstance(args, Subtask) else None
     matches = await service.title_candidates(ctx.user_id, args.title, parent)
-    if set(matches) - set(args.distinct_from):
-        raise Candidates(matches)
+    require_distinct(matches, args.distinct_from)
     fields = args.model_dump(exclude={"idempotency_key", "distinct_from", "due_date"})
     data = TaskCreate(**fields, due_date=deadline(args.due_date, ctx.zone))
     return SavedTask.of(await service.create_task(ctx.user_id, data))
@@ -143,12 +143,12 @@ async def add_subtask(ctx: Context, args: Subtask) -> SavedTask:
 async def update_task(ctx: Context, args: Patch) -> SavedTask:
     """Patch one task with its current version. Omit unchanged fields. Null clears description, category or due_date. [] clears tags."""
     fields = args.model_dump(exclude_unset=True, exclude={"idempotency_key", "task_id", "version"})
-    if (
-        not fields
-        or ("status_reason" in fields and not args.status)
-        or any(v is None and k not in {"description", "category", "due_date"} for k, v in fields.items())
-    ):
-        raise BadRequestError()
+    if not fields:
+        raise Refused("no_changes_given")
+    if "status_reason" in fields and not args.status:
+        raise Refused("status_required_with_status_reason", "status")
+    if cleared := [k for k, v in fields.items() if v is None and k not in {"description", "category", "due_date"}]:
+        raise Refused("field_cannot_be_cleared", *cleared)
     if "due_date" in fields:
         fields["due_date"] = deadline(args.due_date, ctx.zone)
     data = TaskUpdate(version=args.version, **fields)

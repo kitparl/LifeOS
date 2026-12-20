@@ -1,11 +1,11 @@
 """Small productivity capabilities. Never return linked records from other domains."""
 
-from datetime import time
+from datetime import date, time
 from typing import Annotated, Generic, TypeVar
 
+from fastapi import status
 from pydantic import BaseModel, Field
 
-from app.core.exceptions import BadRequestError
 from app.modules.goals.schemas import GoalCreate, GoalListItem, GoalStatus
 from app.modules.goals.service import GoalService
 from app.modules.habits.schemas import HabitCreate, HabitFrequency, HabitListItem
@@ -16,10 +16,12 @@ from app.modules.routines.schemas import RoutineCreate, RoutineListItem
 from app.modules.routines.service import RoutineService
 from app.modules.wishlist.service import WishlistService
 
-from ..registry import Context, Input, Page, Registry, Write
-from .dates import CalendarDate
+from ..errors import Refused, require_distinct
+from ..registry import Context, Input, NamedWrite, Page, Registry, Write, WriteResult
+from .dates import CalendarDate, day_for
 
 Item = TypeVar("Item", bound=BaseModel)
+KEYS = {"idempotency_key", "distinct_from"}
 
 
 class Results(BaseModel, Generic[Item]):
@@ -27,34 +29,40 @@ class Results(BaseModel, Generic[Item]):
     total: int
 
 
-class Saved(BaseModel):
-    id: str
+class Saved(WriteResult):
+    """Minimal receipt for a new record."""
 
 
 class Active(Page):
     active_only: bool = True
 
 
-class NewHabit(Write):
+class NewHabit(NamedWrite):
     name: str = Field(min_length=1, max_length=120)
     frequency: HabitFrequency
     description: str | None = Field(None, max_length=4000)
 
 
+class Checked(WriteResult):
+    day: date
+    completed_today: bool
+    streak: int
+
+
 class CheckIn(Write):
     habit_id: str = Field(min_length=1, max_length=36)
 
-
-class Checked(Saved):
-    completed_today: bool
-    streak: int
+    async def authorize_replay(self, ctx: Context, saved: BaseModel) -> None:
+        # Yesterday's receipt would otherwise claim the habit is done today.
+        if isinstance(saved, Checked) and saved.day != day_for("today", ctx.zone):
+            raise Refused("key_already_used_on_another_day", "idempotency_key", status_code=status.HTTP_409_CONFLICT)
 
 
 class GoalFilter(Page):
     status: GoalStatus | None = "active"
 
 
-class NewGoal(Write):
+class NewGoal(NamedWrite):
     title: str = Field(min_length=1, max_length=200)
     target_date: CalendarDate | None = None
     description: str | None = Field(None, max_length=4000)
@@ -66,7 +74,7 @@ class Block(Input):
     end_time: time
 
 
-class NewRoutine(Write):
+class NewRoutine(NamedWrite):
     name: str = Field(min_length=1, max_length=120)
     days_of_week: list[Annotated[int, Field(ge=0, le=6, strict=True)]] = Field(min_length=1, max_length=7)
     start_date: CalendarDate
@@ -91,14 +99,18 @@ async def list_habits(ctx: Context, args: Active) -> Results[HabitListItem]:
 
 async def create_habit(ctx: Context, args: NewHabit) -> Saved:
     """Create one named habit with an explicit frequency. Check existing habits first."""
-    data = HabitCreate(**args.model_dump(exclude={"idempotency_key"}))
-    return Saved(id=(await HabitService(ctx.db).create_habit(ctx.user_id, data)).id)
+    service = HabitService(ctx.db)
+    require_distinct(await service.name_candidates(ctx.user_id, args.name), args.distinct_from)
+    data = HabitCreate(**args.model_dump(exclude=KEYS))
+    return Saved(id=(await service.create_habit(ctx.user_id, data)).id)
 
 
 async def check_in_habit(ctx: Context, args: CheckIn) -> Checked:
     """Record an explicitly completed habit today in the user's timezone. Do not infer completion from plans."""
     habit = await HabitService(ctx.db).complete_today(ctx.user_id, args.habit_id)
-    return Checked(id=habit.id, completed_today=habit.completed_today, streak=habit.streak)
+    return Checked(
+        id=habit.id, day=day_for("today", ctx.zone), completed_today=habit.completed_today, streak=habit.streak
+    )
 
 
 async def list_goals(ctx: Context, args: GoalFilter) -> Results[GoalListItem]:
@@ -111,8 +123,10 @@ async def list_goals(ctx: Context, args: GoalFilter) -> Results[GoalListItem]:
 
 async def create_goal(ctx: Context, args: NewGoal) -> Saved:
     """Create one personal goal. Check existing goals first and omit unknown target dates."""
-    data = GoalCreate(**args.model_dump(exclude={"idempotency_key"}))
-    return Saved(id=(await GoalService(ctx.db).create_goal(ctx.user_id, data)).id)
+    service = GoalService(ctx.db)
+    require_distinct(await service.title_candidates(ctx.user_id, args.title), args.distinct_from)
+    data = GoalCreate(**args.model_dump(exclude=KEYS))
+    return Saved(id=(await service.create_goal(ctx.user_id, data)).id)
 
 
 async def list_routines(ctx: Context, args: Active) -> Results[RoutineListItem]:
@@ -124,9 +138,11 @@ async def list_routines(ctx: Context, args: Active) -> Results[RoutineListItem]:
 async def create_routine(ctx: Context, args: NewRoutine) -> Saved:
     """Create one weekly routine using profile-local wall times and weekdays 0 (Mon) through 6 (Sun). Check existing routines first."""
     if any(b.start_time.tzinfo or b.end_time.tzinfo for b in args.blocks):
-        raise BadRequestError()
-    data = RoutineCreate(**args.model_dump(exclude={"idempotency_key"}), timezone=ctx.zone.key)
-    return Saved(id=(await RoutineService(ctx.db).create_routine(ctx.user_id, data)).id)
+        raise Refused("block_times_must_not_have_an_offset", "blocks")
+    service = RoutineService(ctx.db)
+    require_distinct(await service.name_candidates(ctx.user_id, args.name), args.distinct_from)
+    data = RoutineCreate(**args.model_dump(exclude=KEYS), timezone=ctx.zone.key)
+    return Saved(id=(await service.create_routine(ctx.user_id, data)).id)
 
 
 async def list_wishlist(ctx: Context, args: Page) -> Results[Wish]:

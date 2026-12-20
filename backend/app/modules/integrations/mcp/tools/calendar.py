@@ -1,10 +1,11 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, tzinfo
 from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, model_validator
+from pydantic_core import PydanticCustomError
 from typing_extensions import Self
 
-from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.core.timezone import as_utc, utc_now
 from app.modules.calendar.schemas import (
     EventCategory,
@@ -15,11 +16,13 @@ from app.modules.calendar.schemas import (
     EventUpdate,
 )
 from app.modules.calendar.service import CalendarService
+from app.modules.integrations.google_calendar.mapping import changed_fields
+from app.modules.integrations.google_calendar.sync_service import GoogleCalendarSyncService
 from app.modules.routines.service import ROUTINE_SOURCE_MODULE
 
-from ..execution import Candidates
-from ..registry import Context, Input, Page, Registry, Write
-from .dates import Day, Instant, day_for, day_window
+from ..errors import Candidates, Refused
+from ..registry import Context, Input, Page, Registry, Write, WriteResult
+from .dates import Day, Instant, day_for, day_window, in_utc
 
 GOOGLE = "google_calendar"
 
@@ -31,7 +34,9 @@ class Window(Input):
     @model_validator(mode="after")
     def check_range(self) -> Self:
         if not timedelta() < self.end - self.start <= timedelta(days=32):
-            raise ValueError("Use a positive interval up to 32 days")
+            raise PydanticCustomError(
+                "interval_must_be_positive_up_to_32_days", "Use a positive interval up to 32 days"
+            )
         return self
 
 
@@ -62,6 +67,7 @@ class Occurrence(BaseModel):
     location: str | None
     source_module: str | None
     read_only: bool
+    blocks_time: bool = Field(True, description="False for birthdays and Google events shown as free")
 
 
 class Details(Occurrence):
@@ -121,17 +127,15 @@ class Patch(Revision):
     recurrence: EventRecurrence | None = None
 
 
-class SavedEvent(BaseModel):
-    id: str
+class SavedEvent(WriteResult):
     updated_at: datetime
     starts_at: datetime
     ends_at: datetime | None
     all_day: bool
-    google: Literal["not_pushed", "patch_accepted"]
+    google: Literal["not_pushed", "patch_accepted", "no_change"]
 
 
-class Cancelled(BaseModel):
-    id: str
+class Cancelled(WriteResult):
     cancelled: Literal[True] = True
 
 
@@ -148,6 +152,10 @@ def visible(ctx: Context, event: EventListItem | EventResponse) -> bool:
     )
 
 
+def blocks_time(event: EventListItem | EventResponse) -> bool:
+    return not event.is_free and event.event_kind != "birthday"
+
+
 async def occurrences(ctx: Context, start: datetime, end: datetime) -> list[Occurrence]:
     events, _ = await CalendarService(ctx.db).list_events(ctx.user_id, start=start, end=end, limit=None)
     rows = []
@@ -156,6 +164,7 @@ async def occurrences(ctx: Context, start: datetime, end: datetime) -> list[Occu
             row = Occurrence.model_validate(event, from_attributes=True)
             if event.source_module == ROUTINE_SOURCE_MODULE or event.event_kind == "immutable":
                 row.read_only = True
+            row.blocks_time = blocks_time(event)
             rows.append(row)
     return rows
 
@@ -179,21 +188,25 @@ async def get_event(ctx: Context, args: EventId) -> Details:
     event = await CalendarService(ctx.db).get_event(ctx.user_id, args.event_id)
     if not visible(ctx, event):
         raise NotFoundError()
-    return Details.model_validate(event, from_attributes=True)
+    details = Details.model_validate(event, from_attributes=True)
+    details.blocks_time = blocks_time(event)
+    return details
 
 
 async def check_availability(ctx: Context, args: Window) -> Availability:
-    """Check visible calendar conflicts before writing. Results cover only the named sources."""
-    rows = await occurrences(ctx, args.start, args.end)
+    """Check visible calendar conflicts before writing. Birthdays and events shown as free do not count. Results cover only the named sources."""
+    rows = [e for e in await occurrences(ctx, args.start, args.end) if e.blocks_time]
     return Availability(coverage=coverage(ctx), available=not rows, conflicts=rows[:10], total=len(rows))
 
 
 async def find_free_slots(ctx: Context, args: Slots) -> Free:
-    """Find up to 20 gaps in visible calendars. Events without duration block their start minute."""
+    """Find up to 20 gaps in visible calendars. Other all-day events fill the day. Events without duration block their start minute."""
     cursor = args.start
     result = []
     minimum = timedelta(minutes=args.minimum_minutes)
     for item in await occurrences(ctx, args.start, args.end):
+        if not item.blocks_time:
+            continue
         start = as_utc(item.starts_at)
         end = as_utc(item.ends_at) if item.ends_at else start
         if start - cursor >= minimum:
@@ -204,13 +217,15 @@ async def find_free_slots(ctx: Context, args: Slots) -> Free:
     return Free(coverage=coverage(ctx), intervals=result[:20], more=len(result) > 20)
 
 
-def check_times(ctx: Context, start: datetime, end: datetime | None, all_day: bool) -> None:
-    if not end or not timedelta() < end - start <= timedelta(days=366):
-        raise BadRequestError()
-    if all_day and (
-        start.astimezone(ctx.zone).time() != time.min or end.astimezone(ctx.zone).time() != time(23, 59, 59)
-    ):
-        raise BadRequestError()
+def check_times(zone: tzinfo, start: datetime, end: datetime | None, all_day: bool) -> None:
+    if not end:
+        raise Refused("ends_at_required", "ends_at")
+    if end <= start:
+        raise Refused("ends_at_must_be_after_starts_at_send_both_to_move", "starts_at", "ends_at")
+    if end - start > timedelta(days=366):
+        raise Refused("longer_than_366_days", "starts_at", "ends_at")
+    if all_day and (start.astimezone(zone).time() != time.min or end.astimezone(zone).time() != time(23, 59, 59)):
+        raise Refused("all_day_needs_profile_local_00_00_00_to_23_59_59", "starts_at", "ends_at")
 
 
 async def check_duplicates(ctx: Context, title: str, start: datetime, exclude: set[str]) -> None:
@@ -228,7 +243,7 @@ async def check_duplicates(ctx: Context, title: str, start: datetime, exclude: s
 
 async def create_event(ctx: Context, args: Create) -> SavedEvent:
     """Create a local event after checking availability. Use offsets. All-day spans local 00:00:00 to 23:59:59 inclusive. No Google push."""
-    check_times(ctx, args.starts_at, args.ends_at, args.all_day)
+    check_times(ctx.zone, args.starts_at, args.ends_at, args.all_day)
     await check_duplicates(ctx, args.title, args.starts_at, set(args.distinct_from))
     data = EventCreate(**args.model_dump(exclude={"idempotency_key", "distinct_from"}))
     event = await CalendarService(ctx.db).create_event(ctx.user_id, data)
@@ -249,29 +264,39 @@ async def locked(ctx: Context, args: Revision, google: bool = False) -> EventRes
 async def edit(ctx: Context, args: Patch, google: bool) -> SavedEvent:
     event = await locked(ctx, args, google)
     fields = args.model_dump(exclude_unset=True, exclude={"event_id", "updated_at", "idempotency_key"})
-    if not fields or any(v is None and k not in {"description", "location"} for k, v in fields.items()):
-        raise BadRequestError()
-    if google and {"category", "recurrence"} & fields.keys():
-        raise BadRequestError()
+    if not fields:
+        raise Refused("no_changes_given")
+    if cleared := [k for k, v in fields.items() if v is None and k not in {"description", "location"}]:
+        raise Refused("field_cannot_be_cleared", *cleared)
+    if google and (managed := sorted({"category", "recurrence"} & fields.keys())):
+        raise Refused("not_editable_on_google_events", *managed)
     if event.event_kind == "birthday" and "recurrence" in fields and args.recurrence != "yearly":
-        raise BadRequestError()
-    start = args.starts_at or as_utc(event.starts_at)
-    end = args.ends_at or (as_utc(event.ends_at) if event.ends_at else None)
+        raise Refused("birthdays_repeat_yearly", "recurrence")
+    zone: tzinfo = ctx.zone
+    all_day = fields.get("all_day", event.all_day)
+    if google and all_day:
+        # Callers give profile-local days. Google stores dates, so keep the same days in its calendar's zone.
+        zone = await GoogleCalendarSyncService(ctx.db).calendar_zone(ctx.user_id)
+        for key in {"starts_at", "ends_at"} & fields.keys():
+            fields[key] = in_utc(fields[key].astimezone(ctx.zone).replace(tzinfo=zone))
+    start = fields.get("starts_at") or as_utc(event.starts_at)
+    end = fields.get("ends_at") or (as_utc(event.ends_at) if event.ends_at else None)
     if {"starts_at", "ends_at", "all_day"} & fields.keys():
-        check_times(ctx, start, end, fields.get("all_day", event.all_day))
+        check_times(zone, start, end, all_day)
     if {"title", "starts_at"} & fields.keys():
         await check_duplicates(ctx, args.title or event.title, start, {event.id})
+    outcome = "not_pushed" if not google else "patch_accepted" if changed_fields(event, fields) else "no_change"
     saved = await CalendarService(ctx.db).update_event(ctx.user_id, event.id, EventUpdate(**fields))
-    return SavedEvent.model_validate({**saved.model_dump(), "google": "patch_accepted" if google else "not_pushed"})
+    return SavedEvent.model_validate({**saved.model_dump(), "google": outcome})
 
 
 async def update_event(ctx: Context, args: Patch) -> SavedEvent:
-    """Patch a native event or entire native series with updated_at. Check availability first. Null clears description or location."""
+    """Patch a native event or entire native series with updated_at. Check availability first. To move an event send both starts_at and ends_at, because an omitted end stays where it is. Null clears description or location."""
     return await edit(ctx, args, False)
 
 
 async def update_google_event(ctx: Context, args: Patch) -> SavedEvent:
-    """Edit a writable Google import through two-way sync. Omit recurrence and category. Reconcile any failure before retry."""
+    """Edit a writable Google import through two-way sync. Omit recurrence and category. Only changed fields are sent. A changed field overwrites a newer Google edit of that field that is not imported yet. Reconcile any failure before retry."""
     return await edit(ctx, args, True)
 
 

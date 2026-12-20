@@ -72,8 +72,10 @@ async def get_daily_briefing(ctx: Context, args: Input) -> Briefing:
     result = Briefing(
         clock=await get_local_time(ctx, args),
         scheduled=await list_events(ctx, ListEvents(start=start, end=end)),
-        due_today=await list_tasks(ctx, Filters(scope="all", due_today=True, incomplete_only=True)),
-        overdue=await list_tasks(ctx, Filters(scope="all", overdue=True)),
+        due_today=await list_tasks(
+            ctx, Filters(scope="all", due_today=True, incomplete_only=True, include_subtasks=True)
+        ),
+        overdue=await list_tasks(ctx, Filters(scope="all", overdue=True, include_subtasks=True)),
     )
     if "lifeos_list_goals" in ctx.allowed:
         result.goals = (await list_goals(ctx, GoalFilter(limit=5))).items
@@ -89,7 +91,7 @@ async def get_weekly_overview(ctx: Context, args: Week) -> Overview:
     start, end = day_window(monday, ctx.zone, 7)
     scheduled = await list_events(ctx, ListEvents(start=start, end=end, limit=30))
     items, total = await TaskService(ctx.db).list_tasks(
-        ctx.user_id, scope="all", incomplete_only=True, due_from=start, due_before=end, limit=30
+        ctx.user_id, scope="all", incomplete_only=True, due_from=start, due_before=end, limit=30, parent_only=False
     )
     return Overview(
         monday=monday, timezone=ctx.zone.key, scheduled=scheduled, deadlines=items, more_deadlines=total > len(items)

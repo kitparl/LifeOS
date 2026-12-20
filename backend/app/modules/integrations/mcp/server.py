@@ -1,12 +1,16 @@
 """Stateless Streamable HTTP over a dedicated bearer-only ASGI boundary."""
 
 import asyncio
+import hashlib
 import json
 import logging
 from contextlib import asynccontextmanager
+from ipaddress import IPv6Address, ip_address, ip_network
 from urllib.parse import urlsplit
 
 import httpx
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI, Request, status
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -16,18 +20,32 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
+from app.core.cache import TtlCache
 from app.core.database import async_session_factory
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.timezone import IST
 from app.modules.auth.repository import UserRepository
 
-from .auth import Principal, authenticate
-from .config import Policy
+from .auth import KEY_PREFIX, Principal, authenticate
+from .config import Policy, load_policy
 from .execution import Executor, purge_audit
 from .models import Audit, Receipt
 from .registry import Registry
+from .tools import build_registry
 
 logger = logging.getLogger(__name__)
 METADATA = "/.well-known/oauth-protected-resource"
+
+
+def network(host: str) -> str:
+    """One IPv6 host usually controls a whole /64, so count the network rather than the address."""
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(address, IPv6Address):
+        return str(address.ipv4_mapped or ip_network((address, 64), strict=False))
+    return host
 
 
 class Endpoint:
@@ -37,8 +55,12 @@ class Endpoint:
         registry.validate_policy(policy)
         self.policy, self.registry, self.factory = policy, registry, factory
         self.executor = Executor(registry, policy, factory)
+        # Unrecognized callers share these two. Recognized credentials only use their own user limit,
+        # so a flood of anonymous requests cannot lock the owner out.
         self.global_limit = SlidingWindowLimiter(600, 60)
         self.ip_limit = SlidingWindowLimiter(180, 60)
+        # Digest of recently accepted OAuth tokens to their user. Every request is still introspected.
+        self.recognized: TtlCache[str] = TtlCache(600, max_entries=256)
         self.user_limit = SlidingWindowLimiter(policy.requests_per_minute, 60)
         self.http: httpx.AsyncClient | None = None
         self.manager: StreamableHTTPSessionManager | None = None
@@ -89,10 +111,39 @@ class Endpoint:
     async def cleanup(self) -> None:
         await purge_audit(self.factory, self.policy.audit_days)
 
+    def schedule(self, scheduler: AsyncIOScheduler) -> None:
+        # A fixed time, like the other purges. An interval would restart with every deployment.
+        scheduler.add_job(
+            self.cleanup,
+            trigger=CronTrigger(hour=0, minute=9, timezone=IST),
+            id="mcp_audit_retention",
+            replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=3600,
+        )
+
+    def _scopes(self) -> list[str]:
+        return sorted({s for c in self.registry.tools.values() if c.enabled(self.policy) for s in c.scopes})
+
+    def _admit(self, request: Request) -> bool:
+        """Budget for callers without a recognized credential."""
+        # Fixed buckets bound memory even under rotating source addresses.
+        source = network(request.client.host) if request.client else "unknown"
+        if self.ip_limit.hit(str(hash(source) % 1024)) and self.global_limit.hit("all"):
+            return True
+        logger.warning('{"event":"mcp_limit","level":"ingress"}')
+        return False
+
+    def _admit_user(self, user_id: str) -> bool:
+        if self.user_limit.hit(user_id):
+            return True
+        logger.warning('{"event":"mcp_limit","level":"user"}')
+        return False
+
     def _challenge(self, invalid: bool) -> Response:
         challenge = "Bearer"
         if self.policy.oauth:
-            challenge += f' resource_metadata="{self.policy.origin}{METADATA}/mcp"'
+            challenge += f' resource_metadata="{self.policy.origin}{METADATA}/mcp", scope="{" ".join(self._scopes())}"'
             if invalid:
                 challenge += ', error="invalid_token"'
         logger.warning(json.dumps({"event": "mcp_auth", "outcome": "invalid" if invalid else "missing"}))
@@ -108,32 +159,41 @@ class Endpoint:
             or request.scope["query_string"]
         ):
             return Response(status_code=status.HTTP_403_FORBIDDEN)
-        # Fixed buckets bound memory even under rotating source addresses.
-        ip = request.client.host if request.client else "unknown"
-        if not self.ip_limit.hit(str(hash(ip) % 1024)) or not self.global_limit.hit("all"):
-            logger.warning('{"event":"mcp_limit","level":"ingress"}')
-            return Response(status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+        too_many = Response(status_code=status.HTTP_429_TOO_MANY_REQUESTS)
         if not self.http or not self.manager:
             return Response(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
         if request.url.path.startswith(METADATA) and self.policy.oauth:
-            scopes = sorted({s for c in self.registry.tools.values() if c.enabled(self.policy) for s in c.scopes})
+            if not self._admit(request):
+                return too_many
             return JSONResponse(
                 dict(
                     resource=self.policy.resource,
                     authorization_servers=[self.policy.oauth.issuer],
-                    scopes_supported=scopes,
+                    scopes_supported=self._scopes(),
                     bearer_methods_supported=["header"],
                 )
             )
         scheme, _, token = headers.get("authorization", "").partition(" ")
         if scheme.lower() != "bearer" or len(headers.getlist("authorization")) != 1:
-            return self._challenge(bool(scheme))
+            return self._challenge(bool(scheme)) if self._admit(request) else too_many
+        # API keys are checked locally, so only a wrong one uses the shared budget. An unknown OAuth
+        # token must pass it first, because checking one costs a call to the provider.
+        is_key = token.startswith(KEY_PREFIX)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        user = None if is_key else self.recognized.get(token_hash)
+        if user and not self._admit_user(user):
+            return too_many
+        if not is_key and not user and not self._admit(request):
+            return too_many
         actor = await authenticate(self.policy, self.http, token)
         if actor is None:
-            return self._challenge(True)
-        if not self.user_limit.hit(actor.grant.user_id):
-            logger.warning('{"event":"mcp_limit","level":"user"}')
-            return Response(status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+            if user:
+                self.recognized.set(token_hash, user, ttl=0)
+            return too_many if is_key and not self._admit(request) else self._challenge(True)
+        if not user and not self._admit_user(actor.grant.user_id):
+            return too_many
+        if not is_key:
+            self.recognized.set(token_hash, actor.grant.user_id)
         async with self.factory() as db:
             if not await UserRepository(db).get_timezone(actor.grant.user_id):
                 return self._challenge(True)
@@ -159,3 +219,13 @@ class Endpoint:
         request.state.mcp_actor = result
         assert self.manager
         await self.manager.handle_request(scope, receive, send)
+
+
+def create_endpoint(filename: str) -> Endpoint | None:
+    """An unusable policy leaves MCP off. It must not stop the rest of LifeOS from starting."""
+    registry = build_registry()
+    try:
+        return Endpoint(load_policy(filename), registry)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("MCP is disabled: %s", exc)
+        return None

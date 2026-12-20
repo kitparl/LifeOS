@@ -1,5 +1,7 @@
 # LifeOS MCP independent review handover
 
+> Historical record of the first implementation. [MCP_REMEDIATION.md](MCP_REMEDIATION.md) describes later changes and takes precedence where they differ.
+
 **Review state** — Implemented and tested locally on `feature/lifeos-mcp`. Disabled by default. No push, merge, provider provisioning or production deployment. Public connector acceptance remains open.
 
 | Revision | Commit |

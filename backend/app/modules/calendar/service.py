@@ -75,6 +75,7 @@ def expand_recurring_event(
                     location=event.location,
                     source_module=event.source_module,
                     source_id=event.source_id or event.id,
+                    is_free=bool(event.is_free),
                 )
             )
         cursor_date += timedelta(days=1)

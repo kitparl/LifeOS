@@ -6,6 +6,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 from time import monotonic
+from zoneinfo import ZoneInfo
 
 from fastapi import status
 from mcp.types import CallToolResult, TextContent
@@ -23,10 +24,13 @@ from app.modules.auth.repository import UserRepository
 
 from .auth import Principal
 from .config import Policy
+from .errors import Candidates, Refused
 from .models import Audit, Receipt
-from .registry import Capability, Context, Registry, Write
+from .registry import Capability, Context, Registry, Write, WriteResult
 
 logger = logging.getLogger(__name__)
+MAX_TEXT = 8000
+TRUNCATED = "\n[Truncated by LifeOS. Open the app for the full text.]"
 ERRORS = {
     status.HTTP_413_CONTENT_TOO_LARGE: "result_too_large_reduce_limit",
     status.HTTP_404_NOT_FOUND: "not_found",
@@ -36,25 +40,32 @@ ERRORS = {
 }
 
 
-class Candidates(Exception):
-    """Only pass previously authorized LifeOS entity IDs."""
-
-    def __init__(self, ids: list[str]):
-        self.ids = ids[:5]
-
-
 def digest(*parts: object) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def timestamps(value):
-    """SQLite returns naive UTC. Normalize nested service DTOs before JSON serialization."""
+def check_text(value: object) -> None:
+    """Refuse text PostgreSQL cannot store, and shortened text that would overwrite the full original."""
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise Refused("nul_character_not_allowed")
+        if TRUNCATED.strip() in value:
+            raise Refused("truncated_text_not_allowed")
+    elif isinstance(value, (list, dict)):
+        for item in value.values() if isinstance(value, dict) else value:
+            check_text(item)
+
+
+def presentable(value: object) -> object:
+    """Mark SQLite's naive values as UTC and shorten long text so one record cannot exceed the result limit."""
     if isinstance(value, datetime):
         return as_utc(value)
+    if isinstance(value, str) and len(value) > MAX_TEXT:
+        return value[:MAX_TEXT] + TRUNCATED
     if isinstance(value, list):
-        return [timestamps(v) for v in value]
+        return [presentable(v) for v in value]
     if isinstance(value, dict):
-        return {key: timestamps(v) for key, v in value.items()}
+        return {key: presentable(v) for key, v in value.items()}
     return value
 
 
@@ -74,8 +85,10 @@ async def reserve(db: AsyncSession, actor: Principal, name: str, args: Write) ->
         if saved is None or saved.fingerprint != fingerprint:
             raise ConflictError("Idempotency conflict") from None
         return saved, True
-    # Serialize duplicate checks across different keys for this owner on Postgres.
-    await db.execute(select(User.id).where(User.id == grant.user_id).with_for_update())
+    # Serialize duplicate checks across different keys for this owner on Postgres. key_share keeps
+    # foreign key checks unblocked: the UI locks a task first and then inserts rows that reference
+    # this user, so a plain FOR UPDATE here would deadlock with it.
+    await db.execute(select(User.id).where(User.id == grant.user_id).with_for_update(key_share=True))
     return row, False
 
 
@@ -112,13 +125,18 @@ class Executor:
             details = {"candidate_ids": exc.ids}
         except ValidationError as exc:
             outcome = "invalid_arguments"
+            errors = exc.errors(include_url=False, include_context=False, include_input=False)
             details = {
-                "fields": [
-                    e["loc"][0] for e in exc.errors() if e["loc"] and cap and e["loc"][0] in cap.inputs.model_fields
-                ][:5]
+                "fields": [e["loc"][0] for e in errors if e["loc"] and cap and e["loc"][0] in cap.inputs.model_fields][
+                    :5
+                ],
+                # Pydantic's type is a fixed code. Its message can repeat caller input.
+                "reasons": list(dict.fromkeys(e["type"] for e in errors))[:5],
             }
         except AppError as exc:
             outcome = ERRORS.get(exc.status_code, "invalid_request")
+            if isinstance(exc, Refused):
+                details = {"reason": exc.reason, "fields": exc.fields}
         except asyncio.TimeoutError:
             outcome = "timeout_check_state"
         except Exception as exc:
@@ -139,12 +157,35 @@ class Executor:
                     )
                 )
             )
+        await self._record_failure(audit, outcome, started)
         error = json.dumps(dict(error=outcome, correlation_id=audit.id, **details))
         return CallToolResult(isError=True, content=[TextContent(type="text", text=error)])
+
+    async def _record_failure(self, audit: Audit, outcome: str, started: float) -> None:
+        """The call's own transaction is gone, so use a short separate one. Volume is bounded by the user limit."""
+        row = Audit(
+            id=audit.id,
+            user_id=audit.user_id,
+            client=audit.client,
+            tool=audit.tool,
+            operation=audit.operation,
+            outcome=outcome,
+            duration_ms=int((monotonic() - started) * 1000),
+        )
+
+        async def save() -> None:
+            async with self.factory.begin() as db:
+                db.add(row)
+
+        try:
+            await asyncio.wait_for(save(), timeout=2)
+        except Exception as exc:
+            logger.error("MCP audit of %s failed (%s)", row.id, type(exc).__name__)
 
     async def _execute(
         self, cap: Capability, actor: Principal, allowed: frozenset[str], arguments: dict, audit: Audit, started: float
     ) -> str:
+        check_text(arguments)
         args = cap.inputs.model_validate_json(json.dumps(arguments))
         async with self.factory() as db:
             receipt, replay = None, False
@@ -153,15 +194,17 @@ class Executor:
             zone = await UserRepository(db).get_timezone(actor.grant.user_id)
             if not zone:
                 raise ForbiddenError()
-            ctx = Context(db, actor, safe_zone(zone), allowed)
+            ctx = Context(db, actor, safe_zone(zone, ZoneInfo("UTC")), allowed)
             if replay and receipt and isinstance(args, Write):
-                await args.authorize_replay(ctx)
                 data = cap.output.model_validate_json(decrypt(receipt.result))
+                await args.authorize_replay(ctx, data)
+                if isinstance(data, WriteResult):
+                    data.replayed = True
             else:
                 data = await cap.handler(ctx, args)
             if type(data) is not cap.output:
                 raise TypeError("Tool output does not match manifest")
-            result = cap.output.model_validate(timestamps(data.model_dump())).model_dump_json()
+            result = cap.output.model_validate(presentable(data.model_dump())).model_dump_json()
             if len(result.encode()) > 65536:
                 raise PayloadTooLargeError()
             if receipt and not replay:

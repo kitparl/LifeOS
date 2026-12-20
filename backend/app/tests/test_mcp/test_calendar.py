@@ -98,7 +98,7 @@ async def test_google_write_guard_failure_and_replay(endpoint, call, monkeypatch
     patch.side_effect = None
     result = await call("update_google_event", **args)
     assert result["google"] == "patch_accepted"
-    assert await call("update_google_event", **args) == result and patch.await_count == 2
+    assert await call("update_google_event", **args) == {**result, "replayed": True} and patch.await_count == 2
 
 
 @pytest.mark.parametrize(

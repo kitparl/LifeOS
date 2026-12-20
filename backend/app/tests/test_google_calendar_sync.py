@@ -357,6 +357,33 @@ async def test_two_way_pushes_linked_edits_and_deletes_only(client, fake_google)
     assert len(fake_google.patched) == 1
 
 
+async def test_full_form_save_pushes_only_what_changed(client, fake_google):
+    """The calendar form sends every field. Unchanged ones must not undo newer edits made in Google."""
+    headers, uid = await _login(client)
+    fake_google.scope = SCOPE_READWRITE
+    fake_google.events = [_gevent("g1", "Imported", datetime.now(timezone.utc) + timedelta(days=1))]
+    await _connect(client, headers, uid, mode="two_way")
+    ev = (await _events(client, headers))[0]
+    form = {"title": ev["title"], "description": "", "location": None, "all_day": False,
+            "starts_at": ev["starts_at"], "ends_at": ev["ends_at"], "category": "work"}
+    url = f"{API}/calendar/events/{ev['id']}"
+    assert (await client.patch(url, headers=headers, json=form)).status_code == 200
+    assert fake_google.patched == []
+    assert (await client.patch(url, headers=headers, json={**form, "location": "Room 2"})).status_code == 200
+    assert fake_google.patched[-1] == ("g1", {"location": "Room 2"})
+    later = (datetime.fromisoformat(ev["ends_at"].replace("Z", "+00:00")) + timedelta(hours=1)).isoformat()
+    assert (await client.patch(url, headers=headers, json={**form, "location": "Room 2", "ends_at": later})).status_code == 200
+    assert set(fake_google.patched[-1][1]) == {"start", "end"}
+
+
+async def test_import_records_events_shown_as_free(client, fake_google):
+    headers, uid = await _login(client)
+    soon = datetime.now(timezone.utc) + timedelta(days=1)
+    fake_google.events = [_gevent("g1", "Free", soon, transparency="transparent"), _gevent("g2", "Busy", soon)]
+    await _connect(client, headers, uid)
+    assert {e["title"]: e["is_free"] for e in await _events(client, headers)} == {"Free": True, "Busy": False}
+
+
 async def test_two_way_google_failure_rolls_back_local_edit(client, fake_google, monkeypatch):
     headers, uid = await _login(client)
     fake_google.scope = SCOPE_READWRITE

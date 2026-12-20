@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.name_match import ids_with_name
 from app.core.timezone import as_utc, local_day_start_utc, safe_zone, utc_now
 from app.modules.auth.repository import UserRepository
 from app.modules.tasks.models import ACTIVE_ASSIGNMENT_STATUSES, OPEN_TASK_STATUSES, Task, TaskAssignment
@@ -47,6 +48,9 @@ class TaskRepository:
         effective_parent_only = False if scope == "assigned_to_me" else parent_only
         if effective_parent_only:
             q = q.where(Task.parent_id.is_(None))
+        elif not parent_only and not include_archived:
+            # Archiving a task hides its subtasks without archiving them.
+            q = q.where(~Task.parent.has(Task.archived_at.is_not(None)))
 
         if scope == "owned":
             q = q.where(Task.user_id == user_id)
@@ -124,12 +128,11 @@ class TaskRepository:
         return list(result.scalars().unique().all()), int(total)
 
     async def title_candidates(self, user_id: str, title: str, parent_id: str | None) -> list[str]:
-        query = select(Task.id).where(
+        return await ids_with_name(
+            self.db, Task.title, title,
             Task.user_id == user_id, Task.parent_id == parent_id, self._not_deleted(),
             Task.archived_at.is_(None), Task.status.in_(OPEN_TASK_STATUSES),
-            func.lower(func.trim(Task.title)) == title.strip().lower(),
-        ).order_by(Task.updated_at.desc()).limit(5)
-        return list(await self.db.scalars(query))
+        )
 
     async def get_by_id(self, user_id: str, task_id: str) -> Task | None:
         """Owner-scoped get (backward compatible)."""

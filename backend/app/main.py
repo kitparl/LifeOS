@@ -72,7 +72,7 @@ async def lifespan(app: FastAPI):
 
     scheduler = start_scheduler()
     if mcp_endpoint:
-        scheduler.add_job(mcp_endpoint.cleanup, "interval", hours=24, id="mcp_audit_retention", replace_existing=True)
+        mcp_endpoint.schedule(scheduler)
     await load_all_scheduled_jobs()
 
     from app.modules.dsa.runtime import start_judge, stop_judge
@@ -120,12 +120,11 @@ app.add_middleware(
 )
 mcp_endpoint = None
 if settings.mcp_config_file:
-    from app.modules.integrations.mcp.config import load_policy
-    from app.modules.integrations.mcp.server import Endpoint
-    from app.modules.integrations.mcp.tools import build_registry
+    from app.modules.integrations.mcp.server import create_endpoint
 
-    mcp_endpoint = Endpoint(load_policy(settings.mcp_config_file), build_registry())
-    mcp_endpoint.install(app)
+    mcp_endpoint = create_endpoint(settings.mcp_config_file)
+    if mcp_endpoint:
+        mcp_endpoint.install(app)
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")

@@ -5,9 +5,12 @@ This is a rollout guide for an approved release. No public service or provider i
 ## Configure credentials
 
 1. Choose a public HTTPS origin without a trailing slash. Use its exact `/mcp` URL as the OAuth resource. No query string, prefix rewrite, trailing slash or redirect is expected. Use a dedicated, least-privileged test user first. Verify the immutable LifeOS user ID through the existing authenticated profile. Check its timezone.
-2. Store a UTF-8 JSON policy outside the repo, static directory and uploads. Restrict it to the service account, for example mode 0600. Keep backups private. Point `MCP_CONFIG_FILE` in backend/.env or the systemd environment at its absolute path. Unknown properties, tools, domains or scopes fail startup. Validate offline before restarting. All policy edits require restart.
+2. Store a UTF-8 JSON policy outside the repo, static directory and uploads. Restrict it to the service account, for example mode 0600. Keep backups private. Point `MCP_CONFIG_FILE` in backend/.env or the systemd environment at its absolute path. An unreadable file or an unknown property, tool, domain or scope turns MCP off and logs `MCP is disabled`. The rest of LifeOS still starts, so a healthy /health does not prove that MCP is on. Validate offline before restarting and check /mcp/ready afterwards. All policy edits, including key revocation, require a restart.
 3. Prefer an external OAuth authorization server. Choose one supporting [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization), discoverable issuer metadata, exact redirect allowlists, authorization code with required S256 PKCE, consent, short-lived access tokens, revocation, secure refresh rotation, resource indicators and authenticated [RFC 7662 introspection](https://www.rfc-editor.org/rfc/rfc7662). Register the connector and a separate confidential introspection client. Pin the HTTPS issuer and introspection URL. Do not accept resource URLs or provider endpoints from tool arguments.
-4. Configure the provider to issue access tokens for the full resource URL and to return active true, exact iss, aud string or array containing the resource, sub, client_id, integer exp, space-delimited scope and token_type Bearer. If present, nbf must be reached and token_use must be access or access_token. The provider must distinguish access tokens from ID and refresh tokens and support Basic client authentication on introspection. The endpoint is queried on each request with no token cache. An issuer that omits these required claims needs configuration before use. End-user subject and connector client ID together select the grant. Effective scopes are the intersection. Set the provider's scope defaults and consent screen to least privilege.
+4. Configure the provider to issue access tokens for the full resource URL and to return active true, exact iss, aud string or array containing the resource, sub, client_id, integer exp, space-delimited scope and token_type Bearer. If present, nbf must be reached and token_use must be access or access_token. The provider must distinguish access tokens from ID and refresh tokens and support Basic client authentication on introspection. The endpoint is queried on each request with no token cache. An issuer that omits these required claims needs configuration before use. End-user subject and connector client ID together select the grant. Effective scopes are the intersection. Set the provider's scope defaults and consent screen to least privilege. Each rejected token logs an `mcp_token` event naming the failed claims, never their values. `grant` means the token is valid but its subject and client ID match no grant.
+5. Use a pre-registered client, or a client ID metadata document whose client ID stays the same. Do not use dynamic client registration. [Claude registers a new client on every fresh connection](https://claude.com/docs/connectors/building/authentication.md) that way, so the pinned grant stops matching after a reconnect.
+
+No provider has been tested with LifeOS yet. Record the first one that passes the staging checklist below.
 
 Example read-only policy with illustrative values. Replace every placeholder privately.
 
@@ -38,7 +41,7 @@ Example read-only policy with illustrative values. Replace every placeholder pri
 
 ### Optional static bearer key
 
-A connector that supports custom bearer headers can connect without an issuer. Use a new high-entropy key per connection. The `los_` prefix is reserved and prevents keys from being sent to introspection. Unlike OAuth, possession alone conveys the configured grants until expiry or removal. Generate the key locally in a private directory. This writes the key once to a new private file and prints only its digest.
+This is the simplest first pilot, because it needs no OAuth provider. A connector that supports custom bearer headers can connect without an issuer. Use a new high-entropy key per connection. The `los_` prefix is reserved and prevents keys from being sent to introspection. Unlike OAuth, possession alone conveys the configured grants until expiry or removal. Generate the key locally in a private directory. This writes the key once to a new private file and prints only its digest.
 
 ```bash
 umask 077
@@ -94,7 +97,7 @@ ExecStart=
 ExecStart=/home/ubuntu/LifeOS/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
 ```
 
-Keep the backend private. For the existing same-origin Caddy site, preserve normal routes and add the body matcher. Use exactly one reverse proxy for this site. Caddy terminates HTTPS and forwards Host and scheme to loopback. Do not trust proxy headers from arbitrary addresses. Set appropriate edge request timeouts and rate limits, including a slow-body timeout. Disable body, query and credential logging at all proxies. See [Caddy request limits](https://caddyserver.com/docs/caddyfile/directives/request_body) and [proxy headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+Keep the backend private. For the existing same-origin Caddy site, preserve normal routes and add the body matcher. Use exactly one reverse proxy for this site. Standard Caddy has no rate limiter. For an edge limit use a Caddy build with a rate limit module, the hosting firewall or a CDN. LifeOS also has its own limits, described under troubleshooting. Caddy terminates HTTPS and forwards Host and scheme to loopback. Do not trust proxy headers from arbitrary addresses. Set appropriate edge request timeouts and rate limits, including a slow-body timeout. Disable body, query and credential logging at all proxies. See [Caddy request limits](https://caddyserver.com/docs/caddyfile/directives/request_body) and [proxy headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
 
 ```caddyfile
 lifeos.example.org {
@@ -121,14 +124,29 @@ Expect a healthy backend and a 401 challenge. Metadata exists only for OAuth. Va
 
 ## Client connections
 
-**Claude** — Follow [Anthropic's remote connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Use the exact public URL ending in /mcp. For OAuth choose your own registered connector client, allow `https://claude.ai/api/mcp/auth_callback` at the issuer, supply that connector's ID and secret when required and complete consent. Never give Claude the introspection secret. Alternatively, for key-enabled accounts use API key with Authorization Bearer and enter the raw key. Check tool permissions and start with read-only actions. Use the [assistant guidance](README.md#suggested-assistant-instructions).
+**Claude** — Follow [Anthropic's remote connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Use the exact public URL ending in /mcp. For OAuth choose your own registered connector client, allow `https://claude.ai/api/mcp/auth_callback` at the issuer, supply that connector's ID and secret when required and complete consent. Never give Claude the introspection secret. Alternatively add an `Authorization` request header with the value `Bearer los_...`, including the word Bearer. Claude's documentation lists [request headers](https://claude.com/docs/connectors/custom/add-unlisted.md#authenticate-with-request-headers) for custom connectors on all plans. Check tool permissions and start with read-only actions. Use the [assistant guidance](README.md#suggested-assistant-instructions).
 
 **ChatGPT and Codex** — Follow [OpenAI's authentication guidance](https://developers.openai.com/plugins/build/auth). Copy the exact redirect URI and client ID shown for that surface. Configure authorization metadata, S256, resource indicators and issuer identification consistently. Account for CIMD, dynamic registration or a predefined client at the issuer. Add the actual issued client ID to the grant. Changes to registration can require updating that mapping. The server uses standard names and structured results. This does not guarantee app-directory eligibility, availability of write tools, deep research search/fetch support or client support for the negotiated version.
 
+### Staging connection checklist
+
+Not performed yet. Run it on staging with a dedicated user and record the date, client version and result of each step. Requirement 25 stays open until it passes.
+
+| Step | Expected |
+|---|---|
+| Connect Claude with the key or the chosen OAuth provider | Connected. No `mcp_token` event |
+| List tools | Only the granted tools |
+| Read today's schedule and tasks | Matches the UI |
+| Call a tool outside the grant | `forbidden`, with a matching audit row |
+| Enable writes, create one task, then retry with the same key | One task. The second result has `replayed: true` |
+| Edit that task in the UI and through Claude together | No server error |
+| Disconnect and reconnect | Still works without changing the grant |
+| Revoke the key or token | Next call returns 401 |
+
 ## Monitor, troubleshoot and roll back
 
-- Review `journalctl -u lifeos`. Count mcp_auth invalid vs missing (discovery probes), mcp_limit, and mcp_call by outcome, operation and tool. Group durations by tool to track p95 and timeout trends. Investigate sustained denials, sudden volume, failed synchronization or outbox growth. The JSON payload follows the standard app log prefix. Restrict journal access and set host log retention separately.
-- The mcp_audit table stores committed successes and replays with correlation ID, timestamp, local user, client digest prefix, tool, operation, duration and single entity ID when available. Errors live in sanitized logs. APScheduler purges audit rows older than audit_days every 24 hours while enabled. Receipts are separate, encrypted and retained to prevent late duplicates. Monitor growth. Deleting receipts or restoring an older DB reopens replay risk.
+- Review `journalctl -u lifeos`. Count mcp_auth invalid vs missing (discovery probes), mcp_token by rejected claim, mcp_limit, and mcp_call by outcome, operation and tool. Group durations by tool to track p95 and timeout trends. Investigate sustained denials, sudden volume, failed synchronization or outbox growth. The JSON payload follows the standard app log prefix. Restrict journal access and set host log retention separately.
+- The mcp_audit table stores successes, replays, and denied or failed calls with correlation ID, timestamp, local user, client digest prefix, tool, operation, outcome, duration and, for successes, the entity ID. If the database is unavailable the failure is only in the log. Requests rejected before a user is known are also only in the log. APScheduler purges audit rows older than audit_days daily at 00:09 IST while enabled. Receipts are separate, encrypted and retained to prevent late duplicates. Monitor growth. Deleting receipts or restoring an older DB reopens replay risk.
 - For example, run this aggregate in a restricted database session. It contains no returned user content.
 
 ```sql
@@ -142,10 +160,13 @@ ORDER BY calls DESC;
 |---|---|
 | 404 or SPA HTML | Check enabled policy, service revision, host, exact path, SPA routing and proxy rewrites. |
 | 401 or no tools | Check expiration, provider availability, exact iss/aud/sub/client_id, effective scopes, domains and feature switches. Reconnect after grant changes. |
-| 403, 413 or 429 | Verify scheme, host, Origin, absence of query, request size and credential mapping. Back off on rate limits. Per process limits are 600 total and 180 per hashed IP bucket per minute, plus 60 per user by default. |
+| 403, 413 or 429 | Verify scheme, host, Origin, absence of query, request size and credential mapping. Back off on rate limits. Limits are per worker process. Requests without a recognized credential share 600 per minute in total and 180 per source network (an IPv4 address or IPv6 /64). Recognized credentials skip those and use the user limit, 60 per minute by default. API keys are always recognized. An OAuth token is recognized for 10 minutes after it was last accepted, so a new connection can still wait during an attack. |
 | 503 | Check startup, both tables, DB pool, issuer and introspection credentials. Auth budget is 6 seconds and HTTPX uses 4-second timeouts with up to eight connections. |
-| invalid_arguments or invalid_request | Correct fields, offsets, IDs and ranges. Each result JSON is capped at 64 KiB before transport wrapping. Reduce result limit or use UI for unusually large records. |
+| invalid_arguments or invalid_request | Correct the named fields using the reason codes. Each result JSON is capped at 64 KiB before transport wrapping. For result_too_large_reduce_limit lower the limit. |
+| LifeOS works but /mcp returns 404 | Look for `MCP is disabled` in the log and fix the policy file. |
 | possible_duplicate or conflict_refresh_before_retry | Inspect candidate IDs or reread current state. Never overwrite a concurrent change automatically. A changed request needs a new operation key after reviewing the old outcome. |
 | timeout_check_state, sync_failed_reconcile_before_retry or internal_error | The tool budget is 15 seconds. Check committed records and Google first. For local transport retries reuse the exact key and arguments. After possible Google acceptance reconcile via normal sync before deciding on another edit. Check provider status, event revision and after-commit delivery separately. |
+
+**Google editing** — The call to Google happens inside the database transaction. On PostgreSQL the edited event stays locked and the same user's other MCP writes wait, for up to the 15-second tool budget. Other UI writes continue. Do not enable lifeos_update_google_event on SQLite, where the whole database would be locked for that time.
 
 **Emergency disable** — Block the route at the edge, revoke provider access and refresh tokens or remove key grants, clear MCP_CONFIG_FILE in every applicable source and restart lifeos. Confirm denial and normal UI health. Roll back to the reviewed previous release if needed. Retain additive tables and restore credentials and DB together only after reconciliation. Task history can explain changes. It is not a complete undo log. Remote effects and permanent deletion may need manual recovery. Regularly review scopes, expiring approvals, SDK maintenance releases, provider credentials, certificate renewal and a private restore rehearsal.
