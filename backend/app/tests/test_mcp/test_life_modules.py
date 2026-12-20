@@ -3,7 +3,6 @@
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
-import pytest
 from app.core.timezone import utc_now
 from app.modules.calendar.models import CalendarEvent
 from app.modules.communication.models import WritingEvaluation, WritingPractice
@@ -17,31 +16,11 @@ from app.modules.finance.schemas import LoanCreate
 from app.modules.finance.service import FinanceService
 from app.modules.health.models import HealthDay
 from app.modules.integrations.mcp.auth import Principal
-from app.modules.integrations.mcp.config import Grant
 from app.modules.news.models import NewsSavedArticle
 from app.modules.running.models import Run
 from sqlalchemy import func, select
 
 NEW_DOMAINS = ("running", "health", "communication", "dsa", "news", "travel", "finance")
-
-
-@pytest.fixture
-def keys():
-    """Fresh operation keys, as a client would send."""
-    numbers = iter(range(1000))
-    return lambda: {"idempotency_key": f"operation-{next(numbers)}"}
-
-
-@pytest.fixture
-def bob(actor):
-    grant = Grant(
-        user_id="bob",
-        client_id="bob",
-        key_sha256="b" * 64,
-        expires_at=utc_now() + timedelta(days=1),
-        scopes=actor.scopes,
-    )
-    return Principal(grant, grant.scopes)
 
 
 async def test_runs(endpoint, call, keys, bob):

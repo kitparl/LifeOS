@@ -60,8 +60,10 @@ class QAService:
         offset: int = 0,
         include_answer: bool = True,
         deleted: bool = False,
+        purge: bool = True,
     ) -> tuple[list[QAListItem], int]:
-        await self.purge_expired()
+        if purge:
+            await self.purge_expired()
         entries, total = await self.repo.list_entries(
             user_id,
             search=search,
@@ -91,8 +93,12 @@ class QAService:
         await self.repo.ensure_type(user_id, clean)
         return clean
 
-    async def get_entry(self, user_id: str, entry_id: str) -> QAResponse:
-        await self.purge_expired()
+    async def question_candidates(self, user_id: str, question: str) -> list[str]:
+        return await self.repo.question_candidates(user_id, question)
+
+    async def get_entry(self, user_id: str, entry_id: str, *, purge: bool = True) -> QAResponse:
+        if purge:
+            await self.purge_expired()
         entry = get_or_404(await self.repo.get_by_id(user_id, entry_id), "Q&A entry not found")
         return self._to_response(entry)
 

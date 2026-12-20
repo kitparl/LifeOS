@@ -37,7 +37,7 @@ from .tools import build_registry
 logger = logging.getLogger(__name__)
 METADATA = "/.well-known/oauth-protected-resource"
 # Sensitive domains that users may tick for their own keys. Memory, knowledge and Google edits need an operator policy.
-PRIVATE_DOMAINS = frozenset({"finance", "health", "notes"})
+PRIVATE_DOMAINS = frozenset({"finance", "health", "notes", "qa"})
 
 
 def network(host: str) -> str:

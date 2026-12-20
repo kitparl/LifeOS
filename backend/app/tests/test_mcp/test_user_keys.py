@@ -93,8 +93,8 @@ async def test_read_only_key_sees_only_its_tools_until_it_expires(client, mcp):
 async def test_offered_access_marks_private_areas(client, mcp):
     headers = await sign_up(client, "curious")
     offered = {d["name"]: d for d in (await client.get(API, headers=headers)).json()["domains"]}
-    assert {name for name, d in offered.items() if d["private"]} == {"finance", "health", "notes"}
-    assert {name for name, d in offered.items() if not d["writable"]} == {"dsa", "news", "planner"}
+    assert {name for name, d in offered.items() if d["private"]} == {"finance", "health", "notes", "qa"}
+    assert {name for name, d in offered.items() if not d["writable"]} == {"dsa", "news"}
     assert offered.keys() == {
         "calendar",
         "communication",
@@ -106,6 +106,7 @@ async def test_offered_access_marks_private_areas(client, mcp):
         "news",
         "notes",
         "planner",
+        "qa",
         "routines",
         "running",
         "tasks",

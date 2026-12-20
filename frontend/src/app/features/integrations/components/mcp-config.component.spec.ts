@@ -20,6 +20,7 @@ const status = (over: Partial<McpStatus> = {}): McpStatus => ({
     { name: 'calendar', writable: true, private: false },
     { name: 'habits', writable: true, private: false },
     { name: 'health', writable: true, private: true },
+    { name: 'qa', writable: true, private: true },
     { name: 'tasks', writable: true, private: false },
   ],
   keys: [],
@@ -84,6 +85,26 @@ describe('McpConfigComponent', () => {
     health.querySelector('input')!.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('your health records');
+    fixture.componentInstance.toggle('qa');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('your health, Q&A records');
+  });
+
+  it('selects every area at once and clears them again', () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="mcp-select-all"]')!;
+    const ticked = () => [...el.querySelectorAll<HTMLInputElement>('fieldset input')].map((i) => i.checked);
+    expect(button.textContent).toContain('Select all');
+    button.click();
+    fixture.detectChanges();
+    expect(ticked()).toEqual([true, true, true, true, true]);
+    expect(button.textContent).toContain('Clear all');
+    expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('health, Q&A');
+    button.click();
+    fixture.detectChanges();
+    expect(ticked()).toEqual([false, false, false, false, false]);
+    expect(button.textContent).toContain('Select all');
   });
 
   it('counts only keys that still work', () => {

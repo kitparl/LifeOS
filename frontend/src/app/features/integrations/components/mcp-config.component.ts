@@ -5,6 +5,8 @@ import { apiErrorMessage } from '../../../core/utils/http';
 import { CopyButtonComponent } from '../../developer/shared/copy-button.component';
 import { IntegrationsService, McpKey, McpKeyCreated, McpKeyDays, McpStatus } from '../services/integrations.service';
 
+const DOMAIN_LABELS: Record<string, string> = { dsa: 'DSA', qa: 'Q&A' };
+
 /** Creates and revokes the keys Claude uses to reach LifeOS. A new key is shown once, right after it is created. */
 @Component({
   selector: 'app-mcp-config',
@@ -105,6 +107,14 @@ import { IntegrationsService, McpKey, McpKeyCreated, McpKeyDays, McpStatus } fro
                   </label>
                 }
               </fieldset>
+              <button
+                type="button"
+                class="text-xs self-start underline"
+                data-testid="mcp-select-all"
+                (click)="toggleAll(s)"
+              >
+                {{ allSelected(s) ? 'Clear all' : 'Select all' }}
+              </button>
               @if (selectedPrivate(s); as names) {
                 <p style="color: var(--text-muted)" data-testid="mcp-private">
                   Claude will receive your {{ names }} records when it uses them.
@@ -166,13 +176,13 @@ export class McpConfigComponent implements OnInit {
   }
 
   domainLabel(name: string): string {
-    return name === 'dsa' ? 'DSA' : name;
+    return DOMAIN_LABELS[name] ?? name;
   }
 
   selectedPrivate(status: McpStatus): string {
     return status.domains
       .filter((d) => d.private && this.selected.has(d.name))
-      .map((d) => d.name)
+      .map((d) => this.domainLabel(d.name))
       .join(', ');
   }
 
@@ -186,6 +196,16 @@ export class McpConfigComponent implements OnInit {
 
   toggle(domain: string): void {
     if (!this.selected.delete(domain)) this.selected.add(domain);
+  }
+
+  allSelected(status: McpStatus): boolean {
+    return status.domains.every((d) => this.selected.has(d.name));
+  }
+
+  toggleAll(status: McpStatus): void {
+    const clear = this.allSelected(status);
+    this.selected.clear();
+    if (!clear) status.domains.forEach((d) => this.selected.add(d.name));
   }
 
   load(): void {

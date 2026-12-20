@@ -51,6 +51,10 @@ class WriteResult(BaseModel):
     )
 
 
+class WholeText(BaseModel):
+    """A result whose text must never be shortened, such as a document that is edited and saved back."""
+
+
 class Page(Input):
     limit: int = Field(default=10, ge=1, le=30, strict=True)
     offset: int = Field(default=0, ge=0, le=10000, strict=True)

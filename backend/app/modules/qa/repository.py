@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core import taxonomy
+from app.core.name_match import ids_with_name
 from app.core.retention import purge_older_than
 from app.core.timezone import utc_now
 from app.modules.qa.models import QAEntry, QAType, QAVersion
@@ -94,6 +95,17 @@ class QARepository:
             q = q.limit(limit)
         result = await self.db.execute(q)
         return list(result.scalars().all()), int(total)
+
+    async def question_candidates(self, user_id: str, question: str) -> list[str]:
+        """Same question, leaving out deep personal entries so their existence is not revealed."""
+        return await ids_with_name(
+            self.db,
+            QAEntry.question,
+            question,
+            QAEntry.user_id == user_id,
+            QAEntry.deleted_at.is_(None),
+            QAEntry.is_deep_personal.is_(False),
+        )
 
     async def list_type_names(self, user_id: str) -> list[str]:
         return await taxonomy.list_names(self.db, QAType, user_id)

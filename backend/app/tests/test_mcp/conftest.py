@@ -73,3 +73,22 @@ def call(endpoint, actor):
         return body
 
     return run
+
+
+@pytest.fixture
+def keys():
+    """Fresh operation keys, as a client would send."""
+    numbers = iter(range(1000))
+    return lambda: {"idempotency_key": f"operation-{next(numbers)}"}
+
+
+@pytest.fixture
+def bob(actor):
+    grant = Grant(
+        user_id="bob",
+        client_id="bob",
+        key_sha256="b" * 64,
+        expires_at=utc_now() + timedelta(days=1),
+        scopes=actor.scopes,
+    )
+    return Principal(grant, grant.scopes)

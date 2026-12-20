@@ -26,7 +26,7 @@ from .auth import Principal
 from .config import Policy
 from .errors import Candidates, Refused
 from .models import Audit, Receipt
-from .registry import Capability, Context, Registry, Write, WriteResult
+from .registry import Capability, Context, Registry, WholeText, Write, WriteResult
 
 logger = logging.getLogger(__name__)
 MAX_TEXT = 8000
@@ -58,16 +58,16 @@ def check_text(value: object) -> None:
             check_text(item)
 
 
-def presentable(value: object) -> object:
+def presentable(value: object, shorten: bool = True) -> object:
     """Mark SQLite's naive values as UTC and shorten long text so one record cannot exceed the result limit."""
     if isinstance(value, datetime):
         return as_utc(value)
-    if isinstance(value, str) and len(value) > MAX_TEXT:
+    if shorten and isinstance(value, str) and len(value) > MAX_TEXT:
         return value[:MAX_TEXT] + TRUNCATED
     if isinstance(value, list):
-        return [presentable(v) for v in value]
+        return [presentable(v, shorten) for v in value]
     if isinstance(value, dict):
-        return {key: presentable(v) for key, v in value.items()}
+        return {key: presentable(v, shorten) for key, v in value.items()}
     return value
 
 
@@ -206,7 +206,8 @@ class Executor:
                 data = await cap.handler(ctx, args)
             if type(data) is not cap.output:
                 raise TypeError("Tool output does not match manifest")
-            result = cap.output.model_validate(presentable(data.model_dump())).model_dump_json()
+            visible = presentable(data.model_dump(), shorten=not isinstance(data, WholeText))
+            result = cap.output.model_validate(visible).model_dump_json()
             if len(result.encode()) > 65536:
                 raise PayloadTooLargeError()
             if receipt and not replay:

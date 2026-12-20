@@ -8,7 +8,9 @@ from . import (
     health,
     news,
     notes,
+    planner,
     productivity,
+    qa,
     running,
     tasks,
     travel,
@@ -30,6 +32,8 @@ def build_registry() -> Registry:
         news,
         travel,
         finance,
+        planner,
+        qa,
     ):
         module.register(registry)
     return registry
