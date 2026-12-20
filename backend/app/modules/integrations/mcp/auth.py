@@ -8,13 +8,14 @@ from dataclasses import dataclass
 
 import httpx
 from pydantic import BaseModel, ConfigDict, StrictBool, ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.timezone import utc_now
 
 from .config import Grant, Policy
+from .keys import KEY_PREFIX, find_grant
 
 logger = logging.getLogger(__name__)
-KEY_PREFIX = "los_"
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,9 @@ def _is_active(response: httpx.Response) -> bool:
     return response.json().get("active") is True
 
 
-async def authenticate(policy: Policy, http: httpx.AsyncClient, token: str) -> Principal | None:
+async def authenticate(
+    policy: Policy, http: httpx.AsyncClient, token: str, factory: async_sessionmaker[AsyncSession] | None = None
+) -> Principal | None:
     if not token or len(token) > 8192 or not token.isascii() or any(ch.isspace() for ch in token):
         return None
     if token.startswith(KEY_PREFIX):
@@ -60,6 +63,10 @@ async def authenticate(policy: Policy, http: httpx.AsyncClient, token: str) -> P
                 and grant.expires_at > utc_now()
             ):
                 return Principal(grant, grant.scopes)
+        if policy.user_keys and factory:
+            async with factory() as db:
+                grant = await find_grant(db, digest)
+            return Principal(grant, grant.scopes) if grant else None
         return None
 
     provider = policy.oauth

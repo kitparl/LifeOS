@@ -158,6 +158,14 @@ class Registry:
     def allowed(self, policy: Policy, actor: Principal) -> frozenset[str]:
         return frozenset(name for name, cap in self.tools.items() if cap.permits(policy, actor))
 
+    def grantable(self, policy: Policy) -> dict[str, frozenset[str]]:
+        """Plain read and write scopes per domain that users may give their own keys."""
+        scopes = set().union(*(cap.scopes for cap in self.tools.values() if cap.enabled(policy)))
+        return {
+            domain: frozenset(s for s in scopes if s in (f"{domain}:read", f"{domain}:write"))
+            for domain in sorted({s.split(":")[0] for s in scopes})
+        }
+
     def validate_policy(self, policy: Policy) -> None:
         if (
             (policy.disabled_tools | policy.sensitive_tools) - self.tools.keys()

@@ -5,6 +5,7 @@ import { GarminConfigComponent } from './components/garmin-config.component';
 import { GithubConfigComponent } from './components/github-config.component';
 import { GoogleCalendarConfigComponent } from './components/google-calendar-config.component';
 import { TelegramConfigComponent } from './components/telegram-config.component';
+import { McpConfigComponent } from './components/mcp-config.component';
 import { NewsProviderConfigComponent } from './components/news-provider-config.component';
 import { WordnikConfigComponent } from './components/wordnik-config.component';
 import { GoogleMapsConfigComponent } from './components/google-maps-config.component';
@@ -27,6 +28,7 @@ import {
     WordnikConfigComponent,
     NewsProviderConfigComponent,
     GoogleMapsConfigComponent,
+    McpConfigComponent,
   ],
   template: `
     <div class="space-y-4">
@@ -75,6 +77,8 @@ import {
               [description]="p.description"
               (connectionsChanged)="loadConnections()"
             />
+          } @else if (p.provider === 'mcp') {
+            <app-mcp-config [displayName]="p.display_name" [description]="p.description" />
           } @else {
             <div class="panel text-sm">
               <p class="font-medium">{{ p.display_name }}</p>

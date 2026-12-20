@@ -42,6 +42,7 @@ PROVIDER_CATALOG: list[IntegrationProviderInfo] = [
     IntegrationProviderInfo(provider="wordnik", display_name="Wordnik", description="Dictionary, related words, and Word of the Day", oauth_required=False, group="language"),
     IntegrationProviderInfo(provider="freenewsapi", display_name="FreeNewsAPI", description="Live news feed for the News page", oauth_required=False, group="news"),
     IntegrationProviderInfo(provider="google_maps", display_name="Google Maps", description="Place names, search, routes and elevation for Travel (optional)", oauth_required=False),
+    IntegrationProviderInfo(provider="mcp", display_name="Claude (MCP)", description="Let Claude read and update your LifeOS data", oauth_required=False),
 ]
 
 # Providers whose config_json holds encrypted secrets and is managed only by dedicated endpoints.

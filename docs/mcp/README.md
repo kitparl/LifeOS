@@ -1,6 +1,6 @@
 # LifeOS MCP
 
-LifeOS exposes 34 reviewed tools through an optional authenticated Streamable HTTP endpoint at `/mcp`. No separate daemon or UI is required. With an empty `MCP_CONFIG_FILE` there is no endpoint. LifeOS owns the data. The client decides when to call a tool.
+LifeOS exposes 34 reviewed tools through an optional authenticated Streamable HTTP endpoint at `/mcp`. No separate daemon is required. With `MCP_ENABLED` unset and an empty `MCP_CONFIG_FILE` there is no endpoint. Users create and revoke their own keys in Integrations, see [quick setup](operations.md#quick-setup). LifeOS owns the data. The client decides when to call a tool.
 
 - [Catalog and permission matrix](catalog.md) lists every implementation, scope combination, risk, annotation and schema fingerprint.
 - [Repository analysis and decisions](architecture.md) maps services, side effects, exclusions and trust boundaries.

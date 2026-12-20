@@ -25,6 +25,7 @@ from app.modules.habits.api import router as habits_router
 from app.modules.health.api import router as health_router
 from app.modules.integrations.api import router as integrations_router
 from app.modules.integrations.garmin.api import router as garmin_router
+from app.modules.integrations.mcp.api import router as mcp_router
 from app.modules.journal.api import router as journal_router
 from app.modules.knowledge_notes.api import router as knowledge_notes_router
 from app.modules.memory.api import router as memory_router
@@ -119,10 +120,13 @@ app.add_middleware(
     expose_headers=["X-Total-Count", "X-Total-Amount", "Content-Range", "Accept-Ranges", "Content-Length", "ETag"],
 )
 mcp_endpoint = None
-if settings.mcp_config_file:
+app.state.mcp_endpoint = None
+if settings.mcp_enabled or settings.mcp_config_file:
     from app.modules.integrations.mcp.server import create_endpoint
 
-    mcp_endpoint = create_endpoint(settings.mcp_config_file)
+    mcp_endpoint = create_endpoint(
+        settings.mcp_config_file, user_keys=settings.mcp_enabled, origin=settings.mcp_origin
+    )
     if mcp_endpoint:
         mcp_endpoint.install(app)
 
@@ -154,6 +158,7 @@ app.include_router(memory_router, prefix="/api/v1")
 app.include_router(ocr_router, prefix="/api/v1")
 # Garmin first: its fixed paths (e.g. /integrations/garmin/sync) must win over /integrations/{conn_id}/sync.
 app.include_router(garmin_router, prefix="/api/v1")
+app.include_router(mcp_router, prefix="/api/v1")
 app.include_router(integrations_router, prefix="/api/v1")
 app.include_router(activities_router, prefix="/api/v1")
 app.include_router(health_router, prefix="/api/v1")

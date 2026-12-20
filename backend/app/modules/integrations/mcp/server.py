@@ -26,9 +26,10 @@ from app.core.rate_limit import SlidingWindowLimiter
 from app.core.timezone import IST
 from app.modules.auth.repository import UserRepository
 
-from .auth import KEY_PREFIX, Principal, authenticate
+from .auth import Principal, authenticate
 from .config import Policy, load_policy
 from .execution import Executor, purge_audit
+from .keys import KEY_PREFIX
 from .models import Audit, Receipt
 from .registry import Registry
 from .tools import build_registry
@@ -59,13 +60,14 @@ class Endpoint:
         # so a flood of anonymous requests cannot lock the owner out.
         self.global_limit = SlidingWindowLimiter(600, 60)
         self.ip_limit = SlidingWindowLimiter(180, 60)
-        # Digest of recently accepted OAuth tokens to their user. Every request is still introspected.
+        # Digest of recently accepted OAuth tokens and user keys to their user. Every request is still checked.
         self.recognized: TtlCache[str] = TtlCache(600, max_entries=256)
         self.user_limit = SlidingWindowLimiter(policy.requests_per_minute, 60)
         self.http: httpx.AsyncClient | None = None
         self.manager: StreamableHTTPSessionManager | None = None
 
     def install(self, app: FastAPI) -> None:
+        app.state.mcp_endpoint = self
         app.add_route("/mcp", self, methods=["GET", "POST", "DELETE"])
         app.add_route("/mcp/ready", self, methods=["GET"])
         if self.policy.oauth:
@@ -152,7 +154,7 @@ class Endpoint:
     async def _authorize(self, request: Request) -> Principal | Response:
         headers = request.headers
         if (
-            request.scope["scheme"] != "https"
+            request.scope["scheme"] != urlsplit(self.policy.origin).scheme
             or headers.getlist("host") != [urlsplit(self.policy.origin).netloc]
             or len(headers.getlist("origin")) > 1
             or ("origin" in headers and headers["origin"] not in self.policy.browser_origins)
@@ -176,23 +178,23 @@ class Endpoint:
         scheme, _, token = headers.get("authorization", "").partition(" ")
         if scheme.lower() != "bearer" or len(headers.getlist("authorization")) != 1:
             return self._challenge(bool(scheme)) if self._admit(request) else too_many
-        # API keys are checked locally, so only a wrong one uses the shared budget. An unknown OAuth
-        # token must pass it first, because checking one costs a call to the provider.
-        is_key = token.startswith(KEY_PREFIX)
+        # Operator keys are checked in memory, so only a wrong one uses the shared budget. An unknown
+        # OAuth token or user key must pass it first, because checking one costs a provider or database call.
+        in_memory = token.startswith(KEY_PREFIX) and not self.policy.user_keys
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        user = None if is_key else self.recognized.get(token_hash)
+        user = None if in_memory else self.recognized.get(token_hash)
         if user and not self._admit_user(user):
             return too_many
-        if not is_key and not user and not self._admit(request):
+        if not in_memory and not user and not self._admit(request):
             return too_many
-        actor = await authenticate(self.policy, self.http, token)
+        actor = await authenticate(self.policy, self.http, token, self.factory)
         if actor is None:
             if user:
                 self.recognized.set(token_hash, user, ttl=0)
-            return too_many if is_key and not self._admit(request) else self._challenge(True)
+            return too_many if in_memory and not self._admit(request) else self._challenge(True)
         if not user and not self._admit_user(actor.grant.user_id):
             return too_many
-        if not is_key:
+        if not in_memory:
             self.recognized.set(token_hash, actor.grant.user_id)
         async with self.factory() as db:
             if not await UserRepository(db).get_timezone(actor.grant.user_id):
@@ -221,11 +223,23 @@ class Endpoint:
         await self.manager.handle_request(scope, receive, send)
 
 
-def create_endpoint(filename: str) -> Endpoint | None:
+def build_policy(registry: Registry, filename: str, user_keys: bool, origin: str) -> Policy:
+    """The operator's file if there is one, otherwise a default that serves only users' own keys."""
+    if filename:
+        policy = load_policy(filename)
+        return policy.model_copy(update={"user_keys": True}) if user_keys else policy
+    if not origin:
+        raise RuntimeError("MCP_ENABLED needs PUBLIC_BASE_URL")
+    # Sensitive and destructive tools stay off. Each key still holds only what its owner ticked.
+    domains = {cap.domain for cap in registry.tools.values() if cap.risk in ("read", "write")}
+    return Policy(origin=origin, user_keys=True, domains=domains, writes=True)
+
+
+def create_endpoint(filename: str, *, user_keys: bool = False, origin: str = "") -> Endpoint | None:
     """An unusable policy leaves MCP off. It must not stop the rest of LifeOS from starting."""
     registry = build_registry()
     try:
-        return Endpoint(load_policy(filename), registry)
+        return Endpoint(build_policy(registry, filename, user_keys, origin), registry)
     except (RuntimeError, ValueError) as exc:
         logger.error("MCP is disabled: %s", exc)
         return None

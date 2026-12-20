@@ -1,5 +1,6 @@
 """Trusted operator policy. No default credentials, grants, tools or origins."""
 
+import re
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -27,6 +28,11 @@ def https_url(value: str) -> str:
     ):
         raise ValueError("Expected an absolute HTTPS URL without credentials, query or fragment")
     return value
+
+
+def is_loopback(value: str) -> bool:
+    """Plain HTTP never leaves the machine here, so local development works without a certificate."""
+    return bool(re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d{1,5})?", value))
 
 
 class OAuth(PolicyModel):
@@ -64,7 +70,9 @@ class Grant(PolicyModel):
 class Policy(PolicyModel):
     origin: Name
     oauth: OAuth | None = None
-    grants: tuple[Grant, ...] = Field(min_length=1)
+    grants: tuple[Grant, ...] = ()
+    # Also accept keys that users create in Integrations. Everything else in this policy still caps them.
+    user_keys: bool = False
     domains: frozenset[Name] = Field(min_length=1)
     disabled_tools: frozenset[Name] = frozenset()
     sensitive_tools: frozenset[Name] = frozenset()
@@ -76,8 +84,12 @@ class Policy(PolicyModel):
     @model_validator(mode="after")
     def validate_policy(self) -> Self:
         for value in (self.origin, *self.browser_origins):
+            if value == self.origin and is_loopback(value):
+                continue
             if urlsplit(https_url(value)).path:
                 raise ValueError("Origins cannot contain paths or trailing slashes")
+        if not self.grants and not self.user_keys:
+            raise ValueError("Specify at least one grant or enable user keys")
         identities = {(g.subject, g.client_id) if g.subject else g.key_sha256 for g in self.grants}
         if len(identities) != len(self.grants) or (not self.oauth and any(g.subject for g in self.grants)):
             raise ValueError("Duplicate grant or missing OAuth configuration")

@@ -2,10 +2,30 @@
 
 This is a rollout guide for an approved release. No public service or provider is provisioned by this repository. Keep the endpoint off until review, local tests and staging verification are complete. The existing deploy script pulls main. Do not use it to preview a feature branch.
 
+## Quick setup
+
+Enough for personal use with Claude. No policy file or OAuth provider is needed.
+
+1. In backend/.env set `MCP_ENABLED=true` and `PUBLIC_BASE_URL=https://your-domain`, then restart LifeOS. In development leave PUBLIC_BASE_URL empty to use `http://127.0.0.1:8000`. Plain HTTP is accepted only for 127.0.0.1 and localhost.
+2. In LifeOS open Integrations, find Claude (MCP), choose what Claude can see and create a key.
+3. Copy the shown command into a terminal, or add the URL and header to a custom connector in Claude.
+
+How these keys behave:
+
+- The key is shown once and only its SHA-256 digest is stored, in the mcp_keys table. It expires after 30, 90 or 365 days.
+- A key belongs to the user who created it and holds only the domains they ticked, plus the profile clock (context:read). It is read-only unless they allow changes. Scopes are fixed at creation. A new tool that needs only those scopes does become available to existing keys.
+- Revoking takes effect on the next request in every worker, without a restart.
+- Sticky notes, memory, knowledge search, Google event editing and cancellation are not offered.
+- If MCP_CONFIG_FILE is also set, that policy supplies the origin and caps every user key. A broken file keeps MCP off.
+- Any signed-in user of the server can create keys for their own data while MCP_ENABLED is true.
+- Unrecognized keys share the anonymous request budget described under troubleshooting. A recognized one skips it for 10 minutes after its last use.
+
+The rest of this guide covers the edge proxy, monitoring and the optional policy file.
+
 ## Configure credentials
 
 1. Choose a public HTTPS origin without a trailing slash. Use its exact `/mcp` URL as the OAuth resource. No query string, prefix rewrite, trailing slash or redirect is expected. Use a dedicated, least-privileged test user first. Verify the immutable LifeOS user ID through the existing authenticated profile. Check its timezone.
-2. Store a UTF-8 JSON policy outside the repo, static directory and uploads. Restrict it to the service account, for example mode 0600. Keep backups private. Point `MCP_CONFIG_FILE` in backend/.env or the systemd environment at its absolute path. An unreadable file or an unknown property, tool, domain or scope turns MCP off and logs `MCP is disabled`. The rest of LifeOS still starts, so a healthy /health does not prove that MCP is on. Validate offline before restarting and check /mcp/ready afterwards. All policy edits, including key revocation, require a restart.
+2. Store a UTF-8 JSON policy outside the repo, static directory and uploads. Restrict it to the service account, for example mode 0600. Keep backups private. Point `MCP_CONFIG_FILE` in backend/.env or the systemd environment at its absolute path. An unreadable file or an unknown property, tool, domain or scope turns MCP off and logs `MCP is disabled`. The rest of LifeOS still starts, so a healthy /health does not prove that MCP is on. Validate offline before restarting and check /mcp/ready afterwards. All policy edits, including revoking a key listed in the file, require a restart.
 3. Prefer an external OAuth authorization server. Choose one supporting [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization), discoverable issuer metadata, exact redirect allowlists, authorization code with required S256 PKCE, consent, short-lived access tokens, revocation, secure refresh rotation, resource indicators and authenticated [RFC 7662 introspection](https://www.rfc-editor.org/rfc/rfc7662). Register the connector and a separate confidential introspection client. Pin the HTTPS issuer and introspection URL. Do not accept resource URLs or provider endpoints from tool arguments.
 4. Configure the provider to issue access tokens for the full resource URL and to return active true, exact iss, aud string or array containing the resource, sub, client_id, integer exp, space-delimited scope and token_type Bearer. If present, nbf must be reached and token_use must be access or access_token. The provider must distinguish access tokens from ID and refresh tokens and support Basic client authentication on introspection. The endpoint is queried on each request with no token cache. An issuer that omits these required claims needs configuration before use. End-user subject and connector client ID together select the grant. Effective scopes are the intersection. Set the provider's scope defaults and consent screen to least privilege. Each rejected token logs an `mcp_token` event naming the failed claims, never their values. `grant` means the token is valid but its subject and client ID match no grant.
 5. Use a pre-registered client, or a client ID metadata document whose client ID stays the same. Do not use dynamic client registration. [Claude registers a new client on every fresh connection](https://claude.com/docs/connectors/building/authentication.md) that way, so the pinned grant stops matching after a reconnect.
@@ -54,7 +74,7 @@ print(hashlib.sha256(key.encode()).hexdigest())
 PY
 ```
 
-Remove the oauth object for a key-only installation. Replace the example grant with one containing client_id (a unique connection label), user_id, scopes, key_sha256 (64 lowercase hex characters), and a required future expires_at such as an offset-aware ISO timestamp. Omit subject. Use a short expiry. Transfer the key into the connector's protected credential store, then remove the temporary copy securely. No public registration or key-issuing route exists. Never paste a key into a URL, source, log or conversation.
+Remove the oauth object for a key-only installation. Replace the example grant with one containing client_id (a unique connection label), user_id, scopes, key_sha256 (64 lowercase hex characters), and a required future expires_at such as an offset-aware ISO timestamp. Omit subject. Use a short expiry. Transfer the key into the connector's protected credential store, then remove the temporary copy securely. The operator file has no key-issuing route. Users create their own keys as described in Quick setup. Never paste a key into a URL, source, log or conversation.
 
 ### Policy changes
 
@@ -85,7 +105,7 @@ print("Validated policy and", len(registry.tools), "tool definitions")
 PY
 ```
 
-Use the same working directory and service account as the unit. Verify Python 3.10.12. The bootstrap adds mcp_receipts and mcp_audit plus an audit timestamp index even if MCP is off. No data backfill. The SDK is pinned in backend/requirements.txt. Keep production ENV, SECRET_KEY, INTEGRATION_ENC_KEY, secure cookies and the database URL configured per the main runbook.
+Use the same working directory and service account as the unit. Verify Python 3.10.12. The bootstrap adds mcp_receipts, mcp_audit and mcp_keys plus an audit timestamp index even if MCP is off. No data backfill. The SDK is pinned in backend/requirements.txt. Keep production ENV, SECRET_KEY, INTEGRATION_ENC_KEY, secure cookies and the database URL configured per the main runbook.
 
 Keep the current lifeos systemd service and unprivileged account. If necessary adapt these directives in a drop-in while retaining existing settings and paths. A changed ExecStart requires the empty reset line. One worker avoids multiplying jobs and rate limits.
 
@@ -160,7 +180,7 @@ ORDER BY calls DESC;
 |---|---|
 | 404 or SPA HTML | Check enabled policy, service revision, host, exact path, SPA routing and proxy rewrites. |
 | 401 or no tools | Check expiration, provider availability, exact iss/aud/sub/client_id, effective scopes, domains and feature switches. Reconnect after grant changes. |
-| 403, 413 or 429 | Verify scheme, host, Origin, absence of query, request size and credential mapping. Back off on rate limits. Limits are per worker process. Requests without a recognized credential share 600 per minute in total and 180 per source network (an IPv4 address or IPv6 /64). Recognized credentials skip those and use the user limit, 60 per minute by default. API keys are always recognized. An OAuth token is recognized for 10 minutes after it was last accepted, so a new connection can still wait during an attack. |
+| 403, 413 or 429 | Verify scheme, host, Origin, absence of query, request size and credential mapping. Back off on rate limits. Limits are per worker process. Requests without a recognized credential share 600 per minute in total and 180 per source network (an IPv4 address or IPv6 /64). Recognized credentials skip those and use the user limit, 60 per minute by default. Keys listed in a policy file are always recognized unless MCP_ENABLED is on. An OAuth token or user key is recognized for 10 minutes after it was last accepted, so a new connection can still wait during an attack. |
 | 503 | Check startup, both tables, DB pool, issuer and introspection credentials. Auth budget is 6 seconds and HTTPX uses 4-second timeouts with up to eight connections. |
 | invalid_arguments or invalid_request | Correct the named fields using the reason codes. Each result JSON is capped at 64 KiB before transport wrapping. For result_too_large_reduce_limit lower the limit. |
 | LifeOS works but /mcp returns 404 | Look for `MCP is disabled` in the log and fix the policy file. |
@@ -169,4 +189,4 @@ ORDER BY calls DESC;
 
 **Google editing** — The call to Google happens inside the database transaction. On PostgreSQL the edited event stays locked and the same user's other MCP writes wait, for up to the 15-second tool budget. Other UI writes continue. Do not enable lifeos_update_google_event on SQLite, where the whole database would be locked for that time.
 
-**Emergency disable** — Block the route at the edge, revoke provider access and refresh tokens or remove key grants, clear MCP_CONFIG_FILE in every applicable source and restart lifeos. Confirm denial and normal UI health. Roll back to the reviewed previous release if needed. Retain additive tables and restore credentials and DB together only after reconciliation. Task history can explain changes. It is not a complete undo log. Remote effects and permanent deletion may need manual recovery. Regularly review scopes, expiring approvals, SDK maintenance releases, provider credentials, certificate renewal and a private restore rehearsal.
+**Emergency disable** — Block the route at the edge, revoke provider access and refresh tokens or remove key grants, clear MCP_ENABLED and MCP_CONFIG_FILE in every applicable source and restart lifeos. Confirm denial and normal UI health. Roll back to the reviewed previous release if needed. Retain additive tables and restore credentials and DB together only after reconciliation. Task history can explain changes. It is not a complete undo log. Remote effects and permanent deletion may need manual recovery. Regularly review scopes, expiring approvals, SDK maintenance releases, provider credentials, certificate renewal and a private restore rehearsal.

@@ -170,6 +170,36 @@ export interface GitHubTestResponse {
   can_push?: boolean | null;
 }
 
+export interface McpKey {
+  id: string;
+  name: string;
+  domains: string[];
+  write: boolean;
+  created_at: string;
+  expires_at: string;
+}
+
+/** Returned once, when the key is created. */
+export interface McpKeyCreated extends McpKey {
+  key: string;
+}
+
+export type McpKeyDays = 30 | 90 | 365;
+
+export interface McpKeyCreate {
+  name: string;
+  domains: string[];
+  write: boolean;
+  expires_in_days: McpKeyDays;
+}
+
+export interface McpStatus {
+  enabled: boolean;
+  url: string | null;
+  domains: { name: string; writable: boolean }[];
+  keys: McpKey[];
+}
+
 export interface WordnikConfigStatus {
   connection_id: string;
   enabled: boolean;
@@ -449,6 +479,18 @@ export class IntegrationsService {
 
   testGitHub(): Observable<GitHubTestResponse> {
     return this.http.post<GitHubTestResponse>(`${this.api}/github/test`, {});
+  }
+
+  getMcp(): Observable<McpStatus> {
+    return this.http.get<McpStatus>(`${this.api}/mcp`);
+  }
+
+  createMcpKey(body: McpKeyCreate): Observable<McpKeyCreated> {
+    return this.http.post<McpKeyCreated>(`${this.api}/mcp/keys`, body);
+  }
+
+  revokeMcpKey(keyId: string): Observable<void> {
+    return this.http.delete<void>(`${this.api}/mcp/keys/${encodeURIComponent(keyId)}`);
   }
 
   getWordnik(): Observable<WordnikConfigStatus> {

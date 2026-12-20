@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     app_env: str = Field(default="production", validation_alias="ENV")
     database_url: str = "sqlite+aiosqlite:///./lifeos_dev.db"
     secret_key: str = _DEFAULT_SECRET_KEY
+    # Lets users create their own MCP keys in Integrations. Needs PUBLIC_BASE_URL outside development.
+    mcp_enabled: bool = False
+    # Optional operator policy file for MCP (OAuth, tool limits). It also caps what users' own keys can do.
     mcp_config_file: str = ""
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
@@ -147,6 +150,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return not self.is_development
+
+    @property
+    def mcp_origin(self) -> str:
+        """Origin MCP clients connect to. Development falls back to the local server."""
+        fallback = "http://127.0.0.1:8000" if self.is_development else ""
+        return self.public_base_url.strip().rstrip("/") or fallback
 
     @property
     def cors_origin_list(self) -> list[str]:
