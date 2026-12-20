@@ -11,7 +11,7 @@ from app.core.exceptions import BadRequestError, get_or_404
 from app.core.timezone import as_utc, utc_now
 
 from .config import Grant
-from .models import UserKey
+from .models import ChatGPTClient, UserKey
 from .schemas import KeyCreate, KeyCreated, KeyInfo
 
 KEY_PREFIX = "los_"
@@ -33,7 +33,7 @@ async def find_grant(db: AsyncSession, digest: str) -> Grant | None:
     )
 
 
-def to_info(row: UserKey) -> KeyInfo:
+def to_info(row: UserKey | ChatGPTClient) -> KeyInfo:
     scopes = row.scopes.split()
     return KeyInfo(
         id=row.id,
@@ -45,6 +45,15 @@ def to_info(row: UserKey) -> KeyInfo:
     )
 
 
+def selected_scopes(data: KeyCreate, grantable: dict[str, frozenset[str]]) -> set[str]:
+    if set(data.domains) - (grantable.keys() - {BASE_DOMAIN}):
+        raise BadRequestError("Unknown or unavailable access")
+    scopes = set(grantable.get(BASE_DOMAIN, ()))
+    for domain in data.domains:
+        scopes |= {s for s in grantable[domain] if data.write or s.endswith(":read")}
+    return scopes
+
+
 class KeyService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -54,11 +63,7 @@ class KeyService:
         return [to_info(row) for row in (await self.db.execute(query)).scalars()]
 
     async def create(self, user_id: str, data: KeyCreate, grantable: dict[str, frozenset[str]]) -> KeyCreated:
-        if set(data.domains) - (grantable.keys() - {BASE_DOMAIN}):
-            raise BadRequestError("Unknown or unavailable access")
-        scopes = set(grantable.get(BASE_DOMAIN, ()))
-        for domain in data.domains:
-            scopes |= {s for s in grantable[domain] if data.write or s.endswith(":read")}
+        scopes = selected_scopes(data, grantable)
         key = KEY_PREFIX + secrets.token_urlsafe(32)
         row = UserKey(
             user_id=user_id,

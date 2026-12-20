@@ -79,6 +79,11 @@ import {
             />
           } @else if (p.provider === 'mcp') {
             <app-mcp-config [displayName]="p.display_name" [description]="p.description" />
+            <app-mcp-config
+              [chatgpt]="true"
+              displayName="ChatGPT (MCP)"
+              description="Choose what ChatGPT can read and change in LifeOS using OAuth."
+            />
           } @else {
             <div class="panel text-sm">
               <p class="font-medium">{{ p.display_name }}</p>

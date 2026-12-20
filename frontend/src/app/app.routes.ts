@@ -10,6 +10,11 @@ export const routes: Routes = [
       import('./features/offline/offline-page.component').then((m) => m.OfflinePageComponent),
   },
   {
+    path: 'connect/chatgpt',
+    loadComponent: () =>
+      import('./features/integrations/components/chatgpt-consent.component').then((m) => m.ChatGPTConsentComponent),
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
     canActivate: [guestGuard],

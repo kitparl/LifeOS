@@ -25,6 +25,36 @@ How these keys behave:
 
 The rest of this guide covers the edge proxy, monitoring and the optional policy file.
 
+## ChatGPT OAuth
+
+The same `MCP_ENABLED` switch enables Claude keys and built-in ChatGPT OAuth. Each ChatGPT connection still requires explicit consent. Use it with the same public HTTPS origin for the LifeOS web app and MCP. The anonymous probe and OpenAI API billing are unrelated to this flow.
+
+### Enable on a reviewed deployment
+
+1. Ship backend and frontend together using the normal deployment process. The existing `python -m app.core.schema_bootstrap` step creates `mcp_chatgpt_clients` without rewriting any Claude keys. No new dependencies or separate process are required.
+2. Set `MCP_ENABLED=true` and `PUBLIC_BASE_URL=https://lifeos.example.org` (substitute your origin, excluding /mcp), then restart LifeOS. If Claude already uses these settings, deploy the update with the existing environment. An operator file still caps permissions and takes precedence for the origin. When it specifies an external OAuth issuer, the local issuer stays off. Keep that issuer and follow its registration process.
+3. Forward the exact paths below to LifeOS with the original Host and scheme. Keep query, credential and body logging disabled. GET `/mcp` without credentials must return 401 with a resource_metadata challenge. Check these URLs from outside the host.
+
+```bash
+base=https://lifeos.example.org
+curl -i "$base/mcp"
+curl -fsS "$base/.well-known/oauth-protected-resource/mcp"
+curl -fsS "$base/.well-known/oauth-authorization-server"
+```
+
+The resource should be the exact server URL ending in /mcp. The issuer is the HTTPS origin. Expect S256, issuer identification, the Angular authorization page at /connect/chatgpt and POST /mcp/oauth/token. Proxies serving the SPA separately should send a no-referrer policy and prohibit framing on the authorization page. Do not cache that page, consent responses, registration or token responses.
+
+### Connect a private ChatGPT account
+
+1. In LifeOS → Integrations → ChatGPT (MCP), enter a distinct name such as ChatGPT Plus. Select only the areas needed, choose expiry and start with writes unchecked. Create OAuth client. Leave this page open for the one-time secret.
+2. In [ChatGPT Plugins](https://chatgpt.com/plugins) select + → Add custom MCP server. Enter LifeOS, paste the **Server URL** from the card and choose **OAuth**. Open **Advanced OAuth settings**. Use discovered endpoints and a **predefined** client (manual client ID and secret). Copy both from the card. The default scopes are `lifeos offline_access`. Use Basic or POST if asked for the client authentication method. Never put secrets in a prompt or URL.
+3. Check that the redirect is exactly `https://chatgpt.com/connector_platform_oauth_redirect`. [OpenAI documents this stable redirect](https://developers.openai.com/plugins/build/auth) with issuer identification. A different callback is rejected. Do not use a wildcard. If discovery is stale, refresh the connection. Record the displayed redirect and client setup options without credentials if it still differs.
+4. Review the warning, create and install the plugin privately. When asked, sign in to the same LifeOS account, check the registration name, domains, writes, expiry and renewal permission, then choose Allow access or Deny. Click Done in LifeOS to clear the secret and refresh status. Lost secrets require revoking and recreating the registration. Keep a separate registration per account, as a new exchange replaces the previous session for that registration.
+5. In a new conversation select @LifeOS and ask “Call lifeos_get_local_time now. Return the timezone and exact server time.” Verify an actual successful `mcp_call` in the log. For a tasks grant, follow with “Use lifeos_list_tasks and return only the total.” Test writes only on a disposable staging account. Follow the [execution checklist](probe.md#execution-prompts-and-acceptance-criteria). Authorization alone does not verify tools or personal-plan availability.
+6. Revoke an individual registration from the ChatGPT card. This removes its outstanding code and both tokens. Revoking a ChatGPT registration leaves Claude keys usable. Turning off `MCP_ENABLED` and restarting disables the built-in issuer and, unless an operator policy still allows them, personal keys. Revoke registrations before disabling to prevent reactivation.
+
+The fixed `lifeos` scope represents the domains saved per registration, including the profile clock when permitted. `offline_access` enables refresh. Each code lasts two minutes and requires S256 PKCE. Access lasts at most 15 minutes. Refresh rotates both tokens and never extends the selected registration expiry. The token exchange requires the canonical resource for both grants. Missing, expired, replayed or mismatched credentials fail closed. Inspect sanitized registration, consent and token events and the existing execution audits. Do not publish a private registration or share its secret.
+
 ## Configure credentials
 
 1. Choose a public HTTPS origin without a trailing slash. Use its exact `/mcp` URL as the OAuth resource. No query string, prefix rewrite, trailing slash or redirect is expected. Use a dedicated, least-privileged test user first. Verify the immutable LifeOS user ID through the existing authenticated profile. Check its timezone.
@@ -124,7 +154,7 @@ Keep the backend private. For the existing same-origin Caddy site, preserve norm
 
 ```caddyfile
 lifeos.example.org {
-    @assistant path /mcp /mcp/ready /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+    @assistant path /mcp /mcp/ready /mcp/oauth/token /connect/chatgpt /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
     request_body @assistant {
         max_size 65536
     }
@@ -149,7 +179,7 @@ Expect a healthy backend and a 401 challenge. Metadata exists only for OAuth. Va
 
 **Claude** — Follow [Anthropic's remote connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Use the exact public URL ending in /mcp. For OAuth choose your own registered connector client, allow `https://claude.ai/api/mcp/auth_callback` at the issuer, supply that connector's ID and secret when required and complete consent. Never give Claude the introspection secret. Alternatively add an `Authorization` request header with the value `Bearer los_...`, including the word Bearer. Claude's documentation lists [request headers](https://claude.com/docs/connectors/custom/add-unlisted.md#authenticate-with-request-headers) for custom connectors on all plans. Check tool permissions and start with read-only actions. Use the [assistant guidance](README.md#suggested-assistant-instructions).
 
-**ChatGPT and Codex** — Follow [OpenAI's authentication guidance](https://developers.openai.com/plugins/build/auth). Copy the exact redirect URI and client ID shown for that surface. Configure authorization metadata, S256, resource indicators and issuer identification consistently. Account for CIMD, dynamic registration or a predefined client at the issuer. Add the actual issued client ID to the grant. Changes to registration can require updating that mapping. The server uses standard names and structured results. This does not guarantee app-directory eligibility, availability of write tools, deep research search/fetch support or client support for the negotiated version.
+**ChatGPT and Codex with an external issuer** — Follow [OpenAI's authentication guidance](https://developers.openai.com/plugins/build/auth). Copy the exact redirect URI and client ID shown for that surface. Configure authorization metadata, S256, resource indicators and issuer identification consistently. Account for CIMD, dynamic registration or a predefined client at the issuer. Add the actual issued client ID to the grant. Changes to registration can require updating that mapping. The server uses standard names and structured results. This does not guarantee app-directory eligibility, availability of write tools, deep research search/fetch support or client support for the negotiated version.
 
 ### Staging connection checklist
 

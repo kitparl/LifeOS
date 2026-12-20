@@ -38,3 +38,29 @@ class McpStatus(BaseModel):
     url: str | None = None
     domains: list[DomainInfo] = []
     keys: list[KeyInfo]
+
+
+class ClientInfo(KeyInfo):
+    authorized: bool
+
+
+class ClientCreated(ClientInfo):
+    client_secret: str
+
+
+class ChatGPTStatus(BaseModel):
+    enabled: bool
+    url: str | None = None
+    domains: list[DomainInfo] = []
+    clients: list[ClientInfo]
+
+
+class ConsentRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=8192)
+    decision: Literal["review", "allow", "deny"]
+
+
+class ConsentResult(BaseModel):
+    client: ClientInfo
+    offline: bool
+    redirect: str | None = None

@@ -6,6 +6,8 @@ LifeOS exposes 103 reviewed tools through an optional authenticated Streamable H
 - [Repository analysis and decisions](architecture.md) maps services, side effects, exclusions and trust boundaries.
 - [Setup and operations](operations.md) covers OAuth, keys, Claude, ChatGPT, Caddy, systemd, recovery and monitoring.
 
+For ChatGPT use the [OAuth setup](operations.md#chatgpt-oauth). The [anonymous probe](probe.md) is a standalone diagnostic and cannot access LifeOS accounts.
+
 ## Behavior clients can rely on
 
 | Area | Contract |

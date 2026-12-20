@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     app_env: str = Field(default="production", validation_alias="ENV")
     database_url: str = "sqlite+aiosqlite:///./lifeos_dev.db"
     secret_key: str = _DEFAULT_SECRET_KEY
-    # Lets users create their own MCP keys in Integrations. Needs PUBLIC_BASE_URL outside development.
+    # Enables personal MCP keys and, on HTTPS without an external issuer, ChatGPT OAuth.
     mcp_enabled: bool = False
     # Optional operator policy file for MCP (OAuth, tool limits). It also caps what users' own keys can do.
     mcp_config_file: str = ""

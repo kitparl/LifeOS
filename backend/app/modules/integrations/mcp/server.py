@@ -26,7 +26,9 @@ from app.core.rate_limit import SlidingWindowLimiter
 from app.core.timezone import IST
 from app.modules.auth.repository import UserRepository
 
+from . import oauth
 from .auth import Principal, authenticate
+from .chatgpt import ACCESS_PREFIX, SCOPE, ChatGPTService
 from .config import Policy, load_policy
 from .execution import Executor, purge_audit
 from .keys import KEY_PREFIX
@@ -67,12 +69,19 @@ class Endpoint:
         self.user_limit = SlidingWindowLimiter(policy.requests_per_minute, 60)
         self.http: httpx.AsyncClient | None = None
         self.manager: StreamableHTTPSessionManager | None = None
+        self.chatgpt = False
 
-    def install(self, app: FastAPI) -> None:
+    def install(self, app: FastAPI, *, chatgpt: bool = False) -> None:
+        self.chatgpt = bool(
+            chatgpt and self.policy.user_keys and not self.policy.oauth and self.policy.origin.startswith("https://")
+        )
+        if self.chatgpt:
+            app.add_route(oauth.DISCOVERY, self, methods=["GET"])
+            app.add_route(oauth.TOKEN, self, methods=["POST"])
         app.state.mcp_endpoint = self
         app.add_route("/mcp", self, methods=["GET", "POST", "DELETE"])
         app.add_route("/mcp/ready", self, methods=["GET"])
-        if self.policy.oauth:
+        if self.policy.oauth or self.chatgpt:
             for path in (METADATA, METADATA + "/mcp"):
                 app.add_route(path, self, methods=["GET"])
 
@@ -92,7 +101,11 @@ class Endpoint:
         @server.list_tools()
         async def discover() -> list[Tool]:
             allowed = self.registry.allowed(self.policy, current())
-            return [cap.tool for name, cap in self.registry.tools.items() if name in allowed]
+            tools = [cap.tool for name, cap in self.registry.tools.items() if name in allowed]
+            if self.chatgpt and current().grant.subject:
+                scheme = {"type": "oauth2", "scopes": [SCOPE]}
+                return [t.model_copy(update={"meta": {**(t.meta or {}), "securitySchemes": [scheme]}}) for t in tools]
+            return tools
 
         @server.call_tool(validate_input=False)
         async def invoke(name: str, arguments: dict) -> CallToolResult:
@@ -127,6 +140,8 @@ class Endpoint:
         )
 
     def _scopes(self) -> list[str]:
+        if self.chatgpt:
+            return [SCOPE]
         return sorted({s for c in self.registry.tools.values() if c.enabled(self.policy) for s in c.scopes})
 
     def _admit(self, request: Request) -> bool:
@@ -146,7 +161,7 @@ class Endpoint:
 
     def _challenge(self, invalid: bool) -> Response:
         challenge = "Bearer"
-        if self.policy.oauth:
+        if self.policy.oauth or self.chatgpt:
             challenge += f' resource_metadata="{self.policy.origin}{METADATA}/mcp", scope="{" ".join(self._scopes())}"'
             if invalid:
                 challenge += ', error="invalid_token"'
@@ -166,13 +181,19 @@ class Endpoint:
         too_many = Response(status_code=status.HTTP_429_TOO_MANY_REQUESTS)
         if not self.http or not self.manager:
             return Response(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
-        if request.url.path.startswith(METADATA) and self.policy.oauth:
+        if self.chatgpt and request.url.path in (oauth.DISCOVERY, oauth.TOKEN):
+            if not self._admit(request):
+                return too_many
+            if request.url.path == oauth.DISCOVERY:
+                return oauth.metadata(self.policy)
+            return await oauth.token(request, self.policy, self.factory)
+        if request.url.path.startswith(METADATA) and (self.policy.oauth or self.chatgpt):
             if not self._admit(request):
                 return too_many
             return JSONResponse(
                 dict(
                     resource=self.policy.resource,
-                    authorization_servers=[self.policy.oauth.issuer],
+                    authorization_servers=[self.policy.oauth.issuer if self.policy.oauth else self.policy.origin],
                     scopes_supported=self._scopes(),
                     bearer_methods_supported=["header"],
                 )
@@ -189,7 +210,12 @@ class Endpoint:
             return too_many
         if not in_memory and not user and not self._admit(request):
             return too_many
-        actor = await authenticate(self.policy, self.http, token, self.factory)
+        if self.chatgpt and token.startswith(ACCESS_PREFIX):
+            async with self.factory() as db:
+                grant = await ChatGPTService(db).grant(token_hash, self.policy.resource)
+            actor = Principal(grant, grant.scopes) if grant else None
+        else:
+            actor = await authenticate(self.policy, self.http, token, self.factory)
         if actor is None:
             if user:
                 self.recognized.set(token_hash, user, ttl=0)

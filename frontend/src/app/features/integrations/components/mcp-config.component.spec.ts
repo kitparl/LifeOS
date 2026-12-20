@@ -30,16 +30,19 @@ const status = (over: Partial<McpStatus> = {}): McpStatus => ({
 describe('McpConfigComponent', () => {
   let integrations: jasmine.SpyObj<IntegrationsService>;
 
-  function create() {
+  function create(chatgpt = false) {
     const fixture = TestBed.createComponent(McpConfigComponent);
-    fixture.componentInstance.displayName = 'Claude (MCP)';
-    fixture.componentInstance.description = 'Let Claude read your data';
+    fixture.componentInstance.chatgpt = chatgpt;
+    fixture.componentInstance.displayName = chatgpt ? 'ChatGPT (MCP)' : 'Claude (MCP)';
+    fixture.componentInstance.description = chatgpt ? 'Connect securely' : 'Let Claude read your data';
     fixture.detectChanges();
     return fixture;
   }
 
   beforeEach(() => {
-    integrations = jasmine.createSpyObj('IntegrationsService', ['getMcp', 'createMcpKey', 'revokeMcpKey']);
+    integrations = jasmine.createSpyObj('IntegrationsService', [
+      'getMcp', 'createMcpKey', 'revokeMcpKey', 'getChatGPTMcp', 'createChatGPTClient', 'revokeChatGPTClient',
+    ]);
     integrations.getMcp.and.returnValue(of(status()));
     TestBed.configureTestingModule({
       imports: [McpConfigComponent],
@@ -135,5 +138,53 @@ describe('McpConfigComponent', () => {
     fixture.componentInstance.create();
     expect(fixture.componentInstance.error()).toBeTruthy();
     expect(fixture.componentInstance.busy()).toBeFalse();
+  });
+
+  it('points the ChatGPT card to the shared MCP switch when unavailable', () => {
+    integrations.getChatGPTMcp.and.returnValue(of(status({ enabled: false, url: null, domains: [] })));
+    const el: HTMLElement = create(true).nativeElement;
+    const message = el.querySelector('[data-testid="mcp-off"]')!;
+    expect(message.querySelectorAll('code').length).toBe(1);
+    expect(message.textContent).toContain('MCP_ENABLED=true');
+    expect(message.textContent).toContain('HTTPS');
+    expect(el.querySelector('#chatgpt-mcp-name')).toBeNull();
+  });
+
+  it('creates a separate OAuth client with no default access and clears its secret on Done', () => {
+    integrations.getChatGPTMcp.and.returnValue(of(status()));
+    integrations.createChatGPTClient.and.returnValue(of({ ...key(), client_secret: 'test-only' }));
+    const fixture = create(true);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#chatgpt-mcp-name')).toBeTruthy();
+    expect(el.querySelectorAll('fieldset input:checked').length).toBe(0);
+    expect(el.textContent).toContain('https://lifeos.example.org/mcp');
+    expect(el.textContent).not.toContain('Claude');
+    fixture.componentInstance.toggle('tasks');
+    fixture.componentInstance.create();
+    fixture.detectChanges();
+    expect(integrations.createChatGPTClient).toHaveBeenCalledOnceWith({
+      name: 'ChatGPT', domains: ['tasks'], write: false, expires_in_days: 90,
+    });
+    expect(integrations.createMcpKey).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Copy client secret');
+    expect(el.textContent).toContain('lifeos offline_access');
+    expect(el.textContent).not.toContain('test-only');
+    el.querySelector<HTMLButtonElement>('[data-testid="chatgpt-setup"] .btn-primary')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.registered()).toBeNull();
+    expect(el.textContent).not.toContain('Copy client secret');
+  });
+
+  it('keeps registration distinct from authorization and revokes only the chosen ChatGPT client', () => {
+    integrations.getChatGPTMcp.and.returnValue(of(status({ keys: [key({ authorized: false })] })));
+    integrations.revokeChatGPTClient.and.returnValue(of(undefined));
+    const fixture = create(true);
+    expect(fixture.nativeElement.textContent).toContain('Awaiting authorization');
+    expect(fixture.nativeElement.textContent).toContain('Not connected');
+    expect(fixture.componentInstance.statusLabel(status({ keys: [key({ authorized: true })] }))).toBe('Authorized');
+    spyOn(window, 'confirm').and.returnValue(true);
+    fixture.componentInstance.revoke(key());
+    expect(integrations.revokeChatGPTClient).toHaveBeenCalledWith('k1');
+    expect(integrations.revokeMcpKey).not.toHaveBeenCalled();
   });
 });

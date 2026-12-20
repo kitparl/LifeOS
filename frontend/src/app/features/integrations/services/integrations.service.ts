@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { GarminSyncMonths, ImportJob } from '../../running/models/activity.models';
 
@@ -171,6 +171,7 @@ export interface GitHubTestResponse {
 }
 
 export interface McpKey {
+  authorized?: boolean;
   id: string;
   name: string;
   domains: string[];
@@ -198,6 +199,16 @@ export interface McpStatus {
   url: string | null;
   domains: { name: string; writable: boolean; private: boolean }[];
   keys: McpKey[];
+}
+
+export interface ChatGPTClientCreated extends McpKey {
+  client_secret: string;
+}
+
+export interface ChatGPTConsent {
+  client: McpKey;
+  offline: boolean;
+  redirect: string | null;
 }
 
 export interface WordnikConfigStatus {
@@ -491,6 +502,24 @@ export class IntegrationsService {
 
   revokeMcpKey(keyId: string): Observable<void> {
     return this.http.delete<void>(`${this.api}/mcp/keys/${encodeURIComponent(keyId)}`);
+  }
+
+  getChatGPTMcp(): Observable<McpStatus> {
+    return this.http.get<Omit<McpStatus, 'keys'> & { clients: McpKey[] }>(`${this.api}/mcp/chatgpt`).pipe(
+      map(({ clients, ...status }) => ({ ...status, keys: clients })),
+    );
+  }
+
+  createChatGPTClient(body: McpKeyCreate): Observable<ChatGPTClientCreated> {
+    return this.http.post<ChatGPTClientCreated>(`${this.api}/mcp/chatgpt`, body);
+  }
+
+  revokeChatGPTClient(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.api}/mcp/chatgpt/${encodeURIComponent(id)}`);
+  }
+
+  chatGPTConsent(query: string, decision: 'review' | 'allow' | 'deny'): Observable<ChatGPTConsent> {
+    return this.http.post<ChatGPTConsent>(`${this.api}/mcp/chatgpt/consent`, { query, decision });
   }
 
   getWordnik(): Observable<WordnikConfigStatus> {

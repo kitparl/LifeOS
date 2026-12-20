@@ -124,11 +124,9 @@ app.state.mcp_endpoint = None
 if settings.mcp_enabled or settings.mcp_config_file:
     from app.modules.integrations.mcp.server import create_endpoint
 
-    mcp_endpoint = create_endpoint(
-        settings.mcp_config_file, user_keys=settings.mcp_enabled, origin=settings.mcp_origin
-    )
+    mcp_endpoint = create_endpoint(settings.mcp_config_file, user_keys=settings.mcp_enabled, origin=settings.mcp_origin)
     if mcp_endpoint:
-        mcp_endpoint.install(app)
+        mcp_endpoint.install(app, chatgpt=settings.mcp_enabled)
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
@@ -218,7 +216,9 @@ def _static_headers(path: Path) -> dict[str, str]:
 
 
 async def spa_files(full_path: str):
-    if full_path.startswith(("api/", "mcp/", ".well-known/oauth-protected-resource")) or full_path in {"health", "mcp"}:
+    if full_path.startswith(
+        ("api/", "mcp/", ".well-known/oauth-protected-resource", ".well-known/oauth-authorization-server")
+    ) or full_path in {"health", "mcp"}:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     candidate = (STATIC_DIR / full_path).resolve()
     if candidate.is_relative_to(STATIC_DIR.resolve()) and candidate.is_file():
@@ -228,6 +228,16 @@ async def spa_files(full_path: str):
     is_drawio = Path(full_path).parts[:1] == ("drawio",)
     index = STATIC_DIR / "index.html"
     if not is_drawio and index.is_file():
+        if full_path == "connect/chatgpt":
+            return FileResponse(
+                index,
+                headers={
+                    **NO_CACHE_HEADERS,
+                    "Content-Security-Policy": "frame-ancestors 'none'",
+                    "Referrer-Policy": "no-referrer",
+                    "X-Frame-Options": "DENY",
+                },
+            )
         return FileResponse(index, headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 

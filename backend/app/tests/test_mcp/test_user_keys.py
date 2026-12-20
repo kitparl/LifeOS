@@ -3,12 +3,11 @@
 import hashlib
 from datetime import timedelta
 
-import pytest
 from app.core.config import Settings
 from app.core.timezone import utc_now
 from app.main import app as main_app
 from app.modules.integrations.mcp.models import UserKey
-from app.modules.integrations.mcp.server import Endpoint, build_policy, create_endpoint
+from app.modules.integrations.mcp.server import Endpoint, create_endpoint
 from sqlalchemy import select, update
 
 from .conftest import KEY, ORIGIN
@@ -30,14 +29,6 @@ def bearer(key):
 
 def tool_call(name, **arguments):
     return {**RPC, "method": "tools/call", "params": {"name": f"lifeos_{name}", "arguments": arguments}}
-
-
-@pytest.fixture
-def mcp(client, registry):
-    endpoint = Endpoint(build_policy(registry, "", True, ORIGIN), registry, client.session_factory)
-    main_app.state.mcp_endpoint = endpoint
-    yield endpoint
-    main_app.state.mcp_endpoint = None
 
 
 async def create(client, headers, **body):

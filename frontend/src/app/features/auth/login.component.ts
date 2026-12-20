@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, NgZone, ViewChild, effect, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, NgZone, ViewChild, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -365,6 +365,8 @@ import { googleId, loadGoogleScript } from '../../core/utils/google-identity';
   `,
 })
 export class LoginComponent implements AfterViewInit {
+  @Input() stayOnPage = false;
+
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -455,7 +457,7 @@ export class LoginComponent implements AfterViewInit {
     this.submitting.set(true);
     this.error.set(null);
     this.auth.googleLogin(credential).subscribe({
-      next: () => this.router.navigateByUrl('/'),
+      next: () => { if (!this.stayOnPage) void this.router.navigateByUrl('/'); },
       error: (err: unknown) => {
         const detail = err instanceof HttpErrorResponse && err.status === HttpStatusCode.Unauthorized ? err.error?.detail : null;
         this.error.set(
@@ -472,7 +474,7 @@ export class LoginComponent implements AfterViewInit {
     this.submitting.set(true);
     this.error.set(null);
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigateByUrl('/'),
+      next: () => { if (!this.stayOnPage) void this.router.navigateByUrl('/'); },
       error: () => {
         this.error.set('Invalid email, username, or password. Please try again.');
         this.submitting.set(false);

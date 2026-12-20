@@ -4,16 +4,25 @@ from datetime import timedelta
 
 import pytest
 from app.core.timezone import utc_now
+from app.main import app as main_app
 from app.modules.auth.models import User
 from app.modules.integrations.mcp.auth import Principal
 from app.modules.integrations.mcp.config import Grant, Policy
-from app.modules.integrations.mcp.server import Endpoint
+from app.modules.integrations.mcp.server import Endpoint, build_policy
 from app.modules.integrations.mcp.tools import build_registry
 from app.modules.integrations.notifications.subscriber import register_subscribers
 from jsonschema import validate
 
 KEY = "los_test-credential-used-only-in-the-fixture"
 ORIGIN = "https://lifeos.example.org"
+
+
+@pytest.fixture
+def mcp(client, registry):
+    endpoint = Endpoint(build_policy(registry, "", True, ORIGIN), registry, client.session_factory)
+    main_app.state.mcp_endpoint = endpoint
+    yield endpoint
+    main_app.state.mcp_endpoint = None
 
 
 @pytest.fixture(scope="session")
