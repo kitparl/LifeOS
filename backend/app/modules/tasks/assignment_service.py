@@ -313,9 +313,9 @@ class AssignmentService:
         return row
 
 
-async def load_task_for_actor(db: AsyncSession, task_id: str, user_id: str) -> Task:
+async def load_task_for_actor(db: AsyncSession, task_id: str, user_id: str, *, lock: bool = False) -> Task:
     """Load non-deleted task if actor is owner, assignee, or watcher; else 404."""
-    task = get_or_404(await TaskRepository(db).get_by_id_any(task_id), "Task not found")
+    task = get_or_404(await TaskRepository(db).get_by_id_any(task_id, lock=lock), "Task not found")
     if await TaskPermissions(db).resolve_role(user_id, task) == TaskRole.NONE:
         raise NotFoundError("Task not found")
     return task

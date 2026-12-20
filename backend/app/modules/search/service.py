@@ -19,7 +19,8 @@ class SearchService:
         self.db = db
 
     async def search(
-        self, user_id: str, query: str, limit: int = 25, offset: int = 0
+        self, user_id: str, query: str, limit: int = 25, offset: int = 0,
+        *, modules: frozenset[str] | None = None,
     ) -> SearchResponse:
         q = query.strip()
         if not q:
@@ -249,16 +250,16 @@ class SearchService:
                     )
                 )
 
-        await add_task_rows()
-        await add_habit_rows()
-        await add_run_rows()
-        await add_calendar_rows()
-        await add_journal_rows()
-        await add_vocab_rows()
-        await add_writing_rows()
-        await add_speaking_rows()
-        await add_qa_rows()
-        await add_wishlist_rows()
+        # Restrict before counting and pagination. Never leak totals from excluded domains.
+        sources = {
+            "tasks": add_task_rows, "habits": add_habit_rows, "running": add_run_rows,
+            "calendar": add_calendar_rows, "journal": add_journal_rows, "vocabulary": add_vocab_rows,
+            "writing": add_writing_rows, "speaking": add_speaking_rows, "qa": add_qa_rows,
+            "wishlist": add_wishlist_rows,
+        }
+        for module, fetch in sources.items():
+            if modules is None or module in modules:
+                await fetch()
 
         return SearchResponse(query=q, total=total, results=results)
 

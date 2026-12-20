@@ -132,8 +132,8 @@ class CalendarService:
         used = await self.repo.list_categories(user_id)
         return [*DEFAULT_CATEGORIES, *(c for c in used if c not in DEFAULT_CATEGORIES)]
 
-    async def get_event(self, user_id: str, event_id: str) -> EventResponse:
-        event = get_or_404(await self.repo.get_by_id(user_id, event_id), "Event not found")
+    async def get_event(self, user_id: str, event_id: str, *, lock: bool = False) -> EventResponse:
+        event = get_or_404(await self.repo.get_by_id(user_id, event_id, lock=lock), "Event not found")
         resp = EventResponse.model_validate(event)
         if event.source_module == _GOOGLE_SOURCE:
             resp.read_only = await self._google_read_only(user_id)
@@ -156,7 +156,7 @@ class CalendarService:
         return EventResponse.model_validate(event)
 
     async def update_event(self, user_id: str, event_id: str, data: EventUpdate) -> EventResponse:
-        event = get_or_404(await self.repo.get_by_id(user_id, event_id), "Event not found")
+        event = get_or_404(await self.repo.get_by_id(user_id, event_id, lock=True), "Event not found")
         if event.source_module == _GOOGLE_SOURCE:
             # Rejects when read-only; otherwise writes to Google first so a Google
             # failure aborts the request before the local row changes.
@@ -170,7 +170,7 @@ class CalendarService:
         return EventResponse.model_validate(updated)
 
     async def delete_event(self, user_id: str, event_id: str) -> None:
-        event = get_or_404(await self.repo.get_by_id(user_id, event_id), "Event not found")
+        event = get_or_404(await self.repo.get_by_id(user_id, event_id, lock=True), "Event not found")
         if event.source_module == _GOOGLE_SOURCE:
             from app.modules.integrations.google_calendar.sync_service import GoogleCalendarSyncService
 
