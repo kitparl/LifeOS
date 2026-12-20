@@ -1,0 +1,62 @@
+import re
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import AfterValidator, AwareDatetime, BeforeValidator, Field, Strict
+
+from app.core.exceptions import BadRequestError
+from app.core.timezone import local_day_start_utc, utc_now
+from app.modules.tasks.due_dates import noon_utc, resolve_due_token
+
+
+def in_utc(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc)
+
+
+def iso_date(value: object) -> object:
+    if isinstance(value, date) or (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)):
+        return value
+    raise ValueError("Expected YYYY-MM-DD")
+
+
+def iso_timestamp(value: object) -> object:
+    if isinstance(value, datetime) or (isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}[Tt]", value)):
+        return value
+    raise ValueError("Expected an ISO datetime with offset")
+
+
+Instant = Annotated[AwareDatetime, Strict(False), BeforeValidator(iso_timestamp), AfterValidator(in_utc)]
+CalendarDate = Annotated[date, Strict(False), BeforeValidator(iso_date)]
+Day = CalendarDate | Literal["today", "tomorrow"]
+Deadline = Annotated[
+    Instant | Day, Field(description="Offset timestamp, YYYY-MM-DD, today or tomorrow in profile timezone")
+]
+
+
+def day_for(value: Day, zone: ZoneInfo) -> date:
+    if isinstance(value, date):
+        return value
+    day = resolve_due_token(value, utc_now().astimezone(zone).date())
+    if day is None:
+        raise BadRequestError()
+    return day
+
+
+def deadline(value: datetime | Day | None, zone: ZoneInfo) -> datetime | None:
+    if value is None or isinstance(value, datetime):
+        return value
+    day = day_for(value, zone)
+    result = noon_utc(day)
+    if result.astimezone(zone).date() != day:
+        result = in_utc(result.replace(tzinfo=zone))
+    if result.astimezone(zone).date() != day:
+        raise BadRequestError()
+    return result
+
+
+def day_window(day: date, zone: ZoneInfo, days: int = 1) -> tuple[datetime, datetime]:
+    start, end = local_day_start_utc(day, zone), local_day_start_utc(day + timedelta(days=days), zone)
+    if start >= end:
+        raise BadRequestError()
+    return start, end

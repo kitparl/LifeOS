@@ -56,6 +56,7 @@ def _import_models() -> None:
     import app.modules.health.models  # noqa: F401
     import app.modules.integrations.garmin.models  # noqa: F401
     import app.modules.integrations.github.sync_models  # noqa: F401
+    import app.modules.integrations.mcp.models  # noqa: F401
     import app.modules.integrations.models  # noqa: F401
     import app.modules.integrations.notifications.outbox_models  # noqa: F401
     import app.modules.integrations.reports.models  # noqa: F401
