@@ -167,6 +167,8 @@ requirements/      Feature specs and cleanup briefs (local only, gitignored)
 
 ## Documentation
 
+- [LifeOS MCP](docs/mcp/README.md) covers the optional remote assistant integration, [tool catalog](docs/mcp/catalog.md), [architecture](docs/mcp/architecture.md) and [operations](docs/mcp/operations.md).
+
 | Document | Description |
 |----------|-------------|
 | [runProject.md](runProject.md) | Local run commands + VPS operations cheatsheet |

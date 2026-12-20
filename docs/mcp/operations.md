@@ -1,0 +1,151 @@
+# MCP deployment and operations
+
+This is a rollout guide for an approved release. No public service or provider is provisioned by this repository. Keep the endpoint off until review, local tests and staging verification are complete. The existing deploy script pulls main. Do not use it to preview a feature branch.
+
+## Configure credentials
+
+1. Choose a public HTTPS origin without a trailing slash. Use its exact `/mcp` URL as the OAuth resource. No query string, prefix rewrite, trailing slash or redirect is expected. Use a dedicated, least-privileged test user first. Verify the immutable LifeOS user ID through the existing authenticated profile. Check its timezone.
+2. Store a UTF-8 JSON policy outside the repo, static directory and uploads. Restrict it to the service account, for example mode 0600. Keep backups private. Point `MCP_CONFIG_FILE` in backend/.env or the systemd environment at its absolute path. Unknown properties, tools, domains or scopes fail startup. Validate offline before restarting. All policy edits require restart.
+3. Prefer an external OAuth authorization server. Choose one supporting [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization), discoverable issuer metadata, exact redirect allowlists, authorization code with required S256 PKCE, consent, short-lived access tokens, revocation, secure refresh rotation, resource indicators and authenticated [RFC 7662 introspection](https://www.rfc-editor.org/rfc/rfc7662). Register the connector and a separate confidential introspection client. Pin the HTTPS issuer and introspection URL. Do not accept resource URLs or provider endpoints from tool arguments.
+4. Configure the provider to issue access tokens for the full resource URL and to return active true, exact iss, aud string or array containing the resource, sub, client_id, integer exp, space-delimited scope and token_type Bearer. If present, nbf must be reached and token_use must be access or access_token. The provider must distinguish access tokens from ID and refresh tokens and support Basic client authentication on introspection. The endpoint is queried on each request with no token cache. An issuer that omits these required claims needs configuration before use. End-user subject and connector client ID together select the grant. Effective scopes are the intersection. Set the provider's scope defaults and consent screen to least privilege.
+
+Example read-only policy with illustrative values. Replace every placeholder privately.
+
+```json
+{
+  "origin": "https://lifeos.example.org",
+  "oauth": {
+    "issuer": "https://identity.example.org",
+    "introspection_url": "https://identity.example.org/oauth/introspect",
+    "client_id": "lifeos-resource",
+    "client_secret": "REPLACE_IN_PRIVATE_FILE"
+  },
+  "grants": [{
+    "client_id": "registered-connector",
+    "subject": "verified-provider-subject",
+    "user_id": "existing-lifeos-user-id",
+    "scopes": ["context:read", "tasks:read", "calendar:read"]
+  }],
+  "domains": ["context", "tasks", "calendar"],
+  "disabled_tools": [],
+  "sensitive_tools": [],
+  "writes": false,
+  "browser_origins": [],
+  "requests_per_minute": 60,
+  "audit_days": 30
+}
+```
+
+### Optional static bearer key
+
+A connector that supports custom bearer headers can connect without an issuer. Use a new high-entropy key per connection. The `los_` prefix is reserved and prevents keys from being sent to introspection. Unlike OAuth, possession alone conveys the configured grants until expiry or removal. Generate the key locally in a private directory. This writes the key once to a new private file and prints only its digest.
+
+```bash
+umask 077
+python3 - <<'PY'
+import hashlib, secrets
+key = "los_" + secrets.token_urlsafe(32)
+with open("connector.key", "x", encoding="ascii") as target:
+    target.write(key)
+print(hashlib.sha256(key.encode()).hexdigest())
+PY
+```
+
+Remove the oauth object for a key-only installation. Replace the example grant with one containing client_id (a unique connection label), user_id, scopes, key_sha256 (64 lowercase hex characters), and a required future expires_at such as an offset-aware ISO timestamp. Omit subject. Use a short expiry. Transfer the key into the connector's protected credential store, then remove the temporary copy securely. No public registration or key-issuing route exists. Never paste a key into a URL, source, log or conversation.
+
+### Policy changes
+
+- Start with read-only scopes. Both the tool domain and each scoped domain must be enabled. The catalog shows required scope combinations. Disable an individual operation using its full name in disabled_tools. To cut off a data domain including aggregates remove the domain or its scope. Revoking a single list tool may leave other intentional reads of that domain available.
+- For ordinary writes enable writes and grant the relevant read and write scopes. Restrict unused tools. Sensitive tools also need exact entries in sensitive_tools. Google editing needs lifeos_update_google_event, calendar:read, calendar:write, calendar:google_write and an existing writable two-way connection.
+- Native cancellation is permanent. Keep it disabled. For an exceptional, reviewed single cancellation, grant calendar:read and calendar:cancel, opt in lifeos_cancel_event and writes, and add a cancellation object to that one grant. Set event_id and updated_at to the independently verified native event and its exact revision. Set expires_at a few minutes ahead. Use an operator-controlled deployment channel. After the operation remove approval and restart. Google, mirrored, immutable and recurring events are ineligible. A changed revision invalidates the approval. Deletion consumes the targeted ID. There is no general delete approval.
+- Browser requests with Origin require an exact HTTPS browser_origins entry. Use the existing CORS allowlist as well for browser fetches. Server-to-server clients generally omit Origin. Reject unexpected origins without making the allowlist public or adding wildcards.
+
+## Install and verify on staging before the VPS
+
+Back up using [the recovery runbook](../../runProject.md#database-and-attachment-backups). Use an isolated database with vendor credentials disconnected. Keep the existing production secret and integration encryption key stable. Rotation without re-encryption can make receipts and vendor credentials unreadable.
+
+```bash
+cd backend
+source .venv/bin/activate
+python --version
+python -m pip install -r requirements.txt
+python -m pip check
+python -m app.core.schema_bootstrap
+python - <<'PY'
+from app.core.config import get_settings
+from app.modules.integrations.mcp.config import load_policy
+from app.modules.integrations.mcp.tools import build_registry
+policy = load_policy(get_settings().mcp_config_file)
+registry = build_registry()
+registry.validate_policy(policy)
+print("Validated policy and", len(registry.tools), "tool definitions")
+PY
+```
+
+Use the same working directory and service account as the unit. Verify Python 3.10.12. The bootstrap adds mcp_receipts and mcp_audit plus an audit timestamp index even if MCP is off. No data backfill. The SDK is pinned in backend/requirements.txt. Keep production ENV, SECRET_KEY, INTEGRATION_ENC_KEY, secure cookies and the database URL configured per the main runbook.
+
+Keep the current lifeos systemd service and unprivileged account. If necessary adapt these directives in a drop-in while retaining existing settings and paths. A changed ExecStart requires the empty reset line. One worker avoids multiplying jobs and rate limits.
+
+```ini
+[Service]
+WorkingDirectory=/home/ubuntu/LifeOS/backend
+Environment=MCP_CONFIG_FILE=/etc/lifeos/mcp.json
+ExecStart=
+ExecStart=/home/ubuntu/LifeOS/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+```
+
+Keep the backend private. For the existing same-origin Caddy site, preserve normal routes and add the body matcher. Use exactly one reverse proxy for this site. Caddy terminates HTTPS and forwards Host and scheme to loopback. Do not trust proxy headers from arbitrary addresses. Set appropriate edge request timeouts and rate limits, including a slow-body timeout. Disable body, query and credential logging at all proxies. See [Caddy request limits](https://caddyserver.com/docs/caddyfile/directives/request_body) and [proxy headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+
+```caddyfile
+lifeos.example.org {
+    @assistant path /mcp /mcp/ready /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+    request_body @assistant {
+        max_size 65536
+    }
+    header @assistant Cache-Control "no-store"
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl daemon-reload
+sudo systemctl restart lifeos
+sudo systemctl reload caddy
+curl -fsS http://127.0.0.1:8000/health
+curl -i https://lifeos.example.org/mcp
+curl -fsS https://lifeos.example.org/.well-known/oauth-protected-resource/mcp
+```
+
+Expect a healthy backend and a 401 challenge. Metadata exists only for OAuth. Validate resource and issuer exactly. With a protected credential injection mechanism, verify authenticated GET /mcp/ready returns ready. Authenticated GET /mcp returns 405 because this stateless endpoint uses POST and JSON responses. Verify initialize, tools/list, one read and a denied call. In disposable staging enable one creation, retry with the same operation key and check a single row and outbox effect. Revoke the test grant and confirm denial. Confirm the UI, Google sync direction and notification preferences independently before enabling production writes.
+
+## Client connections
+
+**Claude** — Follow [Anthropic's remote connector instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Use the exact public URL ending in /mcp. For OAuth choose your own registered connector client, allow `https://claude.ai/api/mcp/auth_callback` at the issuer, supply that connector's ID and secret when required and complete consent. Never give Claude the introspection secret. Alternatively, for key-enabled accounts use API key with Authorization Bearer and enter the raw key. Check tool permissions and start with read-only actions. Use the [assistant guidance](README.md#suggested-assistant-instructions).
+
+**ChatGPT and Codex** — Follow [OpenAI's authentication guidance](https://developers.openai.com/plugins/build/auth). Copy the exact redirect URI and client ID shown for that surface. Configure authorization metadata, S256, resource indicators and issuer identification consistently. Account for CIMD, dynamic registration or a predefined client at the issuer. Add the actual issued client ID to the grant. Changes to registration can require updating that mapping. The server uses standard names and structured results. This does not guarantee app-directory eligibility, availability of write tools, deep research search/fetch support or client support for the negotiated version.
+
+## Monitor, troubleshoot and roll back
+
+- Review `journalctl -u lifeos`. Count mcp_auth invalid vs missing (discovery probes), mcp_limit, and mcp_call by outcome, operation and tool. Group durations by tool to track p95 and timeout trends. Investigate sustained denials, sudden volume, failed synchronization or outbox growth. The JSON payload follows the standard app log prefix. Restrict journal access and set host log retention separately.
+- The mcp_audit table stores committed successes and replays with correlation ID, timestamp, local user, client digest prefix, tool, operation, duration and single entity ID when available. Errors live in sanitized logs. APScheduler purges audit rows older than audit_days every 24 hours while enabled. Receipts are separate, encrypted and retained to prevent late duplicates. Monitor growth. Deleting receipts or restoring an older DB reopens replay risk.
+- For example, run this aggregate in a restricted database session. It contains no returned user content.
+
+```sql
+SELECT tool, outcome, count(*) AS calls, avg(duration_ms) AS mean_ms, max(duration_ms) AS max_ms
+FROM mcp_audit
+GROUP BY tool, outcome
+ORDER BY calls DESC;
+```
+
+| Observation | Action |
+|---|---|
+| 404 or SPA HTML | Check enabled policy, service revision, host, exact path, SPA routing and proxy rewrites. |
+| 401 or no tools | Check expiration, provider availability, exact iss/aud/sub/client_id, effective scopes, domains and feature switches. Reconnect after grant changes. |
+| 403, 413 or 429 | Verify scheme, host, Origin, absence of query, request size and credential mapping. Back off on rate limits. Per process limits are 600 total and 180 per hashed IP bucket per minute, plus 60 per user by default. |
+| 503 | Check startup, both tables, DB pool, issuer and introspection credentials. Auth budget is 6 seconds and HTTPX uses 4-second timeouts with up to eight connections. |
+| invalid_arguments or invalid_request | Correct fields, offsets, IDs and ranges. Each result JSON is capped at 64 KiB before transport wrapping. Reduce result limit or use UI for unusually large records. |
+| possible_duplicate or conflict_refresh_before_retry | Inspect candidate IDs or reread current state. Never overwrite a concurrent change automatically. A changed request needs a new operation key after reviewing the old outcome. |
+| timeout_check_state, sync_failed_reconcile_before_retry or internal_error | The tool budget is 15 seconds. Check committed records and Google first. For local transport retries reuse the exact key and arguments. After possible Google acceptance reconcile via normal sync before deciding on another edit. Check provider status, event revision and after-commit delivery separately. |
+
+**Emergency disable** — Block the route at the edge, revoke provider access and refresh tokens or remove key grants, clear MCP_CONFIG_FILE in every applicable source and restart lifeos. Confirm denial and normal UI health. Roll back to the reviewed previous release if needed. Retain additive tables and restore credentials and DB together only after reconciliation. Task history can explain changes. It is not a complete undo log. Remote effects and permanent deletion may need manual recovery. Regularly review scopes, expiring approvals, SDK maintenance releases, provider credentials, certificate renewal and a private restore rehearsal.

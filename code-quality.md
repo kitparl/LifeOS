@@ -76,3 +76,10 @@ cd frontend && npm run lint && npm run test:ci && npm run build
 | Backend | 6/10 | 8/10 | **Before:** sound layering, but 398 lint findings, duplicated helpers (limiters, caches, time, taxonomy), a deploy bootstrap that skipped 21 tables, dead and legacy code. **After:** lint clean, one shared helper per concern, the bootstrap fixed, contract identical. Not higher because of in-process rate limits, hand-rolled migrations, and still-large services (`github/sync_service`). |
 | Frontend | 6/10 | 7.5/10 | **Before:** 1 lint error + 32 warnings, a flaky spec, duplicated date/list/error code, dead components. **After:** lint 0/0, shared utils, dead code gone, the QA flake fixed at its cause. Not higher because of one unreproduced 4-failure Karma run, large components (`knowledge-subject`, 1,287 lines), an initial bundle over budget, and the UTC "today" defaults. |
 | Overall | 5.5/10 | 7.5/10 | **Before:** a dev-DB dump was tracked in git, the docs linked to deleted files and described removed modules, and the lint command was stale. **After:** the dump is untracked and ignored, the docs match the code, and the quality gates are documented. Not higher because the dump is still in git history until purged, and there is no CI enforcing the gates. |
+
+## MCP review
+
+For every new, significantly changed or removed capability, follow the shared
+[feature checklist](docs/mcp/README.md#feature-checklist). Record an explicit
+reason for exclusions. Keep all new exposure opt-in and run the MCP contract
+tests as part of the backend gate.
