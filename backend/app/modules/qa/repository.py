@@ -97,14 +97,12 @@ class QARepository:
         return list(result.scalars().all()), int(total)
 
     async def question_candidates(self, user_id: str, question: str) -> list[str]:
-        """Same question, leaving out deep personal entries so their existence is not revealed."""
         return await ids_with_name(
             self.db,
             QAEntry.question,
             question,
             QAEntry.user_id == user_id,
             QAEntry.deleted_at.is_(None),
-            QAEntry.is_deep_personal.is_(False),
         )
 
     async def list_type_names(self, user_id: str) -> list[str]:

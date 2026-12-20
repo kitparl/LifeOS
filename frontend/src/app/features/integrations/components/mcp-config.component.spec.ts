@@ -85,9 +85,11 @@ describe('McpConfigComponent', () => {
     health.querySelector('input')!.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('your health records');
+    expect(el.textContent).not.toContain('deep personal');
     fixture.componentInstance.toggle('qa');
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="mcp-private"]')?.textContent).toContain('your health, Q&A records');
+    expect(el.textContent).toContain('Q&A includes deep personal entries');
   });
 
   it('selects every area at once and clears them again', () => {

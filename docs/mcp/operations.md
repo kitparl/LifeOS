@@ -15,7 +15,7 @@ How these keys behave:
 - The key is shown once and only its SHA-256 digest is stored, in the mcp_keys table. It expires after 30, 90 or 365 days.
 - A key belongs to the user who created it and holds only the domains they ticked, plus the profile clock (context:read). It is read-only unless they allow changes. Scopes are fixed at creation. A new tool that needs only those scopes does become available to existing keys.
 - Revoking takes effect on the next request in every worker, without a restart.
-- Finance, health, sticky notes and Q&A are marked private and are off until ticked. Their records go to Claude when it uses them.
+- Finance, health, sticky notes and Q&A are marked private and are off until ticked. Their records go to Claude when it uses them. Q&A includes deep personal entries.
 - Memory, knowledge search, Google event editing and cancellation are not offered.
 - Keys created before an area was added do not include it. Create a new key, then revoke the old one.
 - Tick only what you use. Each area adds its tools to what the client has to load.

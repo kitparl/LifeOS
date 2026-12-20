@@ -118,6 +118,9 @@ const DOMAIN_LABELS: Record<string, string> = { dsa: 'DSA', qa: 'Q&A' };
               @if (selectedPrivate(s); as names) {
                 <p style="color: var(--text-muted)" data-testid="mcp-private">
                   Claude will receive your {{ names }} records when it uses them.
+                  @if (selected.has('qa')) {
+                    Q&amp;A includes deep personal entries.
+                  }
                 </p>
               }
               <label class="flex items-center gap-2">

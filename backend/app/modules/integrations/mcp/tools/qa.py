@@ -1,12 +1,11 @@
-"""Q&A entries. Deep personal ones are treated as if they did not exist, including in counts."""
+"""Q&A entries, including deep personal ones, which every result marks."""
 
 from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from app.core.exceptions import NotFoundError
-from app.modules.qa.schemas import QA_LINKS_MAX, QACreate, QAResponse, QAUpdate
+from app.modules.qa.schemas import QA_LINKS_MAX, QACreate, QAUpdate
 from app.modules.qa.service import QAService
 
 from ..errors import require_distinct
@@ -26,6 +25,7 @@ class QAFilter(Page):
     query: str | None = Field(None, min_length=1, max_length=120, description="Words in the question or answer.")
     type: EntryType | None = None
     tag: str | None = Field(None, min_length=1, max_length=64)
+    is_deep_personal: bool | None = Field(None, description="Omit it for every entry.")
 
 
 class QASummary(BaseModel):
@@ -33,6 +33,7 @@ class QASummary(BaseModel):
     question: str
     type: str | None
     tags: list[str]
+    is_deep_personal: bool
     updated_at: datetime
 
 
@@ -56,6 +57,7 @@ class NewQA(NamedWrite):
     type: EntryType | None = None
     tags: EntryTags = Field(default_factory=list)
     links: EntryLinks = Field(default_factory=list)
+    is_deep_personal: bool = Field(False, description="True only if the user says deep personal.")
 
 
 class QAPatch(Write, QAId):
@@ -64,13 +66,7 @@ class QAPatch(Write, QAId):
     type: EntryType | None = None
     tags: EntryTags | None = None
     links: EntryLinks | None = None
-
-
-async def _visible(ctx: Context, entry_id: str) -> QAResponse:
-    entry = await QAService(ctx.db).get_entry(ctx.user_id, entry_id, purge=False)
-    if entry.is_deep_personal:
-        raise NotFoundError("Q&A entry not found")
-    return entry
+    is_deep_personal: bool | None = None
 
 
 async def search_qa(ctx: Context, args: QAFilter) -> Results[QASummary]:
@@ -80,7 +76,7 @@ async def search_qa(ctx: Context, args: QAFilter) -> Results[QASummary]:
         search=args.query,
         type_filter=args.type,
         tag=args.tag,
-        deep_personal=False,
+        deep_personal=args.is_deep_personal,
         limit=args.limit,
         offset=args.offset,
         include_answer=False,
@@ -91,7 +87,8 @@ async def search_qa(ctx: Context, args: QAFilter) -> Results[QASummary]:
 
 async def get_qa_entry(ctx: Context, args: QAId) -> QADetail:
     """Read one Q&A entry with its current answer, tags and links."""
-    return QADetail.model_validate(await _visible(ctx, args.entry_id), from_attributes=True)
+    entry = await QAService(ctx.db).get_entry(ctx.user_id, args.entry_id, purge=False)
+    return QADetail.model_validate(entry, from_attributes=True)
 
 
 async def list_qa_types(ctx: Context, args: Input) -> QATypes:
@@ -109,7 +106,6 @@ async def create_qa_entry(ctx: Context, args: NewQA) -> Saved:
 async def update_qa_entry(ctx: Context, args: QAPatch) -> Saved:
     """Patch one Q&A entry. Omit unchanged fields. A new answer replaces the whole current one, so read it first. The app keeps earlier answers as versions."""
     data = QAUpdate(**changes(args, "entry_id"))
-    await _visible(ctx, args.entry_id)
     return Saved(id=(await QAService(ctx.db).update_entry(ctx.user_id, args.entry_id, data)).id)
 
 

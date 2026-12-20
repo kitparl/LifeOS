@@ -5,7 +5,6 @@ from app.modules.integrations.mcp.execution import MAX_TEXT
 from app.modules.integrations.mcp.tools.planner import FORMAT, MAX_DIAGRAM, UNSAFE
 from app.modules.planner.schemas import PlannerContentUpdate
 from app.modules.planner.service import PlannerService
-from app.modules.qa.schemas import QACreate
 from app.modules.qa.service import QAService
 
 
@@ -159,14 +158,18 @@ async def test_qa(endpoint, call, keys, bob):
     await call("update_qa_entry", who=bob, entry_id=entry["id"], answer="x", **keys(), error="not_found")
 
 
-async def test_deep_personal_qa_is_invisible(endpoint, call, keys):
-    async with endpoint.factory.begin() as db:
-        secret = await QAService(db).create_entry(
-            "alice", QACreate(question="Secret?", answer="Yes", is_deep_personal=True)
-        )
-    assert (await call("search_qa"))["total"] == 0 and (await call("search_qa", query="Secret"))["total"] == 0
-    await call("get_qa_entry", entry_id=secret.id, error="not_found")
-    await call("update_qa_entry", entry_id=secret.id, answer="No", **keys(), error="not_found")
-    # Not reported as a duplicate either, which would reveal it.
-    await call("create_qa_entry", question="Secret?", answer="Other", **keys())
-    await call("create_qa_entry", question="Q", answer="A", is_deep_personal=True, **keys(), error="invalid_arguments")
+async def test_deep_personal_qa(call, keys, bob):
+    plain = await call("create_qa_entry", question="Plain?", answer="A", **keys())
+    deep = await call("create_qa_entry", question="Private?", answer="B", is_deep_personal=True, **keys())
+    await call("create_qa_entry", question="private?", answer="C", **keys(), error="possible_duplicate")
+    marks = {row["id"]: row["is_deep_personal"] for row in (await call("search_qa"))["items"]}
+    assert marks == {plain["id"]: False, deep["id"]: True}
+    assert (await call("search_qa", is_deep_personal=True))["items"][0]["id"] == deep["id"]
+    assert (await call("get_qa_entry", entry_id=deep["id"]))["current_answer"] == "B"
+
+    # An ordinary edit keeps the mark. It changes only when asked.
+    await call("update_qa_entry", entry_id=deep["id"], answer="C", **keys())
+    assert (await call("get_qa_entry", entry_id=deep["id"]))["is_deep_personal"]
+    await call("update_qa_entry", entry_id=deep["id"], is_deep_personal=False, **keys())
+    assert (await call("search_qa", is_deep_personal=True))["total"] == 0
+    await call("get_qa_entry", who=bob, entry_id=deep["id"], error="not_found")
