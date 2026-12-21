@@ -8,7 +8,7 @@ from app.core.record_filter import contains
 from app.modules.jobs.models import JobApplication, JobUploadLink
 from app.modules.jobs.schemas import JobCreate, JobFilter, JobUpdate
 
-# Resumes, letters and notes are never loaded for a list.
+# Resumes, letters and the bot's note are never loaded for a list. The user's own note is a table column.
 _LIST_COLUMNS = load_only(
     JobApplication.company,
     JobApplication.role,
@@ -19,6 +19,7 @@ _LIST_COLUMNS = load_only(
     JobApplication.posted_date,
     JobApplication.status,
     JobApplication.match_score,
+    JobApplication.notes,
     JobApplication.created_at,
     JobApplication.updated_at,
 )

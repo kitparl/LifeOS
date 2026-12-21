@@ -15,6 +15,7 @@ function job(overrides: Partial<JobListItem> = {}): JobListItem {
     company: 'Acme',
     role: 'Backend Dev',
     requirement_preview: 'Python',
+    notes: null,
     job_url: 'https://acme.example/1',
     source: 'LinkedIn',
     searched_by: 'dot',
@@ -137,9 +138,53 @@ describe('JobsListComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Nope');
   });
 
+  it('adds and edits the note of a job, and keeps the editor open when saving fails', () => {
+    start([job()]);
+    const click = (label: string) =>
+      [...fixture.nativeElement.querySelectorAll('button')]
+        .find((b: HTMLButtonElement) => b.textContent?.trim() === label)
+        .click();
+    click('Add note');
+    fixture.detectChanges();
+    const box = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = ' Call on Monday ';
+    box.dispatchEvent(new Event('input'));
+
+    click('Save');
+    http.expectOne(`${API}/j1`).flush({ detail: 'Nope' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea')).not.toBeNull();
+
+    click('Save');
+    const saved = http.expectOne(`${API}/j1`);
+    expect(saved.request.body).toEqual({ notes: 'Call on Monday' });
+    saved.flush({});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    expect(row().textContent).toContain('Call on Monday');
+    expect(row().textContent).toContain('Edit note');
+  });
+
+  it('lists the not interested status', () => {
+    start([job({ status: 'not_interested' })]);
+    expect(row().querySelector('select')!.value).toBe('not_interested');
+  });
+
+  it('colours the status, and follows a change', () => {
+    start([job({ status: 'applied' })]);
+    const select = row().querySelector('select')!;
+    expect(select.classList).toContain('badge--success');
+    select.value = 'rejected';
+    select.dispatchEvent(new Event('change'));
+    http.expectOne(`${API}/j1`).flush({});
+    fixture.detectChanges();
+    expect(select.classList).toContain('badge--danger');
+    expect(select.classList).not.toContain('badge--success');
+  });
+
   it('opens the resume and cover letter of one job', () => {
     start([job()]);
-    row().querySelector('button')!.click();
+    Array.from(row().querySelectorAll('button')).find((b) => b.textContent!.trim() === 'View')!.click();
     fixture.detectChanges();
     http.expectOne(`${API}/j1`).flush({
       ...job(),

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -10,7 +10,7 @@ import { DateInputComponent } from '../../shared/date-input/date-input.component
 import { ListPaginatorComponent } from '../../shared/pagination/list-paginator.component';
 import { PaginatedListState } from '../../shared/pagination/paginated-list.state';
 import { JobDetailsComponent } from './job-details.component';
-import { JOB_STATUSES, JobFilters, JobListItem, JobOptions, JobStatus } from './models/job.models';
+import { JOB_STATUSES, JobFilters, JobListItem, JobOptions, JobStatus, statusTone } from './models/job.models';
 import { JobsService } from './services/jobs.service';
 
 const NO_FILTERS: JobFilters = {
@@ -31,6 +31,7 @@ const NO_FILTERS: JobFilters = {
     DatePipe,
     JobDetailsComponent,
     ListPaginatorComponent,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -107,9 +108,11 @@ const NO_FILTERS: JobFilters = {
                 @if (job.requirement_preview) {
                   <p class="line-clamp-2 text-xs">{{ job.requirement_preview }}</p>
                 }
+                <ng-container [ngTemplateOutlet]="noteCell" [ngTemplateOutletContext]="{ $implicit: job }" />
                 <div class="flex flex-wrap items-center gap-2">
                   <select
-                    class="input-field !w-auto text-xs"
+                    class="input-field status-select !w-auto text-xs"
+                    [class]="'badge--' + tone(job.status)"
                     [value]="job.status"
                     [attr.aria-label]="'Status of ' + job.role + ' at ' + job.company"
                     (change)="setStatus(job, $event)"
@@ -127,7 +130,7 @@ const NO_FILTERS: JobFilters = {
             }
           </div>
           <div class="hidden overflow-x-auto md:block">
-            <table class="w-full text-sm" style="min-width: 1060px">
+            <table class="w-full text-sm" style="min-width: 1320px">
               <thead class="border-b border-[var(--xp-border)] bg-[var(--xp-silver)] text-left">
                 <tr>
                   <th class="px-3 py-2">Company</th>
@@ -138,6 +141,7 @@ const NO_FILTERS: JobFilters = {
                   <th class="px-3 py-2">Searched by</th>
                   <th class="px-3 py-2">Posted</th>
                   <th class="px-3 py-2">Status</th>
+                  <th class="px-3 py-2">My note</th>
                   <th class="px-3 py-2">Job link</th>
                   <th class="px-3 py-2">Details</th>
                 </tr>
@@ -160,7 +164,8 @@ const NO_FILTERS: JobFilters = {
                     </td>
                     <td class="px-3 py-2">
                       <select
-                        class="input-field !w-auto text-xs"
+                        class="input-field status-select !w-auto text-xs"
+                        [class]="'badge--' + tone(job.status)"
                         [value]="job.status"
                         [attr.aria-label]="'Status of ' + job.role + ' at ' + job.company"
                         (change)="setStatus(job, $event)"
@@ -169,6 +174,9 @@ const NO_FILTERS: JobFilters = {
                           <option [value]="s.value" [selected]="s.value === job.status">{{ s.label }}</option>
                         }
                       </select>
+                    </td>
+                    <td class="w-64 px-3 py-2 align-top">
+                      <ng-container [ngTemplateOutlet]="noteCell" [ngTemplateOutletContext]="{ $implicit: job }" />
                     </td>
                     <td class="whitespace-nowrap px-3 py-2">
                       @if (job.job_url) {
@@ -195,6 +203,32 @@ const NO_FILTERS: JobFilters = {
       </div>
     </div>
 
+    <ng-template #noteCell let-job>
+      @if (noteJob()?.id === job.id) {
+        <div class="space-y-1">
+          <textarea
+            class="input-field text-xs"
+            rows="3"
+            maxlength="8000"
+            [value]="draft()"
+            [attr.aria-label]="'Note for ' + job.role + ' at ' + job.company"
+            (input)="draft.set($any($event.target).value)"
+          ></textarea>
+          <div class="flex gap-2">
+            <button type="button" class="btn-primary text-xs" [disabled]="savingNote()" (click)="saveNote(job)">Save</button>
+            <button type="button" class="btn-ghost text-xs" [disabled]="savingNote()" (click)="noteJob.set(null)">
+              Cancel
+            </button>
+          </div>
+        </div>
+      } @else {
+        @if (job.notes) {
+          <p class="line-clamp-3 whitespace-pre-line text-xs">{{ job.notes }}</p>
+        }
+        <button type="button" class="link text-xs" (click)="editNote(job)">{{ job.notes ? 'Edit note' : 'Add note' }}</button>
+      }
+    </ng-template>
+
     @if (opened(); as job) {
       <app-job-details
         [jobId]="job.id"
@@ -214,10 +248,14 @@ export class JobsListComponent implements OnInit {
   private applied: JobFilters = NO_FILTERS;
 
   readonly statuses = JOB_STATUSES;
+  readonly tone = statusTone;
   readonly list = new PaginatedListState();
   readonly options = signal<JobOptions>({ sources: [], searched_by: [] });
   readonly opened = signal<JobListItem | null>(null);
   readonly exporting = signal(false);
+  readonly noteJob = signal<JobListItem | null>(null);
+  readonly draft = signal('');
+  readonly savingNote = signal(false);
   readonly error = signal('');
   readonly filters = inject(FormBuilder).nonNullable.group(NO_FILTERS);
   jobs: JobListItem[] = [];
@@ -259,6 +297,28 @@ export class JobsListComponent implements OnInit {
       error: (err) => {
         select.value = job.status;
         this.error.set(apiErrorMessage(err, 'Could not change the status.'));
+      },
+    });
+  }
+
+  editNote(job: JobListItem): void {
+    this.draft.set(job.notes ?? '');
+    this.noteJob.set(job);
+  }
+
+  saveNote(job: JobListItem): void {
+    const notes = this.draft().trim() || null;
+    this.savingNote.set(true);
+    this.error.set('');
+    this.jobsService.update(job.id, { notes }).subscribe({
+      next: () => {
+        job.notes = notes;
+        this.noteJob.set(null);
+        this.savingNote.set(false);
+      },
+      error: (err) => {
+        this.error.set(apiErrorMessage(err, 'Could not save the note.'));
+        this.savingNote.set(false);
       },
     });
   }

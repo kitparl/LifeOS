@@ -16,9 +16,9 @@ from app.modules.jobs.schemas import (
     JobDetail,
     JobDocument,
     JobFilter,
-    JobListItem,
     JobOptions,
     JobResponse,
+    JobRow,
     JobStatus,
     JobUpdate,
     JobUploadResult,
@@ -45,7 +45,7 @@ def _attachment(content: str | bytes, media_type: str, filename: str) -> Respons
     return Response(content=content, media_type=media_type, headers=headers)
 
 
-@router.get("", response_model=list[JobListItem])
+@router.get("", response_model=list[JobRow])
 async def list_jobs(
     response: Response,
     filters: JobFilter = Depends(job_filter),

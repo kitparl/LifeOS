@@ -1,13 +1,22 @@
-export type JobStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'on_hold';
+export type JobStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'on_hold' | 'not_interested' | 'not_available';
 
-export const JOB_STATUSES: { value: JobStatus; label: string }[] = [
-  { value: 'saved', label: 'Saved' },
-  { value: 'applied', label: 'Applied' },
-  { value: 'interview', label: 'Interview' },
-  { value: 'offer', label: 'Offer' },
-  { value: 'rejected', label: 'Rejected' },
-  { value: 'on_hold', label: 'On hold' },
+export type JobStatusTone = 'default' | 'primary' | 'success' | 'danger' | 'warning' | 'info';
+
+/** The tone is the colour of the status in the app's badge styles. */
+export const JOB_STATUSES: { value: JobStatus; label: string; tone: JobStatusTone }[] = [
+  { value: 'saved', label: 'Saved', tone: 'default' },
+  { value: 'applied', label: 'Applied', tone: 'success' },
+  { value: 'interview', label: 'Interview', tone: 'info' },
+  { value: 'offer', label: 'Offer', tone: 'primary' },
+  { value: 'rejected', label: 'Rejected', tone: 'danger' },
+  { value: 'on_hold', label: 'On hold', tone: 'warning' },
+  { value: 'not_interested', label: 'Not interested', tone: 'default' },
+  { value: 'not_available', label: 'Not available', tone: 'default' },
 ];
+
+export function statusTone(status: JobStatus): JobStatusTone {
+  return JOB_STATUSES.find((s) => s.value === status)?.tone ?? 'default';
+}
 
 /** Longest text a bot can read back in full. */
 export const JOB_TEXT_MAX = 8000;
@@ -29,6 +38,8 @@ interface JobBase {
 
 export interface JobListItem extends JobBase {
   requirement_preview: string | null;
+  /** The user's own note. */
+  notes: string | null;
 }
 
 export type JobDocument = 'resume' | 'cover_letter';

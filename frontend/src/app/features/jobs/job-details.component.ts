@@ -12,7 +12,7 @@ import { TabHubComponent, TabHubItem } from '../../shared/tab-hub/tab-hub.compon
 import { DocumentViewerService } from '../../shared/document-viewer/document-viewer.service';
 import { AttachmentListComponent } from '../files/components/attachment-list.component';
 import { FilesService } from '../files/services/files.service';
-import { JOB_STATUSES, Job, JobDocument, JobFile } from './models/job.models';
+import { JOB_STATUSES, Job, JobDocument, JobFile, statusTone } from './models/job.models';
 import { JobsService } from './services/jobs.service';
 
 /** Popup with everything about one job, including the resume and cover letter written for it. */
@@ -30,7 +30,9 @@ import { JobsService } from './services/jobs.service';
           <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
               <dt class="text-xs" style="color: var(--text-muted)">Status</dt>
-              <dd>{{ statusLabel(j) }}</dd>
+              <dd>
+                <span class="badge" [class]="'badge--' + tone(j.status)">{{ statusLabel(j) }}</span>
+              </dd>
             </div>
             <div>
               <dt class="text-xs" style="color: var(--text-muted)">Match</dt>
@@ -164,6 +166,8 @@ export class JobDetailsComponent implements OnInit {
       error: (err) => this.error.set(apiErrorMessage(err, 'Could not load this job.')),
     });
   }
+
+  readonly tone = statusTone;
 
   statusLabel(job: Job): string {
     return JOB_STATUSES.find((s) => s.value === job.status)?.label ?? job.status;

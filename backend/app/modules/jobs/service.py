@@ -17,9 +17,9 @@ from app.modules.jobs.schemas import (
     JobDocument,
     JobFile,
     JobFilter,
-    JobListItem,
     JobOptions,
     JobResponse,
+    JobRow,
     JobUpdate,
 )
 
@@ -29,9 +29,9 @@ class JobService:
         self.repo = JobRepository(db)
         self.files = FileRepository(db)
 
-    async def list_jobs(self, user_id: str, filters: JobFilter, page: Pagination) -> tuple[list[JobListItem], int]:
+    async def list_jobs(self, user_id: str, filters: JobFilter, page: Pagination) -> tuple[list[JobRow], int]:
         jobs, total = await self.repo.list_page(user_id, filters, page)
-        return [JobListItem.model_validate(job) for job in jobs], total
+        return [JobRow.model_validate(job) for job in jobs], total
 
     async def options(self, user_id: str) -> JobOptions:
         """Suggested names plus the ones already used in this user's jobs."""

@@ -105,7 +105,19 @@ async def test_list_leaves_out_long_text(client, headers, add):
     await add(requirement="x" * 1000, resume_text="secret", bot_note="note")
     row = (await client.get(API, headers=headers)).json()[0]
     assert row["requirement_preview"] == "x" * 300 + "…"
-    assert not {"requirement", "resume_text", "cover_letter_text", "bot_note", "notes"} & row.keys()
+    assert not {"requirement", "resume_text", "cover_letter_text", "bot_note"} & row.keys()
+
+
+async def test_list_shows_the_users_own_note_and_the_not_interested_status(client, headers, add):
+    await add("Closed", status="not_available")
+    job = await add(notes="Salary too low", status="not_interested")
+    rows = {r["company"]: r for r in (await client.get(API, headers=headers)).json()}
+    assert rows["Closed"]["status"] == "not_available"
+    row = next(r for r in rows.values() if r["status"] == "not_interested")
+    assert row["notes"] == "Salary too low"
+    changed = await client.patch(f"{API}/{job['id']}", headers=headers, json={"notes": "Call back"})
+    assert changed.json()["notes"] == "Call back"
+    assert (await client.get(API, headers=headers, params={"status": "not_interested"})).json()[0]["notes"] == "Call back"
 
 
 async def test_match_score_is_optional_and_keeps_zero(client, headers, add):

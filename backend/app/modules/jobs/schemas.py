@@ -7,7 +7,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from app.core.text import is_http_url
 
 JobDocument = Literal["resume", "cover_letter"]
-JobStatus = Literal["saved", "applied", "interview", "offer", "rejected", "on_hold"]
+JobStatus = Literal["saved", "applied", "interview", "offer", "rejected", "on_hold", "not_interested", "not_available"]
 
 # The MCP read limit. Anything longer would reach a bot shortened.
 JOB_TEXT_MAX = 8000
@@ -98,6 +98,12 @@ class JobListItem(BaseModel):
     match_score: int | None
     created_at: datetime
     updated_at: datetime
+
+
+class JobRow(JobListItem):
+    """A row of the jobs table in the app, with the user's own note. Bots list jobs without it."""
+
+    notes: str | None
 
 
 class JobResponse(BaseModel):

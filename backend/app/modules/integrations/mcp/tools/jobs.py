@@ -112,7 +112,8 @@ async def list_jobs(ctx: Context, args: JobQuery) -> Results[JobListItem]:
     check_order(args.posted_from, args.posted_to)
     filters = JobFilter(args.query, args.status, args.source, args.searched_by, args.posted_from, args.posted_to)
     items, total = await JobService(ctx.db).list_jobs(ctx.user_id, filters, Pagination(args.limit, args.offset))
-    return Results[JobListItem](items=items, total=total)
+    # The user's own note is not part of the list for bots.
+    return Results[JobListItem](items=[JobListItem.model_validate(item, from_attributes=True) for item in items], total=total)
 
 
 async def get_job(ctx: Context, args: JobRead) -> JobDetail:
