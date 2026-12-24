@@ -27,12 +27,14 @@ export function base64Encode(text: string): string {
   return bytesToBase64(new TextEncoder().encode(text));
 }
 export function base64Decode(text: string): string {
+  const compact = text.replace(/\s+/g, '');
+  let bytes: Uint8Array;
   try {
-    return decodeUtf8(base64ToBytes(text.trim().replace(/\s+/g, '')), 'Base64');
-  } catch (e) {
-    if (e instanceof Error && e.message.includes('UTF-8')) throw e;
-    throw new Error('Invalid Base64 input — could not decode.');
+    bytes = base64ToBytes(compact.replace(/-/g, '+').replace(/_/g, '/'));
+  } catch {
+    throw new Error('Invalid Base64. Check for missing characters, extra symbols or misplaced = padding.');
   }
+  return decodeUtf8(bytes, 'Base64');
 }
 
 // --- URL ---

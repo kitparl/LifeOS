@@ -25,6 +25,7 @@ const HISTORY_DEBOUNCE_MS = 900;
           <button
             type="button"
             class="px-3 py-1.5 text-sm"
+            [attr.aria-pressed]="mode() === 'forward'"
             [style.background]="mode() === 'forward' ? 'var(--primary)' : 'transparent'"
             [style.color]="mode() === 'forward' ? '#fff' : 'var(--text)'"
             (click)="setMode('forward')"
@@ -34,6 +35,7 @@ const HISTORY_DEBOUNCE_MS = 900;
           <button
             type="button"
             class="px-3 py-1.5 text-sm border-l border-[var(--border)]"
+            [attr.aria-pressed]="mode() === 'backward'"
             [style.background]="mode() === 'backward' ? 'var(--primary)' : 'transparent'"
             [style.color]="mode() === 'backward' ? '#fff' : 'var(--text)'"
             (click)="setMode('backward')"
@@ -41,43 +43,83 @@ const HISTORY_DEBOUNCE_MS = 900;
             {{ backwardLabel }}
           </button>
         </div>
-        <div class="flex items-center gap-2">
-          @if (isOutputJson()) {
-            <label class="flex items-center gap-1.5 text-sm">
-              <input type="checkbox" [ngModel]="prettyJson()" (ngModelChange)="prettyJson.set($event)" />
-              Pretty-print JSON
-            </label>
+        @if (formatJson) {
+          <label class="mr-auto flex items-center gap-1.5 text-sm sm:ml-2">
+            <input type="checkbox" [checked]="prettyJson()" (change)="togglePrettyJson()" />
+            Auto-format JSON
+          </label>
+        }
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn-secondary" title="Use the output as input and reverse the direction" (click)="swap()">Swap</button>
+          @if (example && !input()) {
+            <button type="button" class="btn-ghost" (click)="loadExample()">Try example</button>
+          } @else {
+            <button type="button" class="btn-ghost" (click)="clear()">Clear</button>
           }
-          <button type="button" class="btn-secondary" (click)="swap()">Swap</button>
-          <button type="button" class="btn-ghost" (click)="clear()">Clear</button>
-          <app-copy-button [text]="displayOutput()" />
+          @if (!encodedLabel) {
+            <app-copy-button [text]="displayOutput()" />
+          }
         </div>
       </div>
 
       <div class="grid gap-3 md:grid-cols-2">
         <div class="space-y-1">
-          <label class="form-label">{{ mode() === 'forward' ? 'Input' : backwardLabel + ' input' }}</label>
+          <label class="form-label" [for]="toolId + '-input'">
+            @if (mode() === 'forward') {
+              {{ formatJson ? 'Text or JSON' : 'Input' }}
+            } @else {
+              {{ encodedLabel || backwardLabel }} input
+            }
+          </label>
           <textarea
             #mainInput
+            [id]="toolId + '-input'"
             class="input-field h-56 resize-y font-mono text-sm"
-            [placeholder]="placeholder"
-            [ngModel]="input()"
-            (ngModelChange)="onInputChange($event)"
+            [placeholder]="mode() === 'backward' && encodedLabel ? 'Paste ' + encodedLabel + ' to decode…' : placeholder"
+            [ngModel]="editingInside() ? input() : displayInput()"
+            (ngModelChange)="onInputChange($event, mainInput.selectionStart < $event.length)"
+            (blur)="editingInside.set(false)"
           ></textarea>
-          <p class="text-xs text-[var(--text-muted)]">{{ charCount() }} chars · {{ byteCount() }} bytes</p>
+          <p class="text-xs text-[var(--text-muted)]">{{ displayInput().length }} chars · {{ byteCount() }} bytes</p>
+          @if (formatJson && mode() === 'forward') {
+            <p class="text-xs text-[var(--text-muted)]">
+              @if (!prettyJson()) {
+                Encoding the original text, including whitespace.
+              } @else if (displayInput() !== input()) {
+                Encoding formatted JSON. Turn off auto-format to use the original text.
+              } @else if (input()) {
+                Encoding text as entered.
+              } @else {
+                JSON objects and arrays are formatted before encoding. Other text stays unchanged.
+              }
+            </p>
+          }
         </div>
         <div class="space-y-1">
-          <label class="form-label">Output</label>
+          <label class="form-label" [for]="toolId + '-output'">
+            {{ encodedLabel ? (mode() === 'forward' ? encodedLabel + ' output' : 'Decoded text') : 'Output' }}
+          </label>
           <textarea
+            [id]="toolId + '-output'"
             class="input-field h-56 resize-y font-mono text-sm"
             readonly
             [ngModel]="displayOutput()"
           ></textarea>
-          @if (error()) {
-            <p class="text-xs text-[var(--danger)]">{{ error() }}</p>
-          } @else {
-            <p class="text-xs text-[var(--text-muted)]">{{ output().length }} chars</p>
-          }
+          <div class="flex items-center justify-between gap-2">
+            @if (error()) {
+              <p role="alert" class="text-xs text-[var(--danger)]">{{ error() }}</p>
+            } @else {
+              <p class="text-xs text-[var(--text-muted)]">
+                {{ displayOutput().length }} chars
+                @if (displayOutput() !== output()) {
+                  · Formatted JSON. Turn off auto-format to see the original text.
+                }
+              </p>
+            }
+            @if (encodedLabel) {
+              <app-copy-button [text]="displayOutput()" label="Copy output" />
+            }
+          </div>
         </div>
       </div>
 
@@ -95,8 +137,10 @@ export class TextTransformToolComponent implements OnInit, OnDestroy {
   @Input({ required: true }) encodeFn!: (value: string) => string;
   @Input({ required: true }) decodeFn!: (value: string) => string;
   @Input() placeholder = 'Type or paste text…';
-  /** When true, offers a "Pretty-print JSON" toggle if the decoded output happens to be valid JSON (used by Base64). */
-  @Input() detectJson = false;
+  @Input() encodedLabel = '';
+  /** Opt in to formatting the plain-text side of the conversion. */
+  @Input() formatJson?: (text: string) => string;
+  @Input() example = '';
 
   @ViewChild('mainInput') private readonly mainInput?: ElementRef<HTMLTextAreaElement>;
 
@@ -107,28 +151,16 @@ export class TextTransformToolComponent implements OnInit, OnDestroy {
   readonly input = signal('');
   readonly output = signal('');
   readonly error = signal<string | null>(null);
-  readonly prettyJson = signal(false);
-
-  readonly isOutputJson = computed(() => {
-    if (!this.detectJson || this.mode() !== 'backward' || !this.output()) return false;
-    try {
-      JSON.parse(this.output());
-      return true;
-    } catch {
-      return false;
-    }
-  });
-
-  readonly displayOutput = computed(() => {
-    if (this.isOutputJson() && this.prettyJson()) {
-      try {
-        return JSON.stringify(JSON.parse(this.output()), null, 2);
-      } catch {
-        return this.output();
-      }
-    }
-    return this.output();
-  });
+  readonly prettyJson = signal(true);
+  // Defer rewriting the editor during an edit in the middle of a document to keep the caret in place.
+  readonly editingInside = signal(false);
+  readonly displayInput = computed(() =>
+    this.formatJson && this.prettyJson() && this.mode() === 'forward' ? this.formatJson(this.input()) : this.input(),
+  );
+  readonly displayOutput = computed(() =>
+    this.formatJson && this.prettyJson() && this.mode() === 'backward' ? this.formatJson(this.output()) : this.output(),
+  );
+  readonly byteCount = computed(() => new TextEncoder().encode(this.displayInput()).length);
 
   ngOnInit(): void {
     this.recompute();
@@ -138,9 +170,20 @@ export class TextTransformToolComponent implements OnInit, OnDestroy {
     clearTimeout(this.historyTimer);
   }
 
-  onInputChange(value: string): void {
+  onInputChange(value: string, editingInside = false): void {
+    this.editingInside.set(!!this.formatJson && editingInside);
     this.input.set(value);
     this.recompute();
+  }
+
+  togglePrettyJson(): void {
+    this.prettyJson.update((enabled) => !enabled);
+    if (this.mode() === 'forward') this.recompute();
+  }
+
+  loadExample(): void {
+    this.onInputChange(this.mode() === 'forward' ? this.example : this.encodeFn(this.example));
+    this.mainInput?.nativeElement.focus();
   }
 
   onReuse(entry: DevHistoryEntry): void {
@@ -168,16 +211,9 @@ export class TextTransformToolComponent implements OnInit, OnDestroy {
     this.recompute();
   }
 
-  charCount(): number {
-    return this.input().length;
-  }
-
-  byteCount(): number {
-    return new TextEncoder().encode(this.input()).length;
-  }
-
   private recompute(): void {
-    const text = this.input();
+    clearTimeout(this.historyTimer);
+    const text = this.displayInput();
     if (!text) {
       this.output.set('');
       this.error.set(null);
@@ -196,7 +232,6 @@ export class TextTransformToolComponent implements OnInit, OnDestroy {
   }
 
   private scheduleHistoryRecord(input: string, output: string): void {
-    clearTimeout(this.historyTimer);
     this.historyTimer = setTimeout(() => {
       void this.historyService.addEntry(this.toolId, input, output);
     }, HISTORY_DEBOUNCE_MS);

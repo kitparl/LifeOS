@@ -7,7 +7,7 @@ import { DevToolMeta } from '../models/dev-tool.model';
  */
 export const DEV_TOOLS: DevToolMeta[] = [
   // --- Encoding & Decoding ---
-  { id: 'base64', name: 'Base64 Encode / Decode', description: 'Convert text to and from Base64.', route: 'base64', icon: 'binary', categories: ['encoding'], keywords: ['base64', 'encode', 'decode'] },
+  { id: 'base64', name: 'Base64 Encode / Decode', description: 'Convert text and JSON to and from Base64.', route: 'base64', icon: 'binary', categories: ['encoding'], keywords: ['base64', 'base64url', 'encode', 'decode', 'json', 'utf-8'] },
   { id: 'url-encoder', name: 'URL Encode / Decode', description: 'Percent-encode or decode a URL or URI component.', route: 'url-encoder', icon: 'link', categories: ['encoding'], keywords: ['url', 'uri', 'percent encoding', 'encode', 'decode'] },
   { id: 'html-encoder', name: 'HTML Encode / Decode', description: 'Convert text to and from HTML entities.', route: 'html-encoder', icon: 'code', categories: ['encoding'], keywords: ['html', 'entities', 'escape', 'encode', 'decode'] },
   { id: 'jwt-decoder', name: 'JWT Decode / Inspector', description: 'Decode a JSON Web Token and inspect its header, payload, and expiry.', route: 'jwt-decoder', icon: 'key-round', categories: ['encoding', 'security'], keywords: ['jwt', 'token', 'decode', 'auth', 'jwt inspector'] },

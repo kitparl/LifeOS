@@ -16,7 +16,15 @@ describe('encodings.util', () => {
   });
 
   it('rejects invalid base64', () => {
-    expect(() => base64Decode('not-valid-base64!!!')).toThrowError();
+    expect(() => base64Decode('not-valid-base64!!!')).toThrowError(/Invalid Base64/);
+    expect(() => base64Decode('AA=A')).toThrowError(/padding/);
+    expect(() => base64Decode('/w==')).toThrowError(/UTF-8/);
+  });
+
+  it('decodes wrapped, unpadded Base64URL and still encodes standard Base64', () => {
+    expect(base64Encode('😀')).toBe('8J+YgA==');
+    expect(base64Decode(' 8J-Y\ngA ')).toBe('😀');
+    expect(base64Decode('Pz8_')).toBe('???');
   });
 
   it('round-trips base32', () => {
