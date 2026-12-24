@@ -5,8 +5,9 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.timezone import utc_now
+from app.modules.auth.models import User
 from app.modules.integrations.common import last_test_ok, load_api_keys, mask_secret, serialize_api_keys
 from app.modules.integrations.models import IntegrationConnection
 from app.modules.integrations.repository import IntegrationRepository
@@ -33,16 +34,22 @@ class FreeNewsApiIntegrationService:
         return await self.repo.get_or_create(user_id, PROVIDER, DISPLAY_NAME)
 
     async def api_keys_for(self, user_id: str | None, settings: Settings) -> list[str]:
-        """Keys to try, in order: the user's enabled keys, then the server-wide fallback. Empty when not connected."""
-        keys: list[str] = []
+        """Keys to try, in order: the user's enabled keys, keys an admin shares publicly, then the server-wide
+        fallback. `user_id` is None for anonymous visitors. Empty when not connected."""
+        connections = await self.repo.list_public_by_provider(PROVIDER)
         if user_id is not None:
-            conn = await self.repo.get_by_provider(user_id, PROVIDER)
-            if conn is not None and conn.enabled:
-                keys = load_api_keys(conn.config_json, label=PROVIDER)
+            own = await self.repo.get_by_provider(user_id, PROVIDER)
+            if own is not None and own.enabled:
+                connections.insert(0, own)
+        keys = [k for conn in connections for k in load_api_keys(conn.config_json, label=PROVIDER)]
         fallback = settings.freenews_api_key.strip()
-        if fallback and fallback not in keys:
+        if fallback:
             keys.append(fallback)
-        return keys
+        return list(dict.fromkeys(keys))
+
+    async def _is_admin(self, user_id: str) -> bool:
+        user = await self.repo.db.get(User, user_id)
+        return user is not None and user.is_admin
 
     async def status(self, user_id: str) -> NewsProviderConfigStatus:
         conn = await self._get_or_create(user_id)
@@ -55,6 +62,8 @@ class FreeNewsApiIntegrationService:
             keys=[self._key_status(k) for k in keys],
             last_tested_at=conn.last_sync_at,
             last_test_ok=last_test_ok(conn.status),
+            public_access=conn.public_access,
+            can_share=await self._is_admin(user_id),
         )
 
     @staticmethod
@@ -72,9 +81,11 @@ class FreeNewsApiIntegrationService:
         )
 
     async def save(self, user_id: str, data: NewsProviderConfigUpdate) -> NewsProviderConfigStatus:
-        """Add a key (a non-blank `api_key`, appended last) and/or toggle `enabled`."""
+        """Add a key (a non-blank `api_key`, appended last) and/or toggle `enabled` / `public_access`."""
         if not data.model_fields_set:
             raise BadRequestError("No fields to update")
+        if data.public_access is not None and not await self._is_admin(user_id):
+            raise ForbiddenError("Only an admin can change public access")
         conn = await self._get_or_create(user_id)
         new_key = (data.api_key or "").strip()
         update = IntegrationUpdate()
@@ -88,6 +99,8 @@ class FreeNewsApiIntegrationService:
             update.enabled = data.enabled
         elif new_key:
             update.enabled = True
+        if data.public_access is not None:
+            conn.public_access = data.public_access
         updated = await self.repo.update(conn, update)
         if key_added:
             # A new key has not been verified yet.

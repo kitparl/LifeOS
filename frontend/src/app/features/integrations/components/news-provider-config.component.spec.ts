@@ -14,6 +14,8 @@ const status = (over: Partial<NewsProviderConfigStatus> = {}): NewsProviderConfi
   ],
   last_tested_at: null,
   last_test_ok: null,
+  public_access: false,
+  can_share: false,
   ...over,
 });
 
@@ -84,6 +86,17 @@ describe('NewsProviderConfigComponent', () => {
     expect(fixture.componentInstance.message()).toContain('****5678 is active');
     expect(fixture.componentInstance.ok()).toBeTrue();
     expect(integrations.getNewsProvider).toHaveBeenCalledTimes(2); // reloaded to show the refreshed quota
+  });
+
+  it('offers public access to admins only', () => {
+    const toggle = '[data-testid="news-provider-public-access"]';
+    expect(create().nativeElement.querySelector(toggle)).toBeNull();
+
+    integrations.getNewsProvider.and.returnValue(of(status({ can_share: true })));
+    integrations.saveNewsProviderConfig.and.returnValue(of(status({ can_share: true, public_access: true })));
+    const fixture = create();
+    fixture.nativeElement.querySelector(toggle).click();
+    expect(integrations.saveNewsProviderConfig).toHaveBeenCalledWith('freenewsapi', { public_access: true });
   });
 
   it('removes a single key by id', () => {

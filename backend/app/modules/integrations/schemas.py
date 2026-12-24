@@ -308,6 +308,7 @@ class NewsProviderConfigUpdate(BaseModel):
 
     api_key: str | None = Field(default=None, max_length=256)
     enabled: bool | None = None
+    public_access: bool | None = None  # admin only
 
 
 class NewsProviderKeyStatus(BaseModel):
@@ -333,6 +334,8 @@ class NewsProviderConfigStatus(BaseModel):
     keys: list[NewsProviderKeyStatus] = Field(default_factory=list)
     last_tested_at: datetime | None = None
     last_test_ok: bool | None = None
+    public_access: bool = False
+    can_share: bool = False  # the caller is an admin, so may change public_access
 
 
 class NewsProviderTestResponse(BaseModel):

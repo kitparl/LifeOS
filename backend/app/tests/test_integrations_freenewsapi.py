@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
+from app.core.config import get_settings
+from app.modules.auth.models import User
 from app.modules.integrations.models import IntegrationConnection
 from app.tests.conftest import NEWS_SERVER_KEY
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 API = "/api/v1"
 KEY = "freenews-secret-key-1234"
@@ -246,3 +248,51 @@ async def test_a_quota_reading_from_an_earlier_month_is_ignored(fake_news):
         remaining=5, limit=3000, observed_at=key_pool.month_start(datetime.now(timezone.utc)) - timedelta(seconds=1)
     )
     assert key_pool.quota(KEY) is None
+
+
+async def _make_admin(client, email: str, value: bool = True) -> None:
+    async with client.session_factory() as db:
+        await db.execute(update(User).where(User.email == email).values(is_admin=value))
+        await db.commit()
+
+
+async def test_admin_can_share_keys_with_the_public(client, fake_news, monkeypatch):
+    monkeypatch.setattr(get_settings(), "freenews_api_key", "")
+    url = f"{API}/integrations/freenewsapi/config"
+    admin = await _auth(client, "fnadmin@example.com")
+    await _make_admin(client, "fnadmin@example.com")
+    saved = (await client.put(url, headers=admin, json={"api_key": KEY})).json()
+    assert saved["can_share"] is True and saved["public_access"] is False  # opt-in
+    assert (await client.get(f"{API}/news/articles?q=private")).status_code == 503
+
+    shared = await client.put(url, headers=admin, json={"public_access": True})
+    assert shared.json()["public_access"] is True
+    assert (await client.get(f"{API}/news/articles?q=guest")).status_code == 200
+    assert fake_news.keys_used() == [KEY]
+
+    member = await _auth(client, "fnmember@example.com")
+    assert (await client.get(f"{API}/news/articles?q=member", headers=member)).status_code == 200
+    assert KEY not in (await client.get(f"{API}/integrations/freenewsapi", headers=member)).text
+
+    for off in ({"enabled": False}, {"enabled": True, "public_access": False}):
+        await client.put(url, headers=admin, json=off)
+        assert (await client.get(f"{API}/news/articles?q=off{len(off)}")).status_code == 503
+
+
+async def test_only_admins_can_share_keys(client, fake_news, monkeypatch):
+    monkeypatch.setattr(get_settings(), "freenews_api_key", "")
+    url = f"{API}/integrations/freenewsapi/config"
+    h = await _auth(client, "fnplain@example.com")
+    saved = (await client.put(url, headers=h, json={"api_key": KEY})).json()
+    assert saved["can_share"] is False
+    assert (await client.put(url, headers=h, json={"public_access": True})).status_code == 403
+
+
+async def test_sharing_stops_when_the_owner_is_no_longer_admin(client, fake_news, monkeypatch):
+    monkeypatch.setattr(get_settings(), "freenews_api_key", "")
+    url = f"{API}/integrations/freenewsapi/config"
+    h = await _auth(client, "fndemoted@example.com")
+    await _make_admin(client, "fndemoted@example.com")
+    await client.put(url, headers=h, json={"api_key": KEY, "public_access": True})
+    await _make_admin(client, "fndemoted@example.com", False)
+    assert (await client.get(f"{API}/news/articles?q=demoted")).status_code == 503

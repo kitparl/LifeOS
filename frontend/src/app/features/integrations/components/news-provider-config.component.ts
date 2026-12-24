@@ -85,6 +85,16 @@ import {
               Enable {{ displayName }}
             </label>
           }
+          @if (config()?.configured && config()?.can_share) {
+            <label class="flex items-center gap-2 text-xs">
+              <input type="checkbox" data-testid="news-provider-public-access" [(ngModel)]="publicAccess" (ngModelChange)="savePublicAccess()" />
+              Public access
+            </label>
+            <p class="text-xs" style="color: var(--text-muted)">
+              Guests and users without their own key read news with your keys, using your monthly quota.
+              Applies only while {{ displayName }} is enabled.
+            </p>
+          }
           <div class="flex flex-wrap gap-2 mt-1">
             <button type="button" class="btn-primary text-xs" [disabled]="busy()" (click)="addKey()">
               {{ busy() ? 'Saving…' : 'Add key' }}
@@ -119,6 +129,7 @@ export class NewsProviderConfigComponent implements OnInit {
   readonly ok = signal(false);
   keyInput = '';
   enabled = false;
+  publicAccess = false;
 
   ngOnInit(): void {
     this.load();
@@ -156,6 +167,7 @@ export class NewsProviderConfigComponent implements OnInit {
   private apply(status: NewsProviderConfigStatus): void {
     this.config.set(status);
     this.enabled = status.enabled;
+    this.publicAccess = status.public_access;
     this.keyInput = '';
   }
 
@@ -184,6 +196,14 @@ export class NewsProviderConfigComponent implements OnInit {
 
   saveEnabled(): void {
     this.update({ enabled: this.enabled }, `${this.displayName} settings saved`, `Failed to save ${this.displayName} settings`);
+  }
+
+  savePublicAccess(): void {
+    this.update(
+      { public_access: this.publicAccess },
+      `${this.displayName} settings saved`,
+      `Failed to save ${this.displayName} settings`,
+    );
   }
 
   private update(body: NewsProviderConfigUpdate, success: string, failure: string): void {

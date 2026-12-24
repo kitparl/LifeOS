@@ -255,11 +255,15 @@ export interface NewsProviderConfigStatus {
   keys: NewsProviderKey[];
   last_tested_at: string | null;
   last_test_ok: boolean | null;
+  public_access: boolean;
+  /** The caller is an admin, so may change `public_access`. */
+  can_share: boolean;
 }
 
 export interface NewsProviderConfigUpdate {
   api_key?: string | null;
   enabled?: boolean | null;
+  public_access?: boolean | null;
 }
 
 export type NewsProviderTestResponse = WordnikTestResponse;

@@ -41,6 +41,8 @@ class IntegrationConnection(Base):
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
     enabled: Mapped[bool] = mapped_column(default=False)
     config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # An admin's opt-in to lend this connection's keys to everyone (FreeNewsAPI only today).
+    public_access: Mapped[bool] = mapped_column(default=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="disconnected")
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_digest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

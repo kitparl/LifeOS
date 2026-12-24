@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Pagination, paginate
+from app.modules.auth.models import User
 from app.modules.integrations.models import IntegrationConnection
 from app.modules.integrations.schemas import IntegrationCreate, IntegrationUpdate
 
@@ -62,6 +63,21 @@ class IntegrationRepository:
                 IntegrationConnection.provider == provider,
                 IntegrationConnection.enabled.is_(True),
             )
+        )
+        return list(result.scalars().all())
+
+    async def list_public_by_provider(self, provider: str) -> list[IntegrationConnection]:
+        """Enabled connections an admin shares with everyone, oldest first. Demoting the owner ends the sharing."""
+        result = await self.db.execute(
+            select(IntegrationConnection)
+            .join(User, User.id == IntegrationConnection.user_id)
+            .where(
+                IntegrationConnection.provider == provider,
+                IntegrationConnection.enabled.is_(True),
+                IntegrationConnection.public_access.is_(True),
+                User.is_admin.is_(True),
+            )
+            .order_by(IntegrationConnection.created_at)
         )
         return list(result.scalars().all())
 
