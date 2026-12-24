@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subsets · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 10, name: 'Subsets', time: 'O(n · 2ⁿ)', space: 'O(n · 2ⁿ)',
+  problem: 'List every possible group you can make from the items.',
+  idea: {
+    title: 'Choosing pizza toppings',
+    story: 'Start with a plain pizza. When cheese arrives, make a copy of every pizza so far and put cheese on the copies. When olives arrive, copy them all again and add olives. Every topping doubles the menu.',
+    map: [['Plain pizza', 'The empty set <b>[ ]</b>'], ['Copy every pizza so far', 'Copy each existing subset'], ['Add the new topping', '<b class="tb">copy.add(x)</b>']],
+    trick: 'For each item there are only two choices: <b>with it</b> or <b>without it</b>. The old groups are "without", the copies are "with".',
+    when: ['"All possible" combinations, groups or permutations', 'A small input (n up to about 20)', 'Phone letters, brackets, letter case choices'],
+    trap: 'looping while the list is growing. Save its size first, or you will copy the copies forever.',
+  },
+  legend: [['a', 'Being copied'], ['b', 'New copy'], ['n', 'Already made']],
+  ask: 'Are there old groups left to copy for this item?',
+  choices: [['Copy and add', 'copy.add(x)', 'b'], ['Next item', 'all copied', 'p']],
+  inputs: [{ key: 'a', label: 'Items, single letters or digits (1 to 4)', value: '1, 2, 3' }],
+  parse(r) { const a = r.a.split(',').map((s) => s.trim()); if (a.length > 4 || a.some((s) => !/^[a-zA-Z0-9]$/.test(s)) || new Set(a).size !== a.length) throw new Error('Enter 1 to 4 different letters or digits, separated by commas.'); return { a }; },
+  random: () => ({ a: shuffle([...'ABCDE123']).slice(0, 3).join(', ') }),
+  cam: { yaw: -.2, pitch: .62 }, pace: 1600,
+  code: `
+List<List<Integer>> out = new ArrayList<>();
+out.add(new ArrayList<>());           //@init
+for (int x : nums) {                  //@next
+    int size = out.size(); // freeze! //@next
+    for (int i = 0; i < size; i++) {
+        List<Integer> copy =          //@copy
+            new ArrayList<>(out.get(i)); //@copy
+        copy.add(x);                  //@copy
+        out.add(copy);                //@copy
+    }
+}
+return out;                           //@done`,
+  run({ a }) {
+    const S = [], out = [{ t: '[ ]', from: null, lv: 0 }], max = 2 ** a.length, wide = max > 8 ? 1.3 : 1.45;
+    const spot = (k) => { const lv = k === 0 ? 0 : Math.floor(Math.log2(k)) + 1, cnt = lv ? 2 ** (lv - 1) : 1, j = lv ? k - cnt : 0; return [X(j, cnt, cnt > 4 ? wide : 1.9), (lv - a.length / 2) * 1.5]; };
+    const scene = (src, neu) => [
+      ...out.map((o, k) => Box(`s${k}`, spot(k)[0], 0, spot(k)[1], o.t, k === neu ? 'b' : k === src ? 'a' : 'n', { w: max > 8 ? 1.2 : 1.32, h: .45, d: .8 })),
+      ...out.map((o, k) => o.from != null && Link(`l${k}`, `s${o.from}`, `s${k}`, k === neu ? 'b' : 'm', { bend: .5, flow: k === neu, fade: k === neu ? 1 : .2 })),
+      ...a.map((x, i) => Text(`lv${i}`, -Math.max(2.6, spot(max - 1)[0] + 1.3), 0, spot(2 ** i)[1], `+ ${x}`, 'b', { size: .36 })),
+    ];
+    S.push({ s: scene(0), v: { x: '–', groups: 1 }, l: 'init', c: 'a', t: 'Start with the empty group', m: 'Choosing nothing is also a choice. Everything grows from here.' });
+    a.forEach((x, lv) => {
+      const size = out.length;
+      for (let i = 0; i < size; i++) {
+        const made = out[i].t === '[ ]' ? `[${x}]` : out[i].t.replace(']', `,${x}]`);
+        S.push({ s: scene(i, i ? out.length - 1 : null), v: { x, size, i, groups: out.length }, e: `${chip(out[i].t, 'a')}${op('+')}${chip(x, 'b')}${op('=')}${chip(made, 'b')}`, l: 'copy', c: 'b', p: 0, t: `Copy ${out[i].t} and add ${x}`, m: `The original stays as the choice <b>without ${x}</b>. The copy is the choice <b>with ${x}</b>. ${size - i - 1} left to copy.` });
+        out.push({ t: made, from: i, lv: lv + 1 });
+      }
+      const last = lv === a.length - 1;
+      S.push({ s: scene(null, out.length - 1), v: { x, size, i: size, groups: out.length }, l: last ? 'done' : 'next', c: last ? 'g' : 'p', p: last ? undefined : 1, e: `${chip(size)}${op('×')}${chip(2)}${op('=')}${chip(out.length, 'g')}`, t: last ? `All ${out.length} groups are ready` : `${x} is done. The list doubled`, m: last ? `${a.length} items with 2 choices each give 2<sup>${a.length}</sup> = <b>${out.length}</b> groups.` : `All ${size} old groups were copied, so there are now <b>${out.length}</b>. Move to the next item.` });
+    });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 25], unit: 'groups built',
+  slow: { name: 'Pick in any order, remove repeats', big: 'O(n!)', grow: (n) => { let t = 1, s = 1; for (let i = 0; i < n; i++) { t *= n - i; s += t; } return s; }, count: ({ a }) => { let t = 1, s = 1; for (let i = 0; i < a.length; i++) { t *= a.length - i; s += t; } return s; } },
+  fast: { name: 'Double the list', big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  why: 'There really are 2ⁿ answers, so nobody can beat that. This way each one is built <b>exactly once</b>.',
+});
+</script>
+</body>
+</html>

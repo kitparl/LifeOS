@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stacks · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 18, name: 'Stacks', time: 'O(n)', space: 'O(n)',
+  problem: 'Does every bracket close in the right order?',
+  idea: {
+    title: 'A pile of plates',
+    story: 'You can only add or take a plate at the top. Every opening bracket puts a plate on the pile. A closing bracket must match the plate on top, because the bracket opened last has to close first.',
+    map: [['Put a plate on top', '<b class="ta">push</b>'], ['Take the top plate', '<b class="tg">pop</b>'], ['Pile empty at the end', 'Everything matched']],
+    trick: 'Last in, first out. The thing you are waiting for is always <b>right on top</b>.',
+    when: ['Matching pairs or nested things', 'Undo, or "go back to the previous one"', 'Next greater or smaller element'],
+    trap: 'calling pop on an <b>empty</b> stack, or forgetting to check for leftovers at the end.',
+  },
+  legend: [['y', 'Current'], ['a', 'On the stack'], ['g', 'Matched']],
+  ask: 'What do you do with this bracket?',
+  choices: [['Push', 'an opener', 'a'], ['Pop', 'matches the top', 'g'], ['Invalid', 'does not match', 'r']],
+  inputs: [{ key: 's', label: 'Brackets ( ) [ ] { } (1 to 12)', value: '{[()]}()' }],
+  parse: (r) => ({ s: letters(r.s, 'Brackets', 1, 12, /^[()[\]{}]+$/) }),
+  random() { const mk = (d) => { const [o, c] = ['()', '[]', '{}'][rand(0, 2)]; return d ? o + mk(d - 1) + c : o + c; }; let s = mk(rand(1, 2)) + mk(rand(0, 1)); if (!rand(0, 2)) { const i = rand(1, s.length - 1); s = s.slice(0, i) + ')' + s.slice(i + 1); } return { s }; },
+  cam: { yaw: -.3, pitch: .4 },
+  code: `
+Deque<Character> stack = new ArrayDeque<>();
+for (char c : s.toCharArray()) {
+    if (c == '(' || c == '[' || c == '{') { //@push
+        stack.push(c);                //@push
+    } else {
+        if (stack.isEmpty() ||        //@pop,bad
+            !matches(stack.pop(), c)) //@pop,bad
+            return false;             //@bad
+    }
+}
+return stack.isEmpty();               //@end`,
+  run({ s }) {
+    const S = [], a = [...s], n = a.length, st = [], ok = new Set(), pair = { ')': '(', ']': '[', '}': '{' };
+    const scene = (cur, bad) => [
+      ...a.map((ch, i) => (st.includes(i) ? null : Box(`b${i}`, X(i, n, 1), 0, 1.5, ch, i === cur ? (bad ? 'r' : 'y') : ok.has(i) ? 'g' : 'n', { w: .82, o: ok.has(i) ? .4 : 1 }))),
+      Box('base', 0, -.12, -2.6, '', 'n', { w: 2, d: 1.5, h: .12 }),
+      ...st.map((i, k) => Box(`b${i}`, 0, k * .62, -2.6, a[i], bad && k === st.length - 1 ? 'r' : 'a', { h: .56, w: 1.4, d: 1 })),
+      st.length && Pin('top', 0, st.length * .62, -2.6, 'TOP', 'p'), cur < n && Pin('c', X(cur, n, 1), .82, 1.5, 'c', 'y'),
+    ];
+    const v = (c) => ({ c, top: st.length ? a[st[st.length - 1]] : 'empty', size: st.length });
+    for (let i = 0; i < n; i++) {
+      const c = a[i];
+      if (!pair[c]) { S.push({ s: scene(i), v: v(c), l: 'push', c: 'a', p: 0, t: `${c} opens. Push it`, m: 'We cannot judge it yet. Put it on the pile until its partner arrives.' }); st.push(i); continue; }
+      const top = st.length ? a[st[st.length - 1]] : null;
+      if (top === pair[c]) { S.push({ s: scene(i), v: v(c), e: `${chip(top, 'a')}${op('+')}${chip(c, 'y')}${op('= pair')}`, l: 'pop', c: 'g', p: 1, t: `${c} matches the top. Pop`, m: `The last opener is ${top}, exactly the partner of ${c}. Both are finished.` }); ok.add(st.pop()); ok.add(i); continue; }
+      S.push({ s: scene(i, true), v: v(c), l: 'bad', c: 'r', p: 2, t: top ? `${c} does not match ${top}` : `${c} has nothing to close`, m: top ? `${top} was opened last, so it must close first.` : 'The stack is empty, so there is no opener for it.' });
+      S.push({ s: scene(i, true), v: v(c), l: 'bad', c: 'r', t: 'Not valid', m: 'Return <b>false</b> right away. The rest does not matter.' });
+      return S;
+    }
+    S.push({ s: scene(n), v: v('–'), l: 'end', c: st.length ? 'r' : 'g', t: st.length ? 'Not valid: something is still open' : 'Valid!', m: st.length ? `${st.length} opener${st.length > 1 ? 's' : ''} never closed, so the stack is not empty.` : 'The stack is empty. Every opener found its partner in the right order.' });
+    return S;
+  },
+  unit: 'characters looked at',
+  slow: { name: 'Delete pairs again and again', big: 'O(n²)', grow: (n) => n * n / 4, count({ s }) { let c = 0; for (;;) { c += s.length; const t = s.replace(/\(\)|\[\]|\{\}/, ''); if (t === s) return c; s = t; } } },
+  fast: { name: 'Stack', big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: 'Each bracket is pushed once and popped once. You never re-read the text.',
+});
+</script>
+</body>
+</html>

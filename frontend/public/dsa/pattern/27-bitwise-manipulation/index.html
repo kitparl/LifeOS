@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bitwise Manipulation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 27, name: 'Bitwise Manipulation', time: 'O(n)', space: 'O(1)',
+  problem: 'Every number appears twice, except one. Find it.',
+  idea: {
+    title: 'Light switches',
+    story: 'Each number flips some light switches. Press the same switches twice and the lights are back as they were. After everybody has pressed, the only lights still on belong to the number that came alone.',
+    map: [['A row of switches', 'The <b>bits</b> of a number'], ['Pressing a switch', '<b class="tb">XOR</b> with 1 flips a bit'], ['Pressing it twice', '<b>x ^ x = 0</b>: it cancels']],
+    trick: 'XOR gives 1 only when two bits are <b>different</b>. So pairs erase each other, in any order.',
+    when: ['Everything appears twice except one', 'Yes/no flags packed in one number', 'Powers of two, counting bits, no extra memory'],
+    trap: 'reading <b>^</b> as "to the power of". In Java it means XOR.',
+  },
+  legend: [['a', 'Result bit on'], ['b', 'Number bit on'], ['y', 'Column now']],
+  ask: 'Compare the two bits. What is the XOR?',
+  choices: [['0', 'bits are the same', 'n'], ['1', 'bits are different', 'a']],
+  inputs: [{ key: 'a', label: 'Numbers 0 to 15, all in pairs except one (3, 5 or 7)', value: '5, 9, 5, 12, 9' }],
+  parse(r) { const a = ints(r.a, 'Numbers', 1, 7, 0, 15), c = {}; a.forEach((v) => (c[v] = (c[v] || 0) + 1)); if (Object.values(c).filter((v) => v === 1).length !== 1 || Object.values(c).some((v) => v > 2)) throw new Error('Exactly one number must appear once. All others must appear twice.'); return { a }; },
+  random() { const v = shuffle(Array.from({ length: 15 }, (_, i) => i + 1)).slice(0, 3); return { a: shuffle([v[0], v[0], v[1], v[1], v[2]]).join(', ') }; },
+  cam: { yaw: -.25, pitch: .8 }, pace: 1300,
+  code: `
+int result = 0;
+for (int x : nums) {
+    result = result ^ x;              //@xor
+    // same bits      -> 0            //@same
+    // different bits -> 1            //@diff
+}
+return result;                        //@done`,
+  run({ a }) {
+    const S = [], n = a.length, bit = (v, k) => (v >> (3 - k)) & 1, bin = (v) => v.toString(2).padStart(4, '0'); let res = 0;
+    const cell = (id, k, z, b, tone) => Box(`${id}${k}`, X(k, 4, 1.2) + .4, 0, z, b, b ? tone : 'n', { h: b ? .48 : .25, w: 1, d: .9 });
+    const scene = (i, col, old, now, done) => [
+      ...a.map((v, j) => Box(`v${j}`, X(j, n), 0, -3.1, v, j === i ? 'b' : 'n', { h: .4, o: j < i ? .3 : 1 })),
+      ...[0, 1, 2, 3].flatMap((k) => [
+        Text(`w${k}`, X(k, 4, 1.2) + .4, .1, 2.65, 8 >> k, 'm', { size: .28 }),
+        i < n && cell('r', k, -1.35, bit(old, k), 'a'), i < n && cell('x', k, -.15, bit(a[i], k), 'b'),
+        done || k < col ? cell('o', k, 1.6, bit(now, k), done ? 'g' : 'a') : Box(`o${k}`, X(k, 4, 1.2) + .4, 0, 1.6, '?', 'n', { h: .3, w: 1, d: .9, o: .5 })]),
+      i < n && Text('lr', -2.9, .3, -1.35, `result ${old}`, 'a'), i < n && Text('lx', -2.9, .3, -.15, `x = ${a[i]}`, 'b'), Text('lo', -2.9, .3, 1.6, done ? `answer ${now}` : 'XOR', done ? 'g' : 'y'),
+      col < 4 && i < n && Tile('col', X(col, 4, 1.2) + .4, .13, 1.16, 4.1, 'y'),
+    ];
+    a.forEach((x, i) => {
+      const nx = res ^ x;
+      for (let k = 0; k < 4; k++) {
+        const p = bit(res, k), q = bit(x, k), o = p ^ q;
+        S.push({ s: scene(i, k, res, nx), v: { result: `${res} (${bin(res)})`, x: `${x} (${bin(x)})`, bit: 8 >> k }, e: `${chip(p, p ? 'a' : 'n')}${op('^')}${chip(q, q ? 'b' : 'n')}${op('=')}${chip(o, o ? 'g' : 'n')}`, l: ['xor', o ? 'diff' : 'same'], c: o ? 'a' : 'n', p: o, t: o ? 'Different bits: 1' : p ? 'Both on: they cancel to 0' : 'Both off: 0', m: k < 3 ? `Column worth ${8 >> k}. ${q ? 'x presses this switch, so it flips.' : 'x does not press this switch, so it stays.'}` : `Last column. Now result = ${res} ^ ${x} = <b>${nx}</b>${a.indexOf(x) < i ? `. The second ${x} just erased the first one.` : '.'}` });
+      }
+      res = nx;
+    });
+    S.push({ s: scene(n, 4, res, res, true), v: { result: `${res} (${bin(res)})` }, e: `${a.map((v) => chip(v, v === res ? 'g' : 'n')).join(op('^'))}${op('=')}${chip(res, 'g')}`, l: 'done', c: 'g', t: `${res} was alone`, m: 'Every pair cancelled itself. No sorting, no map, just <b>one</b> variable.' });
+    return S;
+  },
+  unit: 'checks',
+  slow: { name: 'Look for each partner', big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a }) => { let c = 0; for (let i = 0; i < a.length; i++) { let f = false; for (let j = 0; j < a.length && !f; j++) if (i !== j) { c++; f = a[i] === a[j]; } if (!f) return c; } return c; } },
+  fast: { name: 'XOR everything', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: 'The computer XORs all bits of a number in <b>one</b> operation. We only slowed it down to see it.',
+});
+</script>
+</body>
+</html>

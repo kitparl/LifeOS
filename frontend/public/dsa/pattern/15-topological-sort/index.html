@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Topological Sort · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 15, name: 'Topological Sort', time: 'O(V + E)', space: 'O(V + E)',
+  problem: 'Some tasks must come before others. Find an order that works.',
+  idea: {
+    title: 'Getting dressed',
+    story: 'Socks go on before shoes and a shirt before a jacket. Start with anything that waits for nothing. Each time you put something on, cross it off the waiting list of the others. Whatever has nothing left to wait for is next.',
+    map: [['Things to wait for', '<b class="tb">in-degree</b> (arrows coming in)'], ['Nothing to wait for', 'In-degree 0: <b class="tg">ready</b>'], ['Cross it off', 'Reduce neighbours by 1']],
+    trick: 'A task with <b>zero</b> arrows coming in is always safe to do now. Doing it may free others.',
+    when: ['Prerequisites, build order, dependencies', '"Is there a valid order?"', 'A directed graph where you suspect a cycle'],
+    trap: 'ignoring leftovers. If tasks remain but none is at 0, there is a <b>cycle</b> and no valid order.',
+  },
+  legend: [['g', 'Ready (0)'], ['n', 'Waiting'], ['a', 'Done']],
+  ask: 'Which task can be done right now?',
+  inputs: [{ key: 'e', label: 'Rules like A>C (A before C), letters A to F', value: 'A>C, B>C, B>D, C>E, D>E, D>F' }],
+  parse(r) {
+    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-F])\s*>\s*([A-F])$/); if (!m || m[1] === m[2]) throw new Error('Write rules like A>C, B>D using letters A to F.'); return [m[1], m[2]]; });
+    if (e.length > 9) throw new Error('Use at most 9 rules.');
+    return { e: [...new Map(e.map((x) => [x.join(), x])).values()] };
+  },
+  random() { const o = shuffle([...'ABCDEF']), s = new Set(); for (let k = 1; k < 6; k++) s.add(`${o[rand(0, k - 1)]}>${o[k]}`); while (s.size < 7) { const i = rand(0, 4); s.add(`${o[i]}>${o[rand(i + 1, 5)]}`); } return { e: [...s].join(', ') }; },
+  cam: { yaw: -.2, pitch: .78 },
+  code: `
+Queue<Integer> ready = new ArrayDeque<>();
+for (int v = 0; v < n; v++)
+    if (inDegree[v] == 0) ready.add(v); //@start
+while (!ready.isEmpty()) {
+    int v = ready.poll();             //@take
+    order.add(v);                     //@take
+    for (int next : graph.get(v))     //@take
+        if (--inDegree[next] == 0)    //@take
+            ready.add(next);          //@take
+}
+return order.size() == n              //@done,cycle
+     ? order : List.of(); // cycle    //@done,cycle`,
+  run({ e }) {
+    const S = [], V = [...new Set(e.flat())].sort(), deg = Object.fromEntries(V.map((v) => [v, 0])), lv = {}; e.forEach(([, b]) => deg[b]++);
+    V.forEach((v) => (lv[v] = 0)); for (let k = 0; k < V.length; k++) e.forEach(([a, b]) => { lv[b] = Math.min(V.length - 1, Math.max(lv[b], lv[a] + 1)); });
+    const cols = [...new Set(V.map((v) => lv[v]))].sort((a, b) => a - b), pos = Object.fromEntries(V.map((v) => { const peers = V.filter((u) => lv[u] === lv[v]); return [v, [X(cols.indexOf(lv[v]), cols.length, 2.1), X(peers.indexOf(v), peers.length, 2.2) + (cols.indexOf(lv[v]) % 2) * .35 - .9]]; }));
+    const order = [];
+    const scene = () => [
+      ...V.map((v) => { const k = order.indexOf(v); return k < 0 ? Ball(`n${v}`, pos[v][0], .4, pos[v][1], v, deg[v] ? 'n' : 'g', { sub: `waits ${deg[v]}` }) : Ball(`n${v}`, X(k, V.length, 1.2), .4, 3.1, v, 'a'); }),
+      ...e.map(([a, b]) => !order.includes(a) && Link(`${a}${b}`, `n${a}`, `n${b}`, deg[a] ? 'm' : 'g', { flow: !deg[a] })),
+      Tile('out', 0, 3.1, V.length * 1.2 + .2, 1.2, 'a', { t: 'order' }),
+    ];
+    while (order.length < V.length) {
+      const left = V.filter((v) => !order.includes(v)), ready = left.filter((v) => !deg[v]);
+      if (!ready.length) { S.push({ s: scene(), v: { ready: 'none', done: order.length, left: left.length }, l: 'cycle', c: 'r', t: 'Stuck: there is a cycle', m: `${left.join(', ')} all wait for each other, so <b>no valid order</b> exists.` }); return S; }
+      const pick = ready[0], wrong = shuffle(left.filter((v) => deg[v])).slice(0, 2), opts = [pick, ...wrong].sort(), frees = e.filter(([a]) => a === pick).map(([, b]) => b), now = frees.filter((b) => deg[b] === 1);
+      S.push({ s: scene(), v: { ready: ready.join(' '), done: order.length, left: left.length }, ch: opts.map((o) => [`Do ${o}`, '', 'n']), l: order.length ? 'take' : ['start', 'take'], c: 'g', p: opts.indexOf(pick), t: `${pick} waits for nothing`, m: `Do ${pick} now and remove its arrows. ${now.length ? `That frees <b>${now.join(', ')}</b>.` : frees.length ? `${frees.join(', ')} ${frees.length > 1 ? 'wait' : 'waits'} for one thing less.` : 'Nothing was waiting for it.'}` });
+      order.push(pick); frees.forEach((b) => deg[b]--);
+    }
+    S.push({ s: scene(), v: { ready: 'none', done: order.length, left: 0 }, l: 'done', c: 'g', t: 'A valid order', m: `<b>${order.join(' → ')}</b>. Every arrow points forward. Other valid orders may exist.` });
+    return S;
+  },
+  unit: 'steps', sizes: [5, 8, 10, 12, 1e4, 1e6],
+  slow: { name: 'Try every order', big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ e }) => { let f = 1; const n = new Set(e.flat()).size; for (let i = 2; i <= n; i++) f *= i; return f; } },
+  fast: { name: 'Topological sort', big: 'O(V + E)', grow: (n) => 3 * n, count: ({ e }) => new Set(e.flat()).size + e.length },
+  why: 'Each task and each arrow is handled exactly once.',
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Pointers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 1, name: 'Two Pointers', time: 'O(n)', space: 'O(1)',
+  problem: 'In a sorted list, find two numbers that add up to the target.',
+  idea: {
+    title: 'Two friends on a price shelf',
+    story: 'Gifts are lined up from cheap to costly and you must spend exactly the target. One friend stands at the cheapest gift, the other at the costliest. Too expensive? The right friend steps down. Too cheap? The left friend steps up.',
+    map: [['Friend at the cheap end', '<b class="ta">left</b> pointer'], ['Friend at the costly end', '<b class="tb">right</b> pointer'], ['Walking past a gift', 'Never checking it again']],
+    trick: 'The list is sorted, so every comparison proves that one number can <b>never</b> be in the answer. You throw it away and move on.',
+    when: ['A sorted array and a pair or triplet to find', 'Comparing both ends, like a palindrome', 'You must use O(1) extra space'],
+    trap: 'using it on an unsorted array. Without order, moving a pointer proves nothing.',
+  },
+  legend: [['a', 'Left'], ['b', 'Right'], ['g', 'Answer']],
+  badge: (i) => ['TARGET', i.t],
+  ask: 'Compare the sum with the target. Who moves?',
+  choices: [['Left →', 'left++', 'a'], ['✓ Found', 'sum == target', 'g'], ['← Right', 'right--', 'b']],
+  inputs: [{ key: 'a', label: 'Sorted numbers (2 to 10)', value: '1, 2, 3, 4, 6, 8, 11' }, { key: 't', label: 'Target', value: '10' }],
+  parse(r) {
+    const a = ints(r.a, 'Numbers', 2, 10, -99, 99);
+    if (a.some((v, i) => i && v < a[i - 1])) throw new Error('The numbers must go from small to big.');
+    return { a, t: int(r.t, 'Target', -198, 198) };
+  },
+  random() {
+    const a = randList(7, 1, 25).sort((x, y) => x - y);
+    return { a: a.join(', '), t: String(a[rand(0, 3)] + a[rand(4, 6)]) };
+  },
+  code: `
+int left = 0, right = nums.length - 1;
+while (left < right) {
+    int sum = nums[left] + nums[right];
+    if (sum == target) {              //@F
+        return new int[]{left, right}; //@F,done
+    } else if (sum < target) {        //@L
+        left++;                       //@L
+    } else {                          //@R
+        right--;                      //@R
+    }
+}
+return new int[]{-1, -1};             //@none`,
+  run({ a, t }) {
+    const S = [], n = a.length;
+    let l = 0, r = n - 1;
+    const top = (i) => .8 + ((a[i] - a[0]) / Math.max(1, a[n - 1] - a[0])) * 1.1;
+    const scene = (done) => [
+      ...Row('v', a, { bars: true, c: (i) => (i === l || i === r ? (done ? 'g' : i === l ? 'a' : 'b') : 'n') }).map((b) => (b.k === 'box' && (+b.id.slice(1) < l || +b.id.slice(1) > r) ? { ...b, o: .16, y: -.1 } : b)),
+      ...(l === r ? [Pin('L', X(l, n), top(l), 0, 'L = R', 'p')] : [Pin('L', X(l, n), top(l), 0, 'LEFT', done ? 'g' : 'a'), Pin('R', X(r, n), top(r), 0, 'RIGHT', done ? 'g' : 'b')]),
+    ];
+    while (l < r) {
+      const x = a[l], y = a[r], sum = x + y, v = { left: l, right: r, sum };
+      const e = `${chip(x, 'a')}${op('+')}${chip(y, 'b')}${op('=')}${chip(sum)}${chip(`${sum < t ? '&lt;' : sum > t ? '&gt;' : '='} ${t}`, 'p')}`;
+      if (sum === t) {
+        S.push({ s: scene(), v, e, l: 'F', c: 'g', p: 1, t: 'Exact match!', m: `<b>${x} + ${y} = ${t}</b>. Both pointers stand on the answer.` });
+        S.push({ s: scene(true), v, e, l: 'done', c: 'g', t: 'Pair found', m: `Answer: indexes <b>[${l}, ${r}]</b>. It took only ${S.length} checks. Open Compare to see what checking every pair costs.` });
+        return S;
+      }
+      if (sum > t) { S.push({ s: scene(), v, e, l: 'R', c: 'b', p: 2, t: 'Too big. Move RIGHT back', m: `Even with ${x}, the smallest number left, ${y} is too big. So <b>${y} can never fit</b>. Drop it.` }); r--; }
+      else { S.push({ s: scene(), v, e, l: 'L', c: 'a', p: 0, t: 'Too small. Move LEFT forward', m: `Even with ${y}, the biggest number left, ${x} is too small. So <b>${x} can never fit</b>. Drop it.` }); l++; }
+    }
+    S.push({ s: scene(), v: { left: l, right: r, sum: '–' }, l: 'none', c: 'r', t: 'No pair exists', m: 'The pointers met. Every number was ruled out, so the answer is <b>[-1, -1]</b>.' });
+    return S;
+  },
+  unit: 'checks',
+  slow: { name: 'Try every pair', big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
+  fast: { name: 'Two pointers', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
+  why: 'Each check removes one number for good, so n numbers need at most n − 1 checks.',
+});
+</script>
+</body>
+</html>

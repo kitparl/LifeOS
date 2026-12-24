@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Matrices · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 17, name: 'Matrices', time: 'O(rows · cols)', space: 'O(1) extra',
+  problem: 'Read a grid in a spiral, from the outside to the centre.',
+  idea: {
+    title: 'Mowing a lawn in circles',
+    story: 'You mow along the fence: right, down, left, up. After finishing a side you move the fence in by one row or column. You keep turning until no grass is left.',
+    map: [['The fence', 'Four walls: <b class="ta">top, right, bottom, left</b>'], ['A finished side', 'Move that wall inward'], ['No grass left', 'Walls cross: <b>stop</b>']],
+    trick: 'Do not track visited cells. Keep <b>four walls</b> and pull one in after each side.',
+    when: ['Spiral, rotate, diagonal or layer questions', 'Any 2D grid you must walk in a pattern', 'You must change the grid in place'],
+    trap: 'a last single row or column gets read twice. Check <b>top ≤ bottom</b> and <b>left ≤ right</b> before going back.',
+  },
+  legend: [['y', 'You'], ['g', 'Read'], ['a', 'Inside the walls']],
+  ask: 'Which way does the path go next?',
+  choices: [['→ Right', '', 'a'], ['↓ Down', '', 'b'], ['← Left', '', 'p'], ['↑ Up', '', 'y']],
+  inputs: [{ key: 'r', label: 'Rows (1 to 5)', value: '3' }, { key: 'c', label: 'Columns (1 to 6)', value: '4' }],
+  parse: (r) => ({ R: int(r.r, 'Rows', 1, 5), C: int(r.c, 'Columns', 1, 6) }),
+  random: () => ({ r: String(rand(3, 5)), c: String(rand(3, 5)) }),
+  cam: { yaw: -.3, pitch: .8 }, pace: 1000,
+  code: `
+int top = 0, bottom = rows - 1;
+int left = 0, right = cols - 1;
+while (top <= bottom && left <= right) {
+    for (int c = left; c <= right; c++)              //@0
+        add(top, c);                                 //@0
+    top++;                                           //@0
+    for (int r = top; r <= bottom; r++)              //@1
+        add(r, right);                               //@1
+    right--;                                         //@1
+    if (top <= bottom) {                             //@2
+        for (int c = right; c >= left; c--)          //@2
+            add(bottom, c);                          //@2
+        bottom--;                                    //@2
+    }
+    if (left <= right) {                             //@3
+        for (int r = bottom; r >= top; r--)          //@3
+            add(r, left);                            //@3
+        left++;                                      //@3
+    }
+}`,
+  run({ R, C }) {
+    const S = [], path = []; let t = 0, b = R - 1, l = 0, r = C - 1;
+    const walk = []; // [row, col, side, walls]
+    while (t <= b && l <= r) {
+      for (let c = l; c <= r; c++) walk.push([t, c, 0, [t, r, b, l]]); t++;
+      for (let i = t; i <= b; i++) walk.push([i, r, 1, [t, r, b, l]]); r--;
+      if (t <= b) { for (let c = r; c >= l; c--) walk.push([b, c, 2, [t, r, b, l]]); b--; }
+      if (l <= r) { for (let i = b; i >= t; i--) walk.push([i, l, 3, [t, r, b, l]]); l++; }
+    }
+    const D = ['Right', 'Down', 'Left', 'Up'], W = ['top', 'right', 'bottom', 'left'], num = (i, j) => i * C + j + 1;
+    walk.forEach(([i, j, side, w], k) => {
+      path.push(num(i, j));
+      const nx = walk[k + 1], turn = nx && nx[2] !== side, wl = nx ? nx[3] : w;
+      const s = [
+        ...Array.from({ length: R * C }, (_, q) => { const y = Math.floor(q / C), x = q % C, at = path.indexOf(q + 1); return Box(`c${q}`, X(x, C), 0, X(y, R), q + 1, nx && q + 1 === num(i, j) ? 'y' : at >= 0 ? 'g' : 'n', { h: at >= 0 ? .28 : .46, w: .95, d: .95 }); }),
+        nx && Tile('wall', (X(wl[3], C) + X(wl[1], C)) / 2, (X(wl[0], R) + X(wl[2], R)) / 2, Math.max(.2, (wl[1] - wl[3] + 1) * 1.08 + .1), Math.max(.2, (wl[2] - wl[0] + 1) * 1.08 + .1), 'a'),
+        nx && Pin('me', X(j, C), .5, X(i, R), 'YOU', 'y'),
+      ];
+      S.push(nx ? { s, v: { top: wl[0], right: wl[1], bottom: wl[2], left: wl[3] }, l: String(nx[2]), c: 'abpy'[nx[2]], p: nx[2], t: turn ? `Wall ahead. Turn ${D[nx[2]].toLowerCase()}` : `Keep going ${D[side].toLowerCase()}`, m: turn ? `This side is finished, so the <b>${W[side]}</b> wall moves in by one. The path turns ${D[nx[2]].toLowerCase()}.` : `The next cell is <b>${num(nx[0], nx[1])}</b> and it is still inside the walls.` }
+        : { s, v: { read: path.length, of: R * C }, c: 'g', t: 'Every cell is read once', m: `<b>${path.join(', ')}</b>` });
+    });
+    return S;
+  },
+  unit: 'extra cells of memory',
+  slow: { name: 'Visited grid', big: 'O(rows · cols) memory', grow: (n) => n * n, count: ({ R, C }) => R * C },
+  fast: { name: 'Four walls', big: 'O(1) memory', grow: () => 4, count: () => 4 },
+  why: 'Both read each cell once. Four walls replace a whole second grid (n × n in the slider).',
+});
+</script>
+</body>
+</html>

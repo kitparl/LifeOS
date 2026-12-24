@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Graphs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 19, name: 'Graphs', time: 'O(V + E)', space: 'O(V)',
+  problem: 'What is the smallest number of hops from A to every other place?',
+  idea: {
+    title: 'Ripples in a pond',
+    story: 'Drop a stone at A. The first ripple touches all places 1 hop away, the next one those 2 hops away. The first time a ripple touches a place is always the shortest way there.',
+    map: [['The ripple edge', 'A <b class="ta">queue</b> of places to visit'], ['Already wet', '<b>visited</b> set'], ['Ripple number', '<b class="tg">distance</b> in hops']],
+    trick: 'A queue serves whoever came first. So near places are always finished <b>before</b> far ones (BFS).',
+    when: ['Fewest steps when every edge costs the same', 'Connected things: friends, cities, web links', 'Edges with different costs: use Dijkstra instead'],
+    trap: 'marking a node visited when it <b>leaves</b> the queue. Mark it when it <b>enters</b>, or it is added twice.',
+  },
+  legend: [['y', 'Current'], ['a', 'In the queue'], ['g', 'Finished']],
+  ask: 'Look at the highlighted road. What now?',
+  choices: [['Visit it', 'new: dist + 1, enqueue', 'a'], ['Skip', 'already visited', 'n'], ['Next in queue', 'no more neighbours', 'g']],
+  inputs: [{ key: 'e', label: 'Roads like A-B, letters A to G', value: 'A-B, A-C, B-D, C-D, C-E, D-F, E-F, F-G' }],
+  parse(r) {
+    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-G])\s*-\s*([A-G])$/); if (!m || m[1] === m[2]) throw new Error('Write roads like A-B, B-C using letters A to G.'); return [m[1], m[2]].sort(); });
+    if (e.length > 10 || !e.flat().includes('A')) throw new Error('Use at most 10 roads, and include A.');
+    return { e: [...new Map(e.map((x) => [x.join(), x])).values()] };
+  },
+  random() { const V = [...'ABCDEFG'], s = new Set(); for (let k = 1; k < 7; k++) s.add(`${V[rand(Math.max(0, k - 3), k - 1)]}-${V[k]}`); while (s.size < 8) { const i = rand(0, 4); s.add(`${V[i]}-${V[rand(i + 1, Math.min(6, i + 3))]}`); } return { e: [...s].join(', ') }; },
+  cam: { yaw: -.2, pitch: .75 }, pace: 1500,
+  code: `
+Queue<Integer> queue = new ArrayDeque<>();
+dist[start] = 0;                      //@start
+queue.add(start);                     //@start
+while (!queue.isEmpty()) {
+    int node = queue.poll();          //@poll
+    for (int next : graph.get(node)) { //@new,old
+        if (dist[next] != -1)         //@old
+            continue;  // visited     //@old
+        dist[next] = dist[node] + 1;  //@new
+        queue.add(next);              //@new
+    }
+}`,
+  run({ e }) {
+    const S = [], V = [...new Set(e.flat())].sort(), adj = Object.fromEntries(V.map((v) => [v, []])); e.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); }); V.forEach((v) => adj[v].sort());
+    const lv = { A: 0 }, bf = ['A']; for (const u of bf) for (const w of adj[u]) if (lv[w] == null) { lv[w] = lv[u] + 1; bf.push(w); }
+    const far = Math.max(...Object.values(lv)) + 1; V.forEach((v) => (lv[v] ??= far));
+    const cols = Math.max(...Object.values(lv)) + 1, pos = Object.fromEntries(V.map((v) => { const p = V.filter((u) => lv[u] === lv[v]), k = p.indexOf(v); return [v, [X(lv[v], cols, 2), X(k, p.length, 1.9) + (p.length === 1 ? ((lv[v] % 2) - .5) * .7 : 0) - .7]]; }));
+    const dist = { A: 0 }, q = ['A'], done = new Set(); let looks = 0;
+    const scene = (cur, to) => [
+      ...V.map((v) => Ball(`n${v}`, pos[v][0], v === cur ? .75 : .4, pos[v][1], v, v === cur ? 'y' : done.has(v) ? 'g' : dist[v] != null ? 'a' : 'n', { sub: dist[v] == null ? '?' : `${dist[v]} hop${dist[v] === 1 ? '' : 's'}` })),
+      ...e.map(([a, b]) => { const hot = to && [cur, to].includes(a) && [cur, to].includes(b); return Link(`${a}${b}`, `n${hot ? cur : a}`, `n${hot ? to : b}`, hot ? 'y' : 'm', { line: !hot, flow: hot, fade: hot ? 1 : .6 }); }),
+      Tile('q', 0, 2.8, Math.max(4, V.length * .9), .95, 'a', { t: 'queue (front on the left)' }),
+      ...q.map((v, k) => Box(`q${v}`, -Math.max(4, V.length * .9) / 2 + .55 + k * .9, 0, 2.8, v, 'a', { w: .7, h: .5, d: .6 })),
+    ];
+    const v = (n) => ({ node: n, queue: q.join(' ') || 'empty', visited: Object.keys(dist).length });
+    S.push({ s: scene(), v: v('–'), l: 'start', c: 'a', p: 2, t: 'Drop the stone at A', m: 'A is 0 hops from itself. Put it in the queue, then take the first one out.' });
+    while (q.length) {
+      const u = q.shift();
+      for (const w of adj[u]) {
+        looks++;
+        const fresh = dist[w] == null;
+        S.push({ s: scene(u, w), v: v(u), e: `${chip(u, 'y')}${op('→')}${chip(w, fresh ? 'a' : 'n')}${op(fresh ? `${dist[u]} + 1 =` : 'already')}${chip(fresh ? dist[u] + 1 : dist[w], fresh ? 'a' : 'n')}`, l: fresh ? 'new' : 'old', c: fresh ? 'a' : 'n', p: fresh ? 0 : 1, t: fresh ? `${w} is new: ${dist[u] + 1} hop${dist[u] ? 's' : ''}` : `${w} was already reached`, m: fresh ? `First touch means shortest way. Write down ${dist[u] + 1} and add ${w} to the end of the queue.` : `It has ${dist[w]} hop${dist[w] === 1 ? '' : 's'}. This road cannot be shorter, so skip it.` });
+        if (fresh) { dist[w] = dist[u] + 1; q.push(w); }
+      }
+      done.add(u);
+      if (q.length) S.push({ s: scene(u), v: v(u), l: 'poll', c: 'g', p: 2, t: `${u} is finished`, m: `All its roads are checked. Next at the front of the queue: <b>${q[0]}</b>.` });
+    }
+    const lost = V.filter((x) => dist[x] == null);
+    S.push({ s: scene(), v: v('–'), l: 'poll', c: 'g', t: 'All shortest hops found', m: `${Object.entries(dist).map(([k, d]) => `${k}: <b>${d}</b>`).join(', ')}.${lost.length ? ` ${lost.join(', ')} cannot be reached.` : ''}` });
+    return S;
+  },
+  unit: 'steps', sizes: [5, 10, 15, 20, 1e4, 1e6],
+  slow: { name: 'Try every path', big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count({ e }) { const adj = {}; e.forEach(([a, b]) => { (adj[a] ??= []).push(b); (adj[b] ??= []).push(a); }); let c = 0; const go = (u, seen) => { for (const w of adj[u]) { c++; if (!seen.includes(w)) go(w, [...seen, w]); } }; go('A', ['A']); return c; } },
+  fast: { name: 'BFS with a queue', big: 'O(V + E)', grow: (n) => 3 * n, count: ({ e }) => 2 * e.length },
+  why: 'Each place enters the queue once, and each road is looked at from its two ends.',
+});
+</script>
+</body>
+</html>

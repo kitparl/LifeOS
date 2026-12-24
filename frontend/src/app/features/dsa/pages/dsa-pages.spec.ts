@@ -8,6 +8,7 @@ import {
   LucideCircleCheck,
   LucideCircleDot,
   LucideExternalLink,
+  LucideGraduationCap,
   LucideNotebookPen,
   LucidePencil,
   LucidePlay,
@@ -34,6 +35,7 @@ const icons = provideLucideIcons(
   LucideCircleCheck,
   LucideCircleDot,
   LucideExternalLink,
+  LucideGraduationCap,
   LucideNotebookPen,
   LucidePencil,
   LucidePlay,
@@ -190,6 +192,42 @@ describe('PatternProblemsPageComponent', () => {
     put.flush({ progress: 'solved', solved_elsewhere: true });
     http.expectOne(`${api}/patterns/two-pointers`).flush({ ...detail, solved: 2 });
     expect(fixture.componentInstance.pattern()?.solved).toBe(2);
+    http.verify();
+  });
+
+  it('opens the lesson page of the pattern and closes it from the button and from inside the page', async () => {
+    const http = setup({ slug: 'two-pointers' });
+    const fixture: ComponentFixture<PatternProblemsPageComponent> = TestBed.createComponent(PatternProblemsPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const open = () => {
+      (el.querySelector('[data-testid="dsa-pattern-explain-button"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      return el.querySelector('app-dsa-pattern-explainer iframe') as HTMLIFrameElement;
+    };
+    const explainer = () => el.querySelector('app-dsa-pattern-explainer');
+    /** The browser reports a closed dialog asynchronously. */
+    const closedBy = async (action: () => void) => {
+      const done = new Promise((resolve) => el.querySelector('dialog')?.addEventListener('close', resolve));
+      action();
+      await done;
+      fixture.detectChanges();
+    };
+    const pressEscapeIn = (source: Window | null) =>
+      window.dispatchEvent(new MessageEvent('message', { data: 'dsa-explainer:close', source }));
+
+    expect(open().getAttribute('src')).toBe('/dsa/pattern/01-two-pointers/index.html');
+    expect(el.querySelector('dialog')?.open).toBeTrue();
+    await closedBy(() => (el.querySelector('[data-testid="dsa-explainer-close"]') as HTMLButtonElement).click());
+    expect(explainer()).toBeNull();
+
+    const frame = open();
+    pressEscapeIn(window);
+    expect(el.querySelector('dialog')?.open).toBeTrue();
+    await closedBy(() => pressEscapeIn(frame.contentWindow));
+    expect(explainer()).toBeNull();
     http.verify();
   });
 

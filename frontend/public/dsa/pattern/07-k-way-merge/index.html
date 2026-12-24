@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>K-way Merge · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 7, name: 'K-way Merge', time: 'O(N log k)', space: 'O(k)',
+  problem: 'Join three sorted lists into one sorted list.',
+  idea: {
+    title: 'Three queues, one gate',
+    story: 'Three queues are each already sorted by height, shortest in front. To make one sorted line, look only at the person in front of each queue and let the shortest one through. Then the next person in that queue steps up.',
+    map: [['Front of each queue', 'The list <b class="ty">heads</b> in a heap'], ['Shortest goes through', '<b>poll()</b> the smallest'], ['Next one steps up', 'Push that list’s next item']],
+    trick: 'The smallest remaining item must be at the front of <b>some</b> list. So compare k fronts, never all N items.',
+    when: ['Several sorted lists, arrays or files', 'K-th smallest across sorted rows', 'Merging streams that are already in order'],
+    trap: 'pushing every item into the heap. Keep just <b>one item per list</b> in it.',
+  },
+  legend: [['y', 'Fronts (in the heap)'], ['g', 'Merged']],
+  ask: 'Which front goes out next?',
+  choices: [['List A', 'front of A', 'a'], ['List B', 'front of B', 'b'], ['List C', 'front of C', 'p']],
+  inputs: ['A', 'B', 'C'].map((k, i) => ({ key: k, label: `List ${k}, sorted (1 to 4)`, value: ['1, 6, 9', '2, 3, 11', '4, 7, 8'][i] })),
+  parse: (r) => ({ L: ['A', 'B', 'C'].map((k) => { const v = ints(r[k], `List ${k}`, 1, 4, -99, 99); if (v.some((x, i) => i && x < v[i - 1])) throw new Error(`List ${k} must go from small to big.`); return v; }) }),
+  random: () => Object.fromEntries(['A', 'B', 'C'].map((k) => [k, randList(3, 1, 40).sort((a, b) => a - b).join(', ')])),
+  cam: { yaw: -.25, pitch: .7 },
+  code: `
+// heap item: {value, list, index}
+var heap = new PriorityQueue<int[]>(
+               (a, b) -> a[0] - b[0]);
+for (int i = 0; i < lists.length; i++)
+    heap.add(new int[]{lists[i][0], i, 0});
+while (!heap.isEmpty()) {
+    int[] top = heap.poll();          //@take
+    out.add(top[0]);                  //@take
+    int list = top[1], j = top[2] + 1; //@push
+    if (j < lists[list].length)       //@push
+        heap.add(new int[]{           //@push
+            lists[list][j], list, j}); //@push
+}
+return out;                           //@done`,
+  run({ L }) {
+    const S = [], N = L.flat().length, at = [0, 0, 0], out = [], T = ['a', 'b', 'p'], K = 'ABC';
+    const scene = () => [
+      ...L.map((_, i) => Text(`q${i}`, -2.9, .3, -1.6 + i * 1.15, K[i], T[i], { size: .45 })),
+      Tile('front', -1.9, -.45, 1.1, 3.5, 'y', { t: at.some((p, i) => p < L[i].length) ? 'heap' : '' }),
+      ...L.flatMap((row, i) => row.map((v, j) => j >= at[i] && Box(`${i}-${j}`, -1.9 + (j - at[i]) * 1.12, 0, -1.6 + i * 1.15, v, j === at[i] ? 'y' : 'n', { h: .42 }))),
+      Tile('out', 0, 2.75, N * .95 + .3, 1.1, 'g', { t: 'merged' }),
+      ...out.map(([i, j], k) => Box(`${i}-${j}`, X(k, N, .95), 0, 2.75, L[i][j], 'g', { h: .42, w: .82 })),
+    ];
+    while (out.length < N) {
+      const live = [0, 1, 2].filter((i) => at[i] < L[i].length), best = live.reduce((m, i) => (L[i][at[i]] < L[m][at[m]] ? i : m), live[0]), v = L[best][at[best]];
+      S.push({ s: scene(), v: { fronts: live.map((i) => L[i][at[i]]).join(' '), smallest: v, merged: out.length }, e: `${op('min(')}${live.map((i) => chip(L[i][at[i]], T[i])).join('')}${op(')')}${op('=')}${chip(v, 'g')}`, l: ['take', 'push'], c: T[best], p: best,
+        t: `${v} from list ${K[best]} is the smallest`, m: `Only ${live.length} front${live.length > 1 ? 's need' : ' needs'} checking. ${at[best] + 1 < L[best].length ? `Then <b>${L[best][at[best] + 1]}</b> steps up in list ${K[best]}.` : `List ${K[best]} is now empty.`}` });
+      out.push([best, at[best]++]);
+    }
+    S.push({ s: scene(), v: { fronts: 'none', smallest: '–', merged: N }, l: 'done', c: 'g', t: 'One sorted list', m: `<b>${out.map(([i, j]) => L[i][j]).join(', ')}</b>. The heap never held more than 3 items.` });
+    return S;
+  },
+  unit: 'comparisons',
+  slow: { name: 'Search all items each time', big: 'O(N²)', grow: (n) => n * n / 2, count: ({ L }) => { const n = L.flat().length; return n * (n + 1) / 2; } },
+  fast: { name: 'Heap of 3 fronts', big: 'O(N log k)', grow: (n) => n * 2, count: ({ L }) => L.flat().length * 2 },
+  why: 'The cost depends on the number of <b>lists</b> (k), not on the number of items waiting in them.',
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Intervals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 4, name: 'Intervals', time: 'O(n log n)', space: 'O(n)',
+  problem: 'Merge all time ranges that overlap.',
+  idea: {
+    title: 'Cleaning up a busy calendar',
+    story: 'You have many meeting blocks. Read them in order of start time. If the next meeting begins before the current block ends, stretch the block. If there is a gap, the block is finished and a new one begins.',
+    map: [['Meetings in start order', '<b>Sort</b> by start'], ['Block you are building', '<b class="ta">last</b> merged range'], ['Meeting starts before it ends', 'Overlap: <b class="tb">stretch</b> the end']],
+    trick: 'After sorting by start, a range can only overlap the <b>last</b> block. You never need to look further back.',
+    when: ['Meetings, bookings or time slots', 'Overlap, merge, insert or free time questions', 'Pairs of [start, end]'],
+    trap: 'setting the end to the new end. A range can sit fully inside, so use <b>max</b>(old end, new end).',
+  },
+  legend: [['b', 'Current range'], ['a', 'Merged']],
+  ask: 'Does this range touch the last merged block?',
+  choices: [['Overlap', 'stretch the end', 'a'], ['Gap', 'start a new block', 'b']],
+  inputs: [{ key: 'r', label: 'Ranges start-end, 0 to 20 (2 to 7 of them)', value: '8-10, 1-4, 3-6, 5-7, 12-15, 14-18' }],
+  parse(r) {
+    const v = r.r.split(',').map((s) => { const m = s.trim().match(/^(\d+)\s*-\s*(\d+)$/); if (!m || +m[1] >= +m[2] || +m[2] > 20) throw new Error('Write ranges like 1-4, with start smaller than end and at most 20.'); return [+m[1], +m[2]]; });
+    if (v.length < 2 || v.length > 7) throw new Error('Enter 2 to 7 ranges.');
+    return { v };
+  },
+  random: () => ({ r: Array.from({ length: 6 }, () => { const s = rand(0, 16); return `${s}-${s + rand(1, 4)}`; }).join(', ') }),
+  cam: { yaw: -.25, pitch: .72 },
+  code: `
+Arrays.sort(ranges, (a, b) -> a[0] - b[0]); //@sort
+List<int[]> out = new ArrayList<>();
+for (int[] cur : ranges) {
+    int[] last = out.isEmpty() ? null
+               : out.get(out.size() - 1);
+    if (last != null && cur[0] <= last[1]) { //@hit
+        last[1] = Math.max(last[1], cur[1]); //@hit
+    } else {                          //@gap
+        out.add(cur);                 //@gap
+    }
+}
+return out;                           //@done`,
+  run({ v }) {
+    const S = [], U = .5, n = v.length, px = (t) => (t - 10) * U, order = v.map((r, i) => ({ r, i })).sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1]), out = [];
+    const bar = (id, [s, e], z, c, o) => Box(id, px((s + e) / 2), 0, z, `${s}–${e}`, c, { w: (e - s) * U, h: .5, d: .62, ...o });
+    const scene = (list, cur, used) => [
+      Tile('floor', 0, 1.9, 10.4, .95, 'a', { t: 'merged result' }),
+      ...[0, 5, 10, 15, 20].map((t) => Text(`t${t}`, px(t), 0, -n * .8 - .1, t)),
+      ...list.map(({ r, i }, row) => bar(`r${i}`, r, -row * .8 + .3, row === cur ? 'b' : 'n', row < used ? { o: .22 } : {})),
+      ...out.map((r, k) => bar(`m${k}`, r, 1.9, 'a')),
+    ];
+    S.push({ s: scene(v.map((r, i) => ({ r, i })), -1, 0), v: { ranges: n, merged: 0 }, l: 'sort', c: 'p', t: 'Messy order', m: 'Ranges arrive in any order. Comparing each with every other is slow, so first <b>sort by start time</b>.' });
+    order.forEach(({ r }, k) => {
+      const last = out[out.length - 1], hit = last && r[0] <= last[1];
+      const e = last ? `${op('start')}${chip(r[0], 'b')}${op(hit ? '≤' : '&gt;')}${chip(last[1], 'a')}${op('last end')}` : `${op('first range')}${chip(r.join('–'), 'b')}`;
+      S.push({ s: scene(order, k, k), v: { current: r.join('–'), last: last ? last.join('–') : 'none', merged: out.length }, e, l: hit ? 'hit' : 'gap', c: hit ? 'a' : 'b', p: hit ? 0 : 1,
+        t: hit ? 'They overlap. Stretch' : last ? 'There is a gap. New block' : 'Nothing merged yet. Start a block',
+        m: hit ? `${r[0]} comes before ${last[1]}, so they touch. New end = max(${last[1]}, ${r[1]}) = <b>${Math.max(last[1], r[1])}</b>.` : last ? `${r[0]} is after ${last[1]}. Later ranges start even later, so the block ${last.join('–')} is <b>finished</b>.` : `Place ${r.join('–')} as the first block.` });
+      if (hit) last[1] = Math.max(last[1], r[1]); else out.push([...r]);
+    });
+    S.push({ s: scene(order, -1, n), v: { ranges: n, merged: out.length }, l: 'done', c: 'g', t: `${n} ranges became ${out.length}`, m: `Result: <b>${out.map((r) => r.join('–')).join(', ')}</b>. One pass after sorting.` });
+    return S;
+  },
+  unit: 'comparisons',
+  slow: { name: 'Compare all, repeat', big: 'O(n²)', grow: (n) => n * n, count: ({ v }) => v.length * (v.length - 1) },
+  fast: { name: 'Sort, then sweep', big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v }) => Math.round(v.length * Math.log2(v.length)) },
+  why: 'Sorting is the only expensive part. The sweep looks at each range once.',
+});
+</script>
+</body>
+</html>

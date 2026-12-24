@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tree Breadth-First Search · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 21, name: 'Tree Breadth-First Search', time: 'O(n)', space: 'O(width)',
+  problem: 'Read a tree level by level, from left to right.',
+  idea: {
+    title: 'Boarding a plane by rows',
+    story: 'Row 1 stands in the queue. As each person leaves the queue, their children join at the back. When everybody from row 1 has left, exactly row 2 is standing in the queue.',
+    map: [['People standing in line', 'The <b class="ta">queue</b>'], ['Count the line first', '<b class="tp">size</b> = nodes in this level'], ['Children join the back', '<b>queue.add(child)</b>']],
+    trick: 'Freeze the queue size before each level. Those <b>size</b> nodes are the level, and whatever joins belongs to the next one.',
+    when: ['Level order, zigzag, right side view', 'The <b>nearest</b> leaf or the minimum depth', 'Average or largest value per level'],
+    trap: 'using queue.size() inside the loop condition. It grows while you add children, so levels get mixed.',
+  },
+  legend: [['y', 'Leaving the queue'], ['a', 'In the queue'], ['g', 'Read']],
+  ask: 'Is this level finished?',
+  choices: [['Take next', 'same level', 'a'], ['New level', 'size = queue.size()', 'p']],
+  inputs: [{ key: 't', label: 'Tree level by level, - for empty (up to 15)', value: '8, 3, 10, 1, 6, -, 14' }],
+  parse(r) {
+    const a = r.t.split(',').map((s) => s.trim());
+    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw new Error('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.');
+    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw new Error(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`); });
+    return { a };
+  },
+  random() { const a = []; for (let i = 0; i < 15; i++) a.push(!i || (a[(i - 1) >> 1] !== '-' && Math.random() < (i < 3 ? .95 : .55)) ? String(rand(1, 60)) : '-'); return { t: a.join(', ') }; },
+  cam: { yaw: -.2, pitch: .2 },
+  code: `
+Queue<TreeNode> queue = new ArrayDeque<>();
+queue.add(root);
+while (!queue.isEmpty()) {
+    int size = queue.size(); // freeze //@level
+    List<Integer> level = new ArrayList<>(); //@level
+    for (int i = 0; i < size; i++) {
+        TreeNode node = queue.poll(); //@take
+        level.add(node.val);          //@take
+        if (node.left != null)        //@take
+            queue.add(node.left);     //@take
+        if (node.right != null)       //@take
+            queue.add(node.right);    //@take
+    }
+    out.add(level);                   //@end
+}`,
+  run({ a }) {
+    const S = [], has = (i) => i < a.length && a[i] !== '-', ids = a.map((_, i) => i).filter(has), done = [], out = [];
+    const lv = (i) => Math.floor(Math.log2(i + 1)), H = Math.max(...ids.map(lv)), W = Math.max(4.5, 2 ** H * 1.1), at = (i) => { const d = lv(i), k = i + 1 - 2 ** d; return [((k + .5) / 2 ** d - .5) * W, (H - d) * 1.4 + 1.4]; };
+    let q = [0], level = -1, size = 0, i = 0;
+    const scene = (cur) => [
+      level >= 0 && level <= H && Box('lv', 0, (H - level) * 1.4 + .82, -.75, '', 'p', { w: W + 1, h: 1.16, d: .05, o: .2 }),
+      ...ids.map((n) => Ball(`n${n}`, at(n)[0], at(n)[1], 0, a[n], n === cur ? 'y' : done.includes(n) ? 'g' : q.includes(n) ? 'a' : 'n')),
+      ...ids.filter((n) => n).map((n) => Link(`e${n}`, `n${(n - 1) >> 1}`, `n${n}`, (n - 1) >> 1 === cur ? 'y' : 'm', { line: (n - 1) >> 1 !== cur, flow: (n - 1) >> 1 === cur })),
+      Tile('q', 0, 1.5, W + 1, 1, 'a', { t: 'queue (front on the left)' }),
+      ...q.map((n, k) => Box(`q${n}`, -(W + 1) / 2 + .6 + k * .95, 0, 1.5, a[n], n === cur ? 'y' : lv(n) === level ? 'a' : 'n', { w: .8, h: .55, d: .75 })),
+    ];
+    const v = () => ({ level: Math.max(0, level), size, left: size - i, queue: q.length });
+    while (q.length) {
+      S.push({ s: scene(), v: v(), l: level < 0 ? 'level' : ['end', 'level'], c: 'p', p: 1, t: level < 0 ? 'The root is alone in the queue' : `Level ${level} is complete`, m: `The queue now holds exactly level ${level + 1}: <b>${q.map((n) => a[n]).join(', ')}</b>. Freeze size = ${q.length}.` });
+      level++; size = q.length; i = 0; const row = [];
+      while (i < size) {
+        const n = q[0], kids = [2 * n + 1, 2 * n + 2].filter(has);
+        S.push({ s: scene(n), v: v(), l: 'take', c: 'a', p: 0, t: `Read ${a[n]}`, m: `${kids.length ? `Its child${kids.length > 1 ? 'ren' : ''} <b>${kids.map((k) => a[k]).join(' and ')}</b> will join the back of the queue.` : 'It has no children, so nobody joins.'} ${size - i - 1} more in this level.` });
+        q = [...q.slice(1), ...kids]; done.push(n); row.push(a[n]); i++;
+      }
+      out.push(row);
+    }
+    level = H + 1;
+    S.push({ s: scene(), v: { level: H + 1, size: 0, left: 0, queue: 0 }, l: 'end', c: 'g', t: `${out.length} level${out.length > 1 ? 's' : ''}, in order`, m: `<b>${out.map((r) => `[${r.join(', ')}]`).join(' ')}</b>. The queue is empty, so we are done.` });
+    return S;
+  },
+  unit: 'node visits',
+  slow: { name: 'Restart from the root per level', big: 'O(n · height)', grow: (n) => n * n / 2, count({ a }) { let c = 0; const ids = a.map((_, i) => i).filter((i) => a[i] !== '-'), d = (i) => Math.floor(Math.log2(i + 1)); for (let l = 0; l <= Math.max(...ids.map(d)); l++) c += ids.filter((i) => d(i) <= l).length; return c; } },
+  fast: { name: 'BFS with a queue', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
+  why: 'The queue already holds the next level, so you never walk down from the root again. The slider shows a long thin tree.',
+});
+</script>
+</body>
+</html>

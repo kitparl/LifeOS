@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Math and Geometry · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 28, name: 'Math and Geometry', time: 'O(n²)', space: 'O(n)',
+  problem: 'From points on a map, build the smallest straight rectangle.',
+  idea: {
+    title: 'Four pegs and a rubber band',
+    story: 'You have pegs on a board and want a rectangle. Do not try all groups of four pegs. Pick two pegs on opposite corners. They already tell you exactly where the other two must be. Just look if pegs are there.',
+    map: [['Two opposite pegs', 'A <b class="ty">diagonal</b>'], ['Where the others must be', '<b class="tb">(x1, y2)</b> and <b class="tb">(x2, y1)</b>'], ['Is a peg there?', 'Ask a <b>set</b> in O(1)']],
+    trick: 'Let the geometry do the work. Two corners <b>decide</b> the other two, so you calculate them and never search.',
+    when: ['Points, lines, areas or distances', 'A formula can replace a loop', 'Digits, divisibility or remainders'],
+    trap: 'using two points on the same row or column as a diagonal. The area would be <b>zero</b>.',
+  },
+  legend: [['y', 'Diagonal'], ['b', 'Corner needed'], ['g', 'Best rectangle']],
+  ask: 'Can these two points be a diagonal?',
+  choices: [['Same line', 'area is 0', 'n'], ['Corner missing', 'no rectangle', 'r'], ['Rectangle!', 'both corners exist', 'g']],
+  inputs: [{ key: 'p', label: 'Points x:y, each 0 to 6 (4 to 7)', value: '1:1, 1:4, 5:1, 5:4, 3:1, 3:4' }],
+  parse(r) { const p = r.p.split(',').map((s) => { const m = s.trim().match(/^([0-6])\s*:\s*([0-6])$/); if (!m) throw new Error('Write points like 1:3, with values from 0 to 6.'); return [+m[1], +m[2]]; }), u = [...new Map(p.map((q) => [q.join(), q])).values()]; if (u.length < 4 || u.length > 7) throw new Error('Enter 4 to 7 different points.'); return { p: u }; },
+  random() { const [a, b] = shuffle([0, 1, 2, 3, 4, 5, 6]), [c, d] = shuffle([0, 1, 2, 3, 4, 5, 6]), s = new Set([`${a}:${c}`, `${a}:${d}`, `${b}:${c}`, `${b}:${d}`]); while (s.size < 6) s.add(`${rand(0, 6)}:${rand(0, 6)}`); return { p: shuffle([...s]).join(', ') }; },
+  cam: { yaw: -.3, pitch: .85 }, pace: 1500,
+  code: `
+int best = Integer.MAX_VALUE;
+for (int i = 0; i < n; i++) {
+    for (int j = i + 1; j < n; j++) {
+        int x1 = p[i][0], y1 = p[i][1];
+        int x2 = p[j][0], y2 = p[j][1];
+        if (x1 == x2 || y1 == y2)     //@line
+            continue;                 //@line
+        if (set.contains(key(x1, y2)) //@miss,hit
+         && set.contains(key(x2, y1))) { //@miss,hit
+            int area = Math.abs(x1 - x2) //@hit
+                     * Math.abs(y1 - y2); //@hit
+            best = Math.min(best, area); //@hit
+        }
+    }
+}
+return best;                          //@done`,
+  run({ p }) {
+    const S = [], n = p.length, has = (x, y) => p.some((q) => q[0] === x && q[1] === y), G = .95, X3 = (x) => (x - 3) * G, Z3 = (y) => (3 - y) * G; let best = null, box = null;
+    const rect = (id, a, b, c, o) => { const q = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; return [Tile(id, (X3(a[0]) + X3(b[0])) / 2, (Z3(a[1]) + Z3(b[1])) / 2, Math.abs(X3(a[0]) - X3(b[0])), Math.abs(Z3(a[1]) - Z3(b[1])), c, o), ...q.map((u, k) => Link(`${id}${k}`, [X3(u[0]), .02, Z3(u[1])], [X3(q[(k + 1) % 4][0]), .02, Z3(q[(k + 1) % 4][1])], c, { line: true }))]; };
+    const scene = (i, j, need, done) => [
+      ...[0, 1, 2, 3, 4, 5, 6].flatMap((v) => [Text(`x${v}`, X3(v), 0, Z3(0) + .75, v), Text(`y${v}`, X3(0) - .75, 0, Z3(v), v)]),
+      ...(done && box ? rect('best', box[0], box[1], 'g') : []), ...(i != null && need && need.every(([x, y]) => has(x, y)) ? rect('now', p[i], p[j], 'g') : []),
+      i != null && Link('dg', `p${p[i].join()}`, `p${p[j].join()}`, 'y', { line: true, dash: true }),
+      ...p.map((q, k) => Ball(`p${q.join()}`, X3(q[0]), .3, Z3(q[1]), '', k === i || k === j ? 'y' : done && box && [box[0][0], box[1][0]].includes(q[0]) && [box[0][1], box[1][1]].includes(q[1]) ? 'g' : need && need.some((u) => u.join() === q.join()) ? 'b' : 'n', { w: .55, h: .55, d: .55 })),
+      ...(need || []).filter(([x, y]) => !has(x, y)).map(([x, y]) => Text(`m${x}${y}`, X3(x), .1, Z3(y), '✕', 'r', { size: .55 })),
+    ];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const [x1, y1] = p[i], [x2, y2] = p[j], flat = x1 === x2 || y1 === y2, need = flat ? null : [[x1, y2], [x2, y1]], miss = need && need.filter(([x, y]) => !has(x, y)), area = Math.abs(x1 - x2) * Math.abs(y1 - y2), act = flat ? 0 : miss.length ? 1 : 2, win = act === 2 && (best == null || area < best);
+      S.push({ s: scene(i, j, need), v: { 'point 1': `${x1},${y1}`, 'point 2': `${x2},${y2}`, best: best ?? '–' }, e: act === 2 ? `${chip(Math.abs(x1 - x2), 'y')}${op('×')}${chip(Math.abs(y1 - y2), 'y')}${op('=')}${chip(area, 'g')}` : '', l: ['line', 'miss', 'hit'][act], c: 'nrg'[act], p: act,
+        t: ['They share a line', `No point at (${miss?.[0]?.join(', ')})`, win ? `Rectangle with area ${area}: new best` : `Rectangle with area ${area}`][act], m: [`Both have ${x1 === x2 ? `x = ${x1}` : `y = ${y1}`}. A diagonal must change <b>both</b> x and y.`, `The other corners must be (${x1}, ${y2}) and (${x2}, ${y1}). One look in the set says no.`, win ? `Corners (${x1}, ${y2}) and (${x2}, ${y1}) both exist.` : `Both corners exist, but the best is still ${best}.`][act] });
+      if (win) { best = area; box = [p[i], p[j]]; }
+    }
+    S.push({ s: scene(null, null, null, true), v: { points: n, pairs: S.length, best: best ?? 0 }, l: 'done', c: best == null ? 'r' : 'g', t: best == null ? 'No rectangle exists' : `Smallest area: ${best}`, m: best == null ? 'No pair had both missing corners in the set. Return 0.' : `From (${box[0].join(', ')}) to (${box[1].join(', ')}). We checked pairs, never groups of four.` });
+    return S;
+  },
+  unit: 'groups checked',
+  slow: { name: 'Try every 4 points', big: 'O(n⁴)', grow: (n) => n * (n - 1) * (n - 2) * (n - 3) / 24, count: ({ p }) => { const n = p.length; return n * (n - 1) * (n - 2) * (n - 3) / 24; } },
+  fast: { name: 'Pick a diagonal', big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count: ({ p }) => p.length * (p.length - 1) / 2 },
+  why: 'Thinking about the shape removed two whole loops. On tiny inputs the counts are close, so use the slider.',
+});
+</script>
+</body>
+</html>

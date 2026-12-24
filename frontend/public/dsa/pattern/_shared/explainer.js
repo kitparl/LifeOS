@@ -1,0 +1,452 @@
+/*
+ * Shared engine of the DSA pattern explainers. A lesson page calls Explainer({...}) with its own
+ * story, code and step generator; the engine draws the 3D scene, animates between steps by item id,
+ * and runs the controls. The lesson format is documented in ../README.md.
+ */
+'use strict';
+
+/* ---------- scene items a lesson can use (y is up, z comes towards the viewer) ---------- */
+const X = (i, n, gap = 1.08) => (i - (n - 1) / 2) * gap;
+const Box = (id, x, y, z, t, c = 'n', o) => ({ k: 'box', id, x, y, z, w: .87, h: .8, d: .87, t, c, ...o });
+const Ball = (id, x, y, z, t, c = 'n', o) => ({ k: 'ball', id, x, y, z, w: .84, h: .84, d: .84, t, c, ...o });
+const Pin = (id, x, y, z, t, c = 'a', o) => ({ k: 'pin', id, x, y, z, w: 0, h: 0, d: 0, t, c, ...o });
+const Text = (id, x, y, z, t, c = 'm', o) => ({ k: 'text', id, x, y, z, w: 0, h: 0, d: 0, t, c, size: .3, ...o });
+const Tile = (id, x, z, w, d, c = 'n', o) => ({ k: 'tile', id, x, y: -.04, z, w, h: 0, d, c, ...o });
+/** Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head. */
+const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, ...o });
+/** A row of boxes. opts: c(i,v) colour, bars (height by value), idx (index labels), key(i,v) stable ids, y, z, gap. */
+function Row(id, arr, opts = {}) {
+  const { c = () => 'n', bars, idx = true, key = (i) => i, y = 0, z = 0, gap = 1.08, o } = opts;
+  const nums = arr.map(Number), lo = Math.min(...nums), span = Math.max(1, Math.max(...nums) - lo);
+  return arr.flatMap((v, i) => [
+    Box(`${id}${key(i, v)}`, X(i, arr.length, gap), y, z, v, c(i, v) || 'n', { h: bars ? .7 + ((nums[i] - lo) / span) * 1.1 : .8, ...o }),
+    ...(idx ? [Text(`${id}#${i}`, X(i, arr.length, gap), y - .1, z + .78, i)] : []),
+  ]);
+}
+
+/* ---------- small helpers for lesson text and input ---------- */
+const chip = (v, tone = 'n') => `<span class="c${tone}">${v}</span>`;
+const op = (v) => `<i>${v}</i>`;
+const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const randList = (n, lo, hi) => Array.from({ length: n }, () => rand(lo, hi));
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function int(s, name, lo, hi) {
+  if (!/^\s*[-+]?\d+\s*$/.test(s) || +s < lo || +s > hi) throw new Error(`${name} must be a whole number from ${lo} to ${hi}.`);
+  return +s;
+}
+function ints(s, name, min, max, lo, hi) {
+  const parts = s.split(',').map((v) => v.trim());
+  if (parts.length < min || parts.length > max) throw new Error(`${name}: enter ${min} to ${max} numbers separated by commas.`);
+  return parts.map((v) => int(v, name, lo, hi));
+}
+function letters(s, name, min, max, re = /^[a-z]+$/) {
+  s = s.trim();
+  if (s.length < min || s.length > max || !re.test(s)) throw new Error(`${name}: use ${min} to ${max} valid characters (example in the box).`);
+  return s;
+}
+
+function Explainer(L) {
+  const root = document.documentElement, body = document.body;
+  const framed = window.parent !== window;
+  const RGB = {
+    dark: { a: [55, 191, 174], b: [233, 155, 81], g: [78, 203, 131], r: [229, 100, 126], p: [158, 128, 240], y: [230, 194, 84], n: [82, 116, 154], m: [140, 164, 191] },
+    light: { a: [22, 160, 144], b: [226, 126, 38], g: [38, 160, 94], r: [216, 66, 90], p: [128, 90, 216], y: [205, 158, 22], n: [186, 201, 222], m: [90, 108, 134] },
+  };
+  const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ----- theme: ?theme= from the app, otherwise the device ----- */
+  const wanted = new URLSearchParams(location.search).get('theme');
+  root.dataset.theme = root.dataset.theme || (['light', 'dark'].includes(wanted) ? wanted : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+  /* ----- page skeleton ----- */
+  body.classList.toggle('framed', framed);
+  body.innerHTML = `<div id="app">
+<header class="head"><div><h1><small>${String(L.n).padStart(2, '0')}</small>${esc(L.name)}</h1><p>${L.problem}</p></div>
+${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</button>'}
+<button id="quiz" aria-pressed="false" title="Hide the answers and predict each move">? <span>Quiz me</span></button>
+<button id="edit" aria-expanded="false" title="Use your own input">✎ <span>Your input</span></button></header>
+<section class="scene"><canvas id="cv" role="img" aria-label="3D view of the current step"></canvas>
+<div class="hud"><div class="legend">${(L.legend || []).map(([c, t]) => `<span class="t${c}">● ${t}</span>`).join('')}</div><div class="badge" id="badge"></div></div>
+<div class="foot"><span>↔ Drag to rotate</span><button id="view">⟳ Reset view</button></div></section>
+<nav class="tabs" role="tablist">${[['play', 'Steps'], ['idea', 'Idea'], ['code', 'Java code'], ['compare', 'Compare']].map(([k, t]) => `<button role="tab" id="tab-${k}" data-tab="${k}">${t}</button>`).join('')}</nav>
+<section class="play" id="play"><div class="eq" id="eq"></div><div class="say" id="say" aria-live="polite"></div><div class="acts" id="acts"></div></section>
+<section class="pane" id="idea"><div class="story cy"><span class="lab">IN REAL LIFE</span><br><b>${L.idea.title}</b><p>${L.idea.story}</p></div>
+<div class="map">${L.idea.map.map(([a, b]) => `<span>${a}</span><i>→</i><span>${b}</span>`).join('')}</div>
+<div><span class="lab">THE TRICK</span><p>${L.idea.trick}</p></div>
+<div><span class="lab">USE IT WHEN YOU SEE</span><ul>${L.idea.when.map((t) => `<li>${t}</li>`).join('')}</ul></div>
+<div class="trap"><b class="tr">Common mistake:</b> ${L.idea.trap}</div></section>
+<section class="pane" id="code"><div class="vars" id="vars"></div><div class="code" id="lines"></div>
+<div class="big"><span>Time <b class="ta">${L.time}</b></span><span>Space <b class="ta">${L.space}</b></span></div></section>
+<section class="pane" id="compare"><span class="lab">SAME INPUT, TWO WAYS</span>
+<div class="race">${['slow', 'fast'].map((k) => `<div class="metric"><small>${L[k].name}</small><b class="${k === 'slow' ? 'tb' : 'ta'}" id="${k}N">0</b><small>${L[k].unit || L.unit || 'steps'} · ${L[k].big}</small><div class="bar"><div id="${k}B" style="background:var(--${k === 'slow' ? 'b' : 'a'})"></div></div></div>`).join('')}</div>
+<button class="primary" id="race">▶ Race them</button><p class="note" id="raceSay"></p>
+<div class="scale"><span class="lab">NOW MAKE THE INPUT BIGGER</span><div class="track"><input type="range" id="size" min="0" max="${(L.sizes || [10, 100, 1e3, 1e4, 1e5, 1e6]).length - 1}" value="2" aria-label="Input size"><b id="sizeN"></b></div>
+<p><span>${L.slow.name}</span><b class="tb" id="slowT"></b></p><p><span>${L.fast.name}</span><b class="ta" id="fastT"></b></p></div>
+<p class="note">${L.why}</p></section>
+<section class="ctl"><div class="track"><input type="range" id="seek" min="0" value="0" aria-label="Step"><span id="count"></span></div>
+<div class="btns"><button id="reset">↻ Reset</button><button id="prev">← Back</button><button id="auto">▶ Play</button><button class="primary" id="next">Next →</button></div></section>
+<form class="ask" id="ask" hidden>${L.inputs.map((f) => `<label>${f.label}<input name="${f.key}" value="${esc(f.value)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}
+<span class="err" id="err" role="alert"></span><div><button type="button" id="random">Random</button><button class="primary">Use this</button></div></form></div>`;
+  const $ = (id) => document.getElementById(id);
+  document.title = `${L.name} · Explained`;
+
+  /* ----- code: "//@tag" at the end of a line names it, so steps can highlight by name ----- */
+  const code = L.code.replace(/^\n|\s+$/g, '').split('\n').map((raw) => {
+    const [text, tags = ''] = raw.split('//@');
+    return { text: text.trimEnd(), tags: tags.trim().split(',') };
+  });
+  const paint = (s) => esc(s).replace(/(\/\/.*)|('[^']*'|"[^"]*"|\b\d+\b)|\b(int|long|char|boolean|void|class|while|for|if|else|return|new|continue|break|null|true|false|private|static|this)\b/g,
+    (m, c, v, k) => `<span class="${c ? 'c' : v ? 'v' : 'k'}">${m}</span>`);
+
+  /* ----- state ----- */
+  let input, steps = [], pos = 0, tab = 'idea', quiz = false, shown = true, note = null, noteTimer, playing = false, timer, raceTimer, score = [0, 0], shake = 0;
+  const step = () => steps[pos];
+  const choicesOf = (s) => s.ch || L.choices || [];
+
+  function start(raw) {
+    input = L.parse(raw);
+    steps = L.run(input).map((s) => ({ ...s, s: stackPins(s.s.filter(Boolean)) }));
+    stop(); stopRace(); pos = 0; score = [0, 0]; note = null; shown = !quiz;
+    $('seek').max = steps.length - 1;
+    const cut = 100 / steps.length;
+    $('seek').style.setProperty('--trk', `linear-gradient(90deg,${steps.map((s, i) => `var(--${s.c || 'n'}) ${i * cut}% ${(i + 1) * cut}%`).join(',')})`);
+    bounds = measure(); live.clear();
+    raceShow(0); $('raceSay').textContent = 'Run both on the input you see in 3D.';
+    update();
+  }
+
+  function update() {
+    const s = step(), hide = quiz && !shown && s.p != null, last = pos === steps.length - 1;
+    const tone = note ? note.c : hide ? 'p' : s.c || 'n';
+    const [bl, bv, bc = 'p'] = s.b || (L.badge && L.badge(input)) || [];
+    $('badge').hidden = bl == null; $('badge').className = `badge c${bc}`; $('badge').innerHTML = `<small>${bl}</small>${bv}`;
+    $('eq').hidden = !s.e; $('eq').innerHTML = s.e || '';
+    const title = note ? note.t : hide ? s.q || L.ask || 'What is the next move?' : s.t;
+    const msg = note ? note.m : hide ? 'Look at the 3D view, then pick a move below.' : s.m;
+    $('say').innerHTML = `<b class="t t${tone}">${title}</b><p>${msg}</p>`;
+    $('say').style.borderLeftColor = `var(--${tone})`;
+    const ch = choicesOf(s);
+    $('acts').hidden = !ch.length;
+    $('acts').innerHTML = ch.map(([label, sub, c], i) => `<button class="c${c || 'n'}" data-i="${i}" ${s.p == null || playing || (quiz && shown) ? 'disabled' : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('');
+    $('vars').innerHTML = Object.entries(s.v || {}).map(([k, v]) => `<div class="var"><small>${k}</small><b>${v}</b></div>`).join('');
+    const on = hide ? [] : [].concat(s.l || []);
+    $('lines').innerHTML = code.map((c, i) => `<div class="${c.tags.some((t) => t && on.includes(t)) ? 'hl' : ''}" style="--h:var(--${s.c || 'n'});--h-bg:var(--${s.c || 'n'}-bg)"><u>${i + 1}</u>${paint(c.text) || ' '}</div>`).join('');
+    $('seek').value = pos;
+    $('count').textContent = quiz ? `Score ${score[0]}/${score[1]} · ${pos + 1}/${steps.length}` : `Step ${pos + 1} of ${steps.length}`;
+    $('prev').disabled = $('reset').disabled = pos === 0;
+    $('auto').textContent = playing ? 'Ⅱ Pause' : '▶ Play'; $('auto').disabled = last || quiz;
+    $('next').textContent = hide ? 'Show answer' : last ? 'New input ↻' : 'Next →';
+    fit();
+  }
+
+  function go(n) {
+    clearTimeout(noteTimer); note = null;
+    pos = Math.max(0, Math.min(steps.length - 1, n));
+    shown = !quiz || step().p == null;
+    update();
+  }
+  function next() {
+    if (quiz && !shown) { shown = true; score[1]++; clearTimeout(noteTimer); note = null; return update(); }
+    if (pos === steps.length - 1) return randomize();
+    go(pos + 1);
+  }
+  function choose(i) {
+    const s = step();
+    if (s.p == null) return;
+    clearTimeout(noteTimer);
+    if (quiz && !shown) score[1]++;
+    if (i === s.p) {
+      if (!quiz) return go(pos + 1);
+      score[0]++; shown = true; note = { t: `Correct! ${s.t}`, m: s.m, c: 'g' };
+      return update();
+    }
+    shake = performance.now();
+    shown = true;
+    note = { t: `Not “${choicesOf(s)[i][0]}” here`, m: s.m, c: 'r' };
+    update();
+    if (!quiz) noteTimer = setTimeout(() => { note = null; update(); }, 4500);
+  }
+  function stop() { playing = false; clearTimeout(timer); }
+  function play() {
+    if (playing) { stop(); return update(); }
+    playing = true; note = null; clearTimeout(noteTimer); update();
+    const tick = () => {
+      if (pos + 1 >= steps.length - 1) stop();
+      go(pos + 1);
+      if (playing) timer = setTimeout(tick, L.pace || 2100);
+    };
+    timer = setTimeout(tick, 900);
+  }
+  function randomize() {
+    const raw = L.random();
+    for (const f of L.inputs) $('ask').elements[f.key].value = raw[f.key];
+    $('err').textContent = '';
+    start(raw);
+  }
+
+  /* ----- compare tab ----- */
+  const counts = () => [L.slow.count(input, steps), L.fast.count(input, steps)];
+  const fmt = (n) => n < 1e6 ? Math.round(n).toLocaleString('en-US') : n < 1e15 ? `${+(n / (n < 1e9 ? 1e6 : n < 1e12 ? 1e9 : 1e12)).toPrecision(3)} ${n < 1e9 ? 'million' : n < 1e12 ? 'billion' : 'trillion'}` : 'astronomical';
+  function duration(ops) {
+    const s = ops / 1e8;
+    if (s < 1e-3) return 'instant';
+    for (const [limit, unit, name] of [[1, 1e-3, 'ms'], [60, 1, 'sec'], [3600, 60, 'min'], [86400, 3600, 'hours'], [3.15e7, 86400, 'days'], [3.15e9, 3.15e7, 'years']]) if (s < limit) return `${Math.round(s / unit) || 1} ${name}`;
+    return 'over 100 years';
+  }
+  function raceShow(k) {
+    const both = counts(), top = Math.max(...both, 1);
+    ['slow', 'fast'].forEach((id, i) => {
+      const n = Math.min(both[i], Math.round(top * k));
+      $(`${id}N`).textContent = fmt(n); $(`${id}B`).style.width = `${(100 * n) / top}%`;
+    });
+  }
+  function stopRace() { clearInterval(raceTimer); raceTimer = null; $('race').textContent = '▶ Race them'; }
+  function race() {
+    if (raceTimer) return stopRace();
+    let k = 0; $('race').textContent = 'Ⅱ Stop';
+    raceTimer = setInterval(() => {
+      k = Math.min(1, k + .02); raceShow(k);
+      if (k < 1) return;
+      stopRace();
+      const [s, f] = counts();
+      $('raceSay').innerHTML = s > f ? `<b class="ta">${L.fast.name}</b> needed ${fmt(s - f)} fewer (${Math.round(100 * (s - f) / s)}% less work).` : 'This input is tiny, so there is no gain yet. Try the slider below.';
+      fit();
+    }, 40);
+  }
+  function scale() {
+    const n = (L.sizes || [10, 100, 1e3, 1e4, 1e5, 1e6])[$('size').value];
+    $('sizeN').textContent = `n = ${n.toLocaleString('en-US')}`;
+    for (const k of ['slow', 'fast']) { const ops = L[k].grow(n); $(`${k}T`).textContent = `${fmt(ops)} · ${duration(ops)}`; }
+  }
+
+  /* ----- layout: pick one of three shapes, then shrink text until nothing overflows ----- */
+  function layout() {
+    const w = innerWidth, h = innerHeight, shape = w >= 860 && h >= 600 ? 'desk' : w > h ? 'land' : 'port';
+    body.classList.remove('desk', 'land', 'port'); body.classList.add(shape);
+    if (shape === 'desk' && tab === 'play') tab = 'idea';
+    showTab(tab);
+  }
+  function showTab(name) {
+    tab = name; body.dataset.tab = name;
+    $('play').hidden = !body.classList.contains('desk') && name !== 'play';
+    for (const k of ['play', 'idea', 'code', 'compare']) {
+      if (k !== 'play') $(k).hidden = k !== name;
+      $(`tab-${k}`).classList.toggle('sel', k === name); $(`tab-${k}`).setAttribute('aria-selected', k === name);
+    }
+    fit(); resize();
+  }
+  function shrink(el, size, min) {
+    do { el.style.fontSize = `${size}px`; size -= .5; } while (size >= min && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1));
+  }
+  function fit() {
+    if (!$('play').hidden) {
+      shrink($('say'), body.classList.contains('desk') ? 14.5 : 13.5, 9);
+      $('eq').style.fontSize = ''; const base = parseFloat(getComputedStyle($('eq')).fontSize); shrink($('eq'), base, 8);
+    }
+    if (tab === 'idea' || tab === 'compare') shrink($(tab), body.classList.contains('port') ? 17 : 15, 8.5);
+    if (tab === 'code') {
+      const box = $('lines'), longest = Math.max(...code.map((c) => c.text.length)) + 4;
+      const size = Math.min(14, (box.clientWidth - 14) / (longest * .605), (box.clientHeight - 8) / (code.length * 1.32));
+      box.style.fontSize = `${size}px`;
+      box.style.lineHeight = `${Math.min(size * 1.85, (box.clientHeight - 6) / code.length)}px`;
+    }
+  }
+
+  /* ----- 3D ----- */
+  const cv = $('cv'), ctx = cv.getContext('2d'), live = new Map();
+  const home = { yaw: -.3, pitch: .36, ...L.cam };
+  let W = 1, H = 1, yaw = home.yaw, pitch = home.pitch, ty = yaw, tp = pitch, drag = null, bounds, mid = [0, 0, 0], S = 40, ox = 0, oy = 0, F = 26, before = 0;
+  let light = false, tones = RGB.dark;
+
+  function stackPins(items) {
+    const seen = {};
+    for (const it of items) if (it.k === 'pin') { const at = `${it.x.toFixed(1)}|${it.z.toFixed(1)}`; it.up = seen[at] || 0; seen[at] = it.up + 1; }
+    return items;
+  }
+  function measure() {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const s of steps) for (const i of s.s) {
+      if (i.k === 'link') continue;
+      const y0 = i.k === 'ball' ? i.y - i.h / 2 : i.y, y1 = y0 + i.h + (i.k === 'pin' ? .75 + .42 * (i.up || 0) : i.k === 'text' ? .2 : 0);
+      [[i.x - i.w / 2, i.x + i.w / 2], [y0, y1], [i.z - i.d / 2, i.z + i.d / 2]].forEach(([a, b], k) => { lo[k] = Math.min(lo[k], a); hi[k] = Math.max(hi[k], b); });
+    }
+    return [lo, hi];
+  }
+  function raw(x, y, z) {
+    x -= mid[0]; y -= mid[1]; z -= mid[2];
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const X1 = x * cy - z * sy, Z = x * sy + z * cy, f = F / (F - (y * sp + Z * cp));
+    return [X1 * f, -(y * cp - Z * sp) * f, y * sp + Z * cp, f];
+  }
+  const P = (x, y, z) => { const q = raw(x, y, z); return [ox + q[0] * S, oy + q[1] * S, q[2], S * q[3]]; };
+  function frameScene() {
+    const [lo, hi] = bounds; mid = lo.map((v, i) => (v + hi[i]) / 2);
+    F = Math.max(20, 2.6 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
+    const c = [];
+    for (let i = 0; i < 8; i++) c.push(raw((i & 1 ? hi : lo)[0], (i & 2 ? hi : lo)[1], (i & 4 ? hi : lo)[2]));
+    const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const top = 46, bottom = 34, side = 20;
+    S = Math.min((W - 2 * side) / Math.max(1, x1 - x0), (H - top - bottom) / Math.max(1, y1 - y0), 78);
+    ox = W / 2 - (S * (x0 + x1)) / 2; oy = top + (H - top - bottom) / 2 - (S * (y0 + y1)) / 2;
+  }
+  const css = (c, k = 1, a = 1) => `rgba(${c.map((v) => Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k))).join()},${a})`;
+  function write(t, x, y, size, color, weight = 750) {
+    ctx.font = `${weight} ${size}px system-ui,-apple-system,sans-serif`; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  }
+  function shape(pts, fill, stroke, w = 1.1) {
+    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(); }
+  }
+  const labelSize = (t, unit, w) => Math.max(8, Math.min(26, unit * .44, (unit * w * 1.45) / Math.max(1, String(t).length)));
+
+  function drawBox(i) {
+    const w = i.w / 2, d = i.d / 2, Q = (u, v, k) => P(i.x + u, i.y + v, i.z + k), c = i.rgb;
+    const A = Q(-w, 0, d), B = Q(w, 0, d), C = Q(w, i.h, d), D = Q(-w, i.h, d), E = Q(-w, 0, -d), G0 = Q(w, 0, -d), G = Q(w, i.h, -d), J = Q(-w, i.h, -d);
+    const plain = i.c === 'n';
+    const shade = light ? [plain ? 1.45 : 1, .84, plain ? 1.7 : 1.22] : [.62, .42, 1];
+    const edge = light ? css(c, plain ? .82 : .75) : css(c, plain ? 1.15 : 1.35);
+    ctx.save(); ctx.globalAlpha = i.o;
+    if (i.c !== 'n' && !light) { ctx.shadowColor = css(c); ctx.shadowBlur = 11; }
+    const faces = [[[G0, E, J, G], shade[1]], [[E, A, D, J], shade[1]], [[B, G0, G, C], shade[1]], [[D, C, G, J], shade[2]], [[A, B, C, D], shade[0]]];
+    for (const [f, k] of faces) {
+      let area = 0; f.forEach((p, n) => { const q = f[(n + 1) % 4]; area += p[0] * q[1] - q[0] * p[1]; });
+      if (area < 0) shape(f, css(c, k), edge);
+    }
+    ctx.shadowBlur = 0;
+    if (i.t != null && i.t !== '') {
+      const onTop = i.h < .5, p = onTop ? Q(0, i.h + .01, 0) : Q(0, i.h / 2, d + .01);
+      const ink = i.c === 'n' ? (light ? '#1d2f4b' : '#e3eeff') : onTop && !light ? '#07131f' : '#fff';
+      write(i.t, p[0], p[1], labelSize(i.t, p[3], i.w), ink, 800);
+    }
+    if (i.sub != null) { const p = Q(0, -.02, d + .3); write(i.sub, p[0], p[1], Math.max(9, Math.min(13, p[3] * .2)), css(tones.m), 650); }
+    ctx.restore();
+  }
+  function drawBall(i) {
+    const p = P(i.x, i.y, i.z), r = (i.w / 2) * p[3], c = i.rgb;
+    ctx.save(); ctx.globalAlpha = i.o;
+    if (i.c !== 'n' && !light) { ctx.shadowColor = css(c); ctx.shadowBlur = 14; }
+    const g = ctx.createRadialGradient(p[0] - r * .35, p[1] - r * .4, r * .1, p[0], p[1], r);
+    g.addColorStop(0, css(c, 1.45)); g.addColorStop(.55, css(c, light ? 1.02 : .8)); g.addColorStop(1, css(c, light ? .84 : .48));
+    ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(1, r), 0, 7); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = css(c, light ? .78 : 1.2); ctx.lineWidth = 1.2; ctx.stroke();
+    if (i.t != null) write(i.t, p[0], p[1] + 1, labelSize(i.t, p[3], i.w), i.c === 'n' && light ? '#1d2f4b' : '#fff', 800);
+    if (i.sub != null) write(i.sub, p[0], p[1] + r + 9, Math.max(9, Math.min(13, p[3] * .23)), css(tones.m), 700);
+    ctx.restore();
+  }
+  function end(ref, arc) {
+    const i = Array.isArray(ref) ? { x: ref[0], y: ref[1], z: ref[2], w: 0, h: 0, k: 'at', o: 1 } : live.get(ref);
+    if (!i) return null;
+    const y = i.k === 'box' ? i.y + (arc ? i.h : i.h / 2) : i.y;
+    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? .05 : (i.w / 2) * 1.12, o: i.o };
+  }
+  function drawLink(i, time) {
+    const a = end(i.a, i.bend > 0), b = end(i.b, i.bend > 0); if (!a || !b) return;
+    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1, t0 = Math.min(.45, a.r / len), t1 = 1 - Math.min(.45, (b.r + .04) / len);
+    const at = (t) => P(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + i.bend * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
+    const pts = Array.from({ length: 19 }, (_, n) => at(t0 + ((t1 - t0) * n) / 18)), tip = pts[18], tail = pts[16];
+    ctx.save(); ctx.globalAlpha = i.o * Math.min(a.o, b.o) * (i.fade || 1); ctx.strokeStyle = ctx.fillStyle = css(i.rgb);
+    ctx.lineWidth = i.c === 'm' || i.c === 'n' ? 2 : 3; ctx.lineCap = 'round'; if (i.dash) ctx.setLineDash([5, 6]);
+    ctx.beginPath(); pts.forEach((p, n) => (n ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
+    if (!i.line) {
+      const an = Math.atan2(tip[1] - tail[1], tip[0] - tail[0]), s = Math.max(6, Math.min(11, S * .2));
+      shape([tip, [tip[0] - s * Math.cos(an - .5), tip[1] - s * Math.sin(an - .5)], [tip[0] - s * Math.cos(an + .5), tip[1] - s * Math.sin(an + .5)]], css(i.rgb));
+    }
+    if (i.flow && !calm.matches) { const p = at(t0 + (t1 - t0) * ((time / 1100) % 1)); ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fillStyle = light ? css(i.rgb, .7) : '#fff'; ctx.fill(); }
+    if (i.t != null) { const p = at((t0 + t1) / 2); write(i.t, p[0], p[1] - 9, Math.max(10, Math.min(14, S * .24)), css(i.rgb, light ? .8 : 1.3)); }
+    ctx.restore();
+  }
+  function drawPin(i, time) {
+    const p = P(i.x, i.y, i.z), bob = calm.matches ? 0 : 2 * Math.sin(time * .0035), size = Math.max(9, Math.min(13, S * .2)), Y = p[1] - 13 + bob - i.upNow * (size + 8);
+    ctx.save(); ctx.globalAlpha = i.o; ctx.font = `800 ${size}px system-ui,-apple-system,sans-serif`;
+    const w = ctx.measureText(i.t).width + 12, x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, p[0]));
+    if (!i.up) shape([[p[0] - 5, p[1] - 10 + bob], [p[0] + 5, p[1] - 10 + bob], [p[0], p[1] - 2 + bob]], css(i.rgb));
+    ctx.beginPath(); ctx.roundRect(x - w / 2, Y - size - 4, w, size + 7, 5); ctx.fillStyle = css(i.rgb, light ? .82 : 1.1); ctx.fill();
+    write(i.t, x, Y - size / 2 - .5, size, light ? '#fff' : '#07131f', 850); ctx.restore();
+  }
+  function drawTile(i) {
+    const w = i.w / 2, d = i.d / 2, q = [[-w, d], [w, d], [w, -d], [-w, -d]].map(([u, v]) => P(i.x + u, i.y, i.z + v));
+    ctx.save(); ctx.globalAlpha = i.o; shape(q, css(i.rgb, 1, i.c === 'n' ? .25 : .2), css(i.rgb, 1, .75), 1.6);
+    if (i.t != null) { const p = P(i.x, i.y, i.z + d + .28); write(i.t, p[0], p[1], Math.max(9, Math.min(13, S * .21)), css(i.rgb, light ? .75 : 1.3)); }
+    ctx.restore();
+  }
+
+  const MOVING = ['x', 'y', 'z', 'w', 'h', 'd'];
+  function animate(dt) {
+    const k = calm.matches ? 1 : 1 - Math.exp(-dt / 130), here = new Set();
+    for (const t of step().s) {
+      here.add(t.id);
+      let c = live.get(t.id); const rgb = tones[t.c] || tones.n;
+      if (!c || c.k !== t.k) { c = { ...t, o: 0, rgb: [...rgb], upNow: t.up || 0, y: t.y + (t.k === 'box' || t.k === 'ball' ? .7 : 0), hop: 0 }; live.set(t.id, c); }
+      const was = {}; for (const p of MOVING) was[p] = c[p];
+      const o = c.o, col = c.rgb, up = c.upNow, base = c.base || { ...was };
+      Object.assign(c, t);
+      const pos1 = {}; for (const p of MOVING) pos1[p] = base[p] + (t[p] - base[p]) * k;
+      c.base = pos1; Object.assign(c, pos1);
+      const far = t.k === 'box' ? t.x - pos1.x : 0;
+      if (Math.abs(far) > .02) { c.y += .5 * Math.min(1, Math.abs(far)); c.z += .5 * Math.max(-1, Math.min(1, far)); }
+      c.o = o + ((t.o ?? 1) - o) * k; c.upNow = up + ((t.up || 0) - up) * k; c.rgb = col.map((v, n) => v + (rgb[n] - v) * k);
+    }
+    for (const [id, c] of live) if (!here.has(id)) { c.o -= c.o * Math.min(1, k * 1.6); if (c.o < .03) live.delete(id); }
+  }
+  function draw(time) {
+    requestAnimationFrame(draw);
+    if (!bounds || W < 2) return;
+    const dt = Math.min(60, time - before); before = time;
+    light = root.dataset.theme === 'light'; tones = light ? RGB.light : RGB.dark;
+    yaw += (ty - yaw) * .2; pitch += (tp - pitch) * .2;
+    animate(dt); frameScene();
+    ctx.clearRect(0, 0, W, H); ctx.save();
+    const since = time - shake; if (shake && since < 420 && !calm.matches) ctx.translate(Math.sin(since * .06) * 6 * (1 - since / 420), 0);
+    const [lo, hi] = bounds, fy = lo[1] - .12, x0 = Math.floor(lo[0] - 1), x1 = Math.ceil(hi[0] + 1), z0 = Math.floor(lo[2] - 1.5), z1 = Math.ceil(hi[2] + 1.5);
+    ctx.strokeStyle = light ? '#b9c8dc66' : '#35527144'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = x0; x <= x1; x++) { const a = P(x, fy, z0), b = P(x, fy, z1); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    for (let z = z0; z <= z1; z++) { const a = P(x0, fy, z), b = P(x1, fy, z); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    ctx.stroke();
+    const all = [...live.values()], of = (k) => all.filter((i) => i.k === k);
+    of('tile').forEach(drawTile);
+    of('link').filter((i) => !(i.bend > 0)).forEach((i) => drawLink(i, time));
+    all.filter((i) => i.k === 'box' || i.k === 'ball').map((i) => [P(i.x, i.y + (i.k === 'box' ? i.h / 2 : 0), i.z)[2], i]).sort((a, b) => a[0] - b[0]).forEach(([, i]) => (i.k === 'box' ? drawBox(i) : drawBall(i)));
+    of('link').filter((i) => i.bend > 0).forEach((i) => drawLink(i, time));
+    of('text').forEach((i) => { const p = P(i.x, i.y, i.z); ctx.globalAlpha = i.o; write(i.t, p[0], p[1], Math.max(9, Math.min(19, p[3] * i.size)), css(i.rgb, i.c === 'm' ? 1 : light ? .78 : 1.25), 700); ctx.globalAlpha = 1; });
+    of('pin').forEach((i) => drawPin(i, time));
+    ctx.restore();
+  }
+  function resize() {
+    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+
+  /* ----- wiring ----- */
+  cv.onpointerdown = (e) => { drag = [e.clientX, e.clientY, ty, tp]; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = (e) => { if (!drag) return; ty = Math.max(-1.3, Math.min(1.3, drag[2] - (e.clientX - drag[0]) * .008)); tp = Math.max(.05, Math.min(1.35, drag[3] + (e.clientY - drag[1]) * .007)); };
+  cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  $('view').onclick = cv.ondblclick = () => { ty = home.yaw; tp = home.pitch; };
+  document.querySelectorAll('[data-tab]').forEach((b) => { if (b !== body) b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'compare' && !raceTimer) race(); }; });
+  const user = (fn) => () => { stop(); if (body.classList.contains('desk') ? tab === 'idea' : false) showTab('code'); fn(); };
+  $('next').onclick = user(next); $('prev').onclick = user(() => go(pos - 1)); $('reset').onclick = user(() => go(0));
+  $('auto').onclick = () => { if (body.classList.contains('desk') && tab === 'idea') showTab('code'); play(); };
+  $('seek').oninput = (e) => { stop(); go(+e.target.value); };
+  $('acts').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) user(() => choose(+b.dataset.i))(); };
+  $('race').onclick = race; $('size').oninput = scale;
+  $('quiz').onclick = () => { quiz = !quiz; score = [0, 0]; stop(); $('quiz').classList.toggle('on', quiz); $('quiz').setAttribute('aria-pressed', quiz); if (quiz && !body.classList.contains('desk')) showTab('play'); go(pos); };
+  const ask = (open) => { $('ask').hidden = !open; $('edit').setAttribute('aria-expanded', open); };
+  $('edit').onclick = () => ask($('ask').hidden);
+  $('random').onclick = randomize;
+  $('ask').onsubmit = (e) => {
+    e.preventDefault();
+    try { $('err').textContent = ''; start(Object.fromEntries(new FormData(e.target))); ask(false); if (!body.classList.contains('desk')) showTab('play'); } catch (err) { $('err').textContent = err.message; }
+  };
+  if (!framed) $('theme').onclick = () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (!$('ask').hidden) return ask(false); if (framed) parent.postMessage('dsa-explainer:close', location.origin); return; }
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') { stop(); next(); } else if (e.key === 'ArrowLeft') { stop(); go(pos - 1); }
+  });
+  addEventListener('resize', layout);
+
+  start(Object.fromEntries(L.inputs.map((f) => [f.key, f.value])));
+  scale(); tab = innerWidth >= 860 && innerHeight >= 600 ? 'idea' : 'play'; layout();
+  requestAnimationFrame(draw);
+}

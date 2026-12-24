@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tree Depth-First Search · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 20, name: 'Tree Depth-First Search', time: 'O(n)', space: 'O(height)',
+  problem: 'How deep is this tree? Ask every node, from the bottom up.',
+  idea: {
+    title: 'Asking a family tree',
+    story: 'You ask your manager how many levels are below. They do not know, so they ask their two assistants, who ask theirs. The people at the bottom say "1, just me". Each boss takes the bigger answer, adds 1, and passes it up.',
+    map: [['Asking an assistant', 'A <b>recursive call</b>'], ['Nobody below', 'null returns <b>0</b>'], ['Bigger answer + 1', '<b class="tg">1 + max(left, right)</b>']],
+    trick: 'Trust the recursion. Solve it for <b>one node</b>, assuming both children already gave you the right answer.',
+    when: ['Depth, path sums, balance, same tree', 'The answer of a node depends on its children', 'You must go to a leaf before deciding'],
+    trap: 'forgetting the <b>null</b> case. Without a stop, the recursion crashes at the first missing child.',
+  },
+  legend: [['y', 'Asking now'], ['a', 'Waiting for an answer'], ['g', 'Answered']],
+  ask: 'What does this node do next?',
+  choices: [['Ask left', 'node.left', 'a'], ['Ask right', 'node.right', 'b'], ['Answer', '1 + max(l, r)', 'g']],
+  inputs: [{ key: 't', label: 'Tree level by level, - for empty (up to 15)', value: '8, 3, 10, 1, 6, -, 14, -, -, 4' }],
+  parse(r) {
+    const a = r.t.split(',').map((s) => s.trim());
+    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw new Error('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.');
+    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw new Error(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`); });
+    return { a };
+  },
+  random() { const a = []; for (let i = 0; i < 15; i++) a.push(!i || (a[(i - 1) >> 1] !== '-' && Math.random() < (i < 3 ? .95 : .55)) ? String(rand(1, 60)) : '-'); return { t: a.join(', ') }; },
+  cam: { yaw: -.22, pitch: .14 }, pace: 1500,
+  code: `
+int depth(TreeNode node) {
+    if (node == null)                 //@null
+        return 0;                     //@null
+    int left = depth(node.left);      //@L
+    int right = depth(node.right);    //@R
+    return 1 + Math.max(left, right); //@up
+}`,
+  run({ a }) {
+    const S = [], has = (i) => i < a.length && a[i] !== '-', ids = a.map((_, i) => i).filter(has), ans = {}, st = [];
+    const lv = (i) => Math.floor(Math.log2(i + 1)), H = Math.max(...ids.map(lv)), at = (i) => { const d = lv(i), k = i + 1 - 2 ** d; return [((k + .5) / 2 ** d - .5) * Math.max(4.5, 2 ** H * 1.15), (H - d) * 1.45]; };
+    const scene = (cur, ghost) => [
+      ...ids.map((i) => Ball(`n${i}`, at(i)[0], at(i)[1], 0, a[i], ans[i] != null ? 'g' : i === cur ? 'y' : st.includes(i) ? 'a' : 'n', { sub: ans[i] != null ? `says ${ans[i]}` : null })),
+      ...ids.filter((i) => i).map((i) => { const p = (i - 1) >> 1, up = ans[i] != null, dn = st.includes(i) && !up; return Link(`e${i}`, up ? `n${i}` : `n${p}`, up ? `n${p}` : `n${i}`, up ? 'g' : dn ? 'a' : 'm', { line: !up && !dn, flow: dn && i === cur }); }),
+      ghost && Text('null', at(cur)[0] + (ghost === 'L' ? -.55 : .55), at(cur)[1] - .75, 0, 'null', 'r', { size: .26 }),
+    ];
+    const go = (i) => {
+      st.push(i);
+      const v = (l, r) => ({ node: a[i], left: l ?? '?', right: r ?? '?', 'call stack': st.length }), kids = [2 * i + 1, 2 * i + 2]; let l, r;
+      S.push({ s: scene(i, !has(kids[0]) && 'L'), v: v(), l: has(kids[0]) ? 'L' : ['L', 'null'], c: 'a', p: 0, t: has(kids[0]) ? `${a[i]} asks its left child ${a[kids[0]]}` : `${a[i]} asks left, but nobody is there`, m: has(kids[0]) ? `${a[i]} cannot answer yet. It waits while ${a[kids[0]]} works.` : 'An empty place answers <b>0</b> at once.' });
+      l = has(kids[0]) ? go(kids[0]) : 0;
+      S.push({ s: scene(i, !has(kids[1]) && 'R'), v: v(l), l: has(kids[1]) ? 'R' : ['R', 'null'], c: 'b', p: 1, t: has(kids[1]) ? `Left said ${l}. Now ask right child ${a[kids[1]]}` : `Left said ${l}. Right is empty`, m: has(kids[1]) ? `${a[i]} remembers left = ${l} and waits for ${a[kids[1]]}.` : 'An empty place answers <b>0</b> at once.' });
+      r = has(kids[1]) ? go(kids[1]) : 0;
+      S.push({ s: scene(i), v: v(l, r), e: `${op('1 + max(')}${chip(l, 'a')}${chip(r, 'b')}${op(') =')}${chip(1 + Math.max(l, r), 'g')}`, l: 'up', c: 'g', p: 2, t: `${a[i]} can answer: ${1 + Math.max(l, r)}`, m: `Both sides replied. Take the bigger one and add 1 for ${a[i]} itself.${i ? ` Pass it up to ${a[(i - 1) >> 1]}.` : ''}` });
+      st.pop(); return (ans[i] = 1 + Math.max(l, r));
+    };
+    const d = go(0);
+    S.push({ s: scene(null), v: { node: '–', left: '–', right: '–', depth: d }, l: 'up', c: 'g', t: `The tree is ${d} level${d > 1 ? 's' : ''} deep`, m: `Every one of the ${ids.length} nodes answered once. The waiting line was never longer than ${d}.` });
+    return S;
+  },
+  unit: 'node visits',
+  slow: { name: 'Climb up from each node', big: 'O(n · height)', grow: (n) => n * n / 2, count: ({ a }) => a.reduce((s, v, i) => s + (v === '-' ? 0 : Math.floor(Math.log2(i + 1)) + 1), 0) },
+  fast: { name: 'DFS from the root', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
+  why: 'Each node reuses the answers of its children, so no part of the tree is walked twice. The slider shows a long thin tree.',
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cyclic Sort · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 14, name: 'Cyclic Sort', time: 'O(n)', space: 'O(1)',
+  problem: 'Numbers are 1 to n, but some repeat. Which ones are missing?',
+  idea: {
+    title: 'Students and numbered seats',
+    story: 'Seats are numbered 1 to n and each student holds a seat number. Ask the student in front of you to go to their own seat, and look at whoever comes back in exchange. At the end, a seat with the wrong student shows a missing number.',
+    map: [['Student’s seat number', 'The <b>value</b>'], ['Their own seat', 'Index <b class="ta">value − 1</b>'], ['Wrong student in a seat', 'That number is <b class="tr">missing</b>']],
+    trick: 'The value itself tells you <b>where it belongs</b>. No comparing between items is needed.',
+    when: ['Values are in a known range like 1..n or 0..n', 'Find missing or duplicate numbers', 'O(n) time with O(1) space is required'],
+    trap: 'moving to the next seat after a swap. Stay, because the <b>new</b> student also needs a seat.',
+  },
+  legend: [['y', 'Looking at'], ['b', 'Its home seat'], ['g', 'At home']],
+  ask: 'Swap this number home, or move on?',
+  choices: [['Swap home', 'seat is not taken by a twin', 'b'], ['Move on', 'already right, or a twin sits there', 'a']],
+  inputs: [{ key: 'a', label: 'n numbers, each 1 to n (3 to 9)', value: '3, 1, 5, 4, 2, 7, 3' }],
+  parse(r) { const a = ints(r.a, 'Numbers', 3, 9, 1, 9); if (a.some((v) => v > a.length)) throw new Error(`With ${a.length} numbers, every value must be 1 to ${a.length}.`); return { a }; },
+  random() { const n = 7, a = shuffle([1, 2, 3, 4, 5, 6, 7]); a[rand(0, n - 1)] = rand(1, n); return { a: a.join(', ') }; },
+  cam: { yaw: -.22, pitch: .5 },
+  code: `
+int i = 0;
+while (i < nums.length) {
+    int home = nums[i] - 1;           //@swap,next
+    if (nums[i] != nums[home])        //@swap,next
+        swap(nums, i, home); // stay  //@swap
+    else
+        i++;                          //@next
+}
+for (int s = 0; s < nums.length; s++) //@scan
+    if (nums[s] != s + 1)             //@scan
+        missing.add(s + 1);           //@scan`,
+  run({ a }) {
+    const S = [], n = a.length, c = a.map((v, id) => ({ v, id })); let i = 0, swaps = 0;
+    const scene = (cur, home, end) => [
+      ...c.map((o, k) => Box(`v${o.id}`, X(k, n), 0, 0, o.v, end ? (o.v === k + 1 ? 'g' : 'r') : k === cur ? 'y' : k === home ? 'b' : o.v === k + 1 ? 'g' : 'n')),
+      ...c.map((o, k) => Tile(`s${k}`, X(k, n), 0, 1, 1.1, end && o.v !== k + 1 ? 'r' : 'n', { t: `seat ${k + 1}` })),
+      cur != null && home != null && home !== cur && Link('go', `v${c[cur].id}`, `v${c[home].id}`, 'b', { bend: .9, flow: true }),
+      cur != null && Pin('i', X(cur, n), .8, 0, 'i', 'y'),
+    ];
+    while (i < n) {
+      const v = c[i].v, h = v - 1, swap = c[h].v !== v;
+      S.push({ s: scene(i, h), v: { i, value: v, home: h, swaps }, e: `${chip(v, 'y')}${op('belongs in seat')}${chip(v, 'b')}${op(swap ? 'which holds' : h === i ? '(here)' : 'which already holds')}${h === i ? '' : chip(c[h].v)}`, l: swap ? 'swap' : 'next', c: swap ? 'b' : 'a', p: swap ? 0 : 1,
+        t: swap ? `Send ${v} to seat ${v}` : h === i ? `${v} is at home. Move on` : `Seat ${v} already has a ${v}`, m: swap ? `After the swap, ${v} is home for good. We stay here and look at <b>${c[h].v}</b> next.` : h === i ? 'Right number, right seat.' : `This ${v} is a <b>duplicate</b>. Its seat is taken, so leave it and move on.` });
+      if (swap) { [c[i], c[h]] = [c[h], c[i]]; swaps++; } else i++;
+    }
+    const miss = c.map((o, k) => (o.v === k + 1 ? 0 : k + 1)).filter(Boolean);
+    S.push({ s: scene(null, null, true), v: { i: n, missing: miss.join(' ') || 'none', swaps }, l: 'scan', c: 'g', t: miss.length ? `Missing: ${miss.join(', ')}` : 'Nothing is missing', m: miss.length ? `A red seat holds the wrong number, so its own number never appeared. Only ${swaps} swaps were needed.` : `Every seat has its own number after ${swaps} swaps.` });
+    return S;
+  },
+  unit: 'steps',
+  slow: { name: 'Search the list for each number', big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.reduce((s, _, i) => s + (a.indexOf(i + 1) + 1 || a.length), 0) },
+  fast: { name: 'Cyclic sort', big: 'O(n)', grow: (n) => 3 * n, count: ({ a }, s) => s.length - 1 + a.length },
+  why: 'Each swap puts one number home forever, so there can be at most n − 1 swaps in total.',
+});
+</script>
+</body>
+</html>

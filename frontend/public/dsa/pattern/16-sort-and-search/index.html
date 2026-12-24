@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort and Search · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 16, name: 'Sort and Search', time: 'O(n log n)', space: 'O(1) extra',
+  problem: 'How many numbers in a messy list are at most X?',
+  idea: {
+    title: 'Books on a shelf',
+    story: 'In a messy pile you must check every book, every time someone asks. Arrange the books once and you can open the shelf in the middle and decide which way to go. One tidy-up makes every later question quick.',
+    map: [['Arrange the books', '<b>Sort</b> once'], ['Open in the middle', '<b class="ty">mid</b>'], ['Where the big books begin', 'The <b class="tg">boundary</b> = the answer']],
+    trick: 'After sorting, all the "yes" items stand together on the left. You only need the <b>boundary</b>, and it can be found by halving.',
+    when: ['Order in the input does not matter', 'Many questions on the same data', 'Closest value, counting, pairing or finding repeats'],
+    trap: 'sorting when the answer needs <b>original positions</b>. Keep the old index next to each value first.',
+  },
+  legend: [['g', '≤ X (yes)'], ['r', '> X (no)'], ['y', 'Middle']],
+  badge: (i) => ['X', i.x],
+  ask: 'Middle is checked. Where is the boundary?',
+  choices: [['← Left', 'mid is too big', 'r'], ['Sort first', 'list is messy', 'p'], ['Right →', 'mid counts', 'g']],
+  inputs: [{ key: 'a', label: 'Numbers in any order (3 to 10)', value: '14, 3, 9, 21, 6, 17, 1, 12' }, { key: 'x', label: 'X', value: '12' }],
+  parse: (r) => ({ a: ints(r.a, 'Numbers', 3, 10, -99, 99), x: int(r.x, 'X', -99, 99) }),
+  random: () => ({ a: randList(9, 1, 40).join(', '), x: String(rand(5, 35)) }),
+  code: `
+Arrays.sort(nums);                    //@sort
+int left = 0, right = nums.length;
+while (left < right) {
+    int mid = (left + right) / 2;     //@yes,no
+    if (nums[mid] <= x)               //@yes,no
+        left = mid + 1;   // mid counts //@yes
+    else
+        right = mid;      // too big  //@no
+}
+return left;  // how many are <= x    //@done`,
+  run({ a, x }) {
+    const S = [], n = a.length, sorted = a.map((v, i) => i).sort((p, q) => a[p] - a[q]), lo = Math.min(...a), sp = Math.max(1, Math.max(...a) - lo), h = (i) => .7 + ((a[i] - lo) / sp) * 1.1;
+    let l = 0, r = n;
+    const scene = (list, m, done) => [
+      ...list.map((i, k) => Box(`v${i}`, X(k, n), 0, 0, a[i], list !== sorted ? 'n' : k === m ? 'y' : k < l ? 'g' : k >= r ? 'r' : 'n', { h: h(i), o: list === sorted && !done && (k < l || k >= r) ? .45 : 1 })),
+      ...list.map((_, k) => Text(`i${k}`, X(k, n), -.1, .78, k)),
+      list === sorted && Pin('L', X(l, n), l < n ? h(sorted[l]) : .8, 0, done ? 'BOUNDARY' : 'LEFT', done ? 'g' : 'a'), list === sorted && !done && Pin('R', X(r, n), r < n ? h(sorted[r]) : .8, 0, 'RIGHT', 'b'),
+      m != null && Pin('M', X(m, n), h(sorted[m]), 0, 'MID', 'y'),
+    ];
+    S.push({ s: scene(a.map((_, i) => i)), v: { left: '–', mid: '–', right: '–' }, l: 'sort', c: 'p', p: 1, t: 'No order, no shortcuts', m: 'In a messy list the middle tells you nothing. <b>Sort once</b> and every later question becomes easy.' });
+    while (l < r) {
+      const m = (l + r) >> 1, v = a[sorted[m]], yes = v <= x;
+      S.push({ s: scene(sorted, m), v: { left: l, mid: m, right: r, 'nums[mid]': v }, e: `${chip(v, 'y')}${op(yes ? '≤' : '&gt;')}${chip(x, 'p')}`, l: yes ? 'yes' : 'no', c: yes ? 'g' : 'r', p: yes ? 2 : 0, t: yes ? `${v} counts. Look right` : `${v} is too big. Look left`, m: yes ? `The list is sorted, so <b>everything left of ${v}</b> counts too. No need to check it.` : `<b>Everything right of ${v}</b> is also too big. The boundary is at ${v} or before it.` });
+      if (yes) l = m + 1; else r = m;
+    }
+    S.push({ s: scene(sorted, null, true), v: { left: l, mid: '–', right: r }, l: 'done', c: 'g', t: `${l} number${l === 1 ? ' is' : 's are'} at most ${x}`, m: `Left stopped at index <b>${l}</b>, which is exactly how many values stand before it.` });
+    return S;
+  },
+  unit: 'looks for 100 questions',
+  slow: { name: 'Scan for each question', big: 'O(n) each', grow: (n) => 100 * n, count: ({ a }) => 100 * a.length },
+  fast: { name: 'Sort once, then halve', big: 'O(log n) each', grow: (n) => n * Math.log2(n) + 100 * Math.log2(n), count: ({ a }) => Math.round((a.length + 100) * Math.log2(a.length)) },
+  why: 'Sorting costs something once. It pays off as soon as you ask <b>many</b> questions.',
+});
+</script>
+</body>
+</html>

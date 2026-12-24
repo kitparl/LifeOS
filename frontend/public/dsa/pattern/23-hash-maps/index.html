@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hash Maps · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 23, name: 'Hash Maps', time: 'O(n)', space: 'O(n)',
+  problem: 'In an unsorted list, find two numbers that add up to the target.',
+  idea: {
+    title: 'The cloakroom at a party',
+    story: 'Without tickets you search every coat to find yours. With a ticket number the clerk walks straight to the right hook. A hash map is that clerk: give it a key and it goes straight to the place.',
+    map: [['Ticket number', 'The <b class="ty">key</b>'], ['The hook for that ticket', 'Bucket = <b>key % size</b>'], ['What hangs there', 'The <b class="ta">value</b> (an index)']],
+    trick: 'Do not search for a partner. <b>Work out</b> who the partner must be (target − x) and ask the map if it was seen.',
+    when: ['"Have I seen this before?"', 'Counting, grouping or pairing items', 'You want to replace an inner loop'],
+    trap: 'storing x <b>before</b> checking. Then x can pair with itself.',
+  },
+  legend: [['y', 'Current x'], ['p', 'Bucket asked'], ['a', 'Stored'], ['g', 'Pair']],
+  badge: (i) => ['TARGET', i.t],
+  ask: 'Is the partner already in the map?',
+  choices: [['Not there: store x', 'map.put(x, i)', 'a'], ['Partner found!', 'return both', 'g']],
+  inputs: [{ key: 'a', label: 'Numbers in any order (2 to 8)', value: '8, 3, 14, 5, 11, 7' }, { key: 't', label: 'Target', value: '16' }],
+  parse: (r) => ({ a: ints(r.a, 'Numbers', 2, 8, 0, 99), t: int(r.t, 'Target', 0, 198) }),
+  random() { const a = shuffle(Array.from({ length: 40 }, (_, i) => i + 1)).slice(0, 7), j = rand(3, 6); return { a: a.join(', '), t: String(a[rand(0, j - 1)] + a[j]) }; },
+  cam: { yaw: -.25, pitch: .5 },
+  code: `
+Map<Integer, Integer> map = new HashMap<>();
+for (int i = 0; i < nums.length; i++) {
+    int need = target - nums[i];      //@miss,hit
+    if (map.containsKey(need)) {      //@miss,hit
+        return new int[]{map.get(need), i}; //@hit
+    }
+    map.put(nums[i], i);              //@miss
+}
+return new int[]{-1, -1};             //@none`,
+  run({ a, t }) {
+    const S = [], n = a.length, M = 7, B = Array.from({ length: M }, () => []), hash = (v) => ((v % M) + M) % M;
+    const scene = (cur, ask, pair) => [
+      ...a.map((v, i) => Box(`v${i}`, X(i, n), 0, -1.7, v, pair && pair.includes(i) ? 'g' : i === cur ? 'y' : 'n', { o: cur != null && i > cur ? .55 : 1 })),
+      ...B.flatMap((b, k) => [Tile(`b${k}`, X(k, M, 1.25), 1.5, 1.12, 1.12, k === ask ? 'p' : 'n', { t: `#${k}` }), ...b.map((i, d) => Box(`m${i}`, X(k, M, 1.25), d * .6, 1.5, a[i], pair && pair.includes(i) ? 'g' : 'a', { w: .85, h: .55 }))]),
+      cur != null && ask != null && Link('ask', `v${cur}`, [X(ask, M, 1.25), .15 + B[ask].length * .6, 1.5], pair ? 'g' : 'p', { bend: .6, flow: true }),
+      cur != null && cur < n && Pin('i', X(cur, n), .8, -1.7, 'x', 'y'),
+    ];
+    for (let i = 0; i < n; i++) {
+      const x = a[i], need = t - x, k = hash(need), at = B[k].find((j) => a[j] === need), v = { x, need, bucket: need < 0 ? '–' : `${need} % ${M} = ${k}` };
+      const e = `${op('need =')}${chip(t, 'p')}${op('−')}${chip(x, 'y')}${op('=')}${chip(need, at != null ? 'g' : 'n')}`;
+      if (at != null) {
+        S.push({ s: scene(i, k), v, e, l: 'hit', c: 'g', p: 1, t: `${need} is in the map!`, m: `Go straight to bucket #${k}. The partner was stored when we passed index ${at}.` });
+        S.push({ s: scene(i, k, [at, i]), v, e, l: 'hit', c: 'g', t: `Pair: ${need} + ${x} = ${t}`, m: `Answer: indexes <b>[${at}, ${i}]</b>. One walk through the list, no sorting.` });
+        return S;
+      }
+      S.push({ s: scene(i, need < 0 ? null : k), v, e, l: 'miss', c: 'a', p: 0, t: need < 0 ? `${x} is already above the target` : `${need} was not seen yet`, m: `Look in ${need < 0 ? 'the map' : `bucket #${k}`}: no ${need}. Store ${x} in bucket #${hash(x)} (${x} % ${M}) in case its partner comes later.` });
+      B[hash(x)].push(i);
+    }
+    S.push({ s: scene(null), v: { x: '–', need: '–', bucket: '–' }, l: 'none', c: 'r', t: 'No pair adds up', m: 'Every number asked for its partner and none was found. Return <b>[-1, -1]</b>.' });
+    return S;
+  },
+  unit: 'checks',
+  slow: { name: 'Try every pair', big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
+  fast: { name: 'Hash map', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
+  why: 'You pay with memory (the map) and buy speed: each question takes one step on average.',
+});
+</script>
+</body>
+</html>

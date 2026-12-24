@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Custom Data Structures · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 26, name: 'Custom Data Structures', time: 'O(1) per operation', space: 'O(capacity)',
+  problem: 'Build a small cache that forgets what was used longest ago (LRU).',
+  idea: {
+    title: 'A small desk for your books',
+    story: 'Only a few books fit on your desk. Each book you use goes to the front. When the desk is full and you need a new one, the book at the far end goes back to the shelf, because you have not touched it for the longest time.',
+    map: [['The order on the desk', '<b class="ta">Linked list</b>: easy to move'], ['Knowing where a book is', '<b class="tp">Hash map</b>: easy to find'], ['Back to the shelf', '<b class="tr">Evict</b> the last one']],
+    trick: 'One structure is not enough. The map <b>finds</b> in O(1) and the list <b>moves</b> in O(1). Together they do both.',
+    when: ['"Design a class with O(1) ..."', 'Each operation needs a different strength', 'Caches, min stack, random set, snapshots'],
+    trap: 'updating only one of them. The map and the list must <b>always</b> change together.',
+  },
+  legend: [['g', 'Most recent'], ['a', 'In the cache'], ['r', 'Next to leave']],
+  badge: (i) => ['CAPACITY', i.k],
+  ask: 'The key is requested. What should the cache do?',
+  choices: [['Hit: to front', 'key is here', 'a'], ['Miss: add', 'there is room', 'g'], ['Evict last, add', 'cache is full', 'r']],
+  inputs: [{ key: 'o', label: 'Keys used, in order (2 to 12 letters)', value: 'ABCADBEA' }, { key: 'k', label: 'Capacity (2 to 5)', value: '3' }],
+  parse: (r) => ({ o: letters(r.o.toUpperCase(), 'Keys', 2, 12, /^[A-Z]+$/), k: int(r.k, 'Capacity', 2, 5) }),
+  random: () => ({ o: Array.from({ length: 9 }, () => 'ABCDE'[rand(0, 4)]).join(''), k: '3' }),
+  cam: { yaw: -.22, pitch: .55 },
+  code: `
+Map<Character, Node> map = new HashMap<>();
+void use(char key) {
+    Node node = map.get(key);         //@hit,add,evict
+    if (node != null) {               //@hit
+        list.remove(node);            //@hit
+        list.addFirst(node);          //@hit
+        return;                       //@hit
+    }
+    if (map.size() == capacity) {     //@evict
+        Node old = list.removeLast(); //@evict
+        map.remove(old.key);          //@evict
+    }
+    node = new Node(key);             //@add,evict
+    list.addFirst(node);              //@add,evict
+    map.put(key, node);               //@add,evict
+}`,
+  run({ o, k }) {
+    const S = [], n = o.length, keys = [...new Set(o)].sort(); let list = [], hits = 0;
+    const G = 1.6, scene = (i, c) => [
+      ...[...o].map((x, j) => Box(`o${j}`, X(j, n, .82), 0, -2.6, x, j === i ? 'y' : 'n', { w: .66, h: .4, d: .6, o: i != null && j >= i ? 1 : .3 })),
+      ...Array.from({ length: k }, (_, s) => Tile(`s${s}`, X(s, k, G), 0, 1.15, 1.15, s === k - 1 ? 'r' : s ? 'a' : 'g', { t: s ? (s === k - 1 ? 'oldest' : '') : 'newest' })),
+      ...list.map((x, s) => Box(`k${x}`, X(s, k, G), 0, 0, x, s ? (s === k - 1 ? 'r' : 'a') : 'g')),
+      ...list.slice(1).map((x, s) => Link(`l${x}`, `k${list[s]}`, `k${x}`, 'm')),
+      ...keys.map((x, j) => Box(`m${x}`, X(j, keys.length, 1), 0, 2.6, x, x === c ? 'y' : list.includes(x) ? 'p' : 'n', { w: .7, h: .4, d: .6, o: list.includes(x) || x === c ? 1 : .3 })),
+      ...list.map((x) => Link(`mp${x}`, `m${x}`, `k${x}`, 'p', { dash: x !== c, flow: x === c, fade: x === c ? 1 : .45 })),
+      Text('t1', -X(0, n, .82) * -1 - .95, .2, -2.6, 'use', 'm', { size: .28 }), Text('t2', X(0, keys.length, 1) - .95, .2, 2.6, 'map', 'p', { size: .3 }),
+    ];
+    [...o].forEach((c, i) => {
+      const hit = list.includes(c), full = list.length === k, act = hit ? 0 : full ? 2 : 1, old = list[k - 1], v = { key: c, size: `${list.length}/${k}`, hits };
+      S.push({ s: scene(i, c), v, e: `${op('map has')}${chip(c, 'y')}${op('?')}${chip(hit ? 'yes' : 'no', hit ? 'g' : 'r')}`, l: ['hit', 'add', 'evict'][act], c: 'agr'[act], p: act, t: [`${c} is in the cache`, `${c} is new and there is room`, `${c} is new, but the cache is full`][act],
+        m: [`The map leads straight to its node. Unhook it and move it to the <b>front</b>.`, 'Add it to the front of the list and write it in the map.', `<b>${old}</b> was not used for the longest time. Remove it from the list <b>and</b> the map, then add ${c} in front.`][act] });
+      if (hit) hits++; else if (full) list.pop();
+      list = [c, ...list.filter((x) => x !== c)];
+    });
+    S.push({ s: scene(), v: { key: '–', size: `${list.length}/${k}`, hits }, c: 'g', t: `${hits} of ${n} requests were hits`, m: `Newest to oldest: <b>${list.join(', ')}</b>. Every operation touched only a few links, however big the cache is.` });
+    return S;
+  },
+  unit: 'steps',
+  slow: { name: 'Plain array', big: 'O(n) each', grow: (n) => n * 1000, count: ({ o, k }) => o.length * k },
+  fast: { name: 'Map + linked list', big: 'O(1) each', grow: () => 1000, count: ({ o }) => o.length },
+  why: 'An array must search and shift items. The slider shows 1,000 requests on a cache of size n.',
+});
+</script>
+</body>
+</html>

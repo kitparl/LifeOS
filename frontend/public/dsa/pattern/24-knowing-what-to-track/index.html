@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Knowing What to Track · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 24, name: 'Knowing What to Track', time: 'O(n)', space: 'O(1): 26 letters',
+  problem: 'Do two words use exactly the same letters? (listen, silent)',
+  idea: {
+    title: 'Checking a borrowed toolbox',
+    story: 'You lend a box of tools. When it comes back you do not care about the order inside. You count: 2 hammers out, 2 hammers back. If every count returns to zero, nothing is missing.',
+    map: [['Tools going out', 'First word: count <b class="ta">+1</b>'], ['Tools coming back', 'Second word: count <b class="tb">−1</b>'], ['Everything is back', 'All counts are <b class="tg">0</b>']],
+    trick: 'Ask "what is the <b>least</b> I must remember to answer this?" Here order does not matter, so just count.',
+    when: ['Order does not matter, only how many', 'Anagrams, palindromes made by shuffling', 'A running total, minimum or last-seen place is enough'],
+    trap: 'comparing words of different length. Check the lengths first, it is free.',
+  },
+  legend: [['a', 'First word +1'], ['b', 'Second word −1'], ['g', 'Back to zero']],
+  ask: 'What happens to this letter’s count?',
+  choices: [['Count +1', 'letter of word 1', 'a'], ['Count −1', 'letter of word 2', 'b'], ['Not possible', 'nothing left to take', 'r']],
+  inputs: [{ key: 's', label: 'Word 1 (1 to 8 letters)', value: 'listen' }, { key: 't', label: 'Word 2', value: 'silent' }],
+  parse: (r) => ({ s: letters(r.s.toLowerCase(), 'Word 1', 1, 8), t: letters(r.t.toLowerCase(), 'Word 2', 1, 8) }),
+  random() { const w = ['earth', 'night', 'state', 'below', 'stressed'][rand(0, 4)]; let t = shuffle([...w]).join(''); if (!rand(0, 2)) t = t.slice(0, -1) + 'x'; return { s: w, t }; },
+  cam: { yaw: -.25, pitch: .62 }, pace: 1500,
+  code: `
+if (s.length() != t.length()) return false; //@len
+int[] count = new int[26];
+for (char c : s.toCharArray())
+    count[c - 'a']++;                 //@add
+for (char c : t.toCharArray()) {
+    count[c - 'a']--;                 //@sub,bad
+    if (count[c - 'a'] < 0)           //@bad
+        return false;                 //@bad
+}
+return true;                          //@ok`,
+  run({ s, t }) {
+    const S = [], L = [...new Set([...s, ...t])].sort(), n = L.length, cnt = Object.fromEntries(L.map((c) => [c, 0])), N = Math.max(s.length, t.length);
+    const scene = (w, i, tone, bad) => [
+      ...[s, t].flatMap((str, r) => [...str].map((c, k) => Box(`${r}-${k}`, X(k, N, 1), 0, r ? 2.7 : -2.7, c, r === w && k === i ? (bad ? 'r' : 'y') : 'n', { h: .5, w: .85, o: w == null || (r === w ? k >= i : r > w) ? 1 : .3 }))),
+      ...L.map((c, k) => Box(`t${c}`, X(k, n), 0, 0, cnt[c], bad && c === (w ? t : s)[i] ? 'r' : cnt[c] ? 'a' : tone ? 'g' : 'n', { h: .3 + Math.max(0, cnt[c]) * .55, sub: c })),
+      w != null && Link('go', `${w}-${i}`, `t${(w ? t : s)[i]}`, bad ? 'r' : w ? 'b' : 'a', { bend: .5, flow: true }),
+    ];
+    const v = (c) => ({ letter: c, count: cnt[c] ?? '–', 'not zero': L.filter((x) => cnt[x]).length });
+    if (s.length !== t.length) { S.push({ s: scene(), v: v('–'), l: 'len', c: 'r', t: 'Different lengths', m: `${s.length} letters against ${t.length}. They can never match, so return <b>false</b> without counting.` }); return S; }
+    [...s].forEach((c, i) => { S.push({ s: scene(0, i), v: v(c), e: `${op(`count[${c}]`)}${chip(cnt[c])}${op('→')}${chip(cnt[c] + 1, 'a')}`, l: 'add', c: 'a', p: 0, t: `“${c}” goes out: +1`, m: cnt[c] ? `Another “${c}”. Its tower grows to ${cnt[c] + 1}.` : `First “${c}”. We note how many, not <b>where</b> it was.` }); cnt[c]++; });
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (!cnt[c]) {
+        S.push({ s: scene(1, i, false, true), v: v(c), l: 'bad', c: 'r', p: 2, t: `There is no “${c}” left`, m: `Word 1 has fewer “${c}” than word 2, so the count would drop below zero.` });
+        S.push({ s: scene(1, i, false, true), v: v(c), l: 'bad', c: 'r', t: 'Not an anagram', m: 'Return <b>false</b> right away. The other letters do not matter.' }); return S;
+      }
+      S.push({ s: scene(1, i), v: v(c), e: `${op(`count[${c}]`)}${chip(cnt[c])}${op('→')}${chip(cnt[c] - 1, 'b')}`, l: 'sub', c: 'b', p: 1, t: `“${c}” comes back: −1`, m: cnt[c] === 1 ? `All “${c}” are now matched. The tower is flat.` : `${cnt[c] - 1} “${c}” still to come.` }); cnt[c]--;
+    }
+    S.push({ s: scene(null, null, true), v: v('–'), l: 'ok', c: 'g', t: 'Yes, an anagram', m: `Every tower is back to <b>0</b>, so “${s}” and “${t}” use the same letters.` });
+    return S;
+  },
+  unit: 'steps',
+  slow: { name: 'Search and cross out', big: 'O(n²)', grow: (n) => n * n / 2, count({ s, t }) { let c = 0; const r = [...s]; for (const x of t) { const i = r.indexOf(x); c += i < 0 ? r.length : i + 1; if (i < 0) return c; r.splice(i, 1); } return c + s.length; } },
+  fast: { name: 'Count the letters', big: 'O(n)', grow: (n) => 2 * n, count: (_, st) => st.filter((x) => x.p != null).length || 1 },
+  why: 'Memory stays at 26 counters, even for a word with a million letters.',
+});
+</script>
+</body>
+</html>

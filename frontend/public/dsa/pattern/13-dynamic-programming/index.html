@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dynamic Programming · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 13, name: 'Dynamic Programming', time: 'O(amount · coins)', space: 'O(amount)',
+  problem: 'Pay an exact amount using the fewest coins.',
+  idea: {
+    title: 'A shopkeeper’s cheat sheet',
+    story: 'A shopkeeper writes down the best way to pay 1, then 2, then 3 and so on. To work out 7 they do not start from zero. They look at the sheet for 7 minus one coin, and add that one coin.',
+    map: [['The cheat sheet', '<b class="ta">dp[]</b> table'], ['Best way to pay x', 'dp[x]'], ['Look up a smaller amount', '<b class="tb">dp[x − coin] + 1</b>']],
+    trick: 'Solve every small question <b>once</b>, write down the answer, and build bigger answers from it.',
+    when: ['"Fewest", "most" or "how many ways"', 'The same smaller question comes up again and again', 'Greedy fails (try coins 1, 3, 4 for amount 6)'],
+    trap: 'filling the table in the wrong order. dp[x − coin] must be <b>final</b> before you use it.',
+  },
+  legend: [['y', 'Amount being solved'], ['b', 'Looked up'], ['a', 'Solved']],
+  badge: (i) => ['COINS', i.c.join(' ')],
+  ask: 'Does using this coin improve dp[x]?',
+  choices: [['Better: update', 'fewer coins', 'g'], ['Keep old', 'not fewer', 'n'], ['Cannot use', 'coin too big or no way', 'r']],
+  inputs: [{ key: 'c', label: 'Coins (1 to 3)', value: '1, 3, 4' }, { key: 't', label: 'Amount (1 to 10)', value: '6' }],
+  parse(r) { const c = ints(r.c, 'Coins', 1, 3, 1, 10); if (new Set(c).size !== c.length) throw new Error('Use different coins.'); return { c, t: int(r.t, 'Amount', 1, 10) }; },
+  random: () => ({ c: [...shuffle([1, 2]).slice(0, 1), ...shuffle([3, 4, 5]).slice(0, 2)].sort((a, b) => a - b).join(', '), t: String(rand(5, 8)) }),
+  cam: { yaw: -.15, pitch: .3 }, pace: 1700,
+  code: `
+int[] dp = new int[amount + 1];
+Arrays.fill(dp, amount + 1); // "no way yet"
+dp[0] = 0;                            //@init
+for (int x = 1; x <= amount; x++) {
+    for (int coin : coins) {
+        if (coin <= x) {              //@big
+            int use = dp[x - coin] + 1; //@better,keep
+            dp[x] = Math.min(dp[x], use); //@better,keep
+        }
+    }
+}
+return dp[amount] > amount
+     ? -1 : dp[amount];               //@done`,
+  run({ c, t }) {
+    const S = [], N = t + 1, INF = Infinity, dp = [0, ...Array(t).fill(INF)], from = [], sh = (v) => (v === INF ? '∞' : v);
+    const scene = (x, coin, done) => {
+      const path = []; if (done && dp[t] !== INF) for (let k = t; k >= 0; k -= from[k] || 99) path.push(k);
+      return [
+        ...dp.map((v, i) => Box(`d${i}`, X(i, N), 0, 0, sh(v), path.includes(i) ? 'g' : i === x ? 'y' : coin && i === x - coin ? 'b' : i < x || (done && v !== INF) ? 'a' : 'n', { h: v === INF ? .55 : .7 + v * .2, o: i > x ? .4 : 1 })),
+        ...dp.map((_, i) => Text(`i${i}`, X(i, N), -.1, .8, i)),
+        Text('ax', X(0, N) - .1, -.1, 1.45, 'amount', 'm', { size: .24 }),
+        coin && x - coin >= 0 && Link('look', `d${x - coin}`, `d${x}`, 'b', { bend: .5 + coin * .16, flow: true, t: `+1 coin (${coin})` }),
+        ...path.slice(1).map((k, i) => Link(`p${i}`, `d${k}`, `d${path[i]}`, 'g', { bend: .5 + (path[i] - k) * .16, t: path[i] - k })),
+      ];
+    };
+    S.push({ s: scene(0), v: { x: 0, coin: '–', 'dp[x]': 0 }, l: 'init', c: 'a', t: 'Paying 0 needs 0 coins', m: 'This is the first line of the cheat sheet. ∞ means "no way found yet".' });
+    for (let x = 1; x <= t; x++) for (const coin of c) {
+      const base = coin <= x ? dp[x - coin] : INF, use = base + 1, act = base === INF ? 2 : use < dp[x] ? 0 : 1;
+      S.push({ s: scene(x, coin), v: { x, coin, 'dp[x]': sh(dp[x]), use: base === INF ? '–' : use }, e: coin <= x ? `${op('dp[')}${chip(x - coin, 'b')}${op('] + 1 =')}${chip(base === INF ? '∞' : use, 'b')}${op('vs')}${chip(sh(dp[x]), 'y')}` : `${op('coin')}${chip(coin, 'r')}${op('&gt;')}${chip(x, 'y')}`,
+        l: coin > x ? 'big' : act ? 'keep' : 'better', c: act === 0 ? 'g' : act === 1 ? 'n' : 'r', p: act,
+        t: act === 0 ? `Better! dp[${x}] = ${use}` : act === 1 ? `Keep dp[${x}] = ${dp[x]}` : coin > x ? `Coin ${coin} is bigger than ${x}` : `Paying ${x - coin} is impossible`,
+        m: act === 0 ? `Pay ${x - coin} the best way (${base} coin${base === 1 ? '' : 's'}), then add one ${coin}.` : act === 1 ? `Using a ${coin} here would need ${use} coins. We already know a way with ${dp[x]}.` : coin > x ? 'You cannot give a coin larger than the amount.' : 'No sheet entry to build on, so this coin does not help.' });
+      if (!act) { dp[x] = use; from[x] = coin; }
+    }
+    const used = []; for (let k = t; k > 0 && from[k]; k -= from[k]) used.push(from[k]);
+    S.push({ s: scene(t, null, true), v: { x: t, coin: '–', 'dp[x]': sh(dp[t]) }, l: 'done', c: dp[t] === INF ? 'r' : 'g', t: dp[t] === INF ? `${t} cannot be paid` : `${t} needs ${dp[t]} coin${dp[t] > 1 ? 's' : ''}`, m: dp[t] === INF ? 'dp still says ∞, so return <b>-1</b>.' : `Follow the green arcs: <b>${used.join(' + ')} = ${t}</b>. Every smaller amount is solved too.` });
+    return S;
+  },
+  unit: 'lookups', sizes: [10, 20, 40, 60, 1e3, 1e5],
+  slow: { name: 'Try every combination', big: 'exponential', grow: (n) => 1.6 ** n, count: ({ c, t }) => { let k = 0; const go = (x) => { for (const q of c) if (q <= x) { k++; go(x - q); } }; go(t); return k; } },
+  fast: { name: 'DP table', big: 'O(amount · coins)', grow: (n) => n * 3, count: ({ c, t }) => c.length * t },
+  why: 'Plain recursion solves the same small amounts thousands of times. The table solves each <b>once</b>.',
+});
+</script>
+</body>
+</html>

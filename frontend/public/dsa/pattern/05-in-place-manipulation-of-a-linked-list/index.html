@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>In-Place Manipulation of a Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 5, name: 'In-Place Linked List', time: 'O(n)', space: 'O(1)',
+  problem: 'Reverse a linked list without building a new one.',
+  idea: {
+    title: 'Turning around a line of people',
+    story: 'Everyone in a line has a hand on the shoulder of the person ahead. To reverse the line, each person turns around. But before letting go, somebody must remember who came next, or the rest of the line is lost.',
+    map: [['Hand on a shoulder', 'The <b>next</b> arrow'], ['Remember who is next', 'Save <b class="tp">next</b> first'], ['People already turned', 'List behind <b class="ta">prev</b>']],
+    trick: 'Repeat three tiny moves for every node: <b>save, flip, step</b>. No values are copied. Only arrows change.',
+    when: ['Reverse all or part of a list', 'Reorder, swap or rotate nodes', 'The question says "in place" or O(1) space'],
+    trap: 'flipping the arrow before saving <b>next</b>. The rest of the list is then gone forever.',
+  },
+  legend: [['a', 'prev'], ['b', 'cur'], ['p', 'next']],
+  ask: 'Save, flip or step: which comes now?',
+  choices: [['1 Save', 'next = cur.next', 'p'], ['2 Flip', 'cur.next = prev', 'b'], ['3 Step', 'prev, cur move on', 'a']],
+  inputs: [{ key: 'a', label: 'List values (2 to 7)', value: '3, 7, 1, 9, 5' }],
+  parse: (r) => ({ a: ints(r.a, 'Values', 2, 7, -99, 99) }),
+  random: () => ({ a: randList(rand(4, 6), 1, 30).join(', ') }),
+  cam: { yaw: -.22, pitch: .3 },
+  code: `
+ListNode prev = null, cur = head;
+while (cur != null) {
+    ListNode next = cur.next;         //@save
+    cur.next = prev;                  //@flip
+    prev = cur;                       //@step
+    cur = next;                       //@step
+}
+return prev;                          //@done`,
+  run({ a }) {
+    const S = [], n = a.length, G = 1.55, x = (i) => X(i + 1, n + 2, G), to = a.map((_, i) => i + 1);
+    let prev = -1, cur = 0, nxt = null;
+    const scene = (hot) => [
+      ...a.map((v, i) => Box(`n${i}`, x(i), 0, 0, v, cur >= n ? 'g' : i === cur ? 'b' : i === prev ? 'a' : i === nxt ? 'p' : 'n')),
+      Text('nullL', x(-1), .4, 0, 'null', 'm', { size: .32 }), Text('nullR', x(n), .4, 0, 'null', 'm', { size: .32 }),
+      ...to.map((t, i) => Link(`l${i}`, `n${i}`, t < 0 ? [x(-1) + .35, .4, 0] : t >= n ? [x(n) - .35, .4, 0] : `n${t}`, t < i ? 'a' : 'm', { flow: i === hot })),
+      Pin('P', x(prev), .95, 0, 'PREV', 'a'), Pin('C', x(cur), .95, 0, cur >= n ? 'CUR = null' : 'CUR', 'b'), nxt != null && cur < n && Pin('N', x(nxt), .95, 0, 'NEXT', 'p'),
+    ];
+    const name = (i) => (i == null ? '–' : a[i] ?? 'null'), v = () => ({ prev: name(prev), cur: name(cur), next: name(nxt) });
+    while (cur < n) {
+      S.push({ s: scene(), v: v(), l: 'save', c: 'p', p: 0, t: 'Save the next node', m: `We are about to cut the arrow leaving <b>${a[cur]}</b>. Remember <b>${name(cur + 1)}</b> first, or we can never reach it again.` });
+      nxt = cur + 1;
+      S.push({ s: scene(), v: v(), l: 'flip', c: 'b', p: 1, t: 'Flip the arrow', m: `<b>next</b> is safe. Now turn the arrow of <b>${a[cur]}</b> so it points back to <b>${name(prev)}</b>.` });
+      to[cur] = prev;
+      S.push({ s: scene(cur), v: v(), l: 'step', c: 'a', p: 2, t: 'Step both pointers forward', m: `The arrow is flipped. <b>prev</b> moves to ${a[cur]} and <b>cur</b> moves to ${name(nxt)}.` });
+      prev = cur; cur = nxt; nxt = null;
+    }
+    S.push({ s: scene(), v: v(), l: 'done', c: 'g', t: 'List reversed', m: `cur is null, so <b>prev (${a[n - 1]})</b> is the new head: ${[...a].reverse().join(' → ')}.` });
+    return S;
+  },
+  unit: 'extra nodes',
+  slow: { name: 'Copy to a new list', big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: 'Flip arrows in place', big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: 'Both visit every node once. In place needs just <b>three pointers</b>, however long the list is.',
+});
+</script>
+</body>
+</html>

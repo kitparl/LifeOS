@@ -9,6 +9,7 @@ import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
 import { DoneElsewhereComponent } from '../components/done-elsewhere.component';
 import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
+import { PatternExplainerComponent } from '../components/pattern-explainer.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { PatternDetail, ProblemRow } from '../models/dsa.models';
 import { DsaService } from '../services/dsa.service';
@@ -38,6 +39,7 @@ const STATUS_FILTERS: ChipOption[] = [
     DsaNoteEditorComponent,
     LeetCodeLinkComponent,
     DoneElsewhereComponent,
+    PatternExplainerComponent,
     ProgressIconComponent,
   ],
   template: `
@@ -58,16 +60,27 @@ const STATUS_FILTERS: ChipOption[] = [
         <header class="space-y-1">
           <div class="flex items-start justify-between gap-3">
             <h1 class="text-xl font-semibold">{{ p.number }}. {{ p.name }}</h1>
-            <button type="button" class="btn-secondary !min-h-8 shrink-0 !px-3 text-xs" data-testid="dsa-pattern-note-button"
-              [class.active]="noteOpen()" [attr.aria-expanded]="noteOpen()" aria-controls="dsa-pattern-note"
-              (click)="noteOpen.set(!noteOpen())">
-              <svg class="h-3.5 w-3.5" lucideIcon="notebook-pen" aria-hidden="true"></svg>
-              Note
-            </button>
+            <div class="flex shrink-0 gap-2">
+              <button type="button" class="btn-secondary !min-h-8 !px-3 text-xs" data-testid="dsa-pattern-explain-button"
+                aria-haspopup="dialog" (click)="explainOpen.set(true)">
+                <svg class="h-3.5 w-3.5" lucideIcon="graduation-cap" aria-hidden="true"></svg>
+                Explain
+              </button>
+              <button type="button" class="btn-secondary !min-h-8 !px-3 text-xs" data-testid="dsa-pattern-note-button"
+                [class.active]="noteOpen()" [attr.aria-expanded]="noteOpen()" aria-controls="dsa-pattern-note"
+                (click)="noteOpen.set(!noteOpen())">
+                <svg class="h-3.5 w-3.5" lucideIcon="notebook-pen" aria-hidden="true"></svg>
+                Note
+              </button>
+            </div>
           </div>
           <p class="text-sm" style="color: var(--text-muted)">{{ p.description }}</p>
           <p class="text-xs" style="color: var(--text-muted)">{{ p.solved }}/{{ p.total }} solved</p>
         </header>
+
+        @if (explainOpen()) {
+          <app-dsa-pattern-explainer [pattern]="p" (closed)="explainOpen.set(false)" />
+        }
 
         @if (noteOpen()) {
           <section id="dsa-pattern-note" class="panel space-y-2" aria-label="Pattern note">
@@ -165,6 +178,7 @@ export class PatternProblemsPageComponent implements OnInit {
   readonly error = signal(false);
   readonly notFound = signal(false);
   readonly noteOpen = signal(false);
+  readonly explainOpen = signal(false);
 
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   readonly difficulty = computed(() => this.query().get('difficulty') ?? '');

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fast and Slow Pointers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 2, name: 'Fast and Slow Pointers', time: 'O(n)', space: 'O(1)',
+  problem: 'Does this linked list end, or does it loop forever?',
+  idea: {
+    title: 'Two runners on a track',
+    story: 'One runner is twice as fast as the other. On a straight road the fast one simply reaches the end. On a circular track the fast one comes around and catches the slow one from behind.',
+    map: [['Slow runner', '<b class="ta">slow</b> moves 1 node'], ['Fast runner', '<b class="tb">fast</b> moves 2 nodes'], ['Catching up', 'There is a <b>cycle</b>']],
+    trick: 'Inside a loop the gap shrinks by exactly 1 on every turn. It can never be jumped over, so they <b>must</b> meet.',
+    when: ['Detecting a loop in a list or in a number sequence', 'Finding the middle of a list in one pass', 'You cannot store visited nodes'],
+    trap: 'reading <b>fast.next.next</b> without first checking that fast and fast.next are not null.',
+  },
+  legend: [['a', 'Slow'], ['b', 'Fast'], ['g', 'Meeting point']],
+  ask: 'Look at both runners. What now?',
+  choices: [['Keep running', 'slow +1, fast +2', 'a'], ['They met!', 'cycle', 'g'], ['Road ended', 'no cycle', 'b']],
+  inputs: [{ key: 'n', label: 'Number of nodes (3 to 10)', value: '8' }, { key: 'c', label: 'Last node points back to index (-1 for no loop)', value: '3' }],
+  parse(r) { const n = int(r.n, 'Nodes', 3, 10); return { n, c: int(r.c, 'Loop index', -1, n - 1) }; },
+  random() { const n = rand(5, 10); return { n: String(n), c: String(rand(0, 3) ? rand(0, n - 2) : -1) }; },
+  cam: { yaw: -.18, pitch: .75 },
+  code: `
+ListNode slow = head, fast = head;    //@init
+while (fast != null                   //@move,end
+        && fast.next != null) {       //@move,end
+    slow = slow.next;                 //@move
+    fast = fast.next.next;            //@move
+    if (slow == fast) {               //@meet
+        return true;   // cycle       //@meet
+    }
+}
+return false;          // no cycle    //@end`,
+  run({ n, c }) {
+    const S = [], loop = c < 0 ? 0 : n - c, R = Math.max(.9, loop * .24), tail = c < 0 ? n : c;
+    const at = (i) => {
+      if (i < tail) return [(i - tail) * 1.35 - (c < 0 ? 0 : R - .1), 0];
+      const g = Math.PI + ((i - c) / loop) * 2 * Math.PI;
+      return [Math.cos(g) * R * 1.25, -Math.sin(g) * R * 1.25];
+    };
+    const nextOf = (i) => (i == null ? null : i + 1 < n ? i + 1 : c < 0 ? null : c);
+    let s = 0, f = 0, turn = 0;
+    const scene = (met) => {
+      const spot = (i) => (i == null ? [at(n - 1)[0] + 1.35, 0] : at(i));
+      return [
+        ...Array.from({ length: n }, (_, i) => Ball(`n${i}`, at(i)[0], 0, at(i)[1], i, met && i === s ? 'g' : i === s ? 'a' : i === f ? 'b' : 'n')),
+        ...Array.from({ length: n }, (_, i) => (nextOf(i) == null ? null : Link(`l${i}`, `n${i}`, `n${nextOf(i)}`, i === n - 1 ? 'p' : 'm'))),
+        c < 0 && Text('null', at(n - 1)[0] + 1.35, 0, 0, 'null', 'm', { size: .4 }),
+        c < 0 && Link('ln', `n${n - 1}`, [at(n - 1)[0] + 1, 0, 0], 'm'),
+        Pin('S', spot(s)[0], .5, spot(s)[1], 'SLOW', met ? 'g' : 'a'), Pin('F', spot(f)[0], .5, spot(f)[1], 'FAST', met ? 'g' : 'b'),
+      ];
+    };
+    const v = () => ({ slow: s, fast: f ?? 'null', turn });
+    S.push({ s: scene(), v: v(), l: ['init', 'move'], c: 'a', p: 0, t: 'Both start at the head', m: 'The race begins. Slow takes 1 step per turn and fast takes 2.' });
+    for (;;) {
+      s = nextOf(s); f = nextOf(nextOf(f)); turn++;
+      if (f != null && s === f) {
+        S.push({ s: scene(), v: v(), l: 'meet', c: 'g', p: 1, t: 'Same node!', m: `Fast came around the loop and landed on slow at node <b>${s}</b>. On a straight road this is impossible.` });
+        S.push({ s: scene(true), v: v(), l: 'meet', c: 'g', t: 'There is a cycle', m: `Found after ${turn} turns with two variables and no extra memory. Restart one pointer at the head, move both 1 step, and they meet where the loop begins: node <b>${c}</b>.` });
+        return S;
+      }
+      if (f == null || nextOf(f) == null) {
+        S.push({ s: scene(), v: v(), l: 'end', c: 'b', p: 2, t: 'Fast reached the end', m: 'A road that ends cannot be a loop.' });
+        S.push({ s: scene(), v: v(), l: 'end', c: 'g', t: 'No cycle', m: `Fast finished in ${turn} turns. Bonus: slow is now standing at the <b>middle</b> of the list.` });
+        return S;
+      }
+      const gap = s >= c && c >= 0 && f >= c ? (s - f + loop) % loop : null;
+      S.push({ s: scene(), v: v(), l: 'move', c: 'a', p: 0, t: 'Not together yet. Keep running', m: gap ? `Both are inside the loop and fast is <b>${gap}</b> behind slow. That gap shrinks by 1 every turn.` : 'Slow has not entered the loop yet, or there is no loop. We cannot tell, so keep going.' });
+    }
+  },
+  unit: 'nodes remembered',
+  slow: { name: 'Remember every node', big: 'O(n) memory', grow: (n) => n, count: ({ n }) => n },
+  fast: { name: 'Fast and slow', big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: 'Both ways take O(n) time. This pattern wins on <b>memory</b>: two pointers instead of a set holding every node.',
+});
+</script>
+</body>
+</html>

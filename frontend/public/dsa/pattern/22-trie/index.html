@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trie · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 22, name: 'Trie', time: 'O(word length)', space: 'O(total letters)',
+  problem: 'Store words so that finding all words with a prefix is instant.',
+  idea: {
+    title: 'How your phone suggests words',
+    story: 'Typing "ca" narrows the keyboard to words like cat and car. Those words share the same first steps, like one road that later splits. You walk the road letter by letter, and everything beyond is a suggestion.',
+    map: [['One road for a shared start', 'Shared <b class="ta">prefix nodes</b>'], ['The road splits', 'A new <b class="tb">child</b>'], ['A house on the road', '<b class="tg">isWord</b> = true']],
+    trick: 'Words with the same beginning <b>share</b> the same nodes. The cost depends on the word length, not on how many words are stored.',
+    when: ['Autocomplete and "starts with"', 'Many words checked against the same text', 'Word search on a board'],
+    trap: 'forgetting the <b>isWord</b> mark. Without it, "ca" looks like a stored word just because "cat" exists.',
+  },
+  legend: [['y', 'You are here'], ['a', 'Path'], ['g', 'End of a word']],
+  ask: 'Is there already a node for this letter?',
+  choices: [['Reuse', 'the child exists', 'a'], ['Create', 'new node', 'b'], ['Mark end', 'isWord = true', 'g']],
+  inputs: [{ key: 'w', label: 'Words, 1 to 4 letters each (2 to 5)', value: 'cat, car, do, cart' }, { key: 'p', label: 'Prefix to search', value: 'ca' }],
+  parse(r) { const w = r.w.toLowerCase().split(',').map((s) => letters(s, 'Words', 1, 4)); if (w.length < 2 || w.length > 5) throw new Error('Enter 2 to 5 words.'); return { w: [...new Set(w)], p: letters(r.p.toLowerCase(), 'Prefix', 1, 4) }; },
+  random() { const g = [['sun', 'sum', 'set', 'sea'], ['tap', 'tar', 'top', 'to'], ['be', 'bee', 'bat', 'bad'], ['go', 'got', 'gap', 'he']][rand(0, 3)]; return { w: shuffle(g).join(', '), p: g[rand(0, 3)].slice(0, rand(1, 2)) }; },
+  cam: { yaw: -.22, pitch: .14 }, pace: 1500,
+  code: `
+void insert(String word) {
+    Node cur = root;                  //@start
+    for (char c : word.toCharArray()) {
+        int i = c - 'a';              //@re,new
+        if (cur.next[i] == null)      //@re,new
+            cur.next[i] = new Node(); //@new
+        cur = cur.next[i];            //@re,new
+    }
+    cur.isWord = true;                //@end
+}
+boolean startsWith(String prefix) {
+    Node cur = root;
+    for (char c : prefix.toCharArray()) {
+        cur = cur.next[c - 'a'];      //@walk,miss
+        if (cur == null) return false; //@miss
+    }
+    return true;                      //@ok
+}`,
+  run({ w, p }) {
+    const S = [], all = new Set(['']); w.forEach((x) => { for (let i = 1; i <= x.length; i++) all.add(x.slice(0, i)); });
+    const kids = (k) => [...all].filter((x) => x.length === k.length + 1 && x.startsWith(k)).sort(), pos = {}, H = Math.max(...w.map((x) => x.length)); let leaf = 0;
+    (function place(k) { const c = kids(k); c.forEach(place); pos[k] = [c.length ? (pos[c[0]][0] + pos[c[c.length - 1]][0]) / 2 : leaf++ * 1.35, (H - k.length) * 1.35]; })('');
+    const mid = (leaf - 1) * 1.35 / 2; for (const k in pos) pos[k][0] -= mid;
+    const made = new Set(['']), ends = new Set(); let word = '';
+    const scene = (cur, path, tone) => [
+      ...[...made].map((k) => Ball(`n${k}`, pos[k][0], pos[k][1], 0, k ? k[k.length - 1] : '•', k === cur ? 'y' : tone && k.startsWith(p) ? 'g' : ends.has(k) ? 'g' : path && path.startsWith(k) && k.length <= (cur ?? '').length ? 'a' : 'n', { sub: ends.has(k) ? 'word' : null })),
+      ...[...made].filter(Boolean).map((k) => Link(`e${k}`, `n${k.slice(0, -1)}`, `n${k}`, path && path.startsWith(k) && k.length <= (cur ?? '').length ? 'a' : 'm', { line: true })),
+      Text('word', 0, H * 1.35 + .95, 0, word, 'p', { size: .36 }),
+    ];
+    const v = (c, k) => ({ letter: c, path: k || 'root', nodes: made.size });
+    for (const x of w) {
+      word = `insert "${x}"`;
+      for (let i = 0; i < x.length; i++) {
+        const k = x.slice(0, i), n = x.slice(0, i + 1), has = made.has(n);
+        S.push({ s: scene(k, x), v: v(x[i], k), e: [...x].map((c, j) => chip(c, j < i ? 'a' : j === i ? 'y' : 'n')).join(''), l: i ? (has ? 're' : 'new') : ['start', has ? 're' : 'new'], c: has ? 'a' : 'b', p: has ? 0 : 1, t: has ? `“${x[i]}” is already there. Reuse it` : `No “${x[i]}” here. Create it`, m: has ? 'An earlier word starts the same way, so we share its node and use no new memory.' : `Add a child “${x[i]}” below ${k ? `“${k}”` : 'the root'} and step into it.` });
+        made.add(n);
+      }
+      S.push({ s: scene(x, x), v: v('–', x), l: 'end', c: 'g', p: 2, t: `“${x}” ends here`, m: `Mark this node as a word. The path alone does not say that “${x}” was stored.` }); ends.add(x);
+    }
+    word = `find "${p}…"`;
+    for (let i = 0; i < p.length; i++) {
+      const k = p.slice(0, i), n = p.slice(0, i + 1);
+      if (!made.has(n)) { S.push({ s: scene(k, p), v: v(p[i], k), l: 'miss', c: 'r', t: `No word starts with “${p}”`, m: `There is no “${p[i]}” after ${k ? `“${k}”` : 'the root'}. Stop at once and return <b>false</b>.` }); return S; }
+      S.push({ s: scene(n, p), v: v(p[i], n), e: [...p].map((c, j) => chip(c, j <= i ? 'a' : 'n')).join(''), l: 'walk', c: 'a', t: `Search: step to “${p[i]}”`, m: `Just follow the letter. The other words were never looked at.` });
+    }
+    const hit = w.filter((x) => x.startsWith(p));
+    S.push({ s: scene(null, p, true), v: v('–', p), l: 'ok', c: 'g', t: `${hit.length} word${hit.length > 1 ? 's' : ''} start with “${p}”`, m: `Everything below this node matches: <b>${hit.join(', ')}</b>. Only ${p.length} step${p.length > 1 ? 's' : ''} to get here.` });
+    return S;
+  },
+  unit: 'letters compared in a search',
+  slow: { name: 'Check every word', big: 'O(words · length)', grow: (n) => n * 5, count: ({ w, p }) => w.reduce((s, x) => { let i = 0; while (i < p.length && x[i] === p[i]) i++; return s + Math.min(p.length, i + 1); }, 0) },
+  fast: { name: 'Walk the trie', big: 'O(length)', grow: () => 5, count: ({ p }) => p.length },
+  why: 'A million stored words do not matter. A 5-letter prefix always takes 5 steps.',
+});
+</script>
+</body>
+</html>

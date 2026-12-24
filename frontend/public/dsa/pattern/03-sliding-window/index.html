@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sliding Window · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 3, name: 'Sliding Window', time: 'O(n)', space: 'O(k)',
+  problem: 'Find the longest stretch of letters with no letter repeated.',
+  idea: {
+    title: 'A stretchy window on a train',
+    story: 'You look at passing houses through a window you can stretch. Stretch the right side to see more. When something you do not want appears, pull in the left side until the view is fine again.',
+    map: [['Stretching the right side', '<b class="tb">right++</b> adds a letter'], ['Pulling in the left side', '<b class="ta">left++</b> removes a letter'], ['Best view so far', '<b class="tg">best</b> length']],
+    trick: 'Never restart from scratch. The next window is almost the same as this one, so only fix what changed at the <b>two edges</b>.',
+    when: ['"Longest", "shortest" or "best" <b>contiguous</b> part', 'A substring or subarray with a condition', 'A fixed size k window over a list'],
+    trap: 'shrinking with <b>if</b> instead of <b>while</b>. One step in may not be enough to fix the window.',
+  },
+  legend: [['a', 'In the window'], ['r', 'Repeated letter'], ['g', 'Best']],
+  ask: 'Is the window valid? Grow or shrink?',
+  choices: [['Shrink left', 'left++', 'a'], ['Grow right', 'right++', 'b']],
+  inputs: [{ key: 's', label: 'Letters a to z (2 to 11)', value: 'abcabbde' }],
+  parse: (r) => ({ s: letters(r.s, 'Letters', 2, 11) }),
+  random: () => ({ s: Array.from({ length: 9 }, () => 'abcde'[rand(0, 4)]).join('') }),
+  code: `
+Set<Character> window = new HashSet<>();
+int left = 0, best = 0;
+for (int right = 0;                   //@grow
+     right < s.length(); right++) {   //@grow
+    char c = s.charAt(right);         //@grow
+    while (window.contains(c)) {      //@shrink
+        window.remove(s.charAt(left)); //@shrink
+        left++;                       //@shrink
+    }
+    window.add(c);                    //@add
+    best = Math.max(best,             //@add
+                    right - left + 1); //@add
+}
+return best;                          //@done`,
+  run({ s }) {
+    const S = [], a = [...s], n = a.length;
+    let l = 0, best = 0, bl = 0;
+    const scene = (r, bad, done) => {
+      const lo = done ? bl : l, hi = done ? bl + best - 1 : r, twin = bad ? a.indexOf(a[r], l) : -1;
+      return [
+        ...Row('c', a, { c: (i) => (done && i >= lo && i <= hi ? 'g' : bad && (i === r || i === twin) ? 'r' : i >= lo && i <= hi ? 'a' : 'n') }).map((b) => (b.k === 'box' && +b.id.slice(1) >= lo && +b.id.slice(1) <= hi ? { ...b, y: .28 } : b)),
+        Tile('win', (X(lo, n) + X(hi, n)) / 2, 0, (hi - lo + 1) * 1.08, 1.35, done ? 'g' : bad ? 'r' : 'a'),
+        !done && Pin('L', X(l, n), 1.1, 0, 'LEFT', 'a'), !done && Pin('R', X(r, n), 1.1, 0, 'RIGHT', 'b'),
+      ];
+    };
+    const e = (r, bad) => `${op('window')}${chip(a.slice(l, r + 1).join('') || '–', bad ? 'r' : 'a')}${op('best')}${chip(best, 'g')}`;
+    for (let r = 0; r < n; r++) {
+      while (a.slice(l, r).includes(a[r])) {
+        S.push({ s: scene(r, true), v: { left: l, right: r, best }, e: e(r, true), l: 'shrink', c: 'r', p: 0, t: `“${a[r]}” is already inside. Shrink`, m: `The window has two “${a[r]}”. Drop “${a[l]}” from the left${a[l] === a[r] ? '. That removes the twin.' : ', and check again.'}` });
+        l++;
+      }
+      const len = r - l + 1, better = len > best;
+      if (better) { best = len; bl = l; }
+      S.push({ s: scene(r), v: { left: l, right: r, best }, e: e(r), l: ['add', 'grow'], c: better ? 'g' : 'b', p: r < n - 1 ? 1 : undefined, t: better ? `New best: ${len}` : 'Valid window. Grow it', m: `“${a.slice(l, r + 1).join('')}” has no repeats${better ? ', and it is the longest so far' : `, but it does not beat ${best}`}. ${r < n - 1 ? 'Try to take one more letter.' : 'The right edge reached the end.'}` });
+    }
+    S.push({ s: scene(n - 1, false, true), v: { left: bl, right: bl + best - 1, best }, l: 'done', c: 'g', t: `Longest: “${s.slice(bl, bl + best)}”`, m: `Length <b>${best}</b>. Each letter entered the window once and left at most once.` });
+    return S;
+  },
+  unit: 'letter checks',
+  slow: { name: 'Check every substring', big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ s }) { let c = 0; for (let i = 0; i < s.length; i++) for (let j = i; j < s.length; j++) c += j - i + 1; return c; } },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, st) => st.length - 1 },
+  why: 'Left and right only move forward, so together they take at most 2n steps.',
+});
+</script>
+</body>
+</html>

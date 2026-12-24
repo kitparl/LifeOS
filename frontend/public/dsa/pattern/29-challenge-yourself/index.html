@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Challenge Yourself · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+const CASES = [
+  { q: 'Sorted array. Find two numbers with sum 50.', clue: 'sorted + pair', a: 'Two Pointers', w: ['Trie', 'Backtracking'], m: 'Sorted order lets you drop one end after every check.', l: 'sorted' },
+  { q: 'Longest substring with at most 2 different letters.', clue: 'longest + contiguous', a: 'Sliding Window', w: ['Two Heaps', 'Topological Sort'], m: 'A contiguous part with a rule: grow right, shrink left.', l: 'window' },
+  { q: 'Does this linked list contain a loop? O(1) memory.', clue: 'loop + no memory', a: 'Fast and Slow', w: ['Sort and Search', 'Union Find'], m: 'Two speeds on one road. In a loop they must meet.', l: 'cycle' },
+  { q: 'Find the 10 most frequent words.', clue: 'top K', a: 'Top K (heap)', w: ['Binary Search', 'Cyclic Sort'], m: 'Keep a heap with 10 seats. The weakest one leaves.', l: 'topk' },
+  { q: 'Course A needs course B first. Give a valid order.', clue: 'must come before', a: 'Topological Sort', w: ['Sliding Window', 'Subsets'], m: 'Take whatever has nothing left to wait for.', l: 'order' },
+  { q: 'Fewest coins to pay an amount.', clue: 'fewest + same sub-question', a: 'Dynamic Programming', w: ['Greedy', 'Stacks'], m: 'Greedy can fail with odd coin values. Build answers from smaller amounts.', l: 'dp' },
+  { q: 'Print every possible group of toppings.', clue: 'all possible', a: 'Subsets', w: ['Two Pointers', 'Trie'], m: 'Each item is either in or out, so the list doubles every time.', l: 'all' },
+  { q: 'Is every bracket closed in the right order?', clue: 'nested + last opened', a: 'Stacks', w: ['Hash Maps', 'Intervals'], m: 'The last one opened must close first.', l: 'nested' },
+  { q: 'Fewest moves from start to exit in a grid.', clue: 'fewest steps, equal cost', a: 'Graph BFS', w: ['Tree DFS', 'Greedy'], m: 'Ripples reach near cells first, so the first arrival is the shortest.', l: 'bfs' },
+  { q: 'Suggest words while the user types.', clue: 'prefix', a: 'Trie', w: ['Two Heaps', 'Matrices'], m: 'Words that start the same share one path.', l: 'prefix' },
+  { q: 'Have I seen this number before? Unsorted list.', clue: 'seen before?', a: 'Hash Maps', w: ['Binary Search', 'Backtracking'], m: 'A set answers "seen it?" in one step.', l: 'seen' },
+  { q: 'Smallest ship size that delivers in 5 days.', clue: 'smallest value that works', a: 'Binary Search', w: ['Trie', 'Cyclic Sort'], m: 'If size 20 works, 21 works too. So halve the range of answers.', l: 'sorted' },
+];
+Explainer({
+  n: 29, name: 'Challenge Yourself', time: 'depends on the pattern', space: 'depends',
+  problem: 'No label this time. Read the problem, spot the clue, pick the pattern.',
+  idea: {
+    title: 'A doctor and the symptoms',
+    story: 'A good doctor does not try every medicine. They listen for a few symptoms, and those point to one illness. Problems have symptoms too: small words such as "sorted", "longest" or "prefix".',
+    map: [['Symptoms', '<b class="ty">Clue words</b> in the question'], ['The illness', 'The <b class="tg">pattern</b>'], ['Still unsure?', 'Check the input size']],
+    trick: 'Before writing code, finish this sentence: "It is <b>this pattern</b> because the question says <b>this word</b>."',
+    when: ['n up to 20: trying everything is fine', 'n up to 5,000: O(n²) is fine', 'n up to 1,000,000: you need O(n) or O(n log n)'],
+    trap: 'starting to code after 30 seconds. Two minutes spent on finding the clue save twenty.',
+  },
+  legend: [['y', 'Problem'], ['p', 'Clue'], ['g', 'Right key']],
+  ask: 'Which pattern opens this lock?',
+  inputs: [{ key: 'r', label: 'How many problems? (3 to 12)', value: '8' }],
+  parse: (r) => ({ r: int(r.r, 'Problems', 3, 12), list: shuffle(CASES) }),
+  random: () => ({ r: '8' }),
+  cam: { yaw: -.2, pitch: .3 }, pace: 3000,
+  code: `
+// Read the question. Which words do you see?
+if (sorted || smallestValueThatWorks) //@sorted
+    return "two pointers / binary search"; //@sorted
+if (longestOrShortest && contiguous)  //@window
+    return "sliding window";          //@window
+if (loopInList) return "fast and slow"; //@cycle
+if (topK)       return "heap";        //@topk
+if (seenBefore) return "hash map";    //@seen
+if (prefix)     return "trie";        //@prefix
+if (nested)     return "stack";       //@nested
+if (mustComeBefore) return "topological sort"; //@order
+if (fewestSteps)    return "BFS";     //@bfs
+if (allPossible)    return "subsets"; //@all
+if (bestOf && repeatedSubQuestions)   //@dp
+    return "dynamic programming";     //@dp`,
+  run({ r, list }) {
+    const S = [], pick = list.slice(0, r), T = 'abp';
+    pick.forEach((c, i) => {
+      const opts = shuffle([c.a, ...c.w]), p = opts.indexOf(c.a);
+      const doors = (open) => [
+        ...opts.map((o, k) => Box(`d${k}`, X(k, 3, 2.5), 0, 0, o, open ? (k === p ? 'g' : 'n') : T[k], { w: 2.1, h: open && k === p ? 2.3 : 1.5, d: .5, o: open && k !== p ? .3 : 1 })),
+        ...pick.map((_, k) => Ball(`s${k}`, X(k, r, .62), .1, 2, '', k < i || (open && k === i) ? 'g' : k === i ? 'y' : 'n', { w: .36, h: .36, d: .36 })),
+        Text('clue', 0, 2.75, 0, open ? `clue: ${c.clue}` : `problem ${i + 1}`, open ? 'p' : 'y', { size: .36 }),
+      ];
+      S.push({ s: doors(false), v: { problem: `${i + 1}/${r}` }, ch: opts.map((o, k) => [o, '', T[k]]), c: 'y', p, t: c.q, m: 'Which words in the question are the clue? Tap the pattern you would try first.', q: c.q });
+      S.push({ s: doors(true), v: { problem: `${i + 1}/${r}`, clue: c.clue }, l: c.l, c: 'g', t: `${c.a}, because of “${c.clue}”`, m: c.m });
+    });
+    S.push({ s: [...pick.map((c, k) => Box(`f${k}`, X(k, r, 1.08), 0, 0, k + 1, 'g', { h: .6 + k * .16 })), Text('clue', 0, 2.75, 0, 'well done', 'g', { size: .36 })], v: { problem: `${r}/${r}` }, c: 'g', t: 'Round complete', m: 'Now do the problems below this lesson without looking at any label. Say the clue out loud before you code.' });
+    return S;
+  },
+  unit: 'patterns tried',
+  slow: { name: 'Guess and try each one', big: 'up to 29 tries', grow: (n) => n * 14, count: ({ r }) => r * 14 },
+  fast: { name: 'Read the clue first', big: '1 or 2 tries', grow: (n) => n * 1.5, count: ({ r }) => Math.round(r * 1.5) },
+  sizes: [5, 10, 25, 50, 75, 150],
+  why: 'A rough illustration: guessing blindly among 29 patterns takes about 14 tries on average. Spotting the clue gets you there in one or two.',
+});
+</script>
+</body>
+</html>

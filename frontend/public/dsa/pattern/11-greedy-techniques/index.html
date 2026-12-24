@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Greedy Techniques · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 11, name: 'Greedy Techniques', time: 'O(n)', space: 'O(1)',
+  problem: 'Each number is your longest jump from there. Can you reach the end?',
+  idea: {
+    title: 'Crossing a river on stones',
+    story: 'Each stone tells how far you can jump from it. You do not plan every route. While walking, you only remember the farthest stone you could reach so far. If you ever stand beyond that point, you are stuck.',
+    map: [['Farthest stone in range', '<b class="ta">reach</b>'], ['A better stone appears', 'reach = max(reach, i + jump)'], ['Water in front of you', '<b class="tr">i > reach</b>: stuck']],
+    trick: 'One number is enough. If you can reach stone 5, you can also reach every stone before it, so only the <b>farthest</b> matters.',
+    when: ['The best local choice never hurts later', 'Scheduling, jumping, fuel stops, boats', 'You can say in one line why the choice is safe'],
+    trap: 'being greedy without a reason. Coins 1, 3, 4 for amount 6: taking 4 first is <b>wrong</b>. That needs dynamic programming.',
+  },
+  legend: [['y', 'You'], ['a', 'Within reach'], ['g', 'Goal']],
+  ask: 'Does this stone change the farthest reach?',
+  choices: [['Extend reach', 'i + jump is farther', 'a'], ['No change', 'not farther', 'n'], ['Stuck', 'i > reach', 'r']],
+  inputs: [{ key: 'a', label: 'Jump lengths 0 to 9 (2 to 10)', value: '2, 3, 1, 1, 0, 2, 1, 4' }],
+  parse: (r) => ({ a: ints(r.a, 'Jumps', 2, 10, 0, 9) }),
+  random: () => ({ a: [rand(1, 3), ...randList(7, 0, 3)].join(', ') }),
+  code: `
+int reach = 0;
+for (int i = 0; i < nums.length; i++) {
+    if (i > reach) return false;      //@stuck
+    if (i + nums[i] > reach)          //@ext,same
+        reach = i + nums[i];          //@ext
+    if (reach >= nums.length - 1)     //@win
+        return true;                  //@win
+}
+return true;                          //@win`,
+  run({ a }) {
+    const S = [], n = a.length; let reach = 0;
+    const scene = (i, arc, end) => {
+      const lim = Math.min(n - 1, reach);
+      return [
+        ...Row('v', a, { c: (j) => (end === 'win' && j <= lim ? 'g' : j === i ? (end === 'bad' ? 'r' : 'y') : j === n - 1 ? 'g' : j <= lim ? 'a' : 'n') }).map((b) => (b.k === 'box' ? { ...b, h: .5 + .14 * +b.t, ...(+b.id.slice(1) > lim && end !== 'win' ? { o: .4 } : {}) } : b)),
+        Tile('reach', (X(0, n) + X(lim, n)) / 2, 0, (lim + 1) * 1.08, 2, 'a', { t: `reach = ${reach}` }),
+        Pin('me', X(i, n), .5 + .14 * a[i], 0, 'YOU', end === 'bad' ? 'r' : 'y'),
+        ...(arc && a[i] ? Array.from({ length: Math.min(a[i], n - 1 - i) }, (_, k) => Link(`j${i}-${k}`, `v${i}`, `v${i + k + 1}`, i + k + 1 > reach ? 'a' : 'm', { bend: .7 + k * .28, flow: i + k + 1 > reach })) : []),
+      ];
+    };
+    for (let i = 0; i < n; i++) {
+      const v = { i, jump: a[i], 'i + jump': i + a[i], reach };
+      if (i > reach) {
+        S.push({ s: scene(i, false, 'bad'), v, e: `${op('i')}${chip(i, 'r')}${op('&gt;')}${chip(reach, 'a')}${op('reach')}`, l: 'stuck', c: 'r', p: 2, t: `Stone ${i} is out of range`, m: `No earlier stone could jump past ${reach}.` });
+        S.push({ s: scene(i, false, 'bad'), v, l: 'stuck', c: 'r', t: 'Cannot reach the end', m: 'Return <b>false</b>. We knew it in one walk, without trying a single route.' });
+        return S;
+      }
+      const ext = i + a[i] > reach, e = `${chip(i, 'y')}${op('+')}${chip(a[i], 'y')}${op(ext ? '&gt;' : '≤')}${chip(reach, 'a')}${op('reach')}`;
+      S.push({ s: scene(i, true), v, e, l: ext ? 'ext' : 'same', c: ext ? 'a' : 'n', p: ext ? 0 : 1, t: ext ? `Farther! Reach becomes ${i + a[i]}` : `Reach stays ${reach}`, m: ext ? `From stone ${i} you can jump ${a[i]}. That beats the old reach of ${reach}.` : `Stone ${i} only gets you to ${i + a[i]}. An earlier stone already goes as far or farther.` });
+      reach = Math.max(reach, i + a[i]);
+      if (reach >= n - 1) {
+        S.push({ s: scene(i, false, 'win'), v: { ...v, reach }, l: 'win', c: 'g', t: 'The end is within reach', m: `reach ${reach} covers the last stone (${n - 1}). Return <b>true</b> and stop early.` });
+        return S;
+      }
+    }
+    return S;
+  },
+  unit: 'steps', sizes: [10, 20, 30, 50, 1e4, 1e6],
+  slow: { name: 'Try every route', big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => { let c = 0; const go = (i) => { c++; if (i >= a.length - 1 || c > 5000) return; for (let k = 1; k <= a[i]; k++) go(i + k); }; go(0); return c; } },
+  fast: { name: 'Greedy reach', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
+  why: 'Different routes to the same stone are all the same to us. Greedy keeps only the one fact that matters.',
+});
+</script>
+</body>
+</html>

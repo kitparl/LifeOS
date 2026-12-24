@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Heaps · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  n: 6, name: 'Two Heaps', time: 'O(log n) per add', space: 'O(n)',
+  problem: 'Numbers keep arriving. Know the median at every moment.',
+  idea: {
+    title: 'Splitting a class by height',
+    story: 'Shorter students stand on the left and taller ones on the right, in equal groups. Only two people matter: the tallest on the left and the shortest on the right. The middle height is always between them.',
+    map: [['Short group, tallest in front', '<b class="ta">low</b>: max-heap'], ['Tall group, shortest in front', '<b class="tb">high</b>: min-heap'], ['Moving one person across', '<b class="tp">Rebalance</b> the sizes']],
+    trick: 'You never need full sorting. Keep the two <b>middle</b> values on top of two heaps and the median is ready instantly.',
+    when: ['Median of a stream of numbers', 'Splitting data into a small half and a big half', 'You need the largest of one group and smallest of another'],
+    trap: 'forgetting to rebalance. If one side grows by 2, its top is no longer the middle.',
+  },
+  legend: [['a', 'Low half'], ['b', 'High half'], ['y', 'New number']],
+  ask: 'Where should this go, or do the sides need balancing?',
+  choices: [['To LOW', 'x ≤ low top', 'a'], ['Balance', 'sizes differ by 2', 'p'], ['To HIGH', 'x > low top', 'b']],
+  inputs: [{ key: 'a', label: 'Numbers as they arrive (2 to 8)', value: '5, 9, 12, 2, 7, 15, 3' }],
+  parse: (r) => ({ a: ints(r.a, 'Numbers', 2, 8, -99, 99) }),
+  random: () => ({ a: randList(7, 1, 40).join(', ') }),
+  code: `
+// low: biggest on top, high: smallest on top
+var low = new PriorityQueue<Integer>(
+              Collections.reverseOrder());
+var high = new PriorityQueue<Integer>();
+void add(int x) {
+    if (low.isEmpty() || x <= low.peek()) //@low
+        low.add(x);                   //@low
+    else high.add(x);                 //@high
+    if (low.size() > high.size() + 1) //@bal
+        high.add(low.poll());         //@bal
+    else if (high.size() > low.size()) //@bal
+        low.add(high.poll());         //@bal
+}
+double median() {                     //@med
+    if (low.size() > high.size())     //@med
+        return low.peek();            //@med
+    return (low.peek() + high.peek()) / 2.0; //@med
+}`,
+  run({ a }) {
+    const S = [], n = a.length; let low = [], high = [];
+    const sort = () => { low.sort((p, q) => a[q] - a[p]); high.sort((p, q) => a[p] - a[q]); };
+    const median = () => (low.length > high.length ? a[low[0]] : (a[low[0]] + a[high[0]]) / 2);
+    const scene = (cur, wait) => [
+      Tile('tl', -2.6, 0, 4.4, 2.4, 'a', { t: 'LOW half' }), Tile('th', 2.6, 0, 4.4, 2.4, 'b', { t: 'HIGH half' }),
+      ...low.map((i, k) => Box(`v${i}`, -.95 - k * 1.02, 0, 0, a[i], 'a', { h: k ? .7 : 1.3 })), ...high.map((i, k) => Box(`v${i}`, .95 + k * 1.02, 0, 0, a[i], 'b', { h: k ? .7 : 1.3 })),
+      ...a.map((_, i) => i).filter((i) => i >= (wait ? cur : cur + 1)).map((i) => Box(`v${i}`, X(i, n, 1), 2.6, -1.2, a[i], i === cur ? 'y' : 'n', { h: .7, o: i === cur ? 1 : .55 })),
+      low.length && Pin('lt', -.95, 1.4, 0, 'max', 'a'), high.length && Pin('ht', .95, 1.4, 0, 'min', 'b'),
+    ];
+    const v = (x) => ({ new: x, 'low size': low.length, 'high size': high.length, median: low.length ? median() : '–' });
+    a.forEach((x, i) => {
+      const toLow = !low.length || x <= a[low[0]];
+      S.push({ s: scene(i, true), v: v(x), e: low.length ? `${chip(x, 'y')}${op(toLow ? '≤' : '&gt;')}${chip(a[low[0]], 'a')}${op('top of low')}` : `${op('first number')}${chip(x, 'y')}`, l: toLow ? 'low' : 'high', c: toLow ? 'a' : 'b', p: toLow ? 0 : 2,
+        t: toLow ? `${x} belongs to the small half` : `${x} belongs to the big half`, m: low.length ? `The biggest small number is ${a[low[0]]}. ${x} is ${toLow ? 'not bigger, so it goes LOW' : 'bigger, so it goes HIGH'}.` : 'Low is empty, so the first number goes there.' });
+      (toLow ? low : high).push(i); sort();
+      const big = low.length > high.length + 1 ? low : high.length > low.length ? high : null;
+      if (big) {
+        const out = big[0], other = big === low ? 'HIGH' : 'LOW';
+        S.push({ s: scene(i), v: v(x), e: `${chip(`low ${low.length}`, 'a')}${op('vs')}${chip(`high ${high.length}`, 'b')}`, l: 'bal', c: 'p', p: 1, t: 'Sides are uneven. Balance', m: `Move the top number <b>${a[out]}</b> to ${other}. It sits closest to the middle, so the order stays correct.` });
+        big.shift(); (big === low ? high : low).push(out); sort();
+      }
+    });
+    S.push({ s: scene(n), v: v('–'), l: 'med', c: 'g', e: `${op('median')}${chip(median(), 'g')}`, t: `Median is ${median()}`, m: low.length > high.length ? 'Odd count: the median is the top of LOW.' : `Even count: average of the two tops, ${a[low[0]]} and ${a[high[0]]}.` });
+    return S;
+  },
+  unit: 'moves',
+  slow: { name: 'Sort after every add', big: 'O(n² log n) total', grow: (n) => n * n * Math.log2(n), count({ a }) { let c = 0; for (let i = 1; i <= a.length; i++) c += Math.round(i * Math.log2(i + 1)); return c; } },
+  fast: { name: 'Two heaps', big: 'O(n log n) total', grow: (n) => n * Math.log2(n), count({ a }) { let c = 0; for (let i = 1; i <= a.length; i++) c += Math.round(Math.log2(i + 1)); return c; } },
+  why: 'A heap only fixes one short path when a number arrives. It never re-sorts everything.',
+});
+</script>
+</body>
+</html>
