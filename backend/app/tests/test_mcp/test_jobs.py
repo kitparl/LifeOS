@@ -42,6 +42,14 @@ async def test_bots_add_read_and_update_jobs(call, keys, bob, endpoint):
     assert (await call("list_jobs", who=bob))["total"] == 0
 
 
+async def test_list_jobs_returns_most_recently_added_first(call, keys):
+    await call("create_job", **JOB, posted_date="2026-12-18", **keys())
+    latest = await call("create_job", **{**JOB, "company": "Other"}, **keys())
+    page = await call("list_jobs", source="LinkedIn", limit=1)
+    assert page["total"] == 2
+    assert page["items"][0]["id"] == latest["id"]
+
+
 async def test_the_users_own_notes_are_read_only(call, keys, endpoint):
     job = await call("create_job", **JOB, **keys())
     async with endpoint.factory.begin() as db:

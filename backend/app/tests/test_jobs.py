@@ -85,20 +85,26 @@ async def test_invalid_values_are_refused(client, headers, add, fields):
     assert (await client.patch(f"{API}/{job['id']}", headers=headers, json=fields)).status_code == 422
 
 
-async def test_filters_order_and_pages(add, companies):
-    await add("Undated", source="linkedin", requirement="Kotlin 100%")
+async def test_filters_order_and_pages(client, headers, add, companies):
+    first = await add("New", posted_date="2026-12-18", source="LinkedIn", searched_by="Dot", role="Data Engineer")
     await add("Old", posted_date="2026-12-01", source="Naukri", searched_by="dot", status="rejected")
-    await add("New", posted_date="2026-12-18", source="LinkedIn", searched_by="Dot", role="Data Engineer")
+    await add("Undated", source="linkedin", requirement="Kotlin 100%")
+    changed = await client.patch(f"{API}/{first['id']}", headers=headers, json={"notes": "Follow up"})
+    assert changed.status_code == 200
 
-    assert await companies() == (["New", "Old", "Undated"], 3)
-    assert await companies(limit=1, offset=1) == (["Old"], 3)
-    assert await companies(source="LinkedIn") == (["New", "Undated"], 2)
-    assert await companies(searched_by="dot") == (["New", "Old"], 2)
+    assert await companies() == (["Undated", "Old", "New"], 3)
+    assert await companies(limit=1, offset=2) == (["New"], 3)
+    assert await companies(source="LinkedIn") == (["Undated", "New"], 2)
+    assert await companies(searched_by="dot") == (["Old", "New"], 2)
     assert await companies(status="rejected") == (["Old"], 1)
     assert await companies(search="data eng") == (["New"], 1)
     assert await companies(search="0%") == (["Undated"], 1)
     assert await companies(posted_from="2026-12-01", posted_to="2026-12-01") == (["Old"], 1)
     assert await companies(posted_from="2026-12-02") == (["New"], 1)
+
+    reply = await client.get(f"{API}/export", headers=headers, params={"source": "LinkedIn"})
+    rows = csv.DictReader(io.StringIO(reply.content.decode("utf-8-sig"), newline=""))
+    assert [row["company"] for row in rows] == ["Undated", "New"]
 
 
 async def test_list_leaves_out_long_text(client, headers, add):

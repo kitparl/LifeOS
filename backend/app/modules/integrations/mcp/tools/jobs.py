@@ -108,7 +108,7 @@ class JobUploadRequest(UploadRequest, JobId):
 
 
 async def list_jobs(ctx: Context, args: JobQuery) -> Results[JobListItem]:
-    """List or search the user's job applications, newest posting first. Read one by ID for its documents and notes."""
+    """List or search the user's job applications, most recently added first. Read one by ID for its documents and notes."""
     check_order(args.posted_from, args.posted_to)
     filters = JobFilter(args.query, args.status, args.source, args.searched_by, args.posted_from, args.posted_to)
     items, total = await JobService(ctx.db).list_jobs(ctx.user_id, filters, Pagination(args.limit, args.offset))

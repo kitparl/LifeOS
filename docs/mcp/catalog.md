@@ -78,7 +78,7 @@ Use authenticated tools/list to retrieve the complete deployed schemas for your 
 | `lifeos_list_health_days` | health | `health:read` | sensitive_read | no | no | `fbc2c697be15c974` | Read recorded metrics per day for up to 31 days, including sleep, heart, stress and activity. Days without data are left out. |
 | `lifeos_list_income` | finance | `finance:read` | sensitive_read | no | no | `671154fe30dd995a` | List or search income of one period, newest first by default. total_amount covers every match, not only this page. |
 | `lifeos_list_job_options` | jobs | `jobs:read` | sensitive_read | no | no | `c1b2eb78abe904dd` | List source and searched_by names. Reuse one of these before inventing a new one. |
-| `lifeos_list_jobs` | jobs | `jobs:read` | sensitive_read | no | no | `f4febc1122e36682` | List or search the user's job applications, newest posting first. Read one by ID for its documents and notes. |
+| `lifeos_list_jobs` | jobs | `jobs:read` | sensitive_read | no | no | `f4febc1122e36682` | List or search the user's job applications, most recently added first. Read one by ID for its documents and notes. |
 | `lifeos_list_knowledge_subjects` | knowledge | `knowledge:read` | sensitive_read | no | no | `e2cec5f549aa459f` | List knowledge note subjects in the user's order. |
 | `lifeos_list_loan_emis` | finance | `finance:read` | sensitive_read | no | no | `09f0828d825e12cd` | List the EMI schedule of one loan. EMIs can only be changed in the app. |
 | `lifeos_list_loans` | finance | `finance:read` | sensitive_read | no | no | `489145664f52ca14` | List loans with EMI progress and the total monthly EMI. Loans can only be changed in the app. |

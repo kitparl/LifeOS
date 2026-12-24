@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -31,51 +31,65 @@ const NO_FILTERS: JobFilters = {
     DatePipe,
     JobDetailsComponent,
     ListPaginatorComponent,
-    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
   ],
   template: `
-    <div class="space-y-3">
-      <div class="flex flex-wrap items-center justify-end gap-2">
+    <div class="@container space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="mr-auto text-sm" aria-live="polite">
+          @if (jobs.length) {
+            <strong>{{ list.total }} {{ list.total === 1 ? 'job' : 'jobs' }}</strong>
+            <span class="text-xs text-[var(--text-muted)] @max-md:block">
+              <span class="@max-md:hidden"> · </span>Newest first
+            </span>
+          }
+        </p>
         <button type="button" class="btn-secondary text-xs" [disabled]="exporting() || !list.total" (click)="exportAll()">
           {{ exporting() ? 'Exporting…' : filtered ? 'Export filtered' : 'Export all' }}
         </button>
         <a routerLink="/jobs/new" queryParamsHandling="preserve" class="btn-primary text-xs no-underline">+ Add job</a>
       </div>
 
-      <form class="flex flex-wrap items-center gap-2 text-sm" [formGroup]="filters" (ngSubmit)="applyFilters()">
+      <form
+        class="panel grid grid-cols-2 items-center gap-2 !p-3 text-sm @2xl:grid-cols-4"
+        [formGroup]="filters"
+        (ngSubmit)="applyFilters()"
+      >
         <input
-          class="input-field !w-48"
+          type="search"
+          class="input-field col-span-2 min-w-0"
           formControlName="search"
           maxlength="200"
-          placeholder="Search…"
+          placeholder="Search company, role or requirement…"
           aria-label="Search company, role or requirement"
         />
-        <select class="input-field !w-auto" formControlName="status" aria-label="Status">
+        <select class="input-field min-w-0" formControlName="status" aria-label="Status">
           <option value="">All statuses</option>
           @for (s of statuses; track s.value) {
             <option [value]="s.value">{{ s.label }}</option>
           }
         </select>
-        <select class="input-field !w-auto" formControlName="source" aria-label="Source">
+        <select class="input-field min-w-0" formControlName="source" aria-label="Source">
           <option value="">All sources</option>
           @for (name of options().sources; track name) {
             <option [value]="name">{{ name }}</option>
           }
         </select>
-        <select class="input-field !w-auto" formControlName="searched_by" aria-label="Searched by">
+        <select class="input-field col-span-2 min-w-0 @2xl:col-span-1" formControlName="searched_by" aria-label="Searched by">
           <option value="">Searched by anyone</option>
           @for (name of options().searched_by; track name) {
             <option [value]="name">{{ name }}</option>
           }
         </select>
-        <app-date-input class="w-40" formControlName="posted_from" ariaLabel="Posted from" placeholder="Posted from" />
-        <app-date-input class="w-40" formControlName="posted_to" ariaLabel="Posted to" placeholder="Posted to" />
-        <button type="submit" class="btn-primary text-xs">Filter</button>
-        @if (filtered) {
-          <button type="button" class="btn-ghost text-xs" (click)="clearFilters()">Clear</button>
-        }
+        <app-date-input formControlName="posted_from" ariaLabel="Posted from" placeholder="Posted from" />
+        <app-date-input formControlName="posted_to" ariaLabel="Posted to" placeholder="Posted to" />
+        <div class="col-span-2 flex flex-wrap items-center gap-2 @2xl:col-span-1">
+          <button type="submit" class="btn-primary flex-1 text-xs">Filter</button>
+          @if (filtered) {
+            <button type="button" class="btn-ghost text-xs" (click)="clearFilters()">Clear</button>
+          }
+        </div>
       </form>
 
       @if (error()) {
@@ -93,107 +107,106 @@ const NO_FILTERS: JobFilters = {
             </p>
           </div>
         } @else {
-          <div class="space-y-2 p-3 md:hidden">
-            @for (job of jobs; track job.id) {
-              <article class="space-y-2 rounded border border-[var(--xp-border)] p-3 text-sm">
-                <p class="font-medium">{{ job.role }}</p>
-                <p>{{ job.company }}</p>
-                <p class="text-xs" style="color: var(--text-muted)">
-                  {{ job.source }} · {{ job.searched_by }} ·
-                  {{ job.posted_date ? (job.posted_date | date: 'mediumDate') : 'No posting date' }}
-                  @if (job.match_score !== null) {
-                    · Match {{ job.match_score }}/100
-                  }
-                </p>
-                @if (job.requirement_preview) {
-                  <p class="line-clamp-2 text-xs">{{ job.requirement_preview }}</p>
-                }
-                <ng-container [ngTemplateOutlet]="noteCell" [ngTemplateOutletContext]="{ $implicit: job }" />
-                <div class="flex flex-wrap items-center gap-2">
-                  <select
-                    class="input-field status-select !w-auto text-xs"
-                    [class]="'badge--' + tone(job.status)"
-                    [value]="job.status"
-                    [attr.aria-label]="'Status of ' + job.role + ' at ' + job.company"
-                    (change)="setStatus(job, $event)"
-                  >
-                    @for (s of statuses; track s.value) {
-                      <option [value]="s.value" [selected]="s.value === job.status">{{ s.label }}</option>
+          <table class="w-full table-fixed text-left text-sm @max-4xl:block" aria-label="Jobs">
+            <thead class="bg-[var(--xp-silver)] text-xs @max-4xl:sr-only">
+              <tr>
+                <th>Role and company</th>
+                <th class="w-20">Match</th>
+                <th class="w-[14%]">Source</th>
+                <th class="w-40" aria-sort="descending">Created <span aria-hidden="true">↓</span></th>
+                <th class="w-40">Status</th>
+                <th class="w-[19%]">My note</th>
+                <th class="w-24 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="@max-4xl:block">
+              @for (job of jobs; track job.id) {
+                <tr class="border-t border-[var(--border)] @max-4xl:first:border-0" data-testid="job-row">
+                  <td>
+                    <p class="font-semibold">{{ job.role }}</p>
+                    <p>{{ job.company }}</p>
+                    @if (job.requirement_preview) {
+                      <p class="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">{{ job.requirement_preview }}</p>
                     }
-                  </select>
-                  @if (job.job_url) {
-                    <a class="link text-xs" [href]="job.job_url" target="_blank" rel="noopener noreferrer">Open ↗</a>
-                  }
-                  <button type="button" class="btn-secondary text-xs" (click)="opened.set(job)">View</button>
-                </div>
-              </article>
-            }
-          </div>
-          <div class="hidden overflow-x-auto md:block">
-            <table class="w-full text-sm" style="min-width: 1320px">
-              <thead class="border-b border-[var(--xp-border)] bg-[var(--xp-silver)] text-left">
-                <tr>
-                  <th class="px-3 py-2">Company</th>
-                  <th class="px-3 py-2">Role</th>
-                  <th class="px-3 py-2">Requirement</th>
-                  <th class="px-3 py-2">Match</th>
-                  <th class="px-3 py-2">Source</th>
-                  <th class="px-3 py-2">Searched by</th>
-                  <th class="px-3 py-2">Posted</th>
-                  <th class="px-3 py-2">Status</th>
-                  <th class="px-3 py-2">My note</th>
-                  <th class="px-3 py-2">Job link</th>
-                  <th class="px-3 py-2">Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (job of jobs; track job.id) {
-                  <tr class="border-b border-[var(--xp-border)]" data-testid="job-row">
-                    <td class="px-3 py-2 font-medium">{{ job.company }}</td>
-                    <td class="px-3 py-2">{{ job.role }}</td>
-                    <td class="max-w-xs px-3 py-2 text-xs" style="color: var(--text-muted)">
-                      <span class="line-clamp-2">{{ job.requirement_preview || '—' }}</span>
-                    </td>
-                    <td class="whitespace-nowrap px-3 py-2" data-testid="job-match">
+                  </td>
+                  <td class="text-xs tabular-nums @max-4xl:self-start @max-4xl:text-right">
+                    <span class="block text-[var(--text-muted)] @4xl:hidden">Match</span>
+                    <span class="font-semibold" data-testid="job-match">
                       {{ job.match_score === null ? '—' : job.match_score + '/100' }}
-                    </td>
-                    <td class="px-3 py-2">{{ job.source }}</td>
-                    <td class="px-3 py-2">{{ job.searched_by }}</td>
-                    <td class="whitespace-nowrap px-3 py-2">
-                      {{ job.posted_date ? (job.posted_date | date: 'mediumDate') : '—' }}
-                    </td>
-                    <td class="px-3 py-2">
-                      <select
-                        class="input-field status-select !w-auto text-xs"
-                        [class]="'badge--' + tone(job.status)"
-                        [value]="job.status"
-                        [attr.aria-label]="'Status of ' + job.role + ' at ' + job.company"
-                        (change)="setStatus(job, $event)"
-                      >
-                        @for (s of statuses; track s.value) {
-                          <option [value]="s.value" [selected]="s.value === job.status">{{ s.label }}</option>
-                        }
-                      </select>
-                    </td>
-                    <td class="w-64 px-3 py-2 align-top">
-                      <ng-container [ngTemplateOutlet]="noteCell" [ngTemplateOutletContext]="{ $implicit: job }" />
-                    </td>
-                    <td class="whitespace-nowrap px-3 py-2">
-                      @if (job.job_url) {
-                        <a class="link" [href]="job.job_url" target="_blank" rel="noopener noreferrer">Open ↗</a>
-                      } @else {
-                        —
+                    </span>
+                  </td>
+                  <td class="col-span-2 text-xs">
+                    {{ job.source }}
+                    <span class="text-[var(--text-muted)] @4xl:block">
+                      <span class="@4xl:hidden"> · </span>Searched by {{ job.searched_by }}
+                    </span>
+                  </td>
+                  <td class="col-span-2 text-xs">
+                    <span class="@4xl:hidden">Created </span>
+                    <time [attr.datetime]="job.created_at" [title]="job.created_at | date: 'medium'">
+                      {{ job.created_at | date: 'mediumDate' }}
+                    </time>
+                    <span class="text-[var(--text-muted)] @4xl:block">
+                      <span class="@4xl:hidden"> · </span>
+                      {{ job.posted_date ? 'Posted ' + (job.posted_date | date: 'mediumDate') : 'No posting date' }}
+                    </span>
+                  </td>
+                  <td class="@max-4xl:order-last">
+                    <select
+                      class="input-field status-select !w-auto max-w-full text-xs"
+                      [class]="'badge--' + tone(job.status)"
+                      [value]="job.status"
+                      [attr.aria-label]="'Status of ' + job.role + ' at ' + job.company"
+                      (change)="setStatus(job, $event)"
+                    >
+                      @for (s of statuses; track s.value) {
+                        <option [value]="s.value" [selected]="s.value === job.status">{{ s.label }}</option>
                       }
-                    </td>
-                    <td class="px-3 py-2">
+                    </select>
+                  </td>
+                  <td class="col-span-2">
+                    @if (noteJob()?.id === job.id) {
+                      <div class="space-y-1">
+                        <textarea
+                          class="input-field text-xs"
+                          rows="3"
+                          maxlength="8000"
+                          [value]="draft()"
+                          [attr.aria-label]="'Note for ' + job.role + ' at ' + job.company"
+                          (input)="draft.set($any($event.target).value)"
+                        ></textarea>
+                        <div class="flex flex-wrap gap-2">
+                          <button type="button" class="btn-primary text-xs" [disabled]="savingNote()" (click)="saveNote(job)">
+                            Save
+                          </button>
+                          <button type="button" class="btn-ghost text-xs" [disabled]="savingNote()" (click)="noteJob.set(null)">
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      @if (job.notes) {
+                        <p class="line-clamp-3 whitespace-pre-line text-xs">{{ job.notes }}</p>
+                      }
+                      <button type="button" class="link text-xs" (click)="editNote(job)">
+                        {{ job.notes ? 'Edit note' : 'Add note' }}
+                      </button>
+                    }
+                  </td>
+                  <td class="text-right @max-4xl:order-last">
+                    <div class="flex flex-wrap items-center justify-end gap-2 @4xl:flex-col @4xl:items-end">
                       <button type="button" class="btn-secondary text-xs" (click)="opened.set(job)">View</button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                      @if (job.job_url) {
+                        <a class="link text-xs" [href]="job.job_url" target="_blank" rel="noopener noreferrer">Open ↗</a>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
           <app-list-paginator
+            class="block overflow-x-auto"
             [total]="list.total"
             [pageSize]="list.pageSize"
             [currentPage]="list.currentPage"
@@ -203,32 +216,6 @@ const NO_FILTERS: JobFilters = {
       </div>
     </div>
 
-    <ng-template #noteCell let-job>
-      @if (noteJob()?.id === job.id) {
-        <div class="space-y-1">
-          <textarea
-            class="input-field text-xs"
-            rows="3"
-            maxlength="8000"
-            [value]="draft()"
-            [attr.aria-label]="'Note for ' + job.role + ' at ' + job.company"
-            (input)="draft.set($any($event.target).value)"
-          ></textarea>
-          <div class="flex gap-2">
-            <button type="button" class="btn-primary text-xs" [disabled]="savingNote()" (click)="saveNote(job)">Save</button>
-            <button type="button" class="btn-ghost text-xs" [disabled]="savingNote()" (click)="noteJob.set(null)">
-              Cancel
-            </button>
-          </div>
-        </div>
-      } @else {
-        @if (job.notes) {
-          <p class="line-clamp-3 whitespace-pre-line text-xs">{{ job.notes }}</p>
-        }
-        <button type="button" class="link text-xs" (click)="editNote(job)">{{ job.notes ? 'Edit note' : 'Add note' }}</button>
-      }
-    </ng-template>
-
     @if (opened(); as job) {
       <app-job-details
         [jobId]="job.id"
@@ -236,6 +223,21 @@ const NO_FILTERS: JobFilters = {
         (closed)="opened.set(null)"
         (deleted)="onDeleted()"
       />
+    }
+  `,
+  styles: `
+    th, td { padding: 0.625rem; }
+    tbody tr { overflow-wrap: anywhere; }
+
+    @container (width < 56rem) {
+      tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem;
+      }
+      td { padding: 0; }
     }
   `,
 })

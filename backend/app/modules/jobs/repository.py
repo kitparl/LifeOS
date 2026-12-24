@@ -49,9 +49,7 @@ class JobRepository:
             q = q.where(JobApplication.posted_date >= filters.posted_from)
         if filters.posted_to:
             q = q.where(JobApplication.posted_date <= filters.posted_to)
-        return q.order_by(
-            JobApplication.posted_date.desc().nulls_last(), JobApplication.created_at.desc(), JobApplication.id
-        )
+        return q.order_by(JobApplication.created_at.desc(), JobApplication.id)
 
     async def list_page(self, user_id: str, filters: JobFilter, page: Pagination) -> tuple[list[JobApplication], int]:
         return await paginate(self.db, self._filtered(user_id, filters).options(_LIST_COLUMNS), page)

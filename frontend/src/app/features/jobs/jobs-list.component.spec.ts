@@ -79,6 +79,15 @@ describe('JobsListComponent', () => {
     expect(row().textContent).toContain('82/100');
   });
 
+  it('identifies creation as the sort date even when the posting date is unknown', () => {
+    const latest = job({ posted_date: null });
+    start([latest], 32);
+    expect(fixture.nativeElement.querySelector('th[aria-sort="descending"]').textContent).toContain('Created');
+    expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain('32 jobs');
+    expect(row().querySelector('time')!.dateTime).toBe(latest.created_at);
+    expect(row().textContent).toContain('No posting date');
+  });
+
   it('shows a score of zero, and a dash when there is none', () => {
     start([job({ match_score: 0 }), job({ id: 'j2', match_score: null })]);
     const cells = fixture.nativeElement.querySelectorAll('[data-testid="job-match"]') as NodeListOf<HTMLElement>;
