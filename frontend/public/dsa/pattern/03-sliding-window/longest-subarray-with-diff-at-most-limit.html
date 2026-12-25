@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Subarray With Diff At Most Limit · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Subarray, Diff ≤ Limit', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find the longest subarray where max − min is at most limit.', 'Sabse lamba subarray dhoondo jismein max − min, limit ke andar ho.'),
+  idea: {
+    title: tr('Hikers who stay together', 'Saath chalne wale hikers'),
+    story: tr('A group walks in line. The gap in height between the tallest and the shortest must not pass a limit. When someone new joins, you must know the tallest and the shortest at once. So keep two short lists: who may become tallest, and who may become shortest.', 'Ek group line mein chalta hai. Sabse lambe aur sabse chhote ki height ka fark limit se zyada nahi hona chahiye. Koi naya aaye to tallest aur shortest turant pata hona chahiye. Isliye do chhoti lists rakho: kaun tallest ban sakta hai aur kaun shortest.'),
+    map: [[tr('May be the tallest', 'Tallest ban sakte hain'), tr('<b class="tb">hi</b>: big to small', '<b class="tb">hi</b>: bade se chhote')], [tr('May be the shortest', 'Shortest ban sakte hain'), tr('<b class="tp">lo</b>: small to big', '<b class="tp">lo</b>: chhote se bade')], [tr('Height gap', 'Height ka fark'), '<b class="tg">hi.front − lo.front</b>']],
+    trick: tr('Any two elements differ by at most <b>max − min</b>. So check only that one pair. Two deques give max and min of the window at once.', 'Kisi bhi do elements ka fark <b>max − min</b> se zyada nahi hota. Isliye bas wahi ek jodi dekho. Do deques window ka max aur min turant dete hain.'),
+    when: [tr('A rule about max and min of a window', 'Window ke max aur min par rule'), tr('Longest part inside a limit', 'Limit ke andar sabse lamba hissa'), tr('Values leave on the left', 'Values left se nikalti hon')],
+    trap: tr('keeping only one max and one min number. When the max leaves the window, you do not know the next one.', 'sirf ek max aur ek min number rakhna. Max window se nikal jaye to agla max pata nahi hoga.'),
+  },
+  legend: [['b', 'Max'], ['p', 'Min'], ['a', 'Window'], ['g', 'Best']],
+  badge: (i) => ['LIMIT', i.limit],
+  ask: tr('Is max − min inside the limit?', 'max − min limit ke andar hai?'),
+  choices: [[tr('✓ Measure it', '✓ Naapo'), 'max − min ≤ limit', 'g'], [tr('Shrink left', 'Left se chhota karo'), 'max − min > limit', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '10, 1, 2, 4, 7, 2' }, { key: 'limit', label: 'limit', value: '5' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 1, 9999), limit: int(r.limit, 'limit', 0, 999999) }),
+  random: () => ({ nums: randList(rand(6, 9), 1, 12).join(', '), limit: String(rand(3, 6)) }),
+  code: `
+int longestSubarray(int[] nums, int limit) {
+    Deque<Integer> hi = new ArrayDeque<>();
+    Deque<Integer> lo = new ArrayDeque<>();
+    int left = 0, best = 0;
+    for (int right = 0; right < nums.length; right++) {
+        int x = nums[right];
+        while (!hi.isEmpty() && hi.peekLast() < x)
+            hi.pollLast();                //@join
+        while (!lo.isEmpty() && lo.peekLast() > x)
+            lo.pollLast();                //@join
+        hi.addLast(x);                    //@join
+        lo.addLast(x);                    //@join
+        while (hi.peekFirst() - lo.peekFirst() > limit) { //@drop
+            int out = nums[left++];       //@drop
+            if (out == hi.peekFirst()) hi.pollFirst(); //@drop
+            if (out == lo.peekFirst()) lo.pollFirst(); //@drop
+        }
+        best = Math.max(best, right - left + 1); //@best
+    }
+    return best;                          //@done
+}`,
+  run({ nums: a, limit }) {
+    const S = [], n = a.length, mn = Math.min(...a), span = Math.max(1, Math.max(...a) - mn), h = (i) => .55 + ((a[i] - mn) / span) * 1.3; let l = 0, best = 0, bw = [0, 0], hi = [], lo = [];
+    const scene = (r, bad, end) => [
+      ...Slide('v', a, l, r, { tone: end ? 'g' : bad ? 'r' : 'a', h, pins: false, c: (i) => (end ? 'g' : i === hi[0] ? 'b' : i === lo[0] ? 'p' : 'a') }),
+      ...(end ? [] : [Pin('L', X(l, n), h(l) + .24, 0, 'LEFT', 'a'), Pin('R', X(r, n), h(r) + .24, 0, 'RIGHT', 'y'), Pin('X', X(hi[0], n), h(hi[0]) + .24, 0, 'MAX', 'b'), Pin('M', X(lo[0], n), h(lo[0]) + .24, 0, 'MIN', 'p'),
+        Text('ht', X(0, n) - 1.2, .2, 2.9, 'HI', 'b', { size: .36 }), Tile('h_', 0, 2.9, n * 1.08, .8, 'b'), ...hi.map((j, p) => Box(`h${j}`, X(p, n), 0, 2.9, a[j], p ? 'n' : 'b', { h: .55, d: .55 })),
+        Text('lt', X(0, n) - 1.2, .2, 4.5, 'LO', 'p', { size: .36 }), Tile('l_', 0, 4.5, n * 1.08, .8, 'p'), ...lo.map((j, p) => Box(`o${j}`, X(p, n), 0, 4.5, a[j], p ? 'n' : 'p', { h: .55, d: .55 }))]),
+    ];
+    const v = (r) => ({ left: l, right: r, hi: hi.map((j) => a[j]).join(' '), lo: lo.map((j) => a[j]).join(' '), best }), e = (c) => `${chip(a[hi[0]], 'b')}${op('−')}${chip(a[lo[0]], 'p')}${op('=')}${chip(a[hi[0]] - a[lo[0]], c)}`;
+    for (let r = 0; r < n; r++) {
+      hi = hi.filter((j) => a[j] >= a[r]); lo = lo.filter((j) => a[j] <= a[r]); hi.push(r); lo.push(r); let first = true;
+      while (a[hi[0]] - a[lo[0]] > limit) {
+        const out = l === hi[0] ? tr('It was the maximum, so the next one in HI takes over.', 'Yeh maximum tha, ab HI ka agla uski jagah lega.') : l === lo[0] ? tr('It was the minimum, so the next one in LO takes over.', 'Yeh minimum tha, ab LO ka agla uski jagah lega.') : tr('It was neither max nor min, so nothing changes yet.', 'Yeh na max tha na min, isliye abhi kuch nahi badla.');
+        S.push({ s: scene(r, true), v: v(r), e: e('r'), l: first ? ['join', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`Gap ${a[hi[0]] - a[lo[0]]} is more than ${limit}`, `Fark ${a[hi[0]] - a[lo[0]]}, ${limit} se zyada hai`), m: tr(`Drop ${a[l]} from the left. ${out.en}`, `Left se ${a[l]} hatao. ${out.hi}`) });
+        if (hi[0] === l) hi.shift(); if (lo[0] === l) lo.shift(); l++; first = false;
+      }
+      const len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r), v: v(r), e: e(up ? 'g' : 'a'), l: first ? ['join', 'best'] : 'best', c: up ? 'g' : 'n', p: 0, t: up ? tr(`New best: ${len}`, `Naya best: ${len}`) : tr(`Length ${len}. Best stays ${best}`, `Length ${len}. Best ${best} hi hai`), m: tr(`The biggest is ${a[hi[0]]} and the smallest is ${a[lo[0]]}. If these two are close enough, all other pairs are too.`, `Sabse bada ${a[hi[0]]} aur sabse chhota ${a[lo[0]]}. Yeh dono paas hain to baaki har jodi bhi paas hai.`) });
+    }
+    l = bw[0]; const w = a.slice(bw[0], bw[1] + 1);
+    S.push({ s: scene(bw[1], false, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Longest length: ${best}`, `Sabse lambi length: ${best}`), m: tr(`${w.join(', ')}: the gap is ${Math.max(...w) - Math.min(...w)}, inside the limit ${limit}. Answer: <b>${best}</b>.`, `${w.join(', ')}: fark ${Math.max(...w) - Math.min(...w)} hai, limit ${limit} ke andar. Answer: <b>${best}</b>.`) });
+    return S;
+  },
+  unit: tr('values looked at', 'values dekhi'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Window + two deques', 'Window + do deques'), big: 'O(n)', grow: (n) => 4 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each number enters and leaves the window and each deque at most once, so the work grows in a straight line.', 'Har number window mein aur har deque mein max ek baar aata aur jata hai, isliye kaam seedhi line mein badhta hai.'),
+});
+</script>
+</body>
+</html>

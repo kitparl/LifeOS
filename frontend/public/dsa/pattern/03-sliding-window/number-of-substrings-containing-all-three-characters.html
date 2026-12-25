@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Substrings Containing All Three Characters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Substrings With a, b and c', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count the substrings that contain at least one a, one b and one c.', 'Aise substrings gino jinmein kam se kam ek a, ek b aur ek c ho.'),
+  idea: {
+    title: tr('Three friends in a queue', 'Queue mein teen dost'),
+    story: tr('You take a photo that ends at the person standing here. All three friends must be in it. How far left must the photo reach? To the friend who stands farthest back. Any wider photo is fine as well.', 'Photo yahan khade insaan par khatam hoti hai. Teeno dost usme aane chahiye. Photo ko left mein kahan tak jaana hoga? Us dost tak jo sabse peeche khada hai. Usse chaudi photo bhi chalegi.'),
+    map: [[tr('Where each friend was last seen', 'Har dost last kahan dikha'), '<b class="tp">last[a], last[b], last[c]</b>'], [tr('The friend farthest back', 'Sabse peeche wala dost'), '<b class="ty">min of the three</b>'], [tr('Possible photo edges', 'Photo ke possible kinare'), '<b class="tg">min + 1</b>']],
+    trick: tr('For each end you need only <b>three indexes</b>. A start works when it is not after the smallest of them: that is min + 1 starts, from 0 to min.', 'Har end ke liye sirf <b>teen indexes</b> chahiye. Start tab chalta hai jab woh unme sabse chhote ke baad na ho: 0 se min tak, yani min + 1 starts.'),
+    when: [tr('Count substrings that contain all of a few letters', 'Kuch letters sab ho, aise substrings ginna'), tr('Longer substrings stay good', 'Lambe substrings sahi hi rehte hon'), tr('A last-seen index is enough', 'Last-seen index kaafi ho')],
+    trap: tr('starting last with 0. Use <b>−1</b> for "not seen yet", then min + 1 gives 0 by itself.', 'last ko 0 se shuru karna. "Abhi nahi dikha" ke liye <b>−1</b> lo, tab min + 1 apne aap 0 deta hai.'),
+  },
+  legend: [['a', 'last a'], ['b', 'last b'], ['p', 'last c'], ['g', tr('Good starts', 'Sahi starts')]],
+  ask: tr('The substring ends at I. How many starts work?', 'Substring I par khatam hota hai. Kitne starts chalte hain?'),
+  choices: [[tr('Add 0', '0 jodo'), tr('a letter is missing', 'ek letter nahi hai'), 'n'], [tr('Add min + 1', 'min + 1 jodo'), tr('all three seen', 'teeno dikh gaye'), 'g']],
+  inputs: [{ key: 's', label: tr('Only a, b, c (3 to 11)', 'Sirf a, b, c (3 se 11)'), value: 'abcabc' }],
+  parse: (r) => ({ s: letters(r.s, 'Letters', 3, 11, /^[abc]+$/) }),
+  random: () => ({ s: Array.from({ length: rand(6, 9) }, () => 'abc'[rand(0, 2)]).join('') }),
+  code: `
+int numberOfSubstrings(String s) {
+    int[] last = {-1, -1, -1};  // a, b, c
+    int total = 0;
+    for (int i = 0; i < s.length(); i++) {
+        last[s.charAt(i) - 'a'] = i;     //@see
+        int min = Math.min(last[0],      //@min
+                Math.min(last[1], last[2])); //@min
+        total += min + 1;                //@add
+    }
+    return total;                        //@done
+}`,
+  run({ s }) {
+    const S = [], a = [...s], n = a.length, last = { a: -1, b: -1, c: -1 }, T = { a: 'a', b: 'b', c: 'p' }; let total = 0;
+    const scene = (i, mn, end) => [
+      ...Row('v', a, { c: (j) => (!end && last[a[j]] === j ? T[a[j]] : 'n') }).map((b) => (b.k === 'box' && !end ? { ...b, o: +b.id.slice(1) > i ? .35 : 1 } : b)),
+      !end && mn >= 0 && Tile('st', (X(0, n) + X(mn, n)) / 2, 0, (mn + 1) * 1.08, 1.4, 'g'), !end && mn >= 0 && Text('stt', (X(0, n) + X(mn, n)) / 2, 0, 1.75, `${mn + 1} start${mn ? 's' : ''}`, 'g', { size: .4 }),
+      !end && Pin('I', X(i, n), .8, 0, 'I', 'y'), ...(end ? [] : ['a', 'b', 'c'].filter((c) => last[c] >= 0).map((c) => Pin(`p${c}`, X(last[c], n), .8, 0, c.toUpperCase(), T[c]))),
+      ...Notes('n', [...['a', 'b', 'c'].map((c) => [c, `${c} @ ${last[c] < 0 ? '–' : last[c]}`, last[c] < 0 ? 'n' : T[c]]), ['t', `total ${total}`, 'g']], { w: 1.9, z: 3.8 }),
+    ];
+    for (let i = 0; i < n; i++) {
+      last[a[i]] = i; const mn = Math.min(last.a, last.b, last.c), add = mn + 1; total += add;
+      const miss = ['a', 'b', 'c'].filter((c) => last[c] < 0);
+      S.push({ s: scene(i, mn), v: { i, 'last a': last.a, 'last b': last.b, 'last c': last.c, total }, e: `${op('min(')}${chip(last.a, 'a')}${chip(last.b, 'b')}${chip(last.c, 'p')}${op(') + 1 =')}${chip(add, add ? 'g' : 'n')}`, l: ['see', 'min', 'add'], c: add ? 'g' : 'n', p: add ? 1 : 0, t: add ? tr(`Add ${add} substring${add > 1 ? 's' : ''}`, `${add} substring jodo`) : tr(`No “${miss.join('” and no “')}” yet`, `Abhi “${miss.join('” aur “')}” nahi dikha`), m: add ? tr(`The farthest one back is “${a[mn]}” at index ${mn}. ${mn ? `Any start from 0 to ${mn} has` : 'Only the start 0 has'} all three. Total: <b>${total}</b>.`, `Sabse peeche “${a[mn]}” hai, index ${mn} par. ${mn ? `0 se ${mn} tak har start mein` : 'Sirf start 0 mein'} teeno hain. Total: <b>${total}</b>.`) : tr(`No substring ending at index ${i} can have all three letters. Its last-seen place is −1, so min + 1 is 0.`, `Index ${i} par khatam hone wale kisi substring mein teeno letters nahi ho sakte. Last-seen −1 hai, isliye min + 1 = 0.`) });
+    }
+    S.push({ s: scene(n - 1, -1, true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} substring${total === 1 ? '' : 's'} in total`, `Total ${total} substrings`), m: tr(`Each letter was read once, and three numbers were enough to remember. Answer: <b>${total}</b>.`, `Har letter ek baar padha, aur yaad rakhne ko teen numbers kaafi the. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('substrings checked', 'substrings check kiye'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Three last places', 'Teen last jagah'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('The window start does not even have to be moved step by step: the three indexes give it at once.', 'Window ka start ek ek kadam chalana bhi nahi padta: teen indexes use turant bata dete hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Substring with Concatenation of All Words · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Concatenation of All Words', time: 'O(n·w)', space: 'O(m·w)',
+  problem: tr('Find where all the words stand next to each other, in any order.', 'Dhoondo kahan saare words ek saath jude khade hain, kisi bhi order mein.'),
+  idea: {
+    title: tr('Train coaches in any order', 'Train ke dibbe, kisi bhi order mein'),
+    story: tr('Every coach has the same length. You look for a place on a long train where exactly your coaches stand together. So do not move letter by letter. Move by whole coaches. A strange coach means start again behind it. One coach too many means drop some from the left.', 'Har dibba same length ka hai. Lambi train mein woh jagah dhoondni hai jahan theek tumhare dibbe saath hon. Isliye letter letter mat chalo, poore dibbe se chalo. Anjaan dibba mila to uske baad se phir shuru. Koi dibba zyada aa gaya to left se hatao.'),
+    map: [[tr('Your coaches', 'Tumhare dibbe'), '<b class="tp">need</b>: word → count'], [tr('Coaches in view', 'Jo dibbe dikh rahe hain'), '<b class="ta">have</b>: word → count'], [tr('Where the cuts are', 'Cut kahan se shuru'), '<b>off</b> = 0 … w − 1']],
+    trick: tr('All words have length <b>w</b>. So there are only w ways to cut s into words. For each way, slide a window over <b>words</b>, not letters.', 'Saare words ki length <b>w</b> hai. Isliye s ko words mein kaatne ke sirf w tareeke hain. Har tareeke ke liye window ko letters par nahi, <b>words</b> par chalao.'),
+    when: [tr('All pieces have the same length', 'Saare tukde same length ke hon'), tr('Order of the pieces does not matter', 'Tukdon ka order matter na kare'), tr('Every piece is used exactly once', 'Har tukda theek ek baar use ho')],
+    trap: tr('trying only offset 0. A match may start at any index, so try every offset from 0 to w − 1.', 'sirf offset 0 try karna. Match kisi bhi index se shuru ho sakta hai, isliye 0 se w − 1 tak har offset try karo.'),
+  },
+  legend: [['a', tr('Words in the window', 'Window ke words')], ['r', tr('Problem', 'Dikkat')], ['g', tr('All words found', 'Saare words mile')]],
+  badge: (i) => ['WORDS', i.words.join(' ')],
+  ask: tr('Look at the newest word. What now?', 'Sabse naye word ko dekho. Ab kya?'),
+  choices: [[tr('Start again after it', 'Uske baad phir shuru'), tr('not in the list', 'list mein nahi'), 'r'], [tr('Drop from the left', 'Left se hatao'), tr('one copy too many', 'ek copy zyada'), 'y'], [tr('Keep it', 'Rakho'), tr('it fits', 'fit hai'), 'g']],
+  inputs: [{ key: 's', label: tr('s: a to z (1 to 18)', 's: a se z (1 se 18)'), value: 'barfoothefoobarman' }, { key: 'words', label: tr('1 to 4 words, same length', '1 se 4 words, same length'), value: 'foo, bar' }],
+  parse(r) { const s = letters(r.s, 's', 1, 18), words = r.words.split(',').map((w) => w.trim()); if (words.length > 4 || words.some((w) => !/^[a-z]{1,6}$/.test(w) || w.length !== words[0].length)) throw bad('Enter 1 to 4 words (a to z, up to 6 letters), all with the same length.', '1 se 4 words daalo (a se z, max 6 letters), sabki length same ho.'); return { s, words }; },
+  random() { const pool = [['foo', 'bar', 'the'], ['cat', 'dog', 'cow'], ['ab', 'ba', 'cd']][rand(0, 2)], words = [pool[0], pool[1]], w = pool[0].length; let s = 'x'.repeat(rand(0, 1)); while (s.length + w <= 16) s += pool[[0, 1, 0, 1, 2][rand(0, 4)]]; return { s, words: words.join(', ') }; },
+  code: `
+int[] findSubstring(String s, String[] words) {
+    int w = words[0].length();
+    Map<String, Integer> need = new HashMap<>();
+    for (String x : words) need.merge(x, 1, Integer::sum);
+    List<Integer> ans = new ArrayList<>();
+    for (int off = 0; off < w; off++) {
+        Map<String, Integer> have = new HashMap<>();
+        int left = off;
+        for (int end = off + w; end <= s.length(); end += w) {
+            String word = s.substring(end - w, end); //@read
+            if (!need.containsKey(word)) {
+                have.clear(); left = end; continue; //@reset
+            }
+            have.merge(word, 1, Integer::sum); //@take
+            while (have.get(word) > need.get(word)) { //@drop
+                have.merge(s.substring(left, left + w), //@drop
+                        -1, Integer::sum);       //@drop
+                left += w;                       //@drop
+            }
+            if (end - left == words.length * w)  //@found
+                ans.add(left);                   //@found
+        }
+    }
+    return ans.stream().mapToInt(i -> i).toArray(); //@done
+}`,
+  run({ s, words }) {
+    const S = [], a = [...s], n = a.length, w = words[0].length, kinds = [...new Set(words)], need = Object.fromEntries(kinds.map((k) => [k, words.filter((x) => x === k).length])), ans = []; let have, left, off = 0;
+    const scene = (end, tone, o = {}) => [
+      ...Row('c', a, { c: (i) => (o.done ? (ans.some((p) => i >= p && i < p + w * words.length) ? 'g' : 'n') : i >= end - w && i < end ? tone : i >= left && i < end ? (tone === 'g' && o.hit ? 'g' : 'a') : 'n') }).map((b) => { const i = +b.id.slice(1), on = o.done || (i >= left && i < end); return b.k !== 'box' ? b : { ...b, x: b.x, ...(on ? { y: o.done ? 0 : .24 } : { o: .4 }) }; }),
+      ...(o.done ? [] : Array.from({ length: Math.floor((n - off) / w) }, (_, p) => Tile(`t${p}`, (X(off + p * w, n) + X(off + p * w + w - 1, n)) / 2, 0, w * 1.08 - .16, 1.35, off + p * w + w === end ? tone : off + p * w >= left && off + p * w < end ? (o.hit ? 'g' : 'a') : 'n'))),
+      ...(o.done ? ans.map((p) => Pin(`A${p}`, X(p, n), .8, 0, String(p), 'g')) : [Pin('L', X(left, n), 1.04, 0, 'LEFT', 'a')]),
+      ...Notes('n', kinds.map((k) => { const x = o.done ? need[k] : (have[k] || 0); return [k, `${k}: ${x}/${need[k]}`, x > need[k] ? 'r' : x === need[k] ? 'g' : 'n']; }), { w: Math.max(2.4, w * .4 + 1.3) }),
+    ];
+    const v = () => ({ off, left, ans: ans.join(' ') || '–' });
+    for (off = 0; off < w; off++) {
+      have = {}; left = off;
+      for (let end = off + w; end <= n; end += w) {
+        const x = s.slice(end - w, end), start = end - w === off && off ? tr(`Now the cuts start at index ${off}. `, `Ab cuts index ${off} se shuru hain. `) : tr('', '');
+        if (!need[x]) { S.push({ s: scene(end, 'r'), v: v(), e: chip(x, 'r'), l: ['read', 'reset'], c: 'r', p: 0, t: tr(`“${x}” is not in the list`, `“${x}” list mein nahi hai`), m: tr(`${start.en}No good window can contain it. Forget all counts and start again at index ${end}.`, `${start.hi}Koi sahi window ise nahi rakh sakti. Saare counts bhoolo aur index ${end} se phir shuru karo.`) }); have = {}; left = end; continue; }
+        have[x] = (have[x] || 0) + 1; let extra = false;
+        if (have[x] > need[x]) {
+          const sc = scene(end, 'y'), old = left, vv = v(); while (have[x] > need[x]) { have[s.slice(left, left + w)]--; left += w; } extra = true;
+          S.push({ s: sc, v: vv, e: `${chip(x, 'y')}${op('×')}${chip(need[x] + 1, 'r')}`, l: ['read', 'take', 'drop'], c: 'y', p: 1, t: tr(`One “${x}” too many`, `“${x}” ek zyada ho gaya`), m: tr(`${start.en}We may use it only ${need[x]} time${need[x] > 1 ? 's' : ''}. Drop words from the left until the older “${x}” is out: left goes from ${old} to ${left}.`, `${start.hi}Ise sirf ${need[x]} baar use kar sakte hain. Left se words hatao jab tak purana “${x}” bahar na ho: left ${old} se ${left}.`) });
+        }
+        const cnt = (end - left) / w, hit = cnt === words.length; if (hit) ans.push(left);
+        S.push({ s: scene(end, 'g', { hit }), v: v(), e: chip(s.slice(left, end), hit ? 'g' : 'a'), l: [...(extra ? [] : ['read', 'take']), 'found'], c: hit ? 'g' : 'n', p: 2, t: hit ? tr(`All words together! Start: ${left}`, `Saare words saath! Start: ${left}`) : tr(`“${x}” fits: ${cnt} of ${words.length} words`, `“${x}” fit hai: ${words.length} mein se ${cnt} words`), m: tr(`${extra ? '' : start.en}${hit ? `The window has exactly ${words.length} word${words.length > 1 ? 's' : ''} and no copy too many. So everything must be there.` : 'No count is too high. The window is still short, so read the next word.'}`, `${extra ? '' : start.hi}${hit ? `Window mein theek ${words.length} words hain aur koi copy zyada nahi. Matlab sab maujood hai.` : 'Koi count zyada nahi. Window abhi chhoti hai, agla word padho.'}`) });
+      }
+    }
+    S.push({ s: scene(0, 'g', { done: true }), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: ans.length ? 'g' : 'r', t: ans.length ? tr(`Found at: ${ans.join(', ')}`, `Yahan mile: ${ans.join(', ')}`) : tr('The words never stand together', 'Words kabhi saath nahi khade'), m: n < w ? tr('s is shorter than one word, so there was nothing to read.', 's ek word se bhi chhota hai, isliye padhne ko kuch nahi tha.') : tr(`We cut s in ${w} way${w > 1 ? 's' : ''} and read every word once per cut. The order of the answers does not matter.`, `Humne s ko ${w} tareekon se kaata aur har cut mein har word ek baar padha. Answers ka order matter nahi karta.`) });
+    return S;
+  },
+  unit: tr('words read', 'words padhe'),
+  slow: { name: tr('Check every start again', 'Har start dobara check karo'), big: 'O(n·m·w)', grow: (n) => n * n / 5, count: ({ s, words }) => Math.max(0, s.length - words.length * words[0].length + 1) * words.length },
+  fast: { name: tr('Slide over words', 'Words par slide karo'), big: 'O(n·w)', grow: (n) => 2 * n, count: ({ s, words: [x] }) => { let c = 0; for (let o = 0; o < x.length; o++) c += Math.max(0, Math.floor((s.length - o) / x.length)); return c; } },
+  why: tr('The slider uses m = n / 5 words. The window reads each word once per cut, however many words are in the list.', 'Slider mein m = n / 5 words hain. List mein kitne bhi words hon, window har cut mein har word ek baar padhti hai.'),
+});
+</script>
+</body>
+</html>

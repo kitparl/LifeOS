@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Repeating Character Replacement · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Repeating Character Replacement', time: 'O(n)', space: 'O(1)',
+  problem: tr('Change at most k letters. How long can a run of one letter get?', 'Zyada se zyada k letters badlo. Ek hi letter ki line kitni lambi ho sakti hai?'),
+  idea: {
+    title: tr('Painting a fence one colour', 'Fence ko ek rang mein rangna'),
+    story: tr('A fence has boards in many colours and you have paint for only k boards. Pick a stretch and keep the colour that is already most common there. Paint only the others. If the others are more than k, the stretch is too long.', 'Fence ke boards alag rang ke hain aur paint sirf k boards ka hai. Ek hissa chuno aur jo rang wahan sabse zyada hai use rehne do. Sirf baaki boards rango. Baaki agar k se zyada hain, to hissa bahut lamba hai.'),
+    map: [[tr('Stretch of fence', 'Fence ka hissa'), tr('Window <b class="ta">left</b> … <b class="tb">right</b>', 'Window <b class="ta">left</b> … <b class="tb">right</b>')], [tr('Most common colour', 'Sabse zyada wala rang'), '<b class="ta">most</b>'], [tr('Boards to paint', 'Rangne wale boards'), '<b class="ty">length − most</b>']],
+    trick: tr('Never try letters one by one. The cheapest plan keeps the most common letter, so the cost is <b>length − most</b>. The window is fine while the cost is at most k.', 'Har letter try mat karo. Sabse sasta plan sabse zyada wale letter ko rakhta hai, isliye kharcha <b>length − most</b> hai. Jab tak kharcha k tak hai, window sahi hai.'),
+    when: [tr('Longest part that you may fix with k changes', 'Sabse lamba hissa jise k changes se theek kar sako'), tr('The cost can be read from counts', 'Kharcha counts se nikal aaye'), tr('Only a few different letters', 'Letters ke prakar kam hon')],
+    trap: tr('counting changes for a fixed letter. The best letter to keep can be different in each window.', 'ek hi fixed letter ke liye ginna. Har window mein rakhne wala best letter alag ho sakta hai.'),
+  },
+  legend: [['a', tr('Letter to keep', 'Rakhne wala letter')], ['y', tr('To change', 'Badalna hai')], ['g', 'Best']],
+  badge: (i) => ['K', i.k],
+  ask: tr('Can k changes fix this window?', 'Kya k changes se yeh window theek ho jayegi?'),
+  choices: [[tr('✓ Yes, measure', '✓ Haan, naapo'), tr('cost ≤ k', 'kharcha ≤ k'), 'g'], [tr('Shrink left', 'Left se chhota karo'), tr('cost > k', 'kharcha > k'), 'r']],
+  inputs: [{ key: 's', label: tr('Capital letters (1 to 11)', 'Capital letters (1 se 11)'), value: 'AABABBCA' }, { key: 'k', label: tr('k (0 to 11)', 'k (0 se 11)'), value: '1' }],
+  parse: (r) => ({ s: letters(r.s.toUpperCase(), 'Letters', 1, 11, /^[A-Z]+$/), k: int(r.k, 'k', 0, 11) }),
+  random: () => ({ s: Array.from({ length: rand(7, 9) }, () => 'AAABBBC'[rand(0, 6)]).join(''), k: String(rand(1, 2)) }),
+  code: `
+int characterReplacement(String s, int k) {
+    int[] count = new int[26];
+    int left = 0, best = 0;
+    for (int right = 0; right < s.length(); right++) {
+        count[s.charAt(right) - 'A']++;   //@add
+        while (right - left + 1           //@shrink
+                - max(count) > k) {       //@shrink
+            count[s.charAt(left) - 'A']--; //@shrink
+            left++;                       //@shrink
+        }
+        best = Math.max(best,             //@best
+                        right - left + 1); //@best
+    }
+    return best;                          //@done
+}
+int max(int[] count) {  // only 26 values
+    return Arrays.stream(count).max().getAsInt();
+}`,
+  run({ s, k }) {
+    const S = [], a = [...s], kinds = [...new Set(a)].sort(); let l = 0, best = 0, bw = [0, 0];
+    const count = (lo, hi) => { const c = Object.fromEntries(kinds.map((x) => [x, 0])); for (let i = lo; i <= hi; i++) c[a[i]]++; const keep = kinds.reduce((p, x) => (c[x] > c[p] ? x : p)); return { c, keep, most: c[keep], cost: hi - lo + 1 - c[keep] }; };
+    const scene = (r, w, end) => [
+      ...Slide('c', end ? a.map((x, i) => (i >= l && i <= r ? w.keep : x)) : a, l, r, { tone: end ? 'g' : w.cost > k ? 'r' : 'a', c: (i) => (a[i] === w.keep ? (end ? 'g' : 'a') : 'y'), pins: !end }),
+      ...Notes('n', kinds.map((x) => [x, `${x}: ${w.c[x]}`, x === w.keep ? (end ? 'g' : 'a') : w.c[x] ? 'y' : 'n'])),
+    ];
+    const e = (r, w) => `${chip(r - l + 1)}${op('−')}${chip(w.most, 'a')}${op('=')}${chip(w.cost, w.cost > k ? 'r' : 'y')}${op('to change', 'badalne hain')}`;
+    for (let r = 0; r < a.length; r++) {
+      let w = count(l, r), first = true;
+      const v = () => ({ left: l, right: r, most: w.most, cost: w.cost, best });
+      while (w.cost > k) {
+        S.push({ s: scene(r, w), v: v(), e: e(r, w), l: first ? ['add', 'shrink'] : 'shrink', c: 'r', p: 1, t: tr(`${w.cost} changes needed, only ${k} allowed`, `${w.cost} changes chahiye, sirf ${k} allowed`), m: tr(`Keeping “${w.keep}” still leaves <b>${w.cost}</b> other letters. The window is too long, so drop “${a[l]}” from the left.`, `“${w.keep}” rakhne par bhi <b>${w.cost}</b> doosre letters bachte hain. Window zyada lambi hai, left se “${a[l]}” hatao.`) });
+        l++; w = count(l, r); first = false;
+      }
+      const len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r, w), v: v(), e: e(r, w), l: first ? ['add', 'best'] : 'best', c: up ? 'g' : 'n', p: 0, t: up ? tr(`New best: ${len}`, `Naya best: ${len}`) : tr(`Length ${len}. Best stays ${best}`, `Length ${len}. Best ${best} hi hai`), m: w.cost ? tr(`Keep “${w.keep}” and change ${w.cost}. That is within k = ${k}, so the window works.`, `“${w.keep}” rakho aur ${w.cost} badlo. Yeh k = ${k} ke andar hai, isliye window sahi hai.`) : tr(`Every letter here is already “${w.keep}”. Nothing to change.`, `Yahan har letter pehle se “${w.keep}” hai. Kuch badalna nahi.`) });
+    }
+    l = bw[0]; const w = count(...bw);
+    S.push({ s: scene(bw[1], w, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Longest run: ${best}`, `Sabse lambi line: ${best}`), m: tr(`Index ${bw[0]} to ${bw[1]} becomes all “${w.keep}” after ${w.cost} change${w.cost === 1 ? '' : 's'}. Answer: <b>${best}</b>.`, `Index ${bw[0]} se ${bw[1]} tak ${w.cost} change ke baad sab “${w.keep}” ban jata hai. Answer: <b>${best}</b>.`) });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each letter enters once and leaves at most once. Finding the biggest of 26 counts takes the same time for any n.', 'Har letter ek baar aata aur zyada se zyada ek baar jata hai. 26 counts mein se sabse bada dhoondna har n ke liye utna hi kaam hai.'),
+});
+</script>
+</body>
+</html>

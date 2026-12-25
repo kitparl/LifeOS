@@ -23,6 +23,17 @@ function Row(id, arr, opts = {}) {
     ...(idx ? [Text(`${id}#${i}`, X(i, arr.length, gap), y - .1, z + .78, i)] : []),
   ]);
 }
+/** A Row whose window lo..hi is lifted onto a tile, with LEFT and RIGHT pins. opts: tone, c(i,v) colour inside, h(i) box height, pins, z. */
+function Slide(id, arr, lo, hi, opts = {}) {
+  const { tone = 'a', c = () => tone, h = () => .8, pins = true, z = 0 } = opts, n = arr.length, inside = (i) => i >= lo && i <= hi, top = (i) => h(i) + (inside(i) ? .24 : 0);
+  return [
+    ...Row(id, arr, { z, c: (i, v) => (inside(i) ? c(i, v) : 'n') }).map((b) => { const i = +b.id.slice(id.length); return b.k !== 'box' ? b : { ...b, h: h(i), ...(inside(i) ? { y: .24 } : { o: .42 }) }; }),
+    hi >= lo && Tile(`${id}win`, (X(lo, n) + X(hi, n)) / 2, z, (hi - lo + 1) * 1.08, 1.3, tone),
+    pins && lo < n && Pin(`${id}L`, X(lo, n), top(lo), z, 'LEFT', 'a'), pins && hi >= 0 && Pin(`${id}R`, X(hi, n), top(hi), z, 'RIGHT', 'b'),
+  ];
+}
+/** A flat row of notes in front of the scene, such as counts. entries: [key, text, tone]. */
+const Notes = (id, entries, opts = {}) => { const { z = 2.75, w = 1.5 } = opts; return entries.map(([k, t, c = 'n'], i) => Box(`${id}${k}`, X(i, entries.length, w + .18), 0, z, t, c, { w, h: .52, d: .5 })); };
 
 /* ---------- small helpers for lesson text and input ---------- */
 const chip = (v, tone = 'n') => `<span class="c${tone}">${v}</span>`;

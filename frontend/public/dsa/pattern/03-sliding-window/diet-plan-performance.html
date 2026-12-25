@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diet Plan Performance · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Diet Plan Performance', time: 'O(n)', space: 'O(1)',
+  problem: tr('Score every k days in a row: too few calories −1, too many +1.', 'Har lagatar k din ko score do: calories kam to −1, zyada to +1.'),
+  idea: {
+    title: tr('A coach with a weekly sheet', 'Coach aur uski weekly sheet'),
+    story: tr('Each day the coach looks at your last k days. If you ate under the lower line you lose a point. Above the upper line you win a point. In between nothing happens. Tomorrow the oldest day drops off the sheet and the new day is written.', 'Coach har din tumhare last k din dekhta hai. Lower line se kam khaya to ek point gaya. Upper line se zyada to ek point mila. Beech mein kuch nahi. Kal sheet se sabse purana din hatega aur naya din likha jayega.'),
+    map: [[tr('Calories on the sheet', 'Sheet ki calories'), '<b class="ta">sum</b>'], [tr('Next day', 'Agla din'), '<b class="tb">+ new</b> <b class="tr">− old</b>'], [tr('Coach’s decision', 'Coach ka faisla'), '<b class="tr">−1</b> / 0 / <b class="tg">+1</b>']],
+    trick: tr('Two jobs, kept apart: <b>update</b> the sum by one plus and one minus, then <b>compare</b> it with the two lines.', 'Do alag kaam: ek plus aur ek minus se sum <b>update</b> karo, phir do lines se <b>compare</b> karo.'),
+    when: [tr('Every group of k neighbours gets a verdict', 'k paas-paas items ke har group ka faisla'), tr('Fixed window size', 'Fixed window size'), tr('Results are added up', 'Results jodne hon')],
+    trap: tr('scoring before the window has k days. The first verdict comes on day k − 1.', 'k din poore hone se pehle score dena. Pehla faisla day k − 1 par aata hai.'),
+  },
+  legend: [['r', tr('Too few', 'Bahut kam')], ['n', tr('Normal', 'Normal')], ['g', tr('Many', 'Zyada')]],
+  badge: (i) => ['K · LOW · UP', `${i.k} · ${i.lower} · ${i.upper}`],
+  ask: tr('How does this window score?', 'Is window ka score kya hai?'),
+  choices: [['−1', 'sum < lower', 'r'], ['0', tr('in between', 'beech mein'), 'n'], ['+1', 'sum > upper', 'g']],
+  inputs: [{ key: 'calories', label: tr('Calories (1 to 10)', 'Calories (1 se 10)'), value: '3, 2, 6, 5, 1, 0, 4' }, { key: 'k', label: 'k', value: '2' }, { key: 'lower', label: 'lower', value: '4' }, { key: 'upper', label: 'upper', value: '7' }],
+  parse(r) { const calories = ints(r.calories, 'Calories', 1, 10, 0, 20000), k = int(r.k, 'k', 1, calories.length), lower = int(r.lower, 'lower', 0, 999999), upper = int(r.upper, 'upper', 0, 999999); if (lower > upper) throw bad('lower must not be bigger than upper.', 'lower, upper se bada nahi hona chahiye.'); return { calories, k, lower, upper }; },
+  random() { const k = rand(2, 3); return { calories: randList(rand(6, 9), 0, 9).join(', '), k: String(k), lower: String(k * 3), upper: String(k * 5 + 1) }; },
+  code: `
+int dietPlanPerformance(int[] calories, int k,
+                        int lower, int upper) {
+    int sum = 0, points = 0;
+    for (int i = 0; i < calories.length; i++) {
+        sum += calories[i];              //@in
+        if (i >= k) sum -= calories[i - k]; //@out
+        if (i >= k - 1) {   // window is full
+            if (sum < lower) points--;   //@low
+            else if (sum > upper) points++; //@high
+        }
+    }
+    return points;                       //@done
+}`,
+  run({ calories: a, k, lower, upper }) {
+    const S = [], n = a.length, top = Math.max(1, ...a), h = (i) => .55 + (a[i] / top) * 1.2, marks = []; let sum = 0, points = 0;
+    const hi = Math.max(upper * 1.25, 1), at = (x) => -3 + 6 * Math.min(1, x / hi);
+    const scene = (l, r, tone) => [
+      ...Slide('v', a, l, r, { tone, h, pins: false }), l > 0 && r >= l && Pin('O', X(l - 1, n), h(l - 1), 0, 'OUT', 'r'), r >= l && Pin('N', X(r, n), h(r) + .24, 0, 'IN', 'b'),
+      ...(r >= l ? [Tile('zr', (-3 + at(lower)) / 2, 2.9, Math.max(.05, at(lower) + 3), .8, 'r'), Tile('zn', (at(lower) + at(upper)) / 2, 2.9, Math.max(.05, at(upper) - at(lower)), .8, 'n'), Tile('zg', (at(upper) + 3) / 2, 2.9, Math.max(.05, 3 - at(upper)), .8, 'g'), Ball('dot', at(sum), .32, 2.9, sum, tone, { w: .7, h: .7, d: .7 })] : []),
+      ...marks.map((m, i) => Box(`m${i}`, X(i + k - 1, n), 0, 4.8, m > 0 ? '+1' : m < 0 ? '−1' : '0', m > 0 ? 'g' : m < 0 ? 'r' : 'n', { h: .5, d: .5 })),
+    ];
+    for (let i = 0; i < n; i++) {
+      const old = sum; sum += a[i]; if (i >= k) sum -= a[i - k]; if (i < k - 1) continue;
+      const p = sum < lower ? -1 : sum > upper ? 1 : 0; points += p; marks.push(p);
+      S.push({ s: scene(i - k + 1, i, p > 0 ? 'g' : p < 0 ? 'r' : 'a'), v: { i, sum, points }, l: [i === k - 1 ? 'in' : ['in', 'out'], p < 0 ? 'low' : 'high'].flat(), c: p > 0 ? 'g' : p < 0 ? 'r' : 'n', p: p + 1,
+        e: i >= k ? `${chip(old)}${op('+')}${chip(a[i], 'b')}${op('−')}${chip(a[i - k], 'r')}${op('=')}${chip(sum, p > 0 ? 'g' : p < 0 ? 'r' : 'a')}` : `${op('sum')}${chip(sum, 'a')}`,
+        t: p > 0 ? tr(`${sum} is above ${upper}: +1`, `${sum}, ${upper} se zyada: +1`) : p < 0 ? tr(`${sum} is below ${lower}: −1`, `${sum}, ${lower} se kam: −1`) : tr(`${sum} is between the lines: 0`, `${sum} dono lines ke beech: 0`),
+        m: i >= k ? tr(`Day ${i} comes in with ${a[i]}, day ${i - k} goes out with ${a[i - k]}. Points so far: <b>${points}</b>.`, `Day ${i} aaya, ${a[i]} ke saath. Day ${i - k} gaya, ${a[i - k]} ke saath. Ab tak points: <b>${points}</b>.`) : tr(`The first ${k} day${k > 1 ? 's are' : ' is'} on the sheet, so the first verdict is possible. Points so far: <b>${points}</b>.`, `Pehle ${k} din sheet par aa gaye, ab pehla faisla ho sakta hai. Ab tak points: <b>${points}</b>.`) });
+    }
+    const up = marks.filter((m) => m > 0).length, dn = marks.filter((m) => m < 0).length;
+    S.push({ s: scene(0, -1, 'a'), v: { answer: points }, e: `${chip(`+${up}`, 'g')}${chip(`−${dn}`, 'r')}${op('=')}${chip(points, 'p')}`, l: 'done', c: points < 0 ? 'r' : 'g', t: tr(`Total: ${points} points`, `Total: ${points} points`), m: tr(`We judged ${n - k + 1} window${n > k ? 's' : ''}: ${up} good, ${dn} bad. Every day was added once and removed at most once.`, `Humne ${n - k + 1} windows dekhi: ${up} achhi, ${dn} buri. Har din ek baar juda aur zyada se zyada ek baar hata.`) });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Add up every window', 'Har window dobara jodo'), big: 'O(n·k)', grow: (n) => n * n / 10, count: ({ calories: { length: n }, k }) => (n - k + 1) * k },
+  fast: { name: tr('One in, one out', 'Ek andar, ek bahar'), big: 'O(n)', grow: (n) => 2 * n, count: ({ calories: { length: n }, k }) => k + 2 * (n - k) },
+  why: tr('The slider uses k = n / 10. The sum is repaired, not rebuilt, so k does not matter.', 'Slider mein k = n / 10 hai. Sum dobara banta nahi, bas theek hota hai, isliye k se fark nahi padta.'),
+});
+</script>
+</body>
+</html>

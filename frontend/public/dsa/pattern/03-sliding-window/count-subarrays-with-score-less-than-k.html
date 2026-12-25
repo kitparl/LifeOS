@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Subarrays With Score Less Than K · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarrays With Score Less Than K', time: 'O(n)', space: 'O(1)',
+  problem: tr('Score = sum × length. Count the subarrays with a score below k.', 'Score = sum × length. k se kam score wale subarrays gino.'),
+  idea: {
+    title: tr('Price of a group ticket', 'Group ticket ka daam'),
+    story: tr('A bus charges the total luggage weight times the number of people. If a group is cheap enough, then every smaller group at its end is cheap too: fewer people and less luggage. So once the group fits, count all of its endings at one go.', 'Bus ka kiraya = total luggage ka weight × logon ki ginti. Agar ek group sasta hai, to uske end wala har chhota group bhi sasta hoga: kam log, kam luggage. Isliye group fit ho jaye to uske saare endings ek saath gin lo.'),
+    map: [[tr('Group on the bus', 'Bus ka group'), tr('Window <b class="ta">left</b> … <b class="tb">right</b>', 'Window <b class="ta">left</b> … <b class="tb">right</b>')], [tr('Ticket price', 'Ticket ka daam'), '<b class="tp">sum × length</b>'], [tr('Cheap groups ending here', 'Yahan khatam hone wale saste groups'), '<b class="tg">+ length</b>']],
+    trick: tr('If [left … right] is fine, then [left+1 … right], [left+2 … right] and so on are fine as well. That is exactly <b>length</b> subarrays.', 'Agar [left … right] sahi hai, to [left+1 … right], [left+2 … right] aadi bhi sahi hain. Yeh theek <b>length</b> subarrays hain.'),
+    when: [tr('Count subarrays <b>below</b> a limit', 'Limit se <b>kam</b> wale subarrays ginna'), tr('Making a part smaller never breaks the rule', 'Hissa chhota karne se rule kabhi na toote'), tr('All values are positive', 'Saari values positive hon')],
+    trap: tr('using int. The sum times the length can be very large, so sum and total must be <b>long</b>.', 'int use karna. Sum × length bahut bada ho sakta hai, isliye sum aur total <b>long</b> hon.'),
+  },
+  legend: [['a', 'Window'], ['r', tr('Score too high', 'Score zyada')], ['g', tr('Counted', 'Gine gaye')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Is the score below k?', 'Score k se kam hai?'),
+  choices: [[tr('✓ Add length', '✓ length jodo'), 'score < k', 'g'], [tr('Shrink left', 'Left se chhota karo'), 'score ≥ k', 'r']],
+  inputs: [{ key: 'nums', label: tr('Positive numbers (1 to 9)', 'Positive numbers (1 se 9)'), value: '2, 1, 4, 3, 5' }, { key: 'k', label: 'k', value: '10' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 1, 99999), k: int(r.k, 'k', 1, 999999999) }),
+  random: () => ({ nums: randList(rand(5, 8), 1, 6).join(', '), k: String(rand(8, 30)) }),
+  code: `
+long countSubarrays(int[] nums, long k) {
+    long sum = 0, total = 0;
+    int left = 0;
+    for (int right = 0; right < nums.length; right++) {
+        sum += nums[right];              //@take
+        while (sum * (right - left + 1) >= k) { //@drop
+            sum -= nums[left];           //@drop
+            left++;                      //@drop
+        }
+        total += right - left + 1;       //@add
+    }
+    return total;                        //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length; let l = 0, sum = 0, total = 0;
+    const scene = (r, tone, end) => [
+      ...Slide('v', a, end ? 0 : l, end ? -1 : r, { tone, pins: !end && l <= r }).map((b) => (end && b.k === 'box' ? { ...b, o: 1 } : b)), !end && l > r && Pin('R', X(r, n), .8, 0, 'RIGHT', 'b'),
+      ...(tone === 'g' && !end ? Array.from({ length: r - l + 1 }, (_, i) => Tile(`g${i}`, (X(l + i, n) + X(r, n)) / 2, 1.5 + i * .34, (r - l - i + 1) * 1.08 - .2, .2, 'g')) : []),
+      ...Notes('t', [['t', `total ${total}`, 'g']], { w: 2.6, z: 5 }),
+    ];
+    const e = (r, c) => `${chip(sum, 'a')}${op('×')}${chip(r - l + 1, 'b')}${op('=')}${chip(sum * (r - l + 1), c)}${op(c === 'r' ? '≥' : '<')}${chip(k, 'p')}`;
+    for (let r = 0; r < n; r++) {
+      sum += a[r]; let first = true;
+      while (sum * (r - l + 1) >= k) {
+        S.push({ s: scene(r, 'r'), v: { left: l, right: r, sum, score: sum * (r - l + 1), total }, e: e(r, 'r'), l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`Score ${sum * (r - l + 1)} is too high`, `Score ${sum * (r - l + 1)} zyada hai`), m: l === r ? tr(`Even ${a[r]} alone is too much. Remove it, and the window is empty.`, `Akela ${a[r]} bhi zyada hai. Use hatao, window khaali ho jayegi.`) : tr(`Remove ${a[l]} from the left. The sum gets smaller and so does the length, so the score drops twice.`, `Left se ${a[l]} hatao. Sum bhi ghatega aur length bhi, isliye score dono taraf se girega.`) });
+        sum -= a[l]; l++; first = false;
+      }
+      const len = r - l + 1; total += len;
+      S.push({ s: scene(r, len ? 'g' : 'a'), v: { left: l, right: r, sum, score: sum * len, total }, e: len ? e(r, 'g') : '', l: first ? ['take', 'add'] : 'add', c: len ? 'g' : 'n', p: 0, t: len ? tr(`Add ${len} subarray${len > 1 ? 's' : ''}`, `${len} subarray jodo`) : tr('Empty window: add 0', 'Khaali window: 0 jodo'), m: len ? tr(`The window is cheap enough, so every shorter part ending at index ${r} is too. The green lines show them. Total: <b>${total}</b>.`, `Window sasti hai, isliye index ${r} par khatam hone wala har chhota hissa bhi sasta hai. Green lines wahi hain. Total: <b>${total}</b>.`) : tr(`No subarray that ends at index ${r} has a score below ${k}. Total stays <b>${total}</b>.`, `Index ${r} par khatam hone wale kisi subarray ka score ${k} se kam nahi. Total <b>${total}</b> hi hai.`) });
+    }
+    S.push({ s: scene(n - 1, 'g', true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} subarray${total === 1 ? '' : 's'} in total`, `Total ${total} subarrays`), m: tr(`For each end we counted all good starts with one addition. Answer: <b>${total}</b>.`, `Har end ke liye saare sahi starts ek addition se gin liye. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('scores checked', 'scores check kiye'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Left never goes back. A longer window starting earlier would only have a higher score.', 'left kabhi peeche nahi jata. Pehle se shuru hone wali lambi window ka score aur zyada hi hoga.'),
+});
+</script>
+</body>
+</html>

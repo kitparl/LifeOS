@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sliding Window Maximum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sliding Window Maximum', time: 'O(n)', space: 'O(k)',
+  problem: tr('A window of k numbers slides over the array. Write the maximum of each position.', 'k numbers ki window array par chalti hai. Har position ka maximum likho.'),
+  idea: {
+    title: tr('Who will be captain?', 'Captain kaun banega?'),
+    story: tr('Players join a team and leave after k days. The strongest is captain. When a stronger player joins, all weaker ones who joined earlier can stop hoping: they leave first and are never the strongest. So keep only a line of players who still have a chance.', 'Players team mein aate hain aur k din baad chale jate hain. Sabse strong captain hota hai. Koi zyada strong aaye to pehle se aaye kamzor players ka chance khatam: woh pehle jayenge aur kabhi sabse strong nahi honge. Isliye sirf un players ki line rakho jinka chance bacha hai.'),
+    map: [[tr('Line of hopefuls', 'Ummeedwaron ki line'), tr('<b class="tp">line</b>, a deque of indexes', '<b class="tp">line</b>, indexes ka deque')], [tr('Captain', 'Captain'), tr('<b class="tg">front</b> of the line', 'Line ka <b class="tg">front</b>')], [tr('Weaker ones give up', 'Kamzor hat jate hain'), tr('Remove from the <b class="tr">back</b>', '<b class="tr">Back</b> se hatao')]],
+    trick: tr('A number that is <b>older and smaller</b> can never be the maximum again. Remove it, and the line is always sorted from big to small.', 'Jo number <b>purana bhi hai aur chhota bhi</b>, woh phir kabhi maximum nahi banega. Use hatao, to line hamesha bade se chhote order mein rahegi.'),
+    when: [tr('Max or min of every window', 'Har window ka max ya min'), tr('Fixed or moving window over a list', 'List par fixed ya chalti window'), tr('Checking the k values each time is too slow', 'Har baar k values dekhna slow ho')],
+    trap: tr('storing values instead of <b>indexes</b>. Without the index you cannot tell when the front has left the window.', '<b>index</b> ki jagah value rakhna. Index ke bina pata nahi chalega ki front window se kab nikla.'),
+  },
+  legend: [['a', 'Window'], ['p', tr('Line (deque)', 'Line (deque)')], ['g', 'Maximum']],
+  badge: (i) => ['K', i.k],
+  ask: tr('A new number arrived. What now?', 'Naya number aaya. Ab kya?'),
+  choices: [[tr('Clean the line', 'Line saaf karo'), tr('too old or too small', 'purana ya chhota'), 'r'], [tr('Front is the max', 'Front hi max hai'), tr('window is full', 'window poori hai'), 'g'], [tr('Just join the line', 'Bas line mein lagao'), tr('window not full yet', 'window abhi adhoori'), 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '1, 3, -1, -3, 5, 3, 6, 7' }, { key: 'k', label: tr('Window size k', 'Window size k'), value: '3' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 9, -999, 999); return { nums, k: int(r.k, 'k', 1, nums.length) }; },
+  random: () => ({ nums: randList(rand(6, 9), -5, 15).join(', '), k: String(rand(2, 4)) }),
+  code: `
+int[] maxSlidingWindow(int[] nums, int k) {
+    int[] ans = new int[nums.length - k + 1];
+    Deque<Integer> line = new ArrayDeque<>(); // indexes
+    for (int i = 0; i < nums.length; i++) {
+        if (!line.isEmpty() && line.peekFirst() <= i - k)
+            line.pollFirst();           //@old
+        while (!line.isEmpty()
+                && nums[line.peekLast()] <= nums[i])
+            line.pollLast();            //@small
+        line.addLast(i);                //@join
+        if (i >= k - 1)                 //@read
+            ans[i - k + 1] =            //@read
+                nums[line.peekFirst()]; //@read
+    }
+    return ans;                         //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length, ans = []; let q = [];
+    const scene = (i, o = {}) => [
+      ...Slide('v', a, Math.max(0, i - k + 1), o.end ? -1 : i, { pins: false, c: (j) => (j === o.max ? 'g' : j === i ? 'b' : 'a') }).map((b) => (o.end && b.k === 'box' ? { ...b, o: .55 } : b)),
+      !o.end && Pin('I', X(i, n), 1.04, 0, 'NEW', 'b'),
+      !o.end && Text('lt', X(0, n) - 1.3, .2, 2.3, 'LINE', 'p', { size: .34 }), !o.end && Tile('lt2', 0, 2.3, n * 1.08, 1, 'p', { o: .7 }),
+      ...(o.end ? [] : q.map((j, p) => Box(`q${j}`, X(p, n), 0, 2.3, a[j], o.out?.includes(j) ? 'r' : !p ? 'g' : 'p', { h: .6, d: .6 }))),
+      ...ans.map((x, p) => Box(`a${p}`, X(p, n), 0, 4.7, x, 'g', { h: .6, d: .6, o: o.end ? 1 : .8 })), Text('at', X(0, n) - 1.3, .2, 4.7, 'ANS', 'g', { size: .34 }),
+    ];
+    const v = (i) => ({ i, line: q.map((j) => a[j]).join(' ') || '–', ans: ans.join(' ') || '–' });
+    for (let i = 0; i < n; i++) {
+      const old = q.length && q[0] <= i - k ? [q[0]] : [], small = q.filter((j) => !old.includes(j) && a[j] <= a[i]), out = [...old, ...small];
+      if (out.length) {
+        const list = small.map((j) => a[j]).join(', ');
+        S.push({ s: scene(i, { out }), v: v(i), l: [old.length && 'old', small.length && 'small'].filter(Boolean), c: 'r', p: 0, t: old.length && small.length ? tr('One is too old, others are too small', 'Ek purana hai, baaki chhote hain') : old.length ? tr(`${a[old[0]]} has left the window`, `${a[old[0]]} window se nikal gaya`) : tr(`${a[i]} beats ${list}`, `${a[i]} ne ${list} ko haraya`), m: tr(`${old.length ? `Index ${old[0]} is outside the last ${k} places, so remove it from the front. ` : ''}${small.length ? `${list}: older and not bigger than ${a[i]}, so ${small.length > 1 ? 'they' : 'it'} can never be the maximum again.` : ''}`, `${old.length ? `Index ${old[0]} last ${k} jagah ke bahar hai, use front se hatao. ` : ''}${small.length ? `${list}: ${a[i]} se purana aur bada bhi nahi, isliye ab kabhi maximum nahi banega.` : ''}`) });
+      }
+      q = q.filter((j) => !out.includes(j)); q.push(i);
+      const full = i >= k - 1; if (full) ans.push(a[q[0]]);
+      S.push({ s: scene(i, { max: full ? q[0] : -1 }), v: v(i), e: full ? `${op('max of', 'max')}${chip(a.slice(i - k + 1, i + 1).join(' '), 'a')}${op('=')}${chip(a[q[0]], 'g')}` : '', l: full ? ['join', 'read'] : 'join', c: full ? 'g' : 'n', p: full ? 1 : 2, t: full ? tr(`Maximum is ${a[q[0]]}`, `Maximum ${a[q[0]]} hai`) : tr(`${a[i]} joins the line`, `${a[i]} line mein laga`), m: full ? tr(`${a[i]} joined the back. The line goes from big to small, so the front, <b>${a[q[0]]}</b>, is the maximum. No search needed.`, `${a[i]} peeche laga. Line bade se chhote order mein hai, isliye front <b>${a[q[0]]}</b> hi maximum hai. Dhoondna nahi pada.`) : tr(`The window has only ${i + 1} of ${k} numbers, so there is nothing to write yet.`, `Window mein ${k} mein se sirf ${i + 1} numbers hain, isliye abhi kuch likhna nahi.`) });
+    }
+    S.push({ s: scene(n - 1, { end: true }), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('All maximums are written', 'Saare maximum likh diye'), m: tr(`There are ${ans.length} window position${ans.length > 1 ? 's' : ''}. Each number joined the line once and left at most once.`, `Window ki ${ans.length} positions hain. Har number line mein ek baar laga aur zyada se zyada ek baar hata.`) });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Search each window again', 'Har window dobara dekho'), big: 'O(n·k)', grow: (n) => n * n / 10, count: ({ nums: { length: n }, k }) => (n - k + 1) * k },
+  fast: { name: tr('Keep a sorted line', 'Sorted line rakho'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('The slider uses k = n / 10. The line does its cleaning only once per number, so k does not matter.', 'Slider mein k = n / 10 hai. Line har number ko ek hi baar saaf karti hai, isliye k se fark nahi padta.'),
+});
+</script>
+</body>
+</html>

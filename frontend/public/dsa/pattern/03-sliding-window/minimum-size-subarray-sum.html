@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Size Subarray Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Size Subarray Sum', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the shortest subarray whose sum is at least target.', 'Sabse chhota subarray dhoondo jiska sum target ya usse zyada ho.'),
+  idea: {
+    title: tr('Filling a bucket with bottles', 'Bottles se balti bharna'),
+    story: tr('Bottles stand in a row and the bucket needs a certain amount of water. Pour in bottles from the right until the bucket is full. Then take away bottles from the left while it is still full. How few bottles side by side are enough?', 'Bottles line mein rakhi hain aur balti ko ek fixed matra mein paani chahiye. Right se bottles daalte jao jab tak balti bhar na jaye. Phir left se bottles hatao jab tak bhari rahe. Paas-paas ki kam se kam kitni bottles kaafi hain?'),
+    map: [[tr('Water in the bucket', 'Balti ka paani'), '<b class="ta">sum</b>'], [tr('Pour one more bottle', 'Ek aur bottle daalo'), tr('<b class="tb">right++</b>, sum grows', '<b class="tb">right++</b>, sum badhta hai')], [tr('Take one away', 'Ek bottle hatao'), tr('<b class="ta">left++</b>, sum falls', '<b class="ta">left++</b>, sum ghatta hai')]],
+    trick: tr('All numbers are positive. So adding always makes the sum bigger and removing always makes it smaller. That is why we never need to go back.', 'Saare numbers positive hain. Isliye jodne se sum hamesha badhta hai aur hatane se hamesha ghatta hai. Isi wajah se kabhi peeche nahi jaana padta.'),
+    when: [tr('Shortest subarray with sum ≥ target', 'Sum ≥ target wala sabse chhota subarray'), tr('All values are positive', 'Saari values positive hon'), tr('The part must be connected', 'Hissa juda hua hona chahiye')],
+    trap: tr('using this with negative numbers. Then removing a number can make the sum bigger and the logic breaks.', 'negative numbers ke saath use karna. Tab number hatane se sum badh sakta hai aur logic toot jata hai.'),
+  },
+  legend: [['a', tr('In the window', 'Window ke andar')], ['g', tr('Sum is enough', 'Sum kaafi hai')]],
+  badge: (i) => ['TARGET', i.target],
+  ask: tr('Is the sum enough? What next?', 'Sum kaafi hai? Ab kya?'),
+  choices: [[tr('Grow right', 'Right se badhao'), 'sum < target', 'b'], [tr('Save, then shrink', 'Save karo, chhota karo'), 'sum ≥ target', 'g']],
+  inputs: [{ key: 'target', label: 'target', value: '7' }, { key: 'nums', label: tr('Positive numbers (1 to 10)', 'Positive numbers (1 se 10)'), value: '2, 3, 1, 2, 4, 3' }],
+  parse: (r) => ({ target: int(r.target, 'target', 1, 99999), nums: ints(r.nums, 'Numbers', 1, 10, 1, 9999) }),
+  random: () => ({ target: String(rand(7, 14)), nums: randList(rand(6, 9), 1, 7).join(', ') }),
+  code: `
+int minSubArrayLen(int target, int[] nums) {
+    int left = 0, sum = 0;
+    int best = Integer.MAX_VALUE;
+    for (int right = 0; right < nums.length; right++) {
+        sum += nums[right];              //@grow
+        while (sum >= target) {          //@save
+            best = Math.min(best,        //@save
+                       right - left + 1); //@save
+            sum -= nums[left];           //@drop
+            left++;                      //@drop
+        }
+    }
+    return best == Integer.MAX_VALUE     //@done
+            ? 0 : best;                  //@done
+}`,
+  run({ target, nums: a }) {
+    const S = [], n = a.length, top = Math.max(...a), h = (i) => .55 + (a[i] / top) * 1.1; let l = 0, sum = 0, best = null;
+    const scene = (lo, hi, ok, end) => [...Slide('v', a, lo, hi, { tone: ok ? 'g' : 'a', h, pins: !end }), ...(end ? [] : [Box('fill', 0, 0, 2.75, `${sum} / ${target}`, ok ? 'g' : 'a', { w: Math.max(1.4, Math.min(1, sum / target) * 5), h: .5, d: .5 }), Tile('cup', 0, 2.75, 5.3, .8, ok ? 'g' : 'n')])];
+    const v = (r) => ({ left: l, right: r, sum, best: best ? best[1] - best[0] + 1 : '–' }), e = (ok) => `${op('sum')}${chip(sum, ok ? 'g' : 'a')}${op(ok ? '≥' : '<')}${chip(target, 'p')}`;
+    for (let r = 0; r < n; r++) {
+      sum += a[r];
+      if (sum < target) S.push({ s: scene(l, r), v: v(r), e: e(), l: 'grow', c: 'b', p: r < n - 1 ? 0 : undefined, t: tr(`Sum ${sum} is not enough`, `Sum ${sum} kaafi nahi`), m: r < n - 1 ? tr(`We need ${target - sum} more. All numbers are positive, so taking one more on the right can only help.`, `${target - sum} aur chahiye. Saare numbers positive hain, isliye right se ek aur lena hi kaam aayega.`) : tr(`We need ${target - sum} more, but there are no numbers left on the right.`, `${target - sum} aur chahiye, par right mein koi number nahi bacha.`) });
+      let first = true;
+      while (sum >= target) {
+        const len = r - l + 1, up = !best || len < best[1] - best[0] + 1; if (up) best = [l, r];
+        S.push({ s: scene(l, r, true), v: v(r), e: e(true), l: [first && 'grow', 'save', 'drop'].filter(Boolean), c: up ? 'g' : 'a', p: 1, t: up ? tr(`Enough with ${len} number${len > 1 ? 's' : ''}: new best`, `${len} number mein kaafi: naya best`) : tr(`Enough, but length ${len} is not shorter`, `Kaafi hai, par length ${len} chhoti nahi`), m: tr(`Now remove ${a[l]} from the left and see: ${sum} − ${a[l]} = <b>${sum - a[l]}</b>. ${sum - a[l] >= target ? 'Still enough!' : 'That is too little, so we will grow again.'}`, `Ab left se ${a[l]} hatao aur dekho: ${sum} − ${a[l]} = <b>${sum - a[l]}</b>. ${sum - a[l] >= target ? 'Abhi bhi kaafi!' : 'Yeh kam hai, isliye phir badhayenge.'}`) });
+        sum -= a[l]; l++; first = false;
+      }
+    }
+    const len = best ? best[1] - best[0] + 1 : 0;
+    S.push({ s: best ? scene(best[0], best[1], true, true) : scene(0, -1, false, true), v: { answer: len }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`Shortest length: ${len}`, `Sabse chhoti length: ${len}`) : tr('Even all numbers are not enough', 'Saare numbers milkar bhi kam hain'), m: best ? tr(`${a.slice(best[0], best[1] + 1).join(' + ')} reaches ${target}. No shorter part does. Answer: <b>${len}</b>.`, `${a.slice(best[0], best[1] + 1).join(' + ')} se ${target} poora hota hai. Isse chhota koi hissa nahi. Answer: <b>${len}</b>.`) : tr(`The total is only ${sum}, less than ${target}. Answer: <b>0</b>.`, `Total sirf ${sum} hai, ${target} se kam. Answer: <b>0</b>.`) });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Sum up from every start', 'Har start se sum karo'), big: 'O(n²)', grow: (n) => n * n / 2, count({ nums: a, target }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i, s = 0; j < a.length && s < target; j++) { s += a[j]; c++; } return c; } },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count({ nums: a, target }) { let c = 0, s = 0, l = 0; for (const x of a) { s += x; c++; while (s >= target) { s -= a[l++]; c++; } } return c; } },
+  why: tr('Each number is added once and removed at most once, so there are at most 2n steps.', 'Har number ek baar judta aur zyada se zyada ek baar hatta hai, isliye max 2n steps.'),
+});
+</script>
+</body>
+</html>

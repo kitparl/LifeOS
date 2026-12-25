@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subarrays with K Different Integers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarrays with K Different Integers', time: 'O(n)', space: 'O(n)',
+  problem: tr('Count the subarrays that contain exactly k different values.', 'Aise subarrays gino jinmein theek k alag values hon.'),
+  idea: {
+    title: tr('Two friends and one leader', 'Do dost aur ek leader'),
+    story: tr('A leader walks along a line of flags. Two friends follow. Far stays as far back as possible while seeing at most k colours. Near comes closer until only k − 1 colours are left. Every place from Far up to just before Near sees exactly k colours.', 'Leader jhandon ki line par chalta hai. Do dost peeche hain. Far itna peeche rehta hai jitna ho sake, jab tak max k rang dikhein. Near itna paas aata hai ki sirf k − 1 rang bachein. Far se lekar Near ke theek pehle tak har jagah se exactly k rang dikhte hain.'),
+    map: [[tr('Leader', 'Leader'), tr('<b class="tb">right</b>, the end of the subarray', '<b class="tb">right</b>, subarray ka end')], [tr('Far friend', 'Far dost'), tr('<b class="ta">far</b>: at most k kinds', '<b class="ta">far</b>: max k kinds')], [tr('Near friend', 'Near dost'), tr('<b class="tp">near</b>: at most k − 1 kinds', '<b class="tp">near</b>: max k − 1 kinds')]],
+    trick: tr('"Exactly k" is hard for one window. But exactly k = <b>at most k</b> minus <b>at most k − 1</b>. So use two left edges and add <b>near − far</b>.', '"Exactly k" ek window ke liye mushkil hai. Par exactly k = <b>at most k</b> minus <b>at most k − 1</b>. Isliye do left edges rakho aur <b>near − far</b> jodo.'),
+    when: [tr('"Count subarrays with <b>exactly</b> k…"', '"<b>Exactly</b> k wale subarrays gino…"'), tr('"At most k" would be easy', '"At most k" aasaan hota'), tr('Several starts work for one end', 'Ek end ke liye kai starts chalte hon')],
+    trap: tr('adding only 1 for each end. Often many starts work, and all of them count.', 'har end ke liye sirf 1 jodna. Aksar kai starts chalte hain aur sab ginne hote hain.'),
+  },
+  legend: [['g', tr('Good starts', 'Sahi starts')], ['a', tr('Rest of the window', 'Baaki window')], ['r', tr('Too many kinds', 'Zyada kinds')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('The subarray ends at RIGHT. What now?', 'Subarray RIGHT par khatam hota hai. Ab kya?'),
+  choices: [[tr('Move far', 'far badhao'), tr('more than k kinds', 'k se zyada kinds'), 'r'], [tr('Add 0', '0 jodo'), tr('fewer than k kinds', 'k se kam kinds'), 'n'], [tr('Add starts', 'Starts jodo'), 'near − far', 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers from 1 to n (1 to 9)', 'Numbers 1 se n tak (1 se 9)'), value: '1, 2, 1, 2, 3' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 9, 1, r.nums.split(',').length); return { nums, k: int(r.k, 'k', 1, nums.length) }; },
+  random: () => ({ nums: randList(rand(6, 8), 1, 4).join(', '), k: String(rand(2, 3)) }),
+  code: `
+int subarraysWithKDistinct(int[] nums, int k) {
+    int n = nums.length, total = 0;
+    int[] a = new int[n + 1], b = new int[n + 1];
+    int far = 0, near = 0, kindsA = 0, kindsB = 0;
+    for (int right = 0; right < n; right++) {
+        if (a[nums[right]]++ == 0) kindsA++; //@take
+        if (b[nums[right]]++ == 0) kindsB++; //@take
+        while (kindsA > k)                //@far
+            if (--a[nums[far++]] == 0) kindsA--; //@far
+        while (kindsB > k - 1)            //@near
+            if (--b[nums[near++]] == 0) kindsB--; //@near
+        total += near - far;              //@add
+    }
+    return total;                         //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length, kinds = (l, r) => new Set(a.slice(l, r + 1)).size; let far = 0, near = 0, total = 0;
+    const scene = (r, bad, end) => [
+      ...Slide('v', a, end ? 0 : far, end ? -1 : r, { tone: bad ? 'r' : 'a', pins: false, c: (i) => (bad ? 'r' : i < near ? 'g' : 'a') }).map((b) => (end && b.k === 'box' ? { ...b, o: 1 } : b)),
+      !end && !bad && near > far && Text('st', (X(far, n) + X(near - 1, n)) / 2, 0, 1.75, `${near - far} start${near - far > 1 ? 's' : ''}`, 'g', { size: .4 }),
+      !end && Pin('F', X(far, n), 1.04, 0, 'FAR', 'a'), !end && !bad && near <= r && Pin('N', X(near, n), 1.04, 0, 'NEAR', 'p'), !end && Pin('R', X(r, n), 1.04, 0, 'RIGHT', 'b'),
+      ...Notes('t', [['t', `total ${total}`, 'g']], { w: 2.6, z: 3.8 }),
+    ];
+    for (let r = 0; r < n; r++) {
+      const c = kinds(far, r);
+      if (c > k) {
+        const s = scene(r, true), from = far; while (kinds(far, r) > k) far++;
+        S.push({ s, v: { right: r, far: from, kinds: c, total }, e: `${op('kinds')}${chip(c, 'r')}${op('>')}${chip(k, 'p')}`, l: ['take', 'far'], c: 'r', p: 0, t: tr(`${a[r]} makes ${c} kinds. Too many`, `${a[r]} se ${c} kinds ho gaye. Zyada hain`), m: tr(`Far moves right until one kind has disappeared: from index ${from} to <b>${far}</b>. It never goes back.`, `Far right jata hai jab tak ek kind gayab na ho: index ${from} se <b>${far}</b>. Woh kabhi peeche nahi aata.`) });
+      }
+      near = Math.max(near, far); while (kinds(near, r) > k - 1) near++;
+      const add = near - far; total += add;
+      S.push({ s: scene(r), v: { right: r, far, near, total }, e: add ? `${chip(near, 'p')}${op('−')}${chip(far, 'a')}${op('=')}${chip(`+${add}`, 'g')}` : '', l: c > k ? ['near', 'add'] : ['take', 'near', 'add'], c: add ? 'g' : 'n', p: add ? 2 : 1, t: add ? tr(`${add} subarray${add > 1 ? 's end' : ' ends'} here`, `${add} subarray yahan khatam hote hain`) : tr('Not enough kinds yet', 'Abhi kinds kam hain'), m: add ? tr(`Start at ${add > 1 ? `any index from ${far} to ${near - 1}` : `index ${far}`}: exactly ${k} kind${k > 1 ? 's' : ''}. From index ${near} on it would be only ${k - 1}. Total: <b>${total}</b>.`, `${add > 1 ? `Index ${far} se ${near - 1} tak kahin se bhi` : `Index ${far} se`} shuru karo: exactly ${k} kinds. Index ${near} se sirf ${k - 1} bachenge. Total: <b>${total}</b>.`) : tr(`There are only ${c} kinds so far, but we need ${k}. No start works for this end.`, `Abhi sirf ${c} kinds hain, chahiye ${k}. Is end ke liye koi start nahi chalta.`) });
+    }
+    S.push({ s: scene(n - 1, false, true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} subarray${total === 1 ? '' : 's'} in total`, `Total ${total} subarrays`), m: tr(`Each has exactly ${k} different value${k > 1 ? 's' : ''}. Far, near and right only moved forward. Answer: <b>${total}</b>.`, `Har ek mein exactly ${k} alag values hain. Far, near aur right sirf aage badhe. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Two left edges', 'Do left edges'), big: 'O(n)', grow: (n) => 3 * n, count: ({ nums: a, k }) => { let f = 0, m = 0; const d = (l, r) => new Set(a.slice(l, r + 1)).size; a.forEach((_, r) => { while (d(f, r) > k) f++; while (d(m, r) > k - 1) m++; }); return a.length + f + m; } },
+  why: tr('Three markers walk once over the array, so the work is at most 3n. Many subarrays are counted with one subtraction.', 'Teen markers array par ek ek baar chalte hain, isliye kaam max 3n hai. Kai subarrays ek subtraction se gin liye jate hain.'),
+});
+</script>
+</body>
+</html>

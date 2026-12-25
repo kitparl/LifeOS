@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Repeated DNA Sequences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Repeated DNA Sequences', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find every 10-letter piece of the DNA that occurs more than once.', 'DNA ka har 10-letter tukda dhoondo jo ek se zyada baar aata hai.'),
+  idea: {
+    title: tr('A stamp with ten letters', 'Das letters wali stamp'),
+    story: tr('Put a frame of ten letters on a long paper strip. Write what you see in a notebook, then move the frame by one letter. If the notebook already has the same ten letters, you have found a repeat.', 'Lambi paper strip par das letters ka frame rakho. Jo dikhe use notebook mein likho, phir frame ko ek letter aage karo. Agar notebook mein wahi das letters pehle se hain, to repeat mil gaya.'),
+    map: [[tr('The frame', 'Frame'), tr('Window of fixed size <b class="ta">10</b>', 'Fixed size <b class="ta">10</b> ki window')], [tr('The notebook', 'Notebook'), tr('<b class="tp">seen</b> (a set)', '<b class="tp">seen</b> (ek set)')], [tr('Marked as repeat', 'Repeat ka nishaan'), tr('<b class="tg">twice</b> (a set too)', '<b class="tg">twice</b> (yeh bhi set)')]],
+    trick: tr('Do not compare pieces with each other. A <b>set</b> answers "have I seen this?" at once: <b>add</b> returns false when it is already there.', 'Tukdon ko aapas mein compare mat karo. <b>Set</b> turant bata deta hai "yeh pehle dekha hai?": pehle se ho to <b>add</b> false deta hai.'),
+    when: [tr('Pieces of a <b>fixed</b> length', '<b>Fixed</b> length ke tukde'), tr('"Occurs more than once"', '"Ek se zyada baar aata hai"'), tr('Pieces may overlap', 'Tukde overlap kar sakte hain')],
+    trap: tr('using a list for the result. A piece seen three times would be listed twice, so use a set.', 'result ke liye list lena. Teen baar dikha tukda do baar aa jayega, isliye set use karo.'),
+  },
+  legend: [['a', tr('Window of 10', '10 ki window')], ['p', tr('Seen once', 'Ek baar dekha')], ['g', tr('Repeated', 'Repeat')]],
+  ask: tr('Is this piece already in the notebook?', 'Yeh tukda notebook mein pehle se hai?'),
+  choices: [[tr('New: write it down', 'Naya: likh lo'), tr('goes into seen', 'seen mein jayega'), 'p'], [tr('Seen before!', 'Pehle dekha hai!'), tr('goes into twice', 'twice mein jayega'), 'g']],
+  inputs: [{ key: 's', label: tr('A, C, G, T (1 to 17)', 'A, C, G, T (1 se 17)'), value: 'ACGACGACGACGAC' }],
+  parse: (r) => ({ s: letters(r.s.toUpperCase(), 'DNA', 1, 17, /^[ACGT]+$/) }),
+  random() { const u = Array.from({ length: rand(2, 5) }, () => 'ACGT'[rand(0, 3)]).join(''), a = [...u.repeat(9).slice(0, rand(13, 16))]; if (rand(0, 3) === 0) a[rand(0, a.length - 1)] = 'ACGT'[rand(0, 3)]; return { s: a.join('') }; },
+  code: `
+String[] findRepeatedDnaSequences(String s) {
+    Set<String> seen = new HashSet<>();
+    Set<String> twice = new LinkedHashSet<>();
+    for (int left = 0; left + 10 <= s.length(); left++) {
+        String piece = s.substring(left, left + 10); //@cut
+        if (!seen.add(piece))        //@seen
+            twice.add(piece);        //@twice
+    }
+    return twice.toArray(new String[0]); //@done
+}`,
+  run({ s }) {
+    const S = [], a = [...s], seen = [], twice = new Set(), n = a.length;
+    const scene = (l, hit, end) => [
+      ...Slide('c', a, l, end ? -1 : l + 9, { tone: hit ? 'g' : 'a', pins: !end }).map((b) => (end && b.k === 'box' ? { ...b, o: .7 } : b)),
+      ...seen.map((p, i) => Box(`p${p}`, ((i % 3) - 1) * 4.2, 0, 2.2 + Math.floor(i / 3) * .95, p, twice.has(p) ? 'g' : p === hit ? 'y' : 'p', { w: 3.9, h: .56, d: .6 })),
+    ];
+    for (let l = 0; l + 10 <= n; l++) {
+      const p = s.slice(l, l + 10), old = seen.includes(p), again = twice.has(p);
+      if (old) twice.add(p); else seen.push(p);
+      S.push({ s: scene(l, old && p), v: { left: l, seen: seen.length, twice: twice.size }, e: chip(p, old ? 'g' : 'a'), l: old ? ['cut', 'seen', 'twice'] : ['cut', 'seen'], c: old ? 'g' : 'p', p: old ? 1 : 0, t: old ? tr('This piece was here before', 'Yeh tukda pehle aa chuka hai') : tr('A new piece', 'Naya tukda'), m: old ? tr(`Index ${l} shows the same ten letters again. ${again ? 'It is already in <b>twice</b>, so the set does not list it again.' : 'Put it into <b>twice</b>.'}`, `Index ${l} par wahi das letters phir dikhe. ${again ? 'Yeh pehle se <b>twice</b> mein hai, set ise dobara nahi likhta.' : 'Ise <b>twice</b> mein daalo.'}`) : tr(`Write the ten letters from index ${l} to ${l + 9} into the notebook, then move by one.`, `Index ${l} se ${l + 9} ke das letters notebook mein likho, phir ek aage badho.`) });
+    }
+    S.push({ s: scene(0, null, true), v: { answer: `[${[...twice].map((x) => `"${x}"`).join(', ')}]` }, l: 'done', c: twice.size ? 'g' : 'r', t: twice.size ? tr(`${twice.size} repeated piece${twice.size > 1 ? 's' : ''}`, `${twice.size} tukde repeat hue`) : tr('No piece repeats', 'Koi tukda repeat nahi'), m: n < 10 ? tr(`The DNA has only ${n} letters, so there is no piece of 10 at all.`, `DNA mein sirf ${n} letters hain, isliye 10 ka koi tukda hi nahi.`) : tr(`We cut ${n - 9} piece${n > 10 ? 's' : ''} and looked each one up once. The green ones occur more than once.`, `Humne ${n - 9} tukde kaate aur har ek ko ek baar dekha. Green wale ek se zyada baar aate hain.`) });
+    return S;
+  },
+  unit: tr('pieces compared', 'tukde compare kiye'),
+  slow: { name: tr('Compare every two pieces', 'Har do tukdon ko compare karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => (n < 10 ? 0 : (n - 9) * (n - 10) / 2) },
+  fast: { name: tr('Look it up in a set', 'Set mein dekho'), big: 'O(n)', grow: (n) => n, count: ({ s: { length: n } }) => Math.max(0, n - 9) },
+  why: tr('The length is always 10, so making and looking up one piece takes the same small time for any n.', 'Length hamesha 10 hai, isliye ek tukda banana aur dhoondna har n ke liye utna hi chhota kaam hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Index of the First Occurrence in a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'First Occurrence in a String', time: 'O(n·m)', space: 'O(1)',
+  problem: tr('Find the first place where needle appears inside haystack.', 'haystack mein needle pehli baar kahan aata hai, woh jagah dhoondo.'),
+  idea: {
+    title: tr('Weigh the box before opening it', 'Dibba kholne se pehle tolo'),
+    story: tr('You look for a box with certain things in it. Opening every box is slow. So first put it on the scale. Wrong weight? It cannot be your box. Right weight? Then open it and look carefully, because another box may weigh the same.', 'Ek khaas saaman wala dibba dhoondna hai. Har dibba kholna slow hai. Isliye pehle tolo. Weight galat? Woh tumhara dibba nahi. Weight sahi? Tab kholo aur dhyan se dekho, kyunki doosre dibbe ka weight bhi same ho sakta hai.'),
+    map: [[tr('Weight of your box', 'Tumhare dibbe ka weight'), tr('<b class="tp">want</b>: letter sum of needle', '<b class="tp">want</b>: needle ka letter sum')], [tr('Weight on the scale', 'Taraazu par weight'), tr('<b class="ta">have</b>: letter sum of the window', '<b class="ta">have</b>: window ka letter sum')], [tr('Open and look', 'Khol kar dekho'), tr('compare letter by letter', 'letter by letter compare')]],
+    trick: tr('Give letters numbers: a = 1, b = 2 … The window sum changes with one plus and one minus. Compare letters only when the <b>sums are equal</b>.', 'Letters ko number do: a = 1, b = 2 … Window ka sum ek plus aur ek minus se badalta hai. Letters tabhi compare karo jab <b>sums barabar</b> hon.'),
+    when: [tr('Find a fixed word in a long text', 'Lambe text mein ek fixed word dhoondna'), tr('Window size = length of the word', 'Window size = word ki length'), tr('Rolling hash (Rabin–Karp) uses the same idea', 'Rolling hash (Rabin–Karp) bhi yahi idea hai')],
+    trap: tr('trusting the sum alone. “ab” and “ba” have the same sum, so always check the letters too.', 'sirf sum par bharosa karna. “ab” aur “ba” ka sum same hai, isliye letters bhi zaroor dekho.'),
+  },
+  legend: [['a', 'Window'], ['y', tr('Same sum', 'Same sum')], ['g', 'Match']],
+  badge: (i) => ['NEEDLE', i.needle],
+  ask: tr('Compare the sums. What now?', 'Sums compare karo. Ab kya?'),
+  choices: [[tr('Slide on', 'Aage badho'), tr('sums differ', 'sums alag'), 'n'], [tr('False alarm, slide', 'Dhokha, aage badho'), tr('same sum, other letters', 'same sum, alag letters'), 'y'], [tr('✓ Found', '✓ Mil gaya'), tr('same letters', 'same letters'), 'g']],
+  inputs: [{ key: 'haystack', label: tr('haystack: a to z (1 to 13)', 'haystack: a se z (1 se 13)'), value: 'dasbutsad' }, { key: 'needle', label: tr('needle: a to z (1 to 10)', 'needle: a se z (1 se 10)'), value: 'sad' }],
+  parse: (r) => ({ haystack: letters(r.haystack, 'haystack', 1, 13), needle: letters(r.needle, 'needle', 1, 10) }),
+  random() { const h = Array.from({ length: rand(8, 11) }, () => 'abcd'[rand(0, 3)]).join(''), i = rand(2, h.length - 3); return { haystack: h, needle: rand(0, 3) ? h.slice(i, i + rand(2, 3)) : 'dab' }; },
+  code: `
+int strStr(String haystack, String needle) {
+    int m = needle.length(), want = 0, have = 0;
+    for (char c : needle.toCharArray())
+        want += c - 'a' + 1;
+    for (int i = 0; i < haystack.length(); i++) {
+        have += haystack.charAt(i) - 'a' + 1; //@in
+        if (i >= m)
+            have -= haystack.charAt(i - m) - 'a' + 1; //@out
+        int start = i - m + 1;
+        if (start >= 0 && have == want         //@sum
+                && haystack.startsWith(needle, start)) //@look
+            return start;                      //@yes
+    }
+    return -1;                                 //@no
+}`,
+  run({ haystack: h, needle: p }) {
+    const S = [], a = [...h], n = a.length, m = p.length, num = (c) => c.charCodeAt(0) - 96, sum = (s) => [...s].reduce((t, c) => t + num(c), 0), want = sum(p);
+    const scene = (l, tone, end) => [
+      ...Slide('c', a, l, l + m - 1, { tone, pins: false, c: (i) => (tone === 'y' && a[i] === p[i - l] ? 'g' : tone === 'y' ? 'r' : tone) }),
+      ...[...p].map((c, j) => Box(`p${j}`, X(l + j, n), 0, 2.7, c, tone === 'g' ? 'g' : tone === 'y' ? (a[l + j] === c ? 'g' : 'r') : 'p', { h: .6, d: .6 })),
+      !end && l > 0 && Pin('O', X(l - 1, n), .8, 0, 'OUT', 'r'), !end && Pin('N', X(l + m - 1, n), 1.04, 0, 'IN', 'b'),
+      ...(end ? [] : Notes('s', [['h', `have ${sum(h.slice(l, l + m))}`, tone], ['w', `want ${want}`, 'p']], { w: 2.3, z: 4.6 })),
+    ];
+    for (let i = m - 1; i < n; i++) {
+      const l = i - m + 1, w = h.slice(l, i + 1), have = sum(w), same = have === want, ok = w === p;
+      const e = l ? `${chip(sum(h.slice(l - 1, i)))}${op('+')}${chip(num(a[i]), 'b')}${op('−')}${chip(num(a[l - 1]), 'r')}${op('=')}${chip(have, ok ? 'g' : same ? 'y' : 'a')}` : `${[...w].map((c) => chip(num(c), 'a')).join(m < 6 ? op('+') : '')}${op('=')}${chip(have, ok ? 'g' : same ? 'y' : 'a')}`;
+      S.push({ s: scene(l, ok ? 'g' : same ? 'y' : 'a'), v: { i, start: l, have, want }, e, l: ['in', l && 'out', 'sum', same && 'look'].filter(Boolean), c: ok ? 'g' : same ? 'y' : 'n', p: ok ? 2 : same ? 1 : 0,
+        t: ok ? tr(`“${w}”: same sum, same letters`, `“${w}”: sum bhi same, letters bhi`) : same ? tr(`“${w}” has the same sum, but it is not “${p}”`, `“${w}” ka sum same hai, par yeh “${p}” nahi`) : tr(`${have} is not ${want}. Slide on`, `${have}, ${want} nahi hai. Aage badho`),
+        m: ok ? tr(`The scale says ${want} and every letter agrees. This is the first match.`, `Taraazu ${want} dikhata hai aur har letter bhi milta hai. Yahi pehla match hai.`) : same ? tr(`Both have the sum ${want}. So we look at the letters, and one is different. A false alarm.`, `Dono ka sum ${want} hai. Isliye letters dekhe, aur ek alag nikla. Dhokha tha.`) : tr(`${l ? `“${a[i]}” came in and “${a[l - 1]}” went out. ` : ''}“${w}” has a different sum, so it cannot be “${p}”. No letter check needed.`, `${l ? `“${a[i]}” andar aaya, “${a[l - 1]}” bahar gaya. ` : ''}“${w}” ka sum alag hai, isliye yeh “${p}” nahi ho sakta. Letters dekhne hi nahi pade.`) });
+      if (ok) { S.push({ s: scene(l, 'g', true), v: { answer: l }, l: 'yes', c: 'g', t: tr(`Found at index ${l}`, `Index ${l} par mila`), m: tr(`We stop at the first match, so the answer is <b>${l}</b>.`, `Pehle match par hi ruk jate hain, isliye answer <b>${l}</b> hai.`) }); return S; }
+    }
+    S.push({ s: Slide('c', a, 0, -1, { pins: false }), v: { answer: -1 }, l: 'no', c: 'r', t: tr('Not found: −1', 'Nahi mila: −1'), m: n < m ? tr('needle is longer than haystack, so it cannot be inside. Answer: <b>-1</b>.', 'needle, haystack se lamba hai, isliye andar ho hi nahi sakta. Answer: <b>-1</b>.') : tr(`None of the ${n - m + 1} window${n > m ? 's' : ''} was “${p}”. Answer: <b>-1</b>.`, `${n - m + 1} windows mein se koi “${p}” nahi thi. Answer: <b>-1</b>.`) });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Read every window fully', 'Har window poori padho'), big: 'O(n·m)', grow: (n) => n * n / 10, count: ({ haystack: { length: n }, needle: { length: m } }, s) => (n < m ? 0 : (s.length - 1) * m) },
+  fast: { name: tr('Compare sums first', 'Pehle sums compare karo'), big: 'O(n) usually', grow: (n) => 3 * n, count: ({ haystack: { length: n }, needle: { length: m } }, s) => (n < m ? 0 : 2 * m + 2 * (s.length - 2) + s.filter((x) => x.p > 0).length * m) },
+  why: tr('The slider uses m = n / 10. With many false alarms it is still O(n·m) in the worst case. A better hash makes them rare.', 'Slider mein m = n / 10 hai. Bahut saare dhokhe hon to worst case phir bhi O(n·m) hai. Behtar hash se dhokhe kam hote hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Subarrays With Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Subarrays With Sum', time: 'O(n)', space: 'O(1)',
+  problem: tr('The array has only 0 and 1. Count the subarrays whose sum is goal.', 'Array mein sirf 0 aur 1 hain. Jin subarrays ka sum goal hai unhe gino.'),
+  idea: {
+    title: tr('Coins and empty boxes', 'Sikke aur khaali dibbe'),
+    story: tr('Boxes stand in a row. Some hold one coin (1), others are empty (0). You take boxes side by side and want exactly goal coins. Empty boxes at the front change nothing, so you may take them or leave them. Each choice is a different answer.', 'Dibbe line mein hain. Kuch mein ek sikka (1) hai, kuch khaali (0). Paas-paas ke dibbe lene hain aur theek goal sikke chahiye. Shuru ke khaali dibbon se kuch nahi badalta, lo ya chhodo. Har choice ek alag answer hai.'),
+    map: [[tr('Earliest start', 'Sabse pehla start'), tr('<b class="ta">far</b>: sum ≤ goal', '<b class="ta">far</b>: sum ≤ goal')], [tr('First start that is too late', 'Pehla start jo late hai'), tr('<b class="tp">near</b>: sum < goal', '<b class="tp">near</b>: sum < goal')], [tr('Free choices', 'Khuli choices'), '<b class="tg">near − far</b>']],
+    trick: tr('Because of the zeros, one end can have <b>many</b> starts. Keep two left edges: from far up to near − 1 the sum is exactly goal.', 'Zeros ki wajah se ek end ke <b>kai</b> starts ho sakte hain. Do left edges rakho: far se near − 1 tak sum exactly goal hai.'),
+    when: [tr('Count subarrays with an <b>exact</b> sum', '<b>Exact</b> sum wale subarrays ginna'), tr('No negative numbers', 'Negative numbers na hon'), tr('Zeros leave the sum unchanged', 'Zero se sum nahi badalta')],
+    trap: tr('using only one left edge. It skips the starts that differ only by zeros.', 'sirf ek left edge rakhna. Jo starts sirf zeros se alag hain woh chhoot jayenge.'),
+  },
+  legend: [['g', tr('Good starts', 'Sahi starts')], ['a', tr('Rest of the window', 'Baaki window')], ['r', tr('Sum too big', 'Sum zyada')]],
+  badge: (i) => ['GOAL', i.goal],
+  ask: tr('The subarray ends at RIGHT. What now?', 'Subarray RIGHT par khatam hota hai. Ab kya?'),
+  choices: [[tr('Move far', 'far badhao'), 'sum > goal', 'r'], [tr('Add 0', '0 jodo'), 'sum < goal', 'n'], [tr('Add starts', 'Starts jodo'), 'near − far', 'g']],
+  inputs: [{ key: 'nums', label: tr('Only 0 and 1 (1 to 10)', 'Sirf 0 aur 1 (1 se 10)'), value: '1, 0, 1, 0, 1' }, { key: 'goal', label: 'goal', value: '2' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 10, 0, 1); return { nums, goal: int(r.goal, 'goal', 0, nums.length) }; },
+  random: () => ({ nums: Array.from({ length: rand(6, 9) }, () => (Math.random() < .5 ? 0 : 1)).join(', '), goal: String(rand(1, 3)) }),
+  code: `
+int numSubarraysWithSum(int[] nums, int goal) {
+    int far = 0, near = 0;
+    int sumFar = 0, sumNear = 0, total = 0;
+    for (int right = 0; right < nums.length; right++) {
+        sumFar += nums[right];           //@take
+        sumNear += nums[right];          //@take
+        while (sumFar > goal)            //@far
+            sumFar -= nums[far++];       //@far
+        while (near <= right && sumNear >= goal) //@near
+            sumNear -= nums[near++];     //@near
+        total += near - far;             //@add
+    }
+    return total;                        //@done
+}`,
+  run({ nums: a, goal }) {
+    const S = [], n = a.length, sum = (l, r) => a.slice(l, r + 1).reduce((p, q) => p + q, 0); let far = 0, near = 0, total = 0;
+    const scene = (r, bad, end) => [
+      ...a.flatMap((x, i) => { const on = !end && i >= far && i <= r, c = end ? 'n' : bad && on ? 'r' : on && i < near ? 'g' : on ? 'a' : 'n', y = on ? .24 : 0; return [Box(`v${i}`, X(i, n), y, 0, x, c, { h: .55, o: end || on ? 1 : .42 }), x && Ball(`c${i}`, X(i, n), y + .85, 0, null, 'y', { w: .5, h: .5, d: .5, o: end || on ? 1 : .42 }), Text(`x${i}`, X(i, n), -.1, .78, i)]; }),
+      !end && far <= r && Tile('w', (X(far, n) + X(r, n)) / 2, 0, (r - far + 1) * 1.08, 1.3, bad ? 'r' : 'a'),
+      !end && !bad && near > far && Text('st', (X(far, n) + X(near - 1, n)) / 2, 0, 1.75, `${near - far} start${near - far > 1 ? 's' : ''}`, 'g', { size: .4 }),
+      !end && far < n && Pin('F', X(far, n), 1.4, 0, 'FAR', 'a'), !end && !bad && near <= r && Pin('N', X(near, n), 1.4, 0, 'NEAR', 'p'), !end && Pin('R', X(r, n), 1.4, 0, 'RIGHT', 'b'),
+      ...Notes('t', [['t', `total ${total}`, 'g']], { w: 2.6, z: 3.8 }),
+    ];
+    for (let r = 0; r < n; r++) {
+      const s = sum(far, r), big = s > goal;
+      if (big) {
+        const sc = scene(r, true), from = far; while (sum(far, r) > goal) far++;
+        S.push({ s: sc, v: { right: r, far: from, sumFar: s, total }, e: `${op('sum')}${chip(s, 'r')}${op('>')}${chip(goal, 'p')}`, l: ['take', 'far'], c: 'r', p: 0, t: tr(`Sum ${s} is one too many`, `Sum ${s}, ek zyada`), m: tr(`Far moves behind the first 1 in the window: from index ${from} to <b>${far}</b>.`, `Far window ke pehle 1 ke baad jata hai: index ${from} se <b>${far}</b>.`) });
+      }
+      near = Math.max(near, far); while (near <= r && sum(near, r) >= goal) near++;
+      const add = near - far; total += add;
+      S.push({ s: scene(r), v: { right: r, far, near, total }, e: add ? `${chip(near, 'p')}${op('−')}${chip(far, 'a')}${op('=')}${chip(`+${add}`, 'g')}` : '', l: big ? ['near', 'add'] : ['take', 'near', 'add'], c: add ? 'g' : 'n', p: add ? 2 : 1, t: add ? tr(`${add} subarray${add > 1 ? 's end' : ' ends'} here`, `${add} subarray yahan khatam hote hain`) : tr(far > r ? 'The window is empty: add 0' : `Sum is only ${sum(far, r)}: add 0`, far > r ? 'Window khaali hai: 0 jodo' : `Sum sirf ${sum(far, r)} hai: 0 jodo`), m: add ? tr(`${add > 1 ? `Starting at any index from ${far} to ${near - 1} gives` : `Starting at index ${far} gives`} the sum ${goal}.${add > 1 ? ' Zeros at the front make the extra choices.' : ''} Total: <b>${total}</b>.`, `${add > 1 ? `Index ${far} se ${near - 1} tak kahin se bhi` : `Index ${far} se`} shuru karo, sum ${goal} hai.${add > 1 ? ' Shuru ke zeros se extra choices bante hain.' : ''} Total: <b>${total}</b>.`) : tr(`No start gives the sum ${goal} for this end. Go on to the next number.`, `Is end ke liye koi start sum ${goal} nahi deta. Agle number par chalo.`) });
+    }
+    S.push({ s: scene(n - 1, false, true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} subarray${total === 1 ? '' : 's'} in total`, `Total ${total} subarrays`), m: tr(`Each of them has the sum ${goal}. All three markers only moved forward. Answer: <b>${total}</b>.`, `Sabka sum ${goal} hai. Teeno markers sirf aage badhe. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Two left edges', 'Do left edges'), big: 'O(n)', grow: (n) => 3 * n, count: ({ nums: a, goal }) => { let f = 0, m = 0; const d = (l, r) => a.slice(l, r + 1).reduce((p, q) => p + q, 0); a.forEach((_, r) => { while (d(f, r) > goal) f++; while (m <= r && d(m, r) >= goal) m++; }); return a.length + f + m; } },
+  why: tr('Far, near and right each cross the array once. That is at most 3n steps.', 'Far, near aur right, teeno array ko ek ek baar paar karte hain. Max 3n steps.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Permutation in String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Permutation in String', time: 'O(n)', space: 'O(1)',
+  problem: tr('Do the letters of s1, in any order, stand side by side somewhere in s2?', 'Kya s1 ke letters, kisi bhi order mein, s2 mein kahin paas-paas khade hain?'),
+  idea: {
+    title: tr('A bag of letter tiles', 'Letter tiles ki thaili'),
+    story: tr('You have a bag of letter tiles. In a bag the order does not matter, only how many of each you have. Lay a frame of the same size over the long word and compare what is in the frame with your bag. No match? Move the frame by one.', 'Tumhare paas letter tiles ki thaili hai. Thaili mein order matter nahi karta, sirf kaunsa letter kitni baar hai. Lambe word par utne hi size ka frame rakho aur andar ke letters ko thaili se milao. Match nahi? Frame ek aage karo.'),
+    map: [[tr('The bag', 'Thaili'), tr('<b class="tp">need</b>: counts of s1', '<b class="tp">need</b>: s1 ke counts')], [tr('The frame', 'Frame'), tr('Window of size <b class="ta">s1.length</b>', '<b class="ta">s1.length</b> size ki window')], [tr('Same content', 'Same cheezein'), '<b class="tg">have equals need</b>']],
+    trick: tr('Do not build permutations. Two words are rearrangements of each other when their <b>letter counts</b> are equal.', 'Permutations mat banao. Do words ek doosre ke rearrangement hain agar unke <b>letter counts</b> barabar hain.'),
+    when: [tr('"Permutation", "anagram", "rearrangement"', '"Permutation", "anagram", "rearrangement"'), tr('The part has a fixed length', 'Hisse ki length fixed ho'), tr('Only counts matter', 'Sirf counts matter karein')],
+    trap: tr('forgetting to remove the letter that leaves the window. Then the counts keep growing.', 'window se nikalne wala letter hatana bhoolna. Tab counts badhte hi jayenge.'),
+  },
+  legend: [['p', tr('Needed letter', 'Zaroori letter')], ['r', tr('Not needed', 'Nahi chahiye')], ['g', 'Match']],
+  badge: (i) => ['S1', i.s1],
+  ask: tr('Are the counts equal?', 'Kya counts barabar hain?'),
+  choices: [[tr('✓ Found it', '✓ Mil gaya'), tr('all counts equal', 'saare counts barabar'), 'g'], [tr('Slide by one', 'Ek aage karo'), tr('something differs', 'kuch alag hai'), 'n']],
+  inputs: [{ key: 's1', label: tr('s1: a to z (1 to 6)', 's1: a se z (1 se 6)'), value: 'abc' }, { key: 's2', label: tr('s2: a to z (1 to 12)', 's2: a se z (1 se 12)'), value: 'eidbcbaoo' }],
+  parse: (r) => ({ s1: letters(r.s1, 's1', 1, 6), s2: letters(r.s2, 's2', 1, 12) }),
+  random: () => ({ s1: ['abc', 'aab', 'ab', 'abca'][rand(0, 3)], s2: Array.from({ length: rand(8, 11) }, () => 'abcde'[rand(0, 4)]).join('') }),
+  code: `
+boolean checkInclusion(String s1, String s2) {
+    int[] need = new int[26], have = new int[26];
+    int k = s1.length();
+    for (char c : s1.toCharArray()) need[c - 'a']++;
+    for (int i = 0; i < s2.length(); i++) {
+        have[s2.charAt(i) - 'a']++;         //@in
+        if (i >= k)
+            have[s2.charAt(i - k) - 'a']--; //@out
+        if (Arrays.equals(need, have))      //@check
+            return true;                    //@yes
+    }
+    return false;                           //@no
+}`,
+  run({ s1, s2 }) {
+    const S = [], a = [...s2], n = a.length, k = s1.length, kinds = [...new Set(s1)].sort(), cnt = (s, c) => [...s].filter((x) => x === c).length;
+    const scene = (l, r, ok, end) => { const w = s2.slice(l, r + 1); return [
+      ...Slide('c', a, l, r, { tone: ok ? 'g' : 'a', pins: false, c: (i) => (ok ? 'g' : kinds.includes(a[i]) ? 'p' : 'r') }), !end && l > 0 && Pin('O', X(l - 1, n), .8, 0, 'OUT', 'r'), !end && Pin('N', X(r, n), 1.04, 0, 'IN', 'b'),
+      ...Notes('n', kinds.map((c) => { const h = cnt(w, c), d = cnt(s1, c); return [c, `${c}: ${h}/${d}`, h === d ? 'g' : 'r']; })),
+    ]; };
+    for (let i = k - 1; i < n; i++) {
+      const l = i - k + 1, w = s2.slice(l, i + 1), ok = kinds.every((c) => cnt(w, c) === cnt(s1, c)), miss = kinds.find((c) => cnt(w, c) < cnt(s1, c));
+      const move = l ? tr(`“${a[i]}” came in, “${a[l - 1]}” went out. `, `“${a[i]}” andar aaya, “${a[l - 1]}” bahar gaya. `) : tr(`The first ${k} letter${k > 1 ? 's' : ''} fill the window. `, `Pehle ${k} letters se window bhar gayi. `);
+      S.push({ s: scene(l, i, ok), v: { i, window: w }, e: `${chip(w, ok ? 'g' : 'a')}${op(ok ? '=' : '≠')}${chip(s1, 'p')}`, l: ['in', l && 'out', 'check'].filter(Boolean), c: ok ? 'g' : 'n', p: ok ? 0 : 1, t: ok ? tr(`“${w}” has the same letters as “${s1}”`, `“${w}” mein “${s1}” wale hi letters hain`) : tr(`“${w}” does not match`, `“${w}” match nahi karta`), m: ok ? tr(`${move.en}Every count is equal. The order is not important.`, `${move.hi}Har count barabar hai. Order se koi matlab nahi.`) : tr(`${move.en}We have ${cnt(w, miss)} of “${miss}” but need ${cnt(s1, miss)}.`, `${move.hi}“${miss}” ${cnt(w, miss)} hai par chahiye ${cnt(s1, miss)}.`) });
+      if (ok) { S.push({ s: scene(l, i, true, true), v: { answer: 'true' }, l: 'yes', c: 'g', t: tr('Yes: true', 'Haan: true'), m: tr(`“${w}” at index ${l} is a rearrangement of “${s1}”. One match is enough, so we stop.`, `Index ${l} par “${w}”, “${s1}” ka hi rearrangement hai. Ek match kaafi hai, isliye ruk gaye.`) }); return S; }
+    }
+    S.push({ s: Slide('c', a, 0, -1, { pins: false }), v: { answer: 'false' }, l: 'no', c: 'r', t: tr('No: false', 'Nahi: false'), m: n < k ? tr(`s2 has only ${n} letter${n > 1 ? 's' : ''}, but s1 has ${k}. It cannot fit.`, `s2 mein sirf ${n} letters hain, s1 mein ${k}. Fit hi nahi ho sakta.`) : tr(`We compared ${n - k + 1} window${n > k ? 's' : ''} and none had the same counts as “${s1}”.`, `Humne ${n - k + 1} windows dekhi, kisi ke counts “${s1}” jaise nahi the.`) });
+    return S;
+  },
+  unit: tr('words compared', 'words compare kiye'), sizes: [3, 5, 8, 10, 12, 15],
+  slow: { name: tr('Try all permutations', 'Saare permutations try karo'), big: 'O(k!)', grow(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count({ s1 }) { let f = 1; for (let i = 2; i <= s1.length; i++) f *= i; return f; } },
+  fast: { name: tr('Compare counts', 'Counts compare karo'), big: 'O(n)', grow: (n) => 26 * n, count: (_, s) => s.length - 1 },
+  why: tr('Here n is the length of s1. Its permutations explode, but there are always only 26 counts to compare.', 'Yahan n, s1 ki length hai. Permutations bahut tezi se badhte hain, par compare karne ko hamesha sirf 26 counts hain.'),
+});
+</script>
+</body>
+</html>

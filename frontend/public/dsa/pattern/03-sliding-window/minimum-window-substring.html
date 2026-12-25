@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Window Substring · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Window Substring', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('Find the shortest part of s that contains every letter of t.', 's ka sabse chhota hissa dhoondo jismein t ke saare letters hon.'),
+  idea: {
+    title: tr('Shopping on one long street', 'Ek lambi gali mein shopping'),
+    story: tr('Your list has a few items and the shops stand in a row. Walk until everything on the list is in your bag. Then ask: did I start too early? Skip shops from the beginning while the bag is still complete. That is your shortest walk so far.', 'List mein kuch cheezein hain aur dukanein ek line mein hain. Tab tak chalo jab tak list poori na ho jaye. Phir socho: kya main bahut pehle se shuru hua? Shuru ki dukanein chhodte jao jab tak bag poora rahe. Yahi ab tak ki sabse chhoti walk hai.'),
+    map: [[tr('Shopping list', 'Shopping list'), '<b class="tp">need[ ]</b>'], [tr('Items still to buy', 'Kitni cheezein baaki'), '<b class="tr">missing</b>'], [tr('Skip early shops', 'Shuru ki dukanein chhodo'), '<b class="ta">left++</b>']],
+    trick: tr('One number, <b>missing</b>, tells if the window is complete. Grow until it is 0, then shrink as long as it stays 0.', 'Ek number, <b>missing</b>, bata deta hai ki window poori hai ya nahi. 0 hone tak badhao, phir jab tak 0 rahe tab tak chhota karo.'),
+    when: [tr('"Shortest part that contains all of…"', '"Sabse chhota hissa jismein sab ho…"'), tr('Order inside the window does not matter', 'Window ke andar order matter nahi karta'), tr('Duplicates must be counted', 'Duplicates bhi ginne hon')],
+    trap: tr('treating t as a set. If t = "aa", one “a” is not enough. Use counts.', 't ko set samajhna. t = "aa" ho to ek “a” kaafi nahi. Counts use karo.'),
+  },
+  legend: [['p', tr('Letter we need', 'Zaroori letter')], ['a', tr('Extra letter', 'Extra letter')], ['g', 'Best']],
+  badge: (i) => ['T', i.t],
+  ask: tr('Is the window complete? What next?', 'Window poori hai? Ab kya?'),
+  choices: [[tr('Grow right', 'Right se badhao'), tr('something is missing', 'kuch baaki hai'), 'b'], [tr('Save, then shrink', 'Save karo, chhota karo'), tr('nothing is missing', 'kuch baaki nahi'), 'g']],
+  inputs: [{ key: 's', label: tr('s: letters (1 to 13)', 's: letters (1 se 13)'), value: 'ADOBECODEBANC' }, { key: 't', label: tr('t: letters (1 to 5)', 't: letters (1 se 5)'), value: 'ABC' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 13, /^[A-Za-z]+$/), t: letters(r.t, 't', 1, 5, /^[A-Za-z]+$/) }),
+  random: () => ({ s: Array.from({ length: rand(8, 11) }, () => 'ABCDE'[rand(0, 4)]).join(''), t: ['ABC', 'AB', 'AAB', 'CDA', 'BB'][rand(0, 4)] }),
+  pace: 1800,
+  code: `
+String minWindow(String s, String t) {
+    int[] need = new int[128];
+    for (char c : t.toCharArray()) need[c]++;
+    int missing = t.length(), left = 0;
+    int from = 0, len = Integer.MAX_VALUE;
+    for (int right = 0; right < s.length(); right++) {
+        if (need[s.charAt(right)]-- > 0)  //@grow
+            missing--;                    //@grow
+        while (missing == 0) {            //@save
+            if (right - left + 1 < len) { //@save
+                from = left;              //@save
+                len = right - left + 1;   //@save
+            }
+            if (++need[s.charAt(left)] > 0) //@drop
+                missing++;                //@drop
+            left++;                       //@drop
+        }
+    }
+    return len > s.length() ? ""          //@done
+        : s.substring(from, from + len);  //@done
+}`,
+  run({ s, t }) {
+    const S = [], a = [...s], kinds = [...new Set(t)], want = Object.fromEntries(kinds.map((c) => [c, [...t].filter((x) => x === c).length])), need = { ...want };
+    let l = 0, missing = t.length, best = null;
+    const scene = (lo, hi, end) => [
+      ...Slide('c', a, lo, hi, { tone: end || !missing ? 'g' : 'a', c: (i) => (want[a[i]] ? (end ? 'g' : 'p') : 'a'), pins: !end }),
+      ...Notes('n', kinds.map((c) => { const have = end ? want[c] : want[c] - need[c]; return [c, `${c}: ${have}/${want[c]}`, have >= want[c] ? 'g' : 'r']; })),
+    ];
+    const e = () => `${op('missing')}${chip(missing, missing ? 'r' : 'g')}${op('best')}${chip(best ? s.slice(best[0], best[1] + 1) : '–', 'g')}`;
+    const v = (r) => ({ left: l, right: r, missing, best: best ? best[1] - best[0] + 1 : '–' });
+    for (let r = 0; r < a.length; r++) {
+      const c = a[r], useful = need[c] > 0; if (c in need) need[c]--; if (useful) missing--;
+      if (missing) S.push({ s: scene(l, r), v: v(r), e: e(), l: 'grow', c: useful ? 'p' : 'b', p: r < a.length - 1 ? 0 : undefined, t: useful ? tr(`“${c}” is on the list`, `“${c}” list mein hai`) : tr(`“${c}” does not help`, `“${c}” se fayda nahi`), m: tr(`${useful ? 'One item less to find' : want[c] ? 'We already have enough of it' : 'It is not in t'}. Still missing: <b>${missing}</b>. ${r < a.length - 1 ? 'Keep growing.' : 'And s is finished.'}`, `${useful ? 'Ek cheez kam dhoondni hai' : want[c] ? 'Yeh pehle se kaafi hai' : 'Yeh t mein nahi hai'}. Abhi baaki: <b>${missing}</b>. ${r < a.length - 1 ? 'Badhate raho.' : 'Aur s khatam ho gaya.'}`) });
+      let first = true;
+      while (!missing) {
+        const len = r - l + 1, up = !best || len < best[1] - best[0] + 1, d = a[l], hurts = d in need && need[d] === 0; if (up) best = [l, r];
+        S.push({ s: scene(l, r), v: v(r), e: e(), l: [first && 'grow', 'save', 'drop'].filter(Boolean), c: up ? 'g' : 'a', p: 1, t: up ? tr(`Complete! New best: ${len}`, `Poori! Naya best: ${len}`) : tr(`Complete, but ${len} is not shorter`, `Poori hai, par ${len} chhota nahi`), m: tr(`“${s.slice(l, r + 1)}” has everything. Now drop “${d}” from the left: ${hurts ? 'we need it, so the window breaks.' : 'it was extra, so we stay complete.'}`, `“${s.slice(l, r + 1)}” mein sab hai. Ab left se “${d}” hatao: ${hurts ? 'yeh zaroori tha, window tootegi.' : 'yeh extra tha, window poori rahegi.'}`) });
+        if (d in need && ++need[d] > 0) missing++;
+        l++; first = false;
+      }
+    }
+    const out = best ? s.slice(best[0], best[1] + 1) : '';
+    S.push({ s: best ? scene(best[0], best[1], true) : scene(0, -1), v: { answer: `"${out}"` }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`Shortest window: “${out}”`, `Sabse chhoti window: “${out}”`) : tr('No window has everything', 'Kisi window mein sab nahi hai'), m: best ? tr(`Length <b>${out.length}</b>. It holds every letter of “${t}”, and no shorter part does.`, `Length <b>${out.length}</b>. Isme “${t}” ka har letter hai, aur isse chhota koi hissa nahi.`) : tr(`s never had all letters of “${t}” together, so the answer is an empty string.`, `s mein “${t}” ke saare letters kabhi saath nahi mile, isliye answer khaali string hai.`) });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Grow, then shrink', 'Badhao, phir chhota karo'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each letter is added once and removed at most once. The missing number saves us from comparing all counts again.', 'Har letter ek baar judta aur zyada se zyada ek baar hatta hai. missing number ki wajah se saare counts dobara compare nahi karne padte.'),
+});
+</script>
+</body>
+</html>

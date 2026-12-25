@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Max Consecutive Ones III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Consecutive Ones III', time: 'O(n)', space: 'O(1)',
+  problem: tr('You may flip at most k zeros to ones. How long can a run of ones get?', 'Zyada se zyada k zeros ko 1 bana sakte ho. 1s ki line kitni lambi hogi?'),
+  idea: {
+    title: tr('Street lamps and k new bulbs', 'Street lamps aur k naye bulb'),
+    story: tr('Lamps stand along a street. Some are broken (0). You have k new bulbs. Which part of the street can be fully lit? Walk on and put a bulb into every broken lamp. No bulb left? Take back the first one you used and go on from there.', 'Sadak par lamps lage hain. Kuch kharab hain (0). Tumhare paas k naye bulb hain. Sadak ka kaunsa hissa poora roshan ho sakta hai? Chalte jao aur har kharab lamp mein bulb lagao. Bulb khatam? Sabse pehle lagaya bulb nikaalo aur wahan ke baad se aage badho.'),
+    map: [[tr('Lit part of the street', 'Roshan hissa'), tr('Window <b class="ta">left</b> … <b class="tb">right</b>', 'Window <b class="ta">left</b> … <b class="tb">right</b>')], [tr('Bulbs in use', 'Lage hue bulb'), tr('<b class="ty">zeros</b>, at most k', '<b class="ty">zeros</b>, max k')], [tr('Take back the first bulb', 'Pehla bulb nikaalo'), '<b class="ta">left++</b>']],
+    trick: tr('Never really flip anything. Ask instead: what is the longest window with <b>at most k zeros</b>?', 'Asal mein kuch flip mat karo. Bas poochho: <b>zyada se zyada k zeros</b> wali sabse lambi window kaunsi hai?'),
+    when: [tr('Longest part with at most k bad items', 'Max k kharab items wala sabse lamba hissa'), tr('"You may change up to k…"', '"Tum k tak badal sakte ho…"'), tr('Only the count of bad items matters', 'Sirf kharab items ki ginti matter kare')],
+    trap: tr('choosing the zeros greedily, for example the first k. Which zeros to flip depends on the window.', 'zeros greedy tareeke se chunna, jaise pehle k. Kaunse zero flip karne hain yeh window par depend karta hai.'),
+  },
+  legend: [['a', '1'], ['y', tr('0 that we flip', 'Flip hone wala 0')], ['r', tr('Too many zeros', 'Zyada zeros')], ['g', 'Best']],
+  badge: (i) => ['K', i.k],
+  ask: tr('Are there enough bulbs for this window?', 'Is window ke liye bulb kaafi hain?'),
+  choices: [[tr('✓ Measure it', '✓ Naapo'), 'zeros ≤ k', 'g'], [tr('Shrink left', 'Left se chhota karo'), 'zeros > k', 'r']],
+  inputs: [{ key: 'nums', label: tr('Only 0 and 1 (1 to 12)', 'Sirf 0 aur 1 (1 se 12)'), value: '1, 1, 0, 0, 1, 1, 1, 0, 1, 0' }, { key: 'k', label: tr('k (0 to 12)', 'k (0 se 12)'), value: '2' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 12, 0, 1), k: int(r.k, 'k', 0, 12) }),
+  random: () => ({ nums: Array.from({ length: rand(8, 10) }, () => (Math.random() < .5 ? 0 : 1)).join(', '), k: String(rand(1, 2)) }),
+  pace: 1800,
+  code: `
+int longestOnes(int[] nums, int k) {
+    int left = 0, zeros = 0, best = 0;
+    for (int right = 0; right < nums.length; right++) {
+        if (nums[right] == 0) zeros++;    //@take
+        while (zeros > k) {               //@drop
+            if (nums[left] == 0) zeros--; //@drop
+            left++;                       //@drop
+        }
+        best = Math.max(best,             //@best
+                        right - left + 1); //@best
+    }
+    return best;                          //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length; let l = 0, zeros = 0, best = 0, bw = [0, -1];
+    const scene = (r, bad, end) => [
+      ...a.flatMap((x, i) => { const on = i >= l && i <= r, lit = on && !bad; return [
+        Box(`p${i}`, X(i, n), 0, 0, x, !on ? 'n' : end ? 'g' : x ? 'a' : bad ? 'r' : 'y', { h: .7, o: on ? 1 : .4 }),
+        Ball(`l${i}`, X(i, n), 1.15, 0, null, x ? (on ? 'y' : 'n') : lit ? 'y' : on ? 'r' : 'n', { w: .62, h: .62, d: .62, o: x ? (on ? 1 : .5) : on ? 1 : .15 }), Text(`x${i}`, X(i, n), -.1, .78, i)]; }),
+      r >= l && Tile('w', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.3, end ? 'g' : bad ? 'r' : 'a'), !end && l < n && Pin('L', X(l, n), 1.5, 0, 'LEFT', 'a'), !end && Pin('R', X(r, n), 1.5, 0, 'RIGHT', 'b'),
+    ];
+    const e = (c) => `${op('zeros')}${chip(zeros, c)}${op(zeros > k ? '>' : '≤')}${chip(k, 'p')}`;
+    for (let r = 0; r < n; r++) {
+      if (!a[r]) zeros++; let first = true;
+      while (zeros > k) {
+        S.push({ s: scene(r, true), v: { left: l, right: r, zeros, best }, e: e('r'), l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`${zeros} zeros, but only ${k} bulb${k === 1 ? '' : 's'}`, `${zeros} zeros, par bulb sirf ${k}`), m: a[l] ? tr('Left drops a 1. That frees no bulb, so keep shrinking.', 'left ne ek 1 chhoda. Isse koi bulb nahi mila, chhota karte raho.') : tr('Left drops a 0. One bulb is free again, so the window is fine.', 'left ne ek 0 chhoda. Ek bulb wapas mil gaya, window phir sahi.') });
+        if (!a[l]) zeros--; l++; first = false;
+      }
+      const len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r), v: { left: l, right: r, zeros, best }, e: e('y'), l: first ? ['take', 'best'] : 'best', c: up ? 'g' : 'n', p: 0, t: up ? tr(`New best: ${len}`, `Naya best: ${len}`) : tr(`Length ${len}. Best stays ${best}`, `Length ${len}. Best ${best} hi hai`), m: !len ? tr('The window is empty, because one zero is already too much here.', 'Window khaali hai, kyunki yahan ek zero bhi zyada hai.') : zeros ? tr(`Flip the ${zeros} zero${zeros > 1 ? 's' : ''} inside and all <b>${len}</b> lamps are on.`, `Andar ke ${zeros} zero flip karo, saare <b>${len}</b> lamps jal jayenge.`) : tr(`No zero inside. All <b>${len}</b> are already 1.`, `Andar koi zero nahi. Saare <b>${len}</b> pehle se 1 hain.`) });
+    }
+    l = bw[0];
+    S.push({ s: scene(bw[1], false, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`Longest run: ${best}`, `Sabse lambi line: ${best}`), m: best ? tr(`Index ${bw[0]} to ${bw[1]} becomes all ones with at most ${k} flip${k === 1 ? '' : 's'}. Answer: <b>${best}</b>.`, `Index ${bw[0]} se ${bw[1]} max ${k} flips mein poora 1 ban jata hai. Answer: <b>${best}</b>.`) : tr('There is no 1 and no flip is allowed. Answer: <b>0</b>.', 'Koi 1 nahi hai aur flip ki ijazat nahi. Answer: <b>0</b>.') });
+    return S;
+  },
+  unit: tr('values checked', 'values check ki'),
+  slow: { name: tr('Try every start', 'Har start try karo'), big: 'O(n²)', grow: (n) => n * n / 2, count({ nums: a, k }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i, z = 0; j < a.length; j++) { c++; if (!a[j] && ++z > k) break; } return c; } },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Both edges only move forward, so each lamp is visited at most twice.', 'Dono kinare sirf aage badhte hain, isliye har lamp zyada se zyada do baar dekha jata hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Average Subarray I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Average Subarray', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the k numbers side by side with the largest average.', 'Paas-paas ke k numbers dhoondo jinka average sabse bada ho.'),
+  idea: {
+    title: tr('Best week of the month', 'Mahine ka best week'),
+    story: tr('A shop wants its best 7 days in a row. Nobody adds up all 7 days again each time. Take the old total, add the new day that comes in and subtract the old day that goes out.', 'Dukaan ko apne lagatar 7 best din chahiye. Har baar saaton din dobara koi nahi jodta. Purana total lo, jo naya din aaya use jodo aur jo purana din gaya use ghatao.'),
+    map: [[tr('Total of the week', 'Week ka total'), '<b class="ta">sum</b>'], [tr('New day comes in', 'Naya din aaya'), '<b class="tb">+ nums[i]</b>'], [tr('Old day goes out', 'Purana din gaya'), '<b class="tr">− nums[i − k]</b>']],
+    trick: tr('k is the same for every window, so the biggest <b>sum</b> also has the biggest average. Compare sums, and divide only once at the end.', 'k har window ke liye same hai, isliye sabse bade <b>sum</b> ka average bhi sabse bada hai. Sums compare karo aur end mein ek hi baar divide karo.'),
+    when: [tr('The window has a <b>fixed</b> size', 'Window ka size <b>fixed</b> ho'), tr('Sum or average of k neighbours', 'k paas-paas items ka sum ya average'), tr('Negative numbers are fine here', 'Yahan negative numbers bhi chalenge')],
+    trap: tr('starting best at 0. If all numbers are negative, the answer is negative. Start with the first window.', 'best ko 0 se shuru karna. Saare numbers negative hon to answer negative hoga. Pehli window se shuru karo.'),
+  },
+  legend: [['a', 'Window'], ['b', tr('Comes in', 'Andar aaya')], ['r', tr('Goes out', 'Bahar gaya')], ['g', 'Best']],
+  badge: (i) => ['K', i.k],
+  ask: tr('Does this window beat the best sum?', 'Kya yeh window best sum se badi hai?'),
+  choices: [[tr('New best', 'Naya best'), 'sum > best', 'g'], [tr('Keep the old best', 'Purana best rakho'), 'sum ≤ best', 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10)', 'Numbers (1 se 10)'), value: '1, 12, -5, -6, 50, 3' }, { key: 'k', label: tr('Window size k', 'Window size k'), value: '4' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 10, -9999, 9999); return { nums, k: int(r.k, 'k', 1, nums.length) }; },
+  random: () => ({ nums: randList(rand(6, 9), -9, 20).join(', '), k: String(rand(2, 5)) }),
+  code: `
+double findMaxAverage(int[] nums, int k) {
+    int sum = 0;
+    for (int i = 0; i < k; i++) sum += nums[i]; //@first
+    int best = sum;                    //@first
+    for (int i = k; i < nums.length; i++) {
+        sum += nums[i] - nums[i - k];  //@slide
+        best = Math.max(best, sum);    //@best
+    }
+    return (double) best / k;          //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length, lo = Math.min(...a), span = Math.max(1, Math.max(...a) - lo), h = (i) => .6 + ((a[i] - lo) / span) * 1.3;
+    let sum = a.slice(0, k).reduce((p, q) => p + q, 0), best = sum, at = 0;
+    const scene = (l, o = {}) => Slide('v', a, l, l + k - 1, { tone: o.end ? 'g' : 'a', h, pins: false, c: (i) => (o.end ? 'g' : o.move && i === l + k - 1 ? 'b' : 'a') }).map((b) => (o.move && b.id === `v${l - 1}` ? { ...b, c: 'r', o: .6 } : b)).concat(o.end ? [] : [o.move && Pin('O', X(l - 1, n), h(l - 1), 0, 'OUT', 'r'), o.move && Pin('N', X(l + k - 1, n), h(l + k - 1) + .24, 0, 'IN', 'b'), ...Notes('s', [['a', `sum ${sum}`, 'a'], ['b', `best ${best}`, 'g']], { w: 2.4 })]);
+    S.push({ s: scene(0), v: { sum, best }, l: 'first', e: `${a.slice(0, k).map((x) => chip(x, 'a')).join(k < 6 ? op('+') : '')}${op('=')}${chip(sum, 'g')}`, c: 'g', t: tr(`First window: sum ${sum}`, `Pehli window: sum ${sum}`), m: tr(`Add the first ${k} number${k > 1 ? 's' : ''} once. This is the only time we add a whole window.`, `Pehle ${k} numbers ek baar jodo. Poori window sirf isi baar jodni hai.`) });
+    for (let i = k; i < n; i++) {
+      const old = sum; sum += a[i] - a[i - k]; const up = sum > best; if (up) { best = sum; at = i - k + 1; }
+      S.push({ s: scene(i - k + 1, { move: true }), v: { i, sum, best }, e: `${chip(old)}${op('+')}${chip(a[i], 'b')}${op('−')}${chip(a[i - k], 'r')}${op('=')}${chip(sum, up ? 'g' : 'a')}`, l: ['slide', 'best'], c: up ? 'g' : 'n', p: up ? 0 : 1, t: up ? tr(`Sum ${sum}: new best`, `Sum ${sum}: naya best`) : tr(`Sum ${sum}. Best stays ${best}`, `Sum ${sum}. Best ${best} hi hai`), m: tr(`${a[i]} comes in and ${a[i - k]} goes out. One plus and one minus give the new sum. The numbers in the middle stay untouched.`, `${a[i]} andar aaya aur ${a[i - k]} bahar gaya. Ek plus aur ek minus se naya sum mil gaya. Beech ke numbers ko chhua bhi nahi.`) });
+    }
+    const avg = +(best / k).toFixed(5);
+    S.push({ s: scene(at, { end: true }), v: { answer: avg }, e: `${chip(best, 'g')}${op('÷')}${chip(k, 'p')}${op('=')}${chip(avg, 'g')}`, l: 'done', c: 'g', t: tr(`Largest average: ${avg}`, `Sabse bada average: ${avg}`), m: tr(`The window from index ${at} to ${at + k - 1} has the biggest sum. Divide it by ${k} only now.`, `Index ${at} se ${at + k - 1} wali window ka sum sabse bada hai. Use ${k} se ab jaakar divide karo.`) });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Add up every window', 'Har window dobara jodo'), big: 'O(n·k)', grow: (n) => n * n / 10, count: ({ nums: { length: n }, k }) => (n - k + 1) * k },
+  fast: { name: tr('One in, one out', 'Ek andar, ek bahar'), big: 'O(n)', grow: (n) => 2 * n, count: ({ nums: { length: n }, k }) => k + 2 * (n - k) },
+  why: tr('The slider uses k = n / 10. A move costs one plus and one minus, no matter how wide the window is.', 'Slider mein k = n / 10 hai. Window kitni bhi chaudi ho, ek move mein bas ek plus aur ek minus lagta hai.'),
+});
+</script>
+</body>
+</html>

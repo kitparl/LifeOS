@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frequency of the Most Frequent Element · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Most Frequent Element After k Adds', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('You may add 1 to any number, k times in total. How many equal numbers can you get?', 'Kisi bhi number mein 1 jod sakte ho, total k baar. Kitne numbers barabar ho sakte hain?'),
+  idea: {
+    title: tr('Raising towers to one height', 'Towers ko barabar karna'),
+    story: tr('Towers of different height stand in a row and you have k bricks. You can only build up. Sort the towers first. Then take neighbours and raise them all to the tallest one of the group. The empty space above them is the number of bricks you need.', 'Alag oonchai ke towers hain aur tumhare paas k eentein hain. Sirf upar bana sakte ho. Pehle towers sort karo. Phir paas-paas wale lo aur sabko group ke sabse lambe tower tak uthao. Unke upar ki khaali jagah utni hi eentein maangti hai.'),
+    map: [[tr('Height to reach', 'Jitni oonchai chahiye'), '<b class="tb">nums[right]</b>'], [tr('Full block', 'Poora block'), 'nums[right] × length'], [tr('Bricks needed', 'Kitni eentein'), '<b class="ty">block − sum</b>']],
+    trick: tr('After sorting, the cheapest numbers to raise are the <b>closest smaller ones</b>, and they stand right next to it. So the best group is always a window.', 'Sort ke baad uthane mein sabse saste <b>sabse paas wale chhote numbers</b> hain, aur woh theek bagal mein hain. Isliye best group hamesha ek window hota hai.'),
+    when: [tr('Make as many items equal as possible', 'Zyada se zyada items barabar karne hon'), tr('Changes go in one direction only', 'Change ek hi direction mein ho'), tr('Order of the array does not matter', 'Array ka order matter na kare')],
+    trap: tr('using int for the block. nums[right] × length can be larger than an int, so use <b>long</b>.', 'block ke liye int lena. nums[right] × length int se bada ho sakta hai, isliye <b>long</b> lo.'),
+  },
+  legend: [['a', tr('Number', 'Number')], ['y', tr('Bricks to add', 'Jodni wali eentein')], ['g', 'Best']],
+  badge: (i) => ['K', i.k],
+  ask: tr('Are k bricks enough for this group?', 'Kya is group ke liye k eentein kaafi hain?'),
+  choices: [[tr('✓ Enough', '✓ Kaafi hain'), tr('need ≤ k', 'zaroorat ≤ k'), 'g'], [tr('Drop the smallest', 'Sabse chhota chhodo'), tr('need > k', 'zaroorat > k'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers 1 to 99 (1 to 9)', 'Numbers 1 se 99 (1 se 9)'), value: '4, 1, 2, 7, 5' }, { key: 'k', label: 'k', value: '5' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 1, 99), k: int(r.k, 'k', 1, 99999) }),
+  random: () => ({ nums: randList(rand(5, 8), 1, 12).join(', '), k: String(rand(3, 9)) }),
+  code: `
+int maxFrequency(int[] nums, int k) {
+    Arrays.sort(nums);                   //@sort
+    int left = 0, best = 0;
+    long sum = 0;
+    for (int right = 0; right < nums.length; right++) {
+        sum += nums[right];              //@add
+        while ((long) nums[right]        //@drop
+                * (right - left + 1) - sum > k) { //@drop
+            sum -= nums[left];           //@drop
+            left++;                      //@drop
+        }
+        best = Math.max(best,            //@best
+                        right - left + 1); //@best
+    }
+    return best;                         //@done
+}`,
+  run({ nums, k }) {
+    const S = [], n = nums.length, order = nums.map((x, i) => [x, i]).sort((p, q) => p[0] - q[0] || p[1] - q[1]), a = order.map((p) => p[0]), lo = a[0], span = Math.max(1, a[n - 1] - lo), H = (x) => .6 + ((x - lo) / span) * 1.8;
+    let l = 0, best = 0, bw = [0, 0];
+    const row = (list, f) => list.flatMap(([x, id], i) => [Box(`v${id}`, X(i, n), 0, 0, x, f(i)[0], { h: H(x), o: f(i)[1] }), Text(`x${i}`, X(i, n), -.1, .78, i)]);
+    const scene = (r, bad, end) => [
+      ...row(order, (i) => (i >= l && i <= r ? [end ? 'g' : i === r ? 'b' : 'a', 1] : ['n', .4])),
+      ...a.flatMap((x, i) => (i >= l && i < r && x < a[r] ? [Box(`g${i}`, X(i, n), H(x), 0, `+${a[r] - x}`, bad ? 'r' : 'y', { h: H(a[r]) - H(x), o: .55 })] : [])),
+      Tile('w', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.3, bad ? 'r' : end ? 'g' : 'a'), !end && Pin('L', X(l, n), H(a[r]), 0, 'LEFT', 'a'), !end && Pin('R', X(r, n), H(a[r]), 0, 'RIGHT', 'b'),
+    ];
+    S.push({ s: row(nums.map((x, i) => [x, i]), () => ['n', 1]), v: { k }, l: 'sort', c: 'n', t: tr('Different numbers, any order', 'Alag numbers, koi bhi order'), m: tr('We can only add. So a number can only be raised to a bigger one. Sort first, so that close numbers become neighbours.', 'Hum sirf jod sakte hain. Isliye number sirf bade tak uth sakta hai. Pehle sort karo, taaki paas ke numbers bagal mein aa jayein.') });
+    for (let r = 0; r < n; r++) {
+      let first = true; const need = () => { let s = 0; for (let i = l; i <= r; i++) s += a[r] - a[i]; return s; }, sum = () => a.slice(l, r + 1).reduce((p, q) => p + q, 0);
+      const e = (c) => `${chip(a[r], 'b')}${op('×')}${chip(r - l + 1)}${op('−')}${chip(sum(), 'a')}${op('=')}${chip(need(), c)}`;
+      while (need() > k) {
+        S.push({ s: scene(r, true), v: { left: l, right: r, sum: sum(), need: need(), best }, e: e('r'), l: first ? ['add', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`${need()} bricks needed, only ${k} there`, `${need()} eentein chahiye, sirf ${k} hain`), m: tr(`${a[l]} is the farthest from ${a[r]} and costs ${a[r] - a[l]} alone. Drop it, because it is the most expensive one.`, `${a[l]} sabse door hai ${a[r]} se aur akela ${a[r] - a[l]} maangta hai. Use chhodo, wahi sabse mehenga hai.`) });
+        l++; first = false;
+      }
+      const len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r), v: { left: l, right: r, sum: sum(), need: need(), best }, e: e(up ? 'g' : 'n'), l: first ? ['add', 'best'] : 'best', c: up ? 'g' : 'n', p: 0, t: up ? tr(`${len} equal number${len > 1 ? 's' : ''}: new best`, `${len} barabar: naya best`) : tr(`${len} equal. Best stays ${best}`, `${len} barabar. Best ${best} hi hai`), m: len > 1 ? tr(`Raise everything in the window to <b>${a[r]}</b>. That needs ${need()} of our ${k} bricks.`, `Window ke sab numbers ko <b>${a[r]}</b> tak uthao. Humari ${k} eenton mein se ${need()} lagengi.`) : tr(`${a[r]} alone is a group of 1 and needs no bricks.`, `${a[r]} akela 1 ka group hai, koi eent nahi chahiye.`) });
+    }
+    l = bw[0];
+    S.push({ s: scene(bw[1], false, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Highest frequency: ${best}`, `Sabse zyada frequency: ${best}`), m: tr(`${a.slice(bw[0], bw[1] + 1).join(', ')} can all become <b>${a[bw[1]]}</b> with at most ${k} additions. Answer: <b>${best}</b>.`, `${a.slice(bw[0], bw[1] + 1).join(', ')} sab <b>${a[bw[1]]}</b> ban sakte hain, zyada se zyada ${k} baar jodkar. Answer: <b>${best}</b>.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Walk down from each number', 'Har number se neeche chalo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Sort + window', 'Sort + window'), big: 'O(n log n)', grow: (n) => n * Math.log2(n) + 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Sorting is the slow part. After it, the window needs only 2n steps. The numbers above leave out the sorting.', 'Sort karna hi slow hissa hai. Uske baad window ko sirf 2n steps chahiye. Upar ke numbers mein sorting nahi gini.'),
+});
+</script>
+</body>
+</html>

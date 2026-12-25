@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Number of Nice Subarrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Nice Subarrays', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count the subarrays that contain exactly k odd numbers.', 'Aise subarrays gino jinmein theek k odd numbers hon.'),
+  idea: {
+    title: tr('Stations and open fields', 'Stations aur khule khet'),
+    story: tr('Odd numbers are stations, even numbers are open fields. A trip must pass exactly k stations. You may get on at the first station or in any field just before it. While you ride on through fields, the same boarding places stay valid.', 'Odd numbers stations hain, even numbers khule khet. Trip mein theek k stations aane chahiye. Pehle station par chadh sakte ho ya usse theek pehle ke kisi khet mein. Aage kheton se guzarte hue wahi chadhne ki jagah sahi rehti hain.'),
+    map: [[tr('Stations passed', 'Kitne stations aaye'), '<b class="tb">odds</b>'], [tr('Places to get on', 'Chadhne ki jagah'), '<b class="tg">ways</b>'], [tr('Next station: count again', 'Agla station: phir gino'), 'ways = 0']],
+    trick: tr('<b>ways</b> changes only when a new odd number arrives. An even number keeps the old value, so just add <b>ways</b> once more.', '<b>ways</b> tabhi badalta hai jab naya odd number aata hai. Even number par purani value rehti hai, bas <b>ways</b> ek baar aur jodo.'),
+    when: [tr('Exactly k items of one kind', 'Ek type ke theek k items'), tr('Other items are only fillers', 'Baaki items sirf beech ke hon'), tr('Many starts for one end', 'Ek end ke kai starts')],
+    trap: tr('counting only windows that start and end with an odd number. The even numbers around them make more.', 'sirf odd se shuru aur odd par khatam windows ginna. Aas-paas ke even numbers se aur bhi bante hain.'),
+  },
+  legend: [['b', tr('Odd', 'Odd')], ['n', tr('Even', 'Even')], ['g', tr('Good starts', 'Sahi starts')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('A new number arrived. What do we add?', 'Naya number aaya. Kya jodna hai?'),
+  choices: [[tr('Add 0', '0 jodo'), tr('fewer than k odds', 'k se kam odd'), 'n'], [tr('Count starts again', 'Starts phir gino'), tr('odd: k-th one', 'odd: k-wa'), 'b'], [tr('Same starts again', 'Wahi starts phir'), tr('even number', 'even number'), 'g']],
+  inputs: [{ key: 'nums', label: tr('Positive numbers (1 to 10)', 'Positive numbers (1 se 10)'), value: '2, 2, 1, 2, 1, 2, 2, 3' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 10, 1, 99999); return { nums, k: int(r.k, 'k', 1, nums.length) }; },
+  random: () => ({ nums: randList(rand(7, 9), 1, 9).join(', '), k: String(rand(1, 3)) }),
+  code: `
+int numberOfSubarrays(int[] nums, int k) {
+    int left = 0, odds = 0, ways = 0, total = 0;
+    for (int right = 0; right < nums.length; right++) {
+        if (nums[right] % 2 == 1) {       //@odd
+            odds++;                       //@odd
+            ways = 0;                     //@odd
+        }
+        while (odds == k) {               //@count
+            if (nums[left] % 2 == 1) odds--; //@count
+            left++;                       //@count
+            ways++;                       //@count
+        }
+        total += ways;                    //@add
+    }
+    return total;                         //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length; let l = 0, odds = 0, ways = 0, total = 0;
+    const scene = (r, end) => [
+      ...Row('v', a, { c: (i) => (!end && ways && i >= l - ways && i < l ? 'g' : a[i] % 2 ? 'b' : 'n') }).map((b) => { const i = +b.id.slice(1); return b.k !== 'box' ? b : { ...b, h: a[i] % 2 ? 1.1 : .5, ...(end || (i <= r && i >= l - ways) ? {} : { o: .4 }) }; }),
+      !end && Tile('w', (X(l - ways, n) + X(r, n)) / 2, 0, (r - l + ways + 1) * 1.08, 1.3, ways ? 'g' : 'a'), !end && ways > 0 && Text('st', (X(l - ways, n) + X(l - 1, n)) / 2, 0, 1.75, `${ways} start${ways > 1 ? 's' : ''}`, 'g', { size: .4 }),
+      !end && Pin('R', X(r, n), a[r] % 2 ? 1.1 : .5, 0, 'RIGHT', 'y'), ...Notes('t', [['t', `total ${total}`, 'g']], { w: 2.6, z: 3.8 }),
+    ];
+    let seen = 0;
+    for (let r = 0; r < n; r++) {
+      const odd = a[r] % 2 === 1; if (odd) { odds++; ways = 0; seen++; }
+      const again = odds === k; while (odds === k) { if (a[l] % 2) odds--; l++; ways++; }
+      total += ways; const from = l - ways, to = l - 1;
+      S.push({ s: scene(r), v: { left: l, right: r, odds, ways, total }, e: ways ? `${op('total +')}${chip(ways, 'g')}${op('=')}${chip(total, 'g')}` : '', l: [odd && 'odd', again && 'count', 'add'].filter(Boolean), c: !ways ? 'n' : odd ? 'b' : 'g', p: !ways ? 0 : odd ? 1 : 2,
+        t: !ways ? tr(`${seen} of ${k} odd numbers so far`, `Ab tak ${k} mein se ${seen} odd`) : odd ? tr(`${a[r]} is odd: ${ways} start${ways > 1 ? 's' : ''} now`, `${a[r]} odd hai: ab ${ways} start`) : tr(`${a[r]} is even: the same ${ways} again`, `${a[r]} even hai: wahi ${ways} phir`),
+        m: !ways ? tr(`${a[r]} is ${odd ? 'odd' : 'even'}. A subarray ending here cannot have ${k} odd number${k > 1 ? 's' : ''} yet, so add 0.`, `${a[r]} ${odd ? 'odd' : 'even'} hai. Yahan khatam hone wale subarray mein abhi ${k} odd nahi ho sakte, 0 jodo.`) : odd ? tr(`${ways > 1 ? `Start anywhere from index ${from} to ${to}` : `Start at index ${from}`}: exactly ${k} odd inside. ${ways > 1 ? 'Only even numbers stand before the odd one.' : 'Left stops right after the odd number.'} Total: <b>${total}</b>.`, `${ways > 1 ? `Index ${from} se ${to} tak kahin se bhi shuru karo` : `Index ${from} se shuru karo`}: andar theek ${k} odd. ${ways > 1 ? 'Odd se pehle sirf even numbers hain.' : 'left us odd number ke theek baad rukta hai.'} Total: <b>${total}</b>.`) : tr(`An even number does not change the odd count. ${ways > 1 ? `All ${ways} old starts still work` : 'The 1 old start still works'}. Total: <b>${total}</b>.`, `Even number se odd ki ginti nahi badalti. Purane ${ways} start ab bhi chalte hain. Total: <b>${total}</b>.`) });
+    }
+    S.push({ s: scene(n - 1, true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} nice subarray${total === 1 ? '' : 's'}`, `${total} nice subarrays`), m: tr(`Each has exactly ${k} odd number${k > 1 ? 's' : ''}. Left and right only moved forward. Answer: <b>${total}</b>.`, `Har ek mein theek ${k} odd hain. left aur right sirf aage badhe. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Remember the ways', 'ways yaad rakho'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => 2 * (s.length - 1) },
+  why: tr('Left and right each cross the array at most once, so there are at most 2n steps.', 'left aur right array ko max ek ek baar paar karte hain, isliye zyada se zyada 2n steps.'),
+});
+</script>
+</body>
+</html>

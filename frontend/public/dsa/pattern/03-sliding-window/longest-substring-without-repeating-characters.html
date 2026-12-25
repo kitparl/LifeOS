@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Substring without Repeating Characters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Substring, No Repeats', time: 'O(n)', space: 'O(k)',
+  problem: tr('Find the longest part of s in which no character appears twice.', 's ka sabse lamba hissa dhoondo jismein koi character do baar na aaye.'),
+  idea: {
+    title: tr('A guest book at the gate', 'Gate par guest book'),
+    story: tr('Guests walk past and each one is written in a book with the place where they last stood. When the same guest appears again, you do not check everybody. The book tells you where they were, so you start your group right after that place.', 'Guests ek ek karke guzarte hain aur book mein likha jata hai ki kaun last kahan khada tha. Wahi guest phir aaye to sabko check nahi karna. Book bata degi woh kahan tha, to group theek uske baad se shuru karo.'),
+    map: [[tr('The guest book', 'Guest book'), tr('<b class="tp">last</b>: character → index', '<b class="tp">last</b>: character → index')], [tr('Start of the group', 'Group ki shuruaat'), '<b class="ta">left</b>'], [tr('Same guest again', 'Wahi guest dobara'), '<b class="tr">left = last + 1</b>']],
+    trick: tr('Do not move left one step at a time. <b>Jump</b> straight behind the earlier copy, because every start before it still has the repeat inside.', 'left ko ek ek kadam mat chalao. Seedha purani copy ke baad <b>jump</b> karo, kyunki usse pehle ke har start mein repeat andar hi rahega.'),
+    when: [tr('Longest part where all items are different', 'Sabse lamba hissa jismein sab alag hon'), tr('You can remember the last place of each item', 'Har item ki last jagah yaad rakh sako'), tr('The part must be connected', 'Hissa juda hua hona chahiye')],
+    trap: tr('jumping back. If the earlier copy is already outside the window (before left), ignore it.', 'peeche jump karna. Purani copy pehle se window ke bahar (left se pehle) ho to use ignore karo.'),
+  },
+  legend: [['a', tr('In the window', 'Window ke andar')], ['r', tr('Repeat', 'Repeat')], ['g', 'Best']],
+  ask: tr('Is the new character already in the window?', 'Naya character window mein pehle se hai kya?'),
+  choices: [[tr('Yes: jump left', 'Haan: left jump'), 'last + 1', 'r'], [tr('No: just grow', 'Nahi: badhao'), tr('all different', 'sab alag'), 'g']],
+  inputs: [{ key: 's', label: tr('Characters (1 to 12)', 'Characters (1 se 12)'), value: 'abcabcbb' }],
+  parse(r) { const s = r.s; if (!/^[A-Za-z0-9 !?.,#*+=-]{1,12}$/.test(s)) throw bad('Use 1 to 12 letters, digits, spaces or ! ? . , # * + = -', '1 se 12 letters, digits, space ya ! ? . , # * + = - use karo.'); return { s }; },
+  random: () => ({ s: Array.from({ length: rand(8, 10) }, () => 'abcde'[rand(0, 4)]).join('') }),
+  code: `
+int lengthOfLongestSubstring(String s) {
+    Map<Character, Integer> last = new HashMap<>();
+    int left = 0, best = 0;
+    for (int right = 0; right < s.length(); right++) {
+        char c = s.charAt(right);         //@read
+        int seen = last.getOrDefault(c, -1); //@read
+        if (seen >= left)                 //@jump
+            left = seen + 1;              //@jump
+        last.put(c, right);               //@note
+        best = Math.max(best,             //@note
+                        right - left + 1); //@note
+    }
+    return best;                          //@done
+}`,
+  run({ s }) {
+    const S = [], a = [...s].map((c) => (c === ' ' ? '␣' : c)), last = {}; let l = 0, best = 0, bw = [0, 0];
+    const scene = (r, twin, end) => [
+      ...Slide('c', a, l, r, { tone: end ? 'g' : twin >= 0 ? 'r' : 'a', c: (i) => (end ? 'g' : twin >= 0 && (i === r || i === twin) ? 'r' : 'a'), pins: !end }),
+      twin >= 0 && Link('j', `c${r}`, `c${twin}`, 'r', { bend: .7, flow: 1 }),
+      ...Notes('n', Object.entries(last).map(([k, i]) => [k, `${k} @ ${i}`, end ? 'n' : i < l ? 'n' : 'p']), { w: 1.2 }),
+    ];
+    const e = (r) => `${op('window')}${chip(a.slice(l, r + 1).join(''), 'a')}${op('best')}${chip(best, 'g')}`;
+    for (let r = 0; r < a.length; r++) {
+      const c = a[r], old = last[c] ?? -1, twin = old >= l;
+      if (twin) {
+        S.push({ s: scene(r, old), v: { left: l, right: r, seen: old, best }, e: e(r), l: ['read', 'jump'], c: 'r', p: 0, t: tr(`“${c}” is already inside, at index ${old}`, `“${c}” pehle se andar hai, index ${old} par`), m: tr(`${l < old ? `Any window that starts at index ${l} to ${old}` : `A window that starts at index ${l}`} would hold both copies. Jump left to <b>${old + 1}</b> in one move.`, `${l < old ? `Index ${l} se ${old} tak shuru hone wali har window` : `Index ${l} se shuru hone wali window`} mein dono copies hongi. left ko seedha <b>${old + 1}</b> par le jao.`) });
+        l = old + 1;
+      }
+      last[c] = r; const len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r), v: { left: l, right: r, seen: old, best }, e: e(r), l: ['read', 'note'], c: up ? 'g' : 'n', p: 1, t: up ? tr(`New best: ${len}`, `Naya best: ${len}`) : tr(`Length ${len}. Best stays ${best}`, `Length ${len}. Best ${best} hi hai`), m: old >= 0 && !twin ? tr(`“${c}” was seen at index ${old}, but that is outside the window. No problem. Write down its new place, ${r}.`, `“${c}” index ${old} par dikha tha, par woh window ke bahar hai. Koi dikkat nahi. Nayi jagah ${r} likho.`) : tr(`All characters in the window are different. Write down “${c}” at index ${r}.`, `Window ke saare characters alag hain. “${c}” ko index ${r} par likho.`) });
+    }
+    l = bw[0]; const out = a.slice(bw[0], bw[1] + 1).join('');
+    S.push({ s: scene(bw[1], -1, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Longest: “${out}”`, `Sabse lamba: “${out}”`), m: tr(`Its length is <b>${best}</b>. The right edge read every character once and never went back.`, `Iski length <b>${best}</b> hai. Right kinare ne har character ek baar padha aur kabhi peeche nahi gaya.`) });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ s: { length: n } }) { let c = 0; for (let i = 1; i <= n; i++) c += i * (n - i + 1); return c; } },
+  fast: { name: tr('Remember the last place', 'Last jagah yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('The book answers "where was it last?" at once, so each character is read only one time.', 'Book turant bata deti hai "last kahan tha?", isliye har character sirf ek baar padha jata hai.'),
+});
+</script>
+</body>
+</html>

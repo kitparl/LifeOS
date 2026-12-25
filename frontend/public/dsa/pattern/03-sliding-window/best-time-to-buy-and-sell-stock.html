@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Best Time to Buy and Sell Stock · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Best Time to Buy and Sell Stock', time: 'O(n)', space: 'O(1)',
+  problem: tr('Buy on one day, sell on a later day. What is the largest profit?', 'Ek din kharido, baad ke kisi din becho. Sabse zyada profit kitna?'),
+  idea: {
+    title: tr('Walking over hills with a flag', 'Pahadon par jhanda lekar chalna'),
+    story: tr('You walk over hills from left to right and leave a flag at the lowest point so far. At every new point you ask how high you are above the flag. The biggest height you ever measure is the answer. A lower point? Move the flag.', 'Tum pahadon par left se right chal rahe ho aur ab tak ki sabse neechi jagah par jhanda gaada hai. Har nayi jagah par poochho: jhande se kitna upar hoon? Sabse badi oonchai hi answer hai. Aur neechi jagah mile to jhanda wahan le jao.'),
+    map: [[tr('The flag', 'Jhanda'), tr('<b class="ta">buy</b>: cheapest day so far', '<b class="ta">buy</b>: ab tak ka sasta din')], [tr('Where you stand', 'Jahan khade ho'), tr('<b class="tb">sell</b>: today', '<b class="tb">sell</b>: aaj')], [tr('Height above the flag', 'Jhande se oonchai'), '<b class="tg">profit</b>']],
+    trick: tr('For each selling day, only <b>one</b> buying day matters: the cheapest day before it. Remember that one and forget the rest.', 'Har bechne wale din ke liye sirf <b>ek</b> kharidne wala din kaam ka hai: usse pehle ka sabse sasta. Use yaad rakho, baaki bhool jao.'),
+    when: [tr('Best pair where one must come before the other', 'Best jodi jismein ek pehle aana zaroori ho'), tr('Biggest difference, later minus earlier', 'Sabse bada fark, baad wala minus pehle wala'), tr('One pass is asked', 'Ek hi pass mein karna ho')],
+    trap: tr('taking max − min of the whole array. The lowest price may come <b>after</b> the highest one.', 'poore array ka max − min lena. Sabse kam price sabse zyada wale ke <b>baad</b> aa sakta hai.'),
+  },
+  legend: [['a', 'buy'], ['b', 'sell'], ['g', tr('Best trade', 'Best trade')]],
+  ask: tr('What does today’s price tell us?', 'Aaj ka price kya batata hai?'),
+  choices: [[tr('Move the buy day', 'Buy din badlo'), tr('cheaper than before', 'pehle se sasta'), 'a'], [tr('New best profit', 'Naya best profit'), tr('beats the old one', 'purane se zyada'), 'g'], [tr('Nothing changes', 'Kuch nahi badla'), tr('not better', 'behtar nahi'), 'n']],
+  inputs: [{ key: 'prices', label: tr('Prices (1 to 11)', 'Prices (1 se 11)'), value: '7, 1, 5, 3, 6, 4' }],
+  parse: (r) => ({ prices: ints(r.prices, 'Prices', 1, 11, 0, 9999) }),
+  random: () => ({ prices: randList(rand(6, 9), 1, 20).join(', ') }),
+  code: `
+int maxProfit(int[] prices) {
+    int buy = 0, best = 0;           //@start
+    for (int sell = 1; sell < prices.length; sell++) {
+        if (prices[sell] < prices[buy]) {
+            buy = sell;              //@move
+        } else {
+            int profit = prices[sell] //@profit
+                       - prices[buy]; //@profit
+            best = Math.max(best, profit); //@profit
+        }
+    }
+    return best;                     //@done
+}`,
+  run({ prices: a }) {
+    const S = [], n = a.length, lo = Math.min(...a), span = Math.max(1, Math.max(...a) - lo), h = (i) => .6 + ((a[i] - lo) / span) * 2; let buy = 0, best = 0, bt = null;
+    const scene = (sell, end) => [
+      ...Row('v', a, { c: (i) => (end ? (bt && (i === bt[0] || i === bt[1]) ? 'g' : 'n') : i === buy ? 'a' : i === sell ? 'b' : 'n') }).map((b) => { const i = +b.id.slice(1); return b.k !== 'box' ? b : { ...b, h: h(i), o: end || i <= sell ? 1 : .35 }; }),
+      ...(end ? (bt ? [Pin('B', X(bt[0], n), h(bt[0]), 0, 'BUY', 'a'), Pin('S', X(bt[1], n), h(bt[1]), 0, 'SELL', 'b'), Link('t', `v${bt[0]}`, `v${bt[1]}`, 'g', { bend: .5, flow: 1 })] : []) : [Pin('B', X(buy, n), Math.max(h(buy), sell > buy ? h(sell) : 0), 0, 'BUY', 'a'), sell > buy && Pin('S', X(sell, n), h(sell), 0, 'SELL', 'b'), sell > buy && a[sell] > a[buy] && Box('gain', X(buy, n), h(buy), 0, `+${a[sell] - a[buy]}`, 'g', { h: h(sell) - h(buy), o: .7 })]),
+    ];
+    S.push({ s: scene(0), v: { buy: 0, best: 0 }, l: 'start', c: 'a', t: tr(`Day 0 costs ${a[0]}. Put the flag here`, `Day 0 ka price ${a[0]}. Jhanda yahan lagao`), m: tr('It is the cheapest day seen so far, simply because it is the only one.', 'Yeh ab tak ka sabse sasta din hai, kyunki abhi yahi ek din dekha hai.') });
+    for (let i = 1; i < n; i++) {
+      if (a[i] < a[buy]) { const old = a[buy]; buy = i; S.push({ s: scene(i), v: { buy, sell: i, best }, l: 'move', c: 'a', p: 0, t: tr(`${a[i]} is cheaper. Move the buy day`, `${a[i]} sasta hai. Buy din badlo`), m: tr(`Selling today at ${a[i]} after buying at ${old} would lose money. For every later day, ${a[i]} is a better start.`, `${old} mein kharid kar aaj ${a[i]} mein bechna nuksaan hai. Aage ke har din ke liye ${a[i]} behtar shuruaat hai.`) }); continue; }
+      const p = a[i] - a[buy], up = p > best; if (up) { best = p; bt = [buy, i]; }
+      S.push({ s: scene(i), v: { buy, sell: i, profit: p, best }, e: `${chip(a[i], 'b')}${op('−')}${chip(a[buy], 'a')}${op('=')}${chip(p, up ? 'g' : 'n')}`, l: 'profit', c: up ? 'g' : 'n', p: up ? 1 : 2, t: up ? tr(`Profit ${p}: new best`, `Profit ${p}: naya best`) : tr(`Profit ${p}. Best stays ${best}`, `Profit ${p}. Best ${best} hi hai`), m: tr(`If you sell today, the cheapest day before it is day ${buy} at price ${a[buy]}. No other buy day needs a check.`, `Aaj becho to usse pehle ka sabse sasta din ${buy} hai, price ${a[buy]}. Kisi aur buy din ko check nahi karna.`) });
+    }
+    S.push({ s: scene(n - 1, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`Largest profit: ${best}`, `Sabse zyada profit: ${best}`), m: bt ? tr(`Buy on day ${bt[0]} at ${a[bt[0]]} and sell on day ${bt[1]} at ${a[bt[1]]}. Answer: <b>${best}</b>.`, `Day ${bt[0]} par ${a[bt[0]]} mein kharido, day ${bt[1]} par ${a[bt[1]]} mein becho. Answer: <b>${best}</b>.`) : tr('No later day was more expensive, so it is best not to trade. Answer: <b>0</b>.', 'Baad ka koi din mehenga nahi tha, isliye trade na karna hi best hai. Answer: <b>0</b>.') });
+    return S;
+  },
+  unit: tr('pairs checked', 'jodiyan check ki'),
+  slow: { name: tr('Try every buy and sell day', 'Har buy aur sell din try karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ prices: { length: n } }) => n * (n - 1) / 2 },
+  fast: { name: tr('Remember the cheapest day', 'Sabse sasta din yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ prices: { length: n } }) => n - 1 },
+  why: tr('One remembered day replaces the whole inner loop, so each price is looked at once.', 'Ek yaad rakha din poore inner loop ki jagah le leta hai, isliye har price ek baar dekha jata hai.'),
+});
+</script>
+</body>
+</html>

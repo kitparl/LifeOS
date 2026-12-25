@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Window Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Window Subsequence', time: 'O(n·m)', space: 'O(1)',
+  problem: tr('Find the shortest part of s1 that contains the letters of s2 in order.', 's1 ka sabse chhota hissa dhoondo jismein s2 ke letters order mein hon.'),
+  idea: {
+    title: tr('Visit three offices in order', 'Teen office order mein ghoomna'),
+    story: tr('You must visit offices A, B, C in this order along one road. Walk forward until C is done. Then turn around and walk back: from C to the nearest B, then the nearest A. That gives the shortest trip that ends at this C.', 'Ek sadak par offices A, B, C isi order mein jaana hai. C hone tak aage chalo. Phir palat kar peeche chalo: C se sabse paas wala B, phir sabse paas wala A. Isse is C par khatam hone wali sabse chhoti trip mil jati hai.'),
+    map: [[tr('Walk forward', 'Aage chalna'), tr('Find where the window <b class="tb">ends</b>', 'Window ka <b class="tb">end</b> dhoondo')], [tr('Walk back', 'Peeche chalna'), tr('Find the latest <b class="ta">start</b>', 'Sabse aakhri <b class="ta">start</b> dhoondo')], [tr('Next trip', 'Agli trip'), 'start + 1']],
+    trick: tr('Going forward finds <b>an</b> answer, but it may start too early. Going <b>back</b> from the end removes the useless letters at the front.', 'Aage chalne se <b>ek</b> answer milta hai, par woh bahut pehle se shuru ho sakta hai. End se <b>peeche</b> chalne par shuru ke bekaar letters hat jate hain.'),
+    when: [tr('Letters must appear <b>in order</b>', 'Letters <b>order mein</b> aane chahiye'), tr('Gaps between them are allowed', 'Beech mein gap ho sakta hai'), tr('Shortest part is asked', 'Sabse chhota hissa poochha ho')],
+    trap: tr('using letter counts as in Minimum Window Substring. Counts forget the order.', 'Minimum Window Substring ki tarah counts use karna. Counts order bhool jate hain.'),
+  },
+  legend: [['b', tr('Matched going forward', 'Aage jaate match')], ['a', tr('Matched going back', 'Peeche aate match')], ['g', 'Best']],
+  badge: (i) => ['S2', i.s2],
+  ask: tr('Which way do we walk now?', 'Ab kis taraf chalna hai?'),
+  choices: [[tr('Forward →', 'Aage →'), tr('letters of s2 are left', 's2 ke letters baaki'), 'b'], [tr('← Back', '← Peeche'), tr('all letters matched', 'saare match ho gaye'), 'a'], [tr('Stop', 'Ruko'), tr('letter not found', 'letter nahi mila'), 'r']],
+  inputs: [{ key: 's1', label: tr('s1: a to z (1 to 12)', 's1: a se z (1 se 12)'), value: 'abcdebdde' }, { key: 's2', label: tr('s2: a to z (1 to 3)', 's2: a se z (1 se 3)'), value: 'bde' }],
+  parse: (r) => ({ s1: letters(r.s1, 's1', 1, 12), s2: letters(r.s2, 's2', 1, 3) }),
+  random: () => ({ s1: Array.from({ length: rand(8, 11) }, () => 'abcde'[rand(0, 4)]).join(''), s2: ['bde', 'abc', 'cab', 'ea', 'dd'][rand(0, 4)] }),
+  pace: 1800,
+  code: `
+String minWindow(String s1, String s2) {
+    String best = "";
+    int i = 0, j = 0, m = s2.length();
+    while (i < s1.length()) {
+        if (s1.charAt(i) == s2.charAt(j)) j++; //@fwd
+        if (j == m) {
+            int end = i + 1;
+            while (j > 0) {                //@back
+                if (s1.charAt(i) == s2.charAt(j - 1))
+                    j--;                   //@back
+                i--;                       //@back
+            }
+            i++;   // the window starts here
+            if (best.isEmpty() || end - i < best.length())
+                best = s1.substring(i, end); //@best
+        }
+        i++;                               //@next
+    }
+    return best;                           //@done
+}`,
+  run({ s1, s2 }) {
+    const S = [], a = [...s1], n = a.length, m = s2.length; let from = 0, best = null, end = false;
+    const scene = (lo, hi, hit, tone, pin) => {
+      const low = [...s2].map((c, p) => [c, p]);
+      return [...Slide('c', a, lo, hi, { tone, c: (i) => (hit.includes(i) ? tone : 'n'), pins: false }),
+        !end && pin >= 0 && Pin('I', X(pin, n), 1.04, 0, 'I', tone === 'r' ? 'r' : tone === 'a' ? 'a' : 'b'),
+        ...low.map(([c, p]) => Box(`s${p}`, X(p, m, 1.3), 0, 2.75, c, hit[p] >= 0 ? tone : 'n', { h: .6, d: .6 })),
+        ...(end ? [] : hit.flatMap((i, p) => (i >= 0 ? [Link(`k${p}`, `s${p}`, `c${i}`, tone, { dash: 1, line: 1 })] : [])))];
+    };
+    const e = () => `${op('best')}${chip(best ? s1.slice(best[0], best[1] + 1) : '–', 'g')}`, v = (i, j) => ({ i, j, best: best ? s1.slice(best[0], best[1] + 1) : '–' });
+    while (from < n) {
+      const hit = []; let i = from, dead = false;
+      for (let j = 0; j < m; j++) {
+        const start = i; while (i < n && a[i] !== s2[j]) i++;
+        if (i >= n) { S.push({ s: scene(from, n - 1, hit, 'r', n - 1), v: v(n, j), e: e(), l: ['fwd', 'next'], c: 'r', p: 2, t: tr(`No “${s2[j]}” is left`, `Aur koi “${s2[j]}” nahi bacha`), m: tr(`We searched from index ${start} to the end. No more window can be complete, so we are finished.`, `Index ${start} se end tak dekha. Ab koi window poori nahi ho sakti, isliye kaam khatam.`) }); dead = true; break; }
+        hit.push(i);
+        S.push({ s: scene(from, i, hit, 'b', i), v: v(i, j + 1), e: e(), l: ['fwd', 'next'], c: 'b', p: 0, t: tr(`Found “${s2[j]}” at index ${i}`, `“${s2[j]}” index ${i} par mila`), m: j < m - 1 ? tr(`${i - start ? `Skipped ${i - start} other letter${i - start > 1 ? 's' : ''} on the way. ` : ''}Next we look for “${s2[j + 1]}” further right.`, `${i - start ? `Raaste mein ${i - start} letters chhode. ` : ''}Ab aage “${s2[j + 1]}” dhoondna hai.`) : tr(`All of “${s2}” is matched, so a window ends here. But could it start later?`, `“${s2}” poora match ho gaya, to window yahan khatam hoti hai. Par kya yeh baad mein shuru ho sakti hai?`) });
+        i++;
+      }
+      if (dead) break;
+      const stop = hit[m - 1], back = []; let k = stop;
+      for (let j = m - 1; j >= 0; j--) { while (a[k] !== s2[j]) k--; back[j] = k; k--; }
+      const st = back[0], len = stop - st + 1, up = !best || len < best[1] - best[0] + 1; if (up) best = [st, stop];
+      const saved = st - hit[0];
+      S.push({ s: scene(st, stop, back, up ? 'g' : 'a', st), v: v(st, 0), e: e(), l: up ? ['back', 'best'] : 'back', c: up ? 'g' : 'a', p: 1, t: up ? tr(`Window “${s1.slice(st, stop + 1)}”: new best`, `Window “${s1.slice(st, stop + 1)}”: naya best`) : tr(`Window “${s1.slice(st, stop + 1)}” is not shorter`, `Window “${s1.slice(st, stop + 1)}” chhoti nahi`), m: tr(`Walking back from index ${stop} we take the nearest match each time. ${saved ? `The start moves from ${hit[0]} to ${st}.` : `The start stays at ${st}.`} Next search begins at ${st + 1}.`, `Index ${stop} se peeche chalte hue har baar sabse paas wala match liya. ${saved ? `Start ${hit[0]} se ${st} par aaya.` : `Start ${st} hi raha.`} Agli khoj ${st + 1} se.`) });
+      from = st + 1;
+    }
+    end = true; const out = best ? s1.slice(best[0], best[1] + 1) : '', bh = [];
+    if (best) { let k = best[0]; for (const c of s2) { while (a[k] !== c) k++; bh.push(k++); } }
+    S.push({ s: best ? scene(best[0], best[1], bh, 'g') : scene(0, -1, [], 'r'), v: { answer: `"${out}"` }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`Shortest window: “${out}”`, `Sabse chhoti window: “${out}”`) : tr('No such window', 'Aisi koi window nahi'), m: best ? tr(`“${s2}” appears in it in the right order. Length: <b>${out.length}</b>.`, `Isme “${s2}” sahi order mein hai. Length: <b>${out.length}</b>.`) : tr(`The letters of “${s2}” never appear in this order, so the answer is an empty string.`, `“${s2}” ke letters is order mein kabhi nahi aate, isliye answer khaali string hai.`) });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ s1: { length: n } }) { let c = 0; for (let i = 1; i <= n; i++) c += i * (n - i + 1); return c; } },
+  fast: { name: tr('Forward, then back', 'Aage, phir peeche'), big: 'O(n·m)', grow: (n) => 20 * n, count({ s1, s2 }) { let c = 0, i = 0, j = 0; while (i < s1.length) { c++; if (s1[i] === s2[j]) j++; if (j === s2.length) { while (j > 0) { c++; if (s1[i] === s2[j - 1]) j--; i--; } i++; } i++; } return c; } },
+  why: tr('The slider uses a short s2 of 10 letters. Each round moves the start forward, so old starts are never tried again.', 'Slider mein s2 chhota hai, 10 letters. Har round mein start aage badhta hai, isliye purane starts dobara try nahi hote.'),
+});
+</script>
+</body>
+</html>

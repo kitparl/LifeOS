@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Substrings With K-Frequency Characters II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Substrings With a K-Times Letter', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count the substrings in which some letter appears at least k times.', 'Aise substrings gino jinmein koi letter kam se kam k baar aaye.'),
+  idea: {
+    title: tr('How late may you come?', 'Kitni der se aa sakte ho?'),
+    story: tr('A film ends now. You want to have seen some actor k times. What is the latest moment you could have come in? Whoever came at that moment is fine. Whoever came even earlier saw more, so they are fine too. So just count all moments up to the latest one.', 'Film abhi khatam ho rahi hai. Tumhe kisi ek actor ko k baar dekhna tha. Sabse late kab aa sakte the? Jo us waqt aaya woh sahi hai. Jo usse pehle aaya usne aur zyada dekha, woh bhi sahi. Isliye us aakhri waqt tak ke saare moments gin lo.'),
+    map: [[tr('The film ends', 'Film khatam'), '<b class="tb">right</b>'], [tr('First start that is too late', 'Pehla start jo late hai'), '<b class="ta">left</b>'], [tr('All good starts', 'Saare sahi starts'), tr('0 … left − 1, that is <b class="tg">left</b> many', '0 … left − 1, yani <b class="tg">left</b> starts')]],
+    trick: tr('A longer substring keeps everything a shorter one has. So the good starts are always <b>0 to left − 1</b>, and you add <b>left</b> for each end.', 'Lambe substring mein chhote ka sab kuch hota hai. Isliye sahi starts hamesha <b>0 se left − 1</b> hain, aur har end par <b>left</b> jodo.'),
+    when: [tr('Count substrings with <b>at least</b> something', '<b>Kam se kam</b> kuch wale substrings ginna'), tr('Making it longer never breaks the rule', 'Lamba karne se rule kabhi na toote'), tr('Only a few letter counts are needed', 'Bas thode letter counts chahiye')],
+    trap: tr('adding right − left + 1. That is for "at most" problems. Here the good starts are <b>left</b> of the window.', 'right − left + 1 jodna. Woh "at most" wale problems ke liye hai. Yahan sahi starts window ke <b>left</b> mein hain.'),
+  },
+  legend: [['g', tr('Good starts', 'Sahi starts')], ['a', tr('Too late to start', 'Start ke liye late')], ['r', tr('Letter with k copies', 'k baar wala letter')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Does the window have a letter k times?', 'Window mein koi letter k baar hai?'),
+  choices: [[tr('Yes: shrink', 'Haan: chhota karo'), 'left++', 'r'], [tr('No: add left', 'Nahi: left jodo'), tr('starts 0 … left−1', 'starts 0 … left−1'), 'g']],
+  inputs: [{ key: 's', label: tr('Letters a to z (1 to 10)', 'Letters a se z (1 se 10)'), value: 'abacb' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const s = letters(r.s, 'Letters', 1, 10); return { s, k: int(r.k, 'k', 1, s.length) }; },
+  random: () => ({ s: Array.from({ length: rand(6, 9) }, () => 'abc'[rand(0, 2)]).join(''), k: String(rand(2, 3)) }),
+  code: `
+long numberOfSubstrings(String s, int k) {
+    int[] count = new int[26];
+    int left = 0;
+    long total = 0;
+    for (int right = 0; right < s.length(); right++) {
+        int c = s.charAt(right) - 'a';  //@take
+        count[c]++;                     //@take
+        while (count[c] == k) {         //@drop
+            count[s.charAt(left) - 'a']--; //@drop
+            left++;                     //@drop
+        }
+        total += left;                  //@add
+    }
+    return total;                       //@done
+}`,
+  run({ s, k }) {
+    const S = [], a = [...s], n = a.length, kinds = [...new Set(a)].sort(); let l = 0, total = 0;
+    const cnt = (c, r) => a.slice(l, r + 1).filter((x) => x === c).length;
+    const scene = (r, bad, end) => [
+      ...Slide('v', a, end ? 0 : l, end ? -1 : r, { tone: bad ? 'r' : 'a', c: (i) => (bad && a[i] === a[r] ? 'r' : 'a'), pins: !end && l <= r }).map((b) => (b.k === 'box' && (end || (!bad && +b.id.slice(1) < l)) ? { ...b, o: 1, c: end ? 'n' : 'g' } : b)), !end && l > r && Pin('R', X(r, n), .8, 0, 'RIGHT', 'b'),
+      !bad && !end && l > 0 && Tile('st', (X(0, n) + X(l - 1, n)) / 2, 0, l * 1.08, 1.3, 'g'), !bad && !end && l > 0 && Text('stt', (X(0, n) + X(l - 1, n)) / 2, 0, 1.75, `${l} start${l > 1 ? 's' : ''}`, 'g', { size: .4 }),
+      ...Notes('n', [...kinds.map((c) => { const x = end ? 0 : cnt(c, r); return [c, end ? c : `${c}: ${x}`, x >= k ? 'r' : x ? 'a' : 'n']; }), ['t', `total ${total}`, 'g']], { w: kinds.length > 6 ? 1.2 : 1.6, z: 3.8 }),
+    ];
+    for (let r = 0; r < n; r++) {
+      let first = true; const c = a[r];
+      while (cnt(c, r) >= k) {
+        S.push({ s: scene(r, true), v: { left: l, right: r, count: cnt(c, r), total }, e: `${chip(c, 'r')}${op('×')}${chip(cnt(c, r), 'r')}`, l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 0, t: tr(`“${c}” is there ${k} time${k > 1 ? 's' : ''}`, `“${c}” ${k} baar hai`), m: tr(`Starting at index ${l} works. Can we start later? Drop “${a[l]}” and check. ${a[l] === c ? 'This takes away one of the copies.' : 'The copies stay inside.'}`, `Index ${l} se shuru karna chalta hai. Aur late shuru kar sakte hain? “${a[l]}” hatao aur dekho. ${a[l] === c ? 'Isse ek copy kam hogi.' : 'Copies abhi andar hi hain.'}`) });
+        l++; first = false;
+      }
+      total += l;
+      S.push({ s: scene(r), v: { left: l, right: r, total }, e: `${op('total +')}${chip(l, 'g')}${op('=')}${chip(total, 'g')}`, l: first ? ['take', 'add'] : 'add', c: l ? 'g' : 'n', p: 1, t: l ? tr(`Add ${l} good start${l > 1 ? 's' : ''}`, `${l} sahi start jodo`) : tr('No good start yet: add 0', 'Abhi koi sahi start nahi: 0 jodo'), m: l ? tr(`Every start from index 0 to ${l - 1} has some letter ${k} times when the substring ends at ${r}. The green boxes are those starts.`, `Substring ${r} par khatam ho to index 0 se ${l - 1} tak har start mein koi letter ${k} baar hai. Green boxes wahi starts hain.`) : tr(`Up to index ${r} no letter has appeared ${k} times. Keep going.`, `Index ${r} tak koi letter ${k} baar nahi aaya. Aage badho.`) });
+    }
+    S.push({ s: scene(n - 1, false, true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} substring${total === 1 ? '' : 's'} in total`, `Total ${total} substrings`), m: tr(`Left never moved back, so the whole count took one pass. Answer: <b>${total}</b>.`, `left kabhi peeche nahi gaya, isliye poori ginti ek pass mein ho gayi. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Count the starts', 'Starts gino'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('For each end, one number (left) tells how many starts work. We never list them.', 'Har end ke liye ek number (left) bata deta hai ki kitne starts chalte hain. List banani hi nahi padti.'),
+});
+</script>
+</body>
+</html>

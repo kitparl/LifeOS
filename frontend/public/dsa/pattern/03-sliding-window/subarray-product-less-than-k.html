@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subarray Product Less Than K · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarray Product Less Than K', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count the subarrays whose product is less than k.', 'Aise subarrays gino jinka product k se kam ho.'),
+  idea: {
+    title: tr('Photocopies of photocopies', 'Photocopy ki photocopy'),
+    story: tr('Each machine in a row multiplies your sheets: by 10, by 5, by 2. The tray holds fewer than k sheets. When it would overflow, switch off machines from the left, which means divide. As long as it fits, every shorter chain ending here fits as well.', 'Line mein har machine tumhare sheets ko multiply karti hai: 10 se, 5 se, 2 se. Tray mein k se kam sheets aati hain. Overflow hone lage to left se machines band karo, yani divide karo. Jab tak fit hai, yahan khatam hone wali har chhoti chain bhi fit hai.'),
+    map: [[tr('Sheets in the tray', 'Tray ki sheets'), '<b class="tp">product</b>'], [tr('Switch on a machine', 'Machine chalu karo'), '<b class="tb">× nums[right]</b>'], [tr('Switch off the oldest', 'Sabse purani band karo'), '<b class="ta">÷ nums[left]</b>']],
+    trick: tr('For each end, all starts from left to right work. That is <b>right − left + 1</b> new subarrays, and each is counted exactly once: at its own end.', 'Har end ke liye left se right tak ke saare starts chalte hain. Yeh <b>right − left + 1</b> naye subarrays hain, aur har ek apne end par theek ek baar ginta hai.'),
+    when: [tr('Count subarrays with a product or sum <b>below</b> k', 'Product ya sum k se <b>kam</b> wale subarrays'), tr('All numbers are positive', 'Saare numbers positive hon'), tr('Removing an item can be undone cheaply', 'Item hatana sasta ho')],
+    trap: tr('k = 0 or 1. No product is below 1, so the window must be allowed to become empty.', 'k = 0 ya 1. Koi product 1 se kam nahi hota, isliye window ko khaali hone dena zaroori hai.'),
+  },
+  legend: [['a', 'Window'], ['r', tr('Product too big', 'Product zyada')], ['g', tr('Counted', 'Gine gaye')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Is the product less than k?', 'Product k se kam hai?'),
+  choices: [[tr('✓ Add length', '✓ length jodo'), 'product < k', 'g'], [tr('Divide out left', 'Left se divide karo'), 'product ≥ k', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers 1 to 1000 (1 to 9)', 'Numbers 1 se 1000 (1 se 9)'), value: '10, 5, 2, 6' }, { key: 'k', label: 'k', value: '100' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 1, 1000), k: int(r.k, 'k', 0, 1000000) }),
+  random: () => ({ nums: randList(rand(5, 8), 1, 8).join(', '), k: String(rand(15, 90)) }),
+  code: `
+int numSubarrayProductLessThanK(int[] nums, int k) {
+    int left = 0, total = 0;
+    long product = 1;
+    for (int right = 0; right < nums.length; right++) {
+        product *= nums[right];          //@take
+        while (left <= right && product >= k) { //@drop
+            product /= nums[left];       //@drop
+            left++;                      //@drop
+        }
+        total += right - left + 1;       //@add
+    }
+    return total;                        //@done
+}`,
+  run({ nums: a, k }) {
+    const S = [], n = a.length; let l = 0, prod = 1, total = 0;
+    const scene = (r, tone, end) => [
+      ...Slide('v', a, end ? 0 : l, end ? -1 : r, { tone, pins: !end && l <= r }).map((b) => (end && b.k === 'box' ? { ...b, o: 1 } : b)), !end && l > r && Pin('R', X(r, n), .8, 0, 'RIGHT', 'b'),
+      ...(tone === 'g' && !end ? Array.from({ length: r - l + 1 }, (_, i) => Tile(`g${i}`, (X(l + i, n) + X(r, n)) / 2, 1.5 + i * .34, (r - l - i + 1) * 1.08 - .2, .2, 'g')) : []),
+      ...Notes('t', [['p', `product ${prod}`, tone], ['t', `total ${total}`, 'g']].slice(end ? 1 : 0), { w: 3.2, z: 5 }),
+    ];
+    for (let r = 0; r < n; r++) {
+      prod *= a[r]; let first = true;
+      while (l <= r && prod >= k) {
+        S.push({ s: scene(r, 'r'), v: { left: l, right: r, product: prod, total }, e: `${chip(prod, 'r')}${op('÷')}${chip(a[l], 'a')}${op('=')}${chip(prod / a[l], prod / a[l] >= k ? 'r' : 'g')}`, l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`Product ${prod} is not below ${k}`, `Product ${prod}, ${k} se kam nahi`), m: tr(`Take ${a[l]} out on the left by dividing: ${prod} ÷ ${a[l]} = <b>${prod / a[l]}</b>. We do not multiply everything again.`, `Left se ${a[l]} ko divide karke nikaalo: ${prod} ÷ ${a[l]} = <b>${prod / a[l]}</b>. Sab kuch dobara multiply nahi karna.`) });
+        prod /= a[l]; l++; first = false;
+      }
+      const len = r - l + 1; total += len;
+      S.push({ s: scene(r, len ? 'g' : 'a'), v: { left: l, right: r, product: prod, total }, e: len ? `${a.slice(l, r + 1).map((x) => chip(x, 'a')).join(len < 6 ? op('×') : '')}${op('=')}${chip(prod, 'g')}` : '', l: first ? ['take', 'add'] : 'add', c: len ? 'g' : 'n', p: 0, t: len ? tr(`Add ${len} subarray${len > 1 ? 's' : ''}`, `${len} subarray jodo`) : tr('Empty window: add 0', 'Khaali window: 0 jodo'), m: len ? tr(`${prod} is below ${k}. Every shorter part ending at index ${r} is smaller still. The green lines show them. Total: <b>${total}</b>.`, `${prod}, ${k} se kam hai. Index ${r} par khatam hone wala har chhota hissa aur bhi chhota hai. Green lines wahi hain. Total: <b>${total}</b>.`) : tr(`Even ${a[r]} alone is not below ${k}. Total stays <b>${total}</b>.`, `Akela ${a[r]} bhi ${k} se kam nahi. Total <b>${total}</b> hi hai.`) });
+    }
+    S.push({ s: scene(n - 1, 'g', true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} subarray${total === 1 ? '' : 's'} in total`, `Total ${total} subarrays`), m: tr(`Each subarray was counted once, at the index where it ends. Answer: <b>${total}</b>.`, `Har subarray ek baar gina gaya, jahan woh khatam hota hai. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('products', 'products'),
+  slow: { name: tr('Multiply every subarray', 'Har subarray multiply karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each number is multiplied in once and divided out at most once.', 'Har number ek baar multiply hota aur zyada se zyada ek baar divide hota hai.'),
+});
+</script>
+</body>
+</html>

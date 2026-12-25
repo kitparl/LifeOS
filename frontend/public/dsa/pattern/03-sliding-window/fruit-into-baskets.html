@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fruit Into Baskets · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Fruit Into Baskets', time: 'O(n)', space: 'O(1)',
+  problem: tr('Pick fruit from trees side by side. You have two baskets, one kind each.', 'Paas-paas ke pedon se fruit todo. Do baskets hain, har ek mein ek hi type.'),
+  idea: {
+    title: tr('Two baskets in the garden', 'Bagh mein do baskets'),
+    story: tr('You walk along a row of trees and take one fruit from each. Two baskets hold two kinds. When a third kind appears, one basket has to be emptied. You empty from the oldest tree on, until one kind is completely gone.', 'Tum pedon ki line ke saath chalte ho aur har ped se ek fruit lete ho. Do baskets mein do types aate hain. Teesra type aaye to ek basket khaali karni padegi. Sabse purane ped se hatana shuru karo jab tak ek type poora khatam na ho.'),
+    map: [[tr('What is in the baskets', 'Baskets mein kya hai'), tr('<b class="tp">count</b>: type → how many', '<b class="tp">count</b>: type → kitne')], [tr('Kinds you carry', 'Kitne types hain'), tr('<b>count.size()</b>, at most 2', '<b>count.size()</b>, max 2')], [tr('First tree of the walk', 'Walk ka pehla ped'), '<b class="ta">left</b>']],
+    trick: tr('Remove the story and it says: find the longest subarray with <b>at most 2 different values</b>.', 'Kahani hatao to sawal yeh hai: <b>zyada se zyada 2 alag values</b> wala sabse lamba subarray dhoondo.'),
+    when: [tr('Longest part with at most k different items', 'Max k alag items wala sabse lamba hissa'), tr('A story problem about a row of things', 'Line mein rakhi cheezon ki kahani'), tr('Counts must go up and down', 'Counts badhte aur ghatte hon')],
+    trap: tr('leaving a type in the map with count 0. Then size() is wrong, so remove the key.', 'map mein count 0 wala type chhod dena. Tab size() galat aayega, isliye key hatao.'),
+  },
+  legend: [['r', tr('Three kinds: too many', 'Teen types: zyada')], ['g', 'Best']],
+  ask: tr('Do two baskets still hold it all?', 'Kya do baskets mein sab aa raha hai?'),
+  choices: [[tr('✓ Count the fruit', '✓ Fruit gino'), tr('at most 2 kinds', 'max 2 types'), 'g'], [tr('Drop the left tree', 'Left ped chhodo'), tr('3 kinds', '3 types'), 'r']],
+  inputs: [{ key: 'fruits', label: tr('Fruit types 0 to 9 (1 to 11)', 'Fruit types 0 se 9 (1 se 11)'), value: '1, 2, 3, 2, 2, 1, 1' }],
+  parse: (r) => ({ fruits: ints(r.fruits, 'Fruits', 1, 11, 0, 9) }),
+  random: () => ({ fruits: randList(rand(7, 9), 1, 4).join(', ') }),
+  code: `
+int totalFruit(int[] fruits) {
+    Map<Integer, Integer> count = new HashMap<>();
+    int left = 0, best = 0;
+    for (int right = 0; right < fruits.length; right++) {
+        count.merge(fruits[right], 1, Integer::sum); //@pick
+        while (count.size() > 2) {        //@drop
+            int f = fruits[left++];       //@drop
+            count.merge(f, -1, Integer::sum); //@drop
+            if (count.get(f) == 0) count.remove(f); //@drop
+        }
+        best = Math.max(best,             //@best
+                        right - left + 1); //@best
+    }
+    return best;                          //@done
+}`,
+  run({ fruits: a }) {
+    const S = [], n = a.length, kinds = [...new Set(a)], tone = Object.fromEntries(kinds.map((k, i) => [k, 'apby'[i % 4]])); let l = 0, best = 0, bw = [0, 0];
+    const cnt = (r) => { const c = new Map(); for (let i = l; i <= r; i++) c.set(a[i], (c.get(a[i]) || 0) + 1); return c; };
+    const scene = (r, end) => { const c = cnt(r); return [
+      ...a.flatMap((f, i) => { const on = i >= l && i <= r; return [Box(`w${i}`, X(i, n), 0, 0, '', 'n', { w: .22, d: .22, h: on ? .75 : .5, o: on ? 1 : .4 }), Ball(`f${i}`, X(i, n), on ? 1.15 : .9, 0, f, tone[f], { o: on ? 1 : .3 }), Text(`x${i}`, X(i, n), -.1, .78, i)]; }),
+      Tile('win', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.3, end ? 'g' : c.size > 2 ? 'r' : 'a'),
+      !end && Pin('L', X(l, n), 1.6, 0, 'LEFT', 'a'), !end && Pin('R', X(r, n), 1.6, 0, 'RIGHT', 'b'),
+      ...Notes('b', [...c].map(([k, x]) => [k, `type ${k}: ${x}`, end ? 'g' : tone[k]]), { w: 2 }),
+    ]; };
+    for (let r = 0; r < n; r++) {
+      let first = true;
+      while (cnt(r).size > 2) {
+        const c = cnt(r), f = a[l], gone = c.get(f) === 1;
+        S.push({ s: scene(r), v: { left: l, right: r, kinds: c.size, best }, e: `${op('kinds', 'types')}${chip(c.size, 'r')}${op('> 2')}`, l: first ? ['pick', 'drop'] : 'drop', c: 'r', p: 1, t: tr('Three kinds, only two baskets', 'Teen types, sirf do baskets'), m: tr(`Drop tree ${l} with type ${f}. ${gone ? `That was the last fruit of type ${f}, so its basket is free now.` : `More fruit of type ${f} is still inside, so keep dropping.`}`, `Ped ${l} chhodo, type ${f}. ${gone ? `Yeh type ${f} ka aakhri fruit tha, uski basket ab khaali hai.` : `Type ${f} ke aur fruits andar hain, isliye chhodte raho.`}`) });
+        l++; first = false;
+      }
+      const c = cnt(r), len = r - l + 1, up = len > best; if (up) { best = len; bw = [l, r]; }
+      S.push({ s: scene(r), v: { left: l, right: r, kinds: c.size, best }, e: `${op('fruits')}${chip(len, up ? 'g' : 'a')}${op('best')}${chip(best, 'g')}`, l: first ? ['pick', 'best'] : 'best', c: up ? 'g' : 'n', p: 0, t: up ? tr(`${len} fruit${len > 1 ? 's' : ''}: new best`, `${len} fruits: naya best`) : tr(`${len} fruit${len > 1 ? 's' : ''}. Best stays ${best}`, `${len} fruits. Best ${best} hi hai`), m: tr(`${c.size === 1 ? 'Only one kind so far, one basket is still empty.' : `Types ${[...c.keys()].join(' and ')} fill the two baskets.`} Trees ${l} to ${r} give ${len}.`, `${c.size === 1 ? 'Abhi ek hi type hai, ek basket khaali hai.' : `Types ${[...c.keys()].join(' aur ')} dono baskets mein hain.`} Ped ${l} se ${r} tak ${len} fruits.`) });
+    }
+    l = bw[0]; const ks = [...cnt(bw[1]).keys()];
+    S.push({ s: scene(bw[1], true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Most fruit: ${best}`, `Sabse zyada fruit: ${best}`), m: tr(`Start at tree ${bw[0]} and stop after tree ${bw[1]}. Only type ${ks.join(' and ')} is there. Answer: <b>${best}</b>.`, `Ped ${bw[0]} se shuru karo aur ped ${bw[1]} ke baad ruko. Wahan sirf type ${ks.join(' aur ')} hai. Answer: <b>${best}</b>.`) });
+    return S;
+  },
+  unit: tr('trees visited', 'ped dekhe'),
+  slow: { name: tr('Walk from every tree', 'Har ped se chalna'), big: 'O(n²)', grow: (n) => n * n / 2, count({ fruits: a }) { let c = 0; for (let i = 0; i < a.length; i++) { const k = new Set(); for (let j = i; j < a.length; j++) { c++; k.add(a[j]); if (k.size > 2) break; } } return c; } },
+  fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each tree enters the window once and leaves at most once. The map never holds more than three kinds.', 'Har ped window mein ek baar aata aur zyada se zyada ek baar jata hai. Map mein kabhi teen se zyada types nahi hote.'),
+});
+</script>
+</body>
+</html>
