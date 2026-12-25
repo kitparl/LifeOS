@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Edit Distance · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Edit Distance', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('You may insert, delete or replace one letter at a time. How few changes turn word1 into word2?', 'Ek baar mein ek letter jodo, hatao ya badlo. Kam se kam kitne badlaav mein word1 se word2 banega?'),
+  idea: {
+    title: tr('Correcting a spelling mistake', 'Spelling theek karna'),
+    story: tr('A teacher corrects a word with a red pen and looks at the last letters only. If they are the same, nothing has to be done there. If not, one red mark is needed: replace the letter, delete it, or add the missing one. After each of these marks a shorter pair of words is left, and the teacher has already noted how many marks that one needs.', 'Teacher laal pen se word theek karta hai aur sirf aakhri letters dekhta hai. Same hain to wahan kuch nahi karna. Alag hain to ek laal nishaan: letter badlo, hatao, ya chhoota hua jodo. Har nishaan ke baad chhote words ki jodi bachti hai, aur uske nishaan pehle se note hain.'),
+    map: [[tr('Replace', 'Badlo'), tr('<b class="tp">diagonal</b> + 1', '<b class="tp">diagonal</b> + 1')], [tr('Delete from word1', 'word1 se hatao'), tr('<b class="ta">above</b> + 1', '<b class="ta">upar</b> + 1')], [tr('Insert into word1', 'word1 mein jodo'), tr('<b class="tb">left</b> + 1', '<b class="tb">left</b> + 1')]],
+    trick: tr('Same letters are <b>free</b>: copy the diagonal without adding anything.', 'Same letters <b>free</b> hain: diagonal copy karo, kuch mat jodo.'),
+    when: [tr('Turn one text into another', 'Ek text ko doosre mein badalna'), tr('Spell checkers, DNA, diff tools', 'Spell check, DNA, diff tools'), tr('Fewest single changes', 'Sabse kam badlaav')],
+    trap: tr('leaving the first row and column at 0. From an empty word to 3 letters you need <b>3 inserts</b>.', 'pehli row aur column 0 chhod dena. Khaali word se 3 letters tak <b>3 baar jodna</b> padta hai.'),
+  },
+  legend: [['y', tr('Box now', 'Abhi ka box')], ['g', tr('Cheapest source', 'Sabse sasta source')], ['a', tr('Changes known', 'Badlaav pata hain')]],
+  badge: (i) => ['SIZE', `${i.a.length} × ${i.b.length}`],
+  ask: tr('How many changes does the yellow box need?', 'Peele box ko kitne badlaav chahiye?'),
+  inputs: [{ key: 'word1', label: tr('word1 (0 to 5 letters)', 'word1 (0 se 5 letters)'), value: 'horse' }, { key: 'word2', label: tr('word2 (0 to 5 letters)', 'word2 (0 se 5 letters)'), value: 'ros' }],
+  parse: (r) => ({ a: letters(r.word1, 'word1', 0, 5, /^[a-z]*$/), b: letters(r.word2, 'word2', 0, 5, /^[a-z]*$/) }),
+  random() { const [x, y] = shuffle([['train', 'rain'], ['cat', 'cart'], ['book', 'back'], ['lamp', 'ramps'], ['stone', 'ton'], ['plane', 'plan'], ['cold', 'warm'], ['river', 'liver']])[0]; return { word1: x, word2: y }; },
+  cam: { yaw: -.1, pitch: .78 }, pace: 2000,
+  code: `
+int minDistance(String word1, String word2) {
+    int m = word1.length(), n = word2.length();
+    int[][] d = new int[m + 1][n + 1];
+    for (int i = 0; i <= m; i++) d[i][0] = i;  //@init
+    for (int j = 0; j <= n; j++) d[0][j] = j;  //@init
+    for (int i = 1; i <= m; i++)
+        for (int j = 1; j <= n; j++)
+            if (word1.charAt(i - 1) == word2.charAt(j - 1))
+                d[i][j] = d[i - 1][j - 1];     //@same
+            else
+                d[i][j] = 1 + Math.min(d[i - 1][j - 1], //@diff
+                    Math.min(d[i - 1][j], d[i][j - 1])); //@diff
+    return d[m][n];                            //@done
+}`,
+  run({ a, b }) {
+    const { S, add, skip } = Story(25), m = a.length, n = b.length, D = times(m + 1, (i) => times(n + 1, (j) => (i && j ? 0 : i + j))); for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) D[i][j] = a[i - 1] === b[j - 1] ? D[i - 1][j - 1] : 1 + Math.min(D[i - 1][j - 1], D[i - 1][j], D[i][j - 1]);
+    const way = [[m, n]], todo = [], todoHi = []; for (let i = m, j = n; i || j;) { if (i && j && a[i - 1] === b[j - 1]) { i--; j--; } else if (i && j && D[i][j] === D[i - 1][j - 1] + 1) { todo.unshift(`${a[i - 1]} to ${b[j - 1]}`); todoHi.unshift(`${a[i - 1]} ko ${b[j - 1]}`); i--; j--; } else if (i && D[i][j] === D[i - 1][j] + 1) { todo.unshift(`delete ${a[i - 1]}`); todoHi.unshift(`${a[i - 1]} hatao`); i--; } else { todo.unshift(`insert ${b[j - 1]}`); todoHi.unshift(`${b[j - 1]} jodo`); j--; } way.push([i, j]); }
+    const on = (r, c) => way.some((w) => w[0] === r && w[1] === c);
+    const scene = (i, j, end) => Memo(['–', ...a], ['–', ...b], (r, c) => (end || r < i || (r === i && c < j) || !r || !c ? [D[r][c], end && on(r, c) ? 'g' : r && c ? 'a' : 'n', end && !on(r, c) ? { o: .4 } : null] : [null, 'n', { o: .4 }]), { w: 1.3, d: 1.05, ...(end || !i ? {} : { now: [i, j, D[i][j]], from: a[i - 1] === b[j - 1] ? [[i - 1, j - 1, 'free', true]] : (() => { const o = [D[i - 1][j - 1], D[i - 1][j], D[i][j - 1]], k = o.indexOf(Math.min(...o)); return [[i - 1, j - 1, 'replace', k === 0], [i - 1, j, 'delete', k === 1], [i, j - 1, 'insert', k === 2]]; })() }) });
+    S.push({ s: scene(0, 0), v: { m, n }, l: 'init', c: 'n', t: tr('Next to an empty word it is easy', 'Khaali word ke saath aasaan hai'), m: tr('First column: delete every letter. First row: insert every letter.', 'Pehla column: har letter hatao. Pehli row: har letter jodo.') });
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { const x = a[i - 1], y = b[j - 1], q = D[i - 1][j - 1], u = D[i - 1][j], l = D[i][j - 1], v = D[i][j], k = [q, u, l].indexOf(v - 1);
+      add(() => ({ s: scene(i, j), e: x === y ? `${chip(q, 'a')} ${op('free', 'free')} = ${chip(v, 'g')}` : `1 + min(${q}, ${u}, ${l}) = ${chip(v, 'g')}`, v: { word1: a.slice(0, i), word2: b.slice(0, j), changes: v }, l: x === y ? 'same' : 'diff', c: x === y ? 'g' : 'b', ...Guess(v, v + 1, v ? v - 1 : 2),
+        t: x === y ? tr(`Both end with ${x}: still ${v}`, `Dono ${x} par khatam: ${v} hi`) : tr(`${a.slice(0, i)} to ${b.slice(0, j)}: ${v} change${v > 1 ? 's' : ''}`, `${a.slice(0, i)} se ${b.slice(0, j)}: ${v} badlaav`), m: x === y ? tr('Same letter, nothing to do. Copy the diagonal.', 'Letter same, kuch nahi karna. Diagonal copy karo.') : [tr(`Replace ${x} by ${y}. The diagonal says ${q}, plus 1.`, `${x} ko ${y} se badlo. Diagonal ${q} kehta hai, plus 1.`), tr(`Delete ${x}. The box above says ${u}, plus 1.`, `${x} hatao. Upar ka box ${u} kehta hai, plus 1.`), tr(`Insert ${y}. The box on the left says ${l}, plus 1.`, `${y} jodo. Left ka box ${l} kehta hai, plus 1.`)][k] })); }
+    skip(scene(m, n + 1), 'diff');
+    S.push({ s: scene(m, n, true), v: { answer: D[m][n] }, l: 'done', c: 'g', t: tr(`${D[m][n]} change${D[m][n] === 1 ? '' : 's'} are enough`, `${D[m][n]} badlaav kaafi hain`), m: todo.length ? tr(`${todo.join(', ')}. The green boxes show the way.`, `${todoHi.join(', ')}. Hare boxes raasta dikhate hain.`) : tr('Both words are the same.', 'Dono words same hain.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 500], unit: tr('boxes or calls', 'boxes ya calls'),
+  slow: { name: tr('Try all three every time', 'Har baar teeno try karo'), big: 'O(3ᵐ⁺ⁿ)', grow: (n) => 5.8 ** n, count: ({ a, b }) => { const f = (i, j) => (!i || !j ? 1 : a[i - 1] === b[j - 1] ? 1 + f(i - 1, j - 1) : 1 + f(i - 1, j - 1) + f(i - 1, j) + f(i, j - 1)); return f(a.length, b.length); } },
+  fast: { name: tr('Fill the table', 'Table bharo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ a, b }) => (a.length + 1) * (b.length + 1) },
+  why: tr('Without a table the same short words are compared again and again.', 'Table ke bina wahi chhote words baar baar compare hote hain.'),
+});
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ const Text = (id, x, y, z, t, c = 'm', o) => ({ k: 'text', id, x, y, z, w: 0, h:
 const Tile = (id, x, z, w, d, c = 'n', o) => ({ k: 'tile', id, x, y: -.04, z, w, h: 0, d, c, ...o });
 /**
  * Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head,
+ * A box shows its text in front, or on top when it is flat or has `top: true`.
  * Any item: `tell` hides it while a quiz question is open, because it shows the answer. `told` is a tone used only after that.
  */
 const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, flow: false, ...o });
@@ -133,6 +134,30 @@ function Board(rows, cols, opts = {}) {
   const { x = 0, z = 0, size = 1.1 } = opts, at = (r, c) => [x + X(c, cols, size), z + X(r, rows, size)];
   const cell = (draw, r, c) => { const [t, tone = 'n', o] = draw(r, c); return Box(`c${r}_${c}`, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: size - .1, d: size - .1, h: .2, note: true, ...o }); };
   return { at, size, cells: (draw) => Array.from({ length: rows * cols }, (_, i) => cell(draw, Math.floor(i / cols), i % cols)) };
+}
+/** [f(0), f(1), ..., f(n - 1)] */
+const times = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
+/**
+ * A table of saved answers, for dynamic programming. left, top: labels of the rows and columns, '' for none. cell(r, c): [text, tone, options], or null for no cell.
+ * opts: now [r, c, value, tone]: the cell being filled, its value drops in (after the answer, in a quiz). from [[r, c, text, best], ...]: the cells it is made of,
+ * orange and with an arrow each, the best one turns green. A text shows only on a long arrow. id, x and z of the middle, w and d of a cell.
+ */
+function Memo(left, top, cell, opts = {}) {
+  const { id = 'm', x = 0, z = 0, w = 1.1, d = .95 } = opts, now = opts.now?.[1] < top.length ? opts.now : null, from = (now && opts.from) || [], at = (r, c) => [x + X(c, top.length, w), z + X(r, left.length, d)], wide = (t) => String(t).length * .2;
+  const source = (r, c) => { const f = from.find((q) => q[0] === r && q[1] === c); return f && { c: 'b', o: 1, ...(f[3] ? { told: 'g' } : {}) }; };
+  const box = (r, c, t, tone, o, more) => Box(`${id}${r}_${c}`, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: w - .1, d: d - .1, h: .2, note: true, ...o, ...more });
+  const label = (key, px, pz, t, on) => t !== '' && Text(`${id}${key}`, px, .12, pz, t, on ? 'y' : 'm', { size: .42, w: wide(t) });
+  return [
+    ...top.map((t, c) => label(`c${c}`, at(0, c)[0], at(0, 0)[1] - d * .95, t, now?.[1] === c)), ...left.map((t, r) => label(`r${r}`, at(0, 0)[0] - w * .65 - wide(t) / 2, at(r, 0)[1], t, now?.[0] === r)),
+    ...left.flatMap((_, r) => top.map((_t, c) => { const q = cell(r, c); return q && (now?.[0] === r && now[1] === c ? box(r, c, null, 'y') : box(r, c, q[0], q[1], q[2], source(r, c))); })),
+    ...(now ? [Box(`${id}new${now[0]}_${now[1]}`, at(now[0], now[1])[0], .22, at(now[0], now[1])[1], now[2], now[3] || 'g', { w: w - .22, d: d - .22, h: .2, tell: true, note: true })] : []),
+    ...from.map(([r, c, t, best], i) => Link(`${id}f${i}`, `${id}${r}_${c}`, `${id}${now[0]}_${now[1]}`, 'b', { t: Math.hypot(r - now[0], c - now[1]) < 1.5 ? null : t, bend: Math.min(1.5, .3 + .22 * Math.hypot(r - now[0], c - now[1])), flow: true, ...(best ? { told: 'g' } : {}) })),
+  ];
+}
+/** Choices for "which number comes here?": the right one and two wrong ones, from small to big. Returns { ch, p } for a step. */
+function Guess(right, ...wrong) {
+  const list = [...new Set([right, ...wrong.filter((v) => v >= 0), right + 1, right + 2])].slice(0, 3).sort((a, b) => a - b);
+  return { ch: list.map((v, i) => [String(v), '', 'abp'[i]]), p: list.indexOf(right) };
 }
 /** A binary tree from `binary`, standing upright. draw(n) gives [tone, options, small text beside it] of a node, edge(n) [tone, options] of the line to it from above. */
 function BinaryTree(nodes, draw, edge = () => ['m'], gap = 1.05) {
@@ -563,7 +588,7 @@ function Explainer(L) {
     }
     ctx.shadowBlur = 0;
     if (i.t != null && i.t !== '') {
-      const onTop = i.h < .5, p = onTop ? Q(0, i.h + .01, 0) : Q(0, i.h / 2, d + .01);
+      const onTop = i.top || i.h < .5, p = onTop ? Q(0, i.h + .01, 0) : Q(0, i.h / 2, d + .01);
       const ink = i.c === 'n' ? (light ? '#1d2f4b' : '#e3eeff') : onTop && !light ? '#07131f' : '#fff';
       write(i.t, p[0], p[1], labelSize(i.t, p[3], i.w), ink, 800);
     }
@@ -587,7 +612,7 @@ function Explainer(L) {
     if (!i) return null;
     const y = i.k === 'box' ? i.y + (arc ? i.h : i.h / 2) : i.y;
     // An arc touches the top of a box. A flat box has its label there, so the arc stays at the edge.
-    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o };
+    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.top || i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o };
   }
   function drawLink(i, time) {
     const a = end(i.a, i.bend > 0), b = end(i.b, i.bend > 0); if (!a || !b) return;

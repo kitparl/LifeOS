@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Sum of 3 Non-Overlapping Subarrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Sum of 3 Non-Overlapping Subarrays', time: 'O(n)', space: 'O(n)',
+  problem: tr('Place three windows of length k without overlap so that their sum is as big as possible. Where do they start?', 'Length k ki teen windows bina overlap rakho taaki jod sabse bada ho. Kahan se shuru hoti hain?'),
+  idea: {
+    title: tr('Seat the middle one first', 'Pehle beech wale ko bithao'),
+    story: tr('Three groups of friends want seats in one cinema row. Seat the middle group first, and the rest falls apart into two separate questions: the best place left of it, and the best place right of it. Both answers are prepared before, with one walk from each side. Then slide the middle group along and compare.', 'Doston ke teen groups cinema ki ek row mein baithna chahte hain. Agar beech wale group ko pehle bithao, to baaki do sawaal alag ho jate hain: uske left mein best jagah, aur right mein best jagah. Yeh dono jawab pehle se tayyar ho sakte hain, ek walk left se aur ek right se. Phir beech wale ko khiskao aur compare karo.'),
+    map: [[tr('Best start left of it', 'Left mein best start'), '<b class="ta">left[m - k]</b>'], [tr('The middle window', 'Beech ki window'), '<b class="ty">m</b>'], [tr('Best start right of it', 'Right mein best start'), '<b class="tb">right[m + k]</b>']],
+    trick: tr('First turn the numbers into <b>window sums</b>. Then each window is only one number.', 'Pehle numbers ko <b>window sums</b> mein badlo. Phir har window sirf ek number hai.'),
+    when: [tr('Three parts that must not overlap', 'Teen hisse bina overlap'), tr('The middle separates the rest', 'Beech baaki ko alag karta hai'), tr('Best so far from both sides', 'Dono taraf se best so far')],
+    trap: tr('equal sums. The <b>earlier</b> start wins: use &gt; from the left, &gt;= from the right.', 'barabar sums. Jawab <b>jitna pehle ho sake</b> shuru ho: left se &gt;, right se &gt;= lo.'),
+  },
+  legend: [['a', tr('Left window', 'Left window')], ['y', tr('Middle window', 'Beech ki window')], ['b', tr('Right window', 'Right window')], ['g', tr('Best places', 'Best jagah')]],
+  badge: (i) => ['WINDOW', i.k],
+  ask: tr('Is this better than the best so far?', 'Kya yeh ab tak ke best se behtar hai?'),
+  choices: [[tr('New best', 'Naya best'), '', 'g'], [tr('Not better', 'Behtar nahi'), '', 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (3 to 12)', 'Numbers (3 se 12)'), value: '1, 2, 1, 2, 6, 7, 5, 1' }, { key: 'k', label: tr('Window length k', 'Window length k'), value: '2' }],
+  parse(r) { const a = ints(r.nums, 'nums', 3, 12, 1, 999), k = int(r.k, 'k', 1, 4); if (a.length < 3 * k) throw bad(`Three windows of ${k} need at least ${3 * k} numbers.`, `${k} ki teen windows ke liye kam se kam ${3 * k} numbers chahiye.`); return { a, k }; },
+  random() { const k = rand(1, 2); return { nums: randList(rand(3 * k + 3, 3 * k + 4), 1, 9).join(', '), k: String(k) }; },
+  cam: { yaw: -.08, pitch: .62 }, pace: 2500,
+  code: `
+int[] maxSumOfThreeSubarrays(int[] nums, int k) {
+    int w = nums.length - k + 1, sum = 0, best = 0;
+    int[] s = new int[w], left = new int[w];
+    int[] right = new int[w], res = new int[3];
+    for (int i = 0; i < nums.length; i++) {
+        sum += nums[i] - (i >= k ? nums[i - k] : 0);     //@sums
+        if (i >= k - 1) s[i - k + 1] = sum;              //@sums
+    }
+    for (int i = 1; i < w; i++)                          //@left
+        left[i] = s[i] > s[left[i - 1]] ? i : left[i - 1];   //@left
+    right[w - 1] = w - 1;                                //@right
+    for (int i = w - 2; i >= 0; i--)                     //@right
+        right[i] = s[i] >= s[right[i + 1]] ? i : right[i + 1]; //@right
+    for (int m = k; m < w - k; m++) {
+        int l = left[m - k], r = right[m + k];           //@more,less
+        if (s[l] + s[m] + s[r] > best) {                 //@more,less
+            best = s[l] + s[m] + s[r];                   //@more
+            res = new int[]{l, m, r};                    //@more
+        }
+    }
+    return res;                                          //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, w = n - k + 1, s = times(w, (i) => a.slice(i, i + k).reduce((p, x) => p + x, 0)), L = [0], R = []; for (let i = 1; i < w; i++) L[i] = s[i] > s[L[i - 1]] ? i : L[i - 1]; R[w - 1] = w - 1; for (let i = w - 2; i >= 0; i--) R[i] = s[i] >= s[R[i + 1]] ? i : R[i + 1]; const top = Math.max(...a), g = Math.min(1.25, 11 / n); let best = 0, res = [0, 0, 0];
+    const X0 = .6, px = (i) => X0 + X(i, n, g), row = (id, z, name, vals, tone) => [Text(`${id}t`, px(0) - g / 2 - 1.05, .1, z, name, 'm', { size: .38, w: 1.6 }), ...vals.map((v, i) => Box(`${id}${i}`, px(i), 0, z, v, tone(i), { w: g - .16, h: .22, d: .72, note: true, o: tone(i) === 'n' ? .6 : 1 }))];
+    const scene = (o = {}) => { const W = o.w, which = (i) => (W ? W.findIndex((x) => i >= x && i < x + k) : -1); return [
+      ...a.map((x, i) => { const q = which(i); return Box(`a${i}`, px(i), 0, -2, x, q >= 0 ? (o.end ? 'g' : 'ayb'[q]) : 'n', { w: g - .12, h: .5 + (1.3 * x) / top, d: .9, note: true, o: W && q < 0 ? .4 : 1 }); }), Text('at', px(0) - g / 2 - 1.05, .1, -2, 'nums', 'm', { size: .38, w: 1.6 }), ...times(n, (i) => Text(`i${i}`, px(i), .05, -1.1, i, 'm', { size: .34 })),
+      ...(o.sums ? row('s', -.05, 'sum from', s, (i) => (W ? (o.end ? (W.includes(i) ? 'g' : 'n') : ['a', 'y', 'b'][W.indexOf(i)] || 'n') : 'a')) : []), ...(o.left ? row('l', 1.1, 'best left', L.map((x) => `@${x}`), (i) => (W ? (!o.end && i === W[1] - k ? 'a' : 'n') : 'a')) : []), ...(o.right ? row('r', 2.25, 'best right', R.map((x) => `@${x}`), (i) => (W ? (!o.end && i === W[1] + k ? 'b' : 'n') : 'b')) : []),
+      W && !o.end && Text('tot', X0, .1, 3.4, `BEST SO FAR ${o.best}`, 'g', { size: .45, w: 4 }),
+    ]; };
+    S.push({ s: scene({}), v: { n, k }, l: 'sums', c: 'n', t: tr(`Three windows of ${k}`, `${k} ki teen windows`), m: tr('They may touch, but not overlap. We want the places where they start.', 'Woh chhoo sakti hain, overlap nahi. Hume start ki jagah chahiye.') });
+    S.push({ s: scene({ sums: true }), v: { sums: s.join(' ') }, l: 'sums', c: 'a', t: tr('One number for each window', 'Har window ka ek number'), m: tr(`The window that starts at 0 has the sum ${s[0]}. Slide on: add one number, drop one.`, `0 se shuru window ka sum ${s[0]} hai. Khiskao: ek number jodo, ek hatao.`) });
+    S.push({ s: scene({ sums: true, left: true }), v: { left: L.join(' ') }, l: 'left', c: 'a', t: tr('Walk from the left: best start so far', 'Left se walk: ab tak ka best start'), m: tr(`@2 would mean: the best window up to here starts at 2. At the last place it is @${L[w - 1]}.`, `@2 matlab: yahan tak ki best window 2 se shuru. Aakhri jagah par @${L[w - 1]}.`) });
+    S.push({ s: scene({ sums: true, left: true, right: true }), v: { right: R.join(' ') }, l: 'right', c: 'b', t: tr('Walk from the right: best start from here on', 'Right se walk: yahan se aage ka best'), m: tr('On equal sums the earlier start wins, therefore >= here.', 'Barabar sum par pehle wala start jeetta hai, isliye yahan >=.') });
+    for (let m = k; m < w - k; m++) { const l = L[m - k], r = R[m + k], v = s[l] + s[m] + s[r], p = v > best ? 0 : 1, was = best; S.push({ s: scene({ sums: true, left: true, right: true, w: [l, m, r], best: was }), e: `${chip(s[l], 'a')} + ${chip(s[m], 'y')} + ${chip(s[r], 'b')} = ${v} ${p ? (v === was ? '=' : '&lt;') : '&gt;'} ${was}`, v: { l, m, r, sum: v }, l: p ? 'less' : 'more', c: p ? 'n' : 'g', p, t: p ? tr(`Middle at ${m}: ${v} is not better`, `Beech ${m} par: ${v} behtar nahi`) : tr(`Middle at ${m}: ${v} is the new best`, `Beech ${m} par: ${v} naya best`), m: tr(`Left of it the best window starts at ${l}, right of it at ${r}. Just look them up.`, `Left mein best window ${l} se shuru, right mein ${r} se. Bas dekh lo.`) }); if (!p) { best = v; res = [l, m, r]; } }
+    S.push({ s: scene({ sums: true, w: res, end: true }), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`Start at ${res.join(', ')}`, `Start ${res.join(', ')} par`), m: tr(`Together ${best}, the biggest sum.`, `Kul ${best}, sabse bada sum.`) });
+    return S;
+  },
+  sizes: [6, 10, 20, 50, 100, 1000], unit: tr('combinations or steps', 'combinations ya steps'),
+  slow: { name: tr('Try all three starts', 'Teeno start try karo'), big: 'O(n³)', grow: (n) => (n * n * n) / 6, count: ({ a, k }) => { const n = a.length - 3 * k + 3; return (n * (n - 1) * (n - 2)) / 6; } },
+  fast: { name: tr('Middle + two tables', 'Beech + do tables'), big: 'O(n)', grow: (n) => 4 * n, count: ({ a }) => 4 * a.length },
+  why: tr('For a short row trying is just as fast. With a fixed middle, left and right no longer depend on each other.', 'Chhoti row par try karna utna hi tez hai. Beech fix ho to left aur right ek doosre par depend nahi karte.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Common Supersequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Common Supersequence', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Write the shortest word in which both str1 and str2 are hidden, each in its own order.', 'Sabse chhota word likho jisme str1 aur str2 dono apne order mein chhupe hon.'),
+  idea: {
+    title: tr('One shopping list for two', 'Do logon ki ek list'),
+    story: tr('Two people want to visit shops, each in a fixed order. You drive both, so plan one trip. A shop that both need is visited once. Everything else has to be visited for one of them. To save the most, share as many shops as possible. That is the longest common subsequence, and a table tells how many can still be shared from any point.', 'Do log dukaanon par jaana chahte hain, har ek apne order mein. Tum dono ko le jate ho, to ek hi trip banao. Jo dukaan dono ko chahiye, wahan ek baar jao. Baaki sab ek ke liye jaana hi hai. Zyada bachane ke liye zyada dukaanein share karo. Yahi longest common subsequence hai, aur table batati hai kahan se kitni share ho sakti hain.'),
+    map: [[tr('Shops still shared from here', 'Yahan se kitni share'), '<b class="ta">len[i][j]</b>'], [tr('Same letter', 'Same letter'), tr('<b class="tg">write it once</b>', '<b class="tg">ek baar likho</b>')], [tr('Different letters', 'Alag letters'), tr('<b class="tb">go to the larger number</b>', '<b class="tb">bade number ki taraf jao</b>')]],
+    trick: tr('Fill the table <b>from the end</b>. Then you can walk forwards and write the answer directly.', 'Table <b>ant se</b> bharo. Phir aage chalte hue seedha jawab likh sakte ho.'),
+    when: [tr('Merge two orders into one', 'Do orders ko ek mein milana'), tr('Shortest result wanted', 'Sabse chhota chahiye'), tr('LCS in disguise', 'LCS ka hi roop')],
+    trap: tr('stopping when one word is used up. The <b>rest of the other</b> must still be written.', 'ek word khatam hone par ruk jaana. <b>Doosre ka baaki</b> bhi likhna hai.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['g', tr('Shared letter', 'Common letter')], ['a', tr('Letters still shared', 'Kitne letters common')]],
+  badge: (i) => ['SIZE', `${i.a.length} × ${i.b.length}`],
+  ask: tr('Which letter is written next?', 'Agla letter kaunsa likhoge?'),
+  choices: [[tr('The shared one', 'Common wala'), tr('go diagonally', 'diagonal jao'), 'g'], [tr('From str1', 'str1 se'), tr('go down', 'neeche jao'), 'a'], [tr('From str2', 'str2 se'), tr('go right', 'right jao'), 'b'], [tr('Copy the rest', 'Baaki copy karo'), tr('one word is done', 'ek word khatam'), 'p']],
+  inputs: [{ key: 'str1', label: tr('str1 (1 to 6 letters)', 'str1 (1 se 6 letters)'), value: 'abac' }, { key: 'str2', label: tr('str2 (1 to 6 letters)', 'str2 (1 se 6 letters)'), value: 'cab' }],
+  parse: (r) => ({ a: letters(r.str1, 'str1', 1, 6), b: letters(r.str2, 'str2', 1, 6) }),
+  random: () => ({ str1: times(rand(4, 6), () => 'abcd'[rand(0, 3)]).join(''), str2: times(rand(4, 5), () => 'abcd'[rand(0, 3)]).join('') }),
+  cam: { yaw: -.1, pitch: .72 }, pace: 2100,
+  code: `
+String shortestCommonSupersequence(String str1, String str2) {
+    int m = str1.length(), n = str2.length(), i = 0, j = 0;
+    int[][] len = new int[m + 1][n + 1];
+    for (int r = m - 1; r >= 0; r--)                   //@init
+        for (int c = n - 1; c >= 0; c--)               //@init
+            len[r][c] = str1.charAt(r) == str2.charAt(c) //@init
+                ? len[r + 1][c + 1] + 1                //@init
+                : Math.max(len[r + 1][c], len[r][c + 1]); //@init
+    StringBuilder out = new StringBuilder();
+    while (i < m && j < n) {
+        char a = str1.charAt(i), b = str2.charAt(j);
+        if (a == b) { out.append(a); i++; j++; }       //@same
+        else if (len[i + 1][j] >= len[i][j + 1]) {     //@one
+            out.append(a); i++;                        //@one
+        } else { out.append(b); j++; }                 //@two
+    }
+    return out + str1.substring(i) + str2.substring(j); //@rest,done
+}`,
+  run({ a, b }) {
+    const S = [], m = a.length, n = b.length, L = times(m + 1, () => Array(n + 1).fill(0)); for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = [], been = []; let i = 0, j = 0; const T = m + n - L[0][0];
+    const scene = (end, next = []) => [
+      ...Memo([...a, '–'], [...b, '–'], (r, c) => [L[r][c], !end && r === i && c === j ? 'y' : been.some((q) => q[0] === r && q[1] === c && q[2]) ? 'g' : been.some((q) => q[0] === r && q[1] === c) ? 'p' : r < m && c < n ? 'a' : 'n', r < i || c < j ? { o: been.some((q) => q[0] === r && q[1] === c) ? 1 : .3 } : null], { w: 1.2, d: 1 }),
+      ...times(T, (k) => { const z = (m + 1) / 2 + 1.5, now = k >= out.length && k < out.length + next.length, q = now ? next[k - out.length] : out[k]; return [Box(`o${k}`, X(k, T, 1), 0, z, now || !q ? null : q[0], q && !now ? 'gab'[q[1]] : 'n', { w: .9, h: .22, d: .8, note: true, ...(q ? {} : { o: .4 }) }), now && Box(`w${k}`, X(k, T, 1), .22, z, q[0], 'gab'[q[1]], { w: .8, h: .25, d: .7, note: true, tell: true })]; }).flat(),
+    ];
+    S.push({ s: scene(), v: { shared: L[0][0], length: `${m} + ${n} − ${L[0][0]}` }, l: 'init', c: 'n', t: tr(`${L[0][0]} letter${L[0][0] === 1 ? '' : 's'} can be shared`, `${L[0][0]} letters common ho sakte hain`), m: tr(`Each box: how many letters the rest of both words share. So ${m} + ${n} - ${L[0][0]} = ${T} letters are enough.`, `Har box: dono words ke baaki mein kitne letters common. Isliye ${m} + ${n} - ${L[0][0]} = ${T} letters kaafi hain.`) });
+    while (i < m && j < n) { const x = a[i], y = b[j], d = L[i + 1][j], r = L[i][j + 1], p = x === y ? 0 : d >= r ? 1 : 2, q = [p === 2 ? y : x, p];
+      S.push({ s: scene(false, [q]), v: { a: x, b: y, down: d, right: r }, l: ['same', 'one', 'two'][p], c: 'gab'[p], ...(p && d === r ? {} : { p }), t: [tr(`${x} is wanted by both`, `${x} dono ko chahiye`), tr(`Write ${x} from str1`, `str1 se ${x} likho`), tr(`Write ${y} from str2`, `str2 se ${y} likho`)][p],
+        m: p === 0 ? tr('One letter serves both words. Go diagonally.', 'Ek letter dono words ke kaam aata hai. Diagonal jao.') : d === r ? tr(`Down and right both keep ${d} shared. Either is fine, we take str1.`, `Neeche aur right dono mein ${d} common bachte hain. Koi bhi chalega, hum str1 lete hain.`) : tr(`Down keeps ${d} shared letters, right keeps ${r}. Go to the larger number.`, `Neeche ${d} common bachte hain, right mein ${r}. Bade number ki taraf jao.`) });
+      been.push([i, j, p === 0]); out.push(q); if (p !== 2) i++; if (p !== 1) j++; }
+    const rest = [...[...a.slice(i)].map((x) => [x, 1]), ...[...b.slice(j)].map((x) => [x, 2])], one = i < m;
+    if (rest.length) { S.push({ s: scene(false, rest), v: { rest: rest.map((q) => q[0]).join('') }, l: 'rest', c: 'p', p: 3, t: tr(`Copy the rest: ${rest.map((q) => q[0]).join('')}`, `Baaki copy karo: ${rest.map((q) => q[0]).join('')}`), m: one ? tr('str2 is used up. What is left of str1 follows as it is.', 'str2 khatam. str1 ka baaki waise hi aata hai.') : tr('str1 is used up. What is left of str2 follows as it is.', 'str1 khatam. str2 ka baaki waise hi aata hai.') }); out.push(...rest); }
+    const w = out.map((q) => q[0]).join(''); S.push({ s: scene(true), v: { answer: w }, l: 'done', c: 'g', t: tr(`Shortest word: ${w}`, `Sabse chhota word: ${w}`), m: tr('Green letters are used by both words, teal ones only by str1, orange ones only by str2.', 'Hare letters dono words ke, teal sirf str1 ke, orange sirf str2 ke.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every merge', 'Har tarah milao'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 4 ** n, count: ({ a, b }) => 2 ** (a.length + b.length) },
+  fast: { name: tr('Table, then one walk', 'Table, phir ek walk'), big: 'O(m · n)', grow: (n) => n * n + 2 * n, count: ({ a, b }) => a.length * b.length + a.length + b.length },
+  why: tr('The table shows at every fork which way saves more. So the walk never has to go back.', 'Table har mod par batati hai kaunsa raasta zyada bachata hai. Isliye wapas nahi jaana padta.'),
+});
+</script>
+</body>
+</html>

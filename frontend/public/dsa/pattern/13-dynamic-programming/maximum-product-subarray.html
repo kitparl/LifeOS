@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Product Subarray · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Product Subarray', time: 'O(n)', space: 'O(1)',
+  problem: tr('Choose numbers that stand side by side. What is their largest possible product?', 'Saath saath khade numbers chuno. Unka sabse bada product kya ho sakta hai?'),
+  idea: {
+    title: tr('The worst can become the best', 'Sabse bura sabse achha ban sakta hai'),
+    story: tr('Imagine a bank account where a negative number turns everything around: a big debt becomes a big fortune, and the other way round. So it is not enough to remember the best product. Keep the worst one too. If the next number is negative, the worst product times this number can be the new best. And a 0 wipes out everything: start again.', 'Aisa bank account socho jisme negative number sab ulta kar de: bada karz badi daulat ban jaye, aur ulta bhi. Isliye sirf best product yaad rakhna kaafi nahi. Sabse bura bhi rakho. Agla number negative ho to sabse bura guna yeh number naya best ban sakta hai. Aur 0 sab mita deta hai: phir se shuru.'),
+    map: [[tr('Largest product ending here', 'Yahan khatam sabse bada'), '<b class="ta">hi</b>'], [tr('Smallest product ending here', 'Yahan khatam sabse chhota'), '<b class="tb">lo</b>'], [tr('Start new', 'Naya shuru'), '<b class="tp">x</b>']],
+    trick: tr('Work out both new values <b>before</b> you overwrite one. The second still needs the old hi.', 'Badalne se <b>pehle</b> dono nayi values nikalo. Doosri ko purana hi chahiye.'),
+    when: [tr('Best part of a row', 'Row ka best hissa'), tr('Products with signs', 'Sign wale products'), tr('Zeros cut the row', '0 row ko kaat dete hain')],
+    trap: tr('using the rule for sums. With <b>-2, 3, -4</b> it drops the -2, but -2 × 3 × -4 = 24 is the best.', 'jod wala rule use karna. <b>-2, 3, -4</b> mein woh -2 chhod deta hai, par -2 × 3 × -4 = 24 best hai.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['b', tr('Old products', 'Purane products')], ['g', tr('New largest', 'Naya sabse bada')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Which gives the largest product that ends here?', 'Yahan khatam sabse bada product kisse milta hai?'),
+  choices: [[tr('Largest × number', 'Sabse bada × number'), '', 'a'], [tr('Smallest × number', 'Sabse chhota × number'), '', 'b'], [tr('Number alone', 'Akela number'), tr('start new', 'naya shuru'), 'p']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 7, from -9 to 9)', 'Numbers (1 se 7, -9 se 9)'), value: '2, 3, -2, 4, -1, 0, 5' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 7, -9, 9) }), random: () => ({ nums: times(rand(5, 7), () => (Math.random() < .1 ? 0 : (Math.random() < .4 ? -1 : 1) * rand(1, 5))).join(', ') }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2400,
+  code: `
+int maxProduct(int[] nums) {
+    int hi = nums[0], lo = nums[0], best = nums[0]; //@init
+    for (int i = 1; i < nums.length; i++) {
+        int x = nums[i], a = hi * x, b = lo * x;
+        hi = Math.max(x, Math.max(a, b));  //@big,small,new
+        lo = Math.min(x, Math.min(a, b));  //@big,small,new
+        best = Math.max(best, hi);         //@big,small,new
+    }
+    return best;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, H = [a[0]], L = [a[0]], F = [0], G = [0], z = (v) => v || 0; for (let i = 1; i < n; i++) { const x = a[i], p = z(H[i - 1] * x), q = z(L[i - 1] * x), h = Math.max(x, p, q), l = Math.min(x, p, q); H.push(h); L.push(l); F.push(h === x ? i : p === h ? F[i - 1] : G[i - 1]); G.push(l === x ? i : p === l ? F[i - 1] : G[i - 1]); }
+    let best = a[0], at = 0; const w = 1.45;
+    const scene = (i, end) => [
+      ...a.map((v, k) => Box(`a${k}`, X(k, n, w), 0, -2, v, end ? (k >= F[at] && k <= at ? 'g' : 'n') : k === i ? 'y' : 'n', { w: w - .25, h: .62, d: .9, note: true, o: end ? (k >= F[at] && k <= at ? 1 : .4) : k <= i ? 1 : .45, ...(!end && i > 0 && k < i && k >= F[i] ? { told: 'g' } : {}) })),
+      ...Memo(['largest', 'smallest'], Array(n).fill(''), (r, c) => (c < i || end || !c ? [(r ? L : H)[c], end && !r && c === at ? 'g' : 'a', end && (r || c !== at) ? { o: .5 } : null] : c === i ? [L[i], 'b', { tell: true }] : [null, 'n', { o: .4 }]), { w, d: 1, z: .6, ...(end || i < 1 ? {} : { now: [0, i, H[i]], from: [[0, i - 1, '', H[i] === z(H[i - 1] * a[i])], [1, i - 1, '', H[i] === z(L[i - 1] * a[i])]] }) }), Text('best', X(n - 1, n, w) + 1.8, .1, -2, `BEST ${best}`, 'g', { size: .5, w: 1.6, ...(end || i < 1 ? {} : { tell: true }) }),
+    ];
+    S.push({ s: scene(0), v: { hi: a[0], lo: a[0], best: a[0] }, l: 'init', c: 'n', t: tr(`Both start with ${a[0]}`, `Dono ${a[0]} se shuru`), m: tr('For each place we keep the largest and the smallest product that ends there.', 'Har jagah wahan khatam hone wala sabse bada aur sabse chhota product rakhte hain.') });
+    for (let i = 1; i < n; i++) { const x = a[i], p = z(H[i - 1] * x), q = z(L[i - 1] * x), h = H[i], win = [p, q, x].map((v, k) => (v === h ? k : -1)).filter((k) => k >= 0), k = win[0], up = h > best; if (up) { best = h; at = i; }
+      S.push({ s: scene(i), e: `max(${H[i - 1]}·${x < 0 ? `(${x})` : x}, ${L[i - 1]}·${x < 0 ? `(${x})` : x}, ${x}) = ${chip(h, 'g')}`, v: { x, hi: h, lo: L[i], best }, l: ['big', 'small', 'new'][k], c: up ? 'g' : 'abp'[k], ...(win.length > 1 ? {} : { p: k }), t: win.length > 1 ? (x ? tr(`Largest product here: ${h}`, `Yahan sabse bada: ${h}`) : tr('A 0 wipes out everything', '0 sab mita deta hai')) : [tr(`Go on with the largest: ${h}`, `Sabse bade ke saath aage: ${h}`), tr(`The smallest turns into ${h}`, `Sabse chhota ${h} ban jata hai`), tr(`Start new with ${x}`, `${x} se naya shuru`)][k],
+        m: !x ? tr('Both products are 0 now. The next number starts new.', 'Ab dono products 0. Agla number naya shuru karega.') : x < 0 ? tr(`${x} is negative, so large and small change places.`, `${x} negative hai, isliye bada aur chhota jagah badalte hain.`) : win.length === 1 && k === 2 ? tr('Everything before is 0 or negative and would only spoil it.', 'Pehle ka sab 0 ya negative hai, bas bigaadega.') : tr(`${x} is positive, so large stays large and small stays small.`, `${x} positive hai, isliye bada bada rehta hai aur chhota chhota.`) }); }
+    S.push({ s: scene(n, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Largest product: ${best}`, `Sabse bada product: ${best}`), m: tr(`It comes from ${a.slice(F[at], at + 1).join(' × ')}.`, `Yeh ${a.slice(F[at], at + 1).join(' × ')} se aata hai.`) });
+    return S;
+  },
+  sizes: [10, 100, 1e3, 1e4, 1e5, 1e6], unit: tr('multiplications', 'guna'),
+  slow: { name: tr('Try every part', 'Har hissa try karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Largest and smallest', 'Sabse bada aur chhota'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('Everything that matters about the numbers before fits into two values.', 'Pehle ke numbers ki saari kaam ki baat do values mein aa jati hai.'),
+});
+</script>
+</body>
+</html>

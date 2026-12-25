@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cheapest Flights Within K Stops · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Cheapest Flights Within K Stops', time: 'O(k · flights)', space: 'O(n)',
+  problem: tr('Find the cheapest way from src to dst with at most k stops in between.', 'src se dst ka sabse sasta raasta, beech mein zyada se zyada k stops.'),
+  idea: {
+    title: tr('One flight more per round', 'Har round ek flight zyada'),
+    story: tr('Keep a price board with the cheapest price for every city. In round 1 you may take one flight, in round 2 two flights, and so on. In each round look at every flight once: is the price of its start city, from the board of the last round, plus the ticket cheaper than what the board says? Then write it down. k stops mean k + 1 flights, so after k + 1 rounds you are done.', 'Har city ke sabse saste daam ka ek board rakho. Round 1 mein ek flight, round 2 mein do, aise hi. Har round mein har flight ek baar dekho: uske start city ka daam (pichle round ke board se) plus ticket, kya board se sasta hai? To likh do. k stops matlab k + 1 flights, isliye k + 1 rounds ke baad kaam khatam.'),
+    map: [[tr('Board of the last round', 'Pichle round ka board'), '<b class="tb">old</b>'], [tr('Board of this round', 'Is round ka board'), '<b class="ta">cost</b>'], [tr('Check a flight', 'Flight check'), '<b class="tg">old[from] + price &lt; cost[to]</b>']],
+    trick: tr('Read from a <b>copy</b> of the board. Otherwise one round could use two flights in a row.', 'Board ki <b>copy</b> se padho. Warna ek round mein do flights lag sakti hain.'),
+    when: [tr('Cheapest way with a limit on steps', 'Sabse sasta raasta, steps ki limit'), tr('Directed connections with prices', 'Direction aur daam wale raaste'), tr('Rounds of one more step', 'Har round ek step zyada')],
+    trap: tr('plain Dijkstra. It can throw away a <b>dearer way with fewer stops</b>, and exactly that one may be needed.', 'simple Dijkstra. Woh <b>mehnga par kam stops</b> wala raasta phenk sakta hai, aur wahi chahiye ho sakta hai.'),
+  },
+  legend: [['y', tr('Flight now', 'Abhi ki flight')], ['b', tr('Board before', 'Pichla board')], ['a', tr('Board now', 'Abhi ka board')], ['g', tr('Cheapest way', 'Sabse sasta')]],
+  badge: (i) => ['MAX STOPS', i.k],
+  ask: tr('Does the yellow flight make its goal cheaper?', 'Kya peeli flight se manzil sasti hoti hai?'),
+  choices: [[tr('Cheaper', 'Sasta'), tr('write it down', 'likh do'), 'g'], [tr('Not cheaper', 'Sasta nahi'), '', 'n'], [tr('Start not reached', 'Start tak pahunche nahi'), '', 'r']],
+  inputs: [{ key: 'n', label: tr('Cities (2 to 6)', 'Cities (2 se 6)'), value: '4' }, { key: 'flights', label: tr('Flights from-to-price (1 to 8)', 'Flights from-to-price (1 se 8)'), value: '0-1-100, 1-2-100, 2-0-100, 1-3-600, 2-3-200' }, { key: 'src', label: 'src', value: '0' }, { key: 'dst', label: 'dst', value: '3' }, { key: 'k', label: 'k', value: '1' }],
+  parse(r) {
+    const n = int(r.n, 'n', 2, 6), F = r.flights.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(\d)-(\d)-(\d{1,4})$/); if (!m) throw bad('Write each flight as from-to-price, for example 0-1-100.', 'Har flight from-to-price likho, jaise 0-1-100.'); return m.slice(1).map(Number); });
+    if (!F.length || F.length > 8) throw bad('1 to 8 flights, please.', '1 se 8 flights chahiye.'); if (F.some(([a, b, p]) => a >= n || b >= n || a === b || !p)) throw bad(`Use two different cities from 0 to ${n - 1} and a price of at least 1.`, `0 se ${n - 1} tak do alag cities aur daam kam se kam 1.`); if (new Set(F.map(([a, b]) => `${a}-${b}`)).size < F.length) throw bad('Each connection only once.', 'Har connection ek baar.');
+    const src = int(r.src, 'src', 0, n - 1), dst = int(r.dst, 'dst', 0, n - 1); if (src === dst) throw bad('src and dst must be different.', 'src aur dst alag hone chahiye.'); return { n, F, src, dst, k: int(r.k, 'k', 0, n - 1) };
+  },
+  random() { const n = rand(4, 5), all = shuffle(times(n * n).map((i) => [Math.floor(i / n), i % n]).filter(([a, b]) => a !== b && b !== 0 && a !== n - 1 && Math.abs(a - b) < 4)), pick = [...times(n - 1, (i) => [i, i + 1]), ...all.filter(([a, b]) => b !== a + 1 && !(b === a - 1))].slice(0, n + 2); return { n: String(n), flights: pick.map(([a, b]) => `${a}-${b}-${rand(1, b - a > 1 ? 9 : 4) * 50}`).join(', '), src: '0', dst: String(n - 1), k: String(rand(1, 2)) }; },
+  cam: { yaw: 0, pitch: .82 }, pace: 2300,
+  code: `
+int findCheapestPrice(int n, int[][] flights,
+                      int src, int dst, int k) {
+    int far = 1_000_000_000;
+    int[] cost = new int[n];
+    Arrays.fill(cost, far);
+    cost[src] = 0;                         //@init
+    for (int round = 0; round <= k; round++) {
+        int[] old = cost.clone();          //@copy
+        for (int[] f : flights)            //@less,more,no
+            if (old[f[0]] + f[2] < cost[f[1]])   //@less,more,no
+                cost[f[1]] = old[f[0]] + f[2];   //@less
+    }
+    return cost[dst] == far ? -1 : cost[dst];    //@done,fail
+}`,
+  run({ n, F, src, dst, k }) {
+    const { S, add, skip } = Story(23), far = Infinity, R = 2.5, at = (i) => { const g = Math.PI + (i / n) * 2 * Math.PI; return [Math.cos(g) * R * 1.3 - 3.7 + (n === 4 && i % 2 ? 1.5 : 0), -Math.sin(g) * R * -1]; }; let cost = Array(n).fill(far), old = cost.slice(), looks = 0; cost[src] = 0; let way = Array(n).fill(null); way[src] = [src]; let oldWay = way.slice();
+    const show = (v) => (v === far ? '–' : v), scene = (f, round, end, fresh) => { const w = end && way[dst] ? way[dst] : [], onWay = (a, b) => w.some((x, i) => x === a && w[i + 1] === b);
+      return [
+        ...times(n, (i) => Ball(`c${i}`, at(i)[0], 0, at(i)[1], i, w.includes(i) ? 'g' : f && (i === f[0] || i === f[1]) ? 'y' : i === src ? 'a' : i === dst ? 'p' : 'n', { w: 1, h: 1, note: true })), Text('src', at(src)[0], .1, at(src)[1] + .95, 'SRC', 'a', { size: .36 }), Text('dst', at(dst)[0], .1, at(dst)[1] + .95, 'DST', 'p', { size: .36 }),
+        ...F.map(([a, b, p]) => { const on = f && f[0] === a && f[1] === b, g = onWay(a, b); return Link(`f${a}_${b}`, `c${a}`, `c${b}`, g ? 'g' : on ? 'y' : 'm', { t: p, bend: F.some(([x, y]) => x === b && y === a) ? (a < b ? .9 : .35) : .5, flow: on || g, fade: on || g ? 1 : f || end ? .55 : .85 }); }),
+        ...Memo(['before', 'now'], times(n, (i) => `${i}`), (r, c) => { const v = r ? cost[c] : old[c], isNew = r && fresh === c; return [isNew ? show(cost[c]) : show(v), end ? (r && c === dst ? (v === far ? 'r' : 'g') : 'n') : f && !r && c === f[0] ? 'b' : f && r && c === f[1] ? 'y' : r ? 'a' : 'n', { o: end && !(r && c === dst) ? .5 : 1 }]; }, { x: 4.6, z: .2, w: Math.min(1.25, 5.6 / n), d: 1 }), Text('rt', 4.6, .1, -2.4, end ? 'PRICE BOARD' : round ? `ROUND ${round} OF ${k + 1}` : 'PRICE BOARD', 'm', { size: .42, w: 3 }),
+      ]; };
+    S.push({ s: scene(null, 0), v: { src, dst, rounds: k + 1 }, l: 'init', c: 'n', t: tr(`Only city ${src} is reached, for 0`, `Sirf city ${src} tak pahunche, 0 mein`), m: tr(`At most ${k} stop${k === 1 ? '' : 's'} means at most ${k + 1} flight${k ? 's' : ''}, so ${k + 1} round${k ? 's' : ''}.`, `Zyada se zyada ${k} stops matlab ${k + 1} flights, isliye ${k + 1} rounds.`) });
+    for (let r = 1; r <= k + 1; r++) { old = cost.slice(); oldWay = way.slice(); F.forEach(([a, b, p], q) => { looks++; const v = old[a] + p, was = cost[b], z = old[a] === far ? 2 : v < was ? 0 : 1;
+      add(() => ({ s: scene([a, b, p], r), e: z === 2 ? null : `${chip(old[a], 'b')} + ${p} = ${v} ${z ? '≥' : '&lt;'} ${chip(show(was), 'a')}`, v: { round: r, flight: `${a} → ${b}`, price: p }, l: [['less', 'more', 'no'][z], ...(q ? [] : ['copy'])], c: 'gnr'[z], p: z, t: [tr(`City ${b} for ${v}`, `City ${b} ab ${v} mein`), tr(`${v} is not cheaper than ${show(was)}`, `${v}, ${show(was)} se sasta nahi`), tr(`City ${a} was not reached before round ${r}`, `Round ${r} se pehle city ${a} tak nahi pahunche`)][z], m: [tr(`${old[a]} to city ${a}, read from the board before this round, plus ${p}.`, `City ${a} tak ${old[a]}, is round se pehle ke board se, plus ${p}.`), tr(`The board keeps the ${show(was)} for city ${b}.`, `Board city ${b} ke liye ${show(was)} hi rakhta hai.`), cost[a] !== far ? tr('It got a price in this round, but that would be one flight too many now.', 'Is round mein daam mila, par abhi woh ek flight zyada hoti.') : tr('So this flight can not be used yet.', 'Isliye yeh flight abhi kaam ki nahi.')][z] })); if (!z) { cost[b] = v; way[b] = [...oldWay[a], b]; } }); }
+    skip(scene(null, k + 1), 'less'); const v = cost[dst] === far ? -1 : cost[dst];
+    S.push({ s: scene(null, 0, true), v: { answer: v }, l: v < 0 ? 'fail' : 'done', c: v < 0 ? 'r' : 'g', t: v < 0 ? tr('No way: -1', 'Koi raasta nahi: -1') : tr(`Cheapest price: ${v}`, `Sabse sasta: ${v}`), m: v < 0 ? tr(`City ${dst} is not reached with ${k + 1} flight${k ? 's' : ''}.`, `${k + 1} flights mein city ${dst} tak nahi pahunche.`) : tr(`Fly ${way[dst].join(' → ')}, that is ${way[dst].length - 2} stop${way[dst].length === 3 ? '' : 's'}.`, `Udo ${way[dst].join(' → ')}, yaani ${way[dst].length - 2} stops.`) });
+    S.looks = looks; return S;
+  },
+  sizes: [2, 4, 6, 8, 10, 20], unit: tr('flights looked at (5 per city)', 'flights dekhi (har city se 5)'),
+  slow: { name: tr('Try every way', 'Har raasta try karo'), big: 'O(flightsᵏ)', grow: (n) => 5 ** n, count: ({ F, src, k }) => { const f = (c, d) => (d < 0 ? 0 : F.filter(([a]) => a === c).reduce((s, [, b]) => s + 1 + f(b, d - 1), 0)); return f(src, k); } },
+  fast: { name: tr('Rounds over all flights', 'Saari flights par rounds'), big: 'O(k · flights)', grow: (n) => 100 * n, count: (_, S) => S.looks },
+  why: tr('For small maps trying is fine. With many flights the number of ways explodes, the rounds do not.', 'Chhote map par try karna theek hai. Zyada flights par raaste phat padte hain, rounds nahi.'),
+});
+</script>
+</body>
+</html>

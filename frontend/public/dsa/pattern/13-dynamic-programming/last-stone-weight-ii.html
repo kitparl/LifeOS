@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Last Stone Weight II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Last Stone Weight II', time: 'O(n · sum)', space: 'O(sum)',
+  problem: tr('Two stones smash together and only the difference is left. How small can the last stone be?', 'Do patthar takrate hain, sirf farak bachta hai. Aakhri patthar kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('Tug of war', 'Rassa-kashi'),
+    story: tr('When stones smash, one weight is subtracted from the other. In the end every stone has a plus or a minus in front. So it is really a tug of war: put each stone into the left or the right team. What is left at the end is the difference of the teams. It is smallest when one team comes as close as possible to half of the total.', 'Patthar takrane par ek weight doosre se ghatta hai. Ant mein har patthar ke aage plus ya minus hai. Yaani yeh rassa-kashi hai: har patthar ko left ya right team mein daalo. Ant mein jo bachta hai woh teams ka farak hai. Sabse kam tab, jab ek team aadhe total ke sabse kareeb ho.'),
+    map: [[tr('Sums the lighter team can have', 'Halki team ke sums'), '<b class="ta">can[s]</b>'], [tr('Best: closest to half', 'Best: aadhe ke kareeb'), '<b class="tg">largest s ≤ sum / 2</b>'], [tr('Last stone', 'Aakhri patthar'), '<b class="tb">sum - 2 * s</b>']],
+    trick: tr('The smashing order <b>does not matter</b>. Only the split into two teams counts.', 'Takrane ka order <b>matter nahi karta</b>. Sirf do teams mein baantna ginta hai.'),
+    when: [tr('Differences again and again', 'Baar baar farak'), tr('Plus or minus for each number', 'Har number ko plus ya minus'), tr('Two groups as equal as possible', 'Do groups jitna ho barabar')],
+    trap: tr('always smashing the two heaviest. That is the first version of the problem and <b>not</b> the best order here.', 'hamesha do sabse bhaari takrana. Woh problem ka pehla version hai, yahan best <b>nahi</b>.'),
+  },
+  legend: [['a', tr('Team weight possible', 'Team weight possible')], ['g', tr('Closest to half', 'Aadhe ke sabse kareeb')], ['b', tr('Stone now', 'Abhi ka patthar')]],
+  badge: (i) => ['TOTAL', i.a.reduce((s, x) => s + x, 0)],
+  ask: tr('How close to half can one team get now?', 'Ab ek team aadhe ke kitne kareeb ja sakti hai?'),
+  inputs: [{ key: 'stones', label: tr('Stones (1 to 7, total up to 32)', 'Patthar (1 se 7, total 32 tak)'), value: '2, 7, 4, 1, 8, 1' }],
+  parse(r) { const a = ints(r.stones, 'stones', 1, 7, 1, 32); if (a.reduce((s, x) => s + x, 0) > 32) throw bad('The total may be at most 32.', 'Total zyada se zyada 32.'); return { a }; },
+  random: () => ({ stones: randList(rand(4, 5), 1, 6).join(', ') }),
+  cam: { yaw: -.06, pitch: .56 }, pace: 2600,
+  code: `
+int lastStoneWeightII(int[] stones) {
+    int sum = 0;
+    for (int x : stones) sum += x;
+    int half = sum / 2, best = 0;
+    boolean[] can = new boolean[half + 1];
+    can[0] = true;                         //@init
+    for (int x : stones)
+        for (int s = half; s >= x; s--)    //@add
+            if (can[s - x]) {              //@add
+                can[s] = true;             //@add
+                best = Math.max(best, s);  //@add
+            }
+    return sum - 2 * best;                 //@done
+}`,
+  run({ a }) {
+    const S = [], T = a.reduce((s, x) => s + x, 0), n = a.length, H = T >> 1, can = new Set([0]), by = { 0: [] }, w = Math.min(1.1, 12 / (H + 1)); let best = 0;
+    const scene = (i, o = {}) => { const { fresh = [], group } = o, x = a[i], nb = Math.max(best, ...fresh);
+      return [
+        ...(group ? a.map((v, k) => { const g = group.includes(k), l = a.map((_, q) => q).filter((q) => group.includes(q) === g); return Box(`w${k}`, (g ? -1 : 1) * (1.3 + l.indexOf(k) * 1), 0, -2.4, v, g ? 'a' : 'b', { w: .92, h: .5 + v * .1, note: true }); }) : a.map((v, k) => Box(`w${k}`, X(k, n, 1.1), 0, -2.4, v, k === i ? 'b' : k < i ? 'a' : 'n', { h: .5 + v * .1, note: true, o: k > i ? .5 : 1 }))),
+        group && Text('rope', 0, .3, -2.4, `${best} : ${T - best}`, 'y', { size: .55 }),
+        ...times(H + 1, (s) => Box(`s${s}`, X(s, H + 1, w), 0, .9, s, can.has(s) ? (s === best && !fresh.length ? 'g' : 'a') : 'n', { w: w - .1, h: can.has(s) ? .4 : .18, d: .95, note: true, o: can.has(s) || fresh.includes(s) ? 1 : .45, ...(fresh.includes(s) ? { told: s === nb ? 'g' : 'b' } : {}) })), Text('half', X(H, H + 1, w), .1, 1.75, 'HALF', 'y', { size: .38 }),
+        ...fresh.map((s) => Link(`f${s}`, `s${s - x}`, `s${s}`, s === nb ? 'g' : 'b', { bend: Math.min(1.6, .35 + .14 * x * w), flow: true, tell: true })),
+      ]; };
+    S.push({ s: scene(-1), v: { sum: T, half: H }, l: 'init', c: 'n', t: tr(`Half of ${T} is ${T / 2}`, `${T} ka aadha ${T / 2}`), m: tr('The row shows which weight one team can have. At first the team is empty: 0.', 'Row dikhati hai ek team ka weight kya ho sakta hai. Shuru mein team khaali: 0.') });
+    a.forEach((x, i) => { const fresh = [...can].map((s) => s + x).filter((s) => s <= H && !can.has(s)).sort((p, q) => p - q), nb = Math.max(best, ...fresh); fresh.forEach((s) => { by[s] = [...by[s - x], i]; });
+      S.push({ s: scene(i, { fresh }), e: `${T} − 2 · ${chip(nb, 'g')} = ${chip(T - 2 * nb, 'b')}`, v: { x, 'new sums': fresh.join(' ') || '–', best: nb }, l: 'add', c: nb > best ? 'g' : 'n', ...Guess(nb, best, nb ? nb - 1 : 2), t: nb > best ? tr(`Stone ${x}: a team can now weigh ${nb}`, `Patthar ${x}: ab team ${nb} ki ho sakti hai`) : tr(`Stone ${x}: ${nb} is still the closest`, `Patthar ${x}: ${nb} hi sabse kareeb`), m: fresh.length ? tr(`Every weight so far is also possible with ${x} more.`, `Ab tak ka har weight ${x} zyada ke saath bhi possible.`) : tr('It brings no new team weight.', 'Isse koi naya team weight nahi banta.') });
+      fresh.forEach((s) => can.add(s)); best = nb; });
+    S.push({ s: scene(n, { group: by[best] }), v: { answer: T - 2 * best }, l: 'done', c: 'g', t: tr(`Last stone: ${T - 2 * best}`, `Aakhri patthar: ${T - 2 * best}`), m: tr(`Teams of ${best} and ${T - best}. All of the lighter side is smashed away.`, `Teams ${best} aur ${T - best} ki. Halki side poori khatam ho jati hai.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps (half = 100)', 'steps (aadha = 100)'),
+  slow: { name: tr('Try every split', 'Har baantwara try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Row of team weights', 'Team weights ki row'), big: 'O(n · sum)', grow: (n) => 100 * n, count: ({ a }) => { const H = a.reduce((s, x) => s + x, 0) >> 1; return a.reduce((s, x) => s + Math.max(0, H - x + 1), 0); } },
+  why: tr('Many splits give the same team weight. We remember each weight once.', 'Kai baantwaron ka team weight same hota hai. Har weight ek baar yaad rakhte hain.'),
+});
+</script>
+</body>
+</html>

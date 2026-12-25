@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dungeon Game · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Dungeon Game', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('The knight walks right or down to the princess. Rooms change his health, which must never fall to 0. How much does he need at the start?', 'Knight right ya neeche princess tak jaata hai. Rooms health badalte hain, jo 0 nahi honi chahiye. Shuru mein kitni chahiye?'),
+  idea: {
+    title: tr('Plan the trip from the goal', 'Safar ko goal se plan karo'),
+    story: tr('How much water do you need for a desert tour? From the start you cannot tell. But at the goal you can: 1 sip must be left. One place before: what I need there, plus what I lose here, or minus what I find here. With two roads ahead I take the one that needs less. So walk backwards to the start.', 'Registan ke safar mein kitna paani chahiye? Shuru se pata nahi chalta. Par goal par pata hai: 1 ghoont bachna chahiye. Ek jagah pehle: wahan jitna chahiye, plus jo yahan khota hai, ya minus jo yahan milta hai. Aage do raaste hon to kam chahiye wala lo. Aise ulta chal kar start tak aao.'),
+    map: [[tr('Need on the right / below', 'Right / neeche ki zaroorat'), '<b class="ta">need[c + 1]</b>, <b class="tb">need[c]</b>'], [tr('What this room does', 'Yeh room kya karta hai'), '<b class="tp">dungeon[r][c]</b>'], [tr('Never below 1', '1 se kam kabhi nahi'), '<b class="tg">Math.max(1, …)</b>']],
+    trick: tr('Go <b>backwards</b>. Forwards you would have to remember two things: health now and the lowest point so far.', '<b>Ulta</b> chalo. Seedha chalne par do cheezein yaad rakhni padti: abhi ki health aur ab tak ka sabse kam.'),
+    when: [tr('Smallest start value', 'Sabse chhoti shuruaati value'), tr('Something must never run out', 'Kuch kabhi khatam na ho'), tr('The goal condition is known', 'Goal par condition pata hai')],
+    trap: tr('a big potion does not lower the need below 1. Health from later <b>cannot be used earlier</b>.', 'badi potion zaroorat ko 1 se neeche nahi laati. Baad ki health <b>pehle use nahi</b> ho sakti.'),
+  },
+  legend: [['r', tr('Demon', 'Demon')], ['g', tr('Potion, better road', 'Potion, behtar raasta')], ['a', tr('Health needed', 'Kitni health chahiye')]],
+  badge: (i) => ['ROOMS', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('Which road needs less health?', 'Kis raaste ko kam health chahiye?'),
+  choices: [[tr('Go right', 'Right jao'), '', 'a'], [tr('Go down', 'Neeche jao'), '', 'b'], [tr('Both the same', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'dungeon', label: tr('Rows with numbers (max 4 × 4)', 'Rows mein numbers (max 4 × 4)'), value: '-2 -3 3, -5 -10 1, 10 30 -5' }],
+  parse: (r) => ({ g: table(r.dungeon, 'dungeon', 4, 4, -99, 99) }), random: () => ({ dungeon: times(3, () => randList(rand(3, 3), -9, 6).join(' ')).join(', ') }),
+  cam: { yaw: -.06, pitch: .78 }, pace: 2100,
+  code: `
+int calculateMinimumHP(int[][] dungeon) {
+    int m = dungeon.length, n = dungeon[0].length;
+    int[] need = new int[n + 1];
+    Arrays.fill(need, Integer.MAX_VALUE);
+    need[n - 1] = 1;       // alive at the end   //@init
+    for (int r = m - 1; r >= 0; r--)
+        for (int c = n - 1; c >= 0; c--) {
+            int next = Math.min(need[c], need[c + 1]);   //@pick
+            need[c] = Math.max(1, next - dungeon[r][c]); //@pick,init
+            need[n] = Integer.MAX_VALUE;
+        }
+    return need[0];                              //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, N = times(m + 1, () => Array(n + 1).fill(Infinity)); N[m][n - 1] = 1; for (let r = m - 1; r >= 0; r--) for (let c = n - 1; c >= 0; c--) N[r][c] = Math.max(1, Math.min(N[r + 1][c], N[r][c + 1]) - g[r][c]);
+    const way = []; for (let r = 0, c = 0; ;) { way.push(`${r}_${c}`); if (r === m - 1 && c === n - 1) break; if (c < n - 1 && N[r][c + 1] <= (r < m - 1 ? N[r + 1][c] : Infinity)) c++; else r++; }
+    const no = (k) => Array(k).fill(''), dx = (n * 1.25 + 1) / 2, on = (r, c) => way.includes(`${r}_${c}`), z = -m / 2 - .5, sign = (v) => (v > 0 ? `+${v}` : v);
+    const scene = (r, c, end) => { const R = c < n - 1 ? N[r]?.[c + 1] : Infinity, D = r < m - 1 && r >= 0 ? N[r + 1][c] : Infinity;
+      return [
+        ...Memo(no(m), no(n), (i, j) => [sign(g[i][j]), !end && i === r && j === c ? 'y' : g[i][j] < 0 ? 'r' : g[i][j] ? 'g' : 'n', { h: .2, o: end && !on(i, j) ? .3 : 1 }], { id: 'g', x: -dx, w: 1.25, d: 1 }), Text('gt', -dx, .1, z, 'ROOMS', 'm', { size: .4 }), Text('mt', dx, .1, z, 'HEALTH NEEDED', 'a', { size: .4 }),
+        ...Memo(no(m), no(n), (i, j) => (end || i > r || (i === r && j > c) ? [N[i][j], end && on(i, j) ? 'g' : 'a', end && !on(i, j) ? { o: .35 } : null] : [null, 'n', { o: .4 }]), { x: dx, w: 1.25, d: 1, ...(end ? {} : { now: [r, c, N[r][c]], from: [c < n - 1 && [r, c + 1, '', R <= D], r < m - 1 && [r + 1, c, '', D <= R]].filter(Boolean) }) }),
+      ]; };
+    const last = g[m - 1][n - 1];
+    S.push({ s: scene(m - 1, n - 1), v: { room: last, need: N[m - 1][n - 1] }, l: 'init', c: 'n', t: tr(`Start at the princess: ${N[m - 1][n - 1]} needed`, `Princess se shuru: ${N[m - 1][n - 1]} chahiye`), m: last < 0 ? tr(`This room costs ${-last}, and 1 must be left.`, `Yeh room ${-last} leta hai, aur 1 bachna chahiye.`) : tr('This room costs nothing, so 1 is enough.', 'Yeh room kuch nahi leta, isliye 1 kaafi hai.') });
+    for (let r = m - 1; r >= 0; r--) for (let c = n - 1; c >= 0; c--) if (r < m - 1 || c < n - 1) { const R = c < n - 1 ? N[r][c + 1] : null, D = r < m - 1 ? N[r + 1][c] : null, p = R == null ? 1 : D == null ? 0 : R < D ? 0 : D < R ? 1 : 2, k = Math.min(R ?? Infinity, D ?? Infinity), v = g[r][c], w = N[r][c];
+      S.push({ s: scene(r, c), e: `max(1, ${k} ${v < 0 ? '+' : '−'} ${Math.abs(v)}) = ${chip(w, 'g')}`, v: { right: R ?? '–', down: D ?? '–', room: v, need: w }, l: 'pick', c: 'abp'[p], p, t: [tr(`Right needs only ${R}`, `Right ko sirf ${R} chahiye`), tr(`Down needs only ${D}`, `Neeche ko sirf ${D} chahiye`), tr(`Both need ${R}`, `Dono ko ${R} chahiye`)][p],
+        m: v < 0 ? tr(`The demon here takes ${-v}, so arrive with ${w}.`, `Yahan demon ${-v} leta hai, isliye ${w} ke saath aao.`) : v && k - v < 1 ? tr(`The potion gives ${v}. That is more than enough, but you must arrive alive: 1.`, `Potion ${v} deti hai. Yeh kaafi se zyada hai, par zinda aana zaroori hai: 1.`) : tr(`The room gives ${v}, so arrive with ${w}.`, `Room ${v} deta hai, isliye ${w} ke saath aao.`) }); }
+    S.push({ s: scene(-1, 0, true), v: { answer: N[0][0] }, l: 'done', c: 'g', t: tr(`Start with ${N[0][0]} health`, `${N[0][0]} health se shuru karo`), m: tr('On the green way the health never falls to 0.', 'Hare raaste par health kabhi 0 nahi hoti.') });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 200], unit: tr('rooms visited (n × n)', 'rooms dekhe (n × n)'),
+  slow: { name: tr('Try every way', 'Har raasta try karo'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 4 ** n, count: ({ g }) => { const f = (r, c) => (r === g.length || c === g[0].length ? 0 : 1 + f(r + 1, c) + f(r, c + 1)); return f(0, 0); } },
+  fast: { name: tr('Backwards from the goal', 'Goal se ulta'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('From the goal each room has one clear number, no matter how the knight got there.', 'Goal se dekho to har room ka ek saaf number hai, chahe knight kaise bhi aaya ho.'),
+});
+</script>
+</body>
+</html>

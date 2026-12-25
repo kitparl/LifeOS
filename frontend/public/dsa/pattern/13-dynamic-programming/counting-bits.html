@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Counting Bits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Counting Bits', time: 'O(n)', space: 'O(n)',
+  problem: tr('For every number from 0 to n: how many 1s are in its binary form?', '0 se n tak har number ke liye: uske binary mein kitne 1 hain?'),
+  idea: {
+    title: tr('A row of lamps that moves on', 'Lamps ki row jo khisakti hai'),
+    story: tr('Write a number as lamps: on is 1, off is 0. Cover the last lamp with your hand. What you still see are the lamps of a smaller number, exactly half of it. You counted that one long ago! So copy its count, lift your hand, and add 1 if the last lamp is on.', 'Number ko lamps se likho: on matlab 1, off matlab 0. Aakhri lamp ko haath se dhak do. Jo dikhta hai woh chhote number ke lamps hain, theek aadhe ke. Use to tum pehle hi gin chuke ho! Uska count copy karo, haath hatao, aur aakhri lamp on ho to 1 jodo.'),
+    map: [[tr('Cover the last lamp', 'Aakhri lamp dhako'), '<b class="ta">i >> 1</b>'], [tr('Is the last one on?', 'Aakhri on hai?'), '<b class="tb">i & 1</b>'], [tr('Count', 'Ginti'), '<b class="tg">bits[i >> 1] + (i & 1)</b>']],
+    trick: tr('<b>i >> 1</b> is always smaller than i, so its count is already in the list.', '<b>i >> 1</b> hamesha i se chhota hai, isliye uska count list mein pehle se hai.'),
+    when: [tr('Bit counts for many numbers', 'Kai numbers ke bits ginna'), tr('A number contains a smaller one', 'Number ke andar chhota number'), tr('O(n) is asked for', 'O(n) maanga hai')],
+    trap: tr('forgetting the brackets: <b>+</b> comes before <b>&</b> in Java, so write <b>(i & 1)</b>.', 'brackets bhool jaana: Java mein <b>+</b> pehle hota hai <b>&</b> se, isliye <b>(i & 1)</b> likho.'),
+  },
+  legend: [['y', tr('Lamp on', 'Lamp on')], ['a', tr('Copied from the half', 'Aadhe se copy')], ['b', tr('Last lamp', 'Aakhri lamp')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('How does the count follow from the half?', 'Aadhe se ginti kaise milti hai?'),
+  choices: [[tr('Copy it', 'Copy karo'), tr('last lamp is off', 'aakhri lamp off'), 'a'], [tr('Copy it, plus 1', 'Copy, plus 1'), tr('last lamp is on', 'aakhri lamp on'), 'b']],
+  inputs: [{ key: 'n', label: tr('n (0 to 15)', 'n (0 se 15)'), value: '10' }],
+  parse: (r) => ({ n: int(r.n, 'n', 0, 15) }), random: () => ({ n: String(rand(6, 15)) }),
+  cam: { yaw: -.06, pitch: .55 }, pace: 2000,
+  code: `
+int[] countBits(int n) {
+    int[] bits = new int[n + 1];           //@init
+    for (int i = 1; i <= n; i++)
+        bits[i] = bits[i >> 1] + (i & 1);  //@off,on
+    return bits;                           //@done
+}`,
+  run({ n }) {
+    const S = [], b = [0], L = n > 7 ? 4 : 3, w = Math.min(1.1, 11.5 / (n + 1)); for (let i = 1; i <= n; i++) b.push(b[i >> 1] + (i & 1));
+    const lamps = (id, v, z, hide, cover) => times(L, (k) => { const on = (v >> (L - 1 - k)) & 1, last = k === L - 1; return Ball(`${id}${k}`, X(k, L, 1.15), .5, z, last && hide ? null : on, last && hide ? 'n' : on ? 'y' : 'n', { note: true, ...(last && hide ? { o: .2 } : {}), ...(cover && last && on ? { c: 'b' } : {}) }); });
+    const scene = (i, end) => [
+      ...(end ? [] : [...lamps('u', i, -3.1, false, true), Text('ut', X(0, L, 1.15) - 1.3, .4, -3.1, i, 'y', { size: .8, w: .6 }), ...times(L - 1, (k) => Ball(`h${k}`, X(k + 1, L, 1.15), .5, -1.8, ((i >> 1) >> (L - 2 - k)) & 1, ((i >> 1) >> (L - 2 - k)) & 1 ? 'a' : 'n', { note: true })), Text('ht', X(0, L, 1.15) - 1.3, .4, -1.8, i >> 1, 'a', { size: .8, w: .6 }), ...times(L - 1, (k) => Link(`v${k}`, `u${k}`, `h${k}`, 'm'))]),
+      ...Memo([''], times(n + 1), (_, j) => (j < i || end ? [b[j], end ? 'g' : j === i >> 1 ? 'a' : 'n'] : [null, 'n', { o: .45 }]), { w, d: 1, z: .7, ...(end || !i ? {} : { now: [0, i, b[i]], from: [[0, i >> 1, i & 1 ? '+1' : '+0', true]] }) }),
+    ];
+    S.push({ s: scene(0).filter((x) => x && x.id !== 'm0_0' ? true : x && x.id === 'm0_0').map((x) => (x && x.id === 'm0_0' ? { ...x, t: 0, c: 'a' } : x)), v: { 'bits[0]': 0 }, l: 'init', c: 'n', t: tr('0 has no lamp on', '0 mein koi lamp on nahi'), m: tr('So the first count is 0. All others are built from a smaller number.', 'Isliye pehla count 0. Baaki sab chhote number se bante hain.') });
+    for (let i = 1; i <= n; i++) { const p = i & 1, h = i >> 1; S.push({ s: scene(i), e: `${chip(b[h], 'a')} + ${chip(p, 'b')} = ${chip(b[i], 'g')}`, v: { i, 'i >> 1': h, 'i & 1': p, 'bits[i]': b[i] }, l: p ? 'on' : 'off', c: p ? 'b' : 'a', p, t: p ? tr(`${i}: copy ${b[h]} from ${h}, plus 1`, `${i}: ${h} se ${b[h]} copy, plus 1`) : tr(`${i}: copy ${b[h]} from ${h}`, `${i}: ${h} se ${b[h]} copy`), m: p ? tr(`Without its last lamp ${i} looks like ${h}. The last lamp is on.`, `Aakhri lamp ke bina ${i} bilkul ${h} jaisa hai. Aakhri lamp on hai.`) : tr(`Without its last lamp ${i} looks like ${h}. The last lamp is off.`, `Aakhri lamp ke bina ${i} bilkul ${h} jaisa hai. Aakhri lamp off hai.`) }); }
+    S.push({ s: scene(n, true), v: { answer: JSON.stringify(b) }, l: 'done', c: 'g', t: tr(`All counts from 0 to ${n}`, `0 se ${n} tak saare counts`), m: tr('Each number needed one look back and one addition.', 'Har number ko ek baar peeche dekhna aur ek jod laga.') });
+    return S;
+  },
+  sizes: [10, 100, 1e3, 1e4, 1e5, 1e6], unit: tr('lamps looked at', 'lamps dekhe'),
+  slow: { name: tr('Count all lamps', 'Saare lamps gino'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ n }) => times(n, (i) => (i + 1).toString(2).length).reduce((s, x) => s + x, 0) },
+  fast: { name: tr('Look at the half', 'Aadha dekho'), big: 'O(n)', grow: (n) => n, count: ({ n }) => n },
+  why: tr('Large numbers have many lamps, but we only look at the last one.', 'Bade numbers mein bahut lamps hain, par hum sirf aakhri dekhte hain.'),
+});
+</script>
+</body>
+</html>

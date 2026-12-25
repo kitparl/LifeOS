@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ugly Number II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Ugly Number II', time: 'O(n)', space: 'O(n)',
+  problem: tr('Ugly numbers are built only from 2, 3 and 5. Written in order, which one is number n?', 'Ugly numbers sirf 2, 3 aur 5 se bante hain. Order mein likho to number n kaunsa hai?'),
+  idea: {
+    title: tr('Three machines and one belt', 'Teen machine aur ek belt'),
+    story: tr('A belt carries the ugly numbers found so far. Three machines read from the same belt. The first doubles what it sees, the second makes it 3 times as large, the third 5 times. Each machine stands at its own place and holds up its next result. Take the smallest of the three, put it at the end of the belt, and let that machine move on by one.', 'Belt par ab tak ke ugly numbers hain. Teen machines usi belt se padhti hain. Pehli double karti hai, doosri 3 guna, teesri 5 guna. Har machine apni jagah khadi hai aur apna agla result dikhati hai. Teeno mein sabse chhota lo, belt ke ant mein rakho, aur woh machine ek aage badhe.'),
+    map: [[tr('The belt', 'Belt'), '<b class="ta">ugly[]</b>'], [tr('Places of the machines', 'Machines ki jagah'), '<b class="tb">a, b, c</b>'], [tr('Next number', 'Agla number'), '<b class="tg">min(ugly[a]·2, ugly[b]·3, ugly[c]·5)</b>']],
+    trick: tr('If two machines show the same number, <b>both</b> move on. That avoids doubles like 6 = 2·3 = 3·2.', 'Do machine same number dikhayein to <b>dono</b> aage badhein. Isse 6 = 2·3 = 3·2 do baar nahi aata.'),
+    when: [tr('Next number from earlier ones', 'Agla number pichlon se'), tr('Several sorted rows at once', 'Kai sorted rows ek saath'), tr('Only certain factors', 'Sirf kuch factors')],
+    trap: tr('using <b>else if</b> for the machines. Then only one moves on and 6 is written twice.', 'machines ke liye <b>else if</b> lagana. Phir ek hi aage badhti hai aur 6 do baar likha jata hai.'),
+  },
+  legend: [['a', tr('Machine × 2', 'Machine × 2')], ['b', tr('Machine × 3', 'Machine × 3')], ['p', tr('Machine × 5', 'Machine × 5')], ['g', tr('Smallest', 'Sabse chhota')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('Which machine gives the next number?', 'Agla number kaunsi machine deti hai?'),
+  choices: [['× 2', '', 'a'], ['× 3', '', 'b'], ['× 5', '', 'p'], [tr('Several at once', 'Kai ek saath'), '', 'g']],
+  inputs: [{ key: 'n', label: tr('n (1 to 15)', 'n (1 se 15)'), value: '10' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 15) }), random: () => ({ n: String(rand(7, 15)) }),
+  cam: { yaw: -.08, pitch: .56 }, pace: 2200,
+  code: `
+int nthUglyNumber(int n) {
+    int[] ugly = new int[n];
+    ugly[0] = 1;                           //@init
+    int a = 0, b = 0, c = 0;               //@init
+    for (int i = 1; i < n; i++) {
+        int x = ugly[a] * 2, y = ugly[b] * 3, z = ugly[c] * 5;
+        ugly[i] = Math.min(x, Math.min(y, z)); //@two,three,five
+        if (ugly[i] == x) a++;             //@two
+        if (ugly[i] == y) b++;             //@three
+        if (ugly[i] == z) c++;             //@five
+    }
+    return ugly[n - 1];                    //@done
+}`,
+  run({ n }) {
+    const S = [], u = [1], at = [0, 0, 0], K = [2, 3, 5], T = 'abp', w = Math.min(1.15, 13 / n);
+    const scene = (i, v, end) => [
+      ...times(n, (k) => Box(`u${k}`, X(k, n, w), 0, 1.2, k < i || end ? u[k] : null, end && k === n - 1 ? 'g' : k === i && !end ? 'y' : k < i ? 'n' : 'n', { w: w - .1, h: .4, d: .95, note: true, o: k > i && !end ? .35 : 1 })), ...times(n, (k) => Text(`i${k}`, X(k, n, w), .05, 1.95, k + 1)),
+      ...(end || !i ? [] : [...K.map((q, m) => Box(`m${m}`, X(m, 3, 3.2), 0, -2, u[at[m]] * q, T[m], { w: 1.7, h: .5, d: .9, note: true, ...(u[at[m]] * q === v ? { told: 'g' } : {}) })), ...K.map((q, m) => Text(`k${m}`, X(m, 3, 3.2), .1, -3.35, `${u[at[m]]} × ${q}`, T[m], { size: .45 })), ...K.map((q, m) => Link(`l${m}`, `u${at[m]}`, `m${m}`, T[m], { bend: .25 + m * .2, fade: .8 })), Box(`n${i}`, X(i, n, w), .42, 1.2, v, 'g', { w: w - .2, h: .22, d: .8, note: true, tell: true })]),
+    ];
+    S.push({ s: scene(0).map((q) => (q.id === 'u0' ? { ...q, t: 1, c: 'n' } : q)), v: { 'ugly[0]': 1 }, l: 'init', c: 'n', t: tr('The belt starts with 1', 'Belt 1 se shuru'), m: tr('All three machines stand at the 1. They would make 2, 3 and 5.', 'Teeno machine 1 par khadi hain. Woh 2, 3 aur 5 banayengi.') });
+    for (let i = 1; i < n; i++) { const c = K.map((q, m) => u[at[m]] * q), v = Math.min(...c), win = c.map((x, m) => (x === v ? m : -1)).filter((m) => m >= 0), p = win.length > 1 ? 3 : win[0];
+      S.push({ s: scene(i, v), e: `min(${c.map((x, m) => chip(x, T[m])).join(', ')}) = ${chip(v, 'g')}`, v: { i, '× 2': c[0], '× 3': c[1], '× 5': c[2] }, l: win.map((m) => ['two', 'three', 'five'][m]), c: [...T, 'g'][p], p, t: win.length > 1 ? tr(`${v} comes from ${win.map((m) => `× ${K[m]}`).join(' and ')}`, `${v} ${win.map((m) => `× ${K[m]}`).join(' aur ')} se aata hai`) : tr(`${v} comes from × ${K[p]}`, `${v} × ${K[p]} se aata hai`), m: win.length > 1 ? tr('All these machines move on, so the number is written only once.', 'Yeh sab machines aage badhti hain, isliye number ek hi baar likha jata hai.') : tr(`Only machine × ${K[p]} moves on to the next number of the belt.`, `Sirf machine × ${K[p]} belt ke agle number par jati hai.`) });
+      u.push(v); win.forEach((m) => at[m]++); }
+    S.push({ s: scene(n, null, true), v: { answer: u[n - 1] }, l: 'done', c: 'g', t: tr(`Ugly number ${n} is ${u[n - 1]}`, `Ugly number ${n} hai ${u[n - 1]}`), m: tr('Every ugly number is a smaller one times 2, 3 or 5. So none was missed.', 'Har ugly number kisi chhote ka 2, 3 ya 5 guna hai. Isliye koi nahi chhoota.') });
+    return S;
+  },
+  sizes: [10, 50, 100, 500, 1000, 1690], unit: tr('numbers checked', 'numbers check kiye'),
+  slow: { name: tr('Check every number', 'Har number check karo'), big: tr('O(value)', 'O(value)').en, grow: (n) => 1.05 * Math.exp(Math.cbrt(6 * n * Math.log(2) * Math.log(3) * Math.log(5)) - 1.7), count: (_, S) => S.at(-1).v.answer },
+  fast: { name: tr('Three machines', 'Teen machine'), big: 'O(n)', grow: (n) => 3 * n, count: ({ n }) => Math.max(1, 3 * (n - 1)) },
+  why: tr('Ugly numbers become rare very quickly. The machines jump straight from one to the next.', 'Ugly numbers bahut jaldi kam ho jate hain. Machines seedha ek se agle par jati hain.'),
+});
+</script>
+</body>
+</html>

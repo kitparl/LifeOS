@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frog Jump · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Frog Jump', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('The first jump is 1 long. After a jump of k the next one is k - 1, k or k + 1. Can the frog reach the last stone?', 'Pehli chhalaang 1 lambi. k ke baad agli k - 1, k ya k + 1. Kya frog aakhri patthar tak pahunchega?'),
+  idea: {
+    title: tr('Notes under each stone', 'Har patthar ke neeche note'),
+    story: tr('It is not enough to know that a stone can be reached. How long the last jump was also counts, because it decides where you can go next. So put a note under each stone with all jump lengths that ended there. Take the stones from left to right. For each length on the note try three jumps, and where one lands on a stone, write its length on the note there.', 'Sirf yeh jaanna kaafi nahi ki patthar tak pahunch sakte hain. Aakhri chhalaang kitni lambi thi, yeh bhi zaroori hai, kyunki wahi agla raasta decide karti hai. Har patthar ke neeche note rakho: kaunsi lambai yahan khatam hui. Patthar left se right lo. Note ki har lambai se teen chhalaang try karo, aur jo patthar par gire uski lambai wahan ke note mein likho.'),
+    map: [[tr('Note under a stone', 'Patthar ka note'), '<b class="ta">jumps.get(stone)</b>'], [tr('Three possible jumps', 'Teen possible chhalaang'), '<b class="tb">k - 1, k, k + 1</b>'], [tr('Lands on a stone?', 'Patthar par giri?'), '<b class="tg">jumps.containsKey(next)</b>']],
+    trick: tr('The note is a <b>set</b>. The same length from two different ways counts once.', 'Note ek <b>set</b> hai. Do alag raaston se wahi lambai ek baar ginti hai.'),
+    when: [tr('What you may do depends on the last move', 'Agla kadam pichle par depend'), tr('Place alone is not enough', 'Sirf jagah kaafi nahi'), tr('Always forward', 'Hamesha aage')],
+    trap: tr('a jump of length <b>0</b>. After a jump of 1, k - 1 is 0: the frog would stay forever.', '<b>0</b> lambi chhalaang. 1 ke baad k - 1 zero hai: frog hamesha wahin rehta.'),
+  },
+  legend: [['y', tr('Stone now', 'Abhi ka patthar')], ['g', tr('Lands on a stone', 'Patthar par giri')], ['r', tr('Never reached', 'Kabhi nahi pahuncha')]],
+  badge: (i) => ['STONES', i.a.length],
+  ask: tr('How many stones can the frog hit from the yellow one?', 'Peele patthar se frog kitne pattharon par ja sakta hai?'),
+  choices: [[tr('It never gets here', 'Yahan aata hi nahi'), '', 'r'], [tr('None: water', 'Koi nahi: paani'), '', 'n'], ['1', '', 'a'], [tr('2 or more', '2 ya zyada'), '', 'g']],
+  inputs: [{ key: 'stones', label: tr('Stones (2 to 10, from 0 to 24)', 'Patthar (2 se 10, 0 se 24)'), value: '0, 1, 3, 5, 6, 8, 12, 17' }],
+  parse(r) { const a = sorted(ints(r.stones, 'stones', 2, 10, 0, 24), 'stones'); if (a[0] || new Set(a).size < a.length) throw bad('Start with 0 and use every place once.', '0 se shuru karo aur har jagah ek baar.'); return { a }; },
+  random() { const a = [0, 1]; let k = 1; while (a.length < rand(6, 8) && a.at(-1) < 18) { k = Math.max(1, k + rand(-1, 1)); a.push(a.at(-1) + k); } if (Math.random() < .3) a[a.length - 1] = Math.min(24, a.at(-1) + 3); return { stones: a.join(', ') }; },
+  cam: { yaw: -.08, pitch: .5 }, pace: 2300,
+  code: `
+boolean canCross(int[] stones) {
+    Map<Integer, Set<Integer>> jumps = new HashMap<>();
+    for (int s : stones) jumps.put(s, new HashSet<>());
+    jumps.get(0).add(0);                       //@init
+    for (int s : stones)
+        for (int k : jumps.get(s))             //@none
+            for (int j = k - 1; j <= k + 1; j++) //@go,water
+                if (j > 0 && jumps.containsKey(s + j)) //@go,water
+                    jumps.get(s + j).add(j);   //@go
+    int last = stones[stones.length - 1];
+    return !jumps.get(last).isEmpty();         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, J = new Map(a.map((s) => [s, new Set()])), via = {}; J.get(0).add(0); const P = [], u = 12.5 / a[n - 1], px = (s) => (s - a[n - 1] / 2) * u, W = Math.min(.95, u * .92); let tries = 0;
+    a.forEach((s) => { const out = []; [...J.get(s)].sort((x, y) => x - y).forEach((k) => { for (let j = k - 1; j <= k + 1; j++) if (j > 0) { tries++; if (J.has(s + j)) { via[`${s + j}|${j}`] ??= [s, k]; if (!out.includes(s + j)) out.push(s + j); J.get(s + j).add(j); } } }); P.push({ s, note: [...J.get(s)].sort((x, y) => x - y), out }); });
+    const T = a[n - 1], ok = J.get(T).size > 0, way = []; if (ok) for (let s = T, k = [...J.get(T)][0]; s; ) { way.unshift(s); const q = via[`${s}|${k}`]; [s, k] = q; }
+    const scene = (i, end) => { const q = i >= 0 && !end ? P[i] : null, seen = (k) => (end || k <= i ? P[k].note : [...new Set(P.slice(0, i).flatMap((o) => (o.out.includes(P[k].s) ? [...J.get(P[k].s)].filter((j) => P.slice(0, i).some((w) => w.s + j === P[k].s && w.note.some((m) => Math.abs(m - j) <= 1))) : [])))].sort((x, y) => x - y));
+      return [
+        Tile('water', 0, .6, 13.6, 3, 'a'), ...P.map((p, k) => Box(`s${k}`, px(p.s), 0, 0, p.s, end && (way.includes(p.s) || (ok && !k)) ? 'g' : q && k === i ? 'y' : (end || k < i) && !p.note.length ? 'r' : (end || k < i) ? 'a' : 'n', { w: W, h: .5, d: .95, note: true, o: end && ok && k && !way.includes(p.s) ? .4 : 1 })),
+        ...P.map((p, k) => { const t = i < 0 ? (k ? [] : [0]) : seen(k); return Text(`n${k}`, px(p.s), .05, 1.35, t.length ? t.join(',') : '·', k === i && !end ? 'y' : 'm', { size: .42 }); }), Text('nt', 0, .05, 2.4, 'JUMP LENGTHS THAT END HERE', 'm', { size: .32 }),
+        ...(q ? q.out.map((t) => Link(`j${t}`, `s${i}`, `s${a.indexOf(t)}`, 'g', { bend: .5 + .11 * (t - q.s) * u, flow: true, t: `${t - q.s}`, tell: true })) : []), ...(q ? [Pin('frog', px(q.s), .5, 0, 'FROG', 'g')] : []), ...(end && ok ? way.map((t, k) => Link(`w${k}`, `s${k ? a.indexOf(way[k - 1]) : 0}`, `s${a.indexOf(t)}`, 'g', { bend: .5 + .11 * (t - (k ? way[k - 1] : 0)) * u, flow: true, t: `${t - (k ? way[k - 1] : 0)}` })) : []),
+      ]; };
+    S.push({ s: scene(-1), v: { stones: n }, l: 'init', c: 'n', t: tr('The frog sits on stone 0', 'Frog patthar 0 par hai'), m: tr('Its note says 0: no jump yet. So the first jump can only be 1.', 'Uska note 0 kehta hai: abhi koi chhalaang nahi. Isliye pehli sirf 1 ho sakti hai.') });
+    P.slice(0, -1).forEach((q, i) => { const c = q.out.length, p = !q.note.length ? 0 : !c ? 1 : c === 1 ? 2 : 3; S.push({ s: scene(i), v: { stone: q.s, jumps: q.note.join(' ') || '–', next: q.out.join(' ') || '–' }, l: ['none', 'water', 'go', 'go'][p], c: 'rnag'[p], p, t: [tr(`Stone ${q.s} is never reached`, `Patthar ${q.s} tak kabhi nahi pahuncha`), tr(`From ${q.s} every jump ends in the water`, `${q.s} se har chhalaang paani mein`), tr(`From ${q.s} only to stone ${q.out[0]}`, `${q.s} se sirf patthar ${q.out[0]}`), tr(`From ${q.s} to the stones ${q.out.join(', ')}`, `${q.s} se patthar ${q.out.join(', ')}`)][p],
+      m: p === 0 ? tr('Its note is empty, so nothing starts here.', 'Uska note khaali hai, isliye yahan se kuch shuru nahi.') : tr(`Last jump ${q.note.join(' or ')}. So try ${[...new Set(q.note.flatMap((k) => [k - 1, k, k + 1]))].filter((k) => k > 0).sort((x, y) => x - y).join(', ')}.`, `Aakhri chhalaang ${q.note.join(' ya ')}. To ${[...new Set(q.note.flatMap((k) => [k - 1, k, k + 1]))].filter((k) => k > 0).sort((x, y) => x - y).join(', ')} try karo.`) }); });
+    S.push({ s: scene(n - 1, true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('The last stone is reached: true', 'Aakhri patthar mil gaya: true') : tr('The last note is empty: false', 'Aakhri note khaali: false'), m: ok ? tr(`One way: 0, ${way.join(', ')}.`, `Ek raasta: 0, ${way.join(', ')}.`) : tr('No jump length fits the last gap.', 'Koi lambai aakhri gap mein fit nahi.') });
+    S.tries = tries; return S;
+  },
+  sizes: [5, 10, 20, 30, 100, 1000], unit: tr('jumps tried', 'chhalaang try ki'),
+  slow: { name: tr('Try every way', 'Har raasta try karo'), big: 'O(3ⁿ)', grow: (n) => 3 ** n, count: ({ a }) => { const set = new Set(a); const f = (s, k) => { let c = 0; for (let j = k - 1; j <= k + 1; j++) if (j > 0) c += 1 + (set.has(s + j) ? f(s + j, j) : 0); return c; }; return f(0, 0); } },
+  fast: { name: tr('One note per stone', 'Har patthar ka note'), big: 'O(n²)', grow: (n) => 3 * n * n, count: (_, S) => S.tries },
+  why: tr('A stone and a jump length together say everything about the future. Each such pair is tried once.', 'Patthar aur chhalaang ki lambai saath mein sab bata dete hain. Aisi har jodi ek baar try hoti hai.'),
+});
+</script>
+</body>
+</html>

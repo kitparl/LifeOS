@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Freedom Trail · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Freedom Trail', time: 'O(key · ring²)', space: 'O(ring)',
+  problem: tr('Turn a dial until the letter is at the top, then press the button. How few turns and presses spell the key?', 'Dial ghumao jab tak letter upar aaye, phir button dabao. Key likhne mein kam se kam kitne steps?'),
+  idea: {
+    title: tr('An old telephone dial', 'Purane phone ka dial'),
+    story: tr('The same letter can be on the dial several times. The nearest one is not always the best, because it decides where you stand for the next letter. So do not choose too early. For each letter of the key write down the cost for every place where this letter is. The next letter then looks at all these places and takes the cheapest total.', 'Ek letter dial par kai baar ho sakta hai. Sabse paas wala hamesha best nahi, kyunki wahi decide karta hai ki agle letter ke liye tum kahan ho. Isliye jaldi mat chuno. Key ke har letter ke liye us letter ki har jagah ka kharcha likho. Agla letter un sab jagahon ko dekhta hai aur sabse sasta total leta hai.'),
+    map: [[tr('Cost to stand at place p', 'Jagah p par hone ka kharcha'), '<b class="ta">cost[p]</b>'], [tr('Shorter way round', 'Chhota chakkar'), '<b class="tb">min(d, n - d)</b>'], [tr('Press the button', 'Button dabao'), '<b class="tg">+ 1</b>']],
+    trick: tr('The dial turns both ways, so the distance is never more than <b>half the ring</b>.', 'Dial dono taraf ghoomta hai, isliye doori kabhi <b>aadhe ring</b> se zyada nahi.'),
+    when: [tr('Several places for the same thing', 'Ek cheez ki kai jagah'), tr('Each choice moves you', 'Har choice tumhe hilati hai'), tr('Fewest steps in total', 'Kul sabse kam steps')],
+    trap: tr('always turning to the <b>nearest</b> copy. A slightly longer turn now can save a lot later.', 'hamesha <b>sabse paas</b> wale par ghoomna. Abhi thoda zyada ghoomna baad mein bahut bacha sakta hai.'),
+  },
+  legend: [['y', tr('Letter now', 'Abhi ka letter')], ['b', tr('Possible places before', 'Pehle ki jagahein')], ['g', tr('Cheapest', 'Sabse sasta')]],
+  badge: (i) => ['KEY', i.key],
+  ask: tr('How many steps until the yellow letter is pressed?', 'Peela letter dabne tak kitne steps?'),
+  inputs: [{ key: 'ring', label: tr('Ring (2 to 10 letters)', 'Ring (2 se 10 letters)'), value: 'godding' }, { key: 'key', label: tr('Key (1 to 5 letters from the ring)', 'Key (ring ke 1 se 5 letters)'), value: 'gdng' }],
+  parse(r) { const a = letters(r.ring, 'ring', 1, 10), key = letters(r.key, 'key', 1, 5); for (const c of key) if (!a.includes(c)) throw bad(`The ring has no ${c}.`, `Ring mein ${c} nahi hai.`); return { a, key }; },
+  random() { const a = shuffle([['godding'], ['abcade'], ['banana'], ['tomato'], ['letters'], ['seasons']])[0][0]; return { ring: a, key: times(rand(3, 4), () => a[rand(0, a.length - 1)]).join('') }; },
+  cam: { yaw: 0, pitch: .7 }, pace: 2500,
+  code: `
+int findRotateSteps(String ring, String key) {
+    int n = ring.length(), best = 9999;
+    int[] cost = new int[n];
+    Arrays.fill(cost, 9999);
+    cost[0] = 0;           // place 0 is on top //@init
+    for (char c : key.toCharArray()) {
+        int[] next = new int[n];
+        Arrays.fill(next, 9999);
+        for (int p = 0; p < n; p++)
+            if (ring.charAt(p) == c)       //@pick
+                for (int q = 0; q < n; q++) { //@pick
+                    int d = Math.abs(p - q);  //@pick
+                    d = Math.min(d, n - d);   //@pick
+                    next[p] = Math.min(next[p], cost[q] + d + 1); //@pick
+                }
+        cost = next;
+    }
+    for (int x : cost) best = Math.min(best, x); //@done
+    return best;                           //@done
+}`,
+  run({ a, key }) {
+    const S = [], n = a.length, r = Math.max(2, n * .36), at = (i) => { const g = -Math.PI / 2 + (i / n) * 2 * Math.PI; return [Math.cos(g) * r * 1.25 - 2.3, Math.sin(g) * r]; }, dist = (p, q) => { const d = Math.abs(p - q); return Math.min(d, n - d); }; let cost = new Map([[0, 0]]); const C = [cost], F = []; let looks = 0;
+    for (const c of key) { const nx = new Map(), f = {}; [...a].forEach((x, p) => { if (x !== c) return; let b = 9999; cost.forEach((v, q) => { looks++; if (v + dist(p, q) + 1 < b) { b = v + dist(p, q) + 1; f[p] = q; } }); nx.set(p, b); }); C.push(nx); F.push(f); cost = nx; }
+    const X0 = r * 1.25 + .6, arc = (p, q) => { let d = (p - q + n) % n; const s = d <= n - d ? 1 : -1; d = Math.min(d, n - d); return times(d + 1, (k) => (q + s * k + n * 2) % n); };
+    const scene = (k, p, end) => { const old = C[k] || new Map(), q = p != null ? F[k][p] : null, now = p != null ? C[k + 1] : new Map(), way = q != null ? arc(p, q) : [], done = p != null ? [...now.keys()].filter((x) => x < p) : [], b = end ? Math.min(...C.at(-1).values()) : 0;
+      return [
+        ...[...a].map((x, i) => Ball(`r${i}`, at(i)[0], 0, at(i)[1], x, i === p ? 'y' : end && C.at(-1).get(i) === b ? 'g' : old.has(i) && !end ? 'b' : done.includes(i) ? 'a' : 'n', { w: 1, h: 1, note: true, o: i === p || old.has(i) || done.includes(i) || end || k < 0 ? 1 : .5, ...(i === q && q !== p ? { told: 'g' } : {}) })),
+        ...[...a].map((_, i) => Link(`e${i}`, `r${i}`, `r${(i + 1) % n}`, 'm', { line: true, fade: .5 })), Text('top', at(0)[0], .1, at(0)[1] + .95, 'START', 'p', { size: .36 }),
+        ...(way.length > 1 ? way.slice(1).map((w, i) => Link(`w${i}`, `r${way[i]}`, `r${w}`, 'g', { flow: true, tell: true, bend: .35 })) : []),
+        ...[...old].filter(() => !end).map(([i, v]) => Text(`c${i}`, at(i)[0] - .1, .85, at(i)[1], v, 'b', { size: .5 })), ...(end ? [...C.at(-1)] : done.map((i) => [i, now.get(i)])).map(([i, v]) => Text(`d${i}`, at(i)[0] + .1, .85, at(i)[1], v, 'g', { size: .5 })),
+        p != null && Text('new', at(p)[0] + .75, .85, at(p)[1], C[k + 1].get(p), 'g', { size: .75, tell: true }),
+        ...[...key].map((c, i) => Box(`k${i}`, X0 + 2 + X(i, key.length, .95), 0, 0, c, i === k ? 'y' : i < k || end ? 'g' : 'n', { w: .84, h: .5, d: .8, note: true })), Text('kt', X0 + 2, .1, -1.1, 'KEY', 'm', { size: .42 }),
+      ]; };
+    S.push({ s: scene(-1, null).concat([]), v: { 'cost[0]': 0 }, l: 'init', c: 'n', t: tr(`At the start ${a[0]} is on top`, `Shuru mein ${a[0]} upar hai`), m: tr('Each turn moves the dial by one letter, and each press is one step too.', 'Har ghumav dial ko ek letter hilata hai, aur har press bhi ek step hai.') });
+    [...key].forEach((c, k) => { [...C[k + 1]].forEach(([p, v]) => { const q = F[k][p], d = dist(p, q), o = C[k].get(q), near = [...C[k].keys()].sort((x, y) => dist(p, x) - dist(p, y))[0];
+      S.push({ s: scene(k, p), e: `${chip(o, 'b')} + ${chip(d, 'a')} ${op('turns', 'ghumav')} + 1 = ${chip(v, 'g')}`, v: { letter: c, place: p, from: q, cost: v }, l: 'pick', c: 'a', ...Guess(v, v + 1, v > 1 ? v - 1 : 3), t: tr(`Press ${c} at place ${p}: ${v} steps`, `${c} jagah ${p} par dabao: ${v} steps`), m: d ? tr(`Come from place ${q} with ${o} steps: ${d} turn${d > 1 ? 's' : ''} and 1 press.${C[k].size > 1 && near !== q ? ' It is not the nearest, but cheaper in total.' : ''}`, `Jagah ${q} se ${o} steps ke saath aao: ${d} ghumav aur 1 press.${C[k].size > 1 && near !== q ? ' Yeh sabse paas nahi, par kul sasta.' : ''}`) : tr(`It is already on top after ${o} steps. Only press.`, `${o} steps ke baad pehle se upar hai. Bas dabao.`) }); }); });
+    const b = Math.min(...C.at(-1).values()); S.push({ s: scene(key.length, null, true), v: { answer: b }, l: 'done', c: 'g', t: tr(`${b} steps`, `${b} steps`), m: tr(`The cheapest place for the last letter. ${key.length} of the steps are presses.`, `Aakhri letter ki sabse sasti jagah. Inme ${key.length} steps press ke hain.`) });
+    S.looks = looks; return S;
+  },
+  sizes: [2, 4, 6, 10, 20, 100], unit: tr('places compared (key length n)', 'jagah compare (key length n)'),
+  slow: { name: tr('Try every choice', 'Har choice try karo'), big: 'O(copiesᵏᵉʸ)', grow: (n) => 3 ** n, count: ({ a, key }) => [...key].reduce((s, c) => s * [...a].filter((x) => x === c).length, 1) * key.length },
+  fast: { name: tr('Cost per place', 'Har jagah ka kharcha'), big: 'O(key · ring²)', grow: (n) => 9 * n, count: (_, S) => S.looks },
+  why: tr('Only the place where you stand matters, not the turns before it.', 'Sirf yeh matter karta hai ki tum kahan ho, pehle ke ghumav nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximal Rectangle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximal Rectangle', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('Find the largest rectangle that contains only 1s. What is its area?', 'Sabse bada rectangle dhoondo jisme sirf 1 hon. Uska area kya hai?'),
+  idea: {
+    title: tr('A skyline for every row', 'Har row ka skyline'),
+    story: tr('Stand on a row and look up. Above each 1 there is a tower of 1s, a 0 below tears the tower down. Now hang a banner at the height of one tower: it reaches left and right as long as the other towers are at least as high. Do this for each tower in each row. One of these banners is the largest rectangle.', 'Ek row par khade ho kar upar dekho. Har 1 ke upar 1 ka ek tower hai, neeche 0 aaye to tower gir jata hai. Ab ek tower ki unchai par banner lagao: woh left aur right tak jata hai jab tak baaki towers utne unche hain. Har row ke har tower ke liye karo. Inhi mein se ek banner sabse bada rectangle hai.'),
+    map: [[tr('Height of the tower', 'Tower ki unchai'), '<b class="ta">h[c]</b>'], [tr('How far left and right', 'Left aur right kitna'), '<b class="tb">left[c], right[c]</b>'], [tr('Banner', 'Banner'), '<b class="tg">h * (right - left)</b>']],
+    trick: tr('All three numbers come from the <b>row above</b>: height + 1, and the limits only get tighter.', 'Teeno numbers <b>upar wali row</b> se milte hain: height + 1, aur limits sirf tang hoti hain.'),
+    when: [tr('Largest rectangle in a grid', 'Grid mein sabse bada rectangle'), tr('Histogram row by row', 'Row by row histogram'), tr('Grid with 0 and 1', '0 aur 1 ka grid')],
+    trap: tr('using the square rule with min of three neighbours. A rectangle can be <b>wide and flat</b>, one number is not enough.', 'square wala rule lagana. Rectangle <b>chauda aur neecha</b> ho sakta hai, ek number kaafi nahi.'),
+  },
+  legend: [['y', tr('Tower now', 'Abhi ka tower')], ['g', tr('Banner', 'Banner')], ['a', tr('Other towers', 'Baaki towers')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How large is the banner at the height of the yellow tower?', 'Peele tower ki unchai par banner kitna bada?'),
+  inputs: [{ key: 'matrix', label: tr('Rows of 0 and 1 (max 4 × 6)', '0 aur 1 ki rows (max 4 × 6)'), value: '10100 / 10111 / 11111 / 10010' }],
+  parse(r) { const g = r.matrix.split('/').map((x) => x.trim()); if (g.length > 4 || !g[0].length || g[0].length > 6 || g.some((x) => x.length !== g[0].length || !/^[01]+$/.test(x))) throw bad('Write rows of 0 and 1 with the same length, like 101 / 111.', '0 aur 1 ki barabar rows likho, jaise 101 / 111.'); return { g: g.map((x) => [...x].map(Number)) }; },
+  random: () => ({ matrix: times(rand(3, 4), () => times(5, () => (Math.random() < .72 ? 1 : 0)).join('')).join(' / ') }),
+  cam: { yaw: -.24, pitch: .4 }, pace: 2000,
+  code: `
+int maximalRectangle(char[][] matrix) {
+    int n = matrix[0].length, best = 0;
+    int[] h = new int[n];
+    int[] left = new int[n], right = new int[n];
+    Arrays.fill(right, n);
+    for (char[] row : matrix) {
+        for (int c = 0, from = 0; c < n; c++)        //@row
+            if (row[c] == '0') {
+                h[c] = left[c] = 0; from = c + 1;
+            } else {                                 //@row
+                h[c]++;                              //@row
+                left[c] = Math.max(left[c], from);   //@row
+            }
+        for (int c = n - 1, to = n; c >= 0; c--)     //@row
+            if (row[c] == '0') { right[c] = n; to = c; }
+            else right[c] = Math.min(right[c], to);  //@row
+        for (int c = 0; c < n; c++)                  //@area
+            best = Math.max(best,                    //@area
+                            h[c] * (right[c] - left[c])); //@area
+    }
+    return best;                                     //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, H = []; g.forEach((row, r) => H.push(row.map((v, c) => (v ? 1 + (r ? H[r - 1][c] : 0) : 0)))); let best = 0, spot = null;
+    const wide = (r, c) => { let l = c, k = c; while (l && H[r][l - 1] >= H[r][c]) l--; while (k < n - 1 && H[r][k + 1] >= H[r][c]) k++; return [l, k]; }, y = (r) => (m - 1 - r) * .82, x = (c) => X(c, n, 1.15);
+    const scene = (r, c, end) => { const f = end ? spot : c >= 0 ? [r, c] : null, [l, k] = f ? wide(...f) : [0, -1], hh = f ? H[f[0]][f[1]] : 0, inside = (i, j) => f && j >= l && j <= k && i <= f[0] && i > f[0] - hh;
+      return [
+        ...g.flatMap((row, i) => row.map((v, j) => { const tower = i <= r && H[r]?.[j] >= r - i + 1, now = !end && f && j === c && inside(i, j); return Box(`c${i}_${j}`, x(j), y(i), 0, v, end ? (inside(i, j) ? 'g' : 'n') : now ? 'y' : tower ? 'a' : 'n', { w: 1.06, h: .76, d: .8, note: true, ...(!end && inside(i, j) && !now ? { told: 'g' } : {}), o: end ? (inside(i, j) ? 1 : v ? .5 : .15) : tower ? 1 : i > r ? .22 : v ? .4 : .12 }); })),
+        !end && r >= 0 && Text('row', x(n - 1) + 1.5, y(r) + .4, 0, `ROW ${r}`, 'y', { size: .45, w: 1.2 }), Text('best', x(0) - 1.7, y(0) + .4, 0, `BEST ${best}`, 'g', { size: .5, w: 1.6, ...(end || c < 0 ? {} : { tell: true }) }),
+      ]; };
+    S.push({ s: scene(-1, -1), v: { best: 0 }, l: 'row', c: 'n', t: tr('Take row after row as the ground', 'Ek ek row ko zameen maano'), m: tr('Every 1 above the ground without a gap belongs to a tower.', 'Zameen ke upar bina gap ke har 1 tower ka hissa hai.') });
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (H[r][c]) { const [l, k] = wide(r, c), a = H[r][c] * (k - l + 1), up = a > best; if (up) { best = a; spot = [r, c]; } const b = best;
+      add(() => ({ s: scene(r, c), e: `${chip(H[r][c], 'y')} × ${chip(k - l + 1, 'b')} = ${chip(a, 'g')}`, v: { row: r, h: H[r][c], left: l, right: k + 1, best: b }, l: 'area', c: up ? 'g' : 'a', ...Guess(a, a + H[r][c], a > 1 ? a - 1 : 3), t: up ? tr(`Area ${a}: a new best`, `Area ${a}: naya best`) : tr(`Area ${a}`, `Area ${a}`), m: tr(`Height ${H[r][c]}, and ${k - l + 1} tower${k > l ? 's' : ''} side by side ${k > l ? 'are' : 'is'} at least that high.`, `Unchai ${H[r][c]}, aur ${k - l + 1} tower saath saath kam se kam utne unche.`) })); }
+    skip(scene(m - 1, -1, true), 'area');
+    S.push({ s: scene(m - 1, -1, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`Largest area: ${best}`, `Sabse bada area: ${best}`), m: best ? tr('Green is the largest banner.', 'Hara sabse bada banner hai.') : tr('There is no 1 at all.', 'Koi 1 hai hi nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 200, 1000], unit: tr('cells looked at (n × n)', 'cells dekhe (n × n)'),
+  slow: { name: tr('Check every rectangle', 'Har rectangle check karo'), big: 'O(n⁶)', grow: (n) => n ** 6 / 36, count: ({ g }) => { let k = 0; const m = g.length, n = g[0].length; for (let a = 1; a <= m; a++) for (let b = 1; b <= n; b++) k += (m - a + 1) * (n - b + 1) * a * b; return k; } },
+  fast: { name: tr('Three numbers per tower', 'Har tower ke teen numbers'), big: 'O(m · n)', grow: (n) => 3 * n * n, count: ({ g }) => 3 * g.length * g[0].length },
+  why: tr('The largest rectangle always touches the top of some tower. So one banner per tower is enough.', 'Sabse bada rectangle hamesha kisi tower ki chhat ko chhoota hai. Isliye har tower ka ek banner kaafi hai.'),
+});
+</script>
+</body>
+</html>

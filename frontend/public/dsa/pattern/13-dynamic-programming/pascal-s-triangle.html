@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pascal's Triangle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: "Pascal's Triangle", time: 'O(n²)', space: 'O(n²)',
+  problem: tr('Build the first rows of the triangle. The edges are 1, each inner number is the sum of the two above it.', 'Triangle ki pehli rows banao. Kinare 1 hain, andar ka har number upar ke do ka jod hai.'),
+  idea: {
+    title: tr('A human pyramid', 'Insaani pyramid'),
+    story: tr('Think of a pyramid built from the top down. Each person has two neighbours above and carries both of their numbers. Those at the edge have only one neighbour above, who always carries a 1. Finish a row, then the next row needs nothing but this one.', 'Upar se neeche banti pyramid socho. Har insaan ke upar do padosi hain aur woh dono ke number uthata hai. Kinare walon ke upar sirf ek padosi hai, jo hamesha 1 uthata hai. Ek row poori karo, phir agli row ko bas yahi row chahiye.'),
+    map: [[tr('Row above', 'Upar ki row'), '<b class="ta">rows.get(r - 1)</b>'], [tr('Edge', 'Kinara'), '<b class="tp">1</b>'], [tr('Inside', 'Andar'), '<b class="tg">up[c - 1] + up[c]</b>']],
+    trick: tr('Write the rows left-aligned in your head. Then the two parents are <b>c - 1</b> and <b>c</b>.', 'Rows ko dimaag mein left se likho. Phir do parents <b>c - 1</b> aur <b>c</b> hain.'),
+    when: [tr('Each row from the row above', 'Har row upar wali se'), tr('Counting ways or choices', 'Tareeke ya choices ginna'), tr('Values like C(n, k)', 'C(n, k) jaise numbers')],
+    trap: tr('forgetting the edges: they have only <b>one</b> parent, so <b>c - 1</b> or <b>c</b> would be outside the row.', 'kinare bhool jaana: unka sirf <b>ek</b> parent hai, isliye <b>c - 1</b> ya <b>c</b> row ke bahar hota.'),
+  },
+  legend: [['y', tr('Being filled', 'Bhar rahe hain')], ['b', tr('Parents', 'Parents')], ['p', tr('Edge, always 1', 'Kinara, hamesha 1')]],
+  badge: (i) => ['ROWS', i.n],
+  ask: tr('Which number belongs in the yellow place?', 'Peeli jagah mein kaunsa number?'),
+  inputs: [{ key: 'numRows', label: tr('Rows (1 to 7)', 'Rows (1 se 7)'), value: '6' }],
+  parse: (r) => ({ n: int(r.numRows, 'numRows', 1, 7) }), random: () => ({ numRows: String(rand(4, 7)) }),
+  cam: { yaw: 0, pitch: .12 }, pace: 1800,
+  code: `
+List<List<Integer>> generate(int numRows) {
+    List<List<Integer>> rows = new ArrayList<>();
+    for (int r = 0; r < numRows; r++) {
+        List<Integer> row = new ArrayList<>();
+        for (int c = 0; c <= r; c++)
+            if (c == 0 || c == r) row.add(1);  //@edge
+            else {
+                List<Integer> up = rows.get(r - 1);  //@add
+                row.add(up.get(c - 1) + up.get(c));  //@add
+            }
+        rows.add(row);                     //@edge
+    }
+    return rows;                           //@done
+}`,
+  run({ n }) {
+    const S = [], t = times(n, (r) => { const a = [1]; for (let c = 1; c <= r; c++) a.push((a[c - 1] * (r - c + 1)) / c); return a; });
+    const scene = (r, c, end) => t.flatMap((row, i) => row.map((v, j) => { const now = i === r && j === c, up = i === r - 1 && (j === c || j === c - 1), full = i < r || end || (i === r && (j < c || !j || j === i)); return i > r && !end ? null : Box(`b${i}_${j}`, X(j, i + 1, 1.2), (n - i) * .92, 0, full ? v : null, now ? 'y' : up && !end ? 'b' : !j || j === i ? 'p' : full ? 'a' : 'n', { w: 1.08, h: .78, d: .8, note: true }); }))
+      .concat(c > 0 && !end ? [Text(`new${r}_${c}`, X(c, r + 1, 1.2), (n - r) * .92 + .36, .5, t[r][c], 'g', { size: .52, tell: true })] : []);
+    S.push({ s: scene(Math.min(1, n - 1), -1), v: { rows: n }, l: 'edge', c: 'n', t: tr('Every edge is 1', 'Har kinara 1 hai'), m: tr('The first two rows have no inside at all.', 'Pehli do rows mein andar kuch nahi hai.') });
+    for (let r = 2; r < n; r++) for (let c = 1; c < r; c++) { const a = t[r - 1][c - 1], b = t[r - 1][c]; S.push({ s: scene(r, c), e: `${chip(a, 'b')} + ${chip(b, 'b')} = ${chip(a + b, 'g')}`, v: { r, c, left: a, right: b }, l: 'add', c: 'a', ...Guess(a + b, Math.max(a, b) + 1, a * b + 1), t: tr(`${a} + ${b} = ${a + b}`, `${a} + ${b} = ${a + b}`), m: a === b ? tr('Both parents carry the same number: the middle of the row above.', 'Dono parents ka number same hai: upar ki row ka beech.') : c > r / 2 ? tr('The right half repeats the left half, like in a mirror.', 'Right half, left half ko hi dohrata hai, jaise sheeshe mein.') : tr('The two orange parents above are added.', 'Upar ke do orange parents jodte hain.') }); }
+    S.push({ s: scene(n - 1, -1, true), v: { answer: JSON.stringify(t) }, l: 'done', c: 'g', t: tr(`${n} row${n > 1 ? 's' : ''} done`, `${n} rows ho gayi`), m: tr('Each row was made from the one above, nothing was worked out twice.', 'Har row upar wali se bani, kuch bhi do baar nahi gina.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('additions', 'jodna'),
+  slow: { name: tr('Work out each number alone', 'Har number alag se nikalo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ n }) => 2 ** n - 1 - n },
+  fast: { name: tr('Use the row above', 'Upar ki row use karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ n }) => ((n - 1) * (n - 2)) / 2 },
+  why: tr('The table has about n² / 2 numbers and each needs one addition.', 'Table mein lagbhag n² / 2 numbers hain, har ek ko ek jod chahiye.'),
+});
+</script>
+</body>
+</html>

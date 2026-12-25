@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Soup Servings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Soup Servings', time: 'O(1)', space: 'O(1)',
+  problem: tr('Four ways to serve are equally likely. How likely is it that soup A runs out first, plus half the chance that both run out together?', 'Serve karne ke 4 tareeke barabar likely hain. Soup A pehle khatam hone ka chance, plus dono saath ka aadha?'),
+  idea: {
+    title: tr('Four doors, average the answers', 'Chaar darwaze, jawab ka average'),
+    story: tr('You stand in front of two pots. Behind four equally likely doors the pots are a little emptier. If you knew the chance behind each door, yours would simply be the average of the four. And behind the doors the same question is asked again with less soup, until a pot is empty. Then the answer is clear: 1, one half or 0.', 'Tum do bartanon ke saamne ho. Chaar barabar likely darwazon ke peeche bartan thode khaali hain. Agar har darwaze ke peeche ka chance pata ho, to tumhara bas chaaron ka average hai. Aur peeche wahi sawaal kam soup ke saath, jab tak bartan khaali na ho. Tab jawab saaf hai: 1, aadha ya 0.'),
+    map: [[tr('A is empty, B is not', 'A khaali, B nahi'), '<b class="tg">1</b>'], [tr('Both empty', 'Dono khaali'), '<b class="ty">0.5</b>'], [tr('Only B is empty', 'Sirf B khaali'), '<b class="tr">0</b>']],
+    trick: tr('All amounts are multiples of 25. So count in <b>spoons of 25 ml</b>: 4+0, 3+1, 2+2, 1+3.', 'Saari matra 25 ke multiple hain. Isliye <b>25 ml ke chammach</b> gino: 4+0, 3+1, 2+2, 1+3.'),
+    when: [tr('A chance made of equal cases', 'Barabar cases se bana chance'), tr('The same state comes again', 'Wahi haalat phir aati hai'), tr('Something gets less each turn', 'Har baar kuch kam hota hai')],
+    trap: tr('working it out for n = 1000000000. On average A loses more, so for large n the answer is <b>practically 1</b>: stop at 4800.', 'n = 1000000000 ke liye sach mein ginna. Average mein A zyada ghatta hai, isliye bade n par jawab <b>lagbhag 1</b>: 4800 par ruko.'),
+  },
+  legend: [['r', tr('Soup A', 'Soup A')], ['a', tr('Soup B', 'Soup B')], ['g', tr('Chance', 'Chance')]],
+  badge: (i) => ['ML', i.n],
+  ask: tr('What is the chance from these two pots?', 'In do bartanon se chance kya hai?'),
+  inputs: [{ key: 'n', label: tr('ml in each pot (0 to 200)', 'Har bartan mein ml (0 se 200)'), value: '125' }],
+  parse: (r) => ({ n: int(r.n, 'n', 0, 200) }), random: () => ({ n: String(rand(2, 7) * 25) }),
+  cam: { yaw: -.1, pitch: .4 }, pace: 2800,
+  code: `
+double[][] memo = new double[201][201];
+double soupServings(int n) {
+    if (n > 4800) return 1;    // practically sure
+    return serve((n + 24) / 25, (n + 24) / 25);    //@init,done
+}
+double serve(int a, int b) {   // spoons of 25 ml
+    if (a <= 0 && b <= 0) return 0.5;              //@done
+    if (a <= 0) return 1;                          //@done
+    if (b <= 0) return 0;                          //@done
+    if (memo[a][b] == 0)
+        memo[a][b] = (serve(a - 4, b)              //@avg
+                    + serve(a - 3, b - 1)          //@avg
+                    + serve(a - 2, b - 2)          //@avg
+                    + serve(a - 1, b - 3)) / 4;    //@avg
+    return memo[a][b];
+}`,
+  run({ n }) {
+    const { S, add, skip } = Story(22), m = Math.ceil(n / 25), M = {}, order = [], D = [[4, 0], [3, 1], [2, 2], [1, 3]], show = (v) => String(+v.toFixed(3)); let calls = 0;
+    const f = (a, b) => { if (a <= 0 || b <= 0) return a <= 0 && b <= 0 ? .5 : a <= 0 ? 1 : 0; const k = `${a}_${b}`; if (M[k] == null) { M[k] = D.reduce((s, [x, y]) => s + f(a - x, b - y), 0) / 4; order.push([a, b]); } return M[k]; }; const v = f(m, m), raw = (a, b) => { calls++; if (a > 0 && b > 0) D.forEach(([x, y]) => raw(a - x, b - y)); }; raw(m, m);
+    const H = (x) => .14 + Math.max(0, x) * .4, pot = (id, x, z, q, c, w, text) => [Box(id, x, 0, z, text ? `${Math.max(0, q) * 25}` : null, c, { w, h: H(q), d: w, note: true, o: q > 0 ? 1 : .35 })];
+    const scene = (a, b, end) => [
+      ...pot('A', -5.4, 0, a, 'r', 1.15, true), ...pot('B', -4, 0, b, 'a', 1.15, true), Text('At', -5.4, .05, 1.1, 'A', 'r', { size: .5 }), Text('Bt', -4, .05, 1.1, 'B', 'a', { size: .5 }), Text('lim', -4.7, H(8), 0, ' ', 'm'),
+      ...(end ? [Box('ans', 0, 0, 0, show(v), 'g', { w: 2.4, h: .9, d: 1.2 })] : D.flatMap(([x, y], k) => { const X1 = -1.7 + k * 2.15, q = f(a - x, b - y); return [...pot(`a${k}`, X1 - .4, -.6, a - x, 'r', .7), ...pot(`b${k}`, X1 + .4, -.6, b - y, 'a', .7), Box(`v${k}`, X1, 0, 1.25, show(q), q === 1 ? 'g' : q === .5 && a - x <= 0 ? 'y' : q === 0 ? 'r' : 'p', { w: 1.6, h: .24, d: .8, note: true }), Text(`t${k}`, X1, .05, 2.3, `−${x * 25} / −${y * 25}`, 'm', { size: .33 })]; })),
+    ];
+    S.push({ s: scene(m, m), v: { n, spoons: m }, l: 'init', c: 'n', t: tr(`Both pots hold ${m} spoon${m === 1 ? '' : 's'} of 25 ml`, `Dono bartan mein 25 ml ke ${m} chammach`), m: tr('On the right are the four possible turns: what is left in both pots, and the chance from there.', 'Right mein chaar possible turns: dono mein kya bachta hai, aur wahan se chance.') });
+    if (m) order.forEach(([a, b]) => { const q = D.map(([x, y]) => f(a - x, b - y)), r = M[`${a}_${b}`], w = [r - .125 > 0 ? r - .125 : r + .25, r + .125 <= 1 ? r + .125 : r - .25].map((x) => x), l = [r, ...w].sort((x, y) => x - y);
+      add(() => ({ s: scene(a, b), e: `(${q.map(show).join(' + ')}) / 4 = ${chip(show(r), 'g')}`, v: { 'A ml': a * 25, 'B ml': b * 25, chance: show(r) }, l: 'avg', c: 'a', ch: l.map((x, i) => [show(x), '', 'abp'[i]]), p: l.indexOf(r), t: tr(`${a * 25} and ${b * 25} ml: chance ${show(r)}`, `${a * 25} aur ${b * 25} ml: chance ${show(r)}`), m: q.every((x) => [0, .5, 1].includes(x)) ? tr('After every turn a pot is empty, so all four answers are clear.', 'Har turn ke baad ek bartan khaali hai, isliye charon jawab saaf hain.') : tr('The purple chances were worked out before. The average is the answer.', 'Purple chances pehle nikal chuke hain. Average hi jawab hai.') })); });
+    skip(scene(m, m), 'avg');
+    S.push({ s: scene(m, m, true), v: { answer: v }, l: ['done', 'init'], c: 'g', t: tr(`Answer: ${show(v)}`, `Jawab: ${show(v)}`), m: m ? tr('A gets emptier faster, because three of the four turns take at least as much from A.', 'A jaldi khaali hota hai, kyunki char mein se teen turn A se kam se kam utna hi lete hain.') : tr('Both pots are empty from the start: one half.', 'Dono bartan shuru se khaali: aadha.') });
+    S.calls = calls; S.count = Math.max(1, order.length); return S;
+  },
+  sizes: [100, 200, 500, 1000, 2000, 4800], unit: tr('pairs of pots', 'bartan ki jodiyan'),
+  slow: { name: tr('Follow all turns', 'Saare turns dekho'), big: 'O(4ⁿᐟ⁵⁰)', grow: (n) => 4 ** (n / 50), count: (_, S) => S.calls },
+  fast: { name: tr('Save each pair', 'Har jodi save karo'), big: 'O(1)', grow: (n) => (n / 25) ** 2 / 2, count: (_, S) => S.count },
+  why: tr('Different turns often lead to the same amounts. And above 4800 ml the answer is 1 within the allowed error.', 'Alag turns aksar same matra par le jate hain. Aur 4800 ml se upar jawab allowed error mein 1 hai.'),
+});
+</script>
+</body>
+</html>

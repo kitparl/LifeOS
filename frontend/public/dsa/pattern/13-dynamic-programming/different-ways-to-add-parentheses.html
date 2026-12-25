@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Different Ways to Add Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Different Ways to Add Parentheses', time: 'O(4ⁿ / √n)', space: 'O(4ⁿ / √n)',
+  problem: tr('Set brackets in every possible way. Which results can the expression have?', 'Brackets har possible tareeke se lagao. Expression ke kaun kaun se result ho sakte hain?'),
+  idea: {
+    title: tr('Which sign is worked out last?', 'Kaunsa sign aakhir mein lagega?'),
+    story: tr('However you set the brackets, one sign is always used last. It splits the expression into a left part and a right part, and each part is a smaller puzzle with its own list of results. Combine every left result with every right result. Do that for each sign as the last one. Parts that come up again are looked up, not worked out again.', 'Brackets kaise bhi lagao, ek sign hamesha aakhir mein lagta hai. Woh expression ko left aur right hisse mein baant deta hai, aur har hissa apne results ki list wala chhota puzzle hai. Har left result ko har right result ke saath milao. Har sign ko aakhri maan kar karo. Jo hissa phir aaye use dekh lo, dobara mat gino.'),
+    map: [[tr('Last sign', 'Aakhri sign'), '<b class="ty">op</b>'], [tr('Results of both parts', 'Dono hisson ke results'), '<b class="ta">ways(left)</b>, <b class="tb">ways(right)</b>'], [tr('No sign at all', 'Koi sign nahi'), tr('<b class="tg">just the number</b>', '<b class="tg">bas number</b>')]],
+    trick: tr('Equal results from different brackets are <b>all kept</b>. Do not use a set.', 'Alag brackets ke same results <b>sab rakhne hain</b>. Set mat lo.'),
+    when: [tr('All ways to group something', 'Group karne ke saare tareeke'), tr('One choice splits it into two parts', 'Ek choice do hisse kar deti hai'), tr('Every result is wanted', 'Har result chahiye')],
+    trap: tr('cutting numbers into digits. In <b>12-3</b> the 12 is one number.', 'numbers ko digits mein kaatna. <b>12-3</b> mein 12 ek hi number hai.'),
+  },
+  legend: [['y', tr('Last sign', 'Aakhri sign')], ['a', tr('Left part', 'Left hissa')], ['b', tr('Right part', 'Right hissa')], ['g', tr('New results', 'Naye results')]],
+  badge: (i) => ['SIGNS', i.o.length],
+  ask: tr('How many results does the yellow sign give as the last one?', 'Peela sign aakhri ho to kitne results?'),
+  inputs: [{ key: 'expression', label: tr('Expression (1 to 5 numbers, + - *)', 'Expression (1 se 5 numbers, + - *)'), value: '2*3-4*5' }],
+  parse(r) { const s = r.expression.replace(/\s/g, ''); if (!/^\d{1,2}([-+*]\d{1,2}){0,4}$/.test(s)) throw bad('Write 1 to 5 numbers up to 99 with + - or * between them.', '99 tak ke 1 se 5 numbers likho, beech mein + - ya *.'); return { a: s.split(/[-+*]/).map(Number), o: [...s.replace(/\d/g, '')] }; },
+  random: () => ({ expression: times(4, () => rand(1, 6)).reduce((s, x) => s + '+-*'[rand(0, 2)] + x) + '' }),
+  cam: { yaw: -.06, pitch: .56 }, pace: 2400,
+  code: `
+Map<String, List<Integer>> memo = new HashMap<>();
+List<Integer> diffWaysToCompute(String expression) {
+    if (memo.containsKey(expression))
+        return memo.get(expression);
+    List<Integer> res = new ArrayList<>();
+    for (int i = 0; i < expression.length(); i++) {
+        char op = expression.charAt(i);              //@mix
+        if (Character.isDigit(op)) continue;
+        String l = expression.substring(0, i);       //@mix
+        String r = expression.substring(i + 1);      //@mix
+        for (int a : diffWaysToCompute(l))           //@mix
+            for (int b : diffWaysToCompute(r))       //@mix
+                res.add(op == '+' ? a + b            //@mix
+                      : op == '-' ? a - b : a * b);  //@mix
+    }
+    if (res.isEmpty())                               //@init
+        res.add(Integer.parseInt(expression));       //@init
+    memo.put(expression, res);
+    return res;                                      //@done
+}`,
+  run({ a, o }) {
+    const { S, add, skip } = Story(24), n = a.length, R = times(n, () => []), T = times(2 * n - 1, (i) => (i % 2 ? { '*': '×', '-': '−', '+': '+' }[o[i >> 1]] : a[i / 2])), calc = (x, op, y) => (op === '+' ? x + y : op === '-' ? x - y : x * y), g = Math.min(1.25, 12 / (2 * n - 1)), name = (i, j) => T.slice(2 * i, 2 * j + 1).join(' '); a.forEach((x, i) => { R[i][i] = [x]; });
+    const list = (id, l, x, c, title, more) => [Text(`${id}t`, x, .05, .3, title, c, { size: .36 }), ...l.slice(0, 9).map((v, k) => Box(`${id}${k}`, x + X(k % 3, Math.min(3, l.length), 1.15), 0, 1.5 + Math.floor(k / 3) * .78, k === 8 && l.length > 9 ? '…' : v, c, { w: 1.05, h: .26, d: .66, note: true, ...more }))];
+    const scene = (i, j, k, fresh, end) => [
+      ...T.map((t, q) => { const inside = i != null && q >= 2 * i && q <= 2 * j, now = k != null && q === 2 * k + 1; return Box(`t${q}`, X(q, 2 * n - 1, g), 0, -1.4, t, end ? 'g' : now ? 'y' : inside ? (q < 2 * k + 1 ? 'a' : 'b') : 'n', { w: g - (q % 2 ? .35 : .12), h: now ? 1 : .6, d: .9, note: true, o: i == null || inside || end ? 1 : .35 }); }),
+      ...(k != null ? [...list('l', R[i][k], -4.2, 'a', name(i, k)), ...list('r', R[k + 1][j], 0, 'b', name(k + 1, j)), ...list('n', fresh, 4.2, 'g', 'NEW', { tell: true })] : end ? R[0][n - 1].slice(0, 14).map((v, q, l) => Box(`f${q}`, X(q % 7, Math.min(7, l.length), 1.5), 0, .9 + Math.floor(q / 7) * .9, v, 'g', { w: 1.35, h: .28, d: .75, note: true })) : []),
+    ];
+    S.push({ s: scene(), v: { numbers: n, signs: o.length }, l: 'init', c: 'n', t: tr('A single number is its own result', 'Akela number khud hi result hai'), m: n > 1 ? tr('We start with short parts, so that longer ones can look up the results.', 'Chhote hisson se shuru karte hain, taaki bade unke results dekh sakein.') : tr('There is no sign, so nothing can be grouped.', 'Koi sign nahi, isliye group kuch nahi.') });
+    let mixes = 0; for (let d = 1; d < n; d++) for (let i = 0; i + d < n; i++) { const j = i + d; R[i][j] = []; for (let k = i; k < j; k++) { const l = R[i][k], r = R[k + 1][j], f = l.flatMap((x) => r.map((y) => calc(x, o[k], y))), c = f.length, sym = T[2 * k + 1]; mixes += c;
+      add(() => ({ s: scene(i, j, k, f), e: `${chip(l.length, 'a')} × ${chip(r.length, 'b')} = ${chip(c, 'g')}`, v: { part: name(i, j), last: sym, results: f.slice(0, 5).join(' ') }, l: 'mix', c: 'a', ...Guess(c, l.length + r.length, c + 1), t: tr(`${name(i, j)}: last sign ${sym} gives ${f.slice(0, 4).join(', ')}${c > 4 ? ' …' : ''}`, `${name(i, j)}: aakhri sign ${sym} se ${f.slice(0, 4).join(', ')}${c > 4 ? ' …' : ''}`), m: c > 1 ? tr(`Each of the ${l.length} left results meets each of the ${r.length} on the right.`, `Left ke ${l.length} results mein se har ek right ke ${r.length} se milta hai.`) : tr('Both parts have only one result.', 'Dono hisson ka ek hi result hai.') })); R[i][j].push(...f); } }
+    skip(scene(null, null, null, null, true), 'mix'); const res = R[0][n - 1];
+    S.push({ s: scene(null, null, null, null, true), v: { answer: JSON.stringify(res) }, l: n > 1 ? 'done' : ['init', 'done'], c: 'g', t: tr(`${res.length} way${res.length > 1 ? 's' : ''} to set the brackets`, `Brackets ke ${res.length} tareeke`), m: tr('One result for each way. Equal numbers may appear more than once.', 'Har tareeke ka ek result. Same number ek se zyada baar aa sakta hai.') });
+    S.mixes = mixes; const f = (i, j) => { let c = 1; for (let k = i; k < j; k++) c += f(i, k) + f(k + 1, j); return c; }; S.calls = f(0, n - 1); return S;
+  },
+  sizes: [2, 4, 6, 8, 10, 15], unit: tr('parts worked out', 'hisse nikale'),
+  slow: { name: tr('Work out every part again', 'Har hissa phir se'), big: 'O(3ⁿ)', grow: (n) => 3 ** n, count: (_, S) => S.calls },
+  fast: { name: tr('Look parts up', 'Hisse dekh lo'), big: 'O(n²)', grow: (n) => ((n + 1) * (n + 2)) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2, unit: tr('different parts', 'alag hisse') },
+  why: tr('The list of results itself grows fast, that cannot be avoided. But each part is worked out only once.', 'Results ki list khud tez badhti hai, yeh tal nahi sakta. Par har hissa ek hi baar nikalta hai.'),
+});
+</script>
+</body>
+</html>

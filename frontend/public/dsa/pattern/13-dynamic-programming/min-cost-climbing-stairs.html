@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Min Cost Climbing Stairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Min Cost Climbing Stairs', time: 'O(n)', space: 'O(1)',
+  problem: tr('Leaving a stair costs its price, then you climb 1 or 2 stairs. What is the cheapest way to the top?', 'Seedhi se aage jaane ki keemat hai, phir 1 ya 2 chadho. Upar tak sabse sasta raasta?'),
+  idea: {
+    title: tr('Toll at every stair', 'Har seedhi par toll'),
+    story: tr('Every stair has a toll box that you pay when you move on. The two lowest stairs are free to enter. For each higher stair ask only: did I come from one below or from two below? Take what it cost to stand there plus the toll there, and keep the cheaper one. Write it down and go on.', 'Har seedhi par toll hai jo aage jaate waqt dete ho. Sabse neeche ki do seedhiyon par aana free hai. Har upar wali seedhi ke liye bas poocho: ek neeche se aaya ya do neeche se? Wahan tak ka kharcha plus wahan ka toll, aur sasta wala rakho. Likho aur aage badho.'),
+    map: [[tr('Cost to stand one below', 'Ek neeche tak ka kharcha'), '<b class="ta">one</b>'], [tr('Cost to stand two below', 'Do neeche tak ka kharcha'), '<b class="tb">two</b>'], [tr('Take the cheaper way', 'Sasta raasta lo'), '<b class="tg">Math.min(..)</b>']],
+    trick: tr('The top is <b>one place after</b> the last stair. So there is one more place than there are prices.', 'Top aakhri seedhi ke <b>ek jagah baad</b> hai. Isliye jagah prices se ek zyada hai.'),
+    when: [tr('Cheapest way in small moves', 'Chhote kadmon mein sabse sasta'), tr('Few ways into each place', 'Har jagah aane ke kam raaste'), tr('A price per place', 'Har jagah ki keemat')],
+    trap: tr('always moving to the cheaper next stair. A cheap stair now can force an <b>expensive one</b> later.', 'hamesha agli sasti seedhi par jaana. Abhi sasti, par baad mein <b>mehengi</b> par majboor kar sakti hai.'),
+  },
+  legend: [['y', tr('This place', 'Yeh jagah')], ['g', tr('Cheaper way', 'Sasta raasta')], ['a', tr('Cost to stand here', 'Yahan tak ka kharcha')]],
+  badge: (i) => ['STAIRS', i.a.length],
+  ask: tr('From where is the yellow place cheaper?', 'Peeli jagah kahan se sasti hai?'),
+  choices: [[tr('From one below', 'Ek neeche se'), '', 'a'], [tr('From two below', 'Do neeche se'), '', 'b'], [tr('Both cost the same', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'cost', label: tr('Prices (2 to 8 numbers)', 'Prices (2 se 8 numbers)'), value: '4, 9, 1, 7, 2, 8' }],
+  parse: (r) => ({ a: ints(r.cost, 'cost', 2, 8, 0, 999) }), random: () => ({ cost: randList(rand(4, 8), 1, 12).join(', ') }),
+  cam: { yaw: -.3, pitch: .3 }, pace: 2300,
+  code: `
+int minCostClimbingStairs(int[] cost) {
+    int two = 0, one = 0; // free to enter //@init
+    for (int i = 2; i <= cost.length; i++) {
+        int next = Math.min(one + cost[i - 1],  //@pick
+                            two + cost[i - 2]); //@pick
+        two = one;                         //@pick
+        one = next;                        //@pick
+    }
+    return one;                            //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, w = [0, 0], from = []; for (let i = 2; i <= n; i++) { const x = w[i - 1] + a[i - 1], y = w[i - 2] + a[i - 2]; w.push(Math.min(x, y)); from[i] = x <= y ? i - 1 : i - 2; }
+    const path = new Set(); for (let i = n; i > 1; i = from[i]) path.add(from[i]); const px = (k) => X(k, n + 1, 1.2), h = (k) => .55 + k * .3;
+    const scene = (i, end) => [
+      ...times(n + 1, (k) => Box(`s${k}`, px(k), 0, 0, k < i || end ? w[k] : null, end && (path.has(k) || k === n) ? 'g' : k === i && !end ? 'y' : k < i ? 'a' : 'n', { w: 1.16, h: h(k), d: 1.2, ...(end && !path.has(k) && k < n ? { o: .4 } : {}) })),
+      ...times(n + 1, (k) => (k < n ? Box(`p${k}`, px(k), 0, 1.75, a[k], 'n', { w: .8, h: .28, d: .6, note: true }) : Text('top', px(n), 0, 1.75, 'TOP', 'm', { size: .4 }))), Text('toll', px(0) - 1.15, .1, 1.75, 'toll', 'm', { w: .8, size: .36 }),
+      ...(end || i < 2 ? [] : [1, 2].map((d) => Link(`f${d}`, `s${i - d}`, `s${i}`, 'b', { bend: .3 + d * .5, flow: true, t: `${w[i - d]} + ${a[i - d]}`, ...(from[i] === i - d ? { told: 'g' } : {}) }))),
+      !end && i > 1 && Text(`new${i}`, px(i), h(i) + .4, 0, w[i], 'g', { size: .75, tell: true }),
+    ];
+    S.push({ s: scene(1).map((x) => (x && x.id === 's1' ? { ...x, c: 'a', t: 0 } : x)), v: { two: 0, one: 0 }, l: 'init', c: 'n', t: tr('The two lowest stairs cost nothing to enter', 'Neeche ki do seedhiyon par aana free'), m: tr('The toll in front is paid only when you leave a stair.', 'Aage likha toll tab dete ho jab seedhi chhodte ho.') });
+    for (let i = 2; i <= n; i++) { const x = w[i - 1] + a[i - 1], y = w[i - 2] + a[i - 2], p = x < y ? 0 : x > y ? 1 : 2, name = i === n ? ['The top', 'Top'] : [`Place ${i}`, `Jagah ${i}`];
+      S.push({ s: scene(i), e: `${op('min', 'min')}(${w[i - 1]} + ${a[i - 1]}, ${w[i - 2]} + ${a[i - 2]}) = ${chip(w[i], 'g')}`, v: { i, 'one below': x, 'two below': y }, l: 'pick', c: 'abp'[p], p, t: [tr(`${name[0]}: come from one below, ${x}`, `${name[1]}: ek neeche se aao, ${x}`), tr(`${name[0]}: come from two below, ${y}`, `${name[1]}: do neeche se aao, ${y}`), tr(`${name[0]}: both ways cost ${x}`, `${name[1]}: dono raaste ${x} ke`)][p], m: p === 2 ? tr('It does not matter which one you take.', 'Koi bhi le lo, farak nahi.') : tr(`The other way would cost ${Math.max(x, y)}.`, `Doosra raasta ${Math.max(x, y)} ka hota.`) }); }
+    S.push({ s: scene(n, true), v: { answer: w[n] }, l: 'done', c: 'g', t: tr(`The top costs ${w[n]}`, `Top tak kharcha ${w[n]}`), m: tr('The green stairs show the cheapest way.', 'Hari seedhiyan sabse sasta raasta dikhati hain.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 45, 60], unit: tr('places worked out', 'jagah gini'),
+  slow: { name: tr('Try every climb', 'Har chadhai try karo'), big: 'O(2ⁿ)', grow: (n) => 1.618 ** (n + 1) / 1.38, count: ({ a }) => { const f = (k) => (k < 2 ? 1 : 1 + f(k - 1) + f(k - 2)); return f(a.length); } },
+  fast: { name: tr('Remember two costs', 'Do kharche yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length + 1 },
+  why: tr('Many climbs share the same lower stairs. We price each stair once.', 'Kai chadhai neeche ki wahi seedhiyan use karti hain. Hum har seedhi ka kharcha ek baar ginte hain.'),
+});
+</script>
+</body>
+</html>

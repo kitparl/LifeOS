@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Best Time to Buy and Sell Stock III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Best Time to Buy and Sell Stock III', time: 'O(n)', space: 'O(1)',
+  problem: tr('Buy and sell a share at most twice, one after the other. What is the biggest profit?', 'Share zyada se zyada do baar khareedo aur becho, ek ke baad ek. Sabse bada profit?'),
+  idea: {
+    title: tr('Four wallets', 'Chaar batue'),
+    story: tr('Imagine four people who follow the same plan but are at different points: one has bought once, one has sold once, one has bought again, one has sold again. Each keeps the fullest wallet possible for that point. Every day each of them compares: stay as I am, or take over the wallet of the person before me and trade today. At the end the last wallet holds the answer.', 'Chaar log socho jo ek hi plan par hain par alag jagah: ek ne ek baar khareeda, ek ne becha, ek ne phir khareeda, ek ne phir becha. Har ek us jagah ka sabse bhara batua rakhta hai. Roz har koi dekhta hai: jaisa hoon waisa rahoon, ya pehle wale ka batua le kar aaj trade karoon. Ant mein aakhri batue mein jawab hai.'),
+    map: [[tr('After buying, money is gone', 'Khareedne par paisa gaya'), '<b class="tr">- price</b>'], [tr('After selling, it comes in', 'Bechne par paisa aaya'), '<b class="tg">+ price</b>'], [tr('Second buy starts with', 'Doosri khareed shuru hoti hai'), '<b class="ta">sell1</b>']],
+    trick: tr('The profit of the first trade is just <b>start money</b> for the second one.', 'Pehle trade ka profit doosre ke liye bas <b>shuru ka paisa</b> hai.'),
+    when: [tr('A plan with a few fixed phases', 'Kuch fixed phases wala plan'), tr('Each day: stay or move on', 'Roz: ruko ya aage badho'), tr('A limited number of trades', 'Trades ki limit')],
+    trap: tr('taking the best single trade and then the second best. The two best trades may <b>overlap</b>.', 'sabse achha ek trade aur phir doosra lena. Do best trades <b>overlap</b> ho sakte hain.'),
+  },
+  legend: [['y', tr('Today', 'Aaj')], ['g', tr('Got better today', 'Aaj behtar hua')], ['a', tr('Stayed', 'Waisa hi')]],
+  badge: (i) => ['DAYS', i.a.length],
+  ask: tr('How much is in the last wallet after today?', 'Aaj ke baad aakhri batue mein kitna?'),
+  inputs: [{ key: 'prices', label: tr('Prices (1 to 9 numbers)', 'Prices (1 se 9 numbers)'), value: '3, 3, 5, 0, 0, 3, 1, 4' }],
+  parse: (r) => ({ a: ints(r.prices, 'prices', 1, 9, 0, 999) }), random: () => ({ prices: randList(rand(7, 9), 1, 9).join(', ') }),
+  cam: { yaw: -.06, pitch: .7 }, pace: 2700,
+  code: `
+int maxProfit(int[] prices) {
+    int buy1 = -prices[0], sell1 = 0;      //@init
+    int buy2 = -prices[0], sell2 = 0;      //@init
+    for (int p : prices) {                 //@up,same
+        buy1 = Math.max(buy1, -p);         //@up,same
+        sell1 = Math.max(sell1, buy1 + p); //@up,same
+        buy2 = Math.max(buy2, sell1 - p);  //@up,same
+        sell2 = Math.max(sell2, buy2 + p); //@up,same
+    }
+    return sell2;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = Math.min(1.25, 10.5 / n), top = Math.max(...a, 1), W = [[-a[0], 0, -a[0], 0]], names = ['buy 1', 'sell 1', 'buy 2', 'sell 2'], x0 = .8; for (let d = 1; d < n; d++) { const w = W[d - 1].slice(), p = a[d]; w[0] = Math.max(w[0], -p); w[1] = Math.max(w[1], w[0] + p); w[2] = Math.max(w[2], w[1] - p); w[3] = Math.max(w[3], w[2] + p); W.push(w); }
+    let best = { v: 0, t: [] }; for (let b = 0; b < n; b++) for (let s = b + 1; s < n; s++) { const p = a[s] - a[b]; if (p > best.v) best = { v: p, t: [[b, s]] }; for (let c = s; c < n; c++) for (let e = c + 1; e < n; e++) if (p > 0 && a[e] > a[c] && p + a[e] - a[c] > best.v) best = { v: p + a[e] - a[c], t: [[b, s], [c, e]] }; }
+    const px = (d) => x0 + X(d, n, g), scene = (now, end) => [
+      ...a.map((p, d) => { const k = end ? best.t.findIndex((q) => q.includes(d)) : -1; return Box(`p${d}`, px(d), 0, -2.1, p, k >= 0 ? 'gb'[k] : d === now ? 'y' : 'n', { w: g - .16, h: .45 + (1.4 * p) / top, d: .8, note: true, o: end && k < 0 ? .4 : d > now && !end ? .55 : 1 }); }), Text('pt', px(0) - g / 2 - .9, .1, -2.1, 'price', 'm', { size: .42, w: 1.2 }),
+      ...names.map((t, r) => Text(`n${r}`, px(0) - g / 2 - .9, .1, -.75 + r * .92, t, 'm', { size: .42, w: 1.2 })),
+      ...names.flatMap((_, r) => a.map((_p, d) => { const up = d && W[d][r] > W[d - 1][r], known = end || d <= now; return Box(`w${r}_${d}`, px(d), 0, -.75 + r * .92, known ? W[d][r] : null, !known ? 'n' : end ? (d === n - 1 && r === 3 ? 'g' : 'n') : d === now && now ? 'n' : 'a', { w: g - .16, h: .22, d: .78, note: true, o: known ? (end && !(d === n - 1 && r === 3) ? .5 : d < now - 1 ? .5 : 1) : .3, ...(d === now && now && !end ? { tell: true, c: up ? 'g' : 'a' } : {}) }); })),
+      ...(end ? best.t.map(([b, s], i) => Link(`t${i}`, `p${b}`, `p${s}`, 'gb'[i], { t: `+${a[s] - a[b]}`, bend: .8, flow: true })) : now ? names.map((_, r) => W[now][r] > W[now - 1][r] && r && Link(`u${r}`, `w${r - 1}_${now}`, `w${r}_${now}`, 'g', { bend: .5, flow: true, tell: true })) : []),
+    ];
+    S.push({ s: scene(0), v: { buy1: -a[0], sell1: 0, buy2: -a[0], sell2: 0 }, l: 'init', c: 'n', t: tr(`Day 1: price ${a[0]}`, `Din 1: price ${a[0]}`), m: tr('Whoever has bought is below zero. Buying and selling on the same day changes nothing.', 'Jisne khareeda woh zero se neeche. Ek hi din khareedna aur bechna kuch nahi badalta.') });
+    for (let d = 1; d < n; d++) { const w = W[d], o = W[d - 1], up = names.filter((_, r) => w[r] > o[r]), v = w[3]; S.push({ s: scene(d), v: { p: a[d], buy1: w[0], sell1: w[1], buy2: w[2], sell2: w[3] }, l: up.length ? 'up' : 'same', c: up.length ? 'g' : 'n', ...Guess(v, v > o[3] ? o[3] : v + a[d], v + 1), t: up.length ? tr(`Price ${a[d]}: ${up.join(', ')} better`, `Price ${a[d]}: ${up.join(', ')} behtar`) : tr(`Price ${a[d]}: nobody trades`, `Price ${a[d]}: koi trade nahi`),
+      m: w[3] > o[3] ? tr(`Sell for the second time: ${w[2]} + ${a[d]} = ${w[3]}.`, `Doosri baar becho: ${w[2]} + ${a[d]} = ${w[3]}.`) : w[2] > o[2] ? tr(`Second buy: ${w[1]} − ${a[d]} = ${w[2]}, more is left than before.`, `Doosri khareed: ${w[1]} − ${a[d]} = ${w[2]}, pehle se zyada bacha.`) : w[1] > o[1] ? tr(`First sale: ${w[0]} + ${a[d]} = ${w[1]}.`, `Pehli bikri: ${w[0]} + ${a[d]} = ${w[1]}.`) : up.length ? tr(`Buying today is cheaper: only ${a[d]}.`, `Aaj khareedna sasta: sirf ${a[d]}.`) : tr('Every wallet is fuller if we do nothing today.', 'Aaj kuch na karein to har batua zyada bhara hai.') }); }
+    const v = W[n - 1][3]; S.push({ s: scene(n - 1, true), v: { answer: v }, l: 'done', c: v ? 'g' : 'n', t: tr(`Biggest profit: ${v}`, `Sabse bada profit: ${v}`), m: best.t.length ? tr(`${best.t.map(([b, s]) => `Buy for ${a[b]}, sell for ${a[s]}`).join('. ')}.`, `${best.t.map(([b, s]) => `${a[b]} mein lo, ${a[s]} mein becho`).join('. ')}.`) : tr('The price never rises, so do not buy.', 'Price kabhi badhta nahi, isliye mat khareedo.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 20, 100], unit: tr('plans or steps', 'plans ya steps'),
+  slow: { name: tr('Try all pairs of trades', 'Trades ki har jodi'), big: 'O(n⁴)', grow: (n) => (n * n * n * n) / 24, count: ({ a }) => Math.max(1, Math.round((a.length ** 4) / 24)) },
+  fast: { name: tr('Four wallets', 'Chaar batue'), big: 'O(n)', grow: (n) => 4 * n, count: ({ a }) => 4 * a.length },
+  why: tr('How a wallet got full does not matter. Four numbers per day are enough.', 'Batua kaise bhara matter nahi karta. Roz chaar numbers kaafi hain.'),
+});
+</script>
+</body>
+</html>

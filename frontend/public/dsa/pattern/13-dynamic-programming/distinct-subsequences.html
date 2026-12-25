@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Distinct Subsequences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Distinct Subsequences', time: 'O(m · n)', space: 'O(m)',
+  problem: tr('Cross out letters of s so that exactly t is left. In how many ways can you do that?', 's ke letters kaato taaki theek t bache. Kitne tareekon se kar sakte ho?'),
+  idea: {
+    title: tr('Picking beads from a chain', 'Maala se moti chunna'),
+    story: tr('Beads with letters slide past you from left to right, and you want to thread the word t. For each bead you have two options. Let it pass: then the old number of ways stays. Or, if it is the letter you need, use it: then every way to have the word up to the letter before counts too.', 'Letters wale moti ek ek karke saamne se guzarte hain aur tum word t pirona chahte ho. Har moti par do option. Jaane do: purane tareeke wahi rehte hain. Ya agar wahi letter chahiye to use karo: phir pichle letter tak ke saare tareeke bhi gin jate hain.'),
+    map: [[tr('Let the bead pass', 'Moti jaane do'), tr('<b class="ta">the box on the left</b>', '<b class="ta">left ka box</b>')], [tr('Use it, if it fits', 'Use karo, agar fit ho'), tr('+ <b class="tb">diagonal</b>', '+ <b class="tb">diagonal</b>')], [tr('Word of length 0', 'Length 0 ka word'), tr('<b class="tg">1 way</b>: take nothing', '<b class="tg">1 tareeka</b>: kuch mat lo')]],
+    trick: tr('One row is enough if you go through t <b>from the end</b>. Then ways[i - 1] still has the old value.', 'Ek row kaafi hai agar t ko <b>ant se</b> dekho. Tab ways[i - 1] mein purani value hoti hai.'),
+    when: [tr('Count hidden words', 'Chhupe words ginna'), tr('Take it or leave it', 'Lo ya chhodo'), tr('Positions count, not letters', 'Positions ginti hain, letters nahi')],
+    trap: tr('only using the diagonal when the letter fits. You may <b>also let it pass</b> and use a later one.', 'letter fit ho to sirf diagonal lena. Tum use <b>jaane bhi de</b> sakte ho aur baad wala lo.'),
+  },
+  legend: [['y', tr('Box now', 'Abhi ka box')], ['b', tr('Sources', 'Sources')], ['a', tr('Ways known', 'Tareeke pata hain')]],
+  badge: (i) => ['FIND', i.t],
+  ask: tr('How many ways for the yellow box?', 'Peele box ke liye kitne tareeke?'),
+  inputs: [{ key: 's', label: tr('s (1 to 8 letters)', 's (1 se 8 letters)'), value: 'babgbag' }, { key: 't', label: tr('t (1 to 4 letters)', 't (1 se 4 letters)'), value: 'bag' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 8), t: letters(r.t, 't', 1, 4) }),
+  random: () => ({ s: times(rand(6, 8), () => 'abc'[rand(0, 2)]).join(''), t: shuffle('abc').join('').slice(0, rand(2, 3)) }),
+  cam: { yaw: -.08, pitch: .74 }, pace: 2000,
+  code: `
+int numDistinct(String s, String t) {
+    int[] ways = new int[t.length() + 1];
+    ways[0] = 1;           // take nothing //@init
+    for (char c : s.toCharArray())
+        for (int i = t.length(); i > 0; i--)
+            if (t.charAt(i - 1) == c)      //@no
+                ways[i] += ways[i - 1];    //@yes
+    return ways[t.length()];               //@done
+}`,
+  run({ s, t }) {
+    const { S, add, skip } = Story(24), n = s.length, m = t.length, W = times(m + 1, (i) => times(n + 1, () => (i ? 0 : 1))); for (let j = 1; j <= n; j++) for (let i = 1; i <= m; i++) W[i][j] = W[i][j - 1] + (t[i - 1] === s[j - 1] ? W[i - 1][j - 1] : 0);
+    const scene = (i, j, end) => Memo(['–', ...t], ['–', ...s], (r, c) => (end || c < j || (c === j && r > i) || !r || !c ? [W[r][c], end && r === m && c === n ? 'g' : W[r][c] ? 'a' : 'n', end && r < m ? { o: .5 } : null] : [null, 'n', { o: .4 }]), { w: 1.15, d: 1.2, ...(end || !i ? {} : { now: [i, j, W[i][j]], from: [[i, j - 1, 'pass'], ...(t[i - 1] === s[j - 1] ? [[i - 1, j - 1, 'use it']] : [])] }) });
+    S.push({ s: scene(0, 0), v: { 'ways[0]': 1 }, l: 'init', c: 'n', t: tr('The empty word: 1 way', 'Khaali word: 1 tareeka'), m: tr('Rows: how much of t is ready. Columns: the beads of s that have passed.', 'Rows: t ka kitna hissa taiyar. Columns: s ke jo moti guzar chuke.') });
+    for (let j = 1; j <= n; j++) for (let i = Math.min(m, j); i >= 1; i--) { const fit = t[i - 1] === s[j - 1], o = W[i][j - 1], d = W[i - 1][j - 1], v = W[i][j], w = t.slice(0, i);
+      add(() => ({ s: scene(i, j), e: fit ? `${chip(o, 'a')} + ${chip(d, 'b')} = ${chip(v, 'g')}` : `${chip(o, 'a')} = ${chip(v, 'g')}`, v: { bead: s[j - 1], word: w, ways: v }, l: fit ? 'yes' : 'no', c: fit ? 'g' : 'n', ...Guess(v, fit && d ? o : v + 1, v + 2), t: fit ? tr(`Bead ${s[j - 1]} fits ${w}: ${v}`, `Moti ${s[j - 1]}, ${w} mein fit: ${v}`) : tr(`Bead ${s[j - 1]} does not end ${w}: still ${v}`, `Moti ${s[j - 1]} par ${w} khatam nahi: ${v} hi`),
+        m: fit ? tr(`${o} without this bead, and ${d} that use it as the last letter.`, `${o} is moti ke bina, aur ${d} jo ise aakhri letter banate hain.`) : tr(`${w} ends with ${t[i - 1]}. So the bead can only pass.`, `${w} ka ant ${t[i - 1]} hai. Isliye moti bas guzar jata hai.`) })); }
+    skip(scene(0, n + 1), 'yes'); const v = W[m][n];
+    S.push({ s: scene(m, n, true), v: { answer: v }, l: 'done', c: v ? 'g' : 'r', t: tr(`${v} way${v === 1 ? '' : 's'} to get ${t}`, `${t} ke ${v} tareeke`), m: tr('The last box looked at all beads and at the whole word.', 'Aakhri box ne saare moti aur poora word dekha.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps (t has 4 letters)', 'steps (t mein 4 letters)'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** s.length },
+  fast: { name: tr('One box per pair', 'Har jodi ka ek box'), big: 'O(m · n)', grow: (n) => 4 * n, count: ({ s, t }) => s.length * t.length },
+  why: tr('We never list the ways, we only add up how many there are.', 'Hum tareeke likhte nahi, sirf unki ginti jodte hain.'),
+});
+</script>
+</body>
+</html>

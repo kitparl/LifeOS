@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Cameras · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Cameras', time: 'O(n)', space: 'O(h)',
+  problem: tr('A camera on a node watches the node, its parent and its children. How few cameras watch the whole tree?', 'Node par camera khud ko, parent ko aur bachchon ko dekhta hai. Poore tree ke liye kam se kam kitne cameras?'),
+  idea: {
+    title: tr('Let the parent buy it', 'Parent ko khareedne do'),
+    story: tr('A camera on a leaf is a waste: one place higher it still sees the leaf, and also the parent of that place and the other child. So start at the bottom and be lazy. A leaf just reports: I need a camera. A node buys a camera only when a child asks for one. If a child already has a camera, the node is seen for free. Otherwise it asks its own parent.', 'Leaf par camera barbaadi hai: ek jagah upar se bhi leaf dikhta hai, saath mein uska parent aur doosra bachcha bhi. Isliye neeche se shuru karo aur aalsi raho. Leaf bas bolta hai: mujhe camera chahiye. Node tabhi khareedta hai jab bachcha maange. Agar bachche ke paas camera hai to node free mein dikhta hai. Warna woh apne parent se maangta hai.'),
+    map: [[tr('Nobody sees me', 'Mujhe koi nahi dekhta'), '<b class="tr">0</b>'], [tr('I have a camera', 'Mere paas camera hai'), '<b class="tg">1</b>'], [tr('I am seen', 'Main dikh raha hoon'), '<b class="ta">2</b>']],
+    trick: tr('An empty place (null) counts as <b>seen</b>. Then leaves behave correctly without extra code.', 'Khaali jagah (null) ko <b>seen</b> maano. Phir leaf bina extra code ke sahi chalta hai.'),
+    when: [tr('A node affects parent and children', 'Node parent aur bachchon par asar'), tr('Children report a small state', 'Bachche chhoti state batate hain'), tr('Decide as late as possible', 'Jitna late ho sake decide karo')],
+    trap: tr('forgetting the <b>root</b>. If it still asks for a camera at the end, there is no parent, so it must buy one itself.', '<b>root</b> ko bhoolna. Ant mein woh camera maange to parent hai hi nahi, khud khareedna padega.'),
+  },
+  legend: [['g', tr('Has a camera', 'Camera hai')], ['a', tr('Seen', 'Dikh raha')], ['r', tr('Asks for one', 'Maang raha')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('What does the yellow node do?', 'Peela node kya karega?'),
+  choices: [[tr('Buys a camera', 'Camera khareedega'), '', 'g'], [tr('Is already seen', 'Pehle se dikh raha'), '', 'a'], [tr('Asks its parent', 'Parent se maangega'), '', 'r']],
+  inputs: [{ key: 'root', label: tr('Tree by levels, 0 = node (up to 12)', 'Tree level by level, 0 = node (12 tak)'), value: '0, 0, 0, 0, 0, null, 0, null, null, 0' }],
+  parse: (r) => ({ a: binary(r.root, 'Tree', 12, 0, 0) }), random: () => ({ root: randTree(rand(7, 11), 0, 0) }),
+  cam: { yaw: -.1, pitch: .3 }, pace: 2300,
+  code: `
+int cameras = 0;
+int minCameraCover(TreeNode root) {
+    if (state(root) == 0)              //@root,done
+        cameras++;                     //@root
+    return cameras;                    //@done
+}
+/** 0: needs a camera, 1: has one, 2: is seen */
+int state(TreeNode n) {
+    if (n == null) return 2;           //@init
+    int l = state(n.left), r = state(n.right);
+    if (l == 0 || r == 0) {            //@buy
+        cameras++;                     //@buy
+        return 1;                      //@buy
+    }
+    if (l == 1 || r == 1) return 2;    //@seen
+    return 0;                          //@need
+}`,
+  run({ a }) {
+    const S = [], st = new Map(), word = ['camera', 'seen', 'asks'], tone = ['g', 'a', 'r']; let cams = 0;
+    const scene = (now, end) => { const near = (n) => [n.left, n.right, n.up].some((q) => q && st.get(q) === 0); return [
+      ...BinaryTree(a, (n) => { const k = st.get(n); return end ? [k === 0 ? 'g' : near(n) ? 'a' : 'r', { note: true }, k === 0 ? 'camera' : ''] : [n === now ? 'y' : k != null ? tone[k] : 'n', { note: true, o: n === now || k != null ? 1 : .55 }, k != null && n !== now ? word[k] : '']; }, (n) => { const c = st.get(n) === 0 || st.get(n.up) === 0; return end && c ? ['g', { flow: true }] : now && n.up === now ? [st.get(n) === 0 ? 'g' : st.get(n) === 2 ? 'r' : 'a', { flow: true }] : ['m']; }, 1.35),
+      Text('cams', 0, .1, 2.1, `CAMERAS ${cams}`, 'g', { size: .5, w: 3 }),
+    ]; };
+    S.push({ s: scene(null), v: { nodes: a.length }, l: 'init', c: 'n', t: tr('Start at the bottom', 'Neeche se shuru'), m: tr('Every node first listens to its children. Missing children count as seen.', 'Har node pehle bachchon ki sunta hai. Jo bachcha nahi hai woh seen maana jata hai.') });
+    const walk = (n) => { const kids = [n.left, n.right].filter(Boolean); kids.forEach(walk); const k = kids.map((q) => st.get(q)), p = k.includes(2) ? 0 : k.includes(0) ? 1 : 2, s = scene(n);
+      if (!p) cams++; st.set(n, p);
+      S.push({ s, v: { children: k.map((q) => word[q]).join(', ') || 'none', state: [1, 2, 0][p], cameras: cams }, l: ['buy', 'seen', 'need'][p], c: tone[p], p, t: [tr('A child asks: buy a camera', 'Bachcha maang raha: camera khareedo'), tr('A child has a camera: seen for free', 'Bachche ke paas camera: free mein dikha'), kids.length ? tr('Children are fine: ask the parent', 'Bachche theek hain: parent se maango') : tr('A leaf: ask the parent', 'Leaf hai: parent se maango')][p], m: [tr('This camera also watches the parent and the other child.', 'Yeh camera parent aur doosre bachche ko bhi dekhta hai.'), tr('Buying one here would be too early. The children are all taken care of.', 'Yahan khareedna jaldi hoga. Bachche sab cover hain.'), tr('A camera one place higher sees this node too, and more.', 'Ek jagah upar ka camera ise bhi dekhta hai, aur zyada bhi.')][p] }); };
+    walk(a[0]);
+    if (st.get(a[0]) === 2) { cams++; st.set(a[0], 0); S.push({ s: scene(null), v: { cameras: cams }, l: 'root', c: 'g', t: tr('The root asks, but has no parent', 'Root maang raha, par parent nahi'), m: tr('So the root gets a camera itself.', 'Isliye root ko khud camera milta hai.') }); }
+    S.push({ s: scene(null, true), v: { answer: cams }, l: 'done', c: 'g', t: tr(`${cams} camera${cams > 1 ? 's' : ''}`, `${cams} camera`), m: tr('Every node has a camera or a neighbour with one.', 'Har node ke paas camera hai ya camera wala padosi.') });
+    return S;
+  },
+  sizes: [5, 10, 15, 20, 30, 1000], unit: tr('sets or nodes checked', 'sets ya nodes check'),
+  slow: { name: tr('Try every set of nodes', 'Nodes ka har set'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('One walk from the bottom', 'Neeche se ek walk'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each node decides once, from the states of its children only.', 'Har node ek baar decide karta hai, sirf bachchon ki state se.'),
+});
+</script>
+</body>
+</html>

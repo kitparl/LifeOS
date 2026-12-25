@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Break II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Break II', time: 'O(n · words + output)', space: 'O(output)',
+  problem: tr('Put spaces into the text so that only dictionary words remain. Write every possible sentence.', 'Text mein spaces daalo taaki sirf dictionary words bachein. Har possible sentence likho.'),
+  idea: {
+    title: tr('Finishing the sentence from the end', 'Sentence ant se poora karna'),
+    story: tr('A message was typed without spaces. Start at its end. For the last few letters it is easy to see which sentences they can be. Write them on a note at the place where they start. Moving left, whenever a word fits, look at the note where the word ends, and put the word in front of every sentence there. At place 0 you read all answers.', 'Message bina spaces ke type hua. Ant se shuru karo. Aakhri letters se kaunse sentences bante hain, yeh aasaan hai. Unhe note par likho, jahan se shuru hote hain. Left jaate hue jab word fit ho, to jahan word khatam hota hai wahan ka note dekho, aur word har sentence ke aage lagao. Jagah 0 par saare jawab.'),
+    map: [[tr('Note at place i', 'Jagah i ka note'), '<b class="ta">tail.get(i)</b>'], [tr('A word fits here', 'Yahan word fit hai'), '<b class="tb">s.startsWith(w, i)</b>'], [tr('Put it in front', 'Aage lagao'), '<b class="tg">w + " " + rest</b>']],
+    trick: tr('The end of the text has a note with <b>one empty sentence</b>. An empty list there would give no answer.', 'Text ke ant ke note mein <b>ek khaali sentence</b> hai. Khaali list hoti to koi jawab nahi milta.'),
+    when: [tr('All ways to cut a text', 'Text kaatne ke saare tareeke'), tr('The same ending comes up again', 'Wahi ending baar baar'), tr('The sentences are wanted, not the count', 'Sentences chahiye, ginti nahi')],
+    trap: tr('searching from the front without notes. The same ending is then cut <b>again for every beginning</b>.', 'bina notes ke aage se dhoondna. Phir wahi ending <b>har shuruaat ke liye phir</b> kaatni padti hai.'),
+  },
+  legend: [['y', tr('Place now', 'Abhi ki jagah')], ['g', tr('Has sentences', 'Sentences hain')], ['r', tr('Leads nowhere', 'Kahin nahi jata')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('How many sentences start at the yellow place?', 'Peeli jagah se kitne sentences shuru hote hain?'),
+  choices: [[tr('None', 'Koi nahi'), '', 'r'], ['1', '', 'a'], [tr('2 or more', '2 ya zyada'), '', 'g']],
+  inputs: [{ key: 's', label: tr('Text (1 to 11 letters)', 'Text (1 se 11 letters)'), value: 'catsanddog' }, { key: 'wordDict', label: tr('Words (1 to 6)', 'Words (1 se 6)'), value: 'cat, cats, and, sand, dog' }],
+  parse(r) { const w = [...new Set(r.wordDict.split(',').map((x) => letters(x, 'word', 1, 11)))]; if (w.length > 6) throw bad('At most 6 words.', 'Zyada se zyada 6 words.'); const s = letters(r.s, 's', 1, 11), k = Array(s.length + 1).fill(0); k[s.length] = 1; for (let i = s.length - 1; i >= 0; i--) for (const x of w) if (s.startsWith(x, i)) k[i] += k[i + x.length]; if (Math.max(...k) > 8) throw bad('That gives more than 8 sentences. Use fewer words.', 'Isse 8 se zyada sentences bante hain. Kam words lo.'); return { s, w }; },
+  random() { const [s, w] = shuffle([['catsanddog', 'cat, cats, and, sand, dog'], ['aabaa', 'a, aa, b, aab'], ['nowhere', 'no, now, where, here, w'], ['sunday', 'sun, day, sunday, s, un'], ['catsandog', 'cats, dog, sand, and, cat'], ['ilikeit', 'i, like, it, ilike, likeit']])[0]; return { s, wordDict: w }; },
+  cam: { yaw: -.06, pitch: .62 }, pace: 2300,
+  code: `
+List<String> wordBreak(String s, String[] wordDict) {
+    int n = s.length();
+    List<List<String>> tail = new ArrayList<>();
+    for (int i = 0; i <= n; i++) tail.add(new ArrayList<>());
+    tail.get(n).add("");   // one empty sentence     //@init
+    for (int i = n - 1; i >= 0; i--)
+        for (String w : wordDict)                    //@none
+            if (s.startsWith(w, i))                  //@fit,none
+                for (String rest : tail.get(i + w.length())) //@fit
+                    tail.get(i).add((w + " " + rest).trim()); //@fit
+    return tail.get(0);                              //@done
+}`,
+  run({ s, w }) {
+    const S = [], n = s.length, T = times(n + 1, () => []); T[n] = ['']; for (let i = n - 1; i >= 0; i--) for (const x of w) if (s.startsWith(x, i)) for (const r of T[i + x.length]) T[i].push(`${x} ${r}`.trim()); const g = Math.min(1.3, 12 / (n + 1)), px = (k) => X(k, n + 1, g);
+    const scene = (i, end) => { const fit = end || i > n - 1 ? [] : w.filter((x) => s.startsWith(x, i)), notes = end ? T[0] : i < n ? T[i] : [];
+      return [
+        ...[...s].map((c, k) => Box(`l${k}`, px(k), 0, 0, c, k === i && !end ? 'y' : 'n', { w: g - .12, h: .55, d: .8, note: true, o: k >= i || end ? 1 : .4 })), Box('end', px(n), 0, 0, 'end', 'n', { w: g - .12, h: .3, d: .8, note: true }),
+        ...times(n + 1, (k) => Box(`k${k}`, px(k), 0, 1.15, k > i || end || k === n ? T[k].length : null, k === i && !end ? 'y' : (k > i || end || k === n) ? (T[k].length ? 'g' : 'r') : 'n', { w: g - .2, h: .26, d: .7, note: true, o: k < i && !end ? .3 : (k > i || end) && !T[k].length ? .4 : 1, ...(k === i && !end && i < n ? { told: T[k].length ? 'g' : 'r' } : {}) })),
+        ...fit.map((x, k) => { const to = i + x.length; return Link(`a${k}`, `l${i}`, to === n ? 'end' : `l${to}`, T[to].length ? 'g' : 'r', { bend: .5 + .22 * x.length, t: x, flow: T[to].length > 0, dash: !T[to].length }); }),
+        ...notes.map((t, k) => Box(`n${t.replaceAll(' ', '_')}`, X(k % 2, Math.min(2, notes.length), 5.4), 0, 2.4 + Math.floor(k / 2) * .72, t, 'g', { w: 5.2, h: .22, d: .6, note: true, ...(end ? {} : { tell: true }) })),
+      ]; };
+    S.push({ s: scene(n), v: { place: n, sentences: 1 }, l: 'init', c: 'n', t: tr('At the end there is one empty sentence', 'Ant par ek khaali sentence'), m: tr('The numbers in front count the sentences from that place on.', 'Aage ke numbers us jagah se sentences ginte hain.') });
+    for (let i = n - 1; i >= 0; i--) { const fit = w.filter((x) => s.startsWith(x, i)), good = fit.filter((x) => T[i + x.length].length), k = T[i].length, p = Math.min(2, k);
+      S.push({ s: scene(i), v: { i, rest: s.slice(i), sentences: k }, l: k ? 'fit' : 'none', c: 'rag'[p], p, t: k ? tr(`${good.join(' and ')} fit${good.length > 1 ? '' : 's'}: ${k} sentence${k > 1 ? 's' : ''}`, `${good.join(' aur ')} fit: ${k} sentence`) : fit.length ? tr(`${fit[0]} fits, but nothing follows`, `${fit[0]} fit hai, par aage kuch nahi`) : tr(`No word starts at place ${i}`, `Jagah ${i} se koi word shuru nahi`),
+        m: k ? tr(`Put ${good[0]} in front of the ${T[i + good[0].length].length === 1 && i + good[0].length === n ? 'empty sentence at the end' : `sentences at place ${i + good[0].length}`}${good.length > 1 ? ', and do the same with the other word' : ''}.`, `${good[0]} ko ${i + good[0].length === n ? 'ant ke khaali sentence' : `jagah ${i + good[0].length} ke sentences`} ke aage lagao${good.length > 1 ? ', aur doosre word ke saath bhi yahi' : ''}.`) : tr('The note stays empty. Every word that ends here is a dead end.', 'Note khaali rehta hai. Jo word yahan khatam ho, dead end hai.') }); }
+    const v = T[0].length; S.push({ s: scene(0, true), v: { answer: JSON.stringify(T[0]) }, l: 'done', c: v ? 'g' : 'r', t: tr(`${v} sentence${v === 1 ? '' : 's'}`, `${v} sentences`), m: v ? tr(`${T[0].slice(0, 2).join(' / ')}`, `${T[0].slice(0, 2).join(' / ')}`) : tr('The text cannot be cut into words of the list.', 'Text list ke words mein nahi kat sakta.') });
+    S.count = n * w.length + T.reduce((q, t) => q + t.length, 0); return S;
+  },
+  sizes: [5, 10, 15, 20, 30, 50], unit: tr('cuts or checks', 'kaat ya checks'),
+  slow: { name: tr('Try every cut', 'Har kaat try karo'), big: 'O(2ⁿ · n)', grow: (n) => 2 ** n * n, count: ({ s }) => 2 ** (s.length - 1) * s.length },
+  fast: { name: tr('Notes from the end', 'Ant se notes'), big: 'O(n · words + output)', grow: (n) => 6 * n, count: (_, S) => S.count },
+  why: tr('The answer itself can be long. But hopeless endings are found once and never tried again.', 'Jawab khud lamba ho sakta hai. Par bekaar endings ek baar pata chalti hain, dobara try nahi hoti.'),
+});
+</script>
+</body>
+</html>

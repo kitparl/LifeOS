@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Number of Good Subsets · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'The Number of Good Subsets', time: 'O(30 · 2¹⁰ + n)', space: 'O(2¹⁰)',
+  problem: tr('A group is good if its product is a product of different primes. How many good groups can you choose? Numbers are 1 to 30.', 'Group achha hai agar uska product alag alag primes ka product ho. Kitne achhe groups? Numbers 1 se 30.'),
+  idea: {
+    title: tr('Each prime is one hook', 'Har prime ek khoonti'),
+    story: tr('Imagine a wall with one hook for each prime. The number 6 needs hooks 2 and 3, 5 needs only one. Numbers in a group must not fight for a hook. 4 or 12 need the same hook twice, so they never hang. For every set of used hooks count the groups. A new number joins every group that has its hooks free.', 'Ek deewar socho jisme har prime ki ek khoonti hai. 6 ko khoonti 2 aur 3 chahiye, 5 ko sirf ek. Do numbers ek group mein tabhi aa sakte hain jab khoonti par jhagda na ho. 4 ya 12 ko ek khoonti do baar chahiye, woh kabhi nahi lagte. Har used khoonti set ke liye gino kitne groups wahi use karte hain. Naya number har us group mein aa sakta hai jiski khoontiyan khaali hain.'),
+    map: [[tr('Used hooks', 'Used khoontiyan'), '<b class="ta">mask</b>'], [tr('Hooks are free', 'Khoonti khaali hai'), '<b class="tb">(m &amp; mask) == 0</b>'], [tr('Same number several times', 'Same number kai baar'), '<b class="tg">* cnt[x]</b>']],
+    trick: tr('A <b>1</b> uses no hook, so every 1 doubles the result.', '<b>1</b> koi khoonti nahi leta. Har 1 aa bhi sakta hai ya nahi, isliye har 1 jawab double karta hai.'),
+    when: [tr('Small values, only 10 primes', 'Chhoti values, sirf 10 primes'), tr('Things must not share anything', 'Cheezein kuch share na karein'), tr('Count groups, modulo', 'Groups gino, modulo')],
+    trap: tr('counting groups of <b>only ones</b>. A product of 1 is not good.', '<b>sirf 1</b> wale groups ginna. Unka product 1 hai, jo achha nahi.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['b', tr('Its hooks', 'Uski khoontiyan')], ['a', tr('Groups so far', 'Ab tak ke groups')], ['g', tr('New or more', 'Naye ya zyada')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many good groups are there after the yellow number?', 'Peele number ke baad kitne achhe groups?'),
+  inputs: [{ key: 'nums', label: tr('Numbers 1 to 30 (1 to 8)', 'Numbers 1 se 30 (1 se 8)'), value: '1, 2, 3, 4, 5, 6' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, 1, 30) }), random: () => ({ nums: shuffle([1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 9, 10, 14, 15, 21]).slice(0, rand(5, 7)).join(', ') }),
+  cam: { yaw: -.06, pitch: .58 }, pace: 2800,
+  code: `
+int numberOfGoodSubsets(int[] nums) {
+    int[] primes = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29};
+    int[] cnt = new int[31];
+    long[] ways = new long[1024];
+    long mod = 1_000_000_007, sum = 0;
+    for (int x : nums) cnt[x]++;
+    ways[0] = 1;                                     //@init
+    for (int x = 2; x <= 30; x++) {
+        if (cnt[x] == 0) continue;
+        if (x % 4 == 0 || x % 9 == 0 || x == 25) continue; //@never
+        int mask = 0;
+        for (int i = 0; i < 10; i++)
+            if (x % primes[i] == 0) mask |= 1 << i;  //@join
+        for (int m = 1023; m >= 0; m--) {            //@join
+            int to = m | mask;                       //@join
+            if ((m & mask) == 0)                     //@join
+                ways[to] = (ways[to] + ways[m] * cnt[x]) % mod; //@join
+        }
+    }
+    for (int m = 1; m < 1024; m++) sum += ways[m];
+    for (int i = 0; i < cnt[1]; i++) sum = sum * 2 % mod;  //@ones
+    return (int) (sum % mod);                        //@done
+}`,
+  run({ a }) {
+    const S = [], P = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29], bad2 = (x) => x % 4 === 0 || x % 9 === 0 || x === 25, B = a.slice().sort((x, y) => x - y), D = [...new Set(B)].filter((x) => x > 1), one = B.filter((x) => x === 1).length, hooks = P.filter((p) => D.some((x) => x % p === 0)), g = Math.min(1.4, 11 / B.length); let W = new Map([[1, 1]]); const sum = (w) => [...w].reduce((s, [k, v]) => s + (k > 1 ? v : 0), 0);
+    const scene = (x, w, old, end) => { const list = [...w].filter(([k]) => k > 1).sort((p, q) => p[0] - q[0]), per = 7, show = list.slice(0, list.length > 21 ? 20 : 21); return [
+      ...B.map((v, i) => Box(`n${i}`, X(i, B.length, g), 0, -3.2, v, x === v ? 'y' : bad2(v) ? 'r' : 'n', { w: g - .15, h: .6, d: .85, note: true, o: x && v !== x ? .5 : bad2(v) ? .55 : 1 })),
+      ...hooks.map((p, i) => Ball(`h${p}`, X(i, hooks.length, 1.5), 0, -1.35, p, x && x % p === 0 ? 'b' : 'p', { w: .85, h: .85, note: true, o: x && x % p ? .45 : 1 })), hooks.length && Text('ht', X(0, hooks.length, 1.5) - 1.6, .1, -1.35, 'PRIMES', 'm', { size: .38, w: 1.4 }),
+      ...(x ? hooks.filter((p) => x % p === 0).map((p) => Link(`l${p}`, `n${B.indexOf(x)}`, `h${p}`, bad2(x) ? 'r' : 'b', { flow: true, t: x % (p * p) === 0 ? 'twice' : null })) : []),
+      ...show.map(([k, v], i) => { const up = old && v !== (old.get(k) ?? 0); return Box(`g${k}`, X(i % per, Math.min(per, show.length), 1.6), 0, .3 + Math.floor(i / per) * .95, up ? `${k}: ${v}` : `${k}: ${v}`, end ? 'g' : 'a', { w: 1.45, h: .24, d: .75, note: true, ...(up ? { tell: true, c: 'g' } : {}) }); }), list.length > 21 && Text('more', 0, .1, 3.2, `+ ${list.length - 20} more products`, 'm', { size: .4 }), list.length && !end && Text('gt', X(0, Math.min(per, show.length), 1.6) - 1.95, .1, .3, 'GROUPS', 'm', { size: .38, w: 1.4, ...(old && old.size === 1 ? { tell: true } : {}) }),
+    ]; };
+    S.push({ s: scene(null, W), v: { numbers: B.length, primes: hooks.join(' ') || '–' }, l: 'init', c: 'n', t: tr(`${hooks.length} hook${hooks.length === 1 ? '' : 's'} are needed`, `${hooks.length} khoontiyan chahiye`), m: tr('Below we collect "product: number of groups". Equal hooks mean equal product.', 'Neeche "product: kitne groups" jama karenge. Same khoontiyan matlab same product.') });
+    D.forEach((x) => { const c = B.filter((v) => v === x).length;
+      if (bad2(x)) { const q = P.find((p) => x % (p * p) === 0); S.push({ s: scene(x, W), v: { x, groups: sum(W) }, l: 'never', c: 'r', t: tr(`${x} can never be used`, `${x} kabhi use nahi ho sakta`), m: tr(`${x} contains ${q} · ${q}, the same prime twice.`, `${x} mein ${q} · ${q} hai, ek prime do baar.`) }); return; }
+      const old = W, w = new Map(W); let joined = 0; old.forEach((v, k) => { if (!P.some((p) => x % p === 0 && k % p === 0)) { w.set(k * x, (w.get(k * x) || 0) + v * c); joined += v; } }); W = w; const v = sum(w), was = sum(old);
+      S.push({ s: scene(x, w, old), e: `${chip(was, 'a')} + ${joined}${c > 1 ? ` · ${c}` : ''} = ${chip(v, 'g')}`, v: { x, count: c, groups: v }, l: 'join', c: 'a', ...Guess(v, was + 1 === v ? v + 1 : was + 1, v + 2), t: tr(`Add ${x}: now ${v} group${v > 1 ? 's' : ''}`, `${x} jodo: ab ${v} groups`), m: tr(`It joins ${joined - 1} group${joined === 2 ? '' : 's'} with free hooks, or stands alone.${c > 1 ? ` There are ${c} of them to choose from.` : ''}`, `Yeh khaali khoonti wale ${joined - 1} groups mein jata hai, ya akela.${c > 1 ? ` Aise ${c} hain chunne ko.` : ''}`) }); });
+    let v = sum(W); if (one) { const u = v; v *= 2 ** one; S.push({ s: scene(1, W), e: `${chip(u, 'a')} · 2${one > 1 ? `^${one}` : ''} = ${chip(v, 'g')}`, v: { ones: one, groups: v }, l: 'ones', c: 'g', ...Guess(v, u + one === v ? v + 1 : u + one, v ? u * (one + 1) + 1 : 2), t: tr(`${one} one${one > 1 ? 's' : ''}: ${v} group${v === 1 ? '' : 's'}`, `${one} baar 1: ${v} groups`), m: tr('A 1 does not change the product. It can be in each group or not.', '1 se product nahi badalta. Har group mein ho sakta hai ya nahi.') }); }
+    S.push({ s: scene(null, W, null, true), v: { answer: v }, l: 'done', c: v ? 'g' : 'r', t: tr(`${v} good group${v === 1 ? '' : 's'}`, `${v} achhe groups`), m: v ? tr(`All groups with a product above 1${one ? ', with and without the ones' : ''}.`, `1 se bade product wale saare groups${one ? ', 1 ke saath aur bina' : ''}.`) : tr('No number can be used.', 'Koi number use nahi ho sakta.') });
+    return S;
+  },
+  sizes: [5, 10, 15, 20, 30, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every group', 'Har group try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Count by used primes', 'Used primes se gino'), big: 'O(30 · 2¹⁰ + n)', grow: (n) => 18 * 1024 + n, count: ({ a }) => 18 * 1024 + a.length },
+  why: tr('For 8 numbers trying is faster. But the second way needs about the same time for 8 or for 100000 numbers.', '8 numbers par try karna tez hai. Par doosra tareeka 8 ho ya 100000, lagbhag same time leta hai.'),
+});
+</script>
+</body>
+</html>

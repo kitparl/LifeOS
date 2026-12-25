@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Sum Circular Subarray · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Sum Circular Subarray', time: 'O(n)', space: 'O(1)',
+  problem: tr('The numbers form a ring. Choose a piece of the ring with the largest sum.', 'Numbers ka gola hai. Gole ka aisa tukda chuno jiska jod sabse bada ho.'),
+  idea: {
+    title: tr('Cut the bad piece out of the cake', 'Cake ka bura hissa kaato'),
+    story: tr('A round cake has sweet and bitter parts. The best piece may lie across the seam where the numbering starts. That is hard to search directly. Turn it around: if the good piece crosses the seam, then what is left over is one piece in the middle, and it is the most bitter one. So look for the sweetest piece and for the most bitter piece, in one walk.', 'Gol cake mein meethe aur kadwe hisse hain. Best tukda us jod ke paar ho sakta hai jahan ginti shuru hoti hai. Seedha dhoondna mushkil. Ulta socho: agar achha tukda jod ke paar hai, to jo bachta hai woh beech ka ek tukda hai, aur woh sabse kadwa hai. Isliye ek hi walk mein sabse meetha aur sabse kadwa dono dhoondo.'),
+    map: [[tr('Sweetest piece', 'Sabse meetha tukda'), '<b class="tg">best</b>'], [tr('Most bitter piece', 'Sabse kadwa tukda'), '<b class="tr">worst</b>'], [tr('Piece across the seam', 'Jod ke paar wala'), '<b class="tb">total - worst</b>']],
+    trick: tr('Both searches use the same rule: <b>go on</b> if the piece so far helps, otherwise start new.', 'Dono search ka ek hi rule: ab tak ka tukda madad kare to <b>aage badho</b>, warna naya shuru.'),
+    when: [tr('Largest sum in a ring', 'Gole mein sabse bada jod'), tr('The end connects to the start', 'Ant shuru se juda hai'), tr('Leaving out is easier than taking', 'Chhodna lene se aasaan')],
+    trap: tr('all numbers negative. Then total - worst is <b>0</b>, an empty piece, and that is not allowed.', 'saare numbers negative. Phir total - worst <b>0</b> hai, khaali tukda, jo allowed nahi.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['g', tr('Best piece', 'Best tukda')], ['r', tr('Worst piece', 'Sabse bura tukda')]],
+  badge: (i) => ['RING', i.a.length],
+  ask: tr('What do the two pieces that end here do?', 'Yahan khatam dono tukde kya karte hain?'),
+  choices: [[tr('Both go on', 'Dono aage'), '', 'a'], [tr('Sweet one starts new', 'Meetha naya shuru'), '', 'g'], [tr('Bitter one starts new', 'Kadwa naya shuru'), '', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '5, -3, 2, -6, 1, 4' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, -99, 99) }), random: () => ({ nums: randList(rand(5, 8), -6, 6).join(', ') }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2300,
+  code: `
+int maxSubarraySumCircular(int[] nums) {
+    int total = 0, up = 0, down = 0;
+    int best = nums[0], worst = nums[0];     //@init
+    for (int x : nums) {
+        up = Math.max(up, 0) + x;            //@both,up
+        best = Math.max(best, up);           //@both,up
+        down = Math.min(down, 0) + x;        //@both,down
+        worst = Math.min(worst, down);       //@both,down
+        total += x;
+    }
+    if (best < 0) return best;               //@neg
+    return Math.max(best, total - worst);    //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, r = Math.max(1.8, n * .36), at = (i) => { const g = -Math.PI / 2 + ((i + .5) / n) * 2 * Math.PI; return [Math.cos(g) * r * 1.4 - 2.2, Math.sin(g) * r]; }, X0 = r * 1.4 + .7;
+    let total = a[0], u = [a[0], 0], d = [a[0], 0], best = [a[0], 0, 0], worst = [a[0], 0, 0];
+    const inn = (q, i) => i >= q[1] && i <= q[2];
+    const scene = (now, end) => [
+      ...a.map((v, i) => { const c = end ? (end === 'wrap' ? (inn(worst, i) ? 'r' : 'g') : inn(best, i) ? 'g' : 'n') : i === now ? 'y' : i < now ? 'a' : 'n'; return Ball(`b${i}`, at(i)[0], 0, at(i)[1], v, c, { w: 1, h: 1, note: true, o: end ? (c === 'g' ? 1 : .4) : i <= now ? 1 : .45 }); }),
+      ...(n > 1 ? a.map((_, i) => Link(`w${i}`, `b${i}`, `b${(i + 1) % n}`, i === n - 1 ? 'p' : 'm', { line: true, dash: i === n - 1 })) : []), Text('seam', -2.2, .1, -r - .85, 'SEAM', 'p', { size: .34 }),
+      ...[['up', u, 'SWEET', 'a'], ['down', d, 'BITTER', 'b']].map(([id, q, t, c], k) => [Text(`${id}t`, X0 + .3, .1, -1.2 + k * 1.25, t, 'm', { size: .4, w: 1.4 }), Box(id, X0 + 2, 0, -1.2 + k * 1.25, q[0], c, { w: 1.4, h: .3, d: .9, note: true, ...(end || !now ? {} : { tell: true }) })]).flat(),
+      Text('best', X0 + 1.3, .1, 1.45, `BEST ${best[0]}`, 'g', { size: .45, w: 2, ...(end || !now ? {} : { tell: true }) }), Text('worst', X0 + 1.3, .1, 2.15, `WORST ${worst[0]}`, 'r', { size: .45, w: 2, ...(end || !now ? {} : { tell: true }) }),
+    ];
+    S.push({ s: scene(0), v: { up: a[0], down: a[0], total }, l: 'init', c: 'n', t: tr(`Both pieces start with ${a[0]}`, `Dono tukde ${a[0]} se shuru`), m: tr('SWEET and BITTER: the largest and the smallest sum of a piece that ends here.', 'SWEET aur BITTER: yahan khatam tukde ka sabse bada aur sabse chhota jod.') });
+    for (let i = 1; i < n; i++) { const x = a[i], U = u[0], D = d[0], p = U < 0 ? 1 : D > 0 ? 2 : 0; u = U < 0 ? [x, i] : [U + x, u[1]]; d = D > 0 ? [x, i] : [D + x, d[1]]; total += x; const b0 = best[0], w0 = worst[0]; if (u[0] > best[0]) best = [u[0], u[1], i]; if (d[0] < worst[0]) worst = [d[0], d[1], i];
+      S.push({ s: scene(i), v: { x, up: u[0], down: d[0], total }, l: ['both', 'up', 'down'][p], c: 'agr'[p], p, t: [tr(`Both go on with ${x}: ${u[0]} and ${d[0]}`, `Dono ${x} ke saath aage: ${u[0]} aur ${d[0]}`), tr(`The sweet piece starts new with ${x}`, `Meetha tukda ${x} se naya shuru`), tr(`The bitter piece starts new with ${x}`, `Kadwa tukda ${x} se naya shuru`)][p],
+        m: p === 1 ? tr(`It stood at ${U}, that would only pull ${x} down.`, `Woh ${U} par tha, bas ${x} ko neeche kheechta.`) : p === 2 ? tr(`It stood at ${D}, that is not bitter. Better without it.`, `Woh ${D} par tha, yeh kadwa nahi. Uske bina behtar.`) : best[0] > b0 ? tr(`A new best sum: ${best[0]}.`, `Naya best jod: ${best[0]}.`) : worst[0] < w0 ? tr(`A new worst sum: ${worst[0]}.`, `Naya sabse bura jod: ${worst[0]}.`) : tr('Neither the best nor the worst changes.', 'Na best badalta hai, na sabse bura.') }); }
+    const wrap = total - worst[0], neg = best[0] < 0, v = neg ? best[0] : Math.max(best[0], wrap), w = !neg && wrap > best[0];
+    S.push({ s: scene(n, w ? 'wrap' : 'in'), v: { answer: v }, l: neg ? 'neg' : 'done', c: 'g', t: w ? tr(`Across the seam: ${total} - (${worst[0]}) = ${v}`, `Jod ke paar: ${total} - (${worst[0]}) = ${v}`) : tr(`Without crossing the seam: ${v}`, `Jod paar kiye bina: ${v}`), m: neg ? tr('All numbers are negative. Then the largest single number is the best.', 'Saare numbers negative. Tab sabse bada akela number best hai.') : w ? tr(`Leave out the red piece. That beats the best straight piece ${best[0]}.`, `Laal tukda chhod do. Yeh seedhe best tukde ${best[0]} se zyada hai.`) : tr(`Leaving out the worst piece would give ${wrap}, which is not better.`, `Sabse bura tukda chhodne par ${wrap}, jo behtar nahi.`) });
+    return S;
+  },
+  sizes: [10, 100, 1e3, 1e4, 1e5, 1e6], unit: tr('additions', 'jodna'),
+  slow: { name: tr('Try every piece', 'Har tukda try karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('One walk, two pieces', 'Ek walk, do tukde'), big: 'O(n)', grow: (n) => 3 * n, count: ({ a }) => 3 * a.length },
+  why: tr('The ring needs no second round, because the leftover is always a straight piece.', 'Gole ko doosra round nahi chahiye, kyunki bacha hua hamesha seedha tukda hota hai.'),
+});
+</script>
+</body>
+</html>

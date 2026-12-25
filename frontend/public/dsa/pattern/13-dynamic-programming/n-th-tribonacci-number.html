@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N-th Tribonacci Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'N-th Tribonacci Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('The row starts with 0, 1, 1. Every next number is the sum of the three before it. What is number n?', 'Row 0, 1, 1 se shuru hoti hai. Har agla number pichle teen ka jod hai. Number n kya hai?'),
+  idea: {
+    title: tr('A window over three towers', 'Teen towers par ek khidki'),
+    story: tr('Imagine a street of towers. A new tower is as high as the last three together. To build it you do not need the old towers at the beginning of the street, only the three you see through your window. Build one, move the window one tower on, and forget the one that dropped out.', 'Towers ki ek gali socho. Naya tower pichle teen ke barabar uncha hai. Use banane ke liye gali ke shuru ke purane towers nahi chahiye, bas khidki se dikhne wale teen. Ek banao, khidki ek aage karo, aur jo peeche chhoot gaya use bhool jao.'),
+    map: [[tr('The window', 'Khidki'), '<b class="ta">a, b, c</b>'], [tr('New tower', 'Naya tower'), '<b class="tg">a + b + c</b>'], [tr('Move on by one', 'Ek aage badho'), '<b class="tb">a = b; b = c; c = next</b>']],
+    trick: tr('Three variables are enough. <b>No list</b> has to be stored.', 'Teen variables kaafi hain. <b>List</b> save nahi karni.'),
+    when: [tr('Next value from a few before it', 'Agla number kuch pichlon se'), tr('Only the last one is wanted', 'Sirf aakhri chahiye'), tr('Fibonacci and its relatives', 'Fibonacci jaise sawaal')],
+    trap: tr('changing <b>a</b> before the sum is saved. Work out <b>next</b> first, then move the three.', 'jod save karne se pehle <b>a</b> badal dena. Pehle <b>next</b> nikalo, phir teeno khiskao.'),
+  },
+  legend: [['a', tr('In the window', 'Khidki mein')], ['y', tr('Being built', 'Ban raha hai')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('How high is the new tower?', 'Naya tower kitna uncha?'),
+  inputs: [{ key: 'n', label: tr('n (0 to 10)', 'n (0 se 10)'), value: '7' }],
+  parse: (r) => ({ n: int(r.n, 'n', 0, 10) }), random: () => ({ n: String(rand(5, 10)) }),
+  cam: { yaw: -.26, pitch: .3 }, pace: 2000,
+  code: `
+int tribonacci(int n) {
+    if (n == 0) return 0;                  //@small
+    int a = 0, b = 1, c = 1;               //@init
+    for (int i = 3; i <= n; i++) {
+        int next = a + b + c;              //@add
+        a = b;                             //@add
+        b = c;                             //@add
+        c = next;                          //@add
+    }
+    return c;                              //@done
+}`,
+  run({ n }) {
+    const S = [], t = [0, 1, 1]; for (let i = 3; i <= n; i++) t.push(t[i - 1] + t[i - 2] + t[i - 3]); const N = Math.max(3, n + 1), top = Math.max(1, t[n]), px = (k) => X(k, N, 1.12), h = (v) => .55 + (3 * v) / top;
+    const scene = (i, end) => [
+      ...times(N, (k) => (k < i || end ? Box(`b${k}`, px(k), 0, 0, t[k], end ? (k === n ? 'g' : 'n') : k >= i - 3 ? 'a' : 'n', { h: h(t[k]), o: end ? (k === n ? 1 : .45) : k >= i - 3 ? 1 : .35 }) : k === i ? Box(`q${k}`, px(k), 0, 0, '?', 'y', { h: .5 }) : null)), ...times(N, (k) => Text(`i${k}`, px(k), -.1, .85, k)),
+      !end && Tile('win', px(i - 2), 0, 3.3, 1.25, 'a', { t: null }), ...(!end && i <= n ? [3, 2, 1].map((d) => Link(`f${d}`, `b${i - d}`, `q${i}`, 'b', { bend: .4 + .35 * d, flow: true })) : []),
+      !end && i <= n && Text(`new${i}`, px(i), .95, 0, t[i], 'g', { size: .8, tell: true }),
+    ];
+    S.push({ s: scene(3).filter((x) => x && x.k !== 'link' && !x.tell && x.id !== 'q3'), v: { a: 0, b: 1, c: 1 }, l: 'init', c: 'n', t: tr('The first three numbers are given', 'Pehle teen numbers diye hain'), m: tr('They fill the window: 0, 1 and 1.', 'Woh khidki bharte hain: 0, 1 aur 1.') });
+    for (let i = 3; i <= n; i++) S.push({ s: scene(i), e: `${chip(t[i - 3], 'a')} + ${chip(t[i - 2], 'a')} + ${chip(t[i - 1], 'a')} = ${chip(t[i], 'g')}`, v: { i, a: t[i - 3], b: t[i - 2], c: t[i - 1], next: t[i] }, l: 'add', c: 'a', ...Guess(t[i], t[i - 1] + t[i - 2], 2 * t[i - 1] + 1), t: tr(`Number ${i} is ${t[i]}`, `Number ${i} hai ${t[i]}`), m: tr(`All three towers together. Then the window moves on and ${t[i - 3]} drops out.`, `Teeno towers ka jod. Phir khidki aage badhti hai aur ${t[i - 3]} chhoot jata hai.`) });
+    S.push({ s: scene(Math.max(3, n), true), v: { answer: t[n] }, l: n ? 'done' : 'small', c: 'g', t: tr(`Number ${n} is ${t[n]}`, `Number ${n} hai ${t[n]}`), m: n < 3 ? tr('It is one of the three given numbers.', 'Yeh diye hue teen numbers mein se hai.') : tr('Only three numbers were remembered at any time.', 'Kabhi bhi sirf teen numbers yaad rakhe.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 37, 50], unit: tr('calls or additions', 'calls ya jod'),
+  slow: { name: tr('Ask all three again', 'Teeno se phir poocho'), big: 'O(3ⁿ)', grow: (n) => 1.839 ** n, count: ({ n }) => { const f = (k) => (k < 3 ? 1 : 1 + f(k - 1) + f(k - 2) + f(k - 3)); return f(n); } },
+  fast: { name: tr('Move a window', 'Khidki khiskao'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(1, n - 2) },
+  why: tr('Each number is needed three times. With the window it is built once and used three times.', 'Har number teen baar chahiye. Khidki se woh ek baar banta hai aur teen baar use hota hai.'),
+});
+</script>
+</body>
+</html>

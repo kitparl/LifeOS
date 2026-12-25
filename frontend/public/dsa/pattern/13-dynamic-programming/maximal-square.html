@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximal Square · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximal Square', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('Find the largest square that contains only 1s. What is its area?', 'Sabse bada square dhoondo jisme sirf 1 hon. Uska area kya hai?'),
+  idea: {
+    title: tr('Laying tiles from the corner', 'Kone se tile lagana'),
+    story: tr('You lay floor tiles and ask at each tile: how large is a full square whose bottom right corner is me? Ask three neighbours: above, left and diagonal. If all three have a square of side 2, they overlap so well that with me a square of side 3 is complete. If one of them can only offer less, that one is the limit.', 'Tum farsh par tiles lagate ho aur har tile par poochte ho: jiska neeche right kona main hoon, woh poora square kitna bada? Teen padosiyon se poocho: upar, left aur diagonal. Teeno ke paas side 2 ka square ho to mere saath side 3 poora ho jata hai. Ek ke paas kam ho to wahi limit hai.'),
+    map: [[tr('Side of the square ending here', 'Yahan khatam square ki side'), '<b class="ta">side[c]</b>'], [tr('Three neighbours', 'Teen padosi'), tr('<b class="tb">above, left, diagonal</b>', '<b class="tb">upar, left, diagonal</b>')], [tr('Weakest one + 1', 'Sabse kamzor + 1'), '<b class="tg">min(…) + 1</b>']],
+    trick: tr('The <b>smallest</b> of the three decides. A hole anywhere in the area shows up in one of them.', 'Teeno mein <b>sabse chhota</b> decide karta hai. Area mein kahin bhi gaddha ho to kisi ek mein dikhta hai.'),
+    when: [tr('Largest square of equal cells', 'Same cells ka sabse bada square'), tr('Shapes that grow by one row and column', 'Shape jo ek row aur column se badhti hai'), tr('Grid with 0 and 1', '0 aur 1 ka grid')],
+    trap: tr('returning the <b>side</b>. The question asks for the area: side × side.', '<b>side</b> return karna. Sawaal area poochta hai: side × side.'),
+  },
+  legend: [['y', tr('Tile now', 'Abhi ki tile')], ['b', tr('Three neighbours', 'Teen padosi')], ['g', tr('Largest square', 'Sabse bada square')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How large is the square that ends at the yellow tile?', 'Peeli tile par khatam hone wala square kitna bada?'),
+  inputs: [{ key: 'matrix', label: tr('Rows of 0 and 1 (max 5 × 6)', '0 aur 1 ki rows (max 5 × 6)'), value: '10111 / 11111 / 01111 / 11110' }],
+  parse(r) { const g = r.matrix.split('/').map((x) => x.trim()); if (g.length > 5 || !g[0].length || g[0].length > 6 || g.some((x) => x.length !== g[0].length || !/^[01]+$/.test(x))) throw bad('Write rows of 0 and 1 with the same length, like 101 / 111.', '0 aur 1 ki barabar rows likho, jaise 101 / 111.'); return { g: g.map((x) => [...x].map(Number)) }; },
+  random: () => ({ matrix: times(4, () => times(5, () => (Math.random() < .82 ? 1 : 0)).join('')).join(' / ') }),
+  cam: { yaw: -.06, pitch: .8 }, pace: 1800,
+  code: `
+int maximalSquare(char[][] matrix) {
+    int n = matrix[0].length, best = 0;
+    int[] side = new int[n + 1];
+    for (char[] row : matrix) {
+        int diagonal = 0;
+        for (int c = 1; c <= n; c++) {
+            int above = side[c];
+            side[c] = row[c - 1] == '0' ? 0          //@init
+                : 1 + Math.min(diagonal,             //@add
+                      Math.min(above, side[c - 1])); //@add
+            best = Math.max(best, side[c]);          //@add
+            diagonal = above;
+        }
+    }
+    return best * best;                              //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(22), m = g.length, n = g[0].length, Q = g.map((r) => [...r]); for (let r = 1; r < m; r++) for (let c = 1; c < n; c++) if (g[r][c]) Q[r][c] = 1 + Math.min(Q[r - 1][c], Q[r][c - 1], Q[r - 1][c - 1]);
+    const no = (k) => Array(k).fill(''), dx = (n * 1.05 + 1) / 2, z = -(m * .95) / 2 - .5, plain = (r, c) => !g[r][c] || !r || !c; let best = 0, spot = null;
+    const scene = (r, c, end) => { const q = end ? spot : null, k = end && spot ? Q[q[0]][q[1]] : r >= 0 ? Q[r][c] : 0, [R, C] = q || [r, c], inside = (i, j) => k > 0 && R >= 0 && i <= R && j <= C && i > R - k && j > C - k;
+      return [
+        ...Memo(no(m), no(n), (i, j) => [g[i][j], end && inside(i, j) ? 'g' : !end && i === r && j === c ? 'y' : 'n', { ...(!end && inside(i, j) && (i !== r || j !== c) ? { told: 'g' } : {}), o: g[i][j] ? 1 : .35, h: g[i][j] ? .28 : .1 }], { id: 'g', x: -dx, w: 1.05 }), Text('gt', -dx, .1, z, 'MATRIX', 'm', { size: .4 }), Text('mt', dx, .1, z, 'SIDE OF THE SQUARE', 'a', { size: .4 }),
+        ...Memo(no(m), no(n), (i, j) => (end || plain(i, j) || i < r || (i === r && j < c) ? [Q[i][j], end && spot && i === spot[0] && j === spot[1] ? 'g' : Q[i][j] ? 'a' : 'n', !Q[i][j] ? { o: .5 } : null] : [null, 'n', { o: .35 }]), { x: dx, w: 1.05, ...(end || r < 0 ? {} : { now: [r, c, Q[r][c]], from: [[r - 1, c], [r, c - 1], [r - 1, c - 1]].map((x) => [...x, '', Q[x[0]][x[1]] === Q[r][c] - 1]) }) }),
+      ]; };
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (plain(r, c) && Q[r][c] > best) { best = Q[r][c]; spot = [r, c]; }
+    S.push({ s: scene(-1, -1), v: { best }, l: 'init', c: 'n', t: tr('Edges and zeros are easy', 'Kinare aur 0 aasaan hain'), m: tr('A 0 ends no square. In the first row and column a 1 is a square of side 1.', '0 par koi square khatam nahi hota. Pehli row aur column mein 1 side 1 ka square hai.') });
+    for (let r = 1; r < m; r++) for (let c = 1; c < n; c++) if (g[r][c]) { const [u, l, d] = [Q[r - 1][c], Q[r][c - 1], Q[r - 1][c - 1]], v = Q[r][c], up = v > best; if (up) { best = v; spot = [r, c]; } const b = best;
+      add(() => ({ s: scene(r, c), e: `1 + min(${u}, ${l}, ${d}) = ${chip(v, 'g')}`, v: { above: u, left: l, diagonal: d, best: b }, l: 'add', c: up ? 'g' : 'a', ...Guess(v, v + 1, Math.max(u, l, d) + 1), t: tr(`Side ${v}`, `Side ${v}`), m: v === 1 ? tr('One neighbour is 0, so only this tile alone works.', 'Ek padosi 0 hai, isliye sirf yeh akeli tile.') : u === l && l === d ? tr(`All three neighbours offer ${u}. Together with this tile it is one larger.`, `Teeno padosi ${u} dete hain. Is tile ke saath ek bada.`) : tr(`The weakest neighbour offers only ${v - 1}. That is the limit.`, `Sabse kamzor padosi sirf ${v - 1} deta hai. Wahi limit hai.`) })); }
+    skip(scene(-1, -1, true), 'add');
+    S.push({ s: scene(-1, -1, true), v: { answer: best * best }, l: 'done', c: best ? 'g' : 'r', t: tr(`Side ${best}, area ${best * best}`, `Side ${best}, area ${best * best}`), m: best ? tr('The green square ends at the green number.', 'Hara square hare number par khatam hota hai.') : tr('There is no 1 at all.', 'Koi 1 hai hi nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 300, 1000], unit: tr('cells looked at (n × n)', 'cells dekhe (n × n)'),
+  slow: { name: tr('Check every square', 'Har square check karo'), big: 'O(n⁴)', grow: (n) => n ** 4 / 12, count: ({ g }) => { let k = 0; const m = g.length, n = g[0].length; for (let s = 1; s <= Math.min(m, n); s++) k += (m - s + 1) * (n - s + 1) * s * s; return k; } },
+  fast: { name: tr('Ask three neighbours', 'Teen padosiyon se poocho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('The three neighbours have already checked everything except this one tile.', 'Teeno padosi sab kuch check kar chuke hain, bas yeh ek tile bachi hai.'),
+});
+</script>
+</body>
+</html>

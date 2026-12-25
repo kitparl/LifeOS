@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coin Change II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Coin Change II', time: 'O(coins · amount)', space: 'O(amount)',
+  problem: tr('You have as many coins of each kind as you like. In how many ways can you pay the amount? The order does not count.', 'Har tarah ke coins jitne chaho utne hain. Amount kitne tareekon se ban sakta hai? Order nahi ginte.'),
+  idea: {
+    title: tr('Open one coin box after the other', 'Ek ek karke coin ka dibba kholo'),
+    story: tr('1 + 2 and 2 + 1 are the same payment, so we must not count both. The trick: open the boxes one by one. First pay with the 1s only and write down the ways for every amount. Then open the box of 2s: the old ways stay, and new ways end with a 2. A 1 can never come after a 2, so no payment is counted twice.', '1 + 2 aur 2 + 1 ek hi payment hai, dono nahi ginne. Trick: dibbe ek ek karke kholo. Pehle sirf 1 wale coins se har amount ke tareeke likho. Phir 2 ka dibba kholo: purane tareeke rehte hain, naye tareeke 2 par khatam hote hain. 2 ke baad 1 kabhi nahi aata, isliye kuch do baar nahi ginta.'),
+    map: [[tr('Boxes opened so far', 'Ab tak khule dibbe'), '<b class="tb">for (int c : coins)</b>'], [tr('Ways without this coin', 'Is coin ke bina tareeke'), '<b class="ta">ways[a]</b>'], [tr('Ways that end with it', 'Is par khatam hone wale'), '<b class="tg">ways[a - c]</b>']],
+    trick: tr('The coin loop is <b>outside</b>, the amount loop inside. That fixes the order of the coins.', 'Coin wala loop <b>bahar</b>, amount wala andar. Isse coins ka order fix ho jata hai.'),
+    when: [tr('Count combinations, not orders', 'Combinations ginna, order nahi'), tr('Pieces can be used again', 'Tukde dobara use ho sakte hain'), tr('Exact total', 'Exact total')],
+    trap: tr('putting the amount loop outside. Then <b>1 + 2</b> and <b>2 + 1</b> are both counted.', 'amount wala loop bahar rakhna. Phir <b>1 + 2</b> aur <b>2 + 1</b> dono ginte hain.'),
+  },
+  legend: [['y', tr('Being filled', 'Bhar rahe hain')], ['b', tr('Two sources', 'Do sources')], ['a', tr('Ways known', 'Tareeke pata hain')]],
+  badge: (i) => ['PAY', i.T],
+  ask: tr('How many ways are there for the yellow box?', 'Peele box ke liye kitne tareeke?'),
+  inputs: [{ key: 'amount', label: tr('Amount (0 to 7)', 'Amount (0 se 7)'), value: '5' }, { key: 'coins', label: tr('Coins (1 to 4 kinds)', 'Coins (1 se 4 tarah ke)'), value: '1, 2, 3' }],
+  parse(r) { const c = ints(r.coins, 'coins', 1, 4, 1, 999); if (new Set(c).size < c.length) throw bad('Every kind of coin only once.', 'Har tarah ka coin sirf ek baar.'); return { c, T: int(r.amount, 'amount', 0, 7) }; },
+  random: () => ({ amount: String(rand(4, 7)), coins: [1, ...shuffle([2, 3, 4, 5]).slice(0, 2)].sort((a, b) => a - b).join(', ') }),
+  cam: { yaw: -.1, pitch: .68 }, pace: 2100,
+  code: `
+int change(int amount, int[] coins) {
+    int[] ways = new int[amount + 1];
+    ways[0] = 1;           // pay nothing  //@init
+    for (int c : coins)
+        for (int a = c; a <= amount; a++)  //@add
+            ways[a] += ways[a - c];        //@add
+    return ways[amount];                   //@done
+}`,
+  run({ c, T }) {
+    const { S, add, skip } = Story(24), rows = [[1, ...times(T, () => 0)]]; c.forEach((x) => { const w = [...rows.at(-1)]; for (let a = x; a <= T; a++) w[a] += w[a - x]; rows.push(w); });
+    const left = ['no coins', ...c.map((x) => `coin ${x}`)];
+    const scene = (r, a, end) => Memo(left, times(T + 1), (i, j) => (i < r || (i === r && j < a) || end ? [rows[i][j], end && i === c.length && j === T ? 'g' : rows[i][j] ? 'a' : 'n', end && i < c.length ? { o: .5 } : null] : [null, 'n', { o: .4 }]), { w: 1.15, d: 1.2, ...(r > 0 && !end ? { now: [r, a, rows[r][a]], from: [[r - 1, a, 'without'], [r, a - c[r - 1], `+ coin ${c[r - 1]}`]] } : {}) });
+    S.push({ s: scene(0, T + 1), v: { 'ways[0]': 1 }, l: 'init', c: 'n', t: tr('Without coins only 0 can be paid', 'Bina coin ke sirf 0 ban sakta hai'), m: tr('Paying nothing is 1 way. Now we open one coin box after the other.', 'Kuch na dena 1 tareeka hai. Ab ek ek karke coin ka dibba kholte hain.') });
+    c.forEach((x, k) => { for (let a = x; a <= T; a++) { const o = rows[k][a], q = rows[k + 1][a - x], v = o + q; add(() => ({ s: scene(k + 1, a), e: `${chip(o, 'a')} + ${chip(q, 'b')} = ${chip(v, 'g')}`, v: { coin: x, a, old: o, 'with coin': q }, l: 'add', c: 'a', ...Guess(v, v + 1, v ? v - 1 : 2), t: tr(`Amount ${a} with coins up to ${x}: ${v}`, `Amount ${a}, coin ${x} tak: ${v}`), m: tr(`${o} without coin ${x}. And ${q} end with it: those that pay ${a - x} first.`, `${o} tareeke coin ${x} ke bina. Aur ${q} uspe khatam hote hain: jo pehle ${a - x} dete hain.`) })); } });
+    skip(scene(c.length, T + 1, true), 'add');
+    const v = rows.at(-1)[T]; S.push({ s: scene(c.length, T + 1, true), v: { answer: v }, l: 'done', c: v ? 'g' : 'r', t: tr(`${v} way${v === 1 ? '' : 's'} to pay ${T}`, `${T} dene ke ${v} tareeke`), m: tr('In the code all rows share one list, because each row only adds to the one above.', 'Code mein saari rows ek hi list use karti hain, kyunki har row upar wali mein sirf jodti hai.') });
+    return S;
+  },
+  sizes: [10, 20, 50, 100, 500, 5000], unit: tr('steps (3 coins)', 'steps (3 coins)'),
+  slow: { name: tr('Try every payment', 'Har payment try karo'), big: 'O(2ⁿ)', grow: (n) => 1.4 ** n, count: ({ c, T }) => { const f = (k, a) => (a < 0 ? 1 : k === c.length || !a ? 1 : 1 + f(k + 1, a) + f(k, a - c[k])); return f(0, T); } },
+  fast: { name: tr('One row per coin', 'Har coin ki ek row'), big: 'O(coins · amount)', grow: (n) => 3 * n, count: ({ c, T }) => c.length * T },
+  why: tr('Each box of the table needs one addition, no matter how many ways there are.', 'Table ke har box ko ek jod chahiye, chahe kitne bhi tareeke hon.'),
+});
+</script>
+</body>
+</html>

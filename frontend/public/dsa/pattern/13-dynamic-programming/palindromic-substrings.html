@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palindromic Substrings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Palindromic Substrings', time: 'O(n²)', space: 'O(1)',
+  problem: tr('How many pieces of the word read the same from both sides? Equal pieces at different places count separately.', 'Word ke kitne tukde dono taraf se same padhe jate hain? Alag jagah ke same tukde alag ginte hain.'),
+  idea: {
+    title: tr('Rings around a stone', 'Patthar ke aas paas lehrein'),
+    story: tr('Drop a stone into water, and a ring grows evenly to the left and right. Do the same with the word: choose a middle and let two fingers walk outwards. As long as both fingers see the same letter, the piece between them is a palindrome, count it. At the first difference the ring breaks, and no larger one can work from this middle.', 'Paani mein patthar daalo, lehar left aur right barabar failti hai. Word ke saath bhi yahi: ek beech chuno aur do ungliyan bahar ki taraf chalao. Jab tak dono same letter dekhein, beech ka tukda palindrome hai, gino. Pehle farak par lehar toot jati hai, aur is beech se bada koi nahi ban sakta.'),
+    map: [[tr('Two fingers', 'Do ungliyan'), '<b class="ta">l</b>, <b class="tb">r</b>'], [tr('Walk outwards', 'Bahar chalo'), '<b class="tg">l--, r++</b>'], [tr('Middle on a letter or between two', 'Beech letter par ya do ke beech'), tr('<b class="tp">2n - 1</b> middles', '<b class="tp">2n - 1</b> beech')]],
+    trick: tr('A middle can also lie <b>between</b> two letters. That finds the pieces with even length.', 'Beech do letters ke <b>darmiyan</b> bhi ho sakta hai. Isse even length wale milte hain.'),
+    when: [tr('Same from both sides, without gaps', 'Dono taraf same, bina gap'), tr('Count or find all of them', 'Sab ginna ya dhoondna'), tr('Longest palindrome too', 'Sabse lamba palindrome bhi')],
+    trap: tr('using only letters as the middle. Then <b>aa</b> and <b>abba</b> are missed.', 'sirf letters ko beech maanna. Phir <b>aa</b> aur <b>abba</b> chhoot jate hain.'),
+  },
+  legend: [['a', tr('Left finger', 'Left ungli')], ['b', tr('Right finger', 'Right ungli')], ['g', tr('Palindrome', 'Palindrome')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('What do the two fingers see?', 'Dono ungliyan kya dekhti hain?'),
+  choices: [[tr('One letter alone', 'Akela letter'), tr('always counts', 'hamesha ginta hai'), 'p'], [tr('Same letters', 'Same letters'), tr('count, go on', 'gino, aage badho'), 'g'], [tr('Different', 'Alag'), tr('the ring breaks', 'lehar tooti'), 'r']],
+  inputs: [{ key: 's', label: tr('s (1 to 8 letters)', 's (1 se 8 letters)'), value: 'abbab' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 8) }), random: () => ({ s: times(rand(5, 6), () => 'ab'[rand(0, 1)]).join('') }),
+  cam: { yaw: -.16, pitch: .44 }, pace: 1700,
+  code: `
+int countSubstrings(String s) {
+    int count = 0, n = s.length();
+    for (int mid = 0; mid < 2 * n - 1; mid++) {      //@init
+        int l = mid / 2, r = l + mid % 2;            //@one
+        while (l >= 0 && r < n                       //@same,stop
+                && s.charAt(l) == s.charAt(r)) {     //@same,stop
+            count++;                                 //@one,same
+            l--; r++;                                //@same
+        }
+    }
+    return count;                                    //@done
+}`,
+  run({ s }) {
+    const { S, add, skip } = Story(25), n = s.length, found = []; let looks = 0;
+    const scene = (l, r, ok, end) => [
+      ...[...s].map((c, k) => { const inside = l != null && k >= l && k <= r; return Box(`s${k}`, X(k, n, 1.2), 0, 0, c, l == null ? 'n' : k === l && k === r ? 'p' : k === l ? 'a' : k === r ? 'b' : inside ? 'g' : 'n', { h: inside ? .95 : .7, note: true, o: l == null || inside ? 1 : .45 }); }),
+      l != null && l !== r && Link('ring', `s${l}`, `s${r}`, 'm', { bend: .5 + .28 * (r - l), line: true, told: ok ? 'g' : 'r', dash: !ok }), l != null && Text('mid', (X(l, n, 1.2) + X(r, n, 1.2)) / 2, .05, .95, '▲', 'p', { size: .4 }), l != null && l !== r && Pin('L', X(l, n, 1.2), .95, 0, 'L', 'a'), l != null && l !== r && Pin('R', X(r, n, 1.2), .95, 0, 'R', 'b'),
+      ...found.slice(-18).map((w, i, a) => Box(`f${found.length - a.length + i}`, X(i % 9, 9, 1.15), 0, 2.3 + Math.floor(i / 9) * .75, w, 'g', { w: 1.05, h: .24, d: .62, note: true, ...(ok && !end && i === a.length - 1 ? { tell: true } : {}) })), Text('cnt', X(n - 1, n, 1.2) + 2.4, .4, 0, `COUNT ${found.length - (ok && !end ? 1 : 0)}`, 'g', { size: .55, w: 2 }),
+    ];
+    S.push({ s: scene(null), v: { count: 0, middles: 2 * n - 1 }, l: 'init', c: 'n', t: tr(`${2 * n - 1} possible middles`, `${2 * n - 1} beech ho sakte hain`), m: tr(`${n} letters and ${n - 1} gaps between them.`, `${n} letters aur unke beech ${n - 1} jagah.`) });
+    for (let mid = 0; mid < 2 * n - 1; mid++) { let l = mid >> 1, r = l + (mid % 2);
+      while (l >= 0 && r < n) { const ok = s[l] === s[r], w = s.slice(l, r + 1), p = l === r ? 0 : ok ? 1 : 2, edge = l === 0 || r === n - 1, L = l, R = r; looks++; if (ok) found.push(w); const cnt = found.length;
+        add(() => ({ s: scene(L, R, ok), v: { l: L, r: R, count: cnt }, l: ['one', 'same', 'stop'][p], c: 'pgr'[p], p, t: [tr(`${w} alone counts: ${cnt}`, `Akela ${w} ginta hai: ${cnt}`), tr(`${w} is a palindrome: ${cnt}`, `${w} palindrome hai: ${cnt}`), tr(`${s[L]} and ${s[R]} differ`, `${s[L]} aur ${s[R]} alag hain`)][p], m: !ok ? tr('This ring is broken. Take the next middle.', 'Yeh lehar toot gayi. Agla beech lo.') : edge ? tr('One finger is at the edge of the word, so this middle is finished.', 'Ek ungli word ke kinare par hai, isliye yeh beech khatam.') : tr('Both fingers go one letter further out.', 'Dono ungliyan ek letter aur bahar jati hain.') }));
+        if (!ok) break; l--; r++; } }
+    skip(scene(null, null, false, true), 'same');
+    S.push({ s: scene(null, null, false, true), v: { answer: found.length }, l: 'done', c: 'g', t: tr(`${found.length} palindromes`, `${found.length} palindromes`), m: tr('Every one was found from its own middle, exactly once.', 'Har ek apne beech se mila, theek ek baar.') });
+    S.looks = looks; return S;
+  },
+  sizes: [10, 50, 100, 500, 1000, 5000], unit: tr('letter pairs compared', 'letter jodi compare'),
+  slow: { name: tr('Check every piece', 'Har tukda check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 12, count: ({ s }) => { const n = s.length; let c = 0; for (let l = 1; l <= n; l++) c += (n - l + 1) * Math.max(1, l >> 1); return c; } },
+  fast: { name: tr('Grow from the middle', 'Beech se badho'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: (_, S) => S.looks },
+  why: tr('The longer piece reuses what the shorter one inside has shown. Only one new pair is compared.', 'Bada tukda andar wale chhote ka kaam use karta hai. Sirf ek nayi jodi compare hoti hai.'),
+});
+</script>
+</body>
+</html>

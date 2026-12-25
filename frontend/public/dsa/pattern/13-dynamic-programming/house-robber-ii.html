@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Robber II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'House Robber II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Houses stand in a circle. Two neighbours may not both be robbed. How much money is possible?', 'Ghar gol ghere mein hain. Do padosi dono nahi loot sakte. Zyada se zyada kitna paisa?'),
+  idea: {
+    title: tr('Cut the circle open', 'Ghere ko kaato'),
+    story: tr('In a straight street it is easy: at each house take the better of "rob it plus the best up to two houses back" and "skip it". The circle only adds one rule: the first and the last house are neighbours, so never both. So leave one of them out. Solve the street without the last house, then the street without the first one, and take the better result.', 'Seedhi gali mein aasaan hai: har ghar par behtar lo, "looto plus do ghar pehle tak ka best" ya "chhodo". Gola sirf ek rule jodta hai: pehla aur aakhri ghar padosi hain, dono nahi. To ek ko bahar rakho. Pehle aakhri ghar ke bina gali solve karo, phir pehle ghar ke bina, aur behtar lo.'),
+    map: [[tr('Run 1: without the last', 'Run 1: aakhri ke bina'), '<b class="ta">run(nums, 0, n - 1)</b>'], [tr('Run 2: without the first', 'Run 2: pehle ke bina'), '<b class="tb">run(nums, 1, n)</b>'], [tr('Rob or skip', 'Looto ya chhodo'), '<b class="tg">max(two + x, one)</b>']],
+    trick: tr('You do <b>not</b> have to rob the first house in run 1. It is only allowed.', 'Run 1 mein pehla ghar lootna <b>zaroori nahi</b>. Bas allowed hai.'),
+    when: [tr('Neighbours exclude each other', 'Padosi ek saath nahi'), tr('The row is a circle', 'Row gol hai'), tr('Largest sum', 'Sabse bada jod')],
+    trap: tr('forgetting the case with <b>one</b> house. Both runs are then empty, but the answer is its money.', '<b>ek</b> ghar wala case bhool jaana. Tab dono runs khaali hain, par jawab uska paisa hai.'),
+  },
+  legend: [['y', tr('House now', 'Abhi ka ghar')], ['a', tr('Already decided', 'Decide ho chuka')], ['r', tr('Left out in this run', 'Is run mein bahar')], ['g', tr('Robbed', 'Loota')]],
+  badge: (i) => ['HOUSES', i.a.length],
+  ask: tr('Rob the yellow house or skip it?', 'Peela ghar looto ya chhodo?'),
+  choices: [[tr('Rob it', 'Looto'), '', 'g'], [tr('Skip it', 'Chhodo'), '', 'b'], [tr('Both are equal', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'nums', label: tr('Money (1 to 8 houses)', 'Paisa (1 se 8 ghar)'), value: '6, 2, 3, 9, 4, 7' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, 0, 999) }), random: () => ({ nums: randList(rand(5, 7), 1, 9).join(', ') }),
+  cam: { yaw: -.1, pitch: .62 }, pace: 2100,
+  code: `
+int rob(int[] nums) {
+    int n = nums.length;
+    if (n == 1) return nums[0];            //@one
+    return Math.max(run(nums, 0, n - 1),   //@init,done
+                    run(nums, 1, n));      //@second,done
+}
+int run(int[] nums, int from, int to) {
+    int two = 0, one = 0;                  //@init,second
+    for (int i = from; i < to; i++) {
+        int best = Math.max(two + nums[i], one); //@rob,skip
+        two = one;                         //@rob,skip
+        one = best;                        //@rob,skip
+    }
+    return one;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, r = Math.max(2, n * .42), at = (i) => { const g = -Math.PI / 2 + (i / n) * 2 * Math.PI; return [Math.cos(g) * r * 1.35 - 2, Math.sin(g) * r]; };
+    const go = (f, t) => { const B = []; let two = 0, one = 0; for (let i = f; i < t; i++) { const b = Math.max(two + a[i], one); B.push({ i, two, one, b }); two = one; one = b; } const pick = []; for (let k = B.length - 1; k >= 0;) if (B[k].two + a[B[k].i] >= B[k].one) { pick.push(B[k].i); k -= 2; } else k--; return { B, best: one, pick }; };
+    const R = n > 1 ? [go(0, n - 1), go(1, n)] : [{ best: a[0], pick: [0], B: [] }], X0 = r * 1.35 + 1.1;
+    const scene = (run, k, end) => { const q = run >= 0 && k >= 0 && !end ? R[run].B[k] : null, out = n > 1 && run >= 0 && !end ? (run ? 0 : n - 1) : -1, win = end ? R.find((x) => x.best === Math.max(...R.map((y) => y.best))) : null, all = run >= 0 && k >= R[run].B.length ? R[run] : null;
+      return [
+        ...a.map((v, i) => Box(`h${i}`, at(i)[0], 0, at(i)[1], i === out ? '✕' : v, win ? (win.pick.includes(i) ? 'g' : 'n') : all ? (all.pick.includes(i) ? 'g' : i === out ? 'r' : 'n') : i === out ? 'r' : q && i === q.i ? 'y' : q && i < q.i && i >= (run ? 1 : 0) ? 'a' : 'n', { w: 1.15, h: .85, d: 1, note: true, o: i === out ? .4 : win && !win.pick.includes(i) ? .4 : 1 })),
+        ...(n > 2 ? a.map((_, i) => Link(`w${i}`, `h${i}`, `h${(i + 1) % n}`, i === out || (i + 1) % n === out ? 'r' : 'm', { line: true, fade: i === out || (i + 1) % n === out ? .25 : .8 })) : []),
+        ...(q ? [Box('rob', X0 + 1.3, 0, -.9, `${q.two} + ${a[q.i]}`, 'n', { w: 2, h: .36, d: .9, note: true, ...(q.two + a[q.i] >= q.one ? { told: 'g' } : {}) }), Text('robt', X0 - .55, .1, -.9, 'ROB', 'm', { size: .42 }), Box('skip', X0 + 1.3, 0, .5, q.one, 'n', { w: 2, h: .36, d: .9, note: true, ...(q.one >= q.two + a[q.i] ? { told: 'g' } : {}) }), Text('skipt', X0 - .55, .1, .5, 'SKIP', 'm', { size: .42 })] : []),
+        ...R.map((x, j) => (end || (all && j <= run) || j < run) && n > 1 && Text(`res${j}`, X0 + 1.1, .1, 1.7 + j * .7, `RUN ${j + 1}: ${x.best}`, win === x ? 'g' : 'a', { size: .42, w: 2 })),
+      ]; };
+    if (n === 1) { S.push({ s: scene(-1, -1, true), v: { answer: a[0] }, l: 'one', c: 'g', t: tr(`Only one house: ${a[0]}`, `Sirf ek ghar: ${a[0]}`), m: tr('It has no neighbour, so just take it.', 'Uska koi padosi nahi, bas le lo.') }); return S; }
+    R.forEach((x, j) => { S.push({ s: scene(j, -1), v: { two: 0, one: 0 }, l: j ? 'second' : 'init', c: 'n', t: j ? tr('Run 2: leave out the first house', 'Run 2: pehla ghar bahar') : tr('Run 1: leave out the last house', 'Run 1: aakhri ghar bahar'), m: tr('The circle is cut and becomes a straight street.', 'Gola kat gaya aur seedhi gali ban gayi.') });
+      x.B.forEach((q, k) => { const v = q.two + a[q.i], p = v > q.one ? 0 : v < q.one ? 1 : 2; S.push({ s: scene(j, k), e: `max(${q.two} + ${chip(a[q.i], 'y')}, ${q.one}) = ${chip(q.b, 'g')}`, v: { run: j + 1, i: q.i, two: q.two, one: q.one }, l: p === 1 ? 'skip' : 'rob', c: 'gbp'[p], p, t: [tr(`Rob it: ${q.b}`, `Looto: ${q.b}`), tr(`Skip it: ${q.b}`, `Chhodo: ${q.b}`), tr(`Equal: ${q.b}`, `Barabar: ${q.b}`)][p], m: p === 1 ? tr(`Robbing gives only ${v}, because the house before must be skipped.`, `Lootne se sirf ${v}, kyunki pichla ghar chhodna padta hai.`) : p ? tr('Robbing and skipping give the same.', 'Lootna aur chhodna same dete hain.') : tr(`${a[q.i]} here plus ${q.two} from up to two houses back. Skipping leaves ${q.one}.`, `Yahan ${a[q.i]} plus do ghar pehle tak ${q.two}. Chhodne par ${q.one}.`) }); }); });
+    const v = Math.max(R[0].best, R[1].best); S.push({ s: scene(1, 99, true), v: { answer: v }, l: 'done', c: 'g', t: tr(`Best: max(${R[0].best}, ${R[1].best}) = ${v}`, `Best: max(${R[0].best}, ${R[1].best}) = ${v}`), m: tr('No two green houses touch, not even across the cut.', 'Koi do hare ghar padosi nahi, kaat ke paar bhi nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Two straight runs', 'Do seedhe run'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => Math.max(1, 2 * (a.length - 1)) },
+  why: tr('One extra run is all the circle costs.', 'Gole ki keemat sirf ek extra run hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Partition Equal Subset Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Partition Equal Subset Sum', time: 'O(n · sum)', space: 'O(sum)',
+  problem: tr('Can the numbers be split into two groups with the same sum?', 'Kya numbers ko barabar jod wale do groups mein baant sakte hain?'),
+  idea: {
+    title: tr('A balance scale', 'Tarazu'),
+    story: tr('Two pans of a scale must hold the same. All weights together make a total, so each pan needs exactly half. Forget the second pan: if one pan reaches half, the other one is right by itself. Now collect which sums one pan can reach. Each new weight copies all sums found so far and shifts them on by its own weight.', 'Tarazu ke dono palde barabar hone chahiye. Saare weights ka ek total hai, isliye har palde ko theek aadha chahiye. Doosra palda bhool jao: ek aadha ho gaya to doosra apne aap sahi. Ab dekho ek palda kaunse sums bana sakta hai. Har naya weight ab tak ke saare sums copy karke apne weight jitna aage khiskata hai.'),
+    map: [[tr('What one pan needs', 'Ek palde ko chahiye'), '<b class="ty">half = sum / 2</b>'], [tr('Sums we can reach', 'Jo sums ban sakte hain'), '<b class="ta">can[s]</b>'], [tr('Add the new weight', 'Naya weight jodo'), '<b class="tg">can[s] |= can[s - x]</b>']],
+    trick: tr('If the total is <b>odd</b>, the answer is no at once.', 'Total <b>odd</b> ho to jawab turant nahi.'),
+    when: [tr('Split into two equal parts', 'Do barabar hisse'), tr('Can a sum be reached exactly?', 'Kya exact sum ban sakta hai?'), tr('Each number once', 'Har number ek baar')],
+    trap: tr('going through the sums from small to large. Then one weight is used <b>twice</b>. Go from large to small.', 'sums ko chhote se bade chalana. Phir ek weight <b>do baar</b> lag jata hai. Bade se chhote chalo.'),
+  },
+  legend: [['a', tr('Can be reached', 'Ban sakta hai')], ['b', tr('New with this weight', 'Is weight se naya')], ['y', tr('Half', 'Aadha')]],
+  badge: (i) => ['TOTAL', i.a.reduce((s, x) => s + x, 0)],
+  ask: tr('What does this weight change?', 'Is weight se kya badalta hai?'),
+  choices: [[tr('Half is reached', 'Aadha ban gaya'), '', 'g'], [tr('New sums, not half', 'Naye sums, aadha nahi'), '', 'b'], [tr('Nothing new', 'Kuch naya nahi'), '', 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 7, total up to 32)', 'Numbers (1 se 7, total 32 tak)'), value: '3, 1, 5, 2, 7' }],
+  parse(r) { const a = ints(r.nums, 'nums', 1, 7, 1, 32); if (a.reduce((s, x) => s + x, 0) > 32) throw bad('The total may be at most 32.', 'Total zyada se zyada 32.'); return { a }; },
+  random: () => ({ nums: randList(rand(4, 5), 1, 6).join(', ') }),
+  cam: { yaw: -.06, pitch: .56 }, pace: 2600,
+  code: `
+boolean canPartition(int[] nums) {
+    int sum = 0;
+    for (int x : nums) sum += x;
+    if (sum % 2 == 1) return false;        //@odd
+    int half = sum / 2;                    //@init
+    boolean[] can = new boolean[half + 1]; //@init
+    can[0] = true;                         //@init
+    for (int x : nums)
+        for (int s = half; s >= x; s--)    //@new,none
+            if (can[s - x]) can[s] = true; //@new
+    return can[half];                      //@done
+}`,
+  run({ a }) {
+    const S = [], T = a.reduce((s, x) => s + x, 0), n = a.length, H = T / 2;
+    if (T % 2) { S.push({ s: Row('w', a), v: { answer: false }, l: 'odd', c: 'r', t: tr(`Total ${T} is odd: false`, `Total ${T} odd hai: false`), m: tr('Two equal groups always have an even total.', 'Do barabar groups ka total hamesha even hota hai.') }); return S; }
+    let can = new Set([0]); const by = { 0: [] }, w = Math.min(1.1, 12 / (H + 1));
+    const scene = (i, o = {}) => { const { fresh = [], group } = o, x = a[i];
+      return [
+        ...(group ? [1, 0].flatMap((side) => { const l = a.map((_, k) => k).filter((k) => group.includes(k) === !!side), sum = l.reduce((s, k) => s + a[k], 0); let y = .35; return [Box(`pan${side}`, side ? -2.4 : 2.4, .15, -2.6, null, 'y', { w: 2.6, h: .14, d: 1.4, note: true }), Text(`pt${side}`, side ? -2.4 : 2.4, .1, -1.55, sum, 'y', { size: .55 }), ...l.map((k, q) => Box(`w${k}`, (side ? -2.4 : 2.4) + X(q % 3, 3, .82), y + Math.floor(q / 3) * .7, -2.6, a[k], side ? 'g' : 'b', { w: .74, h: .62, d: .8, note: true }))]; }) : a.map((v, k) => Box(`w${k}`, X(k, n, 1.1), 0, -2.6, v, k === i ? 'b' : k < i ? 'a' : 'n', { h: .62, note: true, o: k > i ? .5 : 1 }))),
+        ...times(H + 1, (s) => Box(`s${s}`, X(s, H + 1, w), 0, .8, s, can.has(s) ? 'a' : s === H ? 'y' : 'n', { w: w - .1, h: can.has(s) ? .4 : .18, d: .95, note: true, o: can.has(s) || s === H || fresh.includes(s) ? 1 : .45, ...(fresh.includes(s) ? { told: s === H ? 'g' : 'b' } : {}), ...(group && s === H ? { c: 'g' } : {}) })), Text('half', X(H, H + 1, w), .1, 1.65, 'HALF', 'y', { size: .38 }),
+        ...fresh.map((s) => Link(`f${s}`, `s${s - x}`, `s${s}`, s === H ? 'g' : 'b', { bend: Math.min(1.6, .35 + .14 * x * w), flow: true, tell: true })),
+      ]; };
+    S.push({ s: scene(-1), v: { sum: T, half: H }, l: 'init', c: 'n', t: tr(`Each pan needs ${H}`, `Har palde ko ${H} chahiye`), m: tr('An empty pan has the sum 0. The row shows which sums one pan can reach.', 'Khaali palde ka sum 0. Row dikhati hai ek palda kaunse sums bana sakta hai.') });
+    a.forEach((x, i) => { const fresh = [...can].map((s) => s + x).filter((s) => s <= H && !can.has(s)).sort((p, q) => p - q), was = can.has(H), hit = fresh.includes(H), p = hit ? 0 : fresh.length ? 1 : 2; fresh.forEach((s) => { by[s] = [...by[s - x], i]; });
+      if (!was) S.push({ s: scene(i, { fresh }), v: { x, 'new sums': fresh.join(' ') || '–', half: H }, l: fresh.length ? 'new' : 'none', c: 'gbn'[p], p, t: hit ? tr(`Weight ${x}: ${H - x} + ${x} = ${H}, half reached`, `Weight ${x}: ${H - x} + ${x} = ${H}, aadha ban gaya`) : fresh.length ? tr(`Weight ${x}: new sums ${fresh.join(', ')}`, `Weight ${x}: naye sums ${fresh.join(', ')}`) : tr(`Weight ${x}: nothing new`, `Weight ${x}: kuch naya nahi`), m: fresh.length ? tr(`Every known sum is shifted on by ${x}. The old sums stay, because the weight may go into the other pan.`, `Har pata sum ${x} aage khiskta hai. Purane sums rehte hain, kyunki weight doosre palde mein ja sakta hai.`) : tr(`Every sum plus ${x} is known already or larger than ${H}.`, `Har sum plus ${x} pehle se hai ya ${H} se bada.`) });
+      fresh.forEach((s) => can.add(s)); });
+    const ok = can.has(H); S.push({ s: scene(n, ok ? { group: by[H] } : {}), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr(`Balanced: ${H} and ${H}`, `Barabar: ${H} aur ${H}`) : tr(`${H} cannot be reached: false`, `${H} nahi banta: false`), m: ok ? tr(`One pan holds ${by[H].map((k) => a[k]).join(' + ')}, the rest is on the other.`, `Ek palde mein ${by[H].map((k) => a[k]).join(' + ')}, baaki doosre mein.`) : tr('No group of numbers has exactly half of the total.', 'Koi group theek aadha nahi banata.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps (half = 100)', 'steps (aadha = 100)'),
+  slow: { name: tr('Try every split', 'Har baantwara try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Row of sums', 'Sums ki row'), big: 'O(n · sum)', grow: (n) => 100 * n, count: ({ a }) => { const T = a.reduce((s, x) => s + x, 0); return T % 2 ? a.length : a.reduce((s, x) => s + Math.max(0, T / 2 - x + 1), 0); } },
+  why: tr('Many groups have the same sum. The row remembers each sum only once.', 'Kai groups ka sum same hota hai. Row har sum ek hi baar yaad rakhti hai.'),
+});
+</script>
+</body>
+</html>

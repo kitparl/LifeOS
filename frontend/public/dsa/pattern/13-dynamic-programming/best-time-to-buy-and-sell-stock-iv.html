@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Best Time to Buy and Sell Stock IV · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Best Time to Buy and Sell Stock IV', time: 'O(k · n)', space: 'O(n)',
+  problem: tr('Buy and sell a share at most k times, one trade after the other. What is the biggest profit?', 'Share zyada se zyada k baar khareedo aur becho, ek ke baad ek. Sabse bada profit?'),
+  idea: {
+    title: tr('A card with k stamps', 'k stamp wala card'),
+    story: tr('Each trade costs one stamp. First find the best profit for every day with one stamp. Then ask: what could I do with one stamp more? On each day you either do nothing, or you sell today. If you sell, you bought on some earlier day, and up to that day you had the best profit with one stamp less. That best buying day does not need a new search, one number remembers it.', 'Har trade ek stamp leta hai. Pehle ek stamp ke saath har din ka best profit nikalo. Phir poocho: ek stamp aur ho to? Har din ya kuch nahi karte, ya aaj bechte ho. Bechte ho to kisi pehle din khareeda tha, aur us din tak ek stamp kam wala best profit tha. Best khareed ka din dobara dhoondna nahi padta, ek number yaad rakhta hai.'),
+    map: [[tr('Do nothing today', 'Aaj kuch nahi'), '<b class="ta">next[d - 1]</b>'], [tr('Sell today', 'Aaj becho'), '<b class="tg">prices[d] + hold</b>'], [tr('Best buying day so far', 'Ab tak ka best khareed din'), '<b class="tb">hold = max(done[b] - prices[b])</b>']],
+    trick: tr('<b>hold</b> is the money left right after the best purchase. It saves a whole loop over all buying days.', '<b>hold</b> best khareed ke theek baad bacha paisa hai. Isse khareed ke dinon ka poora loop bachta hai.'),
+    when: [tr('At most k times', 'Zyada se zyada k baar'), tr('Solve for 1, then 2, then 3', '1 ke liye, phir 2, phir 3'), tr('One trade after the other', 'Ek trade ke baad doosra')],
+    trap: tr('writing one variable for each phase as in part III. Here <b>k is an input</b>, so you need a loop.', 'part III jaise har phase ka variable likhna. Yahan <b>k input hai</b>, isliye loop chahiye.'),
+  },
+  legend: [['y', tr('Today', 'Aaj')], ['b', tr('Best buying day', 'Best khareed din')], ['a', tr('Best so far', 'Ab tak ka best')]],
+  badge: (i) => ['TRADES', i.k],
+  ask: tr('Is it worth selling today?', 'Kya aaj bechna faydemand hai?'),
+  choices: [[tr('Do nothing', 'Kuch nahi'), '', 'a'], [tr('Both equal', 'Dono barabar'), '', 'n'], [tr('Sell today', 'Aaj becho'), '', 'g']],
+  inputs: [{ key: 'k', label: tr('Trades k (1 to 4)', 'Trades k (1 se 4)'), value: '2' }, { key: 'prices', label: tr('Prices (1 to 8 numbers)', 'Prices (1 se 8 numbers)'), value: '3, 2, 6, 5, 0, 3' }],
+  parse: (r) => ({ k: int(r.k, 'k', 1, 4), a: ints(r.prices, 'prices', 1, 8, 0, 999) }), random: () => ({ k: String(rand(2, 3)), prices: randList(rand(6, 7), 1, 9).join(', ') }),
+  cam: { yaw: -.06, pitch: .56 }, pace: 2400,
+  code: `
+int maxProfit(int k, int[] prices) {
+    int n = prices.length;
+    int[] done = new int[n];               // 0 trades //@init
+    for (int t = 1; t <= k; t++) {
+        int[] next = new int[n];
+        int hold = -prices[0];             //@first
+        for (int d = 1; d < n; d++) {
+            int sell = prices[d] + hold;   //@wait,sell,tie
+            next[d] = Math.max(next[d - 1], sell);  //@wait,sell,tie
+            hold = Math.max(hold, done[d] - prices[d]);
+        }
+        done = next;                       //@done
+    }
+    return done[n - 1];                    //@done
+}`,
+  run({ k, a }) {
+    const { S, add, skip } = Story(23), n = a.length, D = [Array(n).fill(0)], H = {}, top = Math.max(...a, 1), g = Math.min(1.35, 10.5 / n), x0 = .9; for (let t = 1; t <= k; t++) { const r = [0]; let b = 0; for (let d = 1; d < n; d++) { H[`${t}_${d}`] = b; r.push(Math.max(r[d - 1], a[d] + D[t - 1][b] - a[b])); if (D[t - 1][d] - a[d] > D[t - 1][b] - a[b]) b = d; } D.push(r); }
+    const trades = []; for (let t = k, d = n - 1; t > 0 && d > 0;) { if (D[t][d] === D[t][d - 1]) d--; else { const b = H[`${t}_${d}`]; trades.unshift([b, d]); d = b; t--; } }
+    const px = (d) => x0 + X(d, n, g), scene = (t, d, end) => { const b = t ? H[`${t}_${d}`] : null; return [
+      ...a.map((p, i) => { const q = end ? trades.findIndex((z) => z.includes(i)) : -1; return Box(`p${i}`, px(i), 0, -2.4, p, q >= 0 ? 'gbpa'[q] : t && i === d ? 'y' : t && i === b ? 'b' : 'n', { w: g - .16, h: .45 + (1.5 * p) / top, d: .85, note: true, o: end && q < 0 ? .4 : 1 }); }), Text('pt', px(0) - g / 2 - 1.1, .1, -2.4, 'price', 'm', { size: .42, w: 1.2 }),
+      ...(end ? trades.map(([x, y], i) => Link(`t${i}`, `p${x}`, `p${y}`, 'gbpa'[i], { t: `+${a[y] - a[x]}`, bend: .8, flow: true })) : t ? [Link('hold', `p${b}`, `p${d}`, 'b', { bend: .8, flow: true })] : []),
+      ...Memo(times(k + 1, (i) => `${i} trade${i === 1 ? '' : 's'}`), Array(n).fill(''), (r, c) => { const known = end || !r || !c || (t && (r < t || (r === t && c < d))); return known ? [D[r][c], end && r === k && c === n - 1 ? 'g' : 'a', { o: end && !(r === k && c === n - 1) ? .55 : t && r < t - 1 ? .5 : 1 }] : [null, 'n', { o: .4 }]; }, { x: x0, z: .35 + k * .2, w: g, d: .9, ...(t && !end ? { now: [t, d, D[t][d]], from: [[t, d - 1, '', D[t][d] === D[t][d - 1]], [t - 1, b, '', D[t][d] > D[t][d - 1]]] } : {}) }),
+    ]; };
+    S.push({ s: scene(0, 0), v: { k, days: n }, l: ['init', 'first'], c: 'n', t: tr('Without a trade the profit is 0', 'Bina trade ke profit 0'), m: tr('Each row allows one trade more. On the first day nothing can be sold yet.', 'Har row ek trade zyada deti hai. Pehle din kuch bech nahi sakte.') });
+    for (let t = 1; t <= k; t++) for (let d = 1; d < n; d++) { const b = H[`${t}_${d}`], hold = D[t - 1][b] - a[b], s = a[d] + hold, w = D[t][d - 1], v = D[t][d], p = s > w ? 2 : s === w ? 1 : 0;
+      add(() => ({ s: scene(t, d), e: `max(${chip(w, 'a')}, ${a[d]} + ${chip(hold, 'b')}) = ${chip(v, 'g')}`, v: { t, d, hold, sell: s }, l: ['wait', 'tie', 'sell'][p], c: 'ang'[p], p, t: [tr(`Selling gives ${s}, waiting keeps ${w}`, `Bechne se ${s}, ruk kar ${w}`), tr(`Both give ${v}`, `Dono se ${v}`), tr(`Sell for ${a[d]}: profit ${v}`, `${a[d]} mein becho: profit ${v}`)][p], m: tr(`Best purchase: for ${a[b]}, with ${D[t - 1][b]} earned before. That leaves ${hold}.`, `Best khareed: ${a[b]} mein, pehle ${D[t - 1][b]} kamaya tha. Bacha ${hold}.`) })); }
+    skip(scene(0, 0), 'sell'); const v = D[k][n - 1];
+    S.push({ s: scene(k, n - 1, true), v: { answer: v }, l: 'done', c: v ? 'g' : 'n', t: tr(`Biggest profit: ${v}`, `Sabse bada profit: ${v}`), m: trades.length ? tr(`${trades.map(([x, y]) => `${a[x]} to ${a[y]}`).join(', ')}. That is ${trades.length} trade${trades.length > 1 ? 's' : ''}.`, `${trades.map(([x, y]) => `${a[x]} se ${a[y]}`).join(', ')}. Yaani ${trades.length} trade.`) : tr('The price never rises, so no trade is worth it.', 'Price kabhi nahi badhta, koi trade faydemand nahi.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 15, 100], unit: tr('steps (k = 3)', 'steps (k = 3)'),
+  slow: { name: tr('Try every plan', 'Har plan try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('One row per trade', 'Har trade ki ek row'), big: 'O(k · n)', grow: (n) => 3 * n, count: ({ a, k }) => k * a.length },
+  why: tr('hold carries the best purchase along, so every cell takes one comparison.', 'hold best khareed saath le jata hai, isliye har cell mein ek hi comparison.'),
+});
+</script>
+</body>
+</html>

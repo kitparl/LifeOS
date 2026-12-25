@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Path Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Path Sum', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('Walk from the top left to the bottom right, only right or down. What is the smallest sum on the way?', 'Upar left se neeche right tak chalo, sirf right ya neeche. Raaste ka sabse chhota jod kya hai?'),
+  idea: {
+    title: tr('Toll roads in a city', 'Shehar ki toll roads'),
+    story: tr('Every crossing in a city costs a toll. You drive only east or south. How cheaply can you stand at a crossing? You came from the north or from the west, and both have already written their cheapest total on a sign. Take the cheaper sign, add your own toll and write a new sign. The sign at the last crossing is the answer.', 'Shehar ke har chowk par toll hai. Tum sirf right ya neeche jaate ho. Kisi chowk tak sabse sasta kaise? Tum upar se aaye ya left se, aur dono ne apna sabse sasta total board par likha hai. Sasta board lo, apna toll jodo aur naya board likho. Aakhri chowk ka board jawab hai.'),
+    map: [[tr('Sign above', 'Upar ka board'), tr('<b class="ta">best[c]</b> (old)', '<b class="ta">best[c]</b> (purana)')], [tr('Sign on the left', 'Left ka board'), '<b class="tb">best[c - 1]</b>'], [tr('New sign', 'Naya board'), '<b class="tg">min + grid[r][c]</b>']],
+    trick: tr('One row of signs is enough. Before you overwrite <b>best[c]</b>, it still holds the sign from above.', 'Boards ki ek row kaafi hai. <b>best[c]</b> badalne se pehle usme upar wala board hota hai.'),
+    when: [tr('Cheapest way through a grid', 'Grid mein sabse sasta raasta'), tr('Only right and down', 'Sirf right aur neeche'), tr('No way back', 'Wapas nahi ja sakte')],
+    trap: tr('always walking to the cheaper neighbour. A cheap crossing can lead into an <b>expensive district</b>.', 'hamesha saste padosi par jaana. Sasta chowk <b>mehenge ilaake</b> mein le ja sakta hai.'),
+  },
+  legend: [['y', tr('Crossing now', 'Abhi ka chowk')], ['g', tr('Cheaper sign', 'Sasta board')], ['a', tr('Sign written', 'Board likha hua')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('From where do you come cheaper to the yellow crossing?', 'Peele chowk par kahan se saste mein aate ho?'),
+  choices: [[tr('From above', 'Upar se'), '', 'a'], [tr('From the left', 'Left se'), '', 'b'], [tr('Both the same', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'grid', label: tr('Rows with numbers (max 4 × 5)', 'Rows mein numbers (max 4 × 5)'), value: '1 3 1 2, 1 5 1 4, 4 2 1 1' }],
+  parse: (r) => ({ g: table(r.grid, 'grid', 4, 5, 0, 99) }), random: () => ({ grid: times(rand(3, 4), () => 0).map((_, i, a) => randList(a.length === 3 ? 4 : 3, 1, 9).join(' ')).join(', ') }),
+  cam: { yaw: -.06, pitch: .8 }, pace: 1900,
+  code: `
+int minPathSum(int[][] grid) {
+    int n = grid[0].length;
+    int[] best = new int[n];
+    for (int r = 0; r < grid.length; r++)
+        for (int c = 0; c < n; c++) {
+            int in = r + c == 0 ? 0 : Integer.MAX_VALUE; //@init
+            if (r > 0) in = best[c];                    //@pick
+            if (c > 0) in = Math.min(in, best[c - 1]);  //@pick
+            best[c] = in + grid[r][c];                  //@pick,init
+        }
+    return best[n - 1];                                 //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = g.map((r) => [...r]); for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (r + c) B[r][c] += Math.min(r ? B[r - 1][c] : Infinity, c ? B[r][c - 1] : Infinity);
+    const way = []; for (let r = m - 1, c = n - 1; ;) { way.unshift(`${r}_${c}`); if (!r && !c) break; if (r && (!c || B[r - 1][c] <= B[r][c - 1])) r--; else c--; }
+    const no = (k) => Array(k).fill(''), dx = (n * 1.1 + 1) / 2, on = (r, c) => way.includes(`${r}_${c}`), z = -(m * .95) / 2 - .5;
+    const scene = (r, c, end) => { const best = r + c && !end ? [r ? B[r - 1][c] : Infinity, c ? B[r][c - 1] : Infinity] : [];
+      return [
+        ...Memo(no(m), no(n), (i, j) => [g[i][j], end ? (on(i, j) ? 'g' : 'n') : i === r && j === c ? 'y' : 'n', end && !on(i, j) ? { o: .4 } : null], { id: 'g', x: -dx }), Text('gt', -dx, .1, z, 'TOLL', 'm', { size: .4 }), Text('mt', dx, .1, z, 'CHEAPEST TOTAL', 'a', { size: .4 }),
+        ...Memo(no(m), no(n), (i, j) => (end || i < r || (i === r && j < c) ? [B[i][j], end && on(i, j) ? 'g' : 'a', end && !on(i, j) ? { o: .4 } : null] : [null, 'n', { o: .4 }]), { x: dx, ...(end || r < 0 ? {} : { now: [r, c, B[r][c]], from: [r > 0 && [r - 1, c, '', best[0] <= best[1]], c > 0 && [r, c - 1, '', best[1] <= best[0]]].filter(Boolean) }) }),
+      ]; };
+    S.push({ s: scene(0, 0), v: { 'best[0]': g[0][0] }, l: 'init', c: 'n', t: tr(`At the start you pay ${g[0][0]}`, `Shuru mein ${g[0][0]} dete ho`), m: tr('Left: the tolls. Right: the cheapest total to stand there.', 'Left: toll. Right: wahan tak ka sabse sasta total.') });
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (r + c) { const u = r ? B[r - 1][c] : null, l = c ? B[r][c - 1] : null, p = l == null ? 0 : u == null ? 1 : u < l ? 0 : l < u ? 1 : 2, v = B[r][c];
+      S.push({ s: scene(r, c), e: u != null && l != null ? `min(${u}, ${l}) + ${chip(g[r][c], 'y')} = ${chip(v, 'g')}` : `${u ?? l} + ${chip(g[r][c], 'y')} = ${chip(v, 'g')}`, v: { r, c, above: u ?? '–', left: l ?? '–' }, l: 'pick', c: 'abp'[p], p, t: [tr(`Come from above: ${u}`, `Upar se aao: ${u}`), tr(`Come from the left: ${l}`, `Left se aao: ${l}`), tr(`Both signs say ${u}`, `Dono boards ${u} kehte hain`)][p], m: u == null || l == null ? tr(`At the edge there is only one way in. Plus the toll ${g[r][c]} makes ${v}.`, `Kinare par aane ka ek hi raasta. Toll ${g[r][c]} jod kar ${v}.`) : tr(`Plus the toll ${g[r][c]} makes ${v}.`, `Toll ${g[r][c]} jod kar ${v}.`) }); }
+    S.push({ s: scene(m, 0, true), v: { answer: B[m - 1][n - 1] }, l: 'done', c: 'g', t: tr(`Smallest sum: ${B[m - 1][n - 1]}`, `Sabse chhota jod: ${B[m - 1][n - 1]}`), m: tr(`The green way: ${way.map((k) => { const [r, c] = k.split('_'); return g[r][c]; }).join(' + ')}.`, `Hara raasta: ${way.map((k) => { const [r, c] = k.split('_'); return g[r][c]; }).join(' + ')}.`) });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 200], unit: tr('crossings visited (n × n)', 'chowk dekhe (n × n)'),
+  slow: { name: tr('Drive every route', 'Har raaste par jao'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 4 ** n, count: ({ g }) => { const f = (r, c) => (r === g.length || c === g[0].length ? 0 : 1 + f(r + 1, c) + f(r, c + 1)); return f(0, 0); } },
+  fast: { name: tr('Write signs', 'Boards likho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('Many routes pass the same crossing. Its sign is written once and used by all of them.', 'Kai raaste ek hi chowk se guzarte hain. Uska board ek baar likha jata hai aur sab use karte hain.'),
+});
+</script>
+</body>
+</html>

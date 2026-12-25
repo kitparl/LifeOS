@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stickers to Spell Word · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Stickers to Spell Word', time: 'O(2ᵀ · stickers · T)', space: 'O(2ᵀ)',
+  problem: tr('Cut letters out of word stickers, as many of each as you like. How few stickers spell the target?', 'Word stickers se letters kaato, har sticker jitne chaho. Target ke liye kam se kam kitne stickers?'),
+  idea: {
+    title: tr('The list of missing letters', 'Bache hue letters ki list'),
+    story: tr('You cut letters from a newspaper for a note. All that counts is the list of letters still missing. Each sticker crosses some of them out and leaves a shorter list. Work in rounds: after 1 sticker, after 2 stickers and so on, and collect all possible rest lists. If a list was seen before, ignore it. The first time the list is empty, the round number is the answer.', 'Note ke liye akhbaar se letters kaat rahe ho. Sirf yeh matter karta hai ki kaunse letters abhi baaki hain. Har sticker kuch kaat deta hai aur chhoti list bachti hai. Rounds mein karo: 1 sticker ke baad, 2 ke baad, aur saari possible lists jama karo. List pehle dekhi ho to chhodo. Jab pehli baar list khaali ho, round number jawab hai.'),
+    map: [[tr('Letters still missing', 'Baaki letters'), '<b class="ta">need</b>'], [tr('Cross out with a sticker', 'Sticker se kaato'), '<b class="tb">rest</b>'], [tr('Seen before?', 'Pehle dekha?'), '<b class="tg">used.putIfAbsent(..)</b>']],
+    trick: tr('Always take care of the <b>first missing letter</b>. Some sticker must bring it anyway, so why not now.', 'Hamesha <b>pehle baaki letter</b> ka intezaam karo. Koi sticker use layega hi, to abhi kyun nahi.'),
+    when: [tr('Cover all letters with few pieces', 'Kam tukdon se saare letters'), tr('The target is short', 'Target chhota hai'), tr('Only the rest matters', 'Sirf baaki matter karta hai')],
+    trap: tr('always using the sticker that brings the most letters. A <b>smaller help now</b> can leave a better rest.', 'hamesha sabse zyada letters wala sticker lena. <b>Abhi kam madad</b> baad mein behtar baaki chhod sakti hai.'),
+  },
+  legend: [['y', tr('List now', 'Abhi ki list')], ['b', tr('New rest', 'Naya baaki')], ['g', tr('Nothing missing', 'Kuch baaki nahi')]],
+  badge: (i) => ['TARGET', i.T],
+  ask: tr('What do the stickers do with the yellow list?', 'Stickers peeli list ke saath kya karte hain?'),
+  choices: [[tr('One finishes it', 'Ek poora kar deta hai'), '', 'g'], [tr('New shorter lists', 'Nayi chhoti lists'), '', 'b'], [tr('Nothing new', 'Kuch naya nahi'), '', 'n']],
+  inputs: [{ key: 'stickers', label: tr('Stickers (1 to 4 words)', 'Stickers (1 se 4 words)'), value: 'cat, hat, tea' }, { key: 'target', label: tr('Target (1 to 7 letters)', 'Target (1 se 7 letters)'), value: 'attach' }],
+  parse(r) { const w = r.stickers.split(',').map((x) => letters(x, 'sticker', 1, 10)); if (w.length > 4) throw bad('At most 4 stickers.', 'Zyada se zyada 4 stickers.'); return { w, T: letters(r.target, 'target', 1, 7) }; },
+  random() { const [w, t] = shuffle([['with, example, science', 'thehat'], ['cat, hat, tea', 'hatch'], ['ab, bc, ca', 'aabbcc'], ['note, tone, book', 'notebk'], ['sun, set, nest', 'tennis'], ['pan, cake', 'pancke'], ['do, dog, go', 'goodd']])[0]; return { stickers: w, target: t }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 2500,
+  code: `
+int minStickers(String[] stickers, String target) {
+    char[] t = target.toCharArray();
+    Arrays.sort(t);
+    String all = new String(t);
+    Map<String, Integer> used = new HashMap<>();
+    Queue<String> open = new ArrayDeque<>();
+    used.put(all, 0); open.add(all);                 //@init
+    while (!open.isEmpty()) {
+        String need = open.poll();
+        if (need.isEmpty()) return used.get(need);   //@done
+        for (String s : stickers) {                  //@go,old,end
+            if (s.indexOf(need.charAt(0)) < 0) continue; //@old
+            String rest = need;                      //@go,end
+            for (char c : s.toCharArray())           //@go,end
+                rest = rest.replaceFirst("" + c, ""); //@go,end
+            if (used.putIfAbsent(rest, used.get(need) + 1) == null)
+                open.add(rest);                      //@go,end
+        }
+    }
+    return -1;                                       //@fail
+}`,
+  run({ w, T }) {
+    const { S, add, skip } = Story(22), all = [...T].sort().join(''), id = (x) => `q${x || '_'}`, used = new Map([[all, 0]]), nodes = [{ id: id(all), from: null, t: all, need: all }], open = [all], log = []; let end = null, looks = 0;
+    while (open.length) { const need = open.shift(); if (!need) { end = need; break; } const fresh = [], old = []; w.forEach((s) => { looks++; if (!s.includes(need[0])) return; let r = need; for (const c of s) r = r.replace(c, ''); if (used.has(r)) { old.push([s, r]); return; } used.set(r, used.get(need) + 1); open.push(r); fresh.push([s, r]); nodes.push({ id: id(r), from: id(need), t: r || '✓', need: r, s }); }); log.push({ need, fresh, old }); }
+    const deep = Math.max(...used.values()), by = new Map(nodes.map((q) => [q.id, q])), way = []; if (end === '') for (let q = by.get(id('')); q?.from; q = by.get(q.from)) way.unshift(q);
+    const seen = new Set([id(all)]), wayId = new Set([id(all), ...way.map((q) => q.id)]);
+    const scene = (cur, fresh = [], fin) => [
+      ...Tree(nodes, (q) => { const f = fresh.some(([, r]) => r === q.need); return seen.has(q.id) || f ? { c: fin && wayId.has(q.id) ? 'g' : q.need === cur ? 'y' : !q.need ? 'g' : f ? 'b' : used.get(q.need) < (used.get(cur) ?? 99) ? 'a' : 'n', o: fin && !wayId.has(q.id) ? .4 : 1, ...(f && !fin ? { tell: true } : {}), w: Math.min(1.9, Math.max(1, .5 + q.t.length * .24)) } : null; }, { z: -2.4, dz: Math.min(1.8, 6.5 / Math.max(1, deep)), width: 12.5, gap: 2.4, edge: (q) => ({ t: q.s, c: fin && wayId.has(q.id) ? 'g' : fresh.some(([, r]) => r === q.need) ? 'b' : 'm', fade: 1, flow: fresh.some(([, r]) => r === q.need) || (fin && wayId.has(q.id)), ...(fresh.some(([, r]) => r === q.need) && !fin ? { tell: true } : {}) }) }),
+      ...w.map((s, i) => Box(`s${i}`, X(i, w.length, 2.6), 0, -4.2, s, cur && s.includes(cur[0]) ? 'p' : 'n', { w: 2.3, h: .3, d: .7, note: true, o: cur && !s.includes(cur[0]) ? .35 : 1 })),
+    ];
+    S.push({ s: scene(null), v: { need: all }, l: 'init', c: 'n', t: tr(`Missing at first: ${all}`, `Shuru mein baaki: ${all}`), m: tr('The stickers are at the back. Only the list of missing letters matters, so we sort it.', 'Stickers peeche hain. Sirf baaki letters ki list matter karti hai, isliye sort karte hain.') });
+    log.forEach(({ need, fresh, old }) => { const fin = fresh.find(([, r]) => !r), p = fin ? 0 : fresh.length ? 1 : 2, k = used.get(need); add(() => ({ s: scene(need, fresh), v: { need, 'stickers used': k, new: fresh.map(([, r]) => r || 'empty').join(' ') || '–' }, l: ['end', 'go', 'old'][p], c: 'gbn'[p], p, t: [tr(`${fin?.[0]} brings all that is missing`, `${fin?.[0]} sab baaki le aata hai`), tr(`${need}: ${fresh.map(([s, r]) => `${s} leaves ${r}`).slice(0, 2).join(', ')}`, `${need}: ${fresh.map(([s, r]) => `${s} ke baad ${r}`).slice(0, 2).join(', ')}`), tr(`${need}: nothing new`, `${need}: kuch naya nahi`)][p],
+      m: p === 2 ? (old.length ? tr(`${old[0][0]} would leave ${old[0][1]}, but that list was seen before.`, `${old[0][0]} se ${old[0][1]} bachta, par woh list pehle dekhi hai.`) : tr(`No sticker has the letter ${need[0]}.`, `Kisi sticker mein ${need[0]} nahi.`)) : tr(`Only stickers with ${need[0]} are tried, because that letter must come from somewhere. Now ${k + 1} sticker${k ? 's' : ''} used.`, `Sirf ${need[0]} wale stickers, kyunki woh letter kahin se aana hi hai. Ab ${k + 1} stickers lage.`) })); fresh.forEach(([, r]) => seen.add(id(r))); });
+    skip(scene(null), 'go'); const v = end === '' ? used.get('') : -1;
+    S.push({ s: scene(null, [], v > 0), v: { answer: v }, l: v > 0 ? 'done' : 'fail', c: v > 0 ? 'g' : 'r', t: v > 0 ? tr(`${v} sticker${v > 1 ? 's' : ''}`, `${v} stickers`) : tr('Not possible: -1', 'Possible nahi: -1'), m: v > 0 ? tr(`Use ${way.map((q) => q.s).join(', ')}.`, `Lo: ${way.map((q) => q.s).join(', ')}.`) : tr('The empty list is never reached.', 'Khaali list kabhi nahi milti.') });
+    S.looks = looks; return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 15], unit: tr('stickers tried (3 kinds)', 'stickers try kiye (3 tarah)'),
+  slow: { name: tr('Every row of stickers', 'Stickers ki har row'), big: 'O(stickersᵀ)', grow: (n) => 3 ** n, count: ({ w, T }) => { let s = 0; for (let k = 1; k <= T.length; k++) s += w.length ** k; return s; } },
+  fast: { name: tr('Remember seen lists', 'Dekhi lists yaad rakho'), big: 'O(2ᵀ · stickers)', grow: (n) => 3 * 2 ** n, count: (_, S) => S.looks },
+  why: tr('A target of T letters has at most 2ᵀ rest lists, no matter in which order the stickers were used.', 'T letters ke target ki zyada se zyada 2ᵀ baaki lists hain, chahe stickers kisi order mein lage hon.'),
+});
+</script>
+</body>
+</html>

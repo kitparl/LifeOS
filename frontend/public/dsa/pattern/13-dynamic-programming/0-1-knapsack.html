@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>0/1 Knapsack · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: '0/1 Knapsack', time: 'O(n · capacity)', space: 'O(capacity)',
+  problem: tr('Each item has a weight and a value and can be packed once. What is the most value the bag can carry?', 'Har item ka weight aur value hai, ek hi baar pack hota hai. Bag mein zyada se zyada kitni value?'),
+  idea: {
+    title: tr('Packing for a flight', 'Flight ke liye packing'),
+    story: tr('Your bag may weigh only so much. You look at one item after the other and ask for every bag size: is it better with this item or without? Without it, the old answer stays. With it, you get its value, but its weight is gone. What fits into the rest? That was already answered for the items before.', 'Bag ka weight limited hai. Tum ek ek item dekhte ho aur har bag size ke liye poochte ho: is item ke saath behtar ya bina? Bina iske purana jawab rehta hai. Iske saath value milti hai, par weight kam ho jata hai. Baaki mein kya aayega? Woh pehle wale items ke liye pehle hi nikal chuke ho.'),
+    map: [[tr('Leave it', 'Chhodo'), tr('<b class="ta">best[c]</b> (row above)', '<b class="ta">best[c]</b> (upar ki row)')], [tr('Take it', 'Lo'), '<b class="tb">best[c - w] + value</b>'], [tr('Keep the better one', 'Behtar rakho'), '<b class="tg">Math.max(..)</b>']],
+    trick: tr('With one row go through the sizes <b>from large to small</b>. Then best[c - w] does not contain this item yet.', 'Ek row mein sizes <b>bade se chhote</b> chalo. Tab best[c - w] mein yeh item abhi nahi hota.'),
+    when: [tr('Choose items under a limit', 'Limit mein items chunna'), tr('Each item at most once', 'Har item zyada se zyada ek baar'), tr('Largest value or exact sum', 'Sabse badi value ya exact sum')],
+    trap: tr('sorting by value per weight and taking the best first. That is right for sand, <b>not for whole items</b>.', 'value per weight se sort karke best pehle lena. Ret ke liye sahi, <b>poore items ke liye nahi</b>.'),
+  },
+  legend: [['y', tr('Bag size now', 'Abhi ka bag size')], ['g', tr('Better choice', 'Behtar choice')], ['a', tr('Best value known', 'Best value pata hai')]],
+  badge: (i) => ['BAG', `${i.C} kg`],
+  ask: tr('What is best for the yellow bag size?', 'Peele bag size ke liye kya best?'),
+  choices: [[tr('Take the item', 'Item lo'), '', 'b'], [tr('Leave it', 'Chhodo'), '', 'a'], [tr('Too heavy', 'Bahut bhaari'), '', 'r'], [tr('Both equal', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'weights', label: tr('Weights (1 to 4 items)', 'Weights (1 se 4 items)'), value: '1, 2, 3' }, { key: 'values', label: tr('Values', 'Values'), value: '6, 10, 12' }, { key: 'capacity', label: tr('Bag size (0 to 7)', 'Bag size (0 se 7)'), value: '5' }],
+  parse(r) { const w = ints(r.weights, 'weights', 1, 4, 1, 99), v = ints(r.values, 'values', 1, 4, 0, 999); if (w.length !== v.length) throw bad('Give one value for each weight.', 'Har weight ke liye ek value do.'); return { w, v, C: int(r.capacity, 'capacity', 0, 7) }; },
+  random() { const n = 3; return { weights: randList(n, 1, 4).join(', '), values: randList(n, 3, 15).join(', '), capacity: String(rand(5, 7)) }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2100,
+  code: `
+int findMaxKnapsackProfit(int[] weights, int[] values,
+                          int capacity) {
+    int[] best = new int[capacity + 1];             //@init
+    for (int i = 0; i < weights.length; i++)
+        for (int c = capacity; c >= weights[i]; c--) //@heavy
+            best[c] = Math.max(best[c],              //@leave,take
+                best[c - weights[i]] + values[i]);   //@leave,take
+    return best[capacity];                           //@done
+}`,
+  run({ w, v, C }) {
+    const { S, add, skip } = Story(24), n = w.length, B = [Array(C + 1).fill(0)]; w.forEach((x, i) => B.push(B[i].map((o, c) => (c >= x ? Math.max(o, B[i][c - x] + v[i]) : o))));
+    const pack = (r, c) => { const out = []; for (; r > 0; r--) if (B[r][c] !== B[r - 1][c]) { out.unshift(r - 1); c -= w[r - 1]; } return out; }, front = n / 2 + 2, u = Math.min(1.1, 7 / Math.max(1, C));
+    const scene = (r, c, end) => { let x = (-C * u) / 2; const show = end ? [n, C] : r ? [r, c] : null;
+      return [
+        ...Memo(['nothing', ...w.map((k, i) => `${k} kg = ${v[i]}`)], times(C + 1), (i, j) => (end || i < r || (i === r && j < c) || !i ? [B[i][j], end && i === n && j === C ? 'g' : B[i][j] ? 'a' : 'n', end && i < n ? { o: .5 } : null] : [null, 'n', { o: .4 }]), { w: 1.1, d: 1, ...(end || !r ? {} : { now: [r, c, B[r][c]], from: [[r - 1, c, '', B[r][c] === B[r - 1][c]], ...(c >= w[r - 1] ? [[r - 1, c - w[r - 1], `+ ${v[r - 1]}`, B[r][c] > B[r - 1][c]]] : [])] }) }),
+        C > 0 && Tile('bag', 0, front, C * u + .2, 1, 'y', { t: 'BAG' }), ...(show ? pack(...show).map((i) => { x += w[i] * u; return Box(`p${i}`, x - (w[i] * u) / 2, 0, front, v[i], 'abpg'[i], { w: w[i] * u - .1, h: .4, d: .7, note: true, ...(end ? {} : { tell: true }) }); }) : []),
+      ]; };
+    S.push({ s: scene(0, 0), v: { items: n, capacity: C }, l: 'init', c: 'n', t: tr('Without items the value is 0', 'Bina items value 0'), m: tr('Columns: how much the bag may weigh. Each row allows one more item.', 'Columns: bag kitna bhaari ho sakta hai. Har row ek aur item deti hai.') });
+    for (let i = 1; i <= n; i++) for (let c = 1; c <= C; c++) { const x = w[i - 1], val = v[i - 1], o = B[i - 1][c], t = c >= x ? B[i - 1][c - x] + val : null, p = t == null ? 2 : t > o ? 0 : t < o ? 1 : 3;
+      add(() => ({ s: scene(i, c), e: t == null ? `${chip(o, 'a')} = ${chip(B[i][c], 'g')}` : `max(${o}, ${B[i - 1][c - x]} + ${val}) = ${chip(B[i][c], 'g')}`, v: { item: i, size: c, leave: o, take: t ?? '–' }, l: ['take', 'leave', 'heavy', 'leave'][p], c: 'barp'[p], p, t: [tr(`Size ${c}: take it, ${t}`, `Size ${c}: lo, ${t}`), tr(`Size ${c}: leave it, ${o}`, `Size ${c}: chhodo, ${o}`), tr(`${x} kg does not fit into ${c}`, `${x} kg, ${c} mein nahi aata`), tr(`Size ${c}: ${o} both ways`, `Size ${c}: dono tarah ${o}`)][p],
+        m: t == null ? tr(`The value from the row above stays: ${o}.`, `Upar ki row ki value rehti hai: ${o}.`) : tr(`With it: ${val} plus the best for the other ${c - x} kg, that is ${t}. Without it: ${o}.`, `Iske saath: ${val} plus baaki ${c - x} kg ka best, yaani ${t}. Bina: ${o}.`) })); }
+    skip(scene(n, C + 1), 'take'); const p = pack(n, C), a = B[n][C];
+    S.push({ s: scene(n, C, true), v: { answer: a }, l: 'done', c: a ? 'g' : 'r', t: tr(`Best value: ${a}`, `Best value: ${a}`), m: p.length ? tr(`Packed: ${p.map((i) => `${w[i]} kg`).join(', ')}.`, `Pack kiya: ${p.map((i) => `${w[i]} kg`).join(', ')}.`) : tr('Nothing useful fits.', 'Kuch kaam ka nahi aata.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps (bag size 100)', 'steps (bag size 100)'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ w }) => 2 ** (w.length + 1) - 1 },
+  fast: { name: tr('One row per item', 'Har item ki ek row'), big: 'O(n · capacity)', grow: (n) => 100 * n, count: ({ w, C }) => w.reduce((s, x) => s + Math.max(0, C - x + 1), 0) },
+  why: tr('For the next item only the free weight matters, not which items are inside.', 'Agle item ke liye sirf khaali weight matter karta hai, andar kya hai woh nahi.'),
+});
+</script>
+</body>
+</html>

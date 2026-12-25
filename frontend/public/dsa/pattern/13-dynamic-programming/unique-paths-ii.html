@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unique Paths II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Unique Paths II', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('A robot goes only right or down. 1 is an obstacle. In how many ways does it reach the bottom right?', 'Robot sirf right ya neeche jaata hai. 1 obstacle hai. Neeche right tak kitne raaste hain?'),
+  idea: {
+    title: tr('Water in a garden', 'Bageeche mein paani'),
+    story: tr('Think of a garden with beds in rows. At the top left 1 bucket flows in, and every bed passes everything it gets on to the right and downwards. A bed receives what comes from above plus what comes from the left. A rock lets nothing through, so behind it less arrives. The amount in the last bed is the number of ways.', 'Rows mein kyaariyon wala bageecha socho. Upar left se 1 balti aati hai, aur har kyaari apna sab kuch right aur neeche dono ko deti hai. Ek kyaari ko upar wala plus left wala milta hai. Patthar kuch nahi guzarne deta, isliye uske peeche kam aata hai. Aakhri kyaari mein jitna hai, utne raaste.'),
+    map: [[tr('From above', 'Upar se'), tr('<b class="ta">ways[c]</b> (old)', '<b class="ta">ways[c]</b> (purana)')], [tr('From the left', 'Left se'), '<b class="tb">ways[c - 1]</b>'], [tr('Rock', 'Patthar'), '<b class="tr">ways[c] = 0</b>']],
+    trick: tr('Start with <b>ways[0] = 1</b>. Then the first row and column need no special code.', '<b>ways[0] = 1</b> se shuru karo. Phir pehli row aur column ke liye alag code nahi chahiye.'),
+    when: [tr('Count ways in a grid', 'Grid mein raaste ginna'), tr('Only right and down', 'Sirf right aur neeche'), tr('Some cells are blocked', 'Kuch cells band hain')],
+    trap: tr('filling the whole first row with 1. Behind a rock in that row <b>nothing</b> arrives, so it must be 0.', 'poori pehli row mein 1 bharna. Us row mein patthar ke peeche <b>kuch nahi</b> aata, isliye 0 hona chahiye.'),
+  },
+  legend: [['y', tr('Bed now', 'Abhi ki kyaari')], ['b', tr('Flows in', 'Yahan se aata hai')], ['r', tr('Rock', 'Patthar')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many ways lead to the yellow cell?', 'Peele cell tak kitne raaste?'),
+  inputs: [{ key: 'obstacleGrid', label: tr('Rows with 0 and 1 (max 4 × 6)', 'Rows mein 0 aur 1 (max 4 × 6)'), value: '0 0 0 0, 0 1 0 0, 0 0 0 1, 0 0 0 0' }],
+  parse: (r) => ({ g: table(r.obstacleGrid, 'grid', 4, 6, 0, 1) }), random: () => { const m = rand(3, 4), n = rand(4, 5); return { obstacleGrid: times(m, (r) => times(n, (c) => (r + c && r + c < m + n - 2 && Math.random() < .2 ? 1 : 0)).join(' ')).join(', ') }; },
+  cam: { yaw: -.16, pitch: .66 }, pace: 1800,
+  code: `
+int uniquePathsWithObstacles(int[][] obstacleGrid) {
+    int n = obstacleGrid[0].length;
+    int[] ways = new int[n];
+    ways[0] = 1;                           //@init
+    for (int[] row : obstacleGrid)
+        for (int c = 0; c < n; c++)
+            if (row[c] == 1) ways[c] = 0;  //@rock
+            else if (c > 0)                //@add
+                ways[c] += ways[c - 1];    //@add
+    return ways[n - 1];                    //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, W = g.map((r) => r.map(() => 0)); for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) W[r][c] = g[r][c] ? 0 : r + c ? (r ? W[r - 1][c] : 0) + (c ? W[r][c - 1] : 0) : 1;
+    const no = (k) => Array(k).fill('');
+    const scene = (r, c, end) => Memo(no(m), no(n), (i, j) => (g[i][j] ? ['✕', 'r', { h: .36 }] : end || i < r || (i === r && j < c) || !(i + j) ? [W[i][j], i === m - 1 && j === n - 1 ? 'g' : W[i][j] ? 'a' : 'n'] : [null, 'n', { o: .45 }]), { w: 1.3, d: 1.15, ...(end || r < 0 ? {} : { now: [r, c, W[r][c]], from: [r > 0 && [r - 1, c, ''], c > 0 && [r, c - 1, '']].filter((q) => q && !g[q[0]][q[1]]) }) });
+    S.push({ s: scene(-1, 0), v: { 'ways[0]': 1 }, l: 'init', c: 'n', t: g[0][0] ? tr('The start itself is blocked', 'Start khud band hai') : tr('One way to stand at the start', 'Start par hone ka 1 raasta'), m: tr('Red cells are rocks. Every other cell adds what comes from above and from the left.', 'Laal cells patthar hain. Baaki har cell upar aur left se aane wala jodta hai.') });
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (r + c && !g[r][c]) { const u = r ? W[r - 1][c] : 0, l = c ? W[r][c - 1] : 0, v = W[r][c], ru = r > 0 && g[r - 1][c], rl = c > 0 && g[r][c - 1];
+      add(() => ({ s: scene(r, c), e: `${chip(u, 'b')} + ${chip(l, 'b')} = ${chip(v, 'g')}`, v: { r, c, above: u, left: l }, l: 'add', c: v ? 'a' : 'n', ...Guess(v, v + 1, u * l + 2 === v ? v + 3 : u * l + 2), t: tr(`${u} + ${l} = ${v}`, `${u} + ${l} = ${v}`), m: ru && rl ? tr('Rocks above and on the left: nobody gets here.', 'Upar aur left dono patthar: yahan koi nahi aata.') : ru ? tr('The rock above lets nothing through.', 'Upar ka patthar kuch nahi guzarne deta.') : rl ? tr('The rock on the left lets nothing through.', 'Left ka patthar kuch nahi guzarne deta.') : !r || !c ? tr('At the edge there is only one side to come from.', 'Kinare par aane ki ek hi taraf hai.') : tr('Everything from above and everything from the left arrives here.', 'Upar ka sab aur left ka sab yahan aata hai.') })); }
+    skip(scene(m, 0, true), 'add'); const v = W[m - 1][n - 1];
+    S.push({ s: scene(m, 0, true), v: { answer: v }, l: g[m - 1][n - 1] ? ['rock', 'done'] : 'done', c: v ? 'g' : 'r', t: tr(`${v} way${v === 1 ? '' : 's'} to the corner`, `Kone tak ${v} raaste`), m: v ? tr('No path was walked, we only added numbers.', 'Koi raasta chala nahi, sirf numbers jode.') : tr('The rocks block every way.', 'Pattharon ne har raasta band kar diya.') });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 100], unit: tr('cells visited (n × n)', 'cells dekhe (n × n)'),
+  slow: { name: tr('Walk every way', 'Har raaste par chalo'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 4 ** n, count: ({ g }) => { const f = (r, c) => (r === g.length || c === g[0].length || g[r][c] ? 1 : 1 + f(r + 1, c) + f(r, c + 1)); return f(0, 0); } },
+  fast: { name: tr('Add two neighbours', 'Do padosi jodo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('The number of ways explodes, the number of cells does not.', 'Raaston ki ginti bahut badhti hai, cells ki nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Palindromic Subsequences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Palindromic Subsequences', time: 'O(100 · n)', space: 'O(100)',
+  problem: tr('Choose 5 digits in order that read the same from both sides. In how many ways is that possible?', 'Order mein 5 digits chuno jo dono taraf se same padhe jaayein. Kitne tareekon se?'),
+  idea: {
+    title: tr('Two frames around a picture', 'Photo ke do frame'),
+    story: tr('A palindrome of 5 looks like a b m b a. The middle m may be anything. So take each place as the picture in the middle and look at the frames: on the left you need first a, then b, on the right first b, then a. Count how often each pair a b occurs on the left and how often the mirrored pair b a occurs on the right. Multiply, because every left pair fits every right pair.', '5 ka palindrome a b m b a jaisa hai. Beech ka m kuch bhi ho sakta hai. Har jagah ko beech ki photo maano aur frames dekho: left mein pehle a phir b, right mein pehle b phir a. Gino left mein har jodi a b kitni baar, aur right mein ulti jodi b a kitni baar. Guna karo, kyunki har left jodi har right jodi ke saath baithti hai.'),
+    map: [[tr('Pairs a b before the middle', 'Beech se pehle a b'), '<b class="ta">left[a][b]</b>'], [tr('Pairs b a after the middle', 'Beech ke baad b a'), '<b class="tb">right[b][a]</b>'], [tr('Together', 'Saath mein'), '<b class="tg">left × right</b>']],
+    trick: tr('There are only <b>10 × 10</b> pairs of digits. That is why this stays fast for long strings.', 'Digits ki sirf <b>10 × 10</b> jodiyan hain. Isliye lambi string par bhi fast.'),
+    when: [tr('Palindromes of a fixed small length', 'Fixed chhoti length ke palindromes'), tr('Count, do not list', 'Ginna, likhna nahi'), tr('A middle splits the problem', 'Beech sawaal ko baantta hai')],
+    trap: tr('using int for the product. Two large counts multiplied <b>overflow</b>. Use long and take the modulo.', 'product ke liye int. Do bade counts ka guna <b>overflow</b> karta hai. long lo aur modulo karo.'),
+  },
+  legend: [['y', tr('Middle', 'Beech')], ['a', tr('Pairs on the left', 'Left ki jodiyan')], ['b', tr('Mirrored on the right', 'Right mein ulti')]],
+  badge: (i) => ['DIGITS', i.s.length],
+  ask: tr('How many palindromes have the yellow digit in the middle?', 'Peela digit beech mein ho to kitne palindromes?'),
+  inputs: [{ key: 's', label: tr('Digits (1 to 10)', 'Digits (1 se 10)'), value: '12012321' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 10, /^\d+$/) }), random: () => ({ s: times(rand(7, 9), () => rand(1, 3)).join('') }),
+  cam: { yaw: -.06, pitch: .56 }, pace: 2800,
+  code: `
+int countPalindromes(String s) {
+    long total = 0, mod = 1_000_000_007;
+    long[][] left = new long[10][10], right = new long[10][10];
+    int[] before = new int[10], after = new int[10];
+    for (int i = s.length() - 1; i >= 0; i--) {     //@init
+        int d = s.charAt(i) - '0';                  //@init
+        for (int b = 0; b < 10; b++) right[d][b] += after[b]; //@init
+        after[d]++;                                 //@init
+    }
+    for (char c : s.toCharArray()) {                // the middle
+        int d = c - '0';
+        after[d]--;
+        for (int b = 0; b < 10; b++) right[d][b] -= after[b];
+        for (int a = 0; a < 10; a++)                //@mid,none
+            for (int b = 0; b < 10; b++)            //@mid,none
+                total = (total + left[a][b] * right[b][a]) % mod; //@mid
+        for (int a = 0; a < 10; a++) left[a][d] += before[a];
+        before[d]++;
+    }
+    return (int) total;                             //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, pairs = (t) => { const m = {}; for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const k = t[i] + t[j]; m[k] = (m[k] || 0) + 1; } return m; }; let total = 0; const g = Math.min(1.25, 12 / n), won = [];
+    const scene = (m, list, end) => [
+      ...[...s].map((c, i) => { const used = list.some(([k]) => (i < m && k.includes(c)) || (i > m && k.includes(c))); return Box(`s${i}`, X(i, n, g), 0, -1.8, c, end ? (won[i] ? 'g' : 'n') : i === m ? 'y' : m < 0 ? 'n' : used ? (i < m ? 'a' : 'b') : 'n', { w: g - .15, h: i === m ? .95 : .62, note: true, o: m < 0 || i === m || used || end ? 1 : .45 }); }), ...(end ? [...s].map((_, i) => Text(`w${i}`, X(i, n, g), .05, -.85, won[i] ?? 0, won[i] ? 'g' : 'm', { size: .45 })) : []),
+      ...list.slice(0, 5).flatMap(([k, a, b], r, l) => { const z = .35 + r * .85; return [Box(`l${k}`, -3.6, 0, z, `${k[0]} ${k[1]} : ${a}`, 'a', { w: 2.2, h: .24, d: .7, note: true }), Text(`m${k}`, -1.9, .1, z, '×', 'm', { size: .5 }), Box(`r${k}`, -.2, 0, z, `${k[1]} ${k[0]} : ${b}`, 'b', { w: 2.2, h: .24, d: .7, note: true }), Text(`e${k}`, 1.5, .1, z, '=', 'm', { size: .5 }), Box(`p${k}`, 2.9, 0, z, a * b, 'g', { w: 1.5, h: .24, d: .7, note: true, tell: true })]; }), Text('tot', X(n - 1, n, g) + 1.6, .1, -1.8, `TOTAL ${total}`, 'g', { size: .42, w: 2, ...(m >= 0 && !end ? { tell: true } : {}) }),
+    ];
+    S.push({ s: scene(-1, []), v: { length: n }, l: 'init', c: 'n', t: tr('Look for a b m b a', 'a b m b a dhoondo'), m: n < 5 ? tr('With fewer than 5 digits there is nothing to find.', '5 se kam digits mein kuch nahi milega.') : tr('Two digits must be left on each side, so the first possible middle is place 2.', 'Dono taraf do digits chahiye, isliye pehla beech jagah 2 hai.') });
+    for (let m = 2; m < n - 2; m++) { const A = pairs(s.slice(0, m)), B = pairs(s.slice(m + 1)), list = Object.entries(A).filter(([k]) => B[k[1] + k[0]]).map(([k, a]) => [k, a, B[k[1] + k[0]]]), v = list.reduce((q, [, a, b]) => q + a * b, 0); total += v; won[m] = v;
+      S.push({ s: scene(m, list), e: list.length ? `${list.slice(0, 5).map(([, a, b]) => `${a}·${b}`).join(' + ')}${list.length > 5 ? ' + …' : ''} = ${chip(v, 'g')}` : null, v: { middle: s[m], place: m, found: v, total }, l: v ? 'mid' : 'none', c: v ? 'g' : 'n', ...Guess(v, v + 1, list.length && list.length !== v ? list.length : v + 2), t: tr(`Middle ${s[m]} at place ${m}: ${v}`, `Beech ${s[m]} jagah ${m} par: ${v}`), m: v ? tr(`For example ${list[0][0][0]} ${list[0][0][1]} ${s[m]} ${list[0][0][1]} ${list[0][0][0]}. Every left pair fits every mirrored pair on the right.`, `Jaise ${list[0][0][0]} ${list[0][0][1]} ${s[m]} ${list[0][0][1]} ${list[0][0][0]}. Har left jodi right ki har ulti jodi ke saath baithti hai.`) : tr('No pair on the left has its mirror on the right.', 'Left ki kisi jodi ka ulta right mein nahi.') }); }
+    S.push({ s: scene(-1, [], true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} palindrome${total === 1 ? '' : 's'}`, `${total} palindromes`), m: total ? tr('The number under each digit: how often it is the middle.', 'Har digit ke neeche: woh kitni baar beech mein hai.') : tr('No choice of 5 digits is a palindrome.', '5 digits ki koi choice palindrome nahi.') });
+    return S;
+  },
+  sizes: [10, 20, 50, 100, 1000, 10000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every 5 places', 'Har 5 jagah try karo'), big: 'O(n⁵)', grow: (n) => (n * (n - 1) * (n - 2) * (n - 3) * (n - 4)) / 120, count: ({ s }) => { const n = s.length; return Math.max(0, (n * (n - 1) * (n - 2) * (n - 3) * (n - 4)) / 120); } },
+  fast: { name: tr('Count pairs', 'Jodiyan gino'), big: 'O(100 · n)', grow: (n) => 130 * n, count: ({ s }) => 130 * s.length },
+  why: tr('For short strings the simple way is faster. But 10000 digits have about 8 × 10¹⁷ choices of 5 places.', 'Chhoti string par simple tareeka tez hai. Par 10000 digits mein 5 jagah ke lagbhag 8 × 10¹⁷ options hain.'),
+});
+</script>
+</body>
+</html>

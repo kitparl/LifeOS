@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Climbing Stairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Climbing Stairs', time: 'O(n)', space: 'O(1)',
+  problem: tr('You climb 1 or 2 steps at a time. In how many different ways do you reach step n?', 'Tum ek baar mein 1 ya 2 steps chadhte ho. Step n tak kitne alag tareeke hain?'),
+  idea: {
+    title: tr('Ask the two steps below', 'Neeche ke do steps se poocho'),
+    story: tr('Stand on step 5 and look down. Your last move came from step 4 or from step 3, there is no other way. So everybody who can get to step 4 and everybody who can get to step 3 ends up here. If a sign on each step says how many ways lead to it, you only add the two signs below you.', 'Step 5 par khade ho kar neeche dekho. Aakhri kadam step 4 se aaya ya step 3 se, aur koi raasta nahi. Isliye step 4 tak ke saare tareeke aur step 3 tak ke saare tareeke yahin aate hain. Agar har step par board laga ho ki wahan tak kitne tareeke hain, to bas neeche ke do board jodo.'),
+    map: [[tr('Sign one step below', 'Ek step neeche ka board'), '<b class="ta">here</b>'], [tr('Sign two steps below', 'Do step neeche ka board'), '<b class="tb">before</b>'], [tr('Sign on this step', 'Is step ka board'), '<b class="tg">before + here</b>']],
+    trick: tr('<b>Think about the last move</b>, not about the whole climb. The rest is already written on the signs.', '<b>Sirf aakhri kadam socho</b>, poori chadhai nahi. Baaki sab board par likha hai.'),
+    when: [tr('Count ways', 'Tareeke ginna'), tr('Each place is reached from a few earlier ones', 'Har jagah kuch pichli jagahon se aati hai'), tr('Same question again and again', 'Wahi sawaal baar baar')],
+    trap: tr('asking both steps below again and again with recursion. Step 3 is then worked out <b>many times</b>, and n = 45 takes seconds.', 'recursion se neeche ke dono steps se baar baar poochna. Step 3 <b>kai baar</b> ginta hai, aur n = 45 mein seconds lagte hain.'),
+  },
+  legend: [['y', tr('This step', 'Yeh step')], ['b', tr('Last move', 'Aakhri kadam')], ['a', tr('Sign written', 'Board likha hua')]],
+  badge: (i) => ['STEPS', i.n],
+  ask: tr('How many ways lead to the yellow step?', 'Peele step tak kitne tareeke hain?'),
+  inputs: [{ key: 'n', label: tr('n (1 to 9)', 'n (1 se 9)'), value: '6' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 9) }), random: () => ({ n: String(rand(4, 9)) }),
+  cam: { yaw: -.3, pitch: .26 }, pace: 2100,
+  code: `
+int climbStairs(int n) {
+    int before = 1;    // ways to step 0   //@init
+    int here = 1;      // ways to step 1   //@init
+    for (int i = 2; i <= n; i++) {
+        int next = before + here;          //@add
+        before = here;                     //@add
+        here = next;                       //@add
+    }
+    return here;                           //@done
+}`,
+  run({ n }) {
+    const S = [], w = [1, 1]; for (let i = 2; i <= n; i++) w.push(w[i - 1] + w[i - 2]);
+    const scene = (i, end) => [
+      ...times(n + 1, (k) => Box(`s${k}`, X(k, n + 1, 1.12), 0, 0, k < i || (end && k <= i) ? w[k] : null, k === i ? (end ? 'g' : 'y') : k < i ? 'a' : 'n', { w: 1.1, h: .55 + k * .34, d: 1.5 })),
+      ...times(n + 1, (k) => Text(`t${k}`, X(k, n + 1, 1.12), -.1, 1.15, k ? `step ${k}` : 'ground')),
+      !end && i > 1 && Text(`new${i}`, X(i, n + 1, 1.12), .95 + i * .34, 0, w[i], 'g', { size: .8, tell: true }),
+      ...(!end && i > 1 ? [1, 2].map((d) => Link(`f${d}`, `s${i - d}`, `s${i}`, 'b', { bend: .3 + d * .45, flow: true, t: `+${d}` })) : []),
+    ];
+    S.push({ s: scene(Math.min(2, n + 1) - (n > 1 ? 0 : 1), n < 2).map((x) => (x && (x.tell || x.k === 'link') ? null : x)), v: { before: 1, here: 1 }, l: 'init', c: 'n', t: tr('The first two signs are easy', 'Pehle do board aasaan hain'), m: tr('On the ground you are already there: 1 way. To step 1 there is also 1 way: one small step.', 'Ground par tum pehle se ho: 1 tareeka. Step 1 tak bhi 1 tareeka: ek chhota kadam.') });
+    for (let i = 2; i <= n; i++) S.push({ s: scene(i), e: `${chip(w[i - 1], 'a')} + ${chip(w[i - 2], 'a')} = ${chip(w[i], 'g')}`, v: { i, before: w[i - 2], here: w[i - 1], next: w[i] }, l: 'add', c: 'a', ...Guess(w[i], w[i - 1] + 1, 2 * w[i - 1]), t: tr(`Step ${i}: ${w[i]} ways`, `Step ${i}: ${w[i]} tareeke`), m: tr(`${w[i - 1]} ways end with a small step from ${i - 1}, and ${w[i - 2]} with a big one from ${i - 2}.`, `${w[i - 1]} tareeke ${i - 1} se chhote kadam par khatam hote hain, aur ${w[i - 2]} tareeke ${i - 2} se bade kadam par.`) });
+    S.push({ s: scene(n, true), v: { answer: w[n] }, l: 'done', c: 'g', t: tr(`${w[n]} way${w[n] > 1 ? 's' : ''} to step ${n}`, `Step ${n} tak ${w[n]} tareeke`), m: tr('Every step was worked out once. Only the last two signs had to be remembered.', 'Har step ek hi baar gina. Sirf aakhri do board yaad rakhne pade.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 45, 60], unit: tr('additions', 'jodna'),
+  slow: { name: tr('Ask again every time', 'Har baar phir se poocho'), big: 'O(2ⁿ)', grow: (n) => 1.618 ** (n + 1) / 2.236, count: ({ n }) => { const f = (k) => (k < 2 ? 0 : 1 + f(k - 1) + f(k - 2)); return f(n); } },
+  fast: { name: tr('Read the signs', 'Board padho'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(0, n - 1) },
+  why: tr('Without signs the same small climb is counted again and again. With signs each step costs one addition.', 'Board ke bina wahi chhoti chadhai baar baar ginti hai. Board ke saath har step par sirf ek jod.'),
+});
+</script>
+</body>
+</html>

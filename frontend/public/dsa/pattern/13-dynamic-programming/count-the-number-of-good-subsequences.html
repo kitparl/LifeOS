@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count the Number of Good Subsequences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count the Number of Good Subsequences', time: 'O(26 · n)', space: 'O(n)',
+  problem: tr('Choose some letters so that every chosen letter appears equally often. In how many ways is that possible?', 'Kuch letters chuno jisme har chuna letter barabar baar aaye. Kitne tareekon se?'),
+  idea: {
+    title: tr('One basket per letter', 'Har letter ki ek tokri'),
+    story: tr('Sort the letters into baskets like fruit. Fix a number f: whatever you take, take it exactly f times. Now each basket decides on its own: take f pieces, or leave it alone. Free decisions are multiplied. Leaving all baskets alone is not allowed, so subtract 1. Do it for every f and add up.', 'Letters ko phal ki tarah tokriyon mein baanto. Pehle ginti fix karo: jo phal lo, theek f baar lo. Ab har tokri khud decide karti hai: f piece lo, ya tokri chhodo. In free choices ka guna hota hai. Sab tokriyan chhodna allowed nahi, isliye 1 ghatao. f = 1, 2, 3 ke liye karo aur jodo.'),
+    map: [[tr('Take f pieces of a basket', 'Tokri se f piece lo'), '<b class="ta">C(cnt, f)</b>'], [tr('Or leave the basket', 'Ya tokri chhodo'), '<b class="tb">+ 1</b>'], [tr('Everything left alone', 'Sab chhod diya'), '<b class="tr">- 1</b>']],
+    trick: tr('C(cnt, f) is C(cnt, f - 1) · (cnt - f + 1) / f. Modulo a prime, dividing means <b>times the inverse</b>.', 'C(cnt, f), C(cnt, f - 1) se banta hai: guna (cnt - f + 1), bhaag f. Prime modulo mein bhaag matlab <b>inverse se guna</b>.'),
+    when: [tr('Count choices, order is fixed', 'Choices gino, order fixed hai'), tr('Groups decide on their own', 'Groups khud decide karte hain'), tr('Fix one number, then count', 'Ek number fix karo, phir gino')],
+    trap: tr('counting equal letters only once. The same letter at a <b>different place</b> is a different choice.', 'ek ek position sochna. Same letter <b>alag jagah</b> par alag choice hai, C(cnt, f) wahi ginta hai.'),
+  },
+  legend: [['g', tr('f pieces taken', 'f piece liye')], ['a', tr('More to choose from', 'Aur bhi options')], ['n', tr('Basket too small', 'Tokri chhoti')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('How many choices are there for this f?', 'Is f ke liye kitni choices hain?'),
+  inputs: [{ key: 's', label: tr('Letters (1 to 10)', 'Letters (1 se 10)'), value: 'banana' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 10) }), random: () => ({ s: shuffle([...shuffle(['aabb', 'aaabb', 'aaaab', 'aabbcc', 'aaabbc', 'aabbccd', 'aaabbbcc'])[0]]).join('') }),
+  cam: { yaw: -.16, pitch: .32 }, pace: 2900,
+  code: `
+int countGoodSubsequences(String s) {
+    int n = s.length();
+    long mod = 1_000_000_007, total = 0;
+    long[] cnt = new long[26], c = new long[26];
+    long[] inv = new long[n + 2];
+    for (char x : s.toCharArray()) cnt[x - 'a']++;  //@init
+    Arrays.fill(c, 1);
+    inv[1] = 1;
+    for (int f = 1; f <= n; f++) {                  //@take
+        if (f > 1)                                  // 1 / f
+            inv[f] = (mod - mod / f)
+                   * inv[(int) (mod % f)] % mod;
+        long ways = 1;
+        for (int x = 0; x < 26; x++) {
+            // C(cnt, f), it is 0 when cnt < f
+            c[x] = c[x] * Math.max(0, cnt[x] - f + 1); //@take
+            c[x] = c[x] % mod * inv[f] % mod;   //@take
+            ways = ways * (c[x] + 1) % mod;         //@take
+        }
+        total += ways - 1;                          //@take
+    }
+    return (int) ((total % mod + mod) % mod);       //@done
+}`,
+  run({ s }) {
+    const S = [], cnt = {}; for (const c of s) cnt[c] = (cnt[c] || 0) + 1; const L = Object.keys(cnt).sort(), C = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - i + 1)) / i; return k > n ? 0 : r; }, g = Math.min(1.9, 12 / L.length), top = Math.max(...Object.values(cnt)), h = Math.min(.62, 3.4 / top); let total = 0;
+    const scene = (f, end) => [
+      ...L.flatMap((c, i) => times(cnt[c], (q) => Box(`${c}${q}`, X(i, L.length, g), q * h, 0, c, end ? 'g' : !f ? 'a' : cnt[c] < f ? 'n' : q < f ? 'g' : 'a', { w: Math.min(1.2, g - .15), h: h - .05, d: 1, note: true, o: f && cnt[c] < f ? .4 : 1 }))),
+      ...(f ? L.flatMap((c, i) => [Text(`c${c}`, X(i, L.length, g), .05, 1.35, cnt[c] < f ? '0 + 1' : `${C(cnt[c], f)} + 1`, cnt[c] < f ? 'm' : 'a', { size: .5 }), i && Text(`x${c}`, X(i, L.length, g) - g / 2, .05, 1.35, '·', 'm', { size: .6 })]) : []),
+      f && Text('f', X(0, L.length, g) - 1.9, h * f - .2, 0, `f = ${f}`, 'g', { size: .55, w: 1.4 }), !f && !end && L.map((c, i) => Text(`n${c}`, X(i, L.length, g), .05, 1.35, `${cnt[c]} ×`, 'm', { size: .5 })),
+    ].flat();
+    S.push({ s: scene(0), v: { baskets: L.length }, l: 'init', c: 'n', t: tr(`${L.length} basket${L.length > 1 ? 's' : ''}`, `${L.length} tokri`), m: tr('Only how often a letter appears matters, not where.', 'Sirf yeh matter karta hai ki letter kitni baar hai, kahan nahi.') });
+    for (let f = 1; f <= top; f++) { const w = L.map((c) => C(cnt[c], f) + 1), v = w.reduce((p, x) => p * x, 1) - 1; total += v; const small = L.filter((c) => cnt[c] < f);
+      S.push({ s: scene(f), e: `${w.map((x) => chip(x, x > 1 ? 'a' : 'n')).join(' · ')} − 1 = ${chip(v, 'g')}`, v: { f, ways: v, total }, l: 'take', c: 'g', ...Guess(v, v + 1, w.reduce((p, x) => p + x - 1, 0)), t: tr(`Each letter ${f} time${f > 1 ? 's' : ''}: ${v} choice${v === 1 ? '' : 's'}`, `Har letter ${f} baar: ${v} choices`), m: small.length ? tr(`${small.join(', ')}: fewer than ${f} pieces, so the basket can only be left alone.`, `${small.join(', ')}: ${f} se kam piece, isliye tokri bas chhod sakte hain.`) : tr('Every basket: the ways to take f pieces, plus 1 for leaving it. Minus 1 for taking nothing at all.', 'Har tokri: f piece lene ke tareeke, plus 1 chhodne ka. Minus 1 jab kuch na liya.') }); }
+    S.push({ s: scene(0, true), v: { answer: total }, l: 'done', c: 'g', t: tr(`${total} good choice${total === 1 ? '' : 's'}`, `${total} achhi choices`), m: tr('The sum over all f. No choice is counted twice, because each one has exactly one f.', 'Saare f ka jod. Koi choice do baar nahi ginti, kyunki har ek ka ek hi f hai.') });
+    return S;
+  },
+  sizes: [5, 10, 15, 20, 30, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every subsequence', 'Har subsequence try karo'), big: 'O(2ⁿ · n)', grow: (n) => 2 ** n * n, count: ({ s }) => 2 ** s.length * s.length },
+  fast: { name: tr('Baskets for each f', 'Har f ke liye tokriyan'), big: 'O(26 · n)', grow: (n) => 26 * n, count: ({ s }) => 26 * s.length },
+  why: tr('Baskets do not influence each other, so their choices are multiplied instead of listed.', 'Tokriyan ek doosre par asar nahi karti, isliye choices ka guna hota hai, list nahi banti.'),
+});
+</script>
+</body>
+</html>

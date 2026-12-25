@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Combination Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Combination Sum', time: 'O(2ᵗᵃʳᵍᵉᵗ)', space: 'O(target)',
+  problem: tr('Each number may be used as often as you like. Write every combination that adds up to the target.', 'Har number jitni baar chaho use karo. Har combination likho jiska jod target ho.'),
+  idea: {
+    title: tr('Spending a gift card', 'Gift card kharch karna'),
+    story: tr('A gift card must be spent to the last rupee, and there is plenty of every item. Pick an item and look at the rest of the card. You may take the same item again or a more expensive one, but never go back to a cheaper one. So each basket is written in one order only. Rest 0: write it down. Rest too small for anything: put the last item back.', 'Gift card aakhri rupaye tak kharch karna hai, har cheez bahut saari hai. Ek cheez lo aur card ka baaki dekho. Wahi dobara le sakte ho ya mehengi, par sasti par wapas nahi. Isse har tokri ek hi order mein likhi jati hai. Baaki 0: likh lo. Baaki kisi ke liye kam: aakhri cheez wapas rakho.'),
+    map: [[tr('Rest on the card', 'Card ka baaki'), '<b class="tb">rest</b>'], [tr('Same item again', 'Wahi dobara'), tr('<b class="ta">pick(i, …)</b>, not i + 1', '<b class="ta">pick(i, …)</b>, i + 1 nahi')], [tr('Put back', 'Wapas rakho'), '<b class="tr">basket.remove(last)</b>']],
+    trick: tr('Sort first. As soon as an item is <b>too expensive</b>, all later ones are too: stop.', 'Pehle sort karo. Ek cheez <b>mehengi</b> hui to baad wali sab mehengi: ruko.'),
+    when: [tr('All combinations with a sum', 'Ek jod wale saare combinations'), tr('Reuse is allowed', 'Dobara use allowed'), tr('Order does not matter', 'Order matter nahi karta')],
+    trap: tr('starting again from the first item. Then <b>2 2 3</b>, <b>2 3 2</b> and <b>3 2 2</b> are all written.', 'har baar pehli cheez se shuru karna. Phir <b>2 2 3</b>, <b>2 3 2</b> aur <b>3 2 2</b> sab likhe jate hain.'),
+  },
+  legend: [['y', tr('Basket now', 'Abhi ki tokri')], ['g', tr('Spent exactly', 'Poora kharch')], ['r', tr('Rest too small', 'Baaki bahut kam')]],
+  badge: (i) => ['CARD', i.T],
+  ask: tr('The boxes show the rest. How does it go on from the yellow one?', 'Boxes mein baaki hai. Peele se aage kaise?'),
+  choices: [[tr('Rest is 0: save', 'Baaki 0: save'), '', 'g'], [tr('Too little: go back', 'Bahut kam: wapas'), '', 'r'], [tr('Take one more', 'Ek aur lo'), '', 'a']],
+  inputs: [{ key: 'candidates', label: tr('Prices (1 to 5, all different)', 'Prices (1 se 5, sab alag)'), value: '2, 3, 6, 7' }, { key: 'target', label: tr('Target (1 to 12)', 'Target (1 se 12)'), value: '7' }],
+  parse(r) { const a = ints(r.candidates, 'candidates', 1, 5, 1, 99), T = int(r.target, 'target', 1, 12); if (new Set(a).size < a.length) throw bad('Each price only once.', 'Har price sirf ek baar.'); a.sort((x, y) => x - y); const f = (i, t) => { let k = 1; for (let j = i; j < a.length && a[j] <= t; j++) k += f(j, t - a[j]); return k; }; if (f(0, T) > 45) throw bad('That tree is too large. Use a smaller target or larger prices.', 'Yeh tree bahut bada hai. Chhota target ya bade prices lo.'); return { a, T }; },
+  random() { const a = shuffle([2, 3, 4, 5, 6, 7]).slice(0, 3); return { candidates: a.sort((x, y) => x - y).join(', '), target: String(rand(7, 9)) }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 2000,
+  code: `
+List<List<Integer>> combinationSum(int[] candidates,
+                                   int target) {
+    Arrays.sort(candidates);
+    List<List<Integer>> res = new ArrayList<>();
+    pick(candidates, 0, target, new ArrayList<>(), res); //@init
+    return res;                                //@done
+}
+void pick(int[] a, int from, int rest, List<Integer> basket,
+          List<List<Integer>> res) {
+    if (rest == 0) res.add(new ArrayList<>(basket)); //@save
+    for (int i = from; i < a.length && a[i] <= rest; i++) { //@take,back
+        basket.add(a[i]);                      //@take
+        pick(a, i, rest - a[i], basket, res);  //@take
+        basket.remove(basket.size() - 1);      //@back,save
+    }
+}`,
+  run({ a, T }) {
+    const { S, add, skip } = Story(24), nodes = [{ id: 'w', from: null, t: T, rest: T, i: 0, way: [] }], res = [];
+    const grow = (p) => { for (let i = p.i; i < a.length && a[i] <= p.rest; i++) { const way = [...p.way, a[i]], q = { id: `w${way.join('_')}`, from: p.id, t: p.rest - a[i], rest: p.rest - a[i], i, way, x: a[i] }; nodes.push(q); grow(q); } }; grow(nodes[0]);
+    const deep = Math.max(...nodes.map((q) => q.way.length)), dz = Math.min(1.5, 6 / Math.max(1, deep)), seen = new Set(['w']), on = (q, cur) => q.way.every((v, k) => cur.way[k] === v), front = -3 + deep * dz + 1.5;
+    const scene = (cur, end, fresh) => [
+      ...Tree(nodes, (q) => (seen.has(q.id) || q === cur ? { c: q === cur ? 'y' : !q.rest ? 'g' : cur && q.from && on(q, cur) ? 'a' : !nodes.some((k) => k.from === q.id) && q.rest ? 'r' : 'n', o: end || !cur || on(q, cur) || !q.rest ? 1 : .45 } : null), { z: -3, dz, width: 12, gap: 1.7, edge: (q) => ({ c: q === cur ? 'y' : cur && on(q, cur) ? 'a' : 'm', t: q.x, fade: end || !cur || on(q, cur) ? 1 : .4, flow: q === cur }) }),
+      ...res.slice(-10).map((w, i) => Box(`r${w.join('_')}`, X(i % 5, 5, 2.4), 0, front + Math.floor(i / 5) * .8, w.join(' '), 'g', { w: 2.2, h: .24, d: .62, note: true, ...(w === fresh ? { tell: true } : {}) })),
+    ];
+    S.push({ s: scene(nodes[0]), v: { target: T, prices: a.join(' ') }, l: 'init', c: 'n', t: tr(`${T} on the card`, `Card par ${T}`), m: a[0] > T ? tr('Even the cheapest item is too expensive.', 'Sabse sasti cheez bhi mehengi hai.') : tr('Each arrow takes one item. The box shows what is left.', 'Har arrow ek cheez leta hai. Box mein baaki dikhta hai.') });
+    nodes.slice(1).forEach((q) => { const p = !q.rest ? 0 : a[q.i] > q.rest ? 1 : 2, w = q.way.join(' '); if (!p) res.push(q.way); const cnt = res.length, fresh = p ? null : q.way;
+      add(() => ({ s: scene(q, false, fresh), v: { basket: w, rest: q.rest, found: cnt }, l: ['save', 'back', 'take'][p], c: 'gra'[p], p, t: [tr(`${w}: spent exactly`, `${w}: poora kharch`), tr(`${w}: rest ${q.rest} is too small`, `${w}: baaki ${q.rest} bahut kam`), tr(`${w}: rest ${q.rest}, go on`, `${w}: baaki ${q.rest}, aage`)][p], m: [tr(`Write it down as number ${cnt}. Then put the last item back.`, `Number ${cnt} likh lo. Phir aakhri cheez wapas rakho.`), tr(`From here only prices of ${a[q.i]} or more are allowed. Put the last item back.`, `Yahan se sirf ${a[q.i]} ya zyada ki cheezein. Aakhri cheez wapas rakho.`), tr(`Next try ${a[q.i]} again.`, `Ab ${a[q.i]} dobara try karo.`)][p] })); seen.add(q.id); });
+    skip(scene(null, true), 'take');
+    S.push({ s: scene(null, true), v: { answer: JSON.stringify(res) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} combination${res.length === 1 ? '' : 's'}`, `${res.length} combinations`), m: res.length ? tr('In every basket the prices never go down, so none comes twice.', 'Har tokri mein prices kabhi kam nahi hote, isliye koi do baar nahi aati.') : tr('The target cannot be reached exactly.', 'Target exact nahi banta.') });
+    S.count = nodes.length; return S;
+  },
+  sizes: [5, 10, 15, 20, 30, 40], unit: tr('baskets tried', 'tokriyan try ki'),
+  slow: { name: tr('Every order again', 'Har order phir se'), big: 'O(nᵗᵃʳᵍᵉᵗ)', grow: (n) => 1.75 ** n, count: ({ a, T }) => { const f = (t) => 1 + a.reduce((s, x) => s + (x <= t ? f(t - x) : 0), 0); return f(T); } },
+  fast: { name: tr('Never go back to cheaper', 'Sasti par wapas nahi'), big: 'O(2ᵗᵃʳᵍᵉᵗ)', grow: (n) => 1.3 ** n, count: (_, S) => S.count },
+  why: tr('All combinations are wanted, so some growth cannot be avoided. But each basket is built only once.', 'Saare combinations chahiye, isliye kuch badhna zaroori hai. Par har tokri ek hi baar banti hai.'),
+});
+</script>
+</body>
+</html>

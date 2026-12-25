@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Delete and Earn · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Delete and Earn', time: 'O(n + max)', space: 'O(max)',
+  problem: tr('Take a number and earn it. All numbers one smaller and one larger disappear. What is the most you can earn?', 'Ek number lo aur utna kamao. Ek chhote aur ek bade saare number gayab. Zyada se zyada kitna?'),
+  idea: {
+    title: tr('Sort the cards into piles', 'Cards ko dheriyon mein lagao'),
+    story: tr('Sort the cards into piles by number. If you take one 4, all 3s and 5s vanish, but the other 4s stay. So you take the whole pile of 4s, there is nothing more to lose. Now the piles stand in a row, and two neighbouring piles can never both be taken. That is exactly House Robber: take a pile or skip it.', 'Cards ko number ke hisaab se dheriyon mein lagao. Ek 4 lo to saare 3 aur 5 gayab, par baaki 4 rehte hain. Isliye 4 ki poori dheri lo, aur kuch khona nahi. Ab dheriyan row mein hain, aur do padosi dheriyan dono nahi le sakte. Yahi House Robber hai: dheri lo ya chhodo.'),
+    map: [[tr('Worth of a pile', 'Dheri ki value'), '<b class="ta">sum[v]</b>'], [tr('Take it', 'Lo'), '<b class="tg">two + sum[v]</b>'], [tr('Skip it', 'Chhodo'), '<b class="tb">one</b>']],
+    trick: tr('The order in the list does not matter at all. Only <b>how much each number is worth</b>.', 'List ka order bilkul matter nahi karta. Sirf <b>har number ki kul value</b>.'),
+    when: [tr('Taking one thing blocks its neighbours', 'Ek cheez lene se padosi band'), tr('Neighbours by value, not by place', 'Value se padosi, jagah se nahi'), tr('Equal things belong together', 'Same cheezein saath')],
+    trap: tr('always taking the most valuable pile first. Two neighbours together can be <b>worth more</b>.', 'hamesha sabse keemti dheri pehle lena. Dono padosi mil kar <b>zyada</b> ke ho sakte hain.'),
+  },
+  legend: [['y', tr('Pile now', 'Abhi ki dheri')], ['g', tr('Taken', 'Li')], ['a', tr('Decided', 'Decide ho chuka')]],
+  badge: (i) => ['CARDS', i.a.length],
+  ask: tr('Take the yellow pile or skip it?', 'Peeli dheri lo ya chhodo?'),
+  choices: [[tr('Take it', 'Lo'), '', 'g'], [tr('Skip it', 'Chhodo'), '', 'b'], [tr('Both are equal', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'nums', label: tr('Cards (1 to 12 numbers from 1 to 8)', 'Cards (1 se 12 numbers, 1 se 8)'), value: '2, 2, 3, 3, 3, 4, 6, 7, 7' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 12, 1, 8) }), random: () => ({ nums: randList(rand(7, 11), 1, 7).join(', ') }),
+  cam: { yaw: -.14, pitch: .44 }, pace: 2300,
+  code: `
+int deleteAndEarn(int[] nums) {
+    int max = 0;
+    for (int x : nums) max = Math.max(max, x);
+    int[] sum = new int[max + 1];          //@init
+    for (int x : nums) sum[x] += x;        //@init
+    int two = 0, one = 0;
+    for (int v = 1; v <= max; v++) {
+        int best = Math.max(two + sum[v], one); //@take,skip
+        two = one;                         //@take,skip
+        one = best;                        //@take,skip
+    }
+    return one;                            //@done
+}`,
+  run({ a }) {
+    const S = [], M = Math.max(...a), cnt = times(M + 1, (v) => a.filter((x) => x === v).length), B = [{ b: 0 }]; let two = 0, one = 0; for (let v = 1; v <= M; v++) { const b = Math.max(two + v * cnt[v], one); B.push({ two, one, b }); two = one; one = b; }
+    const pick = []; for (let v = M; v > 0;) if (cnt[v] && B[v].two + v * cnt[v] >= B[v].one) { pick.push(v); v -= 2; } else v--; const px = (v) => X(v - 1, M, 1.35), h = .57;
+    const scene = (now, end) => times(M, (k) => k + 1).flatMap((v) => { const c = end ? (pick.includes(v) ? 'g' : 'n') : v === now ? 'y' : v < now ? 'a' : 'n', o = end && !pick.includes(v) ? .3 : 1; return [
+      ...times(cnt[v], (k) => Box(`c${v}_${k}`, px(v), .05 + k * h, -1, v, c, { w: 1.1, h: h - .05, d: .8, note: true, o, ...(!end && (v === now - 1) ? { told: B[now].two + now * cnt[now] >= B[now].one && cnt[now] ? 'r' : undefined } : {}) })),
+      Box(`b${v}`, px(v), 0, 1.75, v < now || end ? B[v].b : null, v === now && !end ? 'y' : v < now || end ? 'a' : 'n', { w: 1.2, h: .22, d: .9, note: true, o: v > now && !end ? .4 : 1 }), Text(`t${v}`, px(v), .05, .2, cnt[v] ? `= ${v * cnt[v]}` : '–', 'm', { size: .38 }),
+    ]; }).concat(now > 0 && !end ? [Box(`n${now}`, px(now), .23, 1.75, B[now].b, 'g', { w: 1.05, h: .2, d: .75, tell: true, note: true }), now > 2 && Link('two', `b${now - 2}`, `c${now}_0`, 'b', { bend: .5, flow: true, t: 'two' }), now > 1 && Link('one', `b${now - 1}`, `b${now}`, 'b', { bend: .5, flow: true, t: 'one' })].filter((q) => q && (q.k !== 'link' || q.id !== 'two' || cnt[now])) : []);
+    S.push({ s: scene(0), v: { piles: cnt.filter(Boolean).length }, l: 'init', c: 'n', t: tr('Equal cards make one pile', 'Same cards ki ek dheri'), m: tr('Below each pile is its worth. Neighbouring piles block each other.', 'Har dheri ke neeche uski value. Padosi dheriyan ek doosre ko rokti hain.') });
+    for (let v = 1; v <= M; v++) { const q = B[v], w = v * cnt[v], t = q.two + w, p = !w ? 1 : t > q.one ? 0 : t < q.one ? 1 : 2;
+      S.push({ s: scene(v), e: `max(${q.two} + ${chip(w, 'y')}, ${q.one}) = ${chip(q.b, 'g')}`, v: { v, 'sum[v]': w, two: q.two, one: q.one }, l: p === 1 ? 'skip' : 'take', c: 'gbp'[p], p, t: !w ? tr(`No card ${v}: ${q.b} stays`, `Card ${v} nahi: ${q.b} hi`) : [tr(`Take the ${v}s: ${q.b}`, `${v} wali dheri lo: ${q.b}`), tr(`Skip the ${v}s: ${q.b}`, `${v} wali dheri chhodo: ${q.b}`), tr(`Equal: ${q.b}`, `Barabar: ${q.b}`)][p],
+        m: !w ? tr(`An empty pile. After it, pile ${v + 1} is free to take.`, `Khaali dheri. Iske baad dheri ${v + 1} aaram se le sakte ho.`) : p === 1 ? tr(`Taking it gives only ${t}, because pile ${v - 1} is lost.`, `Lene par sirf ${t}, kyunki dheri ${v - 1} jati hai.`) : tr(`${w} here plus ${q.two} from the piles up to ${Math.max(0, v - 2)}. Skipping leaves ${q.one}.`, `Yahan ${w} plus dheri ${Math.max(0, v - 2)} tak ${q.two}. Chhodne par ${q.one}.`) }); }
+    S.push({ s: scene(M + 1, true), v: { answer: B[M].b }, l: 'done', c: 'g', t: tr(`Most points: ${B[M].b}`, `Sabse zyada: ${B[M].b}`), m: tr(`Take the piles ${pick.reverse().join(', ')}.`, `Dheriyan ${pick.join(', ')} lo.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every order of taking', 'Har order try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** new Set(a).size },
+  fast: { name: tr('Piles in a row', 'Row mein dheriyan'), big: 'O(n + max)', grow: (n) => 2 * n, count: ({ a }) => a.length + Math.max(...a) },
+  why: tr('After sorting into piles there is only one decision per pile.', 'Dheriyan banane ke baad har dheri par ek hi faisla.'),
+});
+</script>
+</body>
+</html>

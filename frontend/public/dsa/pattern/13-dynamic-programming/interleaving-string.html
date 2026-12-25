@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interleaving String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Interleaving String', time: 'O(m · n)', space: 'O(n)',
+  problem: tr('Can s3 be made by merging s1 and s2, when the letters of each word keep their order?', 'Kya s1 aur s2 ko mila kar s3 banta hai, jab har word ke letters apne order mein rahein?'),
+  idea: {
+    title: tr('Two lanes become one', 'Do lane se ek lane'),
+    story: tr('Two queues of cars merge into one lane. Nobody overtakes within a queue. A photo shows the merged lane: is it real? Go through the photo car by car. Each car came either from the front of lane 1 or from the front of lane 2. On a map where down means lane 1 and right means lane 2, you look for a path from corner to corner.', 'Cars ki do lines ek lane mein milti hain. Apni line mein koi overtake nahi karta. Photo mein mili hui lane hai: kya asli hai? Photo ko car by car dekho. Har car lane 1 ke aage se aayi ya lane 2 ke aage se. Map par neeche matlab lane 1, right matlab lane 2. Kone se kone tak raasta dhoondo.'),
+    map: [[tr('Down: take from s1', 'Neeche: s1 se lo'), '<b class="ta">s1[i - 1] == s3[..]</b>'], [tr('Right: take from s2', 'Right: s2 se lo'), '<b class="tb">s2[j - 1] == s3[..]</b>'], [tr('Next car in the photo', 'Photo mein agli car'), '<b class="tg">s3[i + j - 1]</b>']],
+    trick: tr('You need no third number: after i and j letters you are at place <b>i + j</b> of s3.', 'Teesra number nahi chahiye: i aur j letters ke baad tum s3 mein <b>i + j</b> par ho.'),
+    when: [tr('Merge two rows in order', 'Do rows ko order mein milana'), tr('Two pointers cannot decide', 'Two pointers decide nahi kar sakte'), tr('Yes or no question', 'Haan ya na wala sawaal')],
+    trap: tr('always taking from s1 when both fit. That can lead into a <b>dead end</b> later. Keep both ways open.', 'dono fit hon to hamesha s1 se lena. Baad mein <b>dead end</b> aa sakta hai. Dono raaste khule rakho.'),
+  },
+  legend: [['y', tr('Box now', 'Abhi ka box')], ['a', tr('Can be reached', 'Pahunch sakte hain')], ['r', tr('Cannot', 'Nahi pahunch sakte')]],
+  badge: (i) => ['MERGE', i.c.length],
+  ask: tr('From where can the yellow box be reached?', 'Peele box tak kahan se aa sakte hain?'),
+  choices: [[tr('From above', 'Upar se'), tr('letter of s1', 's1 ka letter'), 'a'], [tr('From the left', 'Left se'), tr('letter of s2', 's2 ka letter'), 'b'], [tr('From both', 'Dono se'), '', 'g'], [tr('From nowhere', 'Kahin se nahi'), '', 'r']],
+  inputs: [{ key: 's1', label: tr('s1 (0 to 5 letters)', 's1 (0 se 5 letters)'), value: 'aab' }, { key: 's2', label: tr('s2 (0 to 5 letters)', 's2 (0 se 5 letters)'), value: 'abc' }, { key: 's3', label: tr('s3 (0 to 10 letters)', 's3 (0 se 10 letters)'), value: 'aabcab' }],
+  parse: (r) => ({ a: letters(r.s1, 's1', 0, 5, /^[a-z]*$/), b: letters(r.s2, 's2', 0, 5, /^[a-z]*$/), c: letters(r.s3, 's3', 0, 10, /^[a-z]*$/) }),
+  random() { const w = (n) => times(n, () => 'abc'[rand(0, 2)]).join(''), a = w(rand(3, 4)), b = w(rand(3, 4)); let c = '', i = 0, j = 0; while (i < a.length || j < b.length) c += j >= b.length || (i < a.length && Math.random() < .5) ? a[i++] : b[j++]; if (Math.random() < .35) c = shuffle(c).join(''); return { s1: a, s2: b, s3: c }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 1900,
+  code: `
+boolean isInterleave(String s1, String s2, String s3) {
+    int m = s1.length(), n = s2.length();
+    if (m + n != s3.length()) return false;          //@size
+    boolean[] ok = new boolean[n + 1];
+    for (int i = 0; i <= m; i++)
+        for (int j = 0; j <= n; j++) {
+            if (i + j == 0) { ok[0] = true; continue; } //@init
+            char c = s3.charAt(i + j - 1);
+            boolean down = i > 0 && ok[j]            //@go
+                    && s1.charAt(i - 1) == c;        //@go
+            boolean right = j > 0 && ok[j - 1]       //@go
+                    && s2.charAt(j - 1) == c;        //@go
+            ok[j] = down || right;                   //@go
+        }
+    return ok[n];                                    //@done
+}`,
+  run({ a, b, c }) {
+    const { S, add, skip } = Story(25), m = a.length, n = b.length; 
+    if (m + n !== c.length) { S.push({ s: [...Row('a', [...a || '–'], { z: -1.6, idx: false, c: () => 'a' }), ...Row('b', [...b || '–'], { idx: false, c: () => 'b' }), ...Row('c', [...c || '–'], { z: 1.8, idx: false })], v: { answer: false }, l: 'size', c: 'r', t: tr(`${m} + ${n} is not ${c.length}: false`, `${m} + ${n}, ${c.length} nahi hai: false`), m: tr('The merged word must use every letter exactly once.', 'Mile hue word mein har letter theek ek baar aana chahiye.') }); return S; }
+    const K = times(m + 1, () => Array(n + 1).fill(false)), D = (i, j) => i > 0 && K[i - 1][j] && a[i - 1] === c[i + j - 1], R = (i, j) => j > 0 && K[i][j - 1] && b[j - 1] === c[i + j - 1]; K[0][0] = true; for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) if (i + j) K[i][j] = D(i, j) || R(i, j);
+    const way = []; if (K[m][n]) for (let i = m, j = n; ; ) { way.push(`${i}_${j}`); if (!i && !j) break; if (D(i, j)) i--; else j--; }
+    const scene = (i, j, end) => [
+      ...[...c].map((x, k) => Box(`c${k}`, X(k, c.length, 1.05), 0, -(m + 1) * .55 - 2, x, end && K[m][n] ? 'g' : k === i + j - 1 ? 'y' : 'n', { w: .95, h: .5, d: .7, note: true })), Text('ct', X(0, c.length, 1.05) - 1, .1, -(m + 1) * .55 - 2, 's3', 'm', { size: .45, w: .5 }),
+      ...Memo(['–', ...a], ['–', ...b], (r, q) => (end || r < i || (r === i && q < j) || (!r && !q) ? [K[r][q] ? '✓' : '✕', end && way.includes(`${r}_${q}`) ? 'g' : K[r][q] ? 'a' : 'r', !K[r][q] || (end && !way.includes(`${r}_${q}`)) ? { o: .4 } : null] : [null, 'n', { o: .4 }]), { w: 1.25, d: 1.1, ...(end || i + j === 0 ? {} : { now: [i, j, K[i][j] ? '✓' : '✕', K[i][j] ? 'g' : 'r'], from: [i > 0 && [i - 1, j, a[i - 1], D(i, j)], j > 0 && [i, j - 1, b[j - 1], R(i, j)]].filter(Boolean) }) }),
+    ];
+    S.push({ s: scene(0, 0), v: { m, n }, l: 'init', c: 'n', t: tr('Start: nothing taken yet', 'Shuru: abhi kuch nahi liya'), m: tr('Down takes the next letter of s1, right takes the next one of s2.', 'Neeche s1 ka agla letter leta hai, right s2 ka agla.') });
+    for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) if (i + j) { const d = D(i, j), r = R(i, j), x = c[i + j - 1], p = d && r ? 2 : d ? 0 : r ? 1 : 3;
+      add(() => ({ s: scene(i, j), v: { i, j, 'next letter': x }, l: 'go', c: 'abgr'[p], p, t: [tr(`${x} comes from s1`, `${x} s1 se aata hai`), tr(`${x} comes from s2`, `${x} s2 se aata hai`), tr(`${x} can come from both`, `${x} dono se aa sakta hai`), tr(`No way to have ${i} and ${j} letters`, `${i} aur ${j} letters tak koi raasta nahi`)][p],
+        m: p === 3 ? tr(`Letter ${i + j} of s3 is ${x}. No neighbour that can be reached brings it.`, `s3 ka letter ${i + j} hai ${x}. Koi pahunchne wala padosi use nahi laata.`) : tr(`Letter ${i + j} of s3 is ${x}: ${i} from s1 and ${j} from s2 are used now.`, `s3 ka letter ${i + j} hai ${x}: s1 ke ${i} aur s2 ke ${j} letters lag gaye.`) })); }
+    skip(scene(m, n + 1), 'go'); const ok = K[m][n];
+    S.push({ s: scene(m, n, true), v: { answer: ok }, l: m + n ? 'done' : 'init', c: ok ? 'g' : 'r', t: ok ? tr('The corner is reached: true', 'Kona mil gaya: true') : tr('The corner is not reached: false', 'Kona nahi mila: false'), m: ok ? tr('The green path tells for each letter from which word it came.', 'Hara raasta batata hai kaunsa letter kis word se aaya.') : tr('Every path gets stuck before the end.', 'Har raasta ant se pehle atak jata hai.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('boxes or tries', 'boxes ya tries'),
+  slow: { name: tr('Try every merge', 'Har tarah milao'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 4 ** n, count: ({ a, b }) => 2 ** (a.length + b.length) },
+  fast: { name: tr('Fill the map', 'Map bharo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ a, b }) => (a.length + 1) * (b.length + 1) },
+  why: tr('How you reached a box does not matter, only whether you can. So each box is checked once.', 'Box tak kaise pahunche matter nahi karta, bas pahunch sakte ho ya nahi. Isliye har box ek baar check.'),
+});
+</script>
+</body>
+</html>

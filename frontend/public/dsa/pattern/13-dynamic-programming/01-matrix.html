@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>01 Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: '01 Matrix', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('For every cell: how many steps is it to the nearest 0? Steps go up, down, left or right.', 'Har cell ke liye: sabse paas wala 0 kitne steps door hai? Steps upar, neeche, left, right.'),
+  idea: {
+    title: tr('Two rounds of questions', 'Do round sawaal'),
+    story: tr('Houses in rows, and a 0 is a house with a well. How far is the next well? Round 1 goes from the top left. Each house asks only its neighbours above and on the left, who already know something, and adds 1. That misses wells further down. So round 2 comes back from the bottom right, and everyone asks below and on the right. If that is shorter, correct the number.', 'Rows mein ghar, aur 0 kuen wala ghar hai. Agla kuan kitna door? Round 1 upar left se: har ghar sirf upar aur left wale se poochta hai aur 1 jodta hai. Neeche ke kuen chhoot jate hain. Isliye round 2 neeche right se aata hai, aur sab neeche aur right poochte hain. Kam ho to number theek karo.'),
+    map: [[tr('Not known yet', 'Abhi pata nahi'), tr('<b class="tr">a very large number</b>', '<b class="tr">bahut bada number</b>')], [tr('Round 1', 'Round 1'), tr('<b class="ta">above, left</b> + 1', '<b class="ta">upar, left</b> + 1')], [tr('Round 2', 'Round 2'), tr('<b class="tb">below, right</b> + 1', '<b class="tb">neeche, right</b> + 1')]],
+    trick: tr('Two rounds are enough: the shortest way can always be split into <b>one part per round</b>.', 'Do round kaafi hain: sabse chhota raasta hamesha <b>har round ke ek hisse</b> mein bant jata hai.'),
+    when: [tr('Distance to the nearest of many', 'Kai mein se sabse paas wale ki doori'), tr('Every cell needs an answer', 'Har cell ka jawab chahiye'), tr('All steps cost the same', 'Har step barabar')],
+    trap: tr('asking all four neighbours in one round. The ones below and on the right <b>do not know anything yet</b>.', 'ek hi round mein charon se poochna. Neeche aur right walon ko <b>abhi kuch pata nahi</b>.'),
+  },
+  legend: [['y', tr('House now', 'Abhi ka ghar')], ['b', tr('Asked now', 'Inse poocha')], ['p', tr('Well (0)', 'Kuan (0)')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('Which number does the yellow house write now?', 'Peela ghar ab kaunsa number likhega?'),
+  inputs: [{ key: 'mat', label: tr('Rows with 0 and 1 (max 4 × 5, one 0)', '0 aur 1 ki rows (max 4 × 5, ek 0)'), value: '1 1 1 1, 1 1 0 1, 1 1 1 0' }],
+  parse(r) { const g = table(r.mat, 'mat', 4, 5, 0, 1); if (!g.flat().includes(0)) throw bad('At least one 0 is needed.', 'Kam se kam ek 0 chahiye.'); return { g }; },
+  random() { const g = times(3, () => Array(4).fill(1)); times(rand(1, 3), () => { g[rand(0, 2)][rand(0, 3)] = 0; }); return { mat: g.map((r) => r.join(' ')).join(', ') }; },
+  cam: { yaw: -.2, pitch: .8 }, pace: 1700,
+  code: `
+int[][] updateMatrix(int[][] mat) {
+    int m = mat.length, n = mat[0].length;
+    int[][] d = new int[m][n];
+    for (int r = 0; r < m; r++)
+        for (int c = 0; c < n; c++)
+            d[r][c] = mat[r][c] == 0 ? 0         //@init
+                : 1 + Math.min(at(d, r - 1, c),  //@one
+                               at(d, r, c - 1)); //@one
+    for (int r = m - 1; r >= 0; r--)
+        for (int c = n - 1; c >= 0; c--)
+            d[r][c] = Math.min(d[r][c],          //@two
+                1 + Math.min(at(d, r + 1, c),    //@two
+                             at(d, r, c + 1)));  //@two
+    return d;                                    //@done
+}
+int at(int[][] d, int r, int c) {   // outside: far away
+    boolean in = r >= 0 && c >= 0
+            && r < d.length && c < d[0].length;
+    return in ? d[r][c] : 99999;
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, D = g.map((r) => r.map((v) => (v ? Infinity : 0))), show = (v) => (v === Infinity ? '?' : v), at = Board(m, n, { size: 1.3 }).at;
+    const scene = (r, c, nb = [], v, end, G = D) => [
+      ...G.flatMap((row, i) => row.map((q, j) => { const now = i === r && j === c, a = nb.some((k) => k[0] === i && k[1] === j); return Box(`c${i}_${j}`, at(i, j)[0], 0, at(i, j)[1], now ? null : g[i][j] ? show(q) : 0, now ? 'y' : a ? 'b' : !g[i][j] ? 'p' : q === Infinity ? 'n' : end ? 'g' : 'a', { w: 1.2, d: 1.2, h: q === Infinity ? .16 : .2 + q * .24, top: true, note: true, o: q === Infinity && !now && !a ? .5 : 1 }); })),
+      r != null && Text('new', at(r, c)[0], (G[r][c] === Infinity ? .16 : .2 + G[r][c] * .24) + .1, at(r, c)[1], show(v), 'g', { size: .75, tell: true }), ...nb.map((q, k) => Link(`f${k}`, `c${q[0]}_${q[1]}`, `c${r}_${c}`, 'b', { bend: .55, flow: true })),
+    ];
+    S.push({ s: scene(null), v: { wells: g.flat().filter((v) => !v).length }, l: 'init', c: 'n', t: tr('Only the wells know their distance: 0', 'Sirf kuen apni doori jaante hain: 0'), m: tr('All others write a question mark. Round 1 starts at the top left.', 'Baaki sab question mark likhte hain. Round 1 upar left se shuru.') });
+    const visit = (r, c, round) => { if (!g[r][c]) return; const G = D.map((q) => [...q]), nb = (round === 1 ? [[r - 1, c], [r, c - 1]] : [[r + 1, c], [r, c + 1]]).filter(([y, x]) => D[y]?.[x] !== undefined), o = D[r][c], v = Math.min(o, ...nb.map(([y, x]) => D[y][x] + 1)); D[r][c] = v; const inf = v === Infinity, q = inf ? null : Guess(v, v + 1, v > 1 ? v - 1 : 3);
+      add(() => ({ s: scene(r, c, nb, v, false, G), e: nb.length ? `min(${[o, ...nb.map(([y, x]) => G[y][x] + 1)].map(show).join(', ')}) = ${chip(show(v), 'g')}` : null, v: { round, r, c, old: show(o), new: show(v) }, l: round === 1 ? 'one' : 'two', c: v < o ? 'a' : 'n', ch: [...(inf ? [['1', '', 'a'], ['2', '', 'b']] : q.ch), [tr('Still unknown', 'Abhi pata nahi'), '', 'r']], p: inf ? 2 : q.p, t: inf ? tr(`Round ${round}: still unknown`, `Round ${round}: abhi pata nahi`) : v < o ? tr(`Round ${round}: distance ${v}`, `Round ${round}: doori ${v}`) : tr(`Round ${round}: ${v} stays`, `Round ${round}: ${v} hi rahega`),
+        m: inf ? tr('Neither above nor left has seen a well.', 'Na upar ne, na left ne kuan dekha hai.') : v < o ? tr(`The better of the asked neighbours says ${v - 1}, plus 1 step.`, `Poochhe gaye padosiyon mein behtar ${v - 1} kehta hai, plus 1 step.`) : tr('Below and right know nothing better.', 'Neeche aur right ko behtar nahi pata.') })); };
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) visit(r, c, 1); for (let r = m - 1; r >= 0; r--) for (let c = n - 1; c >= 0; c--) visit(r, c, 2);
+    skip(scene(null, null, [], null, true), 'two');
+    S.push({ s: scene(null, null, [], null, true), v: { answer: JSON.stringify(D) }, l: 'done', c: 'g', t: tr('Every house knows its distance', 'Har ghar apni doori jaanta hai'), m: tr('The higher the block, the longer the way to the next well.', 'Block jitna uncha, kuan utna door.') });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 200, 1000], unit: tr('cells looked at (n × n)', 'cells dekhe (n × n)'),
+  slow: { name: tr('Compare with every 0', 'Har 0 se compare karo'), big: 'O(m² · n²)', grow: (n) => n ** 4 / 4, count: ({ g }) => { const z = g.flat().filter((v) => !v).length; return g.flat().length * z + g.flat().length; } },
+  fast: { name: tr('Two rounds', 'Do round'), big: 'O(m · n)', grow: (n) => 2 * n * n, count: ({ g }) => 2 * g.flat().length },
+  why: tr('Each house is visited twice, no matter how many wells there are.', 'Har ghar do baar dekha jata hai, chahe kitne bhi kuen hon.'),
+});
+</script>
+</body>
+</html>

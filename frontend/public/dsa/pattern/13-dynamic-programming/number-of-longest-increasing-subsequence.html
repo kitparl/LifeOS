@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Longest Increasing Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Longest Increasing Subsequence', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Leave out numbers so that the rest goes up. How many of these rows have the largest possible length?', 'Numbers chhodo taaki baaki badhte jaayein. Sabse lambi length ki aisi kitni rows hain?'),
+  idea: {
+    title: tr('Two numbers on each door', 'Har darwaze par do number'),
+    story: tr('Every number is a tower, and you jump only to higher towers further right. On each tower write two things: how long the longest climb ending here is, and in how many ways it can be done. For a new tower look at all lower towers on the left. The ones with the longest climb decide the length. If several share this length, add up their ways.', 'Har number ek tower hai, aur tum sirf right ke unche towers par koodte ho. Har tower par do baatein likho: yahan khatam sabse lambi chadhai kitni, aur kitne tareekon se. Naye tower ke liye left ke saare neeche towers dekho. Sabse lambi chadhai wale length decide karte hain. Kai barabar hon to unke tareeke jodo.'),
+    map: [[tr('Longest climb ending here', 'Yahan khatam sabse lambi'), '<b class="ta">len[i]</b>'], [tr('Ways to do it', 'Kitne tareeke'), '<b class="tb">ways[i]</b>'], [tr('Same length again', 'Wahi length phir'), '<b class="tg">ways[i] += ways[j]</b>']],
+    trick: tr('A <b>longer</b> climb replaces the ways, an <b>equally long</b> one adds to them.', '<b>Lambi</b> chadhai tareeke badal deti hai, <b>barabar</b> wali jodti hai.'),
+    when: [tr('Count the longest rows', 'Sabse lambi rows ginna'), tr('Order stays, gaps allowed', 'Order wahi, gaps chalte'), tr('Best and how often', 'Best aur kitni baar')],
+    trap: tr('returning only the ways of the last tower. The longest rows can <b>end at different towers</b>: add them all.', 'sirf aakhri tower ke tareeke dena. Sabse lambi rows <b>alag towers par khatam</b> ho sakti hain: sab jodo.'),
+  },
+  legend: [['y', tr('Tower now', 'Abhi ka tower')], ['g', tr('Best to come from', 'Yahan se aana best')], ['b', tr('Lower, but shorter climb', 'Neeche, par chhoti chadhai')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('In how many ways is the longest climb to the yellow tower possible?', 'Peele tower tak sabse lambi chadhai kitne tareekon se?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '1, 3, 5, 4, 7, 2, 6' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, -99, 99) }), random: () => ({ nums: randList(rand(6, 8), 1, 9).join(', ') }),
+  cam: { yaw: -.1, pitch: .54 }, pace: 2500,
+  code: `
+int findNumberOfLIS(int[] nums) {
+    int n = nums.length, best = 0, count = 0;
+    int[] len = new int[n], ways = new int[n];
+    for (int i = 0; i < n; i++) {
+        len[i] = 1;                        //@init,low
+        ways[i] = 1;                       //@init,low
+        for (int j = 0; j < i; j++) {
+            if (nums[j] >= nums[i]) continue;   //@low
+            if (len[j] + 1 > len[i]) {     //@add
+                len[i] = len[j] + 1;       //@add
+                ways[i] = ways[j];         //@add
+            } else if (len[j] + 1 == len[i])
+                ways[i] += ways[j];        //@add
+        }
+        if (len[i] > best) { best = len[i]; count = 0; }
+        if (len[i] == best) count += ways[i];   //@done
+    }
+    return count;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, L = [], W = [], F = a.map((x, i) => { const low = a.map((v, j) => j).filter((j) => j < i && a[j] < x), m = Math.max(0, ...low.map((j) => L[j])), top = low.filter((j) => L[j] === m); L.push(m + 1); W.push(top.reduce((s, j) => s + W[j], 0) || 1); return { low, top }; }), M = Math.max(...L), lo = Math.min(...a), sp = Math.max(1, Math.max(...a) - lo), h = (v) => .55 + (1.7 * (v - lo)) / sp, w = 1.35, total = L.reduce((s, l, i) => s + (l === M ? W[i] : 0), 0);
+    const scene = (i, end) => { const f = i > 0 && !end ? F[i] : { low: [], top: [] };
+      return [
+        ...a.map((v, k) => Box(`b${k}`, X(k, n, w), 0, -1.3, v, end ? (L[k] === M ? 'g' : 'n') : k === i ? 'y' : f.low.includes(k) ? 'b' : k < i ? 'a' : 'n', { w: w - .35, h: h(v), note: true, o: end ? (L[k] === M ? 1 : .5) : k <= i ? (k < i && !f.low.includes(k) ? .55 : 1) : .3, ...(f.top.includes(k) ? { told: 'g' } : {}) })),
+        ...f.low.map((k) => Link(`f${k}`, `b${k}`, `b${i}`, f.top.includes(k) ? 'g' : 'b', { bend: .5 + .16 * (i - k), flow: f.top.includes(k), dash: !f.top.includes(k), tell: true })),
+        ...Memo(['length', 'ways'], Array(n).fill(''), (r, c) => (c < i || end || (!i && !c) ? [(r ? W : L)[c], end && L[c] === M ? 'g' : f.top.includes(c) ? 'n' : 'a', { ...(f.top.includes(c) ? { told: 'g' } : {}), o: end && L[c] < M ? .4 : 1 }] : c === i ? [L[i], 'y', { tell: true }] : [null, 'n', { o: .4 }]), { w, d: 1, z: 1.2, ...(end || !i ? {} : { now: [1, i, W[i]] }) }),
+      ]; };
+    S.push({ s: scene(0), v: { 'len[0]': 1, 'ways[0]': 1 }, l: 'init', c: 'n', t: tr('The first tower: length 1, 1 way', 'Pehla tower: length 1, 1 tareeka'), m: tr('Each tower alone is already a row of length 1.', 'Har tower akela bhi length 1 ki row hai.') });
+    for (let i = 1; i < n; i++) { const f = F[i], t = f.top; S.push({ s: scene(i), e: t.length ? `${t.map((k) => chip(W[k], 'g')).join(' + ')} = ${chip(W[i], 'y')}` : null, v: { i, value: a[i], length: L[i], ways: W[i] }, l: t.length ? 'add' : 'low', c: t.length ? 'a' : 'n', ...Guess(W[i], W[i] + 1, t.length > 1 ? t.length === W[i] ? 1 : t.length : W[i] + 2), t: t.length ? tr(`${a[i]}: length ${L[i]}, ${W[i]} way${W[i] > 1 ? 's' : ''}`, `${a[i]}: length ${L[i]}, ${W[i]} tareeke`) : tr(`${a[i]}: nothing lower before it, 1 way`, `${a[i]}: pehle kuch chhota nahi, 1 tareeka`),
+      m: !t.length ? tr('It starts a new row of length 1.', 'Yeh length 1 ki nayi row shuru karta hai.') : t.length === 1 ? tr(`The longest climb before it ends at ${a[t[0]]}, with length ${L[t[0]]}. Its ways are taken over.`, `Pehle ki sabse lambi chadhai ${a[t[0]]} par khatam, length ${L[t[0]]}. Uske tareeke le lo.`) : tr(`${t.map((k) => a[k]).join(' and ')} have length ${L[t[0]]}. Add up their ways.`, `${t.map((k) => a[k]).join(' aur ')} ki length ${L[t[0]]}. Unke tareeke jodo.`) }); }
+    const E = L.map((l, i) => i).filter((i) => L[i] === M); S.push({ s: scene(n, true), v: { answer: total }, l: 'done', c: 'g', t: tr(`${total} row${total > 1 ? 's' : ''} of length ${M}`, `Length ${M} ki ${total} rows`), m: E.length > 1 ? tr(`They end at ${E.length} different towers: ${E.map((i) => W[i]).join(' + ')} = ${total}.`, `Woh ${E.length} alag towers par khatam: ${E.map((i) => W[i]).join(' + ')} = ${total}.`) : tr(`They all end at ${a[E[0]]}.`, `Sab ${a[E[0]]} par khatam hoti hain.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 100, 1000], unit: tr('pairs or selections', 'jodiyan ya selections'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Compare with all before', 'Pehle walon se compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  why: tr('Two numbers per tower replace all the rows that end there.', 'Har tower ke do number wahan khatam saari rows ki jagah lete hain.'),
+});
+</script>
+</body>
+</html>

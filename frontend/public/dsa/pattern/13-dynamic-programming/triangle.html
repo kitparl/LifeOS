@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Triangle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Triangle', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Walk from the top to the bottom, each time to one of the two numbers below. What is the smallest sum?', 'Upar se neeche chalo, har baar neeche ke do numbers mein se ek par. Sabse chhota jod kya hai?'),
+  idea: {
+    title: tr('Ask the people at the bottom first', 'Pehle neeche walon se poocho'),
+    story: tr('You stand on a hill and want the cheapest way down. From above you cannot see which side is better. So start at the bottom: each person there knows the cost, it is their own number. One row higher, everybody asks the two below, picks the cheaper one and adds their own number. When the question reaches the top, the answer is there.', 'Tum pahaadi par ho aur sabse sasta raasta neeche chahiye. Upar se pata nahi chalta kaunsi side achhi hai. Isliye neeche se shuru karo: wahan har insaan apna kharcha jaanta hai, uska apna number. Ek row upar har koi neeche ke do se poochta hai, sasta chunta hai aur apna number jodta hai. Jab sawaal top par pahunche, jawab mil gaya.'),
+    map: [[tr('Cheapest way down from here', 'Yahan se neeche sabse sasta'), '<b class="ta">best[i]</b>'], [tr('The two below', 'Neeche ke do'), '<b class="tb">best[i], best[i + 1]</b>'], [tr('Answer at the top', 'Top par jawab'), '<b class="tg">best[0]</b>']],
+    trick: tr('Going <b>from the bottom up</b> there are no edge cases: everyone has exactly two below.', '<b>Neeche se upar</b> jaane mein koi special case nahi: har ek ke neeche theek do hain.'),
+    when: [tr('Cheapest path in a triangle or grid', 'Triangle ya grid mein sasta raasta'), tr('Two choices per move', 'Har kadam par do option'), tr('The end can be anywhere', 'Ant kahin bhi ho sakta hai')],
+    trap: tr('always taking the smaller number below. A small number can lead into an <b>expensive corner</b>.', 'hamesha neeche ka chhota number lena. Chhota number <b>mehenge kone</b> mein le ja sakta hai.'),
+  },
+  legend: [['y', tr('Asking now', 'Abhi pooch raha')], ['a', tr('Cheapest way down known', 'Neeche ka sasta pata hai')], ['n', tr('Own number', 'Apna number')]],
+  badge: (i) => ['ROWS', i.t.length],
+  ask: tr('Which of the two below is cheaper?', 'Neeche ke do mein se sasta kaunsa?'),
+  choices: [[tr('Go left', 'Left jao'), '', 'a'], [tr('Go right', 'Right jao'), '', 'b'], [tr('Both the same', 'Dono barabar'), '', 'p']],
+  inputs: [{ key: 'triangle', label: tr('Rows with 1, 2, 3 … numbers (max 5 rows)', 'Rows mein 1, 2, 3 … numbers (max 5 rows)'), value: '2, 3 4, 6 5 7, 4 1 8 3' }],
+  parse(r) { const t = r.triangle.split(',').map((p) => p.trim().split(/\s+/).filter(Boolean)); if (t.length > 5 || t.some((p, i) => p.length !== i + 1)) throw bad('Row 1 needs 1 number, row 2 needs 2, and so on. At most 5 rows.', 'Row 1 mein 1 number, row 2 mein 2, aise hi aage. Zyada se zyada 5 rows.'); return { t: t.map((p) => p.map((x) => int(x, 'triangle', -99, 99))) }; },
+  random: () => ({ triangle: times(rand(4, 5), (i) => randList(i + 1, 1, 9).join(' ')).join(', ') }),
+  cam: { yaw: 0, pitch: .14 }, pace: 2100,
+  code: `
+int minimumTotal(int[][] triangle) {
+    int n = triangle.length;
+    int[] best = new int[n + 1];           //@init
+    for (int r = n - 1; r >= 0; r--)
+        for (int i = 0; i <= r; i++)
+            best[i] = triangle[r][i]       //@pick,init
+                    + Math.min(best[i], best[i + 1]); //@pick
+    return best[0];                        //@done
+}`,
+  run({ t }) {
+    const S = [], n = t.length, b = t.map((r) => [...r]); for (let r = n - 2; r >= 0; r--) for (let i = 0; i <= r; i++) b[r][i] += Math.min(b[r + 1][i], b[r + 1][i + 1]);
+    const path = [0]; for (let r = 1; r < n; r++) path.push(path[r - 1] + (b[r][path[r - 1] + 1] < b[r][path[r - 1]] ? 1 : 0)); const at = (r, i) => [X(i, r + 1, 1.9), (n - r) * 1.25];
+    const scene = (r, i, end) => [
+      ...t.flatMap((row, y) => row.map((v, x) => { const done = y > r || (y === r && x < i) || end, now = y === r && x === i && !end, way = end && path[y] === x; return Box(`b${y}_${x}`, ...at(y, x), 0, done ? b[y][x] : v, way ? 'g' : now ? 'y' : done ? 'a' : 'n', { w: 1.15, h: .78, d: .8, note: true, ...(end && !way ? { o: .35 } : {}) }); })),
+      ...(done => done ? [] : [0, 1].map((d) => Link(`f${d}`, `b${r + 1}_${i + d}`, `b${r}_${i}`, 'b', { flow: true, ...((d ? b[r + 1][i + 1] < b[r + 1][i] : b[r + 1][i] <= b[r + 1][i + 1]) ? { told: 'g' } : {}) })))(end || i < 0),
+      ...(end ? path.slice(1).map((x, k) => Link(`w${k}`, `b${k}_${path[k]}`, `b${k + 1}_${x}`, 'g', { flow: true })) : i >= 0 ? [Text(`new${r}_${i}`, at(r, i)[0] + .95, at(r, i)[1] + .45, .3, `= ${b[r][i]}`, 'g', { size: .5, tell: true, w: .5 })] : []),
+    ];
+    S.push({ s: scene(n - 2, -1), v: { rows: n }, l: 'init', c: 'n', t: tr('Start at the bottom', 'Neeche se shuru'), m: tr('From the bottom row there is no further way. So each cost is just the own number.', 'Sabse neeche se aage raasta nahi. Isliye kharcha bas apna number hai.') });
+    for (let r = n - 2; r >= 0; r--) for (let i = 0; i <= r; i++) { const [x, y] = [b[r + 1][i], b[r + 1][i + 1]], p = x < y ? 0 : x > y ? 1 : 2; S.push({ s: scene(r, i), e: `${chip(t[r][i], 'n')} + min(${x}, ${y}) = ${chip(b[r][i], 'g')}`, v: { row: r, i, left: x, right: y }, l: 'pick', c: 'abp'[p], p, t: [tr(`Left is cheaper: ${x}`, `Left sasta hai: ${x}`), tr(`Right is cheaper: ${y}`, `Right sasta hai: ${y}`), tr(`Both cost ${x}`, `Dono ${x} ke hain`)][p], m: tr(`Add the own number ${t[r][i]}. From here to the bottom it costs ${b[r][i]}.`, `Apna number ${t[r][i]} jodo. Yahan se neeche tak ${b[r][i]} lagega.`) }); }
+    S.push({ s: scene(-1, -1, true), v: { answer: b[0][0] }, l: 'done', c: 'g', t: tr(`Smallest sum: ${b[0][0]}`, `Sabse chhota jod: ${b[0][0]}`), m: tr(`The green way: ${path.map((x, r) => t[r][x]).join(' + ')}.`, `Hara raasta: ${path.map((x, r) => t[r][x]).join(' + ')}.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('places visited', 'jagah dekhi'),
+  slow: { name: tr('Walk every way', 'Har raaste par chalo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ t }) => 2 ** t.length - 1 },
+  fast: { name: tr('From the bottom up', 'Neeche se upar'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ t }) => (t.length * (t.length + 1)) / 2 },
+  why: tr('With every row the number of ways doubles, but there is only one more place to work out per row.', 'Har row ke saath raaste double hote hain, par ginne ki jagah thodi hi badhti hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Common Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Common Subsequence', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Letters may be left out, but the order stays. How long is the longest text that hides in both words?', 'Letters chhod sakte ho, par order wahi. Dono words mein chhupa sabse lamba text kitna lamba hai?'),
+  idea: {
+    title: tr('Two playlists', 'Do playlists'),
+    story: tr('Two friends compare their playlists and look for the longest row of songs that both heard in the same order. They look at the last song of each list. If it is the same, it surely belongs to the row: count it and drop both. If not, one of the two songs is useless. Drop the last song of one list or of the other, and keep the better result.', 'Do dost apni playlists milate hain: gaanon ki sabse lambi row jo dono ne usi order mein suni. Woh har list ka aakhri gaana dekhte hain. Same ho to woh pakka row mein hai: gino aur dono hatao. Alag ho to do mein se ek bekaar hai. Ek list ka ya doosri ka aakhri gaana hatao, aur behtar result rakho.'),
+    map: [[tr('Same last letter', 'Aakhri letter same'), '<b class="tg">diagonal + 1</b>'], [tr('Drop one of text1', 'text1 ka ek hatao'), tr('<b class="ta">the box above</b>', '<b class="ta">upar ka box</b>')], [tr('Drop one of text2', 'text2 ka ek hatao'), tr('<b class="tb">the box on the left</b>', '<b class="tb">left ka box</b>')]],
+    trick: tr('Each box answers a <b>smaller question</b>: only the first letters of both words.', 'Har box ek <b>chhota sawaal</b> hai: dono words ke sirf shuru ke letters.'),
+    when: [tr('Compare two texts', 'Do texts compare karna'), tr('Order stays, gaps are allowed', 'Order wahi, gaps chalte hain'), tr('Longest or fewest changes', 'Sabse lamba ya kam badlaav')],
+    trap: tr('adding 1 to the box above when the letters are equal. Then the same letter is used <b>twice</b>. Always go diagonally.', 'letters same hone par upar wale box mein 1 jodna. Phir wahi letter <b>do baar</b> use hota hai. Hamesha diagonal jao.'),
+  },
+  legend: [['y', tr('Box now', 'Abhi ka box')], ['g', tr('Where the value comes from', 'Value kahan se aayi')], ['a', tr('Known', 'Pata hai')]],
+  badge: (i) => ['SIZE', `${i.a.length} × ${i.b.length}`],
+  ask: tr('Where does the value of the yellow box come from?', 'Peele box ki value kahan se aati hai?'),
+  choices: [[tr('Diagonal + 1', 'Diagonal + 1'), tr('same letter', 'same letter'), 'g'], [tr('From above', 'Upar se'), '', 'a'], [tr('From the left', 'Left se'), '', 'b'], [tr('Above = left', 'Upar = left'), tr('take either', 'koi bhi lo'), 'p']],
+  inputs: [{ key: 'text1', label: tr('text1 (1 to 5 letters)', 'text1 (1 se 5 letters)'), value: 'abcde' }, { key: 'text2', label: tr('text2 (1 to 5 letters)', 'text2 (1 se 5 letters)'), value: 'bade' }],
+  parse: (r) => ({ a: letters(r.text1, 'text1', 1, 5), b: letters(r.text2, 'text2', 1, 5) }),
+  random: () => ({ text1: times(rand(4, 5), () => 'abcd'[rand(0, 3)]).join(''), text2: times(rand(3, 4), () => 'abcd'[rand(0, 3)]).join('') }),
+  cam: { yaw: -.1, pitch: .78 }, pace: 1900,
+  code: `
+int longestCommonSubsequence(String text1, String text2) {
+    int m = text1.length(), n = text2.length();
+    int[][] len = new int[m + 1][n + 1];   //@init
+    for (int i = 1; i <= m; i++)
+        for (int j = 1; j <= n; j++)
+            if (text1.charAt(i - 1) == text2.charAt(j - 1))
+                len[i][j] = len[i - 1][j - 1] + 1;     //@same
+            else
+                len[i][j] = Math.max(len[i - 1][j],    //@diff
+                                     len[i][j - 1]);   //@diff
+    return len[m][n];                      //@done
+}`,
+  run({ a, b }) {
+    const { S, add, skip } = Story(25), m = a.length, n = b.length, L = times(m + 1, () => Array(n + 1).fill(0)); for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) L[i][j] = a[i - 1] === b[j - 1] ? L[i - 1][j - 1] + 1 : Math.max(L[i - 1][j], L[i][j - 1]);
+    const hit = []; for (let i = m, j = n; i && j;) if (a[i - 1] === b[j - 1]) { hit.unshift([i, j]); i--; j--; } else if (L[i - 1][j] >= L[i][j - 1]) i--; else j--;
+    const scene = (i, j, end) => Memo(['–', ...a], ['–', ...b], (r, c) => (end || r < i || (r === i && c < j) || !r || !c ? [L[r][c], end && hit.some((h) => h[0] === r && h[1] === c) ? 'g' : r && c ? 'a' : 'n', end && !hit.some((h) => h[0] === r && h[1] === c) ? { o: .45 } : null] : [null, 'n', { o: .4 }]), { w: 1.25, d: 1.05, ...(end || !i ? {} : { now: [i, j, L[i][j]], from: a[i - 1] === b[j - 1] ? [[i - 1, j - 1, '+1', true]] : [[i - 1, j, L[i - 1][j], L[i - 1][j] >= L[i][j - 1]], [i, j - 1, L[i][j - 1], L[i][j - 1] >= L[i - 1][j]]] }) });
+    S.push({ s: scene(0, 0), v: { m, n }, l: 'init', c: 'n', t: tr('With an empty word nothing is shared', 'Khaali word ke saath kuch common nahi'), m: tr('So the first row and the first column are 0. Each box stands for the letters up to there.', 'Isliye pehli row aur pehla column 0. Har box wahan tak ke letters ke liye hai.') });
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { const x = a[i - 1], y = b[j - 1], u = L[i - 1][j], l = L[i][j - 1], p = x === y ? 0 : u > l ? 1 : l > u ? 2 : 3;
+      add(() => ({ s: scene(i, j), e: p ? `max(${u}, ${l}) = ${chip(L[i][j], 'g')}` : `${chip(L[i - 1][j - 1], 'a')} + 1 = ${chip(L[i][j], 'g')}`, v: { text1: a.slice(0, i), text2: b.slice(0, j), len: L[i][j] }, l: p ? 'diff' : 'same', c: 'gabp'[p], p, t: [tr(`Both end with ${x}: diagonal + 1`, `Dono ${x} par khatam: diagonal + 1`), tr(`${x} and ${y} differ: ${u} from above`, `${x} aur ${y} alag: upar se ${u}`), tr(`${x} and ${y} differ: ${l} from the left`, `${x} aur ${y} alag: left se ${l}`), tr(`${x} and ${y} differ: ${u} on both sides`, `${x} aur ${y} alag: dono taraf ${u}`)][p],
+        m: p ? tr('One of the two letters must go. Keep the better of the two smaller questions.', 'Do mein se ek letter hatana hai. Dono chhote sawaalon mein se behtar rakho.') : tr(`Take ${x} once and look at both words without it.`, `${x} ek baar lo aur dono words ko uske bina dekho.`) })); }
+    skip(scene(m, n + 1), 'diff'); const w = hit.map(([i]) => a[i - 1]).join('');
+    S.push({ s: scene(m, n, true), v: { answer: L[m][n] }, l: 'done', c: w ? 'g' : 'r', t: tr(`Longest length: ${L[m][n]}`, `Sabse lamba: ${L[m][n]}`), m: w ? tr(`Each green box is one shared letter: ${w}.`, `Har hara box ek common letter hai: ${w}.`) : tr('The words share no letter.', 'Words mein koi letter common nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('boxes or tries', 'boxes ya tries'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ᵐ · n)', grow: (n) => 2 ** n * n, count: ({ a, b }) => 2 ** a.length * b.length },
+  fast: { name: tr('Fill the table', 'Table bharo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ a, b }) => a.length * b.length },
+  why: tr('There are only m · n pairs of beginnings, and each box looks at three neighbours at most.', 'Shuruaat ke sirf m · n jode hain, aur har box zyada se zyada teen padosi dekhta hai.'),
+});
+</script>
+</body>
+</html>

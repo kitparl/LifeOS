@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Break · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Break', time: 'O(n · words · length)', space: 'O(n)',
+  problem: tr('Can the text be cut completely into words of the dictionary? Words may be used again.', 'Kya text ko poora dictionary ke words mein kaat sakte hain? Words dobara use ho sakte hain.'),
+  idea: {
+    title: tr('Planks across a river', 'Nadi par takhte'),
+    story: tr('Between the letters there are posts in a river, and each word is a plank of a fixed length that fits only at certain places. You stand on post 0. A post can be reached when some plank ends there and starts at a post you can already reach. Go from post to post and mark it. If the last post is marked, you can cross.', 'Letters ke beech nadi mein khambe hain, aur har word ek fixed length ka takhta hai jo sirf kuch jagah fit hota hai. Tum khambe 0 par ho. Khamba tab milta hai jab koi takhta wahan khatam ho aur aise khambe se shuru ho jahan tum pahunch sakte ho. Ek ek khamba dekho aur mark karo. Aakhri mark ho to paar.'),
+    map: [[tr('Post can be reached', 'Khamba mil sakta hai'), '<b class="ta">ok[end]</b>'], [tr('Plank ends here', 'Takhta yahan khatam'), '<b class="tb">s.startsWith(w, end - len)</b>'], [tr('Its start is reached', 'Uska start mila hua'), '<b class="tg">ok[end - len]</b>']],
+    trick: tr('<b>ok[0] = true</b>: before the first letter nothing is wrong yet.', '<b>ok[0] = true</b>: pehle letter se pehle kuch galat nahi.'),
+    when: [tr('Cut a text into known pieces', 'Text ko jaane hue tukdon mein kaatna'), tr('Yes or no question', 'Haan ya na wala sawaal'), tr('Several cuts possible', 'Kai jagah kaat sakte hain')],
+    trap: tr('always taking the longest word. With <b>cats</b> or <b>cat</b> you only know later which one was right.', 'hamesha sabse lamba word lena. <b>cats</b> ya <b>cat</b>, sahi kaunsa tha baad mein pata chalta hai.'),
+  },
+  legend: [['y', tr('Post now', 'Abhi ka khamba')], ['a', tr('Can be reached', 'Mil sakta hai')], ['r', tr('Cannot', 'Nahi mil sakta')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Can the yellow post be reached?', 'Kya peela khamba mil sakta hai?'),
+  choices: [[tr('Yes', 'Haan'), tr('a word from a reached post', 'mile khambe se word'), 'g'], [tr('No, start not reached', 'Nahi, start nahi mila'), '', 'b'], [tr('No word ends here', 'Koi word khatam nahi'), '', 'r']],
+  inputs: [{ key: 's', label: tr('Text (1 to 12 letters)', 'Text (1 se 12 letters)'), value: 'catsandog' }, { key: 'wordDict', label: tr('Words (1 to 6)', 'Words (1 se 6)'), value: 'cats, dog, sand, and, cat' }],
+  parse(r) { const w = r.wordDict.split(',').map((x) => letters(x, 'word', 1, 12)); if (w.length > 6) throw bad('At most 6 words.', 'Zyada se zyada 6 words.'); return { s: letters(r.s, 's', 1, 12), w: [...new Set(w)] }; },
+  random() { const [s, w] = shuffle([['applepie', 'apple, pie, app'], ['goalspecial', 'go, goal, goals, special'], ['aaab', 'a, aa, b'], ['catsanddog', 'cat, cats, and, sand, dog'], ['penapple', 'pen, app, apple'], ['bananas', 'ban, an, as, ana'], ['sunflower', 'sun, flow, flower, er']])[0]; return { s, wordDict: w }; },
+  cam: { yaw: -.06, pitch: .64 }, pace: 2100,
+  code: `
+boolean wordBreak(String s, String[] wordDict) {
+    boolean[] ok = new boolean[s.length() + 1];
+    ok[0] = true;                          //@init
+    for (int end = 1; end <= s.length(); end++)
+        for (String w : wordDict) {        //@none
+            int from = end - w.length();
+            if (from >= 0 && ok[from]      //@yes,late
+                    && s.startsWith(w, from)) //@yes,late
+                ok[end] = true;            //@yes
+        }
+    return ok[s.length()];                 //@done
+}`,
+  run({ s, w }) {
+    const S = [], n = s.length, ok = [true, ...Array(n).fill(false)], via = [], g = Math.min(1.25, 12 / (n + 1)), px = (k) => (k - n / 2) * g; let looks = 0;
+    for (let e = 1; e <= n; e++) for (const x of w) { looks++; const f = e - x.length; if (f >= 0 && ok[f] && s.startsWith(x, f)) { ok[e] = true; via[e] ??= f; } }
+    const way = []; for (let e = n; ok[n] && e > 0; e = via[e]) way.unshift([via[e], e]);
+    const scene = (e, end) => { const here = end ? [] : w.filter((x) => e - x.length >= 0 && s.startsWith(x, e - x.length)).map((x) => [e - x.length, x]);
+      return [
+        ...[...s].map((c, k) => { const q = end ? way.findIndex(([f, t]) => k >= f && k < t) : -1; return Box(`l${k}`, px(k + .5), 0, 0, c, q >= 0 ? (q % 2 ? 'b' : 'a') : 'n', { w: g * .62, h: .55, d: .8, note: true, o: end ? 1 : k < e ? 1 : .5 }); }),
+        ...times(n + 1, (k) => Box(`p${k}`, px(k), 0, 1.5, k === e && !end ? '?' : k < e || end || !k ? (ok[k] ? '✓' : '✕') : null, k === e && !end ? 'y' : k < e || end || !k ? (ok[k] ? 'a' : 'r') : 'n', { w: Math.min(.8, g - .12), h: .36, d: .7, note: true, o: !end && k > e ? .35 : (k < e || end) && !ok[k] ? .45 : 1, ...(k === e && !end ? { told: ok[k] ? 'g' : 'r' } : {}) })), ...times(n + 1, (k) => Text(`i${k}`, px(k), .05, 2.2, k)),
+        ...here.map(([f, x], k) => Link(`a${k}`, `p${f}`, `p${e}`, ok[f] ? 'g' : 'r', { bend: .5 + .25 * x.length, flow: ok[f], dash: !ok[f], t: x })), ...(end ? way.map(([f, t], k) => Link(`y${k}`, `p${f}`, `p${t}`, k % 2 ? 'b' : 'a', { bend: .7, flow: true, t: s.slice(f, t) })) : []),
+      ]; };
+    S.push({ s: scene(0), v: { 'ok[0]': true }, l: 'init', c: 'n', t: tr('You start on post 0', 'Tum khambe 0 par ho'), m: tr('Each letter lies between two posts. We check the posts from left to right.', 'Har letter do khambon ke beech hai. Khambe left se right check karte hain.') });
+    S[0].s = S[0].s.map((q) => (q.id === 'p0' ? { ...q, t: '✓', c: 'a', told: undefined } : q));
+    for (let e = 1; e <= n; e++) { const here = w.filter((x) => e - x.length >= 0 && s.startsWith(x, e - x.length)), good = here.filter((x) => ok[e - x.length]), p = good.length ? 0 : here.length ? 1 : 2;
+      S.push({ s: scene(e), v: { end: e, text: s.slice(0, e), ok: ok[e] }, l: ['yes', 'late', 'none'][p], c: 'gbr'[p], p, t: [tr(`${good[0]} leads from ${e - (good[0] || '').length} to ${e}`, `${good[0]} ${e - (good[0] || '').length} se ${e} tak le jata hai`), tr(`${here[0]} ends here, but post ${e - (here[0] || '').length} is not reached`, `${here[0]} yahan khatam, par khamba ${e - (here[0] || '').length} nahi mila`), tr(`No word ends at post ${e}`, `Khambe ${e} par koi word khatam nahi`)][p],
+        m: [tr(`So ${s.slice(0, e)} can be cut completely.`, `Isliye ${s.slice(0, e)} poora kaat sakte hain.`), tr('A plank without a start is useless.', 'Bina shuruaat ka takhta bekaar hai.'), tr(`No word of the list ends with this ${s[e - 1]}.`, `List ka koi word is ${s[e - 1]} par khatam nahi.`)][p] }); }
+    S.push({ s: scene(n, true), v: { answer: ok[n] }, l: 'done', c: ok[n] ? 'g' : 'r', t: ok[n] ? tr('The last post is reached: true', 'Aakhri khamba mil gaya: true') : tr('The last post is not reached: false', 'Aakhri khamba nahi mila: false'), m: ok[n] ? tr(`${way.map(([f, t]) => s.slice(f, t)).join(' ')}`, `${way.map(([f, t]) => s.slice(f, t)).join(' ')}`) : tr('Something is always left over at the end.', 'Ant mein hamesha kuch bach jata hai.') });
+    S.looks = looks; return S;
+  },
+  sizes: [10, 20, 30, 50, 100, 300], unit: tr('word checks', 'word checks'),
+  slow: { name: tr('Try every cut', 'Har kaat try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** (s.length - 1) },
+  fast: { name: tr('Mark the posts', 'Khambe mark karo'), big: 'O(n · words)', grow: (n) => 5 * n, count: (_, S) => S.looks },
+  why: tr('How you reached a post does not matter. So each post is decided once.', 'Khambe tak kaise pahunche matter nahi karta. Isliye har khamba ek baar decide hota hai.'),
+});
+</script>
+</body>
+</html>

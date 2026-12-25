@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Burst Balloons · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Burst Balloons', time: 'O(n³)', space: 'O(n²)',
+  problem: tr('Bursting a balloon gives left × own × right coins, then the gap closes. How many coins can you get at most?', 'Balloon phodne par left × apna × right coins, phir gap band. Zyada se zyada kitne coins?'),
+  idea: {
+    title: tr('Ask who bursts last', 'Poocho aakhir mein kaun phootega'),
+    story: tr('If you think about the first balloon, everything gets mixed up, because new neighbours meet. So think about the last one of a group. When it bursts, all others in the group are gone, and only the two balloons just outside are its neighbours. Left and right of it are two smaller groups that do not disturb each other. Their best results are already in the table.', 'Pehle balloon ka socho to sab ulajh jata hai, kyunki naye padosi milte hain. Isliye group ke aakhri ka socho. Jab woh phootta hai, group ke baaki sab ja chuke hain, aur sirf group ke bahar wale do uske padosi hain. Uske left aur right mein do chhote groups hain jo ek doosre ko nahi chhedte. Unke best jawab table mein hain.'),
+    map: [[tr('A group from i to j', 'i se j ka group'), '<b class="ta">best[i][j]</b>'], [tr('Bursts last', 'Aakhir mein phoota'), '<b class="ty">k</b>'], [tr('Its neighbours then', 'Tab uske padosi'), '<b class="tb">v[i - 1], v[j + 1]</b>']],
+    trick: tr('Put a <b>1</b> at both ends. Then there is always a neighbour and no special case.', 'Dono siron par <b>1</b> lagao. Phir hamesha padosi hai, koi special case nahi.'),
+    when: [tr('Taking away changes the neighbours', 'Hatane se padosi badalte hain'), tr('Best answer for a part i to j', 'Hisse i se j ka best'), tr('Think of the last move', 'Aakhri kadam socho')],
+    trap: tr('bursting the smallest balloon first. It looks clever, but there are rows where it <b>loses coins</b>.', 'sabse chhota pehle phodna. Samajhdaar lagta hai, par kuch rows mein <b>coins kam</b> milte hain.'),
+  },
+  legend: [['y', tr('Bursts last', 'Aakhir mein phoota')], ['b', tr('Neighbours then', 'Tab ke padosi')], ['a', tr('Group', 'Group')]],
+  badge: (i) => ['BALLOONS', i.a.length],
+  ask: tr('Which balloon of the group should burst last?', 'Group ka kaunsa balloon aakhir mein phoote?'),
+  inputs: [{ key: 'nums', label: tr('Balloons (1 to 5 numbers)', 'Balloons (1 se 5 numbers)'), value: '3, 1, 5, 8' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 5, 0, 100) }), random: () => ({ nums: randList(rand(4, 5), 1, 9).join(', ') }),
+  cam: { yaw: -.08, pitch: .6 }, pace: 2800,
+  code: `
+int maxCoins(int[] nums) {
+    int n = nums.length;
+    int[] v = new int[n + 2];
+    v[0] = v[n + 1] = 1;                   //@init
+    for (int i = 0; i < n; i++) v[i + 1] = nums[i]; //@init
+    int[][] best = new int[n + 2][n + 2];
+    for (int i = n; i >= 1; i--)
+        for (int j = i; j <= n; j++)
+            for (int k = i; k <= j; k++)   //@one,last
+                best[i][j] = Math.max(best[i][j],      //@one,last
+                    best[i][k - 1] + best[k + 1][j]    //@last
+                    + v[i - 1] * v[k] * v[j + 1]);     //@one,last
+    return best[1][n];                     //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, v = [1, ...a, 1], B = times(n + 2, () => Array(n + 2).fill(0)), K = {}, val = (i, j, k) => B[i][k - 1] + B[k + 1][j] + v[i - 1] * v[k] * v[j + 1]; const all = []; for (let d = 0; d < n; d++) for (let i = 1; i + d <= n; i++) { const j = i + d; let b = -1; for (let k = i; k <= j; k++) if (val(i, j, k) > b) { b = val(i, j, k); K[`${i}_${j}`] = k; } B[i][j] = b; all.push([i, j]); }
+    const order = [], open = (i, j) => { if (i > j) return; const k = K[`${i}_${j}`]; open(i, k - 1); open(k + 1, j); order.push(k); }; open(1, n); const g = 1.45, back = -n * .5 - 1.9;
+    const scene = (i, j, end, one) => { const k = i ? K[`${i}_${j}`] : 0, at = all.findIndex(([p, q]) => p === i && q === j);
+      return [
+        ...v.map((x, c) => { const edge = !c || c === n + 1, near = i && !end && (c === i - 1 || c === j + 1), inside = i && c >= i && c <= j; return (edge ? Box : Ball)(`v${c}`, X(c, n + 2, g), edge ? 0 : .6, back, x, near ? 'b' : inside && !end ? 'a' : end && !edge ? 'g' : 'n', { w: 1, h: edge ? .7 : 1.05, note: true, o: !i || near || inside || end ? 1 : .3, ...(c === k && !end ? { told: 'y' } : {}), ...(end && !edge ? { sub: `${order.indexOf(c) + 1}.` } : {}) }); }),
+        i && !end && Link('nl', `v${i - 1}`, `v${k}`, 'b', { bend: .8, tell: true, line: true }), i && !end && Link('nr', `v${j + 1}`, `v${k}`, 'b', { bend: .8, tell: true, line: true }),
+        ...Memo(a.map((x, c) => `from ${x}`), a.map((x) => `to ${x}`), (r, c) => { if (c < r) return null; const q = all.findIndex(([p, z]) => p === r + 1 && z === c + 1), known = end || (one ? r === c : q < at); return known ? [B[r + 1][c + 1], end && !r && c === n - 1 ? 'g' : 'a', end && (r || c < n - 1) ? { o: .65 } : null] : [null, 'n', { o: .35 }]; }, { w: 1.5, d: .95, ...(i && !end ? { now: [i - 1, j - 1, B[i][j]], from: [k > i && [i - 1, k - 2, '', true], k < j && [k, j - 1, '', true]].filter(Boolean).map((q) => q) } : {}) }),
+      ]; };
+    const hide = (s) => s.map((q) => (q && /^mf/.test(q.id) ? { ...q, tell: true } : q));
+    S.push({ s: scene(0, 0, false, true).map((q) => (q && /^m\d/.test(q.id) && q.t != null ? { ...q, t: null, c: 'n', o: .35 } : q)), v: { v: v.join(' ') }, l: 'init', c: 'n', t: tr('Put a 1 at both ends', 'Dono siron par 1 lagao'), m: tr('The table will show the most coins for each group: row = first balloon, column = last one.', 'Table har group ke sabse zyada coins dikhayegi: row = pehla balloon, column = aakhri.') });
+    S.push({ s: scene(0, 0, false, true), v: { singles: a.map((_, i) => B[i + 1][i + 1]).join(' ') }, l: 'one', c: 'a', t: tr('Groups of one balloon', 'Ek balloon wale groups'), m: tr(`Left × own × right, for example ${v[0]} × ${v[1]} × ${v[2]} = ${B[1][1]}.`, `Left × apna × right, jaise ${v[0]} × ${v[1]} × ${v[2]} = ${B[1][1]}.`) });
+    all.filter(([i, j]) => i < j).forEach(([i, j]) => { const k = K[`${i}_${j}`], opt = times(j - i + 1, (q) => i + q), top = opt.filter((q) => val(i, j, q) === B[i][j]), l = B[i][k - 1], r = B[k + 1][j], own = v[i - 1] * v[k] * v[j + 1];
+      S.push({ s: hide(scene(i, j)), e: `${chip(l, 'a')} + ${v[i - 1]}·${chip(v[k], 'y')}·${v[j + 1]} + ${chip(r, 'a')} = ${chip(B[i][j], 'g')}`, v: { group: a.slice(i - 1, j).join(' '), last: v[k], coins: B[i][j] }, l: 'last', c: 'y', ch: opt.map((q, z) => [String(v[q]), tr(`place ${q}`, `jagah ${q}`), 'abpgy'[z]]), ...(top.length > 1 ? {} : { p: k - i }), t: tr(`${a.slice(i - 1, j).join(', ')}: burst ${v[k]} last, ${B[i][j]} coins`, `${a.slice(i - 1, j).join(', ')}: ${v[k]} aakhir mein, ${B[i][j]} coins`), m: tr(`Its neighbours are then ${v[i - 1]} and ${v[j + 1]}. The groups left and right of it bring ${l} and ${r}.`, `Tab padosi ${v[i - 1]} aur ${v[j + 1]} hain. Left aur right ke groups ${l} aur ${r} dete hain.`) }); });
+    S.push({ s: scene(1, n, true), v: { answer: B[1][n] }, l: 'done', c: 'g', t: tr(`Most coins: ${B[1][n]}`, `Sabse zyada coins: ${B[1][n]}`), m: tr(`Burst in this order: ${order.map((k) => v[k]).join(', ')}.`, `Is order mein phodo: ${order.map((k) => v[k]).join(', ')}.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 15, 300], unit: tr('orders or checks', 'orders ya checks'),
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Choose the last one', 'Aakhri chuno'), big: 'O(n³)', grow: (n) => (n * (n + 1) * (n + 2)) / 6, count: ({ a }) => { const n = a.length; return (n * (n + 1) * (n + 2)) / 6; } },
+  why: tr('Choosing the last balloon splits a group into two parts that never touch.', 'Aakhri balloon chunne se group do aise hisson mein bantta hai jo kabhi nahi chhoote.'),
+});
+</script>
+</body>
+</html>

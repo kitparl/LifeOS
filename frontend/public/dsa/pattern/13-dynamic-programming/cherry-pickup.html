@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cherry Pickup · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Cherry Pickup', time: 'O(n³)', space: 'O(n²)',
+  problem: tr('Walk to the bottom right and back again, picking cherries. -1 is a thorn. How many cherries can you get at most?', 'Neeche right tak jao aur wapas aao, cherries todte hue. -1 kaanta hai. Zyada se zyada kitni cherries?'),
+  idea: {
+    title: tr('Send two people at once', 'Do logon ko saath bhejo'),
+    story: tr('Going there and coming back is hard to plan, because the second trip depends on the first. Turn the way back around: it is just another way there. So let two friends start together and take each step at the same time. After every step both are on the same diagonal. If they meet on a cell, the cherry there counts once.', 'Jaana aur wapas aana plan karna mushkil hai, kyunki doosra chakkar pehle par depend karta hai. Wapsi ko ulta karo: woh bhi jaane ka hi raasta hai. To do dost saath shuru karte hain aur har kadam ek saath lete hain. Har kadam ke baad dono ek hi diagonal par hain. Ek hi cell par milein to cherry ek baar ginti hai.'),
+    map: [[tr('Steps taken', 'Kitne kadam'), '<b class="tp">t = row + column</b>'], [tr('Rows of the two friends', 'Do doston ki rows'), '<b class="ta">a</b>, <b class="tb">b</b>'], [tr('Both on one cell', 'Dono ek cell par'), tr('<b class="tg">count once</b>', '<b class="tg">ek baar gino</b>')]],
+    trick: tr('The column needs no variable: it is <b>t - row</b>. So two rows describe everything.', 'Column ke liye variable nahi: woh <b>t - row</b> hai. Do rows se sab pata chal jata hai.'),
+    when: [tr('There and back again', 'Jaana aur wapas aana'), tr('Two ways that affect each other', 'Do raaste jo ek doosre par asar karein'), tr('Same number of steps', 'Kadam barabar')],
+    trap: tr('taking the best way there, then the best way back. The best first trip can <b>spoil</b> the second one.', 'pehle best jaana, phir best wapas aana. Best pehla chakkar doosre ko <b>bigaad</b> sakta hai.'),
+  },
+  legend: [['a', tr('Friend A', 'Dost A')], ['b', tr('Friend B', 'Dost B')], ['r', tr('Thorn', 'Kaanta')], ['g', tr('Best before', 'Pehle ka best')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g.length}`],
+  ask: tr('What do the two pick up here?', 'Dono yahan kya todte hain?'),
+  choices: [[tr('Add both cells', 'Dono cells jodo'), '', 'a'], [tr('Same cell', 'Same cell'), tr('count it once', 'ek baar gino'), 'p'], [tr('Not possible', 'Possible nahi'), tr('thorn or no way', 'kaanta ya raasta nahi'), 'r']],
+  inputs: [{ key: 'grid', label: tr('Square with 1, 0, -1 (max 4 × 4)', 'Square: 1, 0, -1 (max 4 × 4)'), value: '0 1 1, 1 0 1, 1 -1 1' }],
+  parse(r) { const g = table(r.grid, 'grid', 4, 4, -1, 1); if (g.length !== g[0].length) throw bad('The grid must be a square, like 3 rows with 3 numbers.', 'Grid square hona chahiye, jaise 3 rows mein 3 numbers.'); return { g }; },
+  random: () => ({ grid: times(3, (r) => times(3, (c) => (r + c === 0 || r + c === 4 ? rand(0, 1) : [1, 1, 1, 0, 0, -1][rand(0, 5)])).join(' ')).join(', ') }),
+  cam: { yaw: -.1, pitch: .8 }, pace: 2300,
+  code: `
+int cherryPickup(int[][] grid) {
+    int n = grid.length;
+    int[][] best = new int[n + 1][n + 1];   // rows from 1
+    for (int[] row : best) Arrays.fill(row, -9999);
+    best[1][1] = 0;                              //@init
+    for (int t = 0; t <= 2 * n - 2; t++) {
+        int[][] now = new int[n + 1][n + 1];
+        for (int[] row : now) Arrays.fill(row, -9999);
+        int to = Math.min(n, t + 1);
+        for (int a = Math.max(1, t - n + 2); a <= to; a++)
+            for (int b = a; b <= to; b++) {
+                int x = grid[a - 1][t - a + 1];
+                int y = grid[b - 1][t - b + 1];
+                if (x < 0 || y < 0) continue;    //@no
+                int old = Math.max(              //@two,one,no
+                    Math.max(best[a][b], best[a - 1][b - 1]),
+                    Math.max(best[a - 1][b], best[a][b - 1]));
+                now[a][b] = old + (a == b ? x : x + y); //@two,one
+            }
+        best = now;
+    }
+    return Math.max(0, best[n][n]);              //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), n = g.length, B = {}, key = (t, a, b) => `${t}|${Math.min(a, b)}|${Math.max(a, b)}`, cell = (t, a) => (a >= 0 && a < n && t - a >= 0 && t - a < n ? g[a][t - a] : -1), dx = -2.5, at = Board(n, n, { x: dx, size: 5 / n }).at;
+    if (g[0][0] >= 0) B[key(0, 0, 0)] = { v: g[0][0] };
+    const opts = (t, a, b) => [[a, b, 'both right'], [a - 1, b - 1, 'both down'], [a - 1, b, 'A down, B right'], [a, b - 1, 'A right, B down']].map(([p, q, name]) => ({ p, q, name, v: p < 0 || q < 0 ? -1 : B[key(t - 1, p, q)]?.v ?? -1 }));
+    const scene = (t, a, b, way, end) => { const o = t > 0 && !end ? opts(t, a, b) : [], top = Math.max(-1, ...o.map((x) => x.v)), pick = top >= 0 ? o.find((x) => x.v === top) : null, pin = (id, r, c, tone, h) => Pin(id, at(r, c)[0], .55 + (h || 0), at(r, c)[1], id, tone);
+      return [
+        ...g.flatMap((row, r) => row.map((v, c) => { const inA = way?.A.includes(`${r}_${c}`), inB = way?.B.includes(`${r}_${c}`); return Box(`c${r}_${c}`, ...[at(r, c)[0], 0, at(r, c)[1]], v < 0 ? '✕' : v ? '●' : null, v < 0 ? 'r' : inA && inB ? 'g' : inA ? 'a' : inB ? 'b' : !end && r + c === t ? 'y' : 'n', { w: 5 / n - .1, d: 5 / n - .1, h: v < 0 ? .36 : .2, note: true, o: end && !inA && !inB && v >= 0 ? .4 : 1 }); })),
+        ...(end ? [] : [pin('A', a, t - a, 'a'), pin('B', b, t - b, 'b')]), ...(end || t < 1 ? [] : o.map((x, k) => Box(`o${k}`, 1.6, 0, -1.3 + k * 1.15, x.v < 0 ? '✕' : x.v, x === pick ? 'b' : 'n', { w: 1, h: .3, d: .8, note: true, ...(x === pick ? { told: 'g' } : {}), o: x.v < 0 ? .4 : 1 }))), ...(end || t < 1 ? [] : o.map((x, k) => Text(`n${k}`, 3.95, .1, -1.3 + k * 1.15, x.name, 'm', { size: .4, w: 2.6 }))), !end && t > 0 && Text('ot', 2.9, .1, -2.3, 'BEST ONE STEP EARLIER', 'm', { size: .36, w: 3.6 }),
+      ]; };
+    S.push({ s: scene(0, 0, 0), v: { t: 0, cherries: Math.max(0, g[0][0]) }, l: 'init', c: 'n', t: tr('Two friends start together', 'Do dost saath shuru karte hain'), m: tr('Each step both go right or down. So they are always on the same diagonal.', 'Har kadam par dono right ya neeche jate hain. Isliye hamesha ek hi diagonal par.') });
+    for (let t = 1; t <= 2 * n - 2; t++) for (let a = Math.max(0, t - n + 1); a < n && a <= t; a++) for (let b = a; b < n && b <= t; b++) { const x = cell(t, a), y = cell(t, b), o = opts(t, a, b), top = Math.max(...o.map((q) => q.v)), ok = x >= 0 && y >= 0 && top >= 0, got = a === b ? x : x + y, pick = o.find((q) => q.v === top); if (ok) B[key(t, a, b)] = { v: top + got, p: pick.p, q: pick.q, a, b }; const p = ok ? (a === b ? 1 : 0) : 2;
+      add(() => ({ s: scene(t, a, b), e: ok ? `${chip(top, 'g')} + ${chip(got, 'y')} = ${chip(top + got, 'a')}` : null, v: { t, a, b, cherries: ok ? top + got : '–' }, l: ['two', 'one', 'no'][p], c: 'apr'[p], p, t: ok ? (a === b ? tr(`Same cell: ${x} counts once, total ${top + got}`, `Same cell: ${x} ek baar, total ${top + got}`) : tr(`Two cells: + ${x} + ${y}, total ${top + got}`, `Do cells: + ${x} + ${y}, total ${top + got}`)) : tr('This pair is not possible', 'Yeh jodi possible nahi'),
+        m: ok ? tr(`One step earlier the best pair had ${top}.`, `Ek kadam pehle sabse achhi jodi ke paas ${top} thi.`) : x < 0 || y < 0 ? tr('One of them would stand on a thorn.', 'Ek dost kaante par khada hota.') : tr('No pair one step earlier leads here.', 'Ek kadam pehle ki koi jodi yahan nahi aati.') })); }
+    const f = B[key(2 * n - 2, n - 1, n - 1)], way = { A: [], B: [] }; if (f) for (let t = 2 * n - 2, a = n - 1, b = n - 1; t >= 0; t--) { way.A.push(`${a}_${t - a}`); way.B.push(`${b}_${t - b}`); const q = B[key(t, a, b)]; if (t) [a, b] = [q.p, q.q]; }
+    const v = f ? f.v : 0; skip(scene(2 * n - 2, n - 1, n - 1, f ? way : null, true), 'two');
+    S.push({ s: scene(2 * n - 2, n - 1, n - 1, f ? way : null, true), v: { answer: v }, l: 'done', c: f ? 'g' : 'r', t: tr(`${v} cherr${v === 1 ? 'y' : 'ies'}`, `${v} cherries`), m: f ? tr('Teal is the way there, orange the way back. Green cells are used by both.', 'Teal jaane ka raasta, orange wapsi ka. Hare cells dono mein hain.') : tr('The thorns block every way, so the answer is 0.', 'Kaanton ne har raasta band kar diya, isliye jawab 0.') });
+    return S;
+  },
+  sizes: [3, 5, 8, 10, 20, 50], unit: tr('pairs looked at', 'jodiyan dekhi'),
+  slow: { name: tr('Every way there and back', 'Har jaana aur wapsi'), big: 'O(16ⁿ)', grow: (n) => 16 ** n / (3 * n), count: ({ g }) => { const f = (r, c) => (r === g.length || c === g.length || g[r][c] < 0 ? 0 : r + c === 2 * g.length - 2 ? 1 : f(r + 1, c) + f(r, c + 1)); return Math.max(1, f(0, 0)) ** 2 * (2 * g.length - 1); } },
+  fast: { name: tr('Two friends, step by step', 'Do dost, kadam kadam'), big: 'O(n³)', grow: (n) => n ** 3, count: ({ g }) => { const n = g.length; let k = 0; for (let t = 0; t <= 2 * n - 2; t++) { const w = Math.min(t, n - 1) - Math.max(0, t - n + 1) + 1; k += (w * (w + 1)) / 2; } return k; } },
+  why: tr('For each number of steps only the two rows matter, not how the friends got there.', 'Har kadam par sirf dono ki rows matter karti hain, kaise aaye woh nahi.'),
+});
+</script>
+</body>
+</html>

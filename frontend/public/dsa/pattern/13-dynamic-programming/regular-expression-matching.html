@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Regular Expression Matching · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Regular Expression Matching', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('A dot fits any letter. A star repeats the letter before it 0 or more times. Does the pattern fit the whole text?', 'Dot kisi bhi letter par fit. Star pehle wale letter ko 0 ya zyada baar dohrata hai. Kya pattern poore text par fit hai?'),
+  idea: {
+    title: tr('A guest list with free seats', 'Mehmaanon ki list'),
+    story: tr('Guests stand in a row, and the doorman reads a list. An entry like "a" means exactly one a. An entry like "a*" means a whole table for a: it may stay empty, or one more a sits down, and the table still has room. The doorman only asks: does this entry stay unused, or does it take one more guest?', 'Mehmaan line mein khade hain aur guard list padhta hai. "a" ka matlab theek ek a. "a*" ka matlab a ke liye poori table: khaali reh sakti hai, ya ek aur a baith jaye aur table mein phir bhi jagah hai. Guard bas poochta hai: yeh entry khaali rahe, ya ek aur mehmaan le?'),
+    map: [[tr('Table stays empty', 'Table khaali'), tr('<b class="tb">the box on the left</b>', '<b class="tb">left ka box</b>')], [tr('One more sits down', 'Ek aur baitha'), tr('<b class="ta">the box above</b>', '<b class="ta">upar ka box</b>')], [tr('Exactly one letter', 'Theek ek letter'), tr('<b class="tg">diagonal</b>', '<b class="tg">diagonal</b>')]],
+    trick: tr('A star and its letter are <b>one part</b>. When one more guest sits down, stay on the <b>same part</b>.', 'Star aur uska letter <b>ek hi part</b> hain. Ek aur baithe to <b>usi part</b> par raho.'),
+    when: [tr('Patterns with "any number of"', '"Kitne bhi" wale patterns'), tr('Text against rules', 'Text ko rules se milana'), tr('Zero, one or many', 'Zero, ek ya kai')],
+    trap: tr('taking as many as possible at once. In <b>a*a</b> the star must leave the last a for the next part.', 'ek baar mein jitne ho sake sab lena. <b>a*a</b> mein star ko aakhri a agle part ke liye chhodna hai.'),
+  },
+  legend: [['y', tr('Box now', 'Abhi ka box')], ['a', tr('Fits', 'Fit hai')], ['r', tr('Does not fit', 'Fit nahi')]],
+  badge: (i) => ['PARTS', i.q.length],
+  ask: tr('Why does the yellow box fit, or not?', 'Peela box fit kyun hai, ya kyun nahi?'),
+  choices: [[tr('One letter fits', 'Ek letter fit'), tr('diagonal', 'diagonal'), 'g'], [tr('Star unused', 'Star khaali'), tr('from the left', 'left se'), 'b'], [tr('Star takes one more', 'Star ek aur leta hai'), tr('from above', 'upar se'), 'a'], [tr('No way', 'Koi raasta nahi'), '', 'r']],
+  inputs: [{ key: 's', label: tr('Text (0 to 5 letters)', 'Text (0 se 5 letters)'), value: 'aab' }, { key: 'p', label: tr('Pattern (1 to 8 signs, at most 5 parts)', 'Pattern (1 se 8 signs, max 5 parts)'), value: 'c*a*b' }],
+  parse(r) { const s = letters(r.s, 'Text', 0, 5, /^[a-z]*$/), p = letters(r.p, 'Pattern', 1, 8, /^([a-z.]\*?)+$/), q = p.match(/[a-z.]\*?/g); if (q.length > 5) throw bad('At most 5 parts. A star and its letter are one part.', 'Zyada se zyada 5 parts. Star aur uska letter ek part hai.'); return { s, p, q }; },
+  random() { const [s, p] = shuffle([['aab', 'c*a*b'], ['aaa', 'a*a'], ['abb', '.b*'], ['abc', '.*c'], ['aba', 'ab*a*c'], ['xyy', 'x.*y'], ['aaab', 'a*b*'], ['abcd', 'a.c'], ['mis', 'm*is*'], ['bbb', 'b*bc*b']])[0]; return { s, p }; },
+  cam: { yaw: -.1, pitch: .74 }, pace: 2300,
+  code: `
+boolean isMatch(String s, String p) {
+    int m = s.length(), n = p.length();
+    boolean[][] ok = new boolean[m + 1][n + 1];
+    ok[0][0] = true;                                //@init
+    for (int i = 0; i <= m; i++)
+        for (int j = 1; j <= n; j++) {
+            boolean star = p.charAt(j - 1) == '*';
+            char c = p.charAt(star ? j - 2 : j - 1);
+            boolean fits = i > 0 && (c == '.'       //@one,more,no
+                    || c == s.charAt(i - 1));       //@one,more,no
+            if (star) ok[i][j] = ok[i][j - 2]       //@none,no
+                    || fits && ok[i - 1][j];        //@more,no
+            else ok[i][j] = fits && ok[i - 1][j - 1]; //@one,no
+            if (j < n && p.charAt(j) == '*') ok[i][j] = false;
+        }
+    return ok[m][n];                                //@done
+}`,
+  run({ s, q }) {
+    const { S, add, skip } = Story(25), m = s.length, n = q.length, K = times(m + 1, () => Array(n + 1).fill(false)); K[0][0] = true;
+    const fit = (i, j) => i > 0 && (q[j - 1][0] === '.' || q[j - 1][0] === s[i - 1]), star = (j) => q[j - 1].length > 1, L = (i, j) => star(j) && K[i][j - 1], U = (i, j) => star(j) && fit(i, j) && K[i - 1][j], G = (i, j) => !star(j) && fit(i, j) && K[i - 1][j - 1];
+    for (let i = 0; i <= m; i++) for (let j = 1; j <= n; j++) K[i][j] = L(i, j) || U(i, j) || G(i, j);
+    const way = []; if (K[m][n]) for (let i = m, j = n; ;) { way.push(`${i}_${j}`); if (!i && !j) break; if (G(i, j)) { i--; j--; } else if (L(i, j)) j--; else i--; }
+    const scene = (i, j, end) => Memo(['–', ...s], ['–', ...q], (r, c) => (end || r < i || (r === i && c < j) || !c ? [K[r][c] ? '✓' : '✕', way.includes(`${r}_${c}`) && end ? 'g' : K[r][c] ? 'a' : 'r', !K[r][c] || (end && !way.includes(`${r}_${c}`)) ? { o: .4 } : null] : [null, 'n', { o: .4 }]), { w: 1.5, d: 1.15, ...(end || !j ? {} : { now: [i, j, K[i][j] ? '✓' : '✕', K[i][j] ? 'g' : 'r'], from: star(j) ? [[i, j - 1, 'unused', L(i, j)], ...(i ? [[i - 1, j, 'one more', U(i, j)]] : [])] : i ? [[i - 1, j - 1, 'one', G(i, j)]] : [] }) });
+    S.push({ s: scene(0, 0), v: { parts: q.join(' ') }, l: 'init', c: 'n', t: tr('Nothing fits nothing', 'Kuch nahi, kuch nahi par fit'), m: tr('Rows: letters of the text. Columns: parts of the pattern. We look for a way to the last corner.', 'Rows: text ke letters. Columns: pattern ke parts. Aakhri kone tak raasta dhoondte hain.') });
+    for (let i = 0; i <= m; i++) for (let j = 1; j <= n; j++) { const l = L(i, j), u = U(i, j), g = G(i, j), p = g ? 0 : l ? 1 : u ? 2 : 3, w = s.slice(0, i) || '–', y = q.slice(0, j).join('');
+      add(() => ({ s: scene(i, j), v: { text: w, pattern: y, fits: fit(i, j) }, l: ['one', 'none', 'more', 'no'][p], c: 'gbar'[p], ...(l && u ? {} : { p }), t: [tr(`${q[j - 1]} takes the letter ${s[i - 1]}`, `${q[j - 1]} letter ${s[i - 1]} leta hai`), l && u ? tr(`${q[j - 1]}: unused or one more, both work`, `${q[j - 1]}: khaali ya ek aur, dono chalte hain`) : tr(`${q[j - 1]} stays unused`, `${q[j - 1]} khaali rehta hai`), tr(`${q[j - 1]} takes one more ${s[i - 1]}`, `${q[j - 1]} ek aur ${s[i - 1]} leta hai`), tr(`${y} does not fit ${i ? w : 'an empty text'}`, `${y} ${i ? w : 'khaali text'} par fit nahi`)][p],
+        m: [tr('And the parts before fit the letters before.', 'Aur pehle ke parts pehle ke letters par fit hain.'), tr('The parts before already fit, so 0 copies are fine.', 'Pehle ke parts already fit hain, isliye 0 copies theek hain.'), tr('The same part has already fitted the text without this letter.', 'Yahi part is letter ke bina wale text par pehle se fit tha.'), i ? tr('No arrow comes from a box that fits.', 'Koi arrow fit wale box se nahi aata.') : tr('A part without a star needs a letter.', 'Bina star wale part ko ek letter chahiye.')][p] })); }
+    skip(scene(m + 1, 0), 'no'); const ok = K[m][n];
+    S.push({ s: scene(m, n, true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('The whole text fits: true', 'Poora text fit: true') : tr('It does not fit: false', 'Fit nahi: false'), m: ok ? tr('Green shows one way. Down inside a column means that the star repeats.', 'Hara ek raasta hai. Column mein neeche jaana matlab star dohra raha hai.') : tr('The last corner cannot be reached.', 'Aakhri kone tak nahi pahunch sakte.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('boxes or tries', 'boxes ya tries'),
+  slow: { name: tr('Try every star length', 'Har star length try karo'), big: 'O(2ᵐ⁺ⁿ)', grow: (n) => 2 ** n, count: ({ s, q }) => 2 ** (s.length + q.filter((x) => x.length > 1).length) },
+  fast: { name: tr('Fill the table', 'Table bharo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ s, q }) => (s.length + 1) * q.length },
+  why: tr('How the earlier letters were matched does not matter, only that they were.', 'Pehle ke letters kaise fit hue matter nahi karta, bas fit hue.'),
+});
+</script>
+</body>
+</html>

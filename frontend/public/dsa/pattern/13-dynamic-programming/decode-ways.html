@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Decode Ways · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Decode Ways', time: 'O(n)', space: 'O(1)',
+  problem: tr('A is 1, B is 2, up to Z which is 26. In how many ways can a row of digits be read as letters?', 'A matlab 1, B matlab 2, Z matlab 26. Digits ki row ko letters mein kitne tareekon se padh sakte hain?'),
+  idea: {
+    title: tr('A secret message without gaps', 'Bina gap ka secret message'),
+    story: tr('A spy wrote letters as numbers and forgot the gaps. Read from the left and look only at the last letter you finish. It was made from the last digit alone, or from the last two digits together. One digit works unless it is 0. Two digits work from 10 to 26. Add the ways that were there before that last letter.', 'Jasoos ne letters ko numbers mein likha aur gap bhool gaya. Left se padho aur sirf aakhri letter socho. Woh aakhri ek digit se bana, ya aakhri do digits se. Ek digit chalta hai agar 0 nahi. Do digits 10 se 26 tak chalte hain. Us aakhri letter se pehle jitne tareeke the, woh jodo.'),
+    map: [[tr('Last letter has 1 digit', 'Aakhri letter 1 digit ka'), tr('+ <b class="ta">one</b>, unless it is 0', '+ <b class="ta">one</b>, agar 0 nahi')], [tr('Last letter has 2 digits', 'Aakhri letter 2 digits ka'), tr('+ <b class="tb">two</b>, if 10 to 26', '+ <b class="tb">two</b>, agar 10 se 26')], [tr('Nothing read yet', 'Kuch nahi padha'), tr('<b class="tg">1 way</b>', '<b class="tg">1 tareeka</b>')]],
+    trick: tr('A <b>0</b> never stands alone. Only 10 and 20 can save it.', '<b>0</b> kabhi akela nahi hota. Sirf 10 aur 20 use bacha sakte hain.'),
+    when: [tr('Count ways to cut a text', 'Text kaatne ke tareeke ginna'), tr('Pieces of length 1 or 2', 'Tukde 1 ya 2 lambe'), tr('Like stairs, but some steps are missing', 'Seedhi jaisa, par kuch steps gayab')],
+    trap: tr('accepting <b>06</b> as 6. A letter never starts with 0, so the pair must be at least 10.', '<b>06</b> ko 6 maanna. Koi letter 0 se shuru nahi hota, isliye jodi kam se kam 10 honi chahiye.'),
+  },
+  legend: [['y', tr('Digit now', 'Abhi ka digit')], ['g', tr('Readable', 'Padh sakte hain')], ['r', tr('No letter', 'Koi letter nahi')]],
+  badge: (i) => ['DIGITS', i.s.length],
+  ask: tr('What can the last letter be made of?', 'Aakhri letter kisse ban sakta hai?'),
+  choices: [[tr('One digit', 'Ek digit'), '', 'a'], [tr('Two digits', 'Do digits'), '', 'b'], [tr('Both work', 'Dono chalte hain'), '', 'g'], [tr('Neither', 'Koi nahi'), '', 'r']],
+  inputs: [{ key: 's', label: tr('Digits (1 to 9)', 'Digits (1 se 9)'), value: '2211042' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 9, /^\d+$/) }), random() { let s = String(rand(1, 2)); while (s.length < rand(5, 8)) s += /[12]$/.test(s) && Math.random() < .25 ? '0' : rand(1, Math.random() < .7 ? 3 : 9); return { s }; },
+  cam: { yaw: -.08, pitch: .56 }, pace: 2300,
+  code: `
+int numDecodings(String s) {
+    int two = 0, one = 1;  // ways before  //@init
+    for (int i = 0; i < s.length(); i++) {
+        int ways = 0;                      //@none
+        if (s.charAt(i) != '0')            //@one,both
+            ways += one;                   //@one,both
+        if (i > 0) {
+            int pair = 10 * (s.charAt(i - 1) - '0')
+                    + s.charAt(i) - '0';
+            if (pair >= 10 && pair <= 26)  //@two,both
+                ways += two;               //@two,both
+        }
+        two = one;
+        one = ways;
+    }
+    return one;                            //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, W = [1], L = (x) => String.fromCharCode(64 + x), A = (i) => s[i - 1] !== '0', B = (i) => i > 1 && +s.slice(i - 2, i) >= 10 && +s.slice(i - 2, i) <= 26; for (let i = 1; i <= n; i++) W.push((A(i) ? W[i - 1] : 0) + (B(i) ? W[i - 2] : 0));
+    const read = []; if (W[n]) for (let i = n; i > 0;) if (B(i) && W[i - 2]) { read.unshift(L(+s.slice(i - 2, i))); i -= 2; } else { read.unshift(L(+s[i - 1])); i--; }
+    const g = Math.min(1.35, 12 / (n + 1)), px = (k) => X(k, n + 1, g);
+    const scene = (i, end) => [
+      ...[...s].map((c, k) => Box(`d${k}`, px(k + 1), 0, -1.7, c, !end && k === i - 1 ? 'y' : !end && k === i - 2 ? 'b' : 'n', { w: g - .14, h: .62, note: true, o: end || k < i ? 1 : .4 })),
+      ...(!end && i ? [Box('one', px(i) + (i > 1 ? .72 : 0), 0, -3.3, A(i) ? `${s[i - 1]} = ${L(+s[i - 1])}` : `${s[i - 1]} ✕`, 'n', { w: 1.3, h: .3, d: .7, note: true, told: A(i) ? 'g' : 'r' }), i > 1 && Box('two', px(i) - .72, 0, -3.3, B(i) ? `${s.slice(i - 2, i)} = ${L(+s.slice(i - 2, i))}` : `${s.slice(i - 2, i)} ✕`, 'n', { w: 1.3, h: .3, d: .7, note: true, told: B(i) ? 'g' : 'r' })] : []),
+      ...Memo([''], ['start', ...s], (_, c) => (c < i || end || !c ? [W[c], end && c === n ? 'g' : W[c] ? 'a' : 'r'] : [null, 'n', { o: .4 }]), { w: g, d: 1.1, z: .9, ...(end || !i ? {} : { now: [0, i, W[i], W[i] ? 'g' : 'r'], from: [[0, i - 1, '', A(i)], ...(i > 1 ? [[0, i - 2, '2 digits', B(i)]] : [])] }) }),
+    ];
+    S.push({ s: scene(0), v: { two: 0, one: 1 }, l: 'init', c: 'n', t: tr('Nothing read yet: 1 way', 'Abhi kuch nahi padha: 1 tareeka'), m: tr('Each box in front says in how many ways the digits up to there can be read.', 'Aage ka har box batata hai wahan tak ke digits kitne tareekon se padh sakte hain.') });
+    for (let i = 1; i <= n; i++) { const a = A(i), b = B(i), p = a && b ? 2 : a ? 0 : b ? 1 : 3, d = s[i - 1], q = s.slice(Math.max(0, i - 2), i);
+      S.push({ s: scene(i), e: `${chip(a ? W[i - 1] : 0, 'a')} + ${chip(b ? W[i - 2] : 0, 'b')} = ${chip(W[i], 'g')}`, v: { digit: d, pair: i > 1 ? q : '–', one: W[i - 1], two: W[i - 2] ?? 0, ways: W[i] }, l: ['one', 'two', 'both', 'none'][p], c: 'abgr'[p], p, t: [tr(`Only ${d} alone: ${W[i]}`, `Sirf akela ${d}: ${W[i]}`), tr(`Only ${q} together: ${W[i]}`, `Sirf ${q} saath: ${W[i]}`), tr(`${d} alone or ${q} together: ${W[i]}`, `Akela ${d} ya ${q} saath: ${W[i]}`), tr(`${d} cannot be read: 0`, `${d} nahi padh sakte: 0`)][p],
+        m: [i > 1 ? (+q < 10 ? tr(`${q} starts with 0, that is no letter. ${W[i - 1]} ways stay.`, `${q} 0 se shuru hai, yeh letter nahi. ${W[i - 1]} tareeke rehte hain.`) : tr(`${q} is larger than 26. ${W[i - 1]} ways stay.`, `${q} 26 se bada hai. ${W[i - 1]} tareeke rehte hain.`)) : tr(`The first digit is ${L(+d)}.`, `Pehla digit ${L(+d)} hai.`), tr(`0 alone is no letter, but ${q} is ${L(+q)}. Take the ways from two digits earlier.`, `Akela 0 letter nahi, par ${q} ${L(+q)} hai. Do digit pehle ke tareeke lo.`), tr(`${W[i - 1]} with ${L(+d)} at the end, ${W[i - 2]} with ${L(+q)} at the end.`, `${W[i - 1]} jinke ant mein ${L(+d)}, ${W[i - 2]} jinke ant mein ${L(+q)}.`), tr('A 0 that no digit before can save. The whole row is unreadable.', 'Aisa 0 jise pehla digit nahi bacha sakta. Poori row padhi nahi ja sakti.')][p] }); }
+    S.push({ s: scene(n, true), v: { answer: W[n] }, l: 'done', c: W[n] ? 'g' : 'r', t: tr(`${W[n]} way${W[n] === 1 ? '' : 's'} to read it`, `Padhne ke ${W[n]} tareeke`), m: W[n] ? tr(`One of them is ${read.join(' ')}.`, `Unmein se ek hai ${read.join(' ')}.`) : tr('No reading fits all digits.', 'Koi tareeka saare digits par nahi baithta.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 50, 100], unit: tr('digits read', 'digits padhe'),
+  slow: { name: tr('Try every reading', 'Har tareeka try karo'), big: 'O(2ⁿ)', grow: (n) => 1.618 ** n, count: ({ s }) => { const f = (i) => (i === s.length ? 1 : s[i] === '0' ? 1 : 1 + f(i + 1) + (i + 1 < s.length && +s.slice(i, i + 2) <= 26 ? f(i + 2) : 0)); return f(0); } },
+  fast: { name: tr('Remember two counts', 'Do ginti yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('It works like climbing stairs with 1 or 2 steps, only some steps are forbidden.', 'Yeh 1 ya 2 steps wali seedhi jaisa hai, bas kuch steps mana hain.'),
+});
+</script>
+</body>
+</html>

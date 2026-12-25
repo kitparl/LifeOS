@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Palindromic Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Palindromic Subsequence', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('Cross out letters so that the rest reads the same from both sides. How many letters can stay?', 'Letters kaato taaki baaki dono taraf se same padha jaye. Kitne letters bach sakte hain?'),
+  idea: {
+    title: tr('Building a gate from the inside', 'Andar se gate banana'),
+    story: tr('A gate looks the same on the left and on the right. Take a piece of the word and look at its two ends. If they are equal, they make a pair of posts around the best gate inside: plus 2. If they differ, they cannot both be posts. Throw away the left end or the right end and keep the better gate. Short pieces come first, then longer ones.', 'Gate left aur right se ek jaisa dikhta hai. Word ka ek tukda lo aur uske dono sire dekho. Same hain to woh andar ke best gate ke do khambe hain: plus 2. Alag hain to dono khambe nahi ban sakte. Left ya right sira hatao aur behtar gate rakho. Pehle chhote tukde, phir bade.'),
+    map: [[tr('A piece from i to j', 'i se j tak ka tukda'), '<b class="ta">len[i][j]</b>'], [tr('Ends are equal', 'Sire same'), '<b class="tg">len[i + 1][j - 1] + 2</b>'], [tr('Ends differ', 'Sire alag'), '<b class="tb">max(drop left, drop right)</b>']],
+    trick: tr('Let i run <b>backwards</b>. Then all pieces that start later are already known.', 'i ko <b>ulta</b> chalao. Phir baad mein shuru hone wale tukde pehle se pata hain.'),
+    when: [tr('Same from both sides', 'Dono taraf se same'), tr('Letters may be left out', 'Letters chhod sakte ho'), tr('Best answer for a piece i to j', 'Tukde i se j ka best')],
+    trap: tr('mixing it up with palindromic <b>substrings</b>. Here gaps are allowed, so dropping an end is a real option.', 'ise palindromic <b>substring</b> samajhna. Yahan gap chalta hai, isliye sira hatana sahi option hai.'),
+  },
+  legend: [['y', tr('Both ends', 'Dono sire')], ['a', tr('Inside the piece', 'Tukde ke andar')], ['g', tr('Best source', 'Best source')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('What happens to the two ends?', 'Dono siron ka kya hoga?'),
+  choices: [[tr('Keep both: + 2', 'Dono rakho: + 2'), '', 'g'], [tr('Drop the left end', 'Left sira hatao'), '', 'a'], [tr('Drop the right end', 'Right sira hatao'), '', 'b'], [tr('Drop either', 'Koi bhi hatao'), tr('same result', 'same result'), 'p']],
+  inputs: [{ key: 's', label: tr('s (1 to 6 letters)', 's (1 se 6 letters)'), value: 'bbabcb' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 6) }), random: () => ({ s: times(rand(5, 6), () => 'abc'[rand(0, 2)]).join('') }),
+  cam: { yaw: -.1, pitch: .7 }, pace: 2100,
+  code: `
+int longestPalindromeSubseq(String s) {
+    int n = s.length();
+    int[][] len = new int[n][n];
+    for (int i = n - 1; i >= 0; i--) {
+        len[i][i] = 1;     // one letter   //@init
+        for (int j = i + 1; j < n; j++)
+            if (s.charAt(i) == s.charAt(j))
+                len[i][j] = len[i + 1][j - 1] + 2;     //@same
+            else
+                len[i][j] = Math.max(len[i + 1][j],    //@diff
+                                     len[i][j - 1]);   //@diff
+    }
+    return len[0][n - 1];                  //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, L = times(n + 1, () => Array(n + 1).fill(0)); for (let i = n - 1; i >= 0; i--) { L[i][i] = 1; for (let j = i + 1; j < n; j++) L[i][j] = s[i] === s[j] ? L[i + 1][j - 1] + 2 : Math.max(L[i + 1][j], L[i][j - 1]); }
+    const keep = new Set(); for (let i = 0, j = n - 1; i <= j;) if (s[i] === s[j]) { keep.add(i); keep.add(j); i++; j--; } else if (L[i + 1][j] >= L[i][j - 1]) i++; else j--;
+    const back = -n * .5 - 2.1;
+    const scene = (i, j, end) => [
+      ...[...s].map((c, k) => { const now = !end && i != null && (k === i || k === j), inside = !end && i != null && k > i && k < j; return Box(`s${k}`, X(k, n, 1.2), 0, back, c, end ? (keep.has(k) ? 'g' : 'n') : now ? 'y' : inside ? 'a' : 'n', { w: 1.05, h: now ? .85 : .6, d: .8, note: true, o: end ? (keep.has(k) ? 1 : .3) : i == null || now || inside ? 1 : .35 }); }),
+      ...Memo([...s], [...s], (r, c) => (c < r ? null : end || i == null ? (r === c || end ? [L[r][c], end && !r && c === n - 1 ? 'g' : 'a', end && (r || c < n - 1) ? { o: .4 } : null] : [null, 'n', { o: .4 }]) : r > i || (r === i && c < j) || r === c ? [L[r][c], 'a'] : [null, 'n', { o: .4 }]), { w: 1.2, d: 1, ...(end || i == null ? {} : { now: [i, j, L[i][j]], from: s[i] === s[j] ? (j - i > 1 ? [[i + 1, j - 1, '+2', true]] : []) : [[i + 1, j, 'drop left', L[i + 1][j] >= L[i][j - 1]], [i, j - 1, 'drop right', L[i][j - 1] >= L[i + 1][j]]] }) }),
+    ];
+    S.push({ s: scene(null), v: { n }, l: 'init', c: 'n', t: tr('A single letter is a gate of length 1', 'Ek akela letter: length 1'), m: tr('Row: where the piece starts. Column: where it ends. The diagonal is 1.', 'Row: tukda kahan shuru. Column: kahan khatam. Diagonal 1 hai.') });
+    for (let i = n - 2; i >= 0; i--) for (let j = i + 1; j < n; j++) { const a = L[i + 1][j], b = L[i][j - 1], p = s[i] === s[j] ? 0 : a > b ? 1 : b > a ? 2 : 3, w = s.slice(i, j + 1), q = L[i + 1][j - 1];
+      S.push({ s: scene(i, j), e: p ? `max(${a}, ${b}) = ${chip(L[i][j], 'g')}` : `${chip(q, 'a')} + 2 = ${chip(L[i][j], 'g')}`, v: { piece: w, len: L[i][j] }, l: p ? 'diff' : 'same', c: 'gabp'[p], p, t: [tr(`${w}: both ends are ${s[i]}, + 2`, `${w}: dono sire ${s[i]}, + 2`), tr(`${w}: drop ${s[i]} on the left, ${a} stays`, `${w}: left ka ${s[i]} hatao, ${a} bacha`), tr(`${w}: drop ${s[j]} on the right, ${b} stays`, `${w}: right ka ${s[j]} hatao, ${b} bacha`), tr(`${w}: drop either end, ${a} stays`, `${w}: koi bhi sira hatao, ${a} bacha`)][p],
+        m: p ? tr(`${s[i]} and ${s[j]} cannot both be posts.`, `${s[i]} aur ${s[j]} dono khambe nahi ban sakte.`) : q ? tr(`They stand around the best gate inside, which has length ${q}.`, `Woh andar ke best gate ke bahar khade hain, jiski length ${q} hai.`) : tr('There is nothing between them.', 'Unke beech kuch nahi hai.') }); }
+    S.push({ s: scene(0, n - 1, true), v: { answer: L[0][n - 1] }, l: 'done', c: 'g', t: tr(`${L[0][n - 1]} letter${L[0][n - 1] > 1 ? 's' : ''} can stay`, `${L[0][n - 1]} letters bach sakte hain`), m: tr(`One solution: ${[...s].filter((_, k) => keep.has(k)).join('')}.`, `Ek solution: ${[...s].filter((_, k) => keep.has(k)).join('')}.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 100, 1000], unit: tr('pieces or tries', 'tukde ya tries'),
+  slow: { name: tr('Try every selection', 'Har selection try karo'), big: 'O(2ⁿ · n)', grow: (n) => 2 ** n * n, count: ({ s }) => 2 ** s.length * s.length },
+  fast: { name: tr('One box per piece', 'Har tukde ka ek box'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length + 1)) / 2 },
+  why: tr('A word with n letters has only about n² / 2 pieces.', 'n letters ke word mein sirf lagbhag n² / 2 tukde hain.'),
+});
+</script>
+</body>
+</html>

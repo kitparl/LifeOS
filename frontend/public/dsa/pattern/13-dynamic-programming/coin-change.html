@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coin Change · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Coin Change', time: 'O(amount · coins)', space: 'O(amount)',
+  problem: tr('You have as many coins of each kind as you like. With how few coins can you pay the amount exactly?', 'Har tarah ke coins jitne chaho utne hain. Kam se kam kitne coins mein exact amount banega?'),
+  idea: {
+    title: tr('A price list for every amount', 'Har amount ki list'),
+    story: tr('A cashier makes a list: how many coins for 0, for 1, for 2 and so on. For a new amount the cashier thinks only of the last coin. If the last one is a 5, the rest is 5 smaller, and that answer is already on the list. Try each coin as the last one, take the smallest number and add 1.', 'Cashier ek list banata hai: 0 ke liye kitne coins, 1 ke liye, 2 ke liye. Naye amount par woh sirf aakhri coin sochta hai. Agar aakhri coin 5 hai to baaki 5 kam hai, aur uska jawab list mein pehle se hai. Har coin ko aakhri maano, sabse chhota number lo aur 1 jodo.'),
+    map: [[tr('The list', 'List'), '<b class="ta">few[amount]</b>'], [tr('The last coin', 'Aakhri coin'), '<b class="tb">c</b>'], [tr('Look up the rest', 'Baaki dekho'), '<b class="tg">few[a - c] + 1</b>']],
+    trick: tr('Fill the list <b>from small to large</b>. Then every answer you look up is already there.', 'List <b>chhote se bade</b> bharo. Phir jo bhi dekhna hai, pehle se likha hai.'),
+    when: [tr('Fewest pieces for a total', 'Total ke liye sabse kam tukde'), tr('Pieces can be used again', 'Tukde dobara use ho sakte hain'), tr('Exact amount', 'Exact amount')],
+    trap: tr('always taking the largest coin first. For 6 with coins 1, 3, 4 that gives 4 + 1 + 1, but <b>3 + 3</b> is better.', 'hamesha sabse bada coin pehle lena. Coins 1, 3, 4 se 6 ke liye 4 + 1 + 1 milta hai, par <b>3 + 3</b> behtar hai.'),
+  },
+  legend: [['y', tr('Amount now', 'Abhi ka amount')], ['g', tr('Best last coin', 'Best aakhri coin')], ['r', tr('Not possible', 'Possible nahi')]],
+  badge: (i) => ['PAY', i.T],
+  ask: tr('How many coins does the yellow amount need?', 'Peele amount ke liye kitne coins?'),
+  inputs: [{ key: 'coins', label: tr('Coins (1 to 3 kinds)', 'Coins (1 se 3 tarah ke)'), value: '1, 3, 4' }, { key: 'amount', label: tr('Amount (0 to 12)', 'Amount (0 se 12)'), value: '10' }],
+  parse(r) { const c = ints(r.coins, 'coins', 1, 3, 1, 999); return { c: [...new Set(c)].sort((a, b) => a - b), T: int(r.amount, 'amount', 0, 12) }; },
+  random: () => ({ coins: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 3).sort((a, b) => a - b).join(', '), amount: String(rand(7, 12)) }),
+  cam: { yaw: -.06, pitch: .62 }, pace: 2200,
+  code: `
+int coinChange(int[] coins, int amount) {
+    int[] few = new int[amount + 1];
+    for (int a = 1; a <= amount; a++) {
+        few[a] = amount + 1;    // "impossible" //@none,pick
+        for (int c : coins)                //@pick,none
+            if (c <= a)                    //@pick,none
+                few[a] = Math.min(few[a],  //@pick
+                                  few[a - c] + 1); //@pick
+    }
+    return few[amount] > amount ? -1 : few[amount]; //@init,done
+}`,
+  run({ c, T }) {
+    const S = [], f = [0], last = []; for (let a = 1; a <= T; a++) { let b = Infinity; c.forEach((x) => { if (x <= a && f[a - x] + 1 < b) { b = f[a - x] + 1; last[a] = x; } }); f.push(b); }
+    const show = (v) => (v === Infinity ? '✕' : v), used = (a) => { const o = []; for (; a > 0; a -= last[a]) o.push(last[a]); return o; }, w = Math.min(1.1, 11 / (T + 1));
+    const scene = (a, end) => { const opt = end ? [] : c.filter((x) => x <= a), pay = f[a] < Infinity && a > 0 ? used(a) : [];
+      return [
+        ...Memo([''], times(T + 1), (_, i) => (i < a || end ? [show(f[i]), i === T && end ? (f[T] < Infinity ? 'g' : 'r') : f[i] === Infinity ? 'r' : 'a'] : [null, 'n', { o: .5 }]), { w, d: 1.1, ...(end || !a ? {} : { now: [0, a, show(f[a]), f[a] === Infinity ? 'r' : 'g'], from: opt.filter((x) => f[a - x] < Infinity).map((x) => [0, a - x, `coin ${x}`, x === last[a]]) }) }),
+        ...pay.map((x, i) => Ball(`c${i}`, X(i, pay.length, 1.05), .4, 2.3, x, 'y', { ...(end ? {} : { tell: true }) })), ...c.map((x, i) => Box(`k${i}`, X(i, c.length, 1.5), 0, -2.9, x, 'b', { w: 1.1, h: .3, d: .6, note: true })), Text('kt', X(0, c.length, 1.5) - 1.6, .1, -2.9, 'COINS', 'm', { size: .4, w: 1.1 }),
+      ]; };
+    S.push({ s: scene(0), v: { 'few[0]': 0 }, l: 'init', c: 'n', t: tr('Amount 0 needs 0 coins', 'Amount 0 ke liye 0 coins'), m: tr(`We fill the list up to ${T}. Each box says how few coins are enough.`, `List ${T} tak bharte hain. Har box batata hai kitne kam coins kaafi hain.`) });
+    for (let a = 1; a <= T; a++) { const no = f[a] === Infinity, g = no ? null : Guess(f[a], f[a] + 1, f[a] - 1 || f[a] + 2); const opts = c.filter((x) => x <= a && f[a - x] < Infinity);
+      S.push({ s: scene(a), e: opts.length ? `${opts.length > 1 ? 'min' : ''}(${opts.map((x) => f[a - x] + 1).join(', ')}) = ${chip(f[a], 'g')}` : null, v: { a, coins: no ? 'none' : f[a] }, l: no ? 'none' : 'pick', c: no ? 'r' : 'a', ch: [...(no ? [['1', '', 'a'], ['2', '', 'b']] : g.ch), [tr('Not possible', 'Possible nahi'), '', 'r']], p: no ? 2 : g.p, t: no ? tr(`${a} cannot be paid`, `${a} nahi ban sakta`) : tr(`${a} needs ${f[a]} coin${f[a] > 1 ? 's' : ''}: ${used(a).join(' + ')}`, `${a} ke liye ${f[a]} coins: ${used(a).join(' + ')}`),
+        m: no ? tr('No coin leads back to an amount that works.', 'Koi coin kisi chalne wale amount tak wapas nahi le jata.') : a === last[a] ? tr(`One coin ${a} is enough.`, `Ek hi coin ${a} kaafi hai.`) : tr(`With a last coin ${last[a]} the rest is ${a - last[a]}. The list says ${f[a - last[a]]}, plus 1.`, `Aakhri coin ${last[a]} ho to baaki ${a - last[a]}. List kehti hai ${f[a - last[a]]}, plus 1.`) }); }
+    const ok = f[T] < Infinity; S.push({ s: scene(T, true), v: { answer: ok ? f[T] : -1 }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr(`${f[T]} coin${f[T] === 1 ? '' : 's'} for ${T}`, `${T} ke liye ${f[T]} coins`) : tr(`${T} cannot be paid: -1`, `${T} nahi ban sakta: -1`), m: ok ? (T ? tr(`${used(T).join(' + ')} = ${T}`, `${used(T).join(' + ')} = ${T}`) : tr('Nothing has to be paid.', 'Kuch dena hi nahi hai.')) : tr('No mix of these coins gives this amount.', 'In coins ka koi mix yeh amount nahi deta.') });
+    return S;
+  },
+  sizes: [10, 20, 50, 100, 1000, 10000], unit: tr('coins tried', 'coins try kiye'),
+  slow: { name: tr('Try every order of coins', 'Coins ka har order'), big: 'O(coinsᵃᵐᵒᵘⁿᵗ)', grow: (n) => 1.6 ** n, count: ({ c, T }) => { const m = [1]; for (let a = 1; a <= T; a++) m.push(c.reduce((s, x) => s + (x <= a ? 1 + m[a - x] : 0), 0)); return m[T]; } },
+  fast: { name: tr('Fill the list', 'List bharo'), big: 'O(amount · coins)', grow: (n) => 3 * n, count: ({ c, T }) => c.length * T },
+  why: tr('The list has one entry per amount, and each entry looks at each coin once.', 'List mein har amount ki ek entry, aur har entry har coin ko ek baar dekhti hai.'),
+});
+</script>
+</body>
+</html>
