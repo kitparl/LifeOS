@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Absolute Difference · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Absolute Difference', time: 'O(n log n)', space: 'O(n) for the answer',
+  problem: tr('Find all pairs whose difference is the smallest one in the list.', 'Woh saari jodiyan dhoondo jinka farq list mein sabse chhota hai.'),
+  idea: {
+    title: tr('Line up by height', 'Height ke hisaab se line'),
+    story: tr('Which two children in a class are closest in height? Comparing everyone with everyone takes long. Let them line up by height instead. Now the two closest ones stand next to each other. Why? If someone stood between them, that child would be even closer to one of the two. So walk along the line once and look only at neighbours.', 'Class mein kin do bachchon ki height sabse kareeb hai? Sabko sabse compare karna lamba kaam hai. Unhe height ke hisaab se line mein khada karo. Ab sabse kareeb wale do bilkul paas khade hain. Kyun? Agar beech mein koi hota, to woh un dono mein se ek ke aur bhi kareeb hota. Isliye line par ek baar chalo aur sirf padosi dekho.'),
+    map: [[tr('Line up by height', 'Height se line'), '<b class="ta">Arrays.sort(arr)</b>'], [tr('Step between neighbours', 'Padosiyon ka farq'), '<b class="ty">arr[i] - arr[i - 1]</b>'], [tr('Smallest step so far', 'Ab tak ka chhota farq'), '<b class="tg">best</b>']],
+    trick: tr('When a <b>smaller</b> step comes, throw the old pairs away. When the <b>same</b> step comes, add the pair.', '<b>Chhota</b> farq mile to purani jodiyan hata do. <b>Same</b> farq mile to jodi add karo.'),
+    when: [tr('"Closest two", "smallest difference"', '"Sabse kareeb do", "chhota farq"'), tr('The order of the input is not needed', 'Input ka order nahi chahiye'), tr('All pairs would be too many', 'Saari pairs bahut zyada hongi')],
+    trap: tr('forgetting to <b>clear</b> the list when a smaller step is found. Then wrong pairs stay in it.', 'chhota farq milne par list <b>clear</b> karna bhool jana. Phir galat jodiyan reh jati hain.'),
+  },
+  legend: [['y', tr('Two neighbours', 'Do padosi')], ['g', tr('Pairs we keep', 'Jodiyan jo rakhi')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Compare the yellow step with the best one. What now?', 'Peele farq ko best se compare karo. Ab kya?'),
+  choices: [[tr('Smaller: new list', 'Chhota: nayi list'), '', 'a'], [tr('Same: add it', 'Same: add karo'), '', 'g'], [tr('Bigger: skip', 'Bada: chhodo'), '', 'n']],
+  inputs: [{ key: 'arr', label: tr('Different numbers (2 to 9)', 'Alag alag numbers (2 se 9)'), value: '9, 1, 21, 4, 15, 7, 18' }],
+  parse(r) { const a = ints(r.arr, 'arr', 2, 9, -999, 999); if (new Set(a).size < a.length) throw bad('All numbers must be different.', 'Saare numbers alag hone chahiye.'); return { a }; },
+  random: () => ({ arr: shuffle(times(26)).slice(0, rand(6, 8)).map((v) => v + 1).join(', ') }),
+  cam: { yaw: -.1, pitch: .62 }, pace: 2300,
+  code: `
+int[][] minimumAbsDifference(int[] arr) {
+    Arrays.sort(arr);                      //@sort
+    int best = Integer.MAX_VALUE;
+    List<int[]> pairs = new ArrayList<>();
+    for (int i = 1; i < arr.length; i++) {
+        int gap = arr[i] - arr[i - 1];     //@less,same,skip
+        if (gap < best) {                  //@less,skip
+            best = gap;                    //@less
+            pairs.clear();                 //@less
+        }
+        if (gap == best)                   //@less,same,skip
+            pairs.add(new int[]{arr[i - 1], arr[i]}); //@less,same
+    }
+    return pairs.toArray(new int[0][]);    //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((p, q) => a[p] - a[q]), v = order.map((i) => a[i]), lo = v[0], sp = v[n - 1] - lo, up = (x) => .5 + ((x - lo) / sp) * 1.9, G = 1.3; let best = null, pairs = [];
+    const scene = (list, i) => [
+      ...list.map((k, p) => Box(`n${k}`, X(p, n, G), 0, -.6, a[k], p === i || p === i - 1 ? 'y' : list === order && i == null && best != null && pairs.some((q) => q.includes(p)) ? 'g' : 'n', { h: up(a[k]) })),
+      ...(list === order ? times(n - 1, (p) => { const now = p + 1 === i, was = i == null ? best != null : p + 1 < i, good = was && v[p + 1] - v[p] === best; return (now || was) && Box(`d${p}`, X(p + .5, n, G), 0, 1.05, v[p + 1] - v[p], now ? 'y' : good ? 'g' : 'n', { w: .72, h: .3, d: .55, note: true, o: now || good ? 1 : .45 }); }) : []),
+      list === order && Text('dt', X(-.75, n, G), .1, 1.05, 'STEP', 'm', { size: .34, w: 1 }),
+      best != null && Text('bt', X(0, n, G) - .3, .1, 2.7, `BEST ${best}`, 'g', { size: .42, w: 2 }),
+      ...pairs.map(([p, q], k) => Box(`p${p}`, X(0, n, G) + 1.9 + k * 1.35, 0, 2.7, `${v[p]}, ${v[q]}`, 'g', { w: 1.25, h: .34, d: .6, note: true })),
+    ];
+    S.push({ s: scene(start), v: { n }, l: 'sort', c: 'n', t: tr('Which two are closest?', 'Kaunse do sabse kareeb hain?'), m: tr(`${n} numbers make ${(n * (n - 1)) / 2} pairs. We do not want to check them all.`, `${n} numbers se ${(n * (n - 1)) / 2} jodiyan banti hain. Sab check nahi karna.`) });
+    S.push({ s: scene(order), v: { n, best: '∞' }, l: 'sort', c: 'n', t: tr('Sort: close numbers become neighbours', 'Sort karo: kareeb wale padosi ban gaye'), m: tr(`Now only ${n - 1} step${n > 2 ? 's' : ''} between neighbours can be the smallest.`, `Ab sirf ${n - 1} padosi farq hi sabse chhota ho sakta hai.`) });
+    for (let i = 1; i < n; i++) {
+      const g = v[i] - v[i - 1], k = best == null || g < best ? 0 : g === best ? 1 : 2, old = best;
+      S.push({ s: scene(order, i), v: { gap: g, best: old ?? '∞', pairs: pairs.length }, e: `${v[i]} − ${v[i - 1] < 0 ? `(${v[i - 1]})` : v[i - 1]} = ${chip(g, 'y')}`, l: ['less', 'same', 'skip'][k], c: 'agn'[k], p: k, t: [tr(`${g} is the smallest step so far`, `${g} ab tak ka sabse chhota farq hai`), tr(`${g} again: one more pair`, `Phir ${g}: ek aur jodi`), tr(`${g} is too big`, `${g} bada hai`)][k],
+        m: [old == null ? tr(`The first pair is always the best one at first: ${v[i - 1]} and ${v[i]}.`, `Pehli jodi shuru mein best hoti hi hai: ${v[i - 1]} aur ${v[i]}.`) : tr(`${g} is less than ${old}. The old pairs are out, and a new list starts with ${v[i - 1]} and ${v[i]}.`, `${g}, ${old} se kam hai. Purani jodiyan bahar, nayi list ${v[i - 1]} aur ${v[i]} se shuru.`), tr(`${v[i - 1]} and ${v[i]} are just as close, so they join the list.`, `${v[i - 1]} aur ${v[i]} bhi utne hi kareeb hain, isliye list mein aa gaye.`), tr(`The best step is ${old}, so ${v[i - 1]} and ${v[i]} do not count.`, `Best farq ${old} hai, isliye ${v[i - 1]} aur ${v[i]} nahi ginte.`)][k] });
+      if (k === 0) { best = g; pairs = []; } if (k < 2) pairs.push([i - 1, i]);
+    }
+    S.push({ s: scene(order), v: { answer: `[${pairs.map(([p, q]) => `[${v[p]}, ${v[q]}]`).join(', ')}]` }, l: 'done', c: 'g', t: tr(`Smallest difference ${best}: ${pairs.length} pair${pairs.length > 1 ? 's' : ''}`, `Sabse chhota farq ${best}: ${pairs.length} jodi`), m: tr('The list was sorted, so the pairs come out in the right order by themselves.', 'List sorted thi, isliye jodiyan apne aap sahi order mein aayi.') });
+    return S;
+  },
+  unit: tr('pairs compared', 'jodiyan compare ki'),
+  slow: { name: tr('Compare all pairs', 'Saari jodiyan compare karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Sort, then neighbours', 'Sort, phir padosi'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.length - 1 },
+  why: tr('Sorting costs a little, but then only n - 1 pairs are left to look at.', 'Sort thoda kaam hai, par phir sirf n - 1 jodiyan dekhni padti hain.'),
+});
+</script>
+</body>
+</html>

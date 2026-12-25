@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Target Indices After Sorting Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Target Indices After Sorting Array', time: 'O(n)', space: 'O(1) extra',
+  problem: tr('If we sorted the list, at which indices would the target stand?', 'List sort karein to target kin indices par hoga?'),
+  idea: {
+    title: tr('Which seats do we get?', 'Humein kaunsi seat milegi?'),
+    story: tr('A cinema seats people by age, the youngest first. You and your friends are all 20. Which seats will you get? You do not have to wait until everybody sits. Stand at the door and count: how many are younger? They all sit before you. And how many are 20? So many seats are yours. Older people do not matter, they sit behind you.', 'Cinema mein log umar ke hisaab se baithte hain, sabse chhote pehle. Tum aur tumhare dost sab 20 ke ho. Kaunsi seats milengi? Sabke baithne ka wait mat karo. Darwaze par khade hokar gino: kitne chhote hain? Woh sab tumse pehle baithenge. Aur kitne 20 ke hain? Utni seats tumhari. Bade log matter nahi karte, woh peeche baithenge.'),
+    map: [[tr('Younger people', 'Chhote log'), '<b class="ta">less++</b>'], [tr('Your group', 'Tumhara group'), '<b class="tg">same++</b>'], [tr('Your seats', 'Tumhari seats'), '<b class="tg">less … less + same - 1</b>']],
+    trick: tr('You need not sort at all. <b>Counting the smaller ones</b> tells you where the target begins.', 'Sort karna hi nahi padta. <b>Chhote wale gin lo</b>, pata chal jata hai target kahan se shuru hai.'),
+    when: [tr('Only a position is asked, not the sorted list', 'Sirf position chahiye, sorted list nahi'), tr('Rank of a value', 'Kisi value ka rank'), tr('Equal values stand together', 'Same values saath rehti hain')],
+    trap: tr('returning the indices of the <b>original</b> list. The question is about the sorted one.', '<b>original</b> list ke indices return karna. Sawal sorted list ka hai.'),
+  },
+  legend: [['y', tr('Person at the door', 'Darwaze par')], ['a', tr('Smaller', 'Chhota')], ['g', tr('Target', 'Target')], ['b', tr('Bigger', 'Bada')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('Where does the yellow number belong?', 'Peela number kahan jayega?'),
+  choices: [[tr('Smaller', 'Chhota'), 'less++', 'a'], [tr('Target', 'Target'), 'same++', 'g'], [tr('Bigger', 'Bada'), tr('ignore', 'chhodo'), 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '5, 2, 8, 5, 1, 5, 3' }, { key: 'target', label: 'Target', value: '5' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, 1, 100), t: int(r.target, 'target', 1, 100) }),
+  random() { const t = rand(3, 7); return { nums: shuffle([t, t, ...randList(rand(3, 5), 1, 9)]).join(', '), target: String(t) }; },
+  cam: { yaw: -.08, pitch: .62 }, pace: 2000,
+  code: `
+List<Integer> targetIndices(int[] nums, int target) {
+    int less = 0, same = 0;            //@init
+    for (int x : nums) {
+        if (x < target) less++;        //@less
+        else if (x == target) same++;  //@same
+    }                                  //@more
+    List<Integer> out = new ArrayList<>();
+    for (int i = less; i < less + same; i++) //@place
+        out.add(i);                    //@place
+    return out;                        //@done
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, side = a.map((x) => (x < t ? 0 : x === t ? 1 : 2)), cnt = [0, 0, 0], G = Math.min(.95, 3.5 / n), slot = {}, cx = [-4, 0, 4];
+    const sort = times(n).sort((p, q) => a[p] - a[q] || p - q), less = side.filter((s) => !s).length, same = side.filter((s) => s === 1).length;
+    const scene = (i) => [
+      ...a.map((x, j) => (j in slot ? Box(`n${j}`, cx[side[j]] - 1.75 + (slot[j] + .5) * G, 0, 1.9, x, 'agb'[side[j]], { w: G - .08, h: .6, d: .75 }) : Box(`n${j}`, X(j, n, 1.1), 0, -1.5, x, j === i ? 'y' : 'n', { h: .7 }))),
+      ...['SMALLER', 'TARGET', 'BIGGER'].map((w, k) => Tile(`z${k}`, cx[k], 1.9, 3.7, 1.2, 'agb'[k], { t: `${w}: ${cnt[k]}` })), i != null && Pin('i', X(i, n, 1.1), .7, -1.5, `x < ${t} ?`, 'y'),
+    ];
+    const row = (end) => { const g = 1.15; return [...sort.map((j, p) => Box(`n${j}`, X(p, n, g), 0, 0, a[j], 'agb'[side[j]], { h: .8, o: end && side[j] !== 1 ? .35 : 1 })), ...sort.map((j, p) => Text(`x${p}`, X(p, n, g), 0, 1, p, side[j] === 1 ? 'g' : 'm', { size: .44, ...(side[j] === 1 ? { tell: true } : {}) })), Text('xt', X(-1, n, g), 0, 1, 'INDEX', 'm', { size: .34, w: 1.2 })]; };
+    S.push({ s: scene(), v: { less: 0, same: 0 }, l: 'init', c: 'n', t: tr('Count, do not sort', 'Gino, sort mat karo'), m: tr(`Every number goes into one of three groups: smaller than ${t}, equal to ${t}, or bigger.`, `Har number teen mein se ek group mein jata hai: ${t} se chhota, ${t} ke barabar, ya bada.`) });
+    a.forEach((x, i) => {
+      const k = side[i];
+      S.push({ s: scene(i), v: { x, less: cnt[0] + (k === 0), same: cnt[1] + (k === 1) }, e: `${chip(x, 'y')}${op(['&lt;', '=', '&gt;'][k])}${chip(t, 'g')}`, l: ['less', 'same', 'more'][k], c: 'agb'[k], p: k, t: [tr(`${x} will stand before the target`, `${x} target se pehle hoga`), tr(`${x} is the target`, `${x} hi target hai`), tr(`${x} will stand behind`, `${x} peeche hoga`)][k], m: [tr(`So the first target moves one place to the right: index ${cnt[0] + 1}.`, `Isliye pehla target ek jagah right khisakta hai: index ${cnt[0] + 1}.`), tr('One more index belongs to the answer.', 'Answer mein ek index aur jud gaya.'), tr('Bigger numbers do not move the target. No need to count them.', 'Bade numbers target ko nahi hilate. Ginne ki zaroorat nahi.')][k] });
+      slot[i] = cnt[k]++;
+    });
+    S.push({ s: row(), v: { less, same }, l: 'place', c: 'g', ...(same ? { q: tr(`At which index does the first ${t} stand?`, `Pehla ${t} kis index par hai?`), ...Guess(less, less - 1, less + 1) } : { ch: [] }), t: same ? tr(`The first ${t} is at index ${less}`, `Pehla ${t} index ${less} par hai`) : tr(`There is no ${t}`, `${t} hai hi nahi`), m: same ? tr(`${less} smaller numbers fill the places before it. Indices start at 0, so the target begins at exactly ${less}.`, `${less} chhote numbers pehle ki jagah bhar dete hain. Index 0 se shuru hota hai, isliye target theek ${less} se shuru.`) : tr('The middle group is empty, so there are no indices.', 'Beech wala group khaali hai, isliye koi index nahi.') });
+    const ans = times(same, (i) => less + i);
+    S.push({ s: row(true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: same ? 'g' : 'r', t: tr(`Answer: [${ans.join(', ')}]`, `Answer: [${ans.join(', ')}]`), m: same ? tr(`${same} target${same > 1 ? 's' : ''}, starting at index ${less}. The green group is where it would be after sorting.`, `${same} target, index ${less} se shuru. Hara group wahin hai jahan sort ke baad hota.`) : tr('An empty list, because the target does not occur.', 'Khaali list, kyunki target hai hi nahi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort, then search', 'Sort, phir search'), big: 'O(n log n)', grow: (n) => n * Math.log2(n) + n, count: ({ a }) => Math.round(a.length * Math.log2(a.length || 1)) + a.length },
+  fast: { name: tr('Count once', 'Ek baar gino'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Sorting would order the other numbers too, and nobody asked for that.', 'Sort baaki numbers ko bhi order karta, jo kisi ne maanga hi nahi.'),
+});
+</script>
+</body>
+</html>

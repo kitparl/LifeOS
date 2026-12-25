@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Subsequence With Limited Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Subsequence With Limited Sum', time: 'O((n + m) log n)', space: 'O(1) extra',
+  problem: tr('For each query: how many numbers can you take if their sum must not be more than the query?', 'Har query ke liye: kitne numbers le sakte hain jab sum query se zyada na ho?'),
+  idea: {
+    title: tr('A staircase of prices', 'Prices ki seedhi'),
+    story: tr('You want as many sweets as possible for your money. So you buy the cheapest first, that is clear. Now build a staircase: step 1 is the price of the cheapest sweet, step 2 is the price of the two cheapest together, and so on. The stairs only go up. A query is water that rises to a certain height. Count the steps that are under water: so many sweets you can buy.', 'Tumhe apne paise mein zyada se zyada mithai chahiye. To sabse sasti pehle loge, yeh saaf hai. Ab ek seedhi banao: step 1 sabse sasti mithai ka price, step 2 do sabse sasti ka total, aise hi aage. Seedhi sirf upar jati hai. Query paani hai jo ek oonchai tak bharta hai. Jitne steps paani ke andar hain, utni mithai le sakte ho.'),
+    map: [[tr('Height of a step', 'Step ki oonchai'), tr('sum of the <b class="ta">cheapest</b>', '<b class="ta">sabse saste</b> ka sum')], [tr('Water level', 'Paani ka level'), '<b class="tp">queries[q]</b>'], [tr('Steps under water', 'Paani ke andar steps'), '<b class="tg">out[q]</b>']],
+    trick: tr('"Subsequence" sounds as if the order mattered. It does not: we only need <b>how many</b>, so sorting is allowed.', '"Subsequence" se lagta hai order matter karta hai. Nahi karta: sirf <b>kitne</b> chahiye, isliye sort kar sakte hain.'),
+    when: [tr('As many as possible within a budget', 'Budget mein zyada se zyada'), tr('Many questions about the same list', 'Same list par bahut sawal'), tr('Sums that only grow', 'Sums jo sirf badhte hain')],
+    trap: tr('adding up from the start again <b>for each query</b>. Build the stairs once and search in them.', '<b>har query</b> ke liye phir se jodna. Seedhi ek baar banao aur usme search karo.'),
+  },
+  legend: [['b', tr('New number on top', 'Upar naya number')], ['p', tr('Water: the query', 'Paani: query')], ['y', tr('Middle', 'Beech wala')], ['g', tr('Under water', 'Paani ke andar')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Is the step at MID under water?', 'Kya MID wala step paani ke andar hai?'),
+  choices: [[tr('Yes: look right', 'Haan: right dekho'), 'l = mid + 1', 'g'], [tr('No: look left', 'Nahi: left dekho'), 'r = mid', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '4, 5, 2, 1, 6, 3' }, { key: 'queries', label: tr('Queries (1 to 4)', 'Queries (1 se 4)'), value: '7, 16, 30' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, 1, 999), q: ints(r.queries, 'queries', 1, 4, 1, 9999) }),
+  random: () => ({ nums: randList(rand(5, 7), 1, 9).join(', '), queries: randList(3, 2, 34).join(', ') }),
+  cam: { yaw: -.12, pitch: .52 }, pace: 2200,
+  code: `
+int[] answerQueries(int[] nums, int[] queries) {
+    Arrays.sort(nums);                       //@sort
+    for (int i = 1; i < nums.length; i++)
+        nums[i] += nums[i - 1]; // stairs    //@stairs
+    int[] out = new int[queries.length];
+    for (int q = 0; q < queries.length; q++) {
+        int l = 0, r = nums.length;
+        while (l < r) {
+            int mid = (l + r) / 2;           //@yes,no
+            if (nums[mid] <= queries[q])     //@yes,no
+                l = mid + 1;                 //@yes
+            else
+                r = mid;                     //@no
+        }
+        out[q] = l;                          //@save
+    }
+    return out;                              //@done
+}`,
+  run({ a, q }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((i, j) => a[i] - a[j]), v = order.map((i) => a[i]), sum = v.map((_, i) => v.slice(0, i + 1).reduce((s, x) => s + x, 0)), all = sum[n - 1], U = 3.4 / all, G = 1.2, out = [];
+    const notes = (now) => q.map((x, i) => Box(`q${i}`, X(i, q.length, 2.2), 0, 3, i < out.length ? `${x} → ${out[i]}` : `${x}`, i === now ? 'p' : i < out.length ? 'g' : 'n', { w: 2, h: .4, d: .6, note: true }));
+    const flat = (list) => [...list.map((i, p) => Box(`t${i}`, X(p, n, G), 0, 0, a[i], 'b', { w: .9, h: Math.max(.3, a[i] * U) })), ...notes()];
+    const stairs = (now, l, r, m, done) => [
+      ...order.flatMap((i, p) => { const base = (p ? sum[p - 1] : 0) * U, h = Math.max(.12, v[p] * U), o = now != null && !done && (p < l || p >= r) ? .35 : 1, c = p === m ? 'y' : now != null && p < l ? 'g' : null; return [p > 0 && Box(`u${i}`, X(p, n, G), 0, 0, null, c || 'n', { w: .9, h: base - .03, o, note: true }), Box(`t${i}`, X(p, n, G), base, 0, h > .4 ? a[i] : null, c || 'b', { w: .9, h, o }), Text(`s${p}`, X(p, n, G), 0, 1.05, sum[p], p === m ? 'y' : 'm', { size: .42 })]; }),
+      Text('st', X(-1, n, G) - .2, 0, 1.05, 'SUM', 'm', { size: .36, w: 1 }),
+      now != null && Box('water', 0, 0, .6, null, 'p', { w: n * G + .3, h: Math.min(q[now] * U, 4), d: .05, o: .3, note: true }), now != null && Text('wt', X(n - 1, n, G) + 1.5, Math.min(q[now] * U, 4), .6, `${q[now]}`, 'p', { size: .5, w: 1.2 }),
+      m != null && Pin('M', X(m, n, G), sum[m] * U, 0, 'MID', 'y'), ...notes(now),
+    ];
+    S.push({ s: flat(start), v: { n, queries: q.length }, l: 'sort', c: 'n', t: tr('How many can we afford?', 'Kitne le sakte hain?'), m: tr(`The boxes in front are the ${q.length} quer${q.length > 1 ? 'ies' : 'y'}: the money we have each time.`, `Aage ke boxes ${q.length} queries hain: har baar itna paisa hai.`) });
+    S.push({ s: flat(order), v: { nums: v.join(' ') }, l: 'sort', c: 'n', t: tr('Sort: the cheapest first', 'Sort karo: sabse sasta pehle'), m: tr('To get many numbers, always take the small ones first.', 'Zyada numbers chahiye to hamesha chhote pehle lo.') });
+    S.push({ s: stairs(), v: { sums: sum.join(' ') }, l: 'stairs', c: 'b', ...(n > 1 ? { q: tr('How high is the second step?', 'Doosra step kitna ooncha hai?'), ...Guess(sum[1], v[1], v[0]) } : {}), t: tr('Build the stairs', 'Seedhi banao'), m: tr('Each step stands on the one before and adds one more number. So the stairs only go up.', 'Har step pichhle ke upar khada hai aur ek number jodta hai. Isliye seedhi sirf upar jati hai.') });
+    q.forEach((x, k) => {
+      let l = 0, r = n;
+      while (l < r) {
+        const m = (l + r) >> 1, ok = sum[m] <= x;
+        S.push({ s: stairs(k, l, r, m), v: { query: x, l, mid: m, r }, e: `${chip(sum[m], 'y')}${op(ok ? '≤' : '&gt;')}${chip(x, 'p')}`, l: ok ? 'yes' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${m + 1} number${m ? 's' : ''} cost${m ? '' : 's'} ${sum[m]}: affordable`, `${m + 1} number ka ${sum[m]}: le sakte hain`) : tr(`${m + 1} number${m ? 's' : ''} cost${m ? '' : 's'} ${sum[m]}: too much`, `${m + 1} number ka ${sum[m]}: bahut zyada`), m: ok ? tr('All steps left of it are lower, so they are under water too. Look right.', 'Uske left ke steps aur neeche hain, woh bhi paani mein hain. Right dekho.') : tr('All steps right of it are even higher. Look left.', 'Uske right ke steps aur oonche hain. Left dekho.') });
+        if (ok) l = m + 1; else r = m;
+      }
+      out.push(l);
+      S.push({ s: stairs(k, l, n, null, true), v: { query: x, out: out.join(' ') }, l: 'save', c: 'g', t: tr(`Query ${x}: ${l} number${l === 1 ? '' : 's'}`, `Query ${x}: ${l} number`), m: l ? tr(`${l} step${l > 1 ? 's are' : ' is'} under water. They cost ${sum[l - 1]}${l < n ? `, one more would be ${sum[l]}` : ', and that is everything'}.`, `${l} step paani mein. Total ${sum[l - 1]}${l < n ? `, ek aur se ${sum[l]} ho jata` : ', aur yahi sab kuch hai'}.`) : tr(`Even the cheapest one costs ${sum[0]}.`, `Sabse sasta bhi ${sum[0]} ka hai.`) });
+    });
+    S.push({ s: stairs(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Answer: [${out.join(', ')}]`, `Answer: [${out.join(', ')}]`), m: tr('One staircase answered all queries.', 'Ek hi seedhi ne saari queries ka jawab de diya.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Add up for each query', 'Har query par jodo'), big: 'O(n · m)', grow: (n) => n * n, count: ({ a, q }) => a.length * q.length },
+  fast: { name: tr('Stairs and halving', 'Seedhi aur aadha karna'), big: 'O((n + m) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ q }, S) => S.length - 4 - q.length },
+  why: tr('The stairs are built once. After that each query needs only a few looks.', 'Seedhi ek baar banti hai. Uske baad har query ko kuch hi looks chahiye.'),
+});
+</script>
+</body>
+</html>

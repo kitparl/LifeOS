@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find K-th Smallest Pair Distance · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find K-th Smallest Pair Distance', time: 'O(n log n + n log max)', space: 'O(1) extra',
+  problem: tr('Write down the distance of every pair, from small to big. Which one is at place k?', 'Har jodi ki doori chhote se bade likho. k number par kaunsi hai?'),
+  idea: {
+    title: tr('Guess, then count the stairs', 'Guess karo, phir seedhi gino'),
+    story: tr('There are far too many pairs to write them all down. So turn the question around: guess a distance, say 5, and count how many pairs are at most 5 apart. Too few? Then the answer is bigger. k or more? Then it is 5 or smaller. Counting is quick: sort the numbers and look at the table of distances. In each column the small ones lie at the bottom, so the green part is a staircase, and we walk along its edge once.', 'Itni zyada jodiyan hain ki sab nahi likh sakte. Sawal ulta karo: ek doori guess karo, jaise 5, aur gino kitni jodiyan zyada se zyada 5 door hain. Kam hain? To answer bada hai. k ya zyada? To 5 ya chhota. Ginna fast hai: numbers sort karo aur table dekho. Har column mein chhoti doori neeche hoti hai, isliye hara hissa seedhi jaisa hai, aur hum uske kinare par ek baar chalte hain.'),
+    map: [[tr('Distance we guess', 'Doori jo guess ki'), '<b class="ty">mid</b>'], [tr('Green cells in column j', 'Column j ke hare cells'), '<b class="tg">j - i</b>'], [tr('Enough pairs?', 'Kaafi jodiyan?'), '<b class="tp">count ≥ k</b>']],
+    trick: tr('When j moves right, i never moves back. So counting all pairs takes only <b>one walk</b>, not n².', 'j right jaye to i kabhi peeche nahi jata. Isliye sab jodiyan ginna <b>ek hi chakkar</b> hai, n² nahi.'),
+    when: [tr('"k-th smallest" of very many values', 'Bahut saari values ka "k-th smallest"'), tr('Counting is easier than listing', 'List banane se ginna aasan'), tr('A bigger guess never counts fewer', 'Bade guess se ginti kabhi kam nahi hoti')],
+    trap: tr('stopping when the count is exactly k. The guess may not be <b>a real distance</b>. Search until l and r meet.', 'count exactly k hote hi rukna. Ho sakta hai guess <b>asli doori</b> na ho. l aur r milne tak chalo.'),
+  },
+  legend: [['y', tr('Distance we try', 'Doori jo try kar rahe')], ['g', tr('At most that far', 'Zyada se zyada itni door')], ['r', tr('Too small', 'Bahut chhoti')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Count the green cells. Are there k or more?', 'Hare cells gino. k ya zyada hain?'),
+  choices: [[tr('Enough: go smaller', 'Kaafi: chhota dekho'), 'r = mid', 'g'], [tr('Too few: go bigger', 'Kam: bada dekho'), 'l = mid + 1', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (2 to 7)', 'Numbers (2 se 7)'), value: '9, 1, 4, 13, 6, 3' }, { key: 'k', label: tr('Place k', 'Place k'), value: '6' }],
+  parse(r) { const a = ints(r.nums, 'nums', 2, 7, 0, 1000000); return { a, k: int(r.k, 'k', 1, (a.length * (a.length - 1)) / 2) }; },
+  random() { const n = rand(5, 7); return { nums: randList(n, 1, 20).join(', '), k: String(rand(2, (n * (n - 1)) / 2 - 1)) }; },
+  cam: { yaw: -.05, pitch: .88 }, pace: 2700,
+  code: `
+int smallestDistancePair(int[] nums, int k) {
+    Arrays.sort(nums);                       //@sort
+    int l = 0, r = nums[nums.length - 1] - nums[0]; //@sort
+    while (l < r) {
+        int mid = (l + r) / 2, count = 0;
+        for (int i = 0, j = 0; j < nums.length; j++) { //@ok,few
+            while (nums[j] - nums[i] > mid) i++; //@ok,few
+            count += j - i;                  //@ok,few
+        }
+        if (count >= k) r = mid;             //@ok
+        else l = mid + 1;                    //@few
+    }
+    return l;                                //@done
+}`,
+  run({ a, k }) {
+    const S = [], v = [...a].sort((p, q) => p - q), n = v.length, wide = String(v[n - 1]).length > 4 ? 1.7 : 1.2, last = v[n - 1] - v[0], cols = (m) => v.map((x, j) => v.filter((y, i) => i < j && x - y <= m).length), sum = (c) => c.reduce((s, x) => s + x, 0); let l = 0, r = last;
+    const scene = (m, done) => [
+      ...Memo(v.slice(0, -1), v.slice(1), (i, c) => { const d = v[c + 1] - v[i]; return i > c ? null : [d, done === d ? 'y' : m != null && d <= m ? 'g' : done != null && d < done ? 'g' : 'n', { o: done != null && d > done ? .5 : 1 }]; }, { z: -.9, w: wide, d: Math.min(.95, 4.6 / (n - 1)) }),
+      m != null && times(n - 1, (c) => Text(`c${c}`, X(c, n - 1, wide), 0, 2.05, cols(m)[c + 1], 'g', { size: .42 })), m != null && Text('ct', X(-1, n - 1, wide) - .3, 0, 2.05, 'COUNT', 'm', { size: .34, w: 1.3 }),
+      ...Answers(0, last, l, r, m, { t: 'DISTANCE', done, z: 3.35 }),
+    ].flat();
+    S.push({ s: scene(), v: { l, r, k }, l: 'sort', c: 'n', t: tr('Sort: the distances form a table', 'Sort karo: doori ki table bani'), m: tr(`Each cell is the distance between its row and its column. We want number ${k} from below, without writing them all down.`, `Har cell uske row aur column ki doori hai. Hume chhote se ${k} number wali chahiye, bina sab likhe.`) });
+    while (l < r) {
+      const m = (l + r) >> 1, c = sum(cols(m)), ok = c >= k;
+      S.push({ s: scene(m), v: { l, mid: m, r, count: c }, e: `${cols(m).slice(1).join(' + ')} = ${chip(c, 'g')}${op(ok ? '≥' : '&lt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'few', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${c} pair${c === 1 ? ' is' : 's are'} at most ${m} apart: enough`, `${c} jodi ${m} tak door: kaafi`) : tr(`Only ${c} pair${c === 1 ? ' is' : 's are'} at most ${m} apart`, `Sirf ${c} jodi ${m} tak door`), m: ok ? tr(`Number ${k} is among the green ones. So the answer is ${m} or smaller.`, `${k} number wali hare walon mein hai. Isliye answer ${m} ya chhota.`) : tr(`Number ${k} is not green yet. So the answer is bigger than ${m}.`, `${k} number wali abhi hari nahi. Isliye answer ${m} se bada hai.`) });
+      if (ok) r = m; else l = m + 1;
+    }
+    const less = sum(cols(l - 1)), upTo = sum(cols(l));
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`The distance at place ${k} is ${l}`, `${k} number ki doori ${l} hai`), m: tr(`${less} pair${less === 1 ? ' is' : 's are'} closer than ${l}, and ${upTo} are at most ${l} apart. So place ${k} is a ${l}.`, `${less} jodi ${l} se kareeb hain, aur ${upTo} zyada se zyada ${l} door. Isliye ${k} number par ${l} hai.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('List and sort all pairs', 'Saari jodiyan likho, sort karo'), big: 'O(n² log n)', grow: (n) => n * n * Math.log2(n), count: ({ a }) => { const p = (a.length * (a.length - 1)) / 2; return Math.round(p + p * Math.log2(p || 1)); } },
+  fast: { name: tr('Guess and count', 'Guess karo aur gino'), big: 'O(n log max)', grow: (n) => 20 * n, count: ({ a }, S) => (S.length - 2) * a.length },
+  why: tr('With 10,000 numbers there are 50 million pairs, but only about 20 guesses.', '10,000 numbers se 5 crore jodiyan banti hain, par sirf lagbhag 20 guesses.'),
+});
+</script>
+</body>
+</html>

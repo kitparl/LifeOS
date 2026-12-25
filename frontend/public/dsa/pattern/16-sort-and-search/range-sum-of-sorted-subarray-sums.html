@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Range Sum of Sorted Subarray Sums · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Range Sum of Sorted Subarray Sums', time: 'O(n² log n)', space: 'O(n²)',
+  problem: tr('Take the sum of every connected part and sort these sums. Add up the ones from place left to place right.', 'Har jude hue hisse ka sum lo aur sort karo. left se right place tak ke sums jodo.'),
+  idea: {
+    title: tr('Tickets for a train line', 'Train line ke tickets'),
+    story: tr('A train line has n sections, and each section has a price. A ticket is valid for some sections in a row, so its price is their sum. How many tickets are there? From the first station you can go 1, 2, 3 or more sections far. Then the same from the second station. Riding on just adds one more section to the ticket before. Print all tickets, sort them by price, and add up the ones on the asked places.', 'Train line ke n sections hain, har section ka price hai. Ticket lagatar kuch sections ka hota hai, uska price unka sum hai. Kitne tickets hain? Pehle station se 1, 2, 3 ya zyada sections ja sakte ho. Phir doosre station se bhi waise hi. Aage jaane par pichhle ticket mein bas ek section judta hai. Saare tickets print karo, price se sort karo, aur maangi hui jagah wale jodo.'),
+    map: [[tr('Start station', 'Shuru ka station'), '<b class="ta">i</b>'], [tr('One section further', 'Ek section aage'), '<b class="tb">sum += nums[j]</b>'], [tr('Places left to right', 'left se right places'), '<b class="tg">sums[left - 1 … right - 1]</b>']],
+    trick: tr('Never add a part up from the start. The next sum is <b>the one before plus one number</b>.', 'Kisi hisse ko shuru se mat jodo. Agla sum = <b>pichhla sum + ek number</b>.'),
+    when: [tr('Something about all connected parts', 'Saare jude hisson ke baare mein kuch'), tr('n is small, so n² sums are fine', 'n chhota hai, to n² sums theek'), tr('Places in a sorted list', 'Sorted list mein places')],
+    trap: tr('left and right <b>count from 1</b>, but the list starts at index 0. So begin at left - 1.', 'left aur right <b>1 se ginte</b> hain, par list index 0 se shuru hoti hai. Isliye left - 1 se shuru karo.'),
+  },
+  legend: [['a', tr('Start of the part', 'Hisse ki shuruaat')], ['b', tr('New sums', 'Naye sums')], ['g', tr('Asked places', 'Maangi hui places')]],
+  badge: (i) => ['PLACES', `${i.l}–${i.r}`],
+  ask: tr('The yellow part gets one more number. What is its sum?', 'Peele hisse mein ek number aur juda. Sum kya hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '3, 1, 4, 2' }, { key: 'n', label: tr('n: how many numbers', 'n: kitne numbers'), value: '4' }, { key: 'left', label: 'left', value: '3' }, { key: 'right', label: 'right', value: '6' }],
+  parse(r) { const a = ints(r.nums, 'nums', 1, 5, 1, 100), n = int(r.n, 'n', a.length, a.length), all = (n * (n + 1)) / 2, l = int(r.left, 'left', 1, all); return { a, l, r: int(r.right, 'right', l, all) }; },
+  random() { const n = rand(4, 5), all = (n * (n + 1)) / 2, l = rand(1, all - 3); return { nums: randList(n, 1, 9).join(', '), n: String(n), left: String(l), right: String(rand(l + 1, Math.min(all, l + 5))) }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 2600,
+  code: `
+int rangeSum(int[] nums, int n, int left, int right) {
+    int[] sums = new int[n * (n + 1) / 2];
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        int sum = 0;                   //@row
+        for (int j = i; j < n; j++) {  //@row
+            sum += nums[j];            //@row
+            sums[k++] = sum;           //@row
+        }
+    }
+    Arrays.sort(sums);                 //@sort
+    long total = 0;
+    for (int i = left - 1; i < right; i++) //@pick
+        total += sums[i];              //@pick
+    return (int) (total % 1_000_000_007); //@done
+}`,
+  run({ a, l, r }) {
+    const S = [], n = a.length, G = 1.45, all = [], N = (n * (n + 1)) / 2; a.forEach((_, i) => { let s = 0; for (let j = i; j < n; j++) all.push({ i, j, v: (s += a[j]) }); });
+    const order = times(N).sort((p, q) => all[p].v - all[q].v), g = Math.min(1, 12 / N), row = (i) => -1.1 + i * .78;
+    const table = (upTo, now) => [
+      ...a.map((x, i) => Box(`n${i}`, X(i, n, G), 0, -2.6, x, now != null && i >= now ? (i === now ? 'a' : 'y') : 'n', { h: .55, o: now != null && i < now ? .35 : 1 })),
+      ...all.map((q, k) => q.i <= upTo && Box(`s${k}`, X(q.j, n, G), 0, row(q.i), q.v, q.i === now ? 'b' : 'n', { w: G - .16, h: .24, d: .62, note: true, ...(q.i === now && q.j === n - 1 ? { tell: true } : {}) })),
+      ...a.map((_, i) => i <= upTo && Text(`r${i}`, X(0, n, G) - 1.7, .1, row(i), `from ${a[i]}`, i === now ? 'a' : 'm', { size: .36, w: 1.3 })), now != null && now < n - 1 && Link('go', `s${all.findIndex((q) => q.i === now && q.j === n - 2)}`, `s${all.findIndex((q) => q.i === now && q.j === n - 1)}`, 'b', { bend: .6, t: `+${a[n - 1]}`, flow: true, tell: true }),
+    ];
+    const line = (pick) => [
+      ...order.map((k, p) => Box(`s${k}`, X(p, N, g), 0, 0, all[k].v, pick && p >= l - 1 && p < r ? 'g' : 'n', { w: g - .08, h: .5, d: .75, note: true, o: pick && (p < l - 1 || p >= r) ? .4 : 1 })), ...order.map((_, p) => Text(`p${p}`, X(p, N, g), 0, .85, p + 1, pick && p >= l - 1 && p < r ? 'g' : 'm', { size: .34 })),
+      Text('pt', 0, 0, 1.5, 'PLACE', 'm', { size: .34, w: 1.4 }), pick && Tile('pick', (X(l - 1, N, g) + X(r - 1, N, g)) / 2, 0, (r - l + 1) * g, 1.15, 'g'), pick && Pin('L', X(l - 1, N, g), .5, 0, 'LEFT', 'a'), pick && Pin('R', X(r - 1, N, g), .5, 0, 'RIGHT', 'b'),
+    ];
+    S.push({ s: table(-1), v: { n, parts: N }, l: 'row', c: 'n', t: tr(`${n} number${n > 1 ? 's' : ''} have ${N} connected part${N > 1 ? 's' : ''}`, `${n} numbers ke ${N} jude hisse`), m: tr('We go through the starts one by one. From each start the part grows to the right.', 'Ek ek start lete hain. Har start se hissa right mein badhta hai.') });
+    a.forEach((x, i) => {
+      const last = all.find((q) => q.i === i && q.j === n - 1).v, before = last - a[n - 1];
+      S.push({ s: table(i, i), v: { i, sums: all.filter((q) => q.i === i).map((q) => q.v).join(' ') }, e: i < n - 1 ? `${chip(before, 'b')} + ${chip(a[n - 1], 'y')} = ${chip(last, 'b')}` : `${chip(x, 'a')}`, l: 'row', c: 'b', ...Guess(last, a[n - 1] === last ? last - 1 : a[n - 1], before || last + 3), t: tr(`Start at ${x}: ${n - i} sum${n - i > 1 ? 's' : ''}`, `${x} se shuru: ${n - i} sum`), m: i < n - 1 ? tr(`The last sum is the one before plus ${a[n - 1]}. No part is added up from the start again.`, `Aakhri sum = pichhla sum + ${a[n - 1]}. Koi hissa shuru se dobara nahi jodna.`) : tr(`From the last number only one part is possible: ${x} alone.`, `Aakhri number se sirf ek hissa possible hai: akela ${x}.`) });
+    });
+    S.push({ s: line(), v: { sums: order.map((k) => all[k].v).join(' ') }, l: 'sort', c: 'n', t: tr('Put all sums in one row and sort', 'Saare sums ek line mein, sort karo'), m: tr('From now on it does not matter which part a sum comes from.', 'Ab farq nahi padta ki sum kis hisse se aaya.') });
+    const picked = order.slice(l - 1, r).map((k) => all[k].v), total = picked.reduce((s, x) => s + x, 0);
+    S.push({ s: line(true), v: { left: l, right: r, total }, e: picked.length < 9 ? `${picked.join(' + ')} = ${chip(total, 'g')}` : `${picked.slice(0, 3).join(' + ')} + … = ${chip(total, 'g')}`, l: 'pick', c: 'g', q: tr('Add up the green places. What is the total?', 'Hari places jodo. Total kya hai?'), ...Guess(total, total - picked[0], total + picked.at(-1)), t: tr(`Places ${l} to ${r} make ${total}`, `Place ${l} se ${r} ka total ${total}`), m: tr(`Both ends count. In the list these are the indices ${l - 1} to ${r - 1}.`, `Dono ends ginte hain. List mein yeh index ${l - 1} se ${r - 1} hain.`) });
+    S.push({ s: line(true), v: { answer: total }, l: 'done', c: 'g', t: tr(`Answer: ${total}`, `Answer: ${total}`), m: tr('For large inputs the total can get huge, so it is returned modulo 1,000,000,007.', 'Bade input mein total bahut bada ho sakta hai, isliye modulo 1,000,000,007 return hota hai.') });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Add up each part anew', 'Har hissa phir se jodo'), big: 'O(n³)', grow: (n) => (n * n * n) / 6, count: ({ a }) => (a.length * (a.length + 1) * (a.length + 2)) / 6 },
+  fast: { name: tr('One more number each time', 'Har baar ek number aur'), big: 'O(n² log n)', grow: (n) => (n * n * Math.log2(n)) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  why: tr('For n up to 1000 this is quick enough. For more, guess a sum and count, as in K-th Smallest Pair Distance.', 'n 1000 tak ho to yeh kaafi fast hai. Usse zyada ho to sum guess karke gino, jaise K-th Smallest Pair Distance.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Pairs', time: 'O(n log² n)', space: 'O(n)',
+  problem: tr('Count the pairs where an earlier number is more than twice a later one.', 'Woh jodiyan gino jahan pehle wala number baad wale ke double se bhi bada ho.'),
+  idea: {
+    title: tr('Two sorted teams meet', 'Do sorted teams milti hain'),
+    story: tr('Cut the row in two halves: the left team and the right team. Count the pairs inside each team first, that is the same job but smaller. Then the pairs between the teams. For them, the order inside a team does not matter any more: everybody on the left is earlier than everybody on the right. So we may sort each team. Now walk with one finger along the right team. For a bigger number on the left, the finger only moves on, never back.', 'Row ko do hisson mein kaato: left team aur right team. Pehle har team ke andar ki jodiyan gino, wahi kaam par chhota. Phir teams ke beech ki. Unke liye team ke andar ka order matter nahi karta: left ka har banda right ke har bande se pehle hai. Isliye dono teams sort kar sakte hain. Ab right team par ek ungli rakho. Left ka bada number aaye to ungli sirf aage jati hai, peeche nahi.'),
+    map: [[tr('Pairs inside the teams', 'Team ke andar ki jodiyan'), tr('<b class="ta">recursion</b>', '<b class="ta">recursion</b>')], [tr('Finger on the right team', 'Right team par ungli'), '<b class="ty">j</b>'], [tr('All before the finger', 'Ungli se pehle ke sab'), '<b class="tg">count += j - mid</b>']],
+    trick: tr('Count <b>before</b> you sort the two halves together. After that nobody knows who was left and who was right.', 'Dono halves ko saath sort karne se <b>pehle</b> gino. Uske baad pata nahi chalta kaun left tha aur kaun right.'),
+    when: [tr('Pairs with i < j and a condition', 'i < j wali jodiyan ek condition ke saath'), tr('n² pairs are too many', 'n² jodiyan bahut zyada'), tr('Order inside a half may be lost', 'Half ke andar ka order kho sakta hai')],
+    trap: tr('writing 2 * nums[j]. That can <b>overflow</b> an int, so write 2L.', '2 * nums[j] likhna. int <b>overflow</b> ho sakta hai, isliye 2L likho.'),
+  },
+  legend: [['a', tr('Left team', 'Left team')], ['b', tr('Right team, doubled', 'Right team, double')], ['y', tr('Compared now', 'Abhi compare')], ['g', tr('Less than yellow', 'Peele se kam')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many doubled towers are lower than the yellow one?', 'Kitne double towers peele se neeche hain?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '7, 3, 9, 1, 4, 2' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, 0, 999) }),
+  random: () => ({ nums: randList(rand(5, 7), 1, 12).join(', ') }),
+  cam: { yaw: -.1, pitch: .36 }, pace: 2400,
+  code: `
+int reversePairs(int[] nums) {
+    return sort(nums, 0, nums.length);     //@done
+}
+int sort(int[] a, int lo, int hi) {
+    if (hi - lo < 2) return 0;             //@cut
+    int mid = (lo + hi) / 2, j = mid;      //@cut
+    int count = sort(a, lo, mid) + sort(a, mid, hi); //@cut
+    for (int i = lo; i < mid; i++) {
+        while (j < hi && a[i] > 2L * a[j]) //@count
+            j++;                           //@count
+        count += j - mid;                  //@count
+    }
+    Arrays.sort(a, lo, hi);                //@sort
+    return count;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, G = 1.3, now = times(n), max = Math.max(1, ...a), U = 3.1 / (2 * max), h = (x) => Math.max(.14, x * U); let total = 0;
+    const scene = (lo, mid, hi, i, hit = 0, done) => {
+      const shift = (p) => (lo == null ? 0 : p < mid ? -.22 : .22) + 0;
+      return [
+        ...now.flatMap((q, p) => {
+          const on = lo != null && p >= lo && p < hi, right = on && p >= mid, x = X(p, n, G) + (on ? shift(p) : 0), good = right && p < mid + hit;
+          return [Box(`n${q}`, x, 0, 0, a[q], !on ? (done ? 'g' : 'n') : p === i ? 'y' : right ? 'b' : 'a', { w: .92, h: h(a[q]), o: lo != null && !on ? .22 : on && !right && i != null && p !== i ? .55 : 1, ...(good ? { told: 'g' } : {}) }), right && i != null && Box(`d${q}`, x, h(a[q]) + .02, 0, null, 'b', { w: .92, h: h(a[q]), o: .4, note: true, ...(good ? { told: 'g' } : {}) }), right && i != null && Text(`x${q}`, x, 0, 1, `2·${a[q]} = ${2 * a[q]}`, 'm', { size: .27, w: 1.2, ...(good ? { told: 'g' } : {}) })];
+        }),
+        i != null && Box('line', (X(mid, n, G) + X(hi - 1, n, G)) / 2 + .22, h(a[now[i]]), 0, null, 'y', { w: (hi - mid) * G, h: .04, d: 1.1, o: .8, note: true }),
+        lo != null && Tile('lt', (X(lo, n, G) + X(mid - 1, n, G)) / 2 - .22, 0, (mid - lo) * G - .1, 1.25, 'a', { t: i == null ? 'LEFT' : null }), lo != null && Tile('rt', (X(mid, n, G) + X(hi - 1, n, G)) / 2 + .22, 0, (hi - mid) * G - .1, 1.25, 'b', { t: i == null ? 'RIGHT' : null }),
+        Text('cnt', 0, .1, 2.3, `REVERSE PAIRS ${total}`, 'g', { size: .46, w: 4 }),
+      ];
+    };
+    S.push({ s: scene(), v: { n }, l: 'cut', c: 'n', t: tr('An earlier tower, more than twice as high', 'Pehle wala tower, double se bhi ooncha'), m: n > 1 ? tr(`We cut the row again and again until single numbers are left. Then the teams meet, small ones first.`, `Row ko baar baar kaatte hain jab tak akele numbers bachein. Phir teams milti hain, chhoti pehle.`) : tr('One number alone makes no pair.', 'Akela number jodi nahi banata.') });
+    const story = (lo, hi) => {
+      if (hi - lo < 2) return; const mid = (lo + hi) >> 1; story(lo, mid); story(mid, hi); const L = now.slice(lo, mid).map((q) => a[q]), R = now.slice(mid, hi).map((q) => a[q]); let j = mid;
+      if (hi - lo > 2) S.push({ s: scene(lo, mid, hi), v: { lo, mid, hi }, l: 'cut', c: 'a', t: tr('Two sorted teams meet', 'Do sorted teams milti hain'), m: tr(`Left: ${L.join(', ')}. Right: ${R.join(', ')}. Pairs inside each team are counted already.`, `Left: ${L.join(', ')}. Right: ${R.join(', ')}. Team ke andar ki jodiyan pehle hi gin li.`) });
+      for (let i = lo; i < mid; i++) {
+        const x = a[now[i]], was = j; while (j < hi && x > 2 * a[now[j]]) j++; const c = j - mid;
+        S.push({ s: scene(lo, mid, hi, i, c), v: { 'a[i]': x, j, found: c, total: total + c }, e: j < hi ? `${chip(x, 'y')}${op('≤')} 2 · ${chip(a[now[j]], 'b')}` : `${chip(x, 'y')}${op('&gt;')} 2 · ${chip(a[now[j - 1]], 'g')}`, l: 'count', c: c ? 'g' : 'y', ch: times(Math.min(3, hi - mid + 1), (z) => (hi - mid < 3 ? z : Math.max(0, Math.min(c - 1, hi - mid - 2)) + z)).map((z, q) => [String(z), '', 'abp'[q]]), get p() { return this.ch.findIndex((z) => z[0] === String(c)); },
+          t: tr(c ? `${x} makes ${c} pair${c > 1 ? 's' : ''}` : `${x} makes no pair`, c ? `${x} ki ${c} jodi` : `${x} ki koi jodi nahi`), m: c ? (was > mid && was === j ? tr(`The finger stays where it is: the ${c} from before ${c > 1 ? 'are' : 'is'} still less than half of ${x}.`, `Ungli wahin rehti hai: pehle wale ${c} abhi bhi ${x} ke aadhe se kam hain.`) : tr(`${R.slice(0, c).join(', ')}: even doubled ${c > 1 ? 'they are' : 'it is'} less than ${x}.`, `${R.slice(0, c).join(', ')}: double karke bhi ${x} se kam.`)) : tr(`The smallest one on the right is ${R[0]}, and doubled it is ${2 * R[0]}. That is not less than ${x}.`, `Right ka sabse chhota ${R[0]} hai, double ${2 * R[0]}. Woh ${x} se kam nahi.`) });
+        total += c;
+      }
+      const s = now.slice(lo, hi).sort((p, q) => a[p] - a[q]); s.forEach((q, p) => { now[lo + p] = q; });
+    };
+    story(0, n);
+    S.push({ s: scene(null, 0, 0, null, 0, true), v: { answer: total }, l: ['sort', 'done'], c: 'g', t: tr(`${total} reverse pair${total === 1 ? '' : 's'}`, `${total} reverse pair`), m: n > 1 ? tr('As a present, the whole row is sorted now.', 'Gift mein poori row bhi sort ho gayi.') : tr('There is no later number.', 'Baad mein koi number hai hi nahi.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs', 'Saari jodiyan compare karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Halves with a finger', 'Halves aur ek ungli'), big: 'O(n log² n)', grow: (n) => n * Math.log2(n) ** 2, count: ({ a }) => { const f = (n) => (n < 2 ? 0 : f(n >> 1) + f(n - (n >> 1)) + n); return f(a.length); } },
+  why: tr('With a real merge instead of Arrays.sort it is even O(n log n). For tiny lists, comparing all pairs is just as good.', 'Arrays.sort ki jagah asli merge ho to O(n log n). Chhoti list mein saari jodiyan compare karna bhi theek hai.'),
+});
+</script>
+</body>
+</html>

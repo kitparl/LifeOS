@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Contains Duplicate II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Contains Duplicate II', time: 'O(n)', space: 'O(n)',
+  problem: tr('Is the same number there twice, at most k places apart?', 'Kya koi number do baar hai, zyada se zyada k jagah door?'),
+  idea: {
+    title: tr('The guard with a guest book', 'Guard aur uska register'),
+    story: tr('A guard writes down every visitor: the name and the day. When somebody comes, he looks up the name. Never seen? Write down the day. Seen before? Then only the last visit matters: was it at most k days ago? If yes, ring the bell. If not, cross out the old day and write today. Older visits are never needed again, because they are even further away from every later day.', 'Guard har visitor likhta hai: naam aur din. Koi aaye to register mein naam dekho. Pehle nahi aaya? Din likh lo. Pehle aaya tha? To sirf pichhli visit matter karti hai: kya k din ke andar thi? Haan to ghanti bajao. Nahi to purana din kaat kar aaj ka likho. Usse purani visits kabhi nahi chahiye, kyunki woh aage ke har din se aur bhi door hain.'),
+    map: [[tr('The guest book', 'Register'), '<b class="tp">last</b>: number → index'], [tr('Days since the last visit', 'Pichhli visit se kitne din'), '<b class="ty">i - last.get(x)</b>'], [tr('Close enough?', 'Kaafi kareeb?'), '<b class="tg">≤ k</b>']],
+    trick: tr('For each number keep <b>only the last index</b>. It is always the closest one.', 'Har number ka <b>sirf aakhri index</b> rakho. Wahi hamesha sabse kareeb hota hai.'),
+    when: [tr('"Seen before?" while walking once', '"Pehle dekha?" ek hi chakkar mein'), tr('Equal values that are near each other', 'Same values jo paas paas hon'), tr('Original positions matter, so do not sort', 'Original positions matter, isliye sort nahi')],
+    trap: tr('<b>sorting</b> first. Then equal numbers are neighbours, but their old places are lost.', 'pehle <b>sort</b> karna. Same numbers paas aa jaate hain, par purani jagah kho jati hai.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['b', tr('Its last place', 'Pichhli jagah')], ['p', tr('At most k back', 'k peeche tak')], ['g', tr('Close enough', 'Kaafi kareeb')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Look into the book. What does the guard do?', 'Register dekho. Guard kya karega?'),
+  choices: [[tr('New: write it', 'Naya: likho'), '', 'a'], [tr('Too far: update', 'Door: update'), '', 'b'], [tr('Close enough!', 'Kaafi kareeb!'), 'return true', 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10)', 'Numbers (1 se 10)'), value: '4, 7, 1, 4, 9, 1, 3, 1' }, { key: 'k', label: tr('Distance k', 'Doori k'), value: '2' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 10, -99, 999), k: int(r.k, 'k', 0, 100) }),
+  random: () => ({ nums: randList(rand(6, 9), 1, 7).join(', '), k: String(rand(1, 3)) }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2300,
+  code: `
+boolean containsNearbyDuplicate(int[] nums, int k) {
+    Map<Integer, Integer> last = new HashMap<>(); //@init
+    for (int i = 0; i < nums.length; i++) {
+        Integer p = last.get(nums[i]);     //@new,far,near
+        if (p != null && i - p <= k)       //@far,near
+            return true;                   //@near
+        last.put(nums[i], i);              //@new,far
+    }
+    return false;                          //@no
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, G = 1.12, last = new Map(), names = [...new Set(a)];
+    const scene = (i, p, hit) => [
+      ...a.map((x, j) => Box(`n${j}`, X(j, n, G), 0, -.9, x, hit && (j === i || j === p) ? 'g' : j === i ? 'y' : j === p ? 'b' : 'n', { h: .75, o: i != null && j > i ? .5 : 1, ...(j === p && !hit ? { note: true } : {}) })), ...a.map((_, j) => Text(`i${j}`, X(j, n, G), 0, .02, j, 'm', { size: .38 })),
+      i != null && !hit && k > 0 && i > 0 && (() => { const lo = Math.max(0, i - k); return Tile('win', (X(lo, n, G) + X(i - 1, n, G)) / 2, -.9, (i - lo) * G - .04, 1.15, 'p'); })(),
+      p != null && Link('arc', `n${p}`, `n${i}`, hit ? 'g' : 'b', { bend: .8, t: `${i - p}`, tell: !hit, flow: true }),
+      Tile('book', 0, 2.15, names.length * 1.25 + .3, 1.5, 'p', { t: 'LAST SEEN AT INDEX' }),
+      ...names.map((x, j) => (last.has(x) ? [Box(`b${x}`, X(j, names.length, 1.25), 0, 1.85, x, i != null && x === a[i] ? 'y' : 'n', { w: 1.05, h: .3, d: .55, note: true }), Text(`l${x}`, X(j, names.length, 1.25), 0, 2.55, last.get(x), i != null && x === a[i] ? 'b' : 'm', { size: .46 })] : [])).flat(),
+    ];
+    S.push({ s: scene(), v: { k }, l: 'init', c: 'n', t: tr('The book is empty', 'Register khaali hai'), m: tr(`We walk from left to right and ask: was this number here at most ${k} place${k === 1 ? '' : 's'} ago?`, `Left se right chalte hain aur poochte hain: kya yeh number ${k} jagah ke andar pehle aaya tha?`) });
+    let found = null;
+    for (let i = 0; i < n && !found; i++) {
+      const x = a[i], p = last.get(x), m = p == null ? 0 : i - p > k ? 1 : 2;
+      S.push({ s: scene(i, p), v: { i, 'nums[i]': x, p: p ?? 'null' }, ...(p != null ? { e: `${i} − ${p} = ${chip(i - p, 'b')}${op(m === 2 ? '≤' : '&gt;')}${chip(k, 'p')}` } : {}), l: ['new', 'far', 'near'][m], c: 'abg'[m], p: m,
+        t: [tr(`${x} is new`, `${x} naya hai`), tr(`${x} again, but ${i - p} places apart`, `Phir ${x}, par ${i - p} jagah door`), tr(`${x} again, only ${i - p} apart`, `Phir ${x}, sirf ${i - p} door`)][m], m: [tr(`It is not in the book. Write down: ${x} was at index ${i}.`, `Register mein nahi hai. Likh lo: ${x} index ${i} par tha.`), tr(`Only ${k} are allowed. Replace ${p} by ${i}: from now on the new place is closer.`, `Sirf ${k} allowed hai. ${p} ki jagah ${i} likho: ab nayi jagah zyada kareeb hai.`), tr(`Index ${p} and index ${i} are close enough. We can stop at once.`, `Index ${p} aur index ${i} kaafi kareeb hain. Turant ruk sakte hain.`)][m] });
+      if (m === 2) found = [i, p]; else last.set(x, i);
+    }
+    S.push({ s: found ? scene(found[0], found[1], true) : scene(), v: { answer: !!found }, l: found ? 'near' : 'no', c: found ? 'g' : 'r', t: found ? tr('Yes: true', 'Haan: true') : tr('No: false', 'Nahi: false'), m: found ? tr(`${a[found[0]]} is at index ${found[1]} and at index ${found[0]}.`, `${a[found[0]]} index ${found[1]} aur index ${found[0]} par hai.`) : tr(`No number came back within ${k} place${k === 1 ? '' : 's'}.`, `Koi number ${k} jagah ke andar wapas nahi aaya.`) });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Compare with k before', 'Pichhle k se compare'), big: 'O(n · k)', grow: (n) => (n * n) / 4, count: ({ a, k }) => a.reduce((s, _, i) => s + Math.min(i, k), 0) },
+  fast: { name: tr('Look into the book', 'Register dekho'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('The book answers at once, however big k is.', 'k kitna bhi bada ho, register turant jawab deta hai.'),
+});
+</script>
+</body>
+</html>

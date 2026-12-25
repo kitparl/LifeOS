@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Put Marbles in Bags · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Put Marbles in Bags', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Split the row into k bags. A bag costs its first plus its last marble. How far apart are the highest and lowest total?', 'Row ko k bags mein baanto. Bag ka cost = pehla + aakhri marble. Sabse zyada aur sabse kam total mein kitna farq hai?'),
+  idea: {
+    title: tr('Cutting a chocolate bar', 'Chocolate bar kaatna'),
+    story: tr('Do not think about bags, think about cuts. To get k pieces of chocolate you cut k - 1 times. Each cut makes two new ends: the piece left of it and the piece right of it. So a cut always costs exactly these two neighbours, wherever the other cuts are. The two ends of the whole bar are paid in every case. Now it is easy: write the price on each possible cut, and take the dearest or the cheapest ones.', 'Bags ke baare mein mat socho, cuts ke baare mein socho. k tukdon ke liye k - 1 baar kaatna padta hai. Har cut do naye kinare banata hai: left wala aur right wala tukda. Isliye cut ka cost hamesha yehi do padosi hain, baaki cuts kahin bhi hon. Poori bar ke do kinare har haal mein lagte hain. Ab aasan hai: har cut par price likho, aur sabse mehnge ya sabse saste le lo.'),
+    map: [[tr('Price of a cut', 'Cut ki price'), '<b class="ty">weights[i] + weights[i + 1]</b>'], [tr('Highest total', 'Sabse zyada total'), tr('k - 1 <b class="tr">dearest</b> cuts', 'k - 1 <b class="tr">mehnge</b> cuts')], [tr('Lowest total', 'Sabse kam total'), tr('k - 1 <b class="tg">cheapest</b> cuts', 'k - 1 <b class="tg">saste</b> cuts')]],
+    trick: tr('The first and the last marble are in <b>both</b> totals, so they cancel out. Only the cuts make a difference.', 'Pehla aur aakhri marble <b>dono</b> totals mein hain, isliye kat jaate hain. Farq sirf cuts se aata hai.'),
+    when: [tr('Split a row into k parts', 'Row ko k hisson mein baantna'), tr('The cost depends only on the ends of a part', 'Cost sirf hisse ke kinaron par depend kare'), tr('k best out of n independent choices', 'n alag choices mein se k best')],
+    trap: tr('trying all ways to make bags. The cuts do not influence each other, so <b>sorting their prices</b> is enough.', 'bags ke saare tareeke try karna. Cuts ek doosre ko nahi badalte, isliye <b>prices sort karna</b> kaafi hai.'),
+  },
+  legend: [['y', tr('Price of a cut', 'Cut ki price')], ['r', tr('Dearest cuts', 'Mehnge cuts')], ['g', tr('Cheapest cuts', 'Saste cuts')]],
+  badge: (i) => ['BAGS', i.k],
+  ask: tr('How much does this pair of cuts add?', 'Yeh do cuts kitna farq jodte hain?'),
+  inputs: [{ key: 'weights', label: tr('Marbles (1 to 8)', 'Marbles (1 se 8)'), value: '4, 1, 7, 3, 9, 2, 6' }, { key: 'k', label: tr('Bags k', 'Bags k'), value: '3' }],
+  parse(r) { const a = ints(r.weights, 'weights', 1, 8, 1, 99); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const n = rand(5, 8); return { weights: randList(n, 1, 9).join(', '), k: String(rand(2, Math.min(4, n - 1))) }; },
+  cam: { yaw: -.06, pitch: .7 }, pace: 2600,
+  code: `
+long putMarbles(int[] weights, int k) {
+    int n = weights.length;
+    int[] cut = new int[n - 1];
+    for (int i = 0; i < n - 1; i++)
+        cut[i] = weights[i] + weights[i + 1]; //@price
+    Arrays.sort(cut);                      //@sort
+    long diff = 0;
+    for (int i = 0; i < k - 1; i++)
+        diff += cut[n - 2 - i] - cut[i];   //@pick
+    return diff;                           //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, G = Math.min(1.45, 10.5 / n), price = times(n - 1, (i) => a[i] + a[i + 1]), start = times(n - 1), order = [...start].sort((p, q) => price[p] - price[q]); let diff = 0;
+    const marbles = (id, z, c = () => 'n') => a.map((x, i) => Ball(`${id}${i}`, X(i, n, G), 0, z, x, c(i), { w: .74, note: true }));
+    const scene = (known, sorted, i, now) => [
+      ...marbles('m', -1.5, (j) => (now != null && (j === now || j === now + 1) ? 'y' : j === 0 || j === n - 1 ? 'p' : 'n')),
+      ...(sorted ? [] : start.map((c) => Box(`k${c}`, X(c + .5, n, G), -.3, -1.5, null, c === now ? 'y' : 'm', { w: .06, h: 1.1, d: 1, o: c === now ? .9 : .35, note: true }))),
+      ...start.filter((c) => known > c).map((c) => { const p = order.indexOf(c), low = sorted && p < k - 1 && p <= (i ?? -1), high = sorted && n - 2 - p < k - 1 && n - 2 - p <= (i ?? -1); return Box(`c${c}`, sorted ? X(p, n - 1, G) : X(c + .5, n, G), 0, sorted ? 1.2 : .2, price[c], low && high ? 'p' : low ? 'g' : high ? 'r' : 'y', { w: G - .3, h: .45, d: .7, note: true, o: sorted && !low && !high && i != null ? .45 : 1 }); }),
+      sorted && n > 1 && Text('lo', X(0, n - 1, G) - 1.4, .1, 1.2, 'CHEAP', 'g', { size: .36, w: 1.3 }), sorted && n > 1 && Text('hi', X(n - 2, n - 1, G) + 1.4, .1, 1.2, 'DEAR', 'r', { size: .36, w: 1.2 }),
+      Text('diff', 0, .1, 2.6, `DIFFERENCE ${diff}`, 'a', { size: .46, w: 4 }),
+    ];
+    const bags = (id, z, cuts, c, word) => { const b = [-1, ...[...cuts].sort((p, q) => p - q), n - 1], total = a[0] + a[n - 1] + cuts.reduce((s, x) => s + price[x], 0); return [...marbles(id, z, (i) => (b.includes(i) || b.includes(i - 1) ? c : 'n')), ...b.slice(1).map((e, j) => Tile(`${id}t${j}`, (X(b[j] + 1, n, G) + X(e, n, G)) / 2, z, (e - b[j]) * G - .1, 1.15, c, { t: b[j] + 1 === e ? `${a[e]} + ${a[e]}` : `${a[b[j] + 1]} + ${a[e]}` })), Text(`${id}w`, X(n - 1, n, G) + 1.75, .1, z, `${word} ${total}`, c, { size: .48, w: 2 })]; };
+    S.push({ s: scene(0), v: { n, k, cuts: k - 1 }, l: 'price', c: 'n', t: tr(`${k} bag${k > 1 ? 's' : ''} need ${k - 1} cut${k === 2 ? '' : 's'}`, `${k} bags ke liye ${k - 1} cut`), m: tr(`The purple ends ${a[0]} and ${a[n - 1]} are always paid. So look at the cuts, not at the bags.`, `Purple kinare ${a[0]} aur ${a[n - 1]} hamesha lagte hain. Isliye bags nahi, cuts dekho.`) });
+    if (n > 1) {
+      S.push({ s: scene(0, false, null, 0), v: { i: 0, cut: price[0] }, e: `${chip(a[0], 'y')} + ${chip(a[1], 'y')} = ${price[0]}`, l: 'price', c: 'y', q: tr('What does a cut between the two yellow marbles cost?', 'Do peele marbles ke beech cut kitne ka hai?'), ...Guess(price[0], a[0], a[1]), t: tr(`This cut costs ${price[0]}`, `Yeh cut ${price[0]} ka hai`), m: tr(`${a[0]} becomes the end of the left bag and ${a[1]} the start of the right bag. Both are paid.`, `${a[0]} left bag ka end banta hai aur ${a[1]} right bag ki shuruaat. Dono lagte hain.`) });
+      if (n > 2) S.push({ s: scene(n), v: { cut: price.join(' ') }, l: 'price', c: 'y', t: tr('Write a price on every cut', 'Har cut par price likho'), m: tr('Other cuts never change a price. So each cut can be judged on its own.', 'Doosre cuts price nahi badalte. Isliye har cut ko akele dekh sakte hain.') });
+      S.push({ s: scene(n, true), v: { cut: order.map((c) => price[c]).join(' ') }, l: 'sort', c: 'n', t: tr('Sort the prices', 'Prices sort karo'), m: k > 1 ? tr(`The lowest total takes the first ${k - 1}, the highest total takes the last ${k - 1}.`, `Sabse kam total pehle ${k - 1} leta hai, sabse zyada total aakhri ${k - 1}.`) : tr('With one bag we do not cut at all.', 'Ek bag mein koi cut hi nahi hota.') });
+      for (let i = 0; i < k - 1; i++) {
+        const hi = price[order[n - 2 - i]], lo = price[order[i]], d = hi - lo, old = diff; diff += d;
+        S.push({ s: scene(n, true, i), v: { i, dear: hi, cheap: lo, diff }, e: `${old} + ${chip(hi, 'r')} − ${chip(lo, 'g')} = ${chip(diff, 'a')}`, l: 'pick', c: 'a', ...(d > 0 || k * 2 <= n ? Guess(Math.abs(d), hi, lo) : {}), t: d >= 0 ? tr(`${hi} instead of ${lo}: ${d} more`, `${lo} ki jagah ${hi}: ${d} zyada`) : tr(`${hi} and ${lo}: these came before`, `${hi} aur ${lo}: yeh pehle aa chuke`), m: d >= 0 ? tr('The highest total takes the red cut where the lowest one takes the green cut.', 'Sabse zyada total laal cut leta hai, jahan sabse kam wala hara leta hai.') : tr('Both totals use these cuts now, so the difference gets smaller again.', 'Ab dono totals yeh cuts lete hain, isliye farq phir ghat-ta hai.') });
+      }
+    }
+    S.push({ s: [...bags('a', -1.4, order.slice(n - k), 'r', 'MAX'), ...bags('b', 1.4, order.slice(0, k - 1), 'g', 'MIN')], v: { answer: diff }, l: 'done', c: 'g', t: tr(`The difference is ${diff}`, `Farq ${diff} hai`), m: tr('Here are both ways to make the bags. Under each bag you see what it costs.', 'Yahan bags banane ke dono tareeke hain. Har bag ke neeche uska cost likha hai.') });
+    return S;
+  },
+  sizes: [4, 8, 16, 30, 1000, 1e5],
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try all ways to cut', 'Kaatne ke saare tareeke'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 1000), count: ({ a, k }) => { let c = 1; for (let i = 0; i < k - 1; i++) c = (c * (a.length - 1 - i)) / (i + 1); return Math.round(c); } },
+  fast: { name: tr('Sort the cuts', 'Cuts sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.length - 1 },
+  why: tr('The cuts are independent, so nobody has to try combinations.', 'Cuts ek doosre se alag hain, isliye combinations try nahi karne padte.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Operations to Make All Array Elements Equal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Operations to Make All Array Elements Equal', time: 'O((n + m) log n)', space: 'O(n)',
+  problem: tr('For each query q: how many steps of +1 or -1 make every number equal to q?', 'Har query q ke liye: kitne +1 ya -1 steps mein sab q ban jaayenge?'),
+  idea: {
+    title: tr('Making a road level', 'Road ko barabar karna'),
+    story: tr('A road has high and low places and must get one height q. High places are dug off, low places are filled up. You could measure every place, but for a million places and many plans that is slow. Sort them: now all low places are on the left, all high ones on the right. The low side together needs q times its count, minus what is already there. The high side works the other way round.', 'Road kahin oonchi kahin neechi hai, sabko ek height q chahiye. Oonchi jagah khodo, neechi bharo. Har jagah naapna slow hai jab jagah aur plans bahut hon. Sort karo: ab saari neechi left mein, saari oonchi right mein. Neechi side ko chahiye q × ginti, minus jo pehle se hai. Oonchi side ka ulta.'),
+    map: [[tr('Fill up the low side', 'Neechi side bharo'), '<b class="tb">q * l - sum[l]</b>'], [tr('Dig off the high side', 'Oonchi side khodo'), '<b class="tr">sum[n] - sum[l] - q * (n - l)</b>'], [tr('Where low ends', 'Neechi kahan khatam'), tr('<b class="ty">l</b>, by halving', '<b class="ty">l</b>, aadha karke')]],
+    trick: tr('You do not need single numbers any more, only <b>how many</b> there are on each side and <b>their sum</b>.', 'Ab ek ek number nahi chahiye, bas har side ki <b>ginti</b> aur <b>sum</b>.'),
+    when: [tr('Sum of distances to a value', 'Kisi value se distances ka sum'), tr('Many queries, one list', 'Bahut queries, ek list'), tr('Left and right of q behave differently', 'q ke left aur right alag chalte hain')],
+    trap: tr('using int. The sum of the differences can be <b>bigger than 2 billion</b>, so take long.', 'int use karna. Differences ka sum <b>2 arab se bada</b> ho sakta hai, isliye long lo.'),
+  },
+  legend: [['p', tr('Wanted height q', 'Chahiye height q')], ['b', tr('Fill up', 'Bharo')], ['r', tr('Dig off', 'Khodo')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('How many operations does this query need?', 'Is query ko kitne operations chahiye?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '3, 1, 6, 8, 5' }, { key: 'queries', label: tr('Queries (1 to 5)', 'Queries (1 se 5)'), value: '4, 7, 2' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, 1, 999), q: ints(r.queries, 'queries', 1, 5, 1, 999) }),
+  random: () => ({ nums: randList(rand(4, 7), 1, 10).join(', '), queries: randList(3, 1, 11).join(', ') }),
+  cam: { yaw: -.1, pitch: .5 }, pace: 2700,
+  code: `
+List<Long> minOperations(int[] nums, int[] queries) {
+    Arrays.sort(nums);                          //@sort
+    int n = nums.length;
+    long[] sum = new long[n + 1];
+    for (int i = 0; i < n; i++)
+        sum[i + 1] = sum[i] + nums[i];          //@sum
+    List<Long> out = new ArrayList<>();
+    for (int q : queries) {
+        int l = 0, r = n;
+        while (l < r) {                         //@find
+            int mid = (l + r) / 2;              //@find
+            if (nums[mid] < q) l = mid + 1;     //@find
+            else r = mid;                       //@find
+        }
+        long up = (long) q * l - sum[l];        //@add
+        long down = sum[n] - sum[l] - (long) q * (n - l); //@add
+        out.add(up + down);                     //@add
+    }
+    return out;                                 //@done
+}`,
+  run({ a, q }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((i, j) => a[i] - a[j]), v = order.map((i) => a[i]), total = v.reduce((s, x) => s + x, 0), top = Math.max(...a, ...q), U = 3 / top, G = 1.2, out = [];
+    const notes = (now) => q.map((x, i) => Box(`q${i}`, X(i, q.length, 2.1), 0, 3.5, i < out.length ? `${x} → ${out[i]}` : `${x}`, i === now ? 'p' : i < out.length ? 'g' : 'n', { w: 1.95, h: .4, d: .6, note: true }));
+    const scene = (list, now, l, work) => {
+      const w = now != null ? q[now] : null, len = (k) => k * G - .1;
+      return [
+        ...list.flatMap((i, p) => { const x = X(p, n, G), h = Math.max(.1, a[i] * U), low = w != null && a[i] < w, high = w != null && a[i] > w; return high ? [Box(`n${i}`, x, 0, 0, w * U > .4 ? a[i] : null, 'n', { w: .9, h: w * U }), Box(`x${i}`, x, w * U + .02, 0, `−${a[i] - w}`, 'r', { w: .9, h: Math.max(.08, (a[i] - w) * U - .02), note: true, o: .9 })] : [Box(`n${i}`, x, 0, 0, a[i], 'n', { w: .9, h }), low && Box(`x${i}`, x, h + .02, 0, `+${w - a[i]}`, 'b', { w: .9, h: Math.max(.08, (w - a[i]) * U - .02), o: .55, note: true })]; }),
+        w != null && Box('lev', 0, w * U, 0, null, 'p', { w: n * G + .6, h: .05, d: 1.15, o: .7, note: true }), w != null && Text('lt', X(n - 1, n, G) + 1.5, w * U - .1, 0, `q = ${w}`, 'p', { size: .48, w: 1.5 }),
+        ...(work ? [l > 0 && Tile('lo', (X(0, n, G) + X(l - 1, n, G)) / 2, 1.3, len(l), .5, 'b', { t: `${l} number${l > 1 ? 's' : ''}, sum ${v.slice(0, l).reduce((s, x) => s + x, 0)}` }), l < n && Tile('hi', (X(l, n, G) + X(n - 1, n, G)) / 2, 1.3, len(n - l), .5, 'r', { t: `${n - l} number${n - l > 1 ? 's' : ''}, sum ${v.slice(l).reduce((s, x) => s + x, 0)}` })] : []), ...notes(now),
+      ];
+    };
+    S.push({ s: scene(start), v: { n, queries: q.length }, l: 'sort', c: 'n', t: tr('A bumpy road', 'Oonchi neechi road'), m: tr('Each query is a height that all bars should get. The bars start from new for each query.', 'Har query ek height hai jo sabko chahiye. Har query mein bars phir original se shuru hote hain.') });
+    S.push({ s: scene(order), v: { sum: total }, l: ['sort', 'sum'], c: 'n', t: tr('Sort, and write down the sums', 'Sort karo, aur sums likh lo'), m: tr(`sum[i] is the sum of the first i bars. All ${n} together make ${total}.`, `sum[i] pehle i bars ka sum hai. Saare ${n} milkar ${total}.`) });
+    q.forEach((w, k) => {
+      const l = v.filter((x) => x < w).length, low = v.slice(0, l).reduce((s, x) => s + x, 0), up = w * l - low, down = total - low - w * (n - l);
+      S.push({ s: scene(order, k, l), v: { q: w, l, r: l }, l: 'find', c: 'y', q: tr(`How many bars are lower than ${w}?`, `Kitne bars ${w} se neeche hain?`), ...Guess(l, l - 1, n - l), t: tr(`${l} bar${l === 1 ? ' is' : 's are'} too low`, `${l} bar neeche ${l === 1 ? 'hai' : 'hain'}`), m: tr(`Binary search finds this border in the sorted list. The ${n - l} others are at ${w} or higher.`, `Sorted list mein binary search yeh border dhoondta hai. Baaki ${n - l} bars ${w} ya usse oonche hain.`) });
+      S.push({ s: scene(order, k, l, true), v: { up, down, sum: up + down }, e: `${chip(`${w}·${l} − ${low}`, 'b')} + ${chip(`${total - low} − ${w}·${n - l}`, 'r')} = ${chip(up + down, 'g')}`, l: 'add', c: 'g', ...Guess(up + down, up, down), t: tr(`Fill ${up}, dig ${down}`, `${up} bharo, ${down} khodo`), m: tr(`Together ${up + down} operations. We used only the count and the sum of each side.`, `Total ${up + down} operations. Sirf har side ki ginti aur sum lage.`) });
+      out.push(up + down);
+    });
+    S.push({ s: scene(order), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Answer: [${out.join(', ')}]`, `Answer: [${out.join(', ')}]`), m: tr('Sorting and the sums were done once, then each query was quick.', 'Sort aur sums ek baar hue, phir har query fast thi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Every bar for each query', 'Har query par har bar'), big: 'O(n · m)', grow: (n) => n * n, count: ({ a, q }) => a.length * q.length },
+  fast: { name: tr('Border and two sums', 'Border aur do sums'), big: 'O((n + m) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, q }) => q.length * (Math.ceil(Math.log2(a.length + 1)) + 2) },
+  why: tr('Here the lists are tiny. With 100,000 bars and queries it is 3 million steps instead of 10 billion.', 'Yahan lists chhoti hain. 100,000 bars aur queries par 1000 crore ki jagah 30 lakh steps.'),
+});
+</script>
+</body>
+</html>

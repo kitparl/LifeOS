@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Pairs in Two Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Pairs in Two Arrays', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('For how many pairs i, j is nums1[i] + nums1[j] greater than nums2[i] + nums2[j]?', 'Kitni jodiyon i, j ke liye nums1[i] + nums1[j], nums2[i] + nums2[j] se bada hai?'),
+  idea: {
+    title: tr('Flatmates and their money', 'Flatmates aur unka paisa'),
+    story: tr('nums1 is what each person earns, nums2 is what the person spends. Two people want to share a flat, and together they must earn more than they spend. You do not need four numbers for that. Work out for each person how much is left at the end of the month: plus or minus. Two people fit together if their two results add up to more than zero.', 'nums1 matlab har banda kitna kamata hai, nums2 matlab kitna kharch karta hai. Do log flat share karna chahte hain, aur milkar kamai kharch se zyada honi chahiye. Iske liye chaar numbers nahi chahiye. Har bande ka nikalo ki mahine ke end mein kitna bacha: plus ya minus. Do log tab fit hain jab dono ke result ka sum zero se zyada ho.'),
+    map: [[tr('Left at the end of the month', 'Mahine ke end mein bacha'), '<b class="tp">d[i] = nums1[i] - nums2[i]</b>'], [tr('Two people fit', 'Do log fit hain'), '<b class="ta">d[l]</b> + <b class="tb">d[r]</b> &gt; 0'], [tr('Everyone between them too', 'Beech ke sab bhi'), '<b class="tg">count += r - l</b>']],
+    trick: tr('Move nums2 to the other side: the four numbers become <b>one list of differences</b>. The rest is Two Sum.', 'nums2 ko doosri side le jao: chaar numbers ki jagah <b>differences ki ek list</b>. Baaki Two Sum jaisa.'),
+    when: [tr('The same i and j on both sides', 'Dono side same i aur j'), tr('Count pairs above a limit', 'Limit se upar ki jodiyan ginna'), tr('i < j only means: each pair once', 'i < j matlab har jodi ek baar')],
+    trap: tr('being afraid to sort because of i &lt; j. A pair stays a pair, <b>in any order</b>.', 'i &lt; j dekh kar sort karne se darna. Jodi jodi hi rehti hai, <b>order koi bhi ho</b>.'),
+  },
+  legend: [['a', tr('Smallest left', 'Sabse chhota bacha')], ['b', tr('Biggest left', 'Sabse bada bacha')], ['g', tr('More than 0', '0 se zyada')], ['r', tr('0 or less', '0 ya kam')]],
+  badge: (i) => ['PEOPLE', i.a.length],
+  ask: tr('Start at 0 and make both jumps. Where do we land?', '0 se dono jumps lagao. Kahan pahunchte hain?'),
+  choices: [[tr('Above 0: count', '0 se upar: gino'), 'count += r - l', 'g'], [tr('0 or below', '0 ya neeche'), 'l++', 'r']],
+  inputs: [{ key: 'nums1', label: tr('nums1: earns (1 to 8)', 'nums1: kamai (1 se 8)'), value: '6, 2, 9, 4, 3, 7' }, { key: 'nums2', label: tr('nums2: spends', 'nums2: kharch'), value: '3, 7, 4, 5, 1, 9' }],
+  parse(r) { const a = ints(r.nums1, 'nums1', 1, 8, 1, 999); return { a, b: ints(r.nums2, 'nums2', a.length, a.length, 1, 999) }; },
+  random() { const n = rand(5, 7); return { nums1: randList(n, 1, 9).join(', '), nums2: randList(n, 1, 9).join(', ') }; },
+  cam: { yaw: -.08, pitch: .56 }, pace: 2300,
+  code: `
+long countPairs(int[] nums1, int[] nums2) {
+    int n = nums1.length;
+    int[] d = new int[n];
+    for (int i = 0; i < n; i++)
+        d[i] = nums1[i] - nums2[i];    //@diff
+    Arrays.sort(d);                    //@sort
+    long count = 0;
+    int l = 0, r = n - 1;
+    while (l < r) {
+        if (d[l] + d[r] > 0) {         //@yes,no
+            count += r - l;            //@yes
+            r--;                       //@yes
+        } else {
+            l++;                       //@no
+        }
+    }
+    return count;                      //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length, d = a.map((x, i) => x - b[i]), start = times(n), order = [...start].sort((p, q) => d[p] - d[q]), v = order.map((i) => d[i]), sg = (x) => (x > 0 ? `+${x}` : x < 0 ? `−${-x}` : '0'), par = (x) => (x < 0 ? `(${x})` : x), G = 1.25, big = Math.max(1, ...v.map(Math.abs), n > 1 ? Math.abs(v[0] + v[1]) : 0, n > 1 ? v[n - 1] + v[n - 2] : 0), U = 4.8 / big; let count = 0;
+    const first = (show) => [
+      ...a.map((x, i) => Box(`e${i}`, X(i, n, G), 0, -1.9, x, 'n', { h: .4, note: true })), ...b.map((x, i) => Box(`s${i}`, X(i, n, G), 0, -.6, x, 'n', { h: .4, note: true })),
+      Text('et', X(-1, n, G) - .5, .1, -1.9, 'EARNS', 'm', { size: .38, w: 1.6 }), Text('st', X(-1, n, G) - .5, .1, -.6, 'SPENDS', 'm', { size: .38, w: 1.6 }),
+      ...(show ? [Text('dt', X(-1, n, G) - .5, .1, 1.1, 'LEFT', 'p', { size: .38, w: 1.6 }), ...d.map((x, i) => Box(`d${i}`, X(i, n, G), 0, 1.1, sg(x), x > 0 ? 'g' : x < 0 ? 'r' : 'n', { h: .55 }))] : []),
+    ];
+    const scene = (l, r) => {
+      const on = l != null, y = .15, P = (x) => [x * U, y, 2.5], sum = on && v[l] + v[r];
+      return [
+        ...order.map((i, p) => Box(`d${i}`, X(p, n, G), 0, -1.3, sg(d[i]), on && p === l ? 'a' : on && p === r ? 'b' : d[i] > 0 ? 'g' : d[i] < 0 ? 'r' : 'n', { h: .55, o: on && (p < l || p > r) ? .22 : 1, ...(on && sum > 0 && p >= l && p < r ? { told: 'g' } : {}) })),
+        on && Pin('L', X(l, n, G), .55, -1.3, 'L', 'a'), on && Pin('R', X(r, n, G), .55, -1.3, 'R', 'b'),
+        ...(on ? [Tile('neg', -2.6, 2.5, 5.2, .9, 'r'), Tile('pos', 2.6, 2.5, 5.2, .9, 'g'), Text('zero', 0, 0, 3.4, '0', 'm', { size: .5 }), Box('zw', 0, 0, 2.5, null, 'm', { w: .06, h: .5, d: .95, note: true }),
+          Link('j1', P(0), P(v[r]), 'b', { bend: .55, t: sg(v[r]), flow: true }), Link('j2', P(v[r]), P(sum), 'a', { bend: 1.1, t: sg(v[l]), flow: true }), Ball('land', sum * U, .1, 2.5, sg(sum), sum > 0 ? 'g' : 'r', { w: .62, tell: true, note: true })] : []),
+        Text('count', 0, .1, 4.3, `PAIRS ${count}`, 'g', { size: .46, w: 3 }),
+      ];
+    };
+    S.push({ s: first(false), v: { n }, l: 'diff', c: 'n', t: tr('Earned and spent, person by person', 'Har bande ki kamai aur kharch'), m: tr('Two people must earn more together than they spend together.', 'Do log milkar jitna kharch karte hain, usse zyada kamana chahiye.') });
+    S.push({ s: first(true), v: { d: d.join(' ') }, e: `${a[0]} − ${b[0]} = ${chip(sg(d[0]), d[0] > 0 ? 'g' : d[0] < 0 ? 'r' : 'n')}`, l: 'diff', c: 'p', q: tr('What is left for the first person?', 'Pehle bande ke paas kitna bachta hai?'), ch: [sg(d[0]), sg(-d[0] || 1), sg(a[0] + b[0])].map((t, i) => [t, '', 'abp'[i]]), p: 0, t: tr('Only the difference matters', 'Sirf difference matter karta hai'), m: tr('Green people have money left, red ones have too little. One list is enough from now on.', 'Hare logon ke paas paisa bachta hai, laal walon ka kam padta hai. Ab ek hi list kaafi hai.') });
+    S.push({ s: scene(), v: { d: v.join(' ') }, l: 'sort', c: 'n', t: tr('Sort the differences', 'Differences sort karo'), m: tr('The order of the people does not matter for a pair. Now L is the poorest and R the richest.', 'Jodi ke liye logon ka order matter nahi karta. Ab L sabse gareeb aur R sabse ameer hai.') });
+    let l = 0, r = n - 1;
+    while (l < r) {
+      const s = v[l] + v[r], ok = s > 0, more = r - l;
+      S.push({ s: scene(l, r), v: { l, r, sum: s, count: count + (ok ? more : 0) }, e: `${chip(sg(v[r]), 'b')} + ${chip(par(v[l]), 'a')} = ${chip(sg(s), ok ? 'g' : 'r')}`, l: ok ? 'yes' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Above zero: ${more} pair${more > 1 ? 's' : ''}`, `Zero se upar: ${more} jodi`) : tr(s ? 'Below zero: no pair' : 'Exactly zero: no pair', s ? 'Zero se neeche: jodi nahi' : 'Theek zero: jodi nahi'),
+        m: ok ? tr(`Even the poorest one fits with ${sg(v[r])}. So everyone from L up to R fits with R. R is done.`, `Sabse gareeb bhi ${sg(v[r])} ke saath fit hai. Isliye L se R tak sab R ke saath fit hain. R ho gaya.`) : tr(`${sg(v[r])} is the richest partner, and it is not enough. L fits with nobody.`, `${sg(v[r])} sabse ameer saathi hai, phir bhi kam pada. L kisi ke saath fit nahi.`) });
+      if (ok) { count += more; r--; } else l++;
+    }
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} pair${count === 1 ? '' : 's'}`, `${count} jodi`), m: n > 1 ? tr('L and R met, so every person was counted or ruled out once.', 'L aur R mil gaye, yaani har banda ek baar gina gaya ya hata diya gaya.') : tr('One person alone makes no pair.', 'Akela banda jodi nahi banata.') });
+    return S;
+  },
+  unit: tr('pairs tested', 'jodiyan test ki'),
+  slow: { name: tr('Test all pairs', 'Saari jodiyan test karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Sort, two pointers', 'Sort, two pointers'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.length - 1 },
+  why: tr('One test decides about a whole group of pairs, not only about one.', 'Ek test poore group ka faisla karta hai, sirf ek jodi ka nahi.'),
+});
+</script>
+</body>
+</html>

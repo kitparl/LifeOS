@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Mutated Array Closest to Target · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Mutated Array Closest to Target', time: 'O(n log n)', space: 'O(1) extra',
+  problem: tr('Cut every number that is bigger than a value down to this value. Which value brings the sum closest to the target?', 'Value se bade har number ko value tak kaato. Kaunsi value sum ko target ke sabse kareeb lati hai?'),
+  idea: {
+    title: tr('Sharing the cake fairly', 'Cake barabar baantna'),
+    story: tr('A cake has "target" pieces for n guests. The fair share is target divided by n. But some guests want less than that. Give them what they want. Now more is left for the others, so the fair share goes up a little. Go on until even the least hungry guest left wants at least the share. Then all who are left get exactly the share: this is the value where we cut.', 'Cake ke "target" tukde hain aur n mehmaan. Barabar hissa = target divided by n. Par kuch ko itni bhook nahi: unhe apne hisse se kam chahiye. Unhe utna de do. Ab baakiyon ke liye zyada bacha, to hissa thoda badh jata hai. Aage badho jab tak sabse kam bhookha bhi poora hissa chahe. Phir bache sabko exactly hissa milta hai: yahi cut ki value hai.'),
+    map: [[tr('Cake that is left', 'Bacha hua cake'), '<b class="tp">left</b>'], [tr('Fair share now', 'Abhi ka barabar hissa'), '<b class="ty">left / k</b>'], [tr('Wants less than that', 'Usse kam chahiye'), tr('<b class="tg">keeps arr[i]</b>', '<b class="tg">arr[i] hi rahega</b>')]],
+    trick: tr('After sorting, the guests who want little come first. The <b>first one</b> who wants the full share decides the answer.', 'Sort ke baad kam bhookhe pehle aate hain. <b>Pehla banda</b> jo poora hissa chahe, wahi answer tay karta hai.'),
+    when: [tr('Cap all values at one height', 'Sab values ko ek height par kaatna'), tr('Share something fairly', 'Kuch barabar baantna'), tr('Small ones are not changed', 'Chhote nahi badalte')],
+    trap: tr('rounding in the wrong direction. Compare <b>v and v + 1</b>, and take v when both are equally close.', 'galat side round karna. <b>v aur v + 1</b> compare karo, aur barabar ho to v lo.'),
+  },
+  legend: [['y', tr('Fair share', 'Barabar hissa')], ['g', tr('Stays as it is', 'Waisa hi rahega')], ['r', tr('Cut off', 'Kat gaya')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('Look at the bar at i and the yellow line. What now?', 'i wala bar aur peeli line dekho. Ab kya?'),
+  choices: [[tr('Lower: it stays', 'Neeche: waisa hi'), 'left -= arr[i]', 'g'], [tr('Reaches it: cut', 'Pahunch gaya: kaato'), 'left / k', 'r']],
+  inputs: [{ key: 'arr', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '9, 2, 6, 11, 4' }, { key: 'target', label: 'Target', value: '25' }],
+  parse: (r) => ({ a: ints(r.arr, 'arr', 1, 8, 1, 100000), t: int(r.target, 'target', 1, 100000) }),
+  random() { const a = randList(rand(4, 7), 2, 14), s = a.reduce((p, x) => p + x, 0); return { arr: a.join(', '), target: String(rand(Math.ceil(s * .45), s)) }; },
+  cam: { yaw: -.12, pitch: .36 }, pace: 2500,
+  code: `
+int findBestValue(int[] arr, int target) {
+    Arrays.sort(arr);                  //@sort
+    int n = arr.length, left = target; //@sort
+    for (int i = 0; i < n; i++) {
+        int k = n - i;                 //@keep,cut
+        if (arr[i] * k >= left) {      //@keep,cut
+            int v = left / k;          //@cut,round
+            int under = left - v * k;       //@round
+            int over = (v + 1) * k - left;  //@round
+            return under <= over ? v : v + 1; //@round
+        }
+        left -= arr[i];                //@keep
+    }
+    return arr[n - 1];                 //@all
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((p, q) => a[p] - a[q]), v = order.map((i) => a[i]), max = v[n - 1], U = 3.2 / max, G = 1.25, f = (x) => String(Math.round(x * 10) / 10), size = (x) => Math.max(.12, x * U); let left = t, kept = 0;
+    const scene = (list, i, share, cut) => [
+      ...list.flatMap((q, p) => {
+        const x = X(p, n, G), h = size(a[q]), lim = cut ?? share, over = lim != null && p >= kept && a[q] > lim, c = p < kept ? 'g' : p === i ? 'y' : cut != null ? 'g' : 'n';
+        return over ? [Box(`n${q}`, x, 0, 0, cut != null ? cut : a[q], c, { w: .95, h: size(lim) }), Box(`c${q}`, x, size(lim) + .02, 0, cut != null || p !== i ? null : null, 'r', { w: .95, h: Math.max(.06, (a[q] - lim) * U - .02), o: cut != null ? .28 : .6, note: true })] : [Box(`n${q}`, x, 0, 0, a[q], c, { w: .95, h })];
+      }),
+      share != null && Box('line', (X(kept, n, G) + X(n - 1, n, G)) / 2, Math.min(size(share), 4), 0, null, 'y', { w: (n - kept) * G + .5, h: .05, d: 1.2, o: .8, note: true }), share != null && Text('lt', X(n - 1, n, G) + 2.05, Math.min(size(share), 4) - .1, 0, `share ${f(share)}`, 'y', { size: .42, w: 2 }),
+      i != null && Pin('i', X(i, n, G), size(v[i]), 0, 'i', 'y'),
+      Text('left', 0, 0, 1.5, cut != null ? `SUM ${v.reduce((s, y) => s + Math.min(y, cut), 0)}` : `LEFT ${left} FOR ${n - kept} ${n - kept === 1 ? 'GUEST' : 'GUESTS'}`, 'p', { size: .42, w: 5 }),
+    ];
+    S.push({ s: scene(start), v: { target: t }, l: 'sort', c: 'n', t: tr(`Share ${t} pieces among ${n} guest${n > 1 ? 's' : ''}`, `${t} tukde ${n} mehmaanon mein`), m: tr('Each bar shows how much a guest wants. Nobody gets more than that.', 'Har bar batata hai mehmaan ko kitna chahiye. Usse zyada kisi ko nahi milta.') });
+    S.push({ s: scene(order), v: { left, n }, l: 'sort', c: 'n', t: tr('Sort: the least hungry first', 'Sort karo: kam bhookhe pehle'), m: tr(`${t} divided by ${n} would be ${f(t / n)} for each. Let us see who wants less than that.`, `${t} divided by ${n}, har ek ko ${f(t / n)}. Dekhte hain kisko isse kam chahiye.`) });
+    let ans = null;
+    for (let i = 0; i < n; i++) {
+      const k = n - i, cut = v[i] * k >= left, share = left / k;
+      S.push({ s: scene(order, i, share), v: { i, k, left, share: f(share) }, e: `${left} ÷ ${k} = ${chip(f(share), 'y')}`, l: cut ? 'cut' : 'keep', c: cut ? 'r' : 'g', p: cut ? 1 : 0, t: cut ? tr(`${v[i]} reaches the share of ${f(share)}`, `${v[i]} hisse ${f(share)} tak pahunchta hai`) : tr(`${v[i]} is less than ${f(share)}: it stays`, `${v[i]}, ${f(share)} se kam: waisa hi`), m: cut ? tr(`All bars from here on want at least this much. So the cut is at ${f(share)}, now only rounding is left.`, `Yahan se har bar ko kam se kam itna chahiye. Isliye cut ${f(share)} par hai, bas round karna baaki.`) : tr(`This guest gets ${v[i]}. ${left - v[i]} pieces are left for the ${k - 1} other${k === 2 ? '' : 's'}.`, `Is mehmaan ko ${v[i]} milte hain. Baaki ${k - 1} ke liye ${left - v[i]} tukde bache.`) });
+      if (cut) {
+        const lo = Math.floor(share), under = left - lo * k, over = (lo + 1) * k - left, q = under <= over ? 0 : 1; ans = lo + q;
+        S.push({ s: scene(order, null, share), v: { v: lo, under, over }, e: `${chip(lo, q ? 'n' : 'g')} ${op(`${under} too little`, `${under} kam`)} · ${chip(lo + 1, q ? 'g' : 'n')} ${op(`${over} too much`, `${over} zyada`)}`, l: 'round', c: 'g', q: tr('Which whole number is closer?', 'Kaunsa poora number zyada kareeb hai?'), ch: [[String(lo), '', 'a'], [String(lo + 1), '', 'b']], p: q, t: tr(`Cut at ${ans}`, `${ans} par kaato`), m: under ? (under === over ? tr(`Both miss the target by ${under}. Then the smaller value wins.`, `Dono target se ${under} door hain. Tab chhoti value jeetti hai.`) : tr(`With ${lo} the sum is ${under} too low, with ${lo + 1} it is ${over} too high.`, `${lo} se sum ${under} kam hai, ${lo + 1} se ${over} zyada.`)) : tr('The share is a whole number, so the target is hit exactly.', 'Hissa poora number hai, isliye target exactly mil gaya.') });
+        break;
+      }
+      left -= v[i]; kept++;
+    }
+    const all = ans == null, total = all ? t - left : v.reduce((s, x) => s + Math.min(x, ans), 0); if (all) ans = max;
+    S.push({ s: scene(order, null, null, ans), v: { answer: ans }, l: all ? 'all' : 'round', c: 'g', t: tr(`The value is ${ans}`, `Value ${ans} hai`), m: all ? tr(`Everybody got all they wanted, and the sum is only ${total}. The biggest number is enough.`, `Sabko poora mil gaya, aur sum sirf ${total} hai. Sabse bada number kaafi hai.`) : tr(`Now the sum is ${total}, and the target is ${t}. No other value gets closer.`, `Ab sum ${total} hai aur target ${t}. Koi aur value isse kareeb nahi.`) });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Try every value', 'Har value try karo'), big: 'O(n · max)', grow: (n) => n * n, count: ({ a }) => a.length * Math.max(...a) },
+  fast: { name: tr('Sort and share', 'Sort karke baanto'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.round(a.length * Math.log2(a.length || 1)) + a.length },
+  why: tr('The numbers can be huge: the share is calculated, not searched.', 'Numbers kitne bhi bade hon: hissa calculate hota hai, dhoonda nahi jata.'),
+});
+</script>
+</body>
+</html>

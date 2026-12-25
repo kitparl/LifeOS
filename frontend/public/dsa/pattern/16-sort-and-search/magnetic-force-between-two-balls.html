@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Magnetic Force Between Two Balls · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Magnetic Force Between Two Balls', time: 'O(n log n + n log max)', space: 'O(1) extra',
+  problem: tr('Put m balls into baskets on a line, so that the two closest balls are as far apart as possible.', 'Line par baskets mein m balls rakho, taaki sabse kareeb wale do balls jitna ho sake door hon.'),
+  idea: {
+    title: tr('Seats in an exam hall', 'Exam hall ki seats'),
+    story: tr('In an exam nobody should copy, so the students must sit far apart. The teacher does not calculate the best gap, the teacher tries one: "At least 5 metres!" The first student takes the first seat. The next one takes the first seat that is 5 metres away, and so on. Do all find a seat? Then maybe a bigger gap works too. Not all? Then the gap was too big, and every bigger one is too big as well.', 'Exam mein koi copy na kare, isliye students door baithein. Teacher best gap calculate nahi karta, ek try karta hai: "Kam se kam 5 metre!" Pehla student pehli seat leta hai. Agla woh pehli seat jo 5 metre door ho, aise hi aage. Sabko seat mil gayi? To shayad bada gap bhi chale. Sabko nahi mili? To gap bada tha, aur har usse bada bhi bada hai.'),
+    map: [[tr('Gap we try', 'Gap jo try karte hain'), '<b class="ty">mid</b>'], [tr('Next seat far enough?', 'Agli seat kaafi door?'), '<b class="tb">p - last ≥ mid</b>'], [tr('Everybody has a seat', 'Sabko seat mili'), '<b class="tg">balls ≥ m</b>']],
+    trick: tr('Always take the <b>first</b> basket that is far enough. Waiting for a later one only wastes space.', 'Hamesha <b>pehla</b> basket lo jo kaafi door ho. Aage wale ka wait karna sirf jagah barbaad karta hai.'),
+    when: [tr('"The smallest … as large as possible"', '"Sabse chhota … jitna bada ho sake"'), tr('Checking one answer is easy', 'Ek answer check karna aasan'), tr('If gap 5 works, gap 4 works', 'Gap 5 chale to 4 bhi chalega')],
+    trap: tr('rounding mid down. We keep l = mid, so mid must be <b>rounded up</b>, or the loop never ends.', 'mid ko neeche round karna. Yahan l = mid hota hai, isliye mid <b>upar round</b> karo, warna loop khatam nahi hota.'),
+  },
+  legend: [['y', tr('Gap we try', 'Gap jo try kar rahe')], ['b', tr('Ball in a basket', 'Basket mein ball')], ['g', tr('Works', 'Chalta hai')], ['r', tr('Too big', 'Bahut bada')]],
+  badge: (i) => ['BALLS', i.m],
+  ask: tr('Count the balls. Are there enough?', 'Balls gino. Kya kaafi hain?'),
+  choices: [[tr('Enough: bigger gap', 'Kaafi: gap badhao'), 'l = mid', 'g'], [tr('Too few: smaller', 'Kam: gap ghatao'), 'r = mid - 1', 'r']],
+  inputs: [{ key: 'position', label: tr('Baskets (2 to 9)', 'Baskets (2 se 9)'), value: '1, 12, 4, 16, 8, 20, 10' }, { key: 'm', label: tr('Balls m', 'Balls m'), value: '4' }],
+  parse(r) { const a = ints(r.position, 'position', 2, 9, 1, 1e6); if (new Set(a).size < a.length) throw bad('All baskets must be at different places.', 'Saare baskets alag jagah hone chahiye.'); return { a, m: int(r.m, 'm', 2, a.length) }; },
+  random() { const n = rand(6, 8); return { position: shuffle(times(24)).slice(0, n).map((v) => v + 1).join(', '), m: String(rand(3, n - 2)) }; },
+  cam: { yaw: -.05, pitch: .56 }, pace: 2600,
+  code: `
+int maxDistance(int[] position, int m) {
+    Arrays.sort(position);                 //@sort
+    int l = 1;
+    int r = position[position.length - 1] - position[0]; //@sort
+    while (l < r) {
+        int mid = l + (r - l + 1) / 2;     //@ok,few
+        int balls = 1, last = position[0]; //@ok,few
+        for (int p : position)             //@ok,few
+            if (p - last >= mid) {         //@ok,few
+                balls++;                   //@ok,few
+                last = p;                  //@ok,few
+            }
+        if (balls >= m) l = mid;           //@ok
+        else r = mid - 1;                  //@few
+    }
+    return l;                              //@done
+}`,
+  run({ a, m }) {
+    const S = [], v = [...a].sort((p, q) => p - q), n = v.length, T = TimeLine(v, 11), last = v[n - 1] - v[0], lane = []; let l = 1, r = last;
+    v.forEach((x, i) => { lane[i] = i && T.x(x) - T.x(v[i - 1]) < .62 && !lane[i - 1] ? 1 : 0; });
+    const place = (g) => { const out = [0]; v.forEach((x, i) => { if (x - v[out.at(-1)] >= g) out.push(i); }); return out; };
+    const scene = (g, done) => {
+      const at = g ? place(g).slice(0, done ? m : n) : [], c = done ? 'g' : 'b';
+      return [
+        Tile('road', 0, -.6, 11.9, 1.2, 'n'), ...v.flatMap((x, i) => [Box(`k${i}`, T.x(x), 0, -.6, null, 'n', { w: .42, h: .16, d: .5, note: true }), Text(`t${i}`, T.x(x), 0, .35 + lane[i] * .42, x, at.includes(i) ? c : 'm', { size: .4 })]),
+        ...at.map((i, k) => Ball(`b${k}`, T.x(v[i]), .42, -.6, k + 1, c, { w: .5, note: true })), ...at.slice(1).map((i, k) => Link(`g${k}`, `b${k}`, `b${k + 1}`, c, { bend: .75, t: v[i] - v[at[k]] })),
+        g && !done && Box('ruler', T.x(v[0]) + (g * (T.x(1) - T.x(0))) / 2, 0, -1.7, `gap ${g}`, 'y', { w: Math.max(.2, g * (T.x(1) - T.x(0))), h: .3, d: .4, note: true }),
+        ...Answers(1, last, l, r, g && !done ? g : null, { max: true, t: 'GAP', done: done ? g : undefined, z: 2.3 }),
+      ];
+    };
+    S.push({ s: scene(), v: { l, r, m }, l: 'sort', c: 'n', t: tr(`The gap is between 1 and ${last}`, `Gap 1 aur ${last} ke beech hai`), m: tr(`${m} balls must go into these ${n} baskets. The biggest gap is the whole line, and that is enough for only two balls.`, `${m} balls in ${n} baskets mein jaani hain. Sabse bada gap poori line hai, aur woh sirf do balls ke liye kaafi hai.`) });
+    while (l < r) {
+      const g = l + ((r - l + 1) >> 1), c = place(g).length, ok = c >= m;
+      S.push({ s: scene(g), v: { l, mid: g, r, balls: c }, e: `${chip(c, 'b')}${op(ok ? '≥' : '&lt;')}${chip(m, 'p')}`, l: ok ? 'ok' : 'few', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Gap ${g} works: ${c} balls`, `Gap ${g} chalta hai: ${c} balls`) : tr(`Gap ${g} is too big: only ${c} ball${c > 1 ? 's' : ''}`, `Gap ${g} bada hai: sirf ${c} balls`), m: ok ? tr(`All ${m} balls find a place. Smaller gaps work too, but we want the biggest. Keep ${g} and look higher.`, `Saari ${m} balls ko jagah mili. Chhote gap bhi chalenge, par sabse bada chahiye. ${g} rakho aur upar dekho.`) : tr(`We need ${m}. With an even bigger gap there would be even fewer, so all of them are out.`, `${m} chahiye. Aur bade gap mein aur kam balls aayengi, isliye woh sab bahar.`) });
+      if (ok) l = g; else r = g - 1;
+    }
+    const at = place(l).slice(0, m);
+    S.push({ s: scene(l, true), v: { answer: l }, l: 'done', c: 'g', t: tr(`The biggest possible gap is ${l}`, `Sabse bada possible gap ${l} hai`), m: tr(`The balls are at ${at.map((i) => v[i]).join(', ')}. The two closest ones are ${l} apart.`, `Balls ${at.map((i) => v[i]).join(', ')} par hain. Sabse kareeb do ${l} door hain.`) });
+    return S;
+  },
+  unit: tr('gaps tried', 'gaps try kiye'),
+  slow: { name: tr('Try 1, 2, 3, …', '1, 2, 3, … try karo'), big: 'O(n · max)', grow: (n) => n * n, count: (_, S) => S.at(-1).v.answer + 1 },
+  fast: { name: tr('Halve the gaps', 'Gaps aadhe karo'), big: 'O(n log max)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('On a line of a million metres that is 20 tries instead of up to a million.', '10 lakh metre ki line par 10 lakh ki jagah sirf 20 try.'),
+});
+</script>
+</body>
+</html>

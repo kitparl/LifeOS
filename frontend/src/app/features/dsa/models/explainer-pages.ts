@@ -334,6 +334,28 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'sort-items-by-groups-respecting-dependencies',
     'collect-coins-in-a-tree',
   ],
+  '16-sort-and-search': [
+    'sum-of-mutated-array-closest-to-target',
+    'contains-duplicate-ii',
+    'find-k-th-smallest-pair-distance',
+    'maximum-number-of-integers-to-choose-from-a-range-i',
+    'find-the-distance-value-between-two-arrays',
+    'find-target-indices-after-sorting-array',
+    'russian-doll-envelopes',
+    'minimum-operations-to-make-all-array-elements-equal',
+    'longest-subsequence-with-limited-sum',
+    'range-sum-of-sorted-subarray-sums',
+    'magnetic-force-between-two-balls',
+    'minimum-space-wasted-from-packaging',
+    'two-sum-less-than-k',
+    'valid-triangle-number',
+    'count-pairs-in-two-arrays',
+    'put-marbles-in-bags',
+    'h-index',
+    'reverse-pairs',
+    'minimum-time-difference',
+    'minimum-absolute-difference',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

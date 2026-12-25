@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Russian Doll Envelopes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Russian Doll Envelopes', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('An envelope fits into another one if both sides are really smaller. How many can you put into each other?', 'Envelope doosre mein tab jata hai jab dono sides chhoti hon. Kitne ek doosre ke andar ja sakte hain?'),
+  idea: {
+    title: tr('Dolls in a row', 'Line mein dolls'),
+    story: tr('Two conditions at once are hard. So get rid of one: line the envelopes up by width. Now only the heights matter, and we look for the longest row of growing heights. For every length, remember how low the last envelope can be. Low is good, because more envelopes fit around it. A new envelope either makes the longest chain longer, or it replaces a higher one by a lower one.', 'Do conditions ek saath mushkil hain. Ek hata do: envelopes ko width se line mein lagao. Ab sirf heights matter karti hain, aur humein badhti heights ki sabse lambi line chahiye. Har lambai ke liye yaad rakho ki aakhri envelope kitna neecha ho sakta hai. Neecha achha hai, kyunki uske upar aur envelopes aa sakte hain. Naya envelope ya to chain lambi karta hai, ya kisi oonche ko neeche se badal deta hai.'),
+    map: [[tr('Line up by width', 'Width se line'), '<b class="ta">sort: w ↑, h ↓</b>'], [tr('Lowest end of a chain', 'Chain ka sabse neecha end'), '<b class="tp">low[len - 1]</b>'], [tr('First bar not lower than h', 'Pehla bar jo h se neecha nahi'), '<b class="ty">l</b>']],
+    trick: tr('Same width: <b>the higher one first</b>. Then the lower one replaces it, and the two never stand in one chain.', 'Same width: <b>ooncha pehle</b>. Phir neecha wala use replace karta hai, aur dono kabhi ek chain mein nahi aate.'),
+    when: [tr('Both values must grow', 'Dono values badhni chahiye'), tr('Longest chain of things', 'Cheezon ki sabse lambi chain'), tr('Sorting removes one condition', 'Sort ek condition hata deta hai')],
+    trap: tr('believing that the bars are the chain. They only show <b>how low</b> each length can end. The number of bars is right.', 'bars ko hi chain samajhna. Woh sirf batate hain har lambai <b>kitni neeche</b> khatam ho sakti hai. Bars ki ginti sahi hai.'),
+  },
+  legend: [['y', tr('Envelope now', 'Abhi ka envelope')], ['p', tr('Lowest end per length', 'Har lambai ka neecha end')], ['b', tr('Will be replaced', 'Badla jayega')], ['g', tr('Best chain', 'Best chain')]],
+  badge: (i) => ['ENVELOPES', i.e.length],
+  ask: tr('Is the yellow envelope higher than all purple bars?', 'Kya peela envelope saare purple bars se ooncha hai?'),
+  choices: [[tr('Higher: chain grows', 'Ooncha: chain lambi'), 'len++', 'g'], [tr('Not: replace a bar', 'Nahi: bar badlo'), 'low[l] = h', 'b']],
+  inputs: [{ key: 'envelopes', label: tr('Envelopes width-height (1 to 8)', 'Envelopes width-height (1 se 8)'), value: '5-4, 6-4, 6-7, 2-3, 3-6, 8-5' }],
+  parse: (r) => ({ e: pairs(r.envelopes, 'envelopes', 1, 8, 1, 99) }),
+  random: () => ({ envelopes: times(rand(5, 7), () => `${rand(1, 9)}-${rand(1, 9)}`).join(', ') }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2600,
+  code: `
+int maxEnvelopes(int[][] envelopes) {
+    Arrays.sort(envelopes, (a, b) ->       //@sort
+        a[0] != b[0] ? a[0] - b[0] : b[1] - a[1]); //@sort
+    int[] low = new int[envelopes.length];
+    int len = 0;
+    for (int[] e : envelopes) {
+        int l = 0, r = len;
+        while (l < r) {                    //@grow,swap
+            int mid = (l + r) / 2;         //@grow,swap
+            if (low[mid] < e[1]) l = mid + 1; //@grow,swap
+            else r = mid;                  //@grow,swap
+        }
+        low[l] = e[1];                     //@grow,swap
+        if (l == len) len++;               //@grow
+    }
+    return len;                            //@done
+}`,
+  run({ e }) {
+    const S = [], n = e.length, start = times(n), order = [...start].sort((p, q) => e[p][0] - e[q][0] || e[q][1] - e[p][1]), mw = Math.max(...e.map((x) => x[0])), mh = Math.max(...e.map((x) => x[1])), G = Math.min(1.5, 11 / n), W = (i) => .35 + (e[i][0] / mw) * (G - .5), D = (i) => .35 + (e[i][1] / mh) * 1.25, up = (h) => .3 + (h / mh) * 1.3, low = [], ends = [], prev = {};
+    const scene = (list, now, l) => [
+      ...list.map((i, p) => Box(`e${i}`, X(p, n, G), 0, -1.9, null, i === now ? 'y' : 'n', { w: W(i), h: .14, d: D(i), o: now != null && list.indexOf(now) > p ? .45 : 1, note: true })), ...list.map((i, p) => Text(`t${i}`, X(p, n, G), 0, -.75, `${e[i][0]} × ${e[i][1]}`, i === now ? 'y' : 'm', { size: .38, w: 1.1 })),
+      ...low.map((h, k) => Box(`l${k}`, X(k, n, 1.35), 0, 1.7, h, 'p', { w: 1, h: up(h), ...(k === l ? { told: 'b' } : {}) })), low.length > 0 && Tile('row', (X(0, n, 1.35) + X(low.length - 1, n, 1.35)) / 2, 1.7, low.length * 1.35, 1.25, 'p'),
+      ...low.map((_, k) => Text(`k${k}`, X(k, n, 1.35), 0, 2.75, `chain ${k + 1}`, 'm', { size: .32, w: 1.2 })),
+      now != null && Box('h', X(Math.min(l, n - 1), n, 1.35), up(e[now][1]) + (l < low.length ? up(low[l]) + .1 - up(e[now][1]) : -up(e[now][1])), 1.7, l < low.length ? null : e[now][1], 'y', { w: 1, h: l < low.length ? .08 : up(e[now][1]), o: .75, tell: true, note: true }),
+      now != null && Link('go', `e${now}`, [X(l, n, 1.35), (l < low.length ? up(low[l]) : up(e[now][1])) + .15, 1.7], 'y', { bend: .7, flow: true, tell: true, t: `h = ${e[now][1]}` }),
+    ];
+    const nest = (chain) => [...chain].reverse().flatMap((i, k) => [Box(`e${i}`, -1.6, k * .34, .3, null, 'gabp'[k % 4], { w: .7 + (e[i][0] / mw) * 4.2, h: .3, d: .6 + (e[i][1] / mh) * 3.4, note: true }), Text(`t${i}`, 3.4, k * .6 + .1, .3, `${e[i][0]} × ${e[i][1]}`, 'gabp'[k % 4], { size: .5, w: 1.6 })]);
+    S.push({ s: scene(start), v: { n }, l: 'sort', c: 'n', t: tr('Which envelopes fit into each other?', 'Kaunse envelopes ek doosre mein jaate hain?'), m: tr('Width and height must both be smaller. The same size does not fit.', 'Width aur height dono chhoti honi chahiye. Same size fit nahi hota.') });
+    S.push({ s: scene(order), v: { sorted: order.map((i) => e[i].join('×')).join(' ') }, l: 'sort', c: 'n', t: tr('Sort by width. Same width: higher first', 'Width se sort. Same width: ooncha pehle'), m: tr('Now the width is settled: a later envelope is never narrower. From here on only heights count.', 'Ab width ka kaam khatam: baad wala kabhi patla nahi. Yahan se sirf heights matter karti hain.') });
+    order.forEach((i) => {
+      const h = e[i][1], l = low.filter((x) => x < h).length, grow = l === low.length, old = low[l];
+      S.push({ s: scene(order, i, l), v: { h, l, len: low.length + grow, low: low.join(' ') || '–' }, ...(grow ? (low.length ? { e: `${chip(h, 'y')}${op('&gt;')}${chip(low.at(-1), 'p')}` } : {}) : { e: `${chip(h, 'y')}${op('≤')}${chip(old, 'b')}` }), l: grow ? 'grow' : 'swap', c: grow ? 'g' : 'b', p: grow ? 0 : 1, t: grow ? tr(`${h} is the highest: chain of ${l + 1}`, `${h} sabse ooncha: ${l + 1} ki chain`) : old === h ? tr(`${h} is there already`, `${h} pehle se hai`) : tr(`${h} takes the place of ${old}`, `${h}, ${old} ki jagah aata hai`),
+        m: grow ? (l ? tr(`It goes around a chain that ends at ${low[l - 1]}. For the first time we have ${l + 1} envelopes.`, `Yeh ${low[l - 1]} par khatam chain ke bahar aata hai. Pehli baar ${l + 1} envelopes hue.`) : tr('The first envelope is a chain of 1.', 'Pehla envelope 1 ki chain hai.')) : old === h ? tr('Nothing changes. An equal height never fits, so the chain does not grow.', 'Kuch nahi badla. Same height fit nahi hoti, isliye chain nahi badhi.') : tr(`A chain of ${l + 1} can now end lower, at ${h}. That is not longer, but it is easier to continue.`, `${l + 1} ki chain ab neeche ${h} par khatam ho sakti hai. Lambi nahi hui, par aage badhana aasan hai.`) });
+      low[l] = h; ends[l] = i; prev[i] = l ? ends[l - 1] : null;
+    });
+    const chain = []; for (let i = ends.at(-1); i != null; i = prev[i]) chain.unshift(i);
+    S.push({ s: nest(chain), v: { answer: low.length }, l: 'done', c: 'g', t: tr(`${low.length} envelope${low.length > 1 ? 's' : ''} fit into each other`, `${low.length} envelope ek doosre mein`), m: tr(`${chain.map((i) => e[i].join(' × ')).join(' → ')}. From one to the next, both sides grow.`, `${chain.map((i) => e[i].join(' × ')).join(' → ')}. Ek se agle tak dono sides badhti hain.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare every two', 'Har do ko compare karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ e }) => (e.length * (e.length - 1)) / 2 },
+  fast: { name: tr('Search in the bars', 'Bars mein search'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ e }, S) => { let c = 0; S.slice(2, -1).forEach((s) => { const k = s.v.low === '–' ? 0 : s.v.low.split(' ').length; c += Math.ceil(Math.log2(k + 1)); }); return c; } },
+  why: tr('The bars always go up, so halving finds the place in a few looks.', 'Bars hamesha upar jaate hain, isliye aadha karke jagah kuch hi looks mein milti hai.'),
+});
+</script>
+</body>
+</html>

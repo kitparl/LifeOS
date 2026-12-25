@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Distance Value Between Two Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Distance Value Between Two Arrays', time: 'O((n + m) log m)', space: 'O(1) extra',
+  problem: tr('Count the numbers in arr1 that have no number of arr2 at a distance of d or less.', 'arr1 ke woh numbers gino jinke d ya usse kam doori par arr2 ka koi number nahi.'),
+  idea: {
+    title: tr('Looking for a quiet flat', 'Shaant ghar ki talaash'),
+    story: tr('arr2 are loud places on a street: a station, a bar, a school. arr1 are flats. A flat is quiet if there is no loud place within d steps, neither left nor right. You need not check all loud places. Stand at the left end of the zone, at x - d, and walk right to the first loud place. Is it still inside the zone? Then the flat is loud. Is it behind x + d? Then the whole zone is empty.', 'arr2 ek sadak par shor wali jagah hain: station, bar, school. arr1 flats hain. Flat shaant hai agar d kadam ke andar left ya right koi shor nahi. Saari jagah check nahi karni. Zone ke left end x - d par khade ho, aur right mein pehli shor wali jagah tak jao. Woh zone ke andar hai? To flat shor wala hai. x + d ke baad hai? To poora zone khaali hai.'),
+    map: [[tr('The zone of a flat', 'Flat ka zone'), '<b class="ty">x - d … x + d</b>'], [tr('First loud place from the left end', 'Left end se pehli shor wali jagah'), '<b class="tb">arr2[l]</b>'], [tr('Behind the zone', 'Zone ke baad'), '<b class="tg">arr2[l] &gt; x + d</b>']],
+    trick: tr('Only <b>one</b> place has to be tested. If the first one from the left end is outside, all others are outside too.', 'Sirf <b>ek</b> jagah test karni hai. Left end se pehli hi bahar hai, to baaki sab bhi bahar.'),
+    when: [tr('"Is there anything between a and b?"', '"Kya a aur b ke beech kuch hai?"'), tr('Many questions about the same list', 'Same list par bahut sawal'), tr('Only the closest one counts', 'Sirf sabse kareeb wala matter kare')],
+    trap: tr('testing only the next bigger number after x. The closest one can also be <b>on the left</b>.', 'sirf x ke baad wala number dekhna. Sabse kareeb wala <b>left mein</b> bhi ho sakta hai.'),
+  },
+  legend: [['y', tr('Flat and its zone', 'Flat aur uska zone')], ['r', tr('Loud place', 'Shor wali jagah')], ['b', tr('First from the left end', 'Left end se pehli')], ['g', tr('Quiet', 'Shaant')]],
+  badge: (i) => ['D', i.d],
+  ask: tr('Is this flat quiet?', 'Kya yeh flat shaant hai?'),
+  choices: [[tr('Quiet: count it', 'Shaant: gino'), 'count++', 'g'], [tr('Loud', 'Shor'), '', 'r']],
+  inputs: [{ key: 'arr1', label: tr('arr1: flats (1 to 7)', 'arr1: flats (1 se 7)'), value: '4, 17, 9, 25, 13' }, { key: 'arr2', label: tr('arr2: loud places (1 to 7)', 'arr2: shor wali jagah (1 se 7)'), value: '20, 1, 10, 28' }, { key: 'd', label: 'd', value: '2' }],
+  parse: (r) => ({ a: ints(r.arr1, 'arr1', 1, 7, -1000, 1000), b: ints(r.arr2, 'arr2', 1, 7, -1000, 1000), d: int(r.d, 'd', 0, 100) }),
+  random: () => ({ arr1: randList(rand(4, 6), 0, 30).join(', '), arr2: randList(rand(3, 5), 0, 30).join(', '), d: String(rand(1, 4)) }),
+  cam: { yaw: -.05, pitch: .72 }, pace: 2400,
+  code: `
+int findTheDistanceValue(int[] arr1, int[] arr2, int d) {
+    Arrays.sort(arr2);                     //@sort
+    int count = 0;
+    for (int x : arr1) {
+        int l = 0, r = arr2.length;
+        while (l < r) {                    //@quiet,loud
+            int mid = (l + r) / 2;         //@quiet,loud
+            if (arr2[mid] < x - d) l = mid + 1; //@quiet,loud
+            else r = mid;                  //@quiet,loud
+        }
+        if (l == arr2.length || arr2[l] > x + d)  //@quiet,loud
+            count++;                       //@quiet
+    }
+    return count;                          //@done
+}`,
+  run({ a, b, d }) {
+    const S = [], order = times(b.length).sort((p, q) => b[p] - b[q]), v = order.map((i) => b[i]), T = TimeLine([...a.flatMap((x) => [x - d, x + d]), ...b], 11), lane = [], res = []; let count = 0;
+    v.forEach((x, i) => { let k = 0; while (v.some((y, j) => j < i && lane[j] === k && T.x(x) - T.x(y) < .7)) k++; lane[i] = k; });
+    const scene = (now, l, end) => [
+      ...a.map((x, i) => Box(`f${i}`, X(i, a.length, 1.3), 0, -2.6, x, i === now ? 'y' : res[i] == null ? 'n' : res[i] ? 'g' : 'r', { w: 1.1, h: .4, d: .7, note: true, o: res[i] === false && i !== now ? .5 : 1 })), Text('ft', X(-1, a.length, 1.3) - .15, .1, -2.6, 'FLATS', 'm', { size: .36, w: 1.2 }),
+      Tile('road', 0, .9, 11.9, 2.6, 'n'), ...T.axis(2.6),
+      ...order.map((i, k) => Ball(`b${i}`, T.x(b[i]), .1, .55 + lane[k] * .55, b[i], 'r', { w: .6, note: true, ...(k === l ? { told: 'b' } : {}) })),
+      now != null && Tile('zone', T.x(a[now]), .9, Math.max(.3, 2 * d * (T.x(1) - T.x(0))), 2.6, 'y'), now != null && Text('zt', T.x(a[now]), 1.2, -.15, `${a[now] - d} … ${a[now] + d}`, 'y', { size: .4, w: 2 }), now != null && Box('me', T.x(a[now]), 0, -.15, a[now], 'y', { w: .55, h: .7, d: .45, note: true }),
+      now != null && l < v.length && Link('go', [T.x(a[now] - d), .1, 1.9], `b${order[l]}`, 'b', { bend: .7, flow: true, tell: true }),
+      end && a.map((x, i) => res[i] && Box(`q${i}`, T.x(x), 0, -.15, x, 'g', { w: .55, h: .7, d: .45, note: true })), Text('cnt', 0, .1, 3.7, `QUIET FLATS ${count}`, 'g', { size: .44, w: 4 }),
+    ].flat();
+    S.push({ s: scene(), v: { flats: a.length, loud: b.length, d }, l: 'sort', c: 'n', t: tr('Sort the loud places', 'Shor wali jagah sort karo'), m: tr('The red balls stand on the street in order. Now a search can jump to the right spot at once.', 'Laal balls sadak par order mein hain. Ab search seedha sahi jagah pahunch sakta hai.') });
+    a.forEach((x, i) => {
+      const l = v.filter((y) => y < x - d).length, quiet = l === v.length || v[l] > x + d, y = v[l];
+      S.push({ s: scene(i, l), v: { x, zone: `${x - d} … ${x + d}`, 'arr2[l]': y ?? '–' }, ...(y == null ? {} : { e: `${chip(y, 'b')}${op(quiet ? '&gt;' : '≤')}${chip(x + d, 'y')}` }), l: quiet ? 'quiet' : 'loud', c: quiet ? 'g' : 'r', p: quiet ? 0 : 1, t: quiet ? tr(`Flat ${x} is quiet`, `Flat ${x} shaant hai`) : tr(`Flat ${x} is loud`, `Flat ${x} mein shor hai`),
+        m: y == null ? tr(`All loud places are left of ${x - d}. Nothing is in the zone.`, `Saari shor wali jagah ${x - d} ke left mein hain. Zone mein kuch nahi.`) : quiet ? tr(`From ${x - d} to the right, the first loud place is ${y}. That is already behind ${x + d}.`, `${x - d} se right mein pehli shor wali jagah ${y} hai. Woh ${x + d} ke baad hai.`) : tr(`From ${x - d} to the right, the first loud place is ${y}. It is inside the zone.`, `${x - d} se right mein pehli shor wali jagah ${y} hai. Woh zone ke andar hai.`) });
+      res[i] = quiet; count += quiet;
+    });
+    S.push({ s: scene(null, null, true), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} quiet flat${count === 1 ? '' : 's'}`, `${count} shaant flat`), m: count ? tr(`No loud place is within ${d} of the green flats.`, `Hare flats ke ${d} ke andar koi shor nahi.`) : tr('Every flat has a loud place nearby.', 'Har flat ke paas shor hai.') });
+    return S;
+  },
+  unit: tr('places looked at', 'jagah dekhi'),
+  slow: { name: tr('Every flat, every place', 'Har flat, har jagah'), big: 'O(n · m)', grow: (n) => n * n, count: ({ a, b }) => a.length * b.length },
+  fast: { name: tr('Sort and jump', 'Sort karke jump'), big: 'O((n + m) log m)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, b }) => a.length * Math.ceil(Math.log2(b.length + 1)) },
+  why: tr('The search finds the left end of the zone with a few looks, however long the street is.', 'Sadak kitni bhi lambi ho, search kuch hi looks mein zone ka left end dhoond leta hai.'),
+});
+</script>
+</body>
+</html>

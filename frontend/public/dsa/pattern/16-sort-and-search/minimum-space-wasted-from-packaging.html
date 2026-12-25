@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Space Wasted from Packaging · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Space Wasted from Packaging', time: 'O((n + b) log n)', space: 'O(1) extra',
+  problem: tr('Every package needs its own box, and all boxes come from one supplier. Which supplier wastes the least space?', 'Har package ko apna box chahiye, aur saare boxes ek hi supplier se. Kaunsa supplier sabse kam jagah barbaad karta hai?'),
+  idea: {
+    title: tr('Buying shoes for a team', 'Team ke liye joote kharidna'),
+    story: tr('A team needs shoes from one shop. A shoe may be too big, but never too small. Let the players line up by foot size. Now take the smallest shoe of the shop: it goes to all players from the left whose foot fits in. The next shoe size goes to the players after them, and so on. Nobody has to try on every shoe. You only look for the border: how far does this size reach?', 'Team ko ek hi dukaan se joote chahiye. Joota bada ho sakta hai, chhota nahi. Players pair ke size se line mein khade hon. Dukaan ka sabse chhota joota lo: left se jin sab ka pair aa jaye, unhe do. Agla size unke baad walon ko, aise hi aage. Har joota pehan kar dekhna nahi padta. Bas border dhoondo: yeh size kahan tak pahunchta hai?'),
+    map: [[tr('Players in line', 'Line mein players'), '<b class="ta">sort(packages)</b>'], [tr('How far this size reaches', 'Yeh size kahan tak'), '<b class="ty">to</b>'], [tr('Material for this group', 'Is group ka material'), '<b class="tb">size * (to - from)</b>']],
+    trick: tr('Waste = all boxes minus all packages. The packages are always the same, so just compare the <b>sum of the boxes</b>.', 'Waste = saare boxes minus saare packages. Packages hamesha same hain, isliye bas <b>boxes ka sum</b> compare karo.'),
+    when: [tr('Each thing gets the next bigger size', 'Har cheez ko agla bada size'), tr('Groups in a sorted list', 'Sorted list mein groups'), tr('Several offers for the same list', 'Same list ke liye kai offers')],
+    trap: tr('forgetting that a supplier may be <b>too small</b>. If the biggest box does not hold the biggest package, skip it.', 'bhoolna ki supplier <b>chhota</b> pad sakta hai. Sabse bada box sabse bade package se chhota ho to chhod do.'),
+  },
+  legend: [['y', tr('Box size now', 'Abhi ka box size')], ['g', tr('Package', 'Package')], ['r', tr('Wasted space', 'Barbaad jagah')]],
+  badge: (i) => ['SUPPLIERS', i.b.length],
+  ask: tr('How many of the waiting packages go into this box size?', 'Bache packages mein se kitne is box size mein jaate hain?'),
+  inputs: [{ key: 'packages', label: tr('Packages (1 to 8)', 'Packages (1 se 8)'), value: '3, 5, 8, 10, 11, 12' }, { key: 'boxes', label: tr('Box sizes per supplier (up to 3)', 'Har supplier ke box sizes (3 tak)'), value: '12, 11 9, 10 5 14' }],
+  parse(r) { const p = ints(r.packages, 'packages', 1, 8, 1, 99999), b = r.boxes.split(',').map((x) => x.trim().split(/\s+/).filter(Boolean).map((y) => int(y, 'boxes', 1, 99999))); if (b.length > 3 || b.some((x) => !x.length || x.length > 4 || new Set(x).size < x.length)) throw bad('Boxes: up to 3 suppliers with 1 to 4 different sizes, like 4 8, 2 8.', 'Boxes: 3 suppliers tak, har ek ke 1 se 4 alag sizes, jaise 4 8, 2 8.'); return { p, b }; },
+  random() { const p = randList(rand(4, 7), 1, 12), top = Math.max(...p), some = () => [...new Set([...randList(2, 2, 11), Math.random() < .8 ? rand(top, 14) : rand(2, 9)])].join(' '); return { packages: p.join(', '), boxes: times(3, some).join(', ') }; },
+  cam: { yaw: -.1, pitch: .42 }, pace: 2600,
+  code: `
+int minWastedSpace(int[] packages, int[][] boxes) {
+    Arrays.sort(packages);                    //@sort
+    int n = packages.length;
+    long best = Long.MAX_VALUE, sum = 0;
+    for (int p : packages) sum += p;          //@sort
+    for (int[] b : boxes) {
+        Arrays.sort(b);                       //@look,small
+        if (b[b.length - 1] < packages[n - 1]) //@look,small
+            continue;                         //@small
+        long used = 0;
+        int from = 0;
+        for (int size : b) {
+            int to = from, r = n;             //@fill
+            while (to < r) {                  //@fill
+                int mid = (to + r) / 2;       //@fill
+                if (packages[mid] <= size) to = mid + 1; //@fill
+                else r = mid;                 //@fill
+            }
+            used += (long) size * (to - from); //@fill
+            from = to;                        //@fill
+        }
+        best = Math.min(best, used);          //@best
+    }
+    if (best == Long.MAX_VALUE) return -1;    //@done
+    return (int) ((best - sum) % 1_000_000_007); //@done
+}`,
+  run({ p, b }) {
+    const S = [], n = p.length, start = times(n), order = [...start].sort((x, y) => p[x] - p[y]), v = order.map((i) => p[i]), top = Math.max(...p, ...b.flat()), U = 3 / top, G = 1.2, sum = v.reduce((s, x) => s + x, 0), res = [], shops = b.map((x) => [...x].sort((q, w) => q - w)); let best = null;
+    const fillOf = (sizes) => v.map((x) => sizes.find((s) => s >= x) ?? null);
+    const scene = (list, k, size, box = [], end) => [
+      ...list.flatMap((i, q) => { const x = X(q, n, G), h = Math.max(.12, p[i] * U), s = list === order ? box[q] : null; return [Box(`p${i}`, x, 0, 0, p[i], s != null ? 'g' : 'n', { w: .9, h }), s != null && s > p[i] && Box(`w${i}`, x, h + .02, 0, (s - p[i]) * U > .3 ? s - p[i] : null, 'r', { w: .9, h: Math.max(.05, (s - p[i]) * U - .02), o: .5, note: true })]; }),
+      size != null && Box('line', 0, size * U, 0, null, 'y', { w: n * G + .5, h: .05, d: 1.2, o: .75, note: true }), size != null && Text('lt', X(n - 1, n, G) + 1.6, size * U - .1, 0, `box ${size}`, 'y', { size: .44, w: 1.6 }),
+      ...shops.map((x, j) => Box(`s${j}`, X(j, shops.length, 3.1), 0, 2.4, x.join(' · '), end === j ? 'g' : j === k ? 'y' : res[j] === -1 ? 'r' : 'n', { w: 2.9, h: .36, d: .6, note: true, o: res[j] === -1 && j !== k ? .5 : 1 })), ...shops.map((_, j) => Text(`t${j}`, X(j, shops.length, 3.1), 0, 3.15, res[j] == null ? `supplier ${j + 1}` : res[j] < 0 ? 'too small' : `waste ${res[j]}`, res[j] == null ? 'm' : res[j] < 0 ? 'r' : j === end ? 'g' : 'm', { size: .4, w: 2.4 })),
+    ];
+    S.push({ s: scene(start), v: { packages: n, suppliers: b.length }, l: 'sort', c: 'n', t: tr('All boxes from one supplier', 'Saare boxes ek supplier se'), m: tr('In front you see the box sizes of each supplier. Every size is there as often as you like.', 'Aage har supplier ke box sizes hain. Har size jitni baar chaho mil sakta hai.') });
+    S.push({ s: scene(order), v: { sum }, l: 'sort', c: 'n', t: tr('Sort the packages', 'Packages sort karo'), m: tr('Now each box size serves one group of neighbours: everyone up to its line who has no box yet.', 'Ab har box size padosiyon ke ek group ke liye hai: line tak ke sab jinke paas box nahi.') });
+    shops.forEach((x, k) => {
+      const big = x.at(-1), ok = big >= v[n - 1];
+      S.push({ s: scene(order, k, big), v: { biggestBox: big, biggestPackage: v[n - 1] }, e: `${chip(big, 'y')}${op(ok ? '≥' : '&lt;')}${chip(v[n - 1], 'g')}`, l: ok ? 'look' : 'small', c: ok ? 'g' : 'r', q: tr(`Can supplier ${k + 1} pack everything?`, `Kya supplier ${k + 1} sab pack kar sakta hai?`), ch: [[tr('Yes', 'Haan'), '', 'g'], [tr('No: skip', 'Nahi: chhodo'), 'continue', 'r']], p: ok ? 0 : 1, t: ok ? tr(`Supplier ${k + 1} can pack everything`, `Supplier ${k + 1} sab pack kar sakta hai`) : tr(`Supplier ${k + 1} is too small`, `Supplier ${k + 1} chhota hai`), m: ok ? tr(`The biggest box, ${big}, holds the biggest package, ${v[n - 1]}. So everything finds a box.`, `Sabse bada box ${big}, sabse bada package ${v[n - 1]} le leta hai. Isliye sabko box milega.`) : tr(`Package ${v[n - 1]} fits into no box here. No need to look at the smaller sizes.`, `Package ${v[n - 1]} yahan kisi box mein nahi aata. Chhote sizes dekhne ki zaroorat nahi.`) });
+      if (!ok) { res[k] = -1; return; }
+      let from = 0; const box = v.map(() => null);
+      x.forEach((size) => {
+        const to = v.filter((y) => y <= size).length, c = Math.max(0, to - from);
+        S.push({ s: scene(order, k, size, [...box]), v: { size, from, to: from + c }, l: 'fill', c: 'y', ...Guess(c, c - 1, n - from), t: c ? tr(`Box ${size} takes ${c} package${c > 1 ? 's' : ''}`, `Box ${size} mein ${c} package`) : tr(`Nobody needs box ${size}`, `Box ${size} kisi ko nahi chahiye`), m: c ? tr(`${v.slice(from, from + c).join(', ')}: these are at most ${size}, and smaller boxes did not hold them.`, `${v.slice(from, from + c).join(', ')}: yeh ${size} tak hain, aur chhote box mein nahi aaye.`) : tr('No waiting package is small enough for it, or all have a box already.', 'Koi bacha package itna chhota nahi, ya sabke paas box hai.') });
+        for (let q = from; q < from + c; q++) box[q] = size; from += c;
+      });
+      const waste = box.reduce((s, y, q) => s + y - v[q], 0), old = best;
+      S.push({ s: scene(order, k, null, box), v: { used: waste + sum, sum, waste }, e: `${waste + sum} − ${sum} = ${chip(waste, 'r')}`, l: 'best', c: 'r', ...(old == null ? { ch: [] } : waste === old ? {} : { q: tr(`Red is the waste. Is it less than ${old}?`, `Laal waste hai. Kya ${old} se kam hai?`), ch: [[tr('Less: new best', 'Kam: naya best'), '', 'g'], [tr('Not less', 'Kam nahi'), '', 'n']], p: waste < old ? 0 : 1 }), t: tr(`Supplier ${k + 1} wastes ${waste}`, `Supplier ${k + 1} mein ${waste} barbaad`), m: old == null || waste < old ? tr('The red parts together are the wasted space. That is the best so far.', 'Saare laal hisse milkar barbaad jagah hain. Ab tak ka sabse achha.') : tr(`Another supplier wastes only ${old}, so this one does not win.`, `Ek aur supplier sirf ${old} barbaad karta hai, isliye yeh nahi jeeta.`) });
+      res[k] = waste; if (old == null || waste < old) best = waste;
+    });
+    const win = best == null ? null : res.indexOf(best);
+    S.push({ s: scene(order, null, null, best == null ? [] : fillOf(shops[win]), win), v: { answer: best ?? -1 }, l: 'done', c: best == null ? 'r' : 'g', t: best == null ? tr('No supplier fits: -1', 'Koi supplier fit nahi: -1') : tr(`Supplier ${win + 1} wastes least: ${best}`, `Supplier ${win + 1} mein sabse kam: ${best}`), m: best == null ? tr('The biggest package is too big for all of them.', 'Sabse bada package sabke liye bada hai.') : tr('Each package sits in the smallest box of this supplier that holds it.', 'Har package is supplier ke sabse chhote box mein hai jisme woh aata hai.') });
+    return S;
+  },
+  unit: tr('tests', 'tests'),
+  slow: { name: tr('Every package, every box', 'Har package, har box'), big: 'O(n · b)', grow: (n) => n * n, count: ({ p, b }) => p.length * b.flat().length },
+  fast: { name: tr('Look for the borders', 'Borders dhoondo'), big: 'O((n + b) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ p, b }) => b.reduce((s, x) => s + 1 + (Math.max(...x) >= Math.max(...p) ? x.length * Math.ceil(Math.log2(p.length + 1)) : 0), 0) },
+  why: tr('One search per box size, however many packages there are.', 'Packages kitne bhi hon, har box size par sirf ek search.'),
+});
+</script>
+</body>
+</html>

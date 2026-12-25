@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Number of Integers to Choose from a Range I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Number of Integers to Choose from a Range I', time: 'O(n + b)', space: 'O(b)',
+  problem: tr('Take as many different numbers from 1 to n as you can. Some are banned, and the sum may be at most maxSum.', '1 se n tak zyada se zyada alag numbers lo. Kuch banned hain, aur sum maxSum se zyada na ho.'),
+  idea: {
+    title: tr('Packing a suitcase', 'Suitcase pack karna'),
+    story: tr('You want as many things in your suitcase as its limit allows. So take the lightest first. A heavy one is never better: a lighter one leaves more room. Step over forbidden ones. Stop when the next is too heavy.', 'Suitcase ka weight limited hai, aur zyada se zyada cheezein leni hain. To sabse halki pehle lo. Bhaari cheez kabhi behtar nahi: use halki se badal do, ginti same aur jagah zyada. Jo mana hain unhe chhod do. Jab agli fit na ho, ruk jao.'),
+    map: [[tr('Things on the shelf', 'Shelf ki cheezein'), '<b class="ta">x = 1, 2, 3, …</b>'], [tr('Forbidden things', 'Mana cheezein'), '<b class="tr">no.contains(x)</b>'], [tr('Weight in the suitcase', 'Suitcase ka weight'), '<b class="tg">sum</b> ≤ maxSum']],
+    trick: tr('1 to n is <b>already sorted</b>. We only need a set.', '1 se n <b>pehle se sorted</b> hain. Sort ki zaroorat hi nahi, bas banned ke liye ek set.'),
+    when: [tr('"As many as possible"', '"Zyada se zyada"'), tr('Every item counts the same', 'Har item ki ginti same'), tr('Small ones never hurt', 'Chhote kabhi nuksaan nahi karte')],
+    trap: tr('searching the banned list <b>for every x</b>. Make it a set first.', 'banned list mein <b>har x ke liye</b> phir se dhoondna. Pehle set bana lo.'),
+  },
+  legend: [['y', tr('Next number', 'Agla number')], ['r', tr('Banned', 'Banned')], ['g', tr('In the suitcase', 'Suitcase mein')], ['p', tr('Limit maxSum', 'Limit maxSum')]],
+  badge: (i) => ['LIMIT', i.m],
+  ask: tr('What happens with the yellow number?', 'Peele number ka kya hoga?'),
+  choices: [[tr('Take it', 'Le lo'), 'count++', 'g'], [tr('Banned: skip', 'Banned: chhodo'), 'continue', 'r'], [tr('Too heavy: stop', 'Bhaari: ruko'), 'break', 'p']],
+  inputs: [{ key: 'banned', label: tr('Banned (1 to 8 numbers)', 'Banned (1 se 8 numbers)'), value: '2, 5, 6' }, { key: 'n', label: tr('n (1 to 12)', 'n (1 se 12)'), value: '10' }, { key: 'maxSum', label: 'maxSum', value: '27' }],
+  parse: (r) => ({ b: ints(r.banned, 'banned', 1, 8, 1, 10000), n: int(r.n, 'n', 1, 12), m: int(r.maxSum, 'maxSum', 1, 1e9) }),
+  random() { const n = rand(8, 12); return { banned: shuffle(times(n)).slice(0, rand(2, 4)).map((v) => v + 1).join(', '), n: String(n), maxSum: String(rand(10, 45)) }; },
+  cam: { yaw: -.08, pitch: .6 }, pace: 2100,
+  code: `
+int maxCount(int[] banned, int n, int maxSum) {
+    Set<Integer> no = new HashSet<>();
+    for (int b : banned) no.add(b);    //@init
+    int count = 0, sum = 0;            //@init
+    for (int x = 1; x <= n; x++) {
+        if (no.contains(x)) continue;  //@skip
+        if (sum + x > maxSum) break;   //@stop
+        sum += x;                      //@take
+        count++;                       //@take
+    }
+    return count;                      //@done
+}`,
+  run({ b, n, m }) {
+    const S = [], no = new Set(b), V = times(n, (i) => i + 1), free = V.filter((x) => !no.has(x)).reduce((s, x) => s + x, 0), G = Math.min(1.05, 11.5 / n), room = Math.min(m, Math.max(free * 1.2, 5)), U = 10 / room, x0 = -5, open = m > room; let sum = 0; const got = [];
+    const scene = (now, end) => {
+      let at = x0;
+      return [
+        ...V.map((x) => { const k = got.indexOf(x); if (k >= 0) { const w = x * U; at += w; return Box(`n${x}`, at - w / 2, 0, 1.7, x, 'g', { w: Math.max(.1, w - .05), h: .55, d: .95 }); } return Box(`n${x}`, X(x - 1, n, G), 0, -1.4, x, x === now ? 'y' : no.has(x) ? 'r' : 'n', { w: G - .16, h: .35 + x * .1, o: end && !no.has(x) ? .45 : no.has(x) && x !== now ? .55 : 1, ...(x === now && no.has(x) ? { told: 'r' } : {}) }); }),
+        ...V.filter((x) => no.has(x)).map((x) => Text(`b${x}`, X(x - 1, n, G), 0, -.5, 'banned', 'r', { size: .22, w: .9 })),
+        Tile('case', 0, 1.7, 10, 1.25, 'p'), !open && Box('wall', x0 + 10.06, 0, 1.7, null, 'p', { w: .1, h: .9, d: 1.3, o: .7, note: true }),
+        now != null && Box('ghost', x0 + sum * U + (now * U) / 2, 0, 1.7, null, 'y', { w: now * U, h: .5, d: .9, o: .28, note: true }),
+        Text('sum', 0, .1, 3.1, `SUM ${sum} OF ${m}`, 'p', { size: .44, w: 4 }), Text('cnt', 0, .1, 3.8, `TAKEN ${got.length}`, 'g', { size: .4, w: 3 }),
+      ];
+    };
+    S.push({ s: scene(), v: { count: 0, sum: 0, maxSum: m }, l: 'init', c: 'n', t: tr('The lightest things first', 'Sabse halki cheezein pehle'), m: tr('The width of a box is its weight. Small ones leave the most room for others.', 'Box ki chaudai uska weight hai. Chhote box doosron ke liye sabse zyada jagah chhodte hain.') });
+    let stop = null;
+    for (const x of V) {
+      const k = no.has(x) ? 1 : sum + x > m ? 2 : 0;
+      S.push({ s: scene(x), v: { x, sum: k ? sum : sum + x, count: got.length + !k }, ...(k === 1 ? {} : { e: `${sum} + ${chip(x, 'y')} = ${sum + x} ${op(k ? '&gt;' : '≤')} ${chip(m, 'p')}` }), l: ['take', 'skip', 'stop'][k], c: 'grp'[k], p: k, t: [tr(`Take ${x}`, `${x} le lo`), tr(`${x} is banned`, `${x} banned hai`), tr(`${x} does not fit any more`, `${x} ab fit nahi`)][k], m: [tr(`It fits, and nothing lighter is left. That makes ${got.length + 1}.`, `Fit hai, aur isse halka kuch nahi bacha. Ab ${got.length + 1} ho gaye.`), tr('Step over it. Its place in the suitcase stays free for the next ones.', 'Isse chhod do. Suitcase ki jagah agle ke liye khaali rehti hai.'), tr('All numbers after it are even bigger, so we can stop.', 'Iske baad ke sab aur bade hain, isliye ruk sakte hain.')][k] });
+      if (k === 2) { stop = x; break; } if (!k) { got.push(x); sum += x; }
+    }
+    S.push({ s: scene(null, true), v: { answer: got.length }, l: 'done', c: 'g', t: tr(`${got.length} number${got.length === 1 ? '' : 's'}`, `${got.length} number`), m: got.length ? tr(`${got.join(' + ')} = ${sum}. ${stop ? 'One more number is never possible.' : 'No allowed number is left.'}`, `${got.join(' + ')} = ${sum}. ${stop ? 'Ek aur number possible hi nahi.' : 'Koi allowed number nahi bacha.'}`) : tr('No number could be taken.', 'Koi number nahi le sake.') });
+    return S;
+  },
+  sizes: [4, 8, 16, 30, 1000, 1e4],
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try all groups', 'Saare groups try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 1000), count: ({ b, n }) => 2 ** times(n, (i) => i + 1).filter((x) => !b.includes(x)).length },
+  fast: { name: tr('Smallest first', 'Sabse chhota pehle'), big: 'O(n + b)', grow: (n) => n, count: ({ b }, S) => S.length - 2 + b.length },
+  why: tr('Swapping a big number for a smaller one never makes it worse. So there is nothing to try.', 'Bade number ki jagah chhota lene se kabhi nuksaan nahi. Isliye try karne ko kuch hai hi nahi.'),
+});
+</script>
+</body>
+</html>

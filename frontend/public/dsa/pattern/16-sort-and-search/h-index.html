@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>H-Index · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'H-Index', time: 'O(n log n)', space: 'O(1) extra',
+  problem: tr('Find the largest h, so that at least h papers have at least h citations each.', 'Sabse bada h dhoondo, jahan kam se kam h papers ke kam se kam h citations hon.'),
+  idea: {
+    title: tr('The biggest square that fits', 'Sabse bada square jo fit ho'),
+    story: tr('Draw every paper as a tower, as high as its citations. Line the towers up from small to big. Now put a square into the tall corner: h papers wide and h citations high. At first it fits easily. Make it one step wider and one step higher, again and again. As soon as the next tower is lower than the square, stop. The last size that fitted is the h-index.', 'Har paper ko ek tower banao, jitne citations utna ooncha. Towers ko chhote se bade khada karo. Ab oonche kone mein ek square rakho: h papers chauda aur h citations ooncha. Shuru mein aaram se fit hota hai. Use har baar ek kadam chauda aur ek kadam ooncha karo. Jaise hi agla tower square se neecha ho, ruk jao. Jo aakhri size fit hua, wahi h-index hai.'),
+    map: [[tr('Width of the square', 'Square ki chaudai'), tr('<b class="tg">h</b> papers', '<b class="tg">h</b> papers')], [tr('Height of the square', 'Square ki oonchai'), tr('<b class="tg">h</b> citations', '<b class="tg">h</b> citations')], [tr('The next tower', 'Agla tower'), '<b class="ty">citations[n - 1 - h]</b>']],
+    trick: tr('Both sides grow <b>together</b>. After sorting you only have to look at one tower per step: the lowest one in the square.', 'Dono sides <b>saath</b> badhti hain. Sort ke baad har step mein sirf ek tower dekhna hai: square ka sabse neecha.'),
+    when: [tr('"At least h things with at least h"', '"Kam se kam h cheezein, har ek mein h"'), tr('The value and the count depend on each other', 'Value aur count ek doosre se jude hain'), tr('Order does not matter', 'Order matter nahi karta')],
+    trap: tr('returning the citations of a paper. The answer is a <b>number of papers</b>, and it need not appear in the list.', 'kisi paper ke citations return karna. Answer <b>papers ki ginti</b> hai, aur woh list mein hona zaroori nahi.'),
+  },
+  legend: [['y', tr('Square we try', 'Square jo try kar rahe')], ['g', tr('Square that fits', 'Square jo fit hua')], ['r', tr('Too low', 'Bahut neecha')]],
+  badge: (i) => ['PAPERS', i.a.length],
+  ask: tr('Is the yellow tower as high as the yellow square?', 'Kya peela tower peele square jitna ooncha hai?'),
+  choices: [[tr('Yes: it fits', 'Haan: fit hai'), 'h++', 'g'], [tr('No: stop here', 'Nahi: yahin ruko'), 'return h', 'r']],
+  inputs: [{ key: 'citations', label: tr('Citations of each paper (1 to 9)', 'Har paper ke citations (1 se 9)'), value: '3, 0, 6, 1, 5, 4' }],
+  parse: (r) => ({ a: ints(r.citations, 'Citations', 1, 9, 0, 1000) }),
+  random: () => ({ citations: randList(rand(5, 8), 0, 9).join(', ') }),
+  cam: { yaw: -.12, pitch: .3 }, pace: 2200,
+  code: `
+int hIndex(int[] citations) {
+    Arrays.sort(citations);            //@sort
+    int n = citations.length, h = 0;   //@sort
+    while (h < n && citations[n - 1 - h] >= h + 1)  //@fit,low
+        h++;                           //@fit
+    return h;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, U = .5, up = (v) => .12 + Math.min(v, n + 2) * U, start = times(n), order = [...start].sort((p, q) => a[p] - a[q]), G = 1.1; let h = 0;
+    const square = (id, k, c, o, z) => Box(id, X(n - (k + 1) / 2, n, G), 0, z, null, c, { w: k * G, h: up(k), d: .05, o, note: true });
+    const scene = (list, k, tryIt, low, done) => [
+      ...list.map((i, p) => Box(`c${i}`, X(p, n, G), 0, 0, a[i], tryIt && p === n - tryIt ? (low ? 'r' : 'y') : p >= n - k ? 'g' : 'n', { w: .8, h: up(a[i]), o: done && p < n - k ? .4 : 1, ...(tryIt && p === n - tryIt ? { told: a[i] >= tryIt ? 'g' : 'r' } : {}) })),
+      ...(list === order ? times(n, (p) => Text(`r${p}`, X(p, n, G), 0, 1.15, `#${n - p}`, p >= n - Math.max(k, tryIt || 0) ? 'a' : 'm', { size: .36 })) : []),
+      k > 0 && square('fit', k, 'g', .34, .6), tryIt && square('try', tryIt, 'y', .26, .75),
+      tryIt && Text('need', X(n - 1, n, G) + 1.35, up(tryIt) - .2, .6, `${tryIt} high`, 'y', { size: .4, w: 1.4 }), done && k > 0 && Text('ans', X(n - 1, n, G) + 1.35, up(k) - .2, .6, `h = ${k}`, 'g', { size: .5, w: 1.4 }),
+    ];
+    S.push({ s: scene(start, 0), v: { n }, l: 'sort', c: 'n', t: tr('Every paper is a tower', 'Har paper ek tower hai'), m: tr('The height is the number of citations. In this mess you can not see how many towers are high enough.', 'Oonchai matlab citations. Is bikhri line mein nahi dikhta ki kitne towers kaafi oonche hain.') });
+    S.push({ s: scene(order, 0), v: { n, h }, l: 'sort', c: 'n', t: tr('Sort: the tall ones stand on the right', 'Sort karo: oonche wale right mein'), m: tr('#1 is the paper with the most citations. We build the square from this corner.', '#1 sabse zyada citations wala paper hai. Square isi kone se banayenge.') });
+    while (h < n) {
+      const v = a[order[n - 1 - h]], ok = v >= h + 1;
+      S.push({ s: scene(order, h, h + 1), v: { h, tower: v, needed: h + 1 }, e: `${chip(v, 'y')}${op(ok ? '≥' : '&lt;')}${chip(h + 1, 'p')}`, l: ok ? 'fit' : 'low', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`A square of ${h + 1} fits`, `${h + 1} ka square fit hai`) : tr(`A square of ${h + 1} does not fit`, `${h + 1} ka square fit nahi`), m: ok ? tr(`Tower #${h + 1} has ${v}. All towers right of it are at least as high, so <b>${h + 1}</b> papers have ${h + 1} or more.`, `Tower #${h + 1} mein ${v} hain. Uske right ke sab kam se kam utne oonche hain, to <b>${h + 1}</b> papers ke ${h + 1} ya zyada.`) : tr(`Tower #${h + 1} has only ${v}. A bigger square would need even more, so we stop.`, `Tower #${h + 1} mein sirf ${v} hain. Aur bade square ko aur zyada chahiye, isliye ruko.`) });
+      if (!ok) break; h++;
+    }
+    S.push({ s: scene(order, h, 0, 0, true), v: { answer: h }, l: 'done', c: 'g', t: tr(`The h-index is ${h}`, `h-index ${h} hai`), m: h ? tr(`${h} papers have at least ${h} citations each. That is the biggest square.`, `${h} papers ke kam se kam ${h} citations hain. Yahi sabse bada square hai.`) : tr('Not even one paper has a citation, so no square fits.', 'Ek bhi paper ka citation nahi, isliye koi square fit nahi.') });
+    return S;
+  },
+  unit: tr('towers looked at', 'towers dekhe'),
+  slow: { name: tr('Count again for each h', 'Har h ke liye phir gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * a.length },
+  fast: { name: tr('Sort, then grow', 'Sort, phir badhao'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.round(a.length * Math.log2(a.length || 1)) + a.length },
+  why: tr('After sorting, one look at one tower tells you about all towers on its right.', 'Sort ke baad ek tower dekh kar uske right ke sabka pata chal jata hai.'),
+});
+</script>
+</body>
+</html>

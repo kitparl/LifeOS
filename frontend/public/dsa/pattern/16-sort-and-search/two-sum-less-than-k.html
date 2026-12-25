@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Sum Less Than K · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Two Sum Less Than K', time: 'O(n log n)', space: 'O(1) extra',
+  problem: tr('Pick two numbers. Their sum must stay below k, but be as big as possible.', 'Do numbers chuno. Unka sum k se kam ho, par jitna bada ho sake.'),
+  idea: {
+    title: tr('Two planks in a corridor', 'Corridor mein do patti'),
+    story: tr('A corridor is k long. You want to lay two planks one after the other, and they must not touch the wall at the end. Sort the planks. Take the shortest and the longest. Too long together? Then the longest one fits with nobody, because its partner was already the shortest: put it away. Does it fit? Remember the length, and try a longer partner in place of the short one.', 'Corridor k lamba hai. Do patti ek ke baad ek rakhni hain, aur woh end ki deewar ko na chhuein. Patti sort karo. Sabse chhoti aur sabse lambi lo. Dono milkar zyada lambi? To lambi wali kisi ke saath fit nahi hogi, kyunki saathi pehle hi sabse chhota tha: use hata do. Fit ho gayi? Lambai yaad rakho, aur chhoti ki jagah thodi lambi try karo.'),
+    map: [[tr('Shortest plank left', 'Sabse chhoti bachi'), '<b class="ta">nums[l]</b>'], [tr('Longest plank left', 'Sabse lambi bachi'), '<b class="tb">nums[r]</b>'], [tr('Length of the corridor', 'Corridor ki lambai'), '<b class="tp">k</b>']],
+    trick: tr('Each step throws <b>one plank away for good</b>: the long one if it does not fit, the short one if it does.', 'Har step <b>ek patti hamesha ke liye hata</b> deta hai: fit na ho to lambi, fit ho to chhoti.'),
+    when: [tr('Two numbers and a limit', 'Do numbers aur ek limit'), tr('"As close as possible, but below"', '"Jitna kareeb ho sake, par kam"'), tr('Order in the input does not matter', 'Input ka order matter nahi')],
+    trap: tr('allowing a sum <b>equal to k</b>. "Less than k" means the wall must not be touched.', '<b>k ke barabar</b> sum allow karna. "Less than k" matlab deewar ko chhuna bhi nahi.'),
+  },
+  legend: [['a', tr('Shortest left', 'Sabse chhoti bachi')], ['b', tr('Longest left', 'Sabse lambi bachi')], ['p', tr('Wall k', 'Deewar k')], ['g', tr('Best pair', 'Best jodi')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Do both planks fit before the wall?', 'Kya dono patti deewar se pehle fit hain?'),
+  choices: [[tr('Fits: move L', 'Fit: L badhao'), 'l++', 'a'], [tr('Too long: move R', 'Lambi: R ghatao'), 'r--', 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '34, 23, 1, 24, 75, 33, 54, 8' }, { key: 'k', label: 'k', value: '60' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, 1, 1000), k: int(r.k, 'k', 1, 2000) }),
+  random: () => ({ nums: randList(rand(6, 8), 2, 60).join(', '), k: String(rand(35, 85)) }),
+  cam: { yaw: -.08, pitch: .52 }, pace: 2200,
+  code: `
+int twoSumLessThanK(int[] nums, int k) {
+    Arrays.sort(nums);                   //@sort
+    int best = -1, l = 0, r = nums.length - 1; //@sort
+    while (l < r) {
+        int sum = nums[l] + nums[r];     //@fit,long
+        if (sum < k) {                   //@fit,long
+            best = Math.max(best, sum);  //@fit
+            l++;                         //@fit
+        } else {
+            r--;                         //@long
+        }
+    }
+    return best;                         //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((p, q) => a[p] - a[q]), v = order.map((i) => a[i]), max = v[n - 1], up = (x) => .4 + (x / max) * 1.7, G = 1.15, U = 9.4 / Math.max(k, n > 1 ? max + v[n - 2] : max), x0 = -4.7; let l = 0, r = n - 1, best = -1, pair = [];
+    const scene = (list, on, end) => [
+      ...list.map((i, p) => { const s = list === order, live = s && !end && p >= l && p <= r; return Box(`n${i}`, X(p, n, G), 0, -1.2, a[i], end && pair.includes(p) ? 'g' : live && p === l && on ? 'a' : live && p === r && on ? 'b' : 'n', { h: up(a[i]), o: !s || live || (end && pair.includes(p)) ? 1 : .22 }); }),
+      on && Pin('L', X(l, n, G), up(v[l]), -1.2, 'L', 'a'), on && Pin('R', X(r, n, G), up(v[r]), -1.2, 'R', 'b'),
+      Tile('way', x0 + (k * U) / 2, 1.75, k * U, 1, 'p'), Box('wall', x0 + k * U + .06, 0, 1.75, null, 'p', { w: .1, h: 1, d: 1.1, o: .75, note: true }), Text('kt', x0 + k * U + 1.05, .5, 1.75, `k = ${k}`, 'p', { size: .42, w: 1.6 }),
+      ...(on || (end && pair.length) ? (end ? pair : [l, r]).map((p, j) => Box(`w${j}`, x0 + (j ? (end ? v[pair[0]] : v[l]) * U : 0) + (v[p] * U) / 2, 0, 1.75, v[p] * U > .35 ? v[p] : null, end ? 'g' : 'ab'[j], { w: Math.max(.06, v[p] * U - .05), h: .42, d: .72, note: true })) : []),
+      Text('best', x0 + .9, .1, 3.1, `BEST ${best}`, best < 0 ? 'm' : 'g', { size: .44, w: 2 }),
+    ];
+    S.push({ s: scene(start), v: { n, k }, l: 'sort', c: 'n', t: tr('Fill the corridor, but do not touch the wall', 'Corridor bharo, par deewar ko mat chhuo'), m: tr(`We look for two planks that are together shorter than ${k}, and as long as possible.`, `Do patti chahiye jo milkar ${k} se kam hon, aur jitni lambi ho sakein.`) });
+    S.push({ s: scene(order), v: { l, r, best }, l: 'sort', c: 'n', t: tr('Sort the planks', 'Patti sort karo'), m: n > 1 ? tr('Now we know the shortest and the longest one, and which one comes next on each side.', 'Ab pata hai sabse chhoti aur sabse lambi kaunsi hai, aur dono taraf agla kaun hai.') : tr('There is only one plank, so there is no pair at all.', 'Sirf ek patti hai, isliye koi jodi hi nahi.') });
+    while (l < r) {
+      const s = v[l] + v[r], ok = s < k, better = ok && s > best;
+      S.push({ s: scene(order, true), v: { l, r, sum: s, best }, e: `${chip(v[l], 'a')} + ${chip(v[r], 'b')} = ${s} ${op(ok ? '&lt;' : '≥')} ${chip(k, 'p')}`, l: ok ? 'fit' : 'long', c: ok ? 'a' : 'b', p: ok ? 0 : 1, t: ok ? tr(better ? `${s} fits: new best` : `${s} fits, but ${best} was better`, better ? `${s} fit: naya best` : `${s} fit, par ${best} behtar tha`) : tr(s === k ? `${s} touches the wall` : `${s} is too long`, s === k ? `${s} deewar ko chhu gaya` : `${s} bahut lamba hai`), m: ok ? tr(`${v[l]} can not do better: ${v[r]} was already its longest partner. Put ${v[l]} away.`, `${v[l]} isse behtar nahi kar sakta: ${v[r]} uska sabse lamba saathi tha. ${v[l]} hata do.`) : tr(`Even with the shortest one, ${v[l]}, the plank ${v[r]} does not fit. Put ${v[r]} away.`, `Sabse chhoti ${v[l]} ke saath bhi ${v[r]} fit nahi. ${v[r]} hata do.`) });
+      if (better) { best = s; pair = [l, r]; } if (ok) l++; else r--;
+    }
+    S.push({ s: scene(order, false, true), v: { answer: best }, l: 'done', c: best < 0 ? 'r' : 'g', t: best < 0 ? tr('No pair fits: -1', 'Koi jodi fit nahi: -1') : tr(`The best sum is ${best}`, `Sabse achha sum ${best} hai`), m: best < 0 ? tr(n > 1 ? `Even the two shortest ones are not below ${k} together.` : 'One number alone makes no pair.', n > 1 ? `Do sabse chhoti bhi milkar ${k} se kam nahi.` : 'Akela number jodi nahi banata.') : tr(`${v[pair[0]]} + ${v[pair[1]]} = ${best}, and ${k - best} is left free.`, `${v[pair[0]]} + ${v[pair[1]]} = ${best}, aur ${k - best} khaali bachta hai.`) });
+    return S;
+  },
+  unit: tr('pairs tried', 'jodiyan try ki'),
+  slow: { name: tr('Try all pairs', 'Saari jodiyan try karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Sort, two pointers', 'Sort, two pointers'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.length - 1 },
+  why: tr('Each step removes one number for good, so n - 1 steps are enough.', 'Har step ek number hamesha ke liye hata deta hai, isliye n - 1 steps kaafi hain.'),
+});
+</script>
+</body>
+</html>

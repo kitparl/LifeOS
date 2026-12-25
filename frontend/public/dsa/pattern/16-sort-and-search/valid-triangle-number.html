@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Triangle Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Triangle Number', time: 'O(n²)', space: 'O(1) extra',
+  problem: tr('How many ways are there to pick three sticks that make a triangle?', 'Kitne tareekon se teen sticks chun sakte hain jo triangle banayein?'),
+  idea: {
+    title: tr('Building a tent', 'Tent banana'),
+    story: tr('Lay the longest pole on the ground. The two others start at its ends and lean towards each other. If together they are longer than the ground pole, they meet in the air: a tent. If not, they fall flat and never meet. So only one test is needed. Fix the longest pole, take the shortest and the longest of the others. If even the shortest one is enough, all poles in between are enough as well.', 'Sabse lamba danda zameen par rakho. Baaki do uske kinaron se ek doosre ki taraf jhukte hain. Dono milkar zameen wale se lambe hain to hawa mein mil jaate hain: tent ban gaya. Warna gir jaate hain aur kabhi nahi milte. Isliye bas ek test chahiye. Sabse lamba fix karo, baaki mein se sabse chhota aur sabse bada lo. Agar sabse chhota bhi kaafi hai, to beech ke sab kaafi hain.'),
+    map: [[tr('Pole on the ground', 'Zameen wala danda'), '<b class="tp">nums[k]</b>'], [tr('The two others meet', 'Baaki do milte hain'), '<b class="ta">nums[i]</b> + <b class="tb">nums[j]</b> &gt; nums[k]'], [tr('All between i and j', 'i aur j ke beech sab'), '<b class="tg">count += j - i</b>']],
+    trick: tr('One good test counts <b>many triangles at once</b>: every pole from i up to j - 1 works with j.', 'Ek sahi test <b>ek saath kai triangles</b> gin leta hai: i se j - 1 tak har danda j ke saath chalta hai.'),
+    when: [tr('Count triples with a condition', 'Condition wale triples ginna'), tr('One of them can be fixed as the biggest', 'Ek ko sabse bada fix kar sakte hain'), tr('Bigger is always at least as good', 'Bada hamesha utna hi achha')],
+    trap: tr('testing all three sums. After sorting, only <b>the two short ones</b> against the longest can fail.', 'teeno sums test karna. Sort ke baad sirf <b>do chhote</b> vs sabse lamba fail ho sakta hai.'),
+  },
+  legend: [['p', tr('Longest', 'Sabse lamba')], ['a', tr('Short one i', 'Chhota i')], ['b', tr('Long one j', 'Bada j')], ['g', tr('Works too', 'Yeh bhi chalega')]],
+  badge: (i) => ['STICKS', i.a.length],
+  ask: tr('Are the two sticks together longer than the purple one?', 'Kya dono sticks milkar purple wali se lambi hain?'),
+  choices: [[tr('Yes: a triangle', 'Haan: triangle'), 'count += j - i', 'g'], [tr('No: too short', 'Nahi: chhoti hain'), 'i++', 'r']],
+  inputs: [{ key: 'nums', label: tr('Stick lengths (1 to 7)', 'Sticks ki lambai (1 se 7)'), value: '4, 2, 9, 6, 5, 3' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 7, 0, 1000) }),
+  random: () => ({ nums: randList(rand(5, 6), 2, 12).join(', ') }),
+  cam: { yaw: -.06, pitch: .4 }, pace: 2100,
+  code: `
+int triangleNumber(int[] nums) {
+    Arrays.sort(nums);                         //@sort
+    int count = 0;
+    for (int k = nums.length - 1; k >= 2; k--) {
+        int i = 0, j = k - 1;
+        while (i < j) {
+            if (nums[i] + nums[j] > nums[k]) { //@yes,no
+                count += j - i;                //@yes
+                j--;                           //@yes
+            } else {
+                i++;                           //@no
+            }
+        }
+    }
+    return count;                              //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, start = times(n), order = [...start].sort((p, q) => a[p] - a[q]), v = order.map((i) => a[i]), max = Math.max(1, v[n - 1]), up = (x) => .35 + (x / max) * 1.5, G = 1.3, U = 2.7 / max, x0 = -5.9, T = 4.2 / max; let count = 0;
+    const tent = (p, q, c) => {
+      const x = 2.5, z = 1.7, L = [x - (c * T) / 2, .1, z], R = [x + (c * T) / 2, .1, z], ok = p + q > c, side = (id, A, B, tone, t, dx) => [Link(id, A, B, tone, { line: true, tell: true }), t && Text(`${id}t`, (A[0] + B[0]) / 2 + dx, (A[1] + B[1]) / 2 + .1, z, t, tone, { size: .4, tell: true })];
+      const cx = c ? (p * p - q * q + c * c) / (2 * c) : 0, h = Math.sqrt(Math.max(0, p * p - cx * cx)), top = [L[0] + cx * T, .1 + h * T, z], fall = .3;
+      return [Link('ground', L, R, 'p', { line: true }), Text('gt', x, -.1, z + .45, c, 'p', { size: .4 }), ...(ok ? [...side('sa', L, top, 'a', p, -.3), ...side('sb', top, R, 'b', q, .3)] : [...side('sa', L, [L[0] + p * T * Math.cos(fall), .1 + p * T * Math.sin(fall), z], 'a', p, 0), ...side('sb', [R[0] - q * T * Math.cos(fall), .1 + q * T * Math.sin(fall), z], R, 'b', q, 0)])].flat();
+    };
+    const plank = (id, x, len, z, c) => Box(id, x0 + x * U + (len * U) / 2, 0, z, len * U > .35 ? len : null, c, { w: Math.max(.06, len * U - .05), h: .4, d: .6, note: true });
+    const scene = (list, i, j, k) => [
+      ...list.map((q, p) => { const live = k == null || p <= k; return Box(`n${q}`, X(p, n, G), 0, -2, a[q], p === k ? 'p' : p === i ? 'a' : p === j ? 'b' : 'n', { h: up(a[q]), o: live && (k == null || p >= i && p <= j || p === k) ? 1 : .22, ...(k != null && p >= i && p < j && v[i] + v[j] > v[k] ? { told: 'g' } : {}) }); }),
+      ...(k != null ? [Pin('i', X(i, n, G), up(v[i]), -2, 'i', 'a'), Pin('j', X(j, n, G), up(v[j]), -2, 'j', 'b'), Pin('k', X(k, n, G), up(v[k]), -2, 'k', 'p'), plank('pk', 0, v[k], 1.2, 'p'), plank('pi', 0, v[i], 2.1, 'a'), plank('pj', v[i], v[j], 2.1, 'b'), ...tent(v[i], v[j], v[k])] : []),
+      Text('count', 0, .1, 3.3, `TRIANGLES ${count}`, 'g', { size: .48, w: 4 }),
+    ];
+    S.push({ s: scene(start), v: { n }, l: 'sort', c: 'n', t: tr('Which three can stand as a tent?', 'Kaunse teen tent bana sakte hain?'), m: tr('Two sticks must be longer together than the third one. Otherwise they never meet.', 'Do sticks milkar teesri se lambi honi chahiye. Warna woh kabhi nahi milti.') });
+    S.push({ s: scene(order), v: { count: 0 }, l: 'sort', c: 'n', t: tr('Sort the sticks', 'Sticks sort karo'), m: n > 2 ? tr('Now we fix the longest one, k, and look for two partners on its left.', 'Ab sabse lambi wali k fix karte hain, aur uske left mein do saathi dhoondte hain.') : tr('With fewer than three sticks there is no triangle.', 'Teen se kam sticks se triangle nahi banta.') });
+    for (let k = n - 1; k >= 2; k--) {
+      let i = 0, j = k - 1;
+      while (i < j) {
+        const ok = v[i] + v[j] > v[k], more = j - i;
+        S.push({ s: scene(order, i, j, k), v: { i, j, k, count: count + (ok ? more : 0) }, e: `${chip(v[i], 'a')} + ${chip(v[j], 'b')} ${op(ok ? '&gt;' : '≤')} ${chip(v[k], 'p')}`, l: ok ? 'yes' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1,
+          t: ok ? tr(`They meet: ${more} triangle${more > 1 ? 's' : ''}`, `Mil gaye: ${more} triangle`) : tr(v[i] + v[j] === v[k] ? 'They lie flat: no triangle' : 'They do not meet', v[i] + v[j] === v[k] ? 'Seedhe let gaye: triangle nahi' : 'Yeh nahi milte'),
+          m: ok ? (more > 1 ? tr(`${v[i]} is the shortest and it is enough. So all ${more} green ones work with ${v[j]}. Done with ${v[j]}.`, `${v[i]} sabse chhota hai aur kaafi hai. Isliye saare ${more} hare ${v[j]} ke saath chalte hain. ${v[j]} ho gaya.`) : tr(`${v[i]}, ${v[j]} and ${v[k]} make a triangle. No stick is left between them.`, `${v[i]}, ${v[j]} aur ${v[k]} se triangle bana. Beech mein koi stick nahi bachi.`)) : tr(`${v[j]} is the longest partner for ${v[i]}, and even that is not enough. Take a longer stick than ${v[i]}.`, `${v[i]} ka sabse lamba saathi ${v[j]} hai, woh bhi kaafi nahi. ${v[i]} se lambi stick lo.`) });
+        if (ok) { count += more; j--; } else i++;
+      }
+    }
+    S.push({ s: scene(order), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} triangle${count === 1 ? '' : 's'}`, `${count} triangle`), m: tr('Every stick was the longest one once, and each time i and j met in the middle.', 'Har stick ek baar sabse lambi bani, aur har baar i aur j beech mein mile.') });
+    return S;
+  },
+  unit: tr('triples tested', 'triples test kiye'),
+  slow: { name: tr('Test all triples', 'Saare triples test karo'), big: 'O(n³)', grow: (n) => (n * (n - 1) * (n - 2)) / 6, count: ({ a }) => { const n = a.length; return (n * (n - 1) * (n - 2)) / 6; } },
+  fast: { name: tr('Fix the longest, two pointers', 'Sabse lamba fix, two pointers'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: (_, S) => S.length - 3 },
+  why: tr('Small inputs look the same. With 1000 sticks it is 500 thousand tests instead of 166 million.', 'Chhote input mein farq nahi dikhta. 1000 sticks par 16 crore ki jagah sirf 5 lakh tests.'),
+});
+</script>
+</body>
+</html>

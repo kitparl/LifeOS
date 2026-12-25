@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Time Difference · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Time Difference', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Which two clock times are closest? Give the minutes between them. After 23:59 comes 00:00.', 'Kaunse do time sabse kareeb hain? Beech ke minutes do. 23:59 ke baad 00:00 aata hai.'),
+  idea: {
+    title: tr('Birthday cake with candles', 'Cake par candles'),
+    story: tr('Think of a round cake that stands for one day: midnight is at the top, and once around is 24 hours. Every time is a candle at the edge. Cut the cake at each candle. The narrowest slice is the answer. One slice goes across the top, from the last candle in the evening to the first one in the morning. On a straight line you would forget it, on a round cake you see it.', 'Ek gol cake socho jo ek din hai: midnight upar hai, aur ek chakkar 24 ghante. Har time kinare par ek candle hai. Har candle par cake kaato. Sabse patla slice answer hai. Ek slice upar se guzarta hai, raat ki aakhri candle se subah ki pehli candle tak. Seedhi line par use bhool jaoge, gol cake par saaf dikhta hai.'),
+    map: [[tr('Place of a candle', 'Candle ki jagah'), '<b class="ta">hours * 60 + minutes</b>'], [tr('Slice between neighbours', 'Padosiyon ke beech slice'), '<b class="ty">t[i] - t[i - 1]</b>'], [tr('Slice across midnight', 'Midnight wala slice'), '<b class="tp">t[0] + 1440 - t[n - 1]</b>']],
+    trick: tr('Turn each time into <b>minutes since midnight</b>, then sort. Only neighbours can be closest, plus the one slice across the top.', 'Har time ko <b>midnight se minutes</b> banao, phir sort karo. Sirf padosi kareeb ho sakte hain, aur ek slice upar wala.'),
+    when: [tr('Things on a circle: clock, week, angles', 'Gol cheezein: clock, week, angles'), tr('"Closest two"', '"Sabse kareeb do"'), tr('Text that is really a number', 'Text jo asal mein number hai')],
+    trap: tr('forgetting the way <b>across midnight</b>: 23:50 and 00:10 are 20 minutes apart, not 1420.', '<b>midnight ke paar</b> wala rasta bhoolna: 23:50 aur 00:10 mein 20 minute hain, 1420 nahi.'),
+  },
+  legend: [['y', tr('Slice now', 'Abhi ka slice')], ['g', tr('Narrowest so far', 'Ab tak ka sabse patla')]],
+  badge: (i) => ['TIMES', i.t.length],
+  ask: tr('Is the yellow slice narrower than the best one?', 'Kya peela slice best wale se patla hai?'),
+  choices: [[tr('Narrower: new best', 'Patla: naya best'), '', 'g'], [tr('Not narrower', 'Patla nahi'), '', 'n']],
+  inputs: [{ key: 'timePoints', label: tr('Times HH:MM (2 to 8)', 'Times HH:MM (2 se 8)'), value: '22:30, 14:00, 05:45, 00:20, 09:15, 17:10' }],
+  parse(r) { const p = r.timePoints.split(',').map((x) => x.trim()); if (p.length < 2 || p.length > 8 || p.some((x) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))) throw bad('Enter 2 to 8 times like 09:15, 23:50.', '2 se 8 times daalo, jaise 09:15, 23:50.'); return { t: p }; },
+  random: () => ({ timePoints: randList(rand(4, 6), 0, 1439).map((m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`).join(', ') }),
+  cam: { yaw: 0, pitch: 1.05 }, pace: 2300,
+  code: `
+int findMinDifference(String[] timePoints) {
+    int n = timePoints.length;
+    int[] t = new int[n];
+    for (int i = 0; i < n; i++) {
+        String[] p = timePoints[i].split(":");       //@read
+        t[i] = Integer.parseInt(p[0]) * 60           //@read
+             + Integer.parseInt(p[1]);               //@read
+    }
+    Arrays.sort(t);                                  //@sort
+    int best = t[0] + 1440 - t[n - 1]; // midnight   //@over
+    for (int i = 1; i < n; i++)
+        best = Math.min(best, t[i] - t[i - 1]);      //@gap
+    return best;                                     //@done
+}`,
+  run({ t }) {
+    const S = [], n = t.length, min = t.map((x) => +x.slice(0, 2) * 60 + +x.slice(3)), order = times(n).sort((p, q) => min[p] - min[q]), v = order.map((i) => min[i]), R = 2.75; let best = null, where = null;
+    const at = (m, r = R) => [Math.sin((m / 720) * Math.PI) * r * 1.25, -Math.cos((m / 720) * Math.PI) * r], far = v.map(() => 0); v.forEach((m, k) => { if (k && m - v[k - 1] < 75 && !far[k - 1]) far[k] = 1; });
+    const arc = (id, a, b, c, r, o) => { const k = Math.max(1, Math.round((b - a) / 40)), P = (j) => { const [x, z] = at(a + ((b - a) * j) / k, r); return [x, .06, z]; }; return times(k, (j) => Link(`${id}${j}`, P(j), P(j + 1), c, { line: true, ...o })); };
+    const slice = (id, a, b, c) => [Link(`${id}a`, [0, .06, 0], [at(a)[0], .06, at(a)[1]], c, { line: true }), Link(`${id}b`, [0, .06, 0], [at(b)[0], .06, at(b)[1]], c, { line: true }), ...arc(`${id}w`, a, b, c, R * .62)];
+    const scene = (now, ranked) => [
+      ...arc('ring', 0, 1440, 'n', R), ...times(4, (k) => Text(`h${k}`, at(k * 360, R * .8)[0], 0, at(k * 360, R * .8)[1], ['0 h', '6 h', '12 h', '18 h'][k], 'm', { size: .34, w: .8 })),
+      ...order.flatMap((i, k) => { const same = k && v[k] === v[k - 1] ? .55 : 0, [x, z] = at(v[k]), [tx1, tz1] = at(v[k], R + .75 + far[k] * .55), on = now && (now[2] === k || now[3] === k), good = where && !now && where.slice(2).includes(k); return [Ball(`b${i}`, x, same, z, ranked ? k + 1 : null, on ? 'y' : good ? 'g' : 'a', { w: .5, note: true }), Text(`l${i}`, tx1 * 1.06, same, tz1, t[i], on ? 'y' : good ? 'g' : 'm', { size: .4, w: 1.1 })]; }),
+      ...(where && (!now || where[4] !== now[4]) ? slice('g', where[0], where[1], 'g') : []), ...(now ? slice('y', now[0], now[1], 'y') : []),
+      best != null && Text('best', 0, 0, R + 1.75, `BEST ${best} MIN`, 'g', { size: .42, w: 3 }),
+    ];
+    S.push({ s: scene(), v: { times: n }, l: 'read', c: 'n', t: tr('One day is a circle', 'Ek din ek circle hai'), m: tr(`Midnight is at the top. ${t[0]} becomes ${+t[0].slice(0, 2)} · 60 + ${+t[0].slice(3)} = ${min[0]} minutes, and so on.`, `Midnight upar hai. ${t[0]} ban gaya ${+t[0].slice(0, 2)} · 60 + ${+t[0].slice(3)} = ${min[0]} minutes, aise hi baaki.`) });
+    S.push({ s: scene(null, true), v: { t: v.join(' ') }, l: 'sort', c: 'n', t: tr('Sort: number them clockwise', 'Sort karo: ghadi ki disha mein number do'), m: tr('Now neighbours in the list are neighbours on the circle. Only number 1 and the last one are special.', 'Ab list ke padosi circle par bhi padosi hain. Sirf 1 aur aakhri wala special hai.') });
+    const gaps = [[v[n - 1], v[0] + 1440, n - 1, 0, 'o'], ...times(n - 1, (k) => [v[k], v[k + 1], k, k + 1, k])];
+    gaps.forEach((g, j) => {
+      const d = g[1] - g[0], old = best, less = old == null || d < old, A = t[order[g[2]]], B = t[order[g[3]]];
+      S.push({ s: scene(g, true), v: { slice: d, best: old ?? '–' }, e: j ? `${v[g[3]]} − ${v[g[2]]} = ${chip(d, 'y')}` : `${v[0]} + 1440 − ${v[n - 1]} = ${chip(d, 'y')}`, l: j ? 'gap' : 'over', c: less ? 'g' : 'n', ...(old == null ? {} : { p: less ? 0 : 1 }), t: j ? tr(`${A} to ${B}: ${d} minutes`, `${A} se ${B}: ${d} minutes`) : tr(`Across midnight: ${d} minutes`, `Midnight ke paar: ${d} minutes`), m: j ? (less ? tr(`Narrower than ${old}, so this is the new best slice.`, `${old} se patla, isliye yeh naya best slice hai.`) : tr(`The best slice has ${old} minutes. This one does not help.`, `Best slice ${old} minutes ka hai. Isse fayda nahi.`)) : tr(`From ${A} up to 24:00 and on to ${B}. That is why we add 1440, one whole day.`, `${A} se 24:00 tak aur aage ${B} tak. Isliye 1440 jodte hain, yaani poora ek din.`) });
+      if (less) { best = d; where = g; }
+    });
+    S.push({ s: scene(null, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The closest two are ${best} minute${best === 1 ? '' : 's'} apart`, `Sabse kareeb do mein ${best} minute ka farq hai`), m: best ? tr(`${t[order[where[2]]]} and ${t[order[where[3]]]} make the narrowest slice.`, `${t[order[where[2]]]} aur ${t[order[where[3]]]} ka slice sabse patla hai.`) : tr('The same time is there twice, so the slice has no width at all.', 'Ek hi time do baar hai, isliye slice ki chaudai zero hai.') });
+    return S;
+  },
+  unit: tr('pairs compared', 'jodiyan compare ki'),
+  slow: { name: tr('Compare all pairs', 'Saari jodiyan compare karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ t }) => (t.length * (t.length - 1)) / 2 },
+  fast: { name: tr('Only slices', 'Sirf slices'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ t }) => t.length },
+  why: tr('With n candles there are only n slices. More than 1440 times? Then two are equal and the answer is 0.', 'n candles se sirf n slices bante hain. 1440 se zyada times? To do same hain aur answer 0.'),
+});
+</script>
+</body>
+</html>
