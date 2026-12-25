@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 23, name: 'Hash Maps', time: 'O(n)', space: 'O(n)',
-  problem: 'In an unsorted list, find two numbers that add up to the target.',
+  problem: tr('In an unsorted list, find two numbers that add up to the target.', 'Unsorted list mein aise do numbers dhoondo jinka sum target ho.'),
   idea: {
-    title: 'The cloakroom at a party',
-    story: 'Without tickets you search every coat to find yours. With a ticket number the clerk walks straight to the right hook. A hash map is that clerk: give it a key and it goes straight to the place.',
-    map: [['Ticket number', 'The <b class="ty">key</b>'], ['The hook for that ticket', 'Bucket = <b>key % size</b>'], ['What hangs there', 'The <b class="ta">value</b> (an index)']],
-    trick: 'Do not search for a partner. <b>Work out</b> who the partner must be (target − x) and ask the map if it was seen.',
-    when: ['"Have I seen this before?"', 'Counting, grouping or pairing items', 'You want to replace an inner loop'],
-    trap: 'storing x <b>before</b> checking. Then x can pair with itself.',
+    title: tr('The cloakroom at a party', 'Party ka cloakroom'),
+    story: tr('Without tickets you search every coat to find yours. With a ticket number the clerk walks straight to the right hook. A hash map is that clerk: give it a key and it goes straight to the place.', 'Ticket ke bina apna coat dhoondne ke liye har coat dekhna padta hai. Ticket number ho to clerk seedha sahi hook par jata hai. Hash map wahi clerk hai: key do aur woh seedha jagah par pahunch jata hai.'),
+    map: [[tr('Ticket number', 'Ticket number'), tr('The <b class="ty">key</b>', '<b class="ty">Key</b>')], [tr('The hook for that ticket', 'Us ticket ka hook'), tr('Bucket = <b>key % size</b>', 'Bucket = <b>key % size</b>')], [tr('What hangs there', 'Wahan kya tanga hai'), tr('The <b class="ta">value</b> (an index)', '<b class="ta">Value</b> (ek index)')]],
+    trick: tr('Do not search for a partner. <b>Work out</b> who the partner must be (target − x) and ask the map if it was seen.', 'Partner ko dhoondo mat. <b>Calculate</b> karo ki partner kaun hona chahiye (target − x), aur map se poochho ki woh dikha tha ya nahi.'),
+    when: [tr('"Have I seen this before?"', '"Kya yeh pehle dekha hai?"'), tr('Counting, grouping or pairing items', 'Items ginna, group karna ya pair banana'), tr('You want to replace an inner loop', 'Andar wala loop hatana ho')],
+    trap: tr('storing x <b>before</b> checking. Then x can pair with itself.', 'check karne se <b>pehle</b> x store karna. Phir x khud se hi pair ban sakta hai.'),
   },
-  legend: [['y', 'Current x'], ['p', 'Bucket asked'], ['a', 'Stored'], ['g', 'Pair']],
+  legend: [['y', 'Current x'], ['p', tr('Bucket asked', 'Bucket jisse poochha')], ['a', 'Stored'], ['g', 'Pair']],
   badge: (i) => ['TARGET', i.t],
-  ask: 'Is the partner already in the map?',
-  choices: [['Not there: store x', 'map.put(x, i)', 'a'], ['Partner found!', 'return both', 'g']],
-  inputs: [{ key: 'a', label: 'Numbers in any order (2 to 8)', value: '8, 3, 14, 5, 11, 7' }, { key: 't', label: 'Target', value: '16' }],
+  ask: tr('Is the partner already in the map?', 'Kya partner pehle se map mein hai?'),
+  choices: [[tr('Not there: store x', 'Nahi hai: x store karo'), 'map.put(x, i)', 'a'], [tr('Partner found!', 'Partner mil gaya!'), tr('return both', 'dono return karo'), 'g']],
+  inputs: [{ key: 'a', label: tr('Numbers in any order (2 to 8)', 'Numbers, kisi bhi order mein (2 se 8)'), value: '8, 3, 14, 5, 11, 7' }, { key: 't', label: 'Target', value: '16' }],
   parse: (r) => ({ a: ints(r.a, 'Numbers', 2, 8, 0, 99), t: int(r.t, 'Target', 0, 198) }),
   random() { const a = shuffle(Array.from({ length: 40 }, (_, i) => i + 1)).slice(0, 7), j = rand(3, 6); return { a: a.join(', '), t: String(a[rand(0, j - 1)] + a[j]) }; },
   cam: { yaw: -.25, pitch: .5 },
@@ -50,20 +50,20 @@ return new int[]{-1, -1};             //@none`,
       const x = a[i], need = t - x, k = hash(need), at = B[k].find((j) => a[j] === need), v = { x, need, bucket: need < 0 ? '–' : `${need} % ${M} = ${k}` };
       const e = `${op('need =')}${chip(t, 'p')}${op('−')}${chip(x, 'y')}${op('=')}${chip(need, at != null ? 'g' : 'n')}`;
       if (at != null) {
-        S.push({ s: scene(i, k), v, e, l: 'hit', c: 'g', p: 1, t: `${need} is in the map!`, m: `Go straight to bucket #${k}. The partner was stored when we passed index ${at}.` });
-        S.push({ s: scene(i, k, [at, i]), v, e, l: 'hit', c: 'g', t: `Pair: ${need} + ${x} = ${t}`, m: `Answer: indexes <b>[${at}, ${i}]</b>. One walk through the list, no sorting.` });
+        S.push({ s: scene(i, k), v, e, l: 'hit', c: 'g', p: 1, t: tr(`${need} is in the map!`, `${need} map mein hai!`), m: tr(`Go straight to bucket #${k}. The partner was stored when we passed index ${at}.`, `Seedha bucket #${k} par jao. Partner tab store hua tha jab hum index ${at} se guzre the.`) });
+        S.push({ s: scene(i, k, [at, i]), v, e, l: 'hit', c: 'g', t: tr(`Pair: ${need} + ${x} = ${t}`, `Pair: ${need} + ${x} = ${t}`), m: tr(`Answer: indexes <b>[${at}, ${i}]</b>. One walk through the list, no sorting.`, `Answer: indexes <b>[${at}, ${i}]</b>. List par ek hi walk, sorting nahi.`) });
         return S;
       }
-      S.push({ s: scene(i, need < 0 ? null : k), v, e, l: 'miss', c: 'a', p: 0, t: need < 0 ? `${x} is already above the target` : `${need} was not seen yet`, m: `Look in ${need < 0 ? 'the map' : `bucket #${k}`}: no ${need}. Store ${x} in bucket #${hash(x)} (${x} % ${M}) in case its partner comes later.` });
+      S.push({ s: scene(i, need < 0 ? null : k), v, e, l: 'miss', c: 'a', p: 0, t: tr(need < 0 ? `${x} is already above the target` : `${need} was not seen yet`, need < 0 ? `${x} pehle se target se bada hai` : `${need} abhi tak nahi dikha`), m: tr(`Look in ${need < 0 ? 'the map' : `bucket #${k}`}: no ${need}. Store ${x} in bucket #${hash(x)} (${x} % ${M}) in case its partner comes later.`, `${need < 0 ? 'Map' : `Bucket #${k}`} mein dekho: ${need} nahi hai. ${x} ko bucket #${hash(x)} (${x} % ${M}) mein rakho, shayad partner baad mein aaye.`) });
       B[hash(x)].push(i);
     }
-    S.push({ s: scene(null), v: { x: '–', need: '–', bucket: '–' }, l: 'none', c: 'r', t: 'No pair adds up', m: 'Every number asked for its partner and none was found. Return <b>[-1, -1]</b>.' });
+    S.push({ s: scene(null), v: { x: '–', need: '–', bucket: '–' }, l: 'none', c: 'r', t: tr('No pair adds up', 'Koi pair nahi bana'), m: tr('Every number asked for its partner and none was found. Return <b>[-1, -1]</b>.', 'Har number ne apna partner poochha aur kisi ko nahi mila. <b>[-1, -1]</b> return karo.') });
     return S;
   },
   unit: 'checks',
-  slow: { name: 'Try every pair', big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
+  slow: { name: tr('Try every pair', 'Har pair try karo'), big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
   fast: { name: 'Hash map', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
-  why: 'You pay with memory (the map) and buy speed: each question takes one step on average.',
+  why: tr('You pay with memory (the map) and buy speed: each question takes one step on average.', 'Memory (map) dekar speed milti hai: har sawal average mein ek step leta hai.'),
 });
 </script>
 </body>

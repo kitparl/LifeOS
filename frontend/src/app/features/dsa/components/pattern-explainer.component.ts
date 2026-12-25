@@ -1,10 +1,12 @@
-import { Component, ElementRef, HostListener, computed, effect, inject, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ThemeService } from '../../../core/services/theme.service';
 import { PatternSummary } from '../models/dsa.models';
+import { DsaExplainerPreferencesService, ExplainerLanguage } from '../services/dsa-explainer-preferences.service';
 
-/** Sent by public/dsa/pattern/_shared/explainer.js when Escape is pressed inside the iframe. */
+/** Sent by public/dsa/pattern/_shared/explainer.js: Escape was pressed, or a language was chosen. */
 const CLOSE_MESSAGE = 'dsa-explainer:close';
+const LANGUAGE_MESSAGE = /^dsa-explainer:lang:(en|hi)$/;
 
 /**
  * Full-screen host for a pattern's self-contained lesson page
@@ -50,6 +52,7 @@ const CLOSE_MESSAGE = 'dsa-explainer:close';
 })
 export class PatternExplainerComponent {
   private readonly themeService = inject(ThemeService);
+  private readonly preferences = inject(DsaExplainerPreferencesService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
@@ -60,7 +63,9 @@ export class PatternExplainerComponent {
   protected readonly src = computed<SafeResourceUrl>(() => {
     const { number, slug } = this.pattern();
     const folder = `${String(number).padStart(2, '0')}-${encodeURIComponent(slug)}`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(`/dsa/pattern/${folder}/index.html`);
+    // Only the starting values: later changes are applied in place, because a new src would restart the lesson.
+    const query = untracked(() => `theme=${this.themeService.resolved()}&lang=${this.preferences.language()}`);
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`/dsa/pattern/${folder}/index.html?${query}`);
   });
 
   constructor() {
@@ -73,7 +78,10 @@ export class PatternExplainerComponent {
 
   @HostListener('window:message', ['$event'])
   onMessage(event: MessageEvent): void {
-    if (event.source === this.frame().nativeElement.contentWindow && event.data === CLOSE_MESSAGE) this.close();
+    if (event.source !== this.frame().nativeElement.contentWindow) return;
+    if (event.data === CLOSE_MESSAGE) this.close();
+    const language = LANGUAGE_MESSAGE.exec(String(event.data))?.[1];
+    if (language) this.preferences.setLanguage(language as ExplainerLanguage);
   }
 
   protected onLoad(): void {

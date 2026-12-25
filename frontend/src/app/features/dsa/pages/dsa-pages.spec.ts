@@ -137,6 +137,7 @@ describe('DsaOverviewPageComponent', () => {
 });
 
 describe('PatternProblemsPageComponent', () => {
+  const explainerPrefs = `${environment.apiUrl}/preferences/dsa-explainer`;
   const detail: PatternDetail = {
     ...summary('two-pointers', 1, 1),
     problems: [
@@ -154,6 +155,7 @@ describe('PatternProblemsPageComponent', () => {
     const http = setup({ slug: 'two-pointers' }, query$);
     const fixture: ComponentFixture<PatternProblemsPageComponent> = TestBed.createComponent(PatternProblemsPageComponent);
     fixture.detectChanges();
+    http.expectOne(explainerPrefs).flush({ key: 'dsa-explainer', value: null, updated_at: null });
     http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -179,6 +181,7 @@ describe('PatternProblemsPageComponent', () => {
     const http = setup({ slug: 'two-pointers' });
     const fixture = TestBed.createComponent(PatternProblemsPageComponent);
     fixture.detectChanges();
+    http.expectOne(explainerPrefs).flush({ key: 'dsa-explainer', value: null, updated_at: null });
     http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
     fixture.detectChanges();
     const row = fixture.nativeElement.querySelector('[data-testid="dsa-problem-row-hard-draft"]') as HTMLElement;
@@ -199,6 +202,7 @@ describe('PatternProblemsPageComponent', () => {
     const http = setup({ slug: 'two-pointers' });
     const fixture: ComponentFixture<PatternProblemsPageComponent> = TestBed.createComponent(PatternProblemsPageComponent);
     fixture.detectChanges();
+    http.expectOne(explainerPrefs).flush({ key: 'dsa-explainer', value: null, updated_at: null });
     http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -218,16 +222,24 @@ describe('PatternProblemsPageComponent', () => {
     const pressEscapeIn = (source: Window | null) =>
       window.dispatchEvent(new MessageEvent('message', { data: 'dsa-explainer:close', source }));
 
-    expect(open().getAttribute('src')).toBe('/dsa/pattern/01-two-pointers/index.html');
+    expect(open().getAttribute('src')).toMatch(/^\/dsa\/pattern\/01-two-pointers\/index\.html\?theme=(light|dark)&lang=en$/);
     expect(el.querySelector('dialog')?.open).toBeTrue();
     await closedBy(() => (el.querySelector('[data-testid="dsa-explainer-close"]') as HTMLButtonElement).click());
     expect(explainer()).toBeNull();
 
     const frame = open();
+    const src = frame.getAttribute('src');
+    window.dispatchEvent(new MessageEvent('message', { data: 'dsa-explainer:lang:hi', source: frame.contentWindow }));
+    const put = http.expectOne(explainerPrefs);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ value: { language: 'hi' } });
+    fixture.detectChanges();
+    expect(frame.getAttribute('src')).withContext('the open lesson is not restarted').toBe(src);
     pressEscapeIn(window);
     expect(el.querySelector('dialog')?.open).toBeTrue();
     await closedBy(() => pressEscapeIn(frame.contentWindow));
     expect(explainer()).toBeNull();
+    expect(open().getAttribute('src')).withContext('the choice is remembered').toContain('lang=hi');
     http.verify();
   });
 
@@ -235,6 +247,7 @@ describe('PatternProblemsPageComponent', () => {
     const http = setup({ slug: 'two-pointers' });
     const fixture: ComponentFixture<PatternProblemsPageComponent> = TestBed.createComponent(PatternProblemsPageComponent);
     fixture.detectChanges();
+    http.expectOne(explainerPrefs).flush({ key: 'dsa-explainer', value: null, updated_at: null });
     http.expectOne(`${api}/patterns/two-pointers`).flush(detail);
     fixture.detectChanges();
     const button = fixture.nativeElement.querySelector('[data-testid="dsa-pattern-note-button"]') as HTMLButtonElement;

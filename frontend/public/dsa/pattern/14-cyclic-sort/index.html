@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 14, name: 'Cyclic Sort', time: 'O(n)', space: 'O(1)',
-  problem: 'Numbers are 1 to n, but some repeat. Which ones are missing?',
+  problem: tr('Numbers are 1 to n, but some repeat. Which ones are missing?', 'Numbers 1 se n hain, par kuch repeat hain. Kaunse missing hain?'),
   idea: {
-    title: 'Students and numbered seats',
-    story: 'Seats are numbered 1 to n and each student holds a seat number. Ask the student in front of you to go to their own seat, and look at whoever comes back in exchange. At the end, a seat with the wrong student shows a missing number.',
-    map: [['Student’s seat number', 'The <b>value</b>'], ['Their own seat', 'Index <b class="ta">value − 1</b>'], ['Wrong student in a seat', 'That number is <b class="tr">missing</b>']],
-    trick: 'The value itself tells you <b>where it belongs</b>. No comparing between items is needed.',
-    when: ['Values are in a known range like 1..n or 0..n', 'Find missing or duplicate numbers', 'O(n) time with O(1) space is required'],
-    trap: 'moving to the next seat after a swap. Stay, because the <b>new</b> student also needs a seat.',
+    title: tr('Students and numbered seats', 'Students aur numbered seats'),
+    story: tr('Seats are numbered 1 to n and each student holds a seat number. Ask the student in front of you to go to their own seat, and look at whoever comes back in exchange. At the end, a seat with the wrong student shows a missing number.', 'Seats par 1 se n likha hai aur har student ke paas seat number hai. Saamne wale student ko uski apni seat par bhejo aur badle mein jo aaye use dekho. End mein jis seat par galat student hai, woh number missing hai.'),
+    map: [[tr('Student’s seat number', 'Student ka seat number'), tr('The <b>value</b>', '<b>Value</b>')], [tr('Their own seat', 'Uski apni seat'), tr('Index <b class="ta">value − 1</b>', 'Index <b class="ta">value − 1</b>')], [tr('Wrong student in a seat', 'Seat par galat student'), tr('That number is <b class="tr">missing</b>', 'Woh number <b class="tr">missing</b> hai')]],
+    trick: tr('The value itself tells you <b>where it belongs</b>. No comparing between items is needed.', 'Value khud batati hai ki woh <b>kahan ki hai</b>. Items ko aapas mein compare karne ki zaroorat nahi.'),
+    when: [tr('Values are in a known range like 1..n or 0..n', 'Values known range mein hon, jaise 1..n ya 0..n'), tr('Find missing or duplicate numbers', 'Missing ya duplicate numbers dhoondne hon'), tr('O(n) time with O(1) space is required', 'O(n) time aur O(1) space chahiye')],
+    trap: tr('moving to the next seat after a swap. Stay, because the <b>new</b> student also needs a seat.', 'swap ke baad agli seat par chale jana. Wahin ruko, kyunki <b>naye</b> student ko bhi seat chahiye.'),
   },
-  legend: [['y', 'Looking at'], ['b', 'Its home seat'], ['g', 'At home']],
-  ask: 'Swap this number home, or move on?',
-  choices: [['Swap home', 'seat is not taken by a twin', 'b'], ['Move on', 'already right, or a twin sits there', 'a']],
-  inputs: [{ key: 'a', label: 'n numbers, each 1 to n (3 to 9)', value: '3, 1, 5, 4, 2, 7, 3' }],
-  parse(r) { const a = ints(r.a, 'Numbers', 3, 9, 1, 9); if (a.some((v) => v > a.length)) throw new Error(`With ${a.length} numbers, every value must be 1 to ${a.length}.`); return { a }; },
+  legend: [['y', tr('Looking at', 'Ise dekh rahe')], ['b', tr('Its home seat', 'Iski apni seat')], ['g', tr('At home', 'Apni jagah par')]],
+  ask: tr('Swap this number home, or move on?', 'Is number ko ghar bhejein, ya aage badhein?'),
+  choices: [[tr('Swap home', 'Ghar bhejo (swap)'), tr('seat is not taken by a twin', 'seat par twin nahi'), 'b'], [tr('Move on', 'Aage badho'), tr('already right, or a twin sits there', 'sahi jagah, ya twin baitha hai'), 'a']],
+  inputs: [{ key: 'a', label: tr('n numbers, each 1 to n (3 to 9)', 'n numbers, har ek 1 se n (3 se 9)'), value: '3, 1, 5, 4, 2, 7, 3' }],
+  parse(r) { const a = ints(r.a, 'Numbers', 3, 9, 1, 9); if (a.some((v) => v > a.length)) throw bad(`With ${a.length} numbers, every value must be 1 to ${a.length}.`, `${a.length} numbers hain to har value 1 se ${a.length} ke beech honi chahiye.`); return { a }; },
   random() { const n = 7, a = shuffle([1, 2, 3, 4, 5, 6, 7]); a[rand(0, n - 1)] = rand(1, n); return { a: a.join(', ') }; },
   cam: { yaw: -.22, pitch: .5 },
   code: `
@@ -49,18 +49,18 @@ for (int s = 0; s < nums.length; s++) //@scan
     ];
     while (i < n) {
       const v = c[i].v, h = v - 1, swap = c[h].v !== v;
-      S.push({ s: scene(i, h), v: { i, value: v, home: h, swaps }, e: `${chip(v, 'y')}${op('belongs in seat')}${chip(v, 'b')}${op(swap ? 'which holds' : h === i ? '(here)' : 'which already holds')}${h === i ? '' : chip(c[h].v)}`, l: swap ? 'swap' : 'next', c: swap ? 'b' : 'a', p: swap ? 0 : 1,
-        t: swap ? `Send ${v} to seat ${v}` : h === i ? `${v} is at home. Move on` : `Seat ${v} already has a ${v}`, m: swap ? `After the swap, ${v} is home for good. We stay here and look at <b>${c[h].v}</b> next.` : h === i ? 'Right number, right seat.' : `This ${v} is a <b>duplicate</b>. Its seat is taken, so leave it and move on.` });
+      S.push({ s: scene(i, h), v: { i, value: v, home: h, swaps }, e: `${chip(v, 'y')}${op('belongs in seat', 'ki seat hai')}${chip(v, 'b')}${op(swap ? 'which holds' : h === i ? '(here)' : 'which already holds', swap ? 'jahan abhi hai' : h === i ? '(yahin)' : 'jahan pehle se hai')}${h === i ? '' : chip(c[h].v)}`, l: swap ? 'swap' : 'next', c: swap ? 'b' : 'a', p: swap ? 0 : 1,
+        t: tr(swap ? `Send ${v} to seat ${v}` : h === i ? `${v} is at home. Move on` : `Seat ${v} already has a ${v}`, swap ? `${v} ko seat ${v} par bhejo` : h === i ? `${v} apni jagah par hai. Aage badho` : `Seat ${v} par pehle se ${v} hai`), m: tr(swap ? `After the swap, ${v} is home for good. We stay here and look at <b>${c[h].v}</b> next.` : h === i ? 'Right number, right seat.' : `This ${v} is a <b>duplicate</b>. Its seat is taken, so leave it and move on.`, swap ? `Swap ke baad ${v} hamesha ke liye ghar pahunch gaya. Hum yahin rukenge aur ab <b>${c[h].v}</b> ko dekhenge.` : h === i ? 'Sahi number, sahi seat.' : `Yeh ${v} <b>duplicate</b> hai. Iski seat bhari hai, isliye chhodo aur aage badho.`) });
       if (swap) { [c[i], c[h]] = [c[h], c[i]]; swaps++; } else i++;
     }
     const miss = c.map((o, k) => (o.v === k + 1 ? 0 : k + 1)).filter(Boolean);
-    S.push({ s: scene(null, null, true), v: { i: n, missing: miss.join(' ') || 'none', swaps }, l: 'scan', c: 'g', t: miss.length ? `Missing: ${miss.join(', ')}` : 'Nothing is missing', m: miss.length ? `A red seat holds the wrong number, so its own number never appeared. Only ${swaps} swaps were needed.` : `Every seat has its own number after ${swaps} swaps.` });
+    S.push({ s: scene(null, null, true), v: { i: n, missing: miss.join(' ') || 'none', swaps }, l: 'scan', c: 'g', t: tr(miss.length ? `Missing: ${miss.join(', ')}` : 'Nothing is missing', miss.length ? `Missing: ${miss.join(', ')}` : 'Kuch bhi missing nahi'), m: tr(miss.length ? `A red seat holds the wrong number, so its own number never appeared. Only ${swaps} swaps were needed.` : `Every seat has its own number after ${swaps} swaps.`, miss.length ? `Red seat par galat number hai, matlab uska apna number aaya hi nahi. Sirf ${swaps} swaps lage.` : `${swaps} swaps ke baad har seat par apna number hai.`) });
     return S;
   },
   unit: 'steps',
-  slow: { name: 'Search the list for each number', big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.reduce((s, _, i) => s + (a.indexOf(i + 1) + 1 || a.length), 0) },
+  slow: { name: tr('Search the list for each number', 'Har number ko list mein dhoondo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.reduce((s, _, i) => s + (a.indexOf(i + 1) + 1 || a.length), 0) },
   fast: { name: 'Cyclic sort', big: 'O(n)', grow: (n) => 3 * n, count: ({ a }, s) => s.length - 1 + a.length },
-  why: 'Each swap puts one number home forever, so there can be at most n − 1 swaps in total.',
+  why: tr('Each swap puts one number home forever, so there can be at most n − 1 swaps in total.', 'Har swap ek number ko hamesha ke liye ghar pahuncha deta hai, isliye total swaps n − 1 se zyada nahi.'),
 });
 </script>
 </body>

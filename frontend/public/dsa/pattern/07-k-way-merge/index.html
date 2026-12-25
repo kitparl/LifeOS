@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 7, name: 'K-way Merge', time: 'O(N log k)', space: 'O(k)',
-  problem: 'Join three sorted lists into one sorted list.',
+  problem: tr('Join three sorted lists into one sorted list.', 'Teen sorted lists ko jod kar ek sorted list banao.'),
   idea: {
-    title: 'Three queues, one gate',
-    story: 'Three queues are each already sorted by height, shortest in front. To make one sorted line, look only at the person in front of each queue and let the shortest one through. Then the next person in that queue steps up.',
-    map: [['Front of each queue', 'The list <b class="ty">heads</b> in a heap'], ['Shortest goes through', '<b>poll()</b> the smallest'], ['Next one steps up', 'Push that list’s next item']],
-    trick: 'The smallest remaining item must be at the front of <b>some</b> list. So compare k fronts, never all N items.',
-    when: ['Several sorted lists, arrays or files', 'K-th smallest across sorted rows', 'Merging streams that are already in order'],
-    trap: 'pushing every item into the heap. Keep just <b>one item per list</b> in it.',
+    title: tr('Three queues, one gate', 'Teen lines, ek gate'),
+    story: tr('Three queues are each already sorted by height, shortest in front. To make one sorted line, look only at the person in front of each queue and let the shortest one through. Then the next person in that queue steps up.', 'Teen lines hain, har ek height se sorted, sabse chhota aage. Ek sorted line banane ke liye bas har line ke sabse aage wale ko dekho aur sabse chhote ko andar bhejo. Phir us line ka agla insaan aage aata hai.'),
+    map: [[tr('Front of each queue', 'Har line ka pehla insaan'), tr('The list <b class="ty">heads</b> in a heap', 'Heap mein lists ke <b class="ty">heads</b>')], [tr('Shortest goes through', 'Sabse chhota andar jaye'), tr('<b>poll()</b> the smallest', 'Sabse chhote ko <b>poll()</b>')], [tr('Next one steps up', 'Agla insaan aage aaye'), tr('Push that list’s next item', 'Us list ka agla item push karo')]],
+    trick: tr('The smallest remaining item must be at the front of <b>some</b> list. So compare k fronts, never all N items.', 'Bacha hua sabse chhota item <b>kisi na kisi</b> list ke sabse aage hi hoga. Isliye sirf k fronts compare karo, saare N items nahi.'),
+    when: [tr('Several sorted lists, arrays or files', 'Kai sorted lists, arrays ya files'), tr('K-th smallest across sorted rows', 'Sorted rows mein K-th smallest'), tr('Merging streams that are already in order', 'Pehle se order wale streams merge karna')],
+    trap: tr('pushing every item into the heap. Keep just <b>one item per list</b> in it.', 'heap mein saare items daal dena. <b>Har list ka sirf ek item</b> rakho.'),
   },
-  legend: [['y', 'Fronts (in the heap)'], ['g', 'Merged']],
-  ask: 'Which front goes out next?',
-  choices: [['List A', 'front of A', 'a'], ['List B', 'front of B', 'b'], ['List C', 'front of C', 'p']],
-  inputs: ['A', 'B', 'C'].map((k, i) => ({ key: k, label: `List ${k}, sorted (1 to 4)`, value: ['1, 6, 9', '2, 3, 11', '4, 7, 8'][i] })),
-  parse: (r) => ({ L: ['A', 'B', 'C'].map((k) => { const v = ints(r[k], `List ${k}`, 1, 4, -99, 99); if (v.some((x, i) => i && x < v[i - 1])) throw new Error(`List ${k} must go from small to big.`); return v; }) }),
+  legend: [['y', tr('Fronts (in the heap)', 'Fronts (heap mein)')], ['g', 'Merged']],
+  ask: tr('Which front goes out next?', 'Agla kaunsa front bahar jayega?'),
+  choices: [['List A', tr('front of A', 'A ka front'), 'a'], ['List B', tr('front of B', 'B ka front'), 'b'], ['List C', tr('front of C', 'C ka front'), 'p']],
+  inputs: ['A', 'B', 'C'].map((k, i) => ({ key: k, label: tr(`List ${k}, sorted (1 to 4)`, `List ${k}, sorted (1 se 4)`), value: ['1, 6, 9', '2, 3, 11', '4, 7, 8'][i] })),
+  parse: (r) => ({ L: ['A', 'B', 'C'].map((k) => { const v = ints(r[k], `List ${k}`, 1, 4, -99, 99); if (v.some((x, i) => i && x < v[i - 1])) throw bad(`List ${k} must go from small to big.`, `List ${k} chhote se bade order mein honi chahiye.`); return v; }) }),
   random: () => Object.fromEntries(['A', 'B', 'C'].map((k) => [k, randList(3, 1, 40).sort((a, b) => a - b).join(', ')])),
   cam: { yaw: -.25, pitch: .7 },
   code: `
@@ -54,16 +54,16 @@ return out;                           //@done`,
     while (out.length < N) {
       const live = [0, 1, 2].filter((i) => at[i] < L[i].length), best = live.reduce((m, i) => (L[i][at[i]] < L[m][at[m]] ? i : m), live[0]), v = L[best][at[best]];
       S.push({ s: scene(), v: { fronts: live.map((i) => L[i][at[i]]).join(' '), smallest: v, merged: out.length }, e: `${op('min(')}${live.map((i) => chip(L[i][at[i]], T[i])).join('')}${op(')')}${op('=')}${chip(v, 'g')}`, l: ['take', 'push'], c: T[best], p: best,
-        t: `${v} from list ${K[best]} is the smallest`, m: `Only ${live.length} front${live.length > 1 ? 's need' : ' needs'} checking. ${at[best] + 1 < L[best].length ? `Then <b>${L[best][at[best] + 1]}</b> steps up in list ${K[best]}.` : `List ${K[best]} is now empty.`}` });
+        t: tr(`${v} from list ${K[best]} is the smallest`, `List ${K[best]} ka ${v} sabse chhota hai`), m: tr(`Only ${live.length} front${live.length > 1 ? 's need' : ' needs'} checking. ${at[best] + 1 < L[best].length ? `Then <b>${L[best][at[best] + 1]}</b> steps up in list ${K[best]}.` : `List ${K[best]} is now empty.`}`, `Sirf ${live.length} front${live.length > 1 ? 's' : ''} check karna hai. ${at[best] + 1 < L[best].length ? `Phir list ${K[best]} mein <b>${L[best][at[best] + 1]}</b> aage aayega.` : `List ${K[best]} ab khaali hai.`}`) });
       out.push([best, at[best]++]);
     }
-    S.push({ s: scene(), v: { fronts: 'none', smallest: '–', merged: N }, l: 'done', c: 'g', t: 'One sorted list', m: `<b>${out.map(([i, j]) => L[i][j]).join(', ')}</b>. The heap never held more than 3 items.` });
+    S.push({ s: scene(), v: { fronts: 'none', smallest: '–', merged: N }, l: 'done', c: 'g', t: tr('One sorted list', 'Ek sorted list taiyaar'), m: tr(`<b>${out.map(([i, j]) => L[i][j]).join(', ')}</b>. The heap never held more than 3 items.`, `<b>${out.map(([i, j]) => L[i][j]).join(', ')}</b>. Heap mein kabhi 3 se zyada items nahi the.`) });
     return S;
   },
   unit: 'comparisons',
-  slow: { name: 'Search all items each time', big: 'O(N²)', grow: (n) => n * n / 2, count: ({ L }) => { const n = L.flat().length; return n * (n + 1) / 2; } },
-  fast: { name: 'Heap of 3 fronts', big: 'O(N log k)', grow: (n) => n * 2, count: ({ L }) => L.flat().length * 2 },
-  why: 'The cost depends on the number of <b>lists</b> (k), not on the number of items waiting in them.',
+  slow: { name: tr('Search all items each time', 'Har baar saare items dekho'), big: 'O(N²)', grow: (n) => n * n / 2, count: ({ L }) => { const n = L.flat().length; return n * (n + 1) / 2; } },
+  fast: { name: tr('Heap of 3 fronts', '3 fronts ka heap'), big: 'O(N log k)', grow: (n) => n * 2, count: ({ L }) => L.flat().length * 2 },
+  why: tr('The cost depends on the number of <b>lists</b> (k), not on the number of items waiting in them.', 'Kharcha <b>lists</b> ki ginti (k) par depend karta hai, unmein kitne items hain us par nahi.'),
 });
 </script>
 </body>

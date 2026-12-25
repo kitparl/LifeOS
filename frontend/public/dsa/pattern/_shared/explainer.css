@@ -32,9 +32,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-o
 #app{height:100vh;height:100dvh;display:grid;max-width:1500px;margin:auto;gap:10px;padding:12px;position:relative;
 grid-template-columns:minmax(0,1.62fr) minmax(330px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;
 grid-template-areas:"head head" "scene tabs" "scene pane" "play pane" "ctl pane"}
-.head{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0}
+.head{grid-area:head;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name lang tools" "prob lang tools";align-items:center;column-gap:8px;min-width:0}
 .framed .head{padding-right:46px;min-height:36px}
-.head>div{flex:1;min-width:0}
+.head h1{grid-area:name}.head p{grid-area:prob}
+.tools{grid-area:tools;display:flex;gap:8px}
+.lang{grid-area:lang;justify-self:end;display:flex;border:1px solid var(--btnline);border-radius:9px;overflow:hidden}
+.lang button{border:0;border-radius:0}
+.lang .sel{background:var(--pri);color:#fff}
 .head h1{font-size:21px;letter-spacing:-.5px;line-height:1.15}
 .head h1 small{font-size:11px;letter-spacing:1.5px;color:var(--a);font-weight:750;margin-right:7px}
 .head p{font-size:12.5px;color:var(--muted);line-height:1.3;margin-top:2px}
@@ -128,7 +132,9 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 @media(max-height:700px){.port[data-tab=code] .scene{display:none}.port[data-tab=code] #app{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "tabs" "pane" "ctl"}}
 .port .pane,.land .pane{padding:9px 10px}
 .port .head h1,.land .head h1{font-size:17px}
-.port .head p{font-size:11.5px}
+.port .head{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name lang" "prob tools";row-gap:6px}
+.port.framed .head{padding-right:0}.port.framed .lang{margin-right:46px}
+.port .head p{font-size:11.5px;margin:0}
 .land .head p{display:none}
 .port .head button,.land .head button{padding:7px 9px;font-size:11.5px}
 .port .tabs button,.land .tabs button{padding:6px 2px}
@@ -143,4 +149,5 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 .port .ctl,.land .ctl{padding:4px 10px 8px}
 .land .ctl{padding-bottom:5px}
 .port .badge,.land .badge{font-size:14px;padding:2px 9px}
-@media(max-width:380px){.port .head button span{display:none}.port .acts button{font-size:11.5px}}
+@media(max-height:620px){.port[data-tab=code] :is(.head p,.tools){display:none}}
+@media(max-width:380px){.port .head button{padding:6px 5px;font-size:11px}.port .head h1{font-size:14.5px;letter-spacing:-.6px}.port .head h1 small{margin-right:4px;letter-spacing:.5px}.port .acts button{font-size:11.5px}}

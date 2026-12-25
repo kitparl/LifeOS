@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 6, name: 'Two Heaps', time: 'O(log n) per add', space: 'O(n)',
-  problem: 'Numbers keep arriving. Know the median at every moment.',
+  problem: tr('Numbers keep arriving. Know the median at every moment.', 'Numbers aate ja rahe hain. Har pal median pata hona chahiye.'),
   idea: {
-    title: 'Splitting a class by height',
-    story: 'Shorter students stand on the left and taller ones on the right, in equal groups. Only two people matter: the tallest on the left and the shortest on the right. The middle height is always between them.',
-    map: [['Short group, tallest in front', '<b class="ta">low</b>: max-heap'], ['Tall group, shortest in front', '<b class="tb">high</b>: min-heap'], ['Moving one person across', '<b class="tp">Rebalance</b> the sizes']],
-    trick: 'You never need full sorting. Keep the two <b>middle</b> values on top of two heaps and the median is ready instantly.',
-    when: ['Median of a stream of numbers', 'Splitting data into a small half and a big half', 'You need the largest of one group and smallest of another'],
-    trap: 'forgetting to rebalance. If one side grows by 2, its top is no longer the middle.',
+    title: tr('Splitting a class by height', 'Class ko height se baantna'),
+    story: tr('Shorter students stand on the left and taller ones on the right, in equal groups. Only two people matter: the tallest on the left and the shortest on the right. The middle height is always between them.', 'Chhote students left mein aur lambe right mein, barabar groups mein. Sirf do log matter karte hain: left ka sabse lamba aur right ka sabse chhota. Beech ki height hamesha inhi ke beech hoti hai.'),
+    map: [[tr('Short group, tallest in front', 'Chhota group, sabse lamba aage'), tr('<b class="ta">low</b>: max-heap', '<b class="ta">low</b>: max-heap')], [tr('Tall group, shortest in front', 'Lamba group, sabse chhota aage'), tr('<b class="tb">high</b>: min-heap', '<b class="tb">high</b>: min-heap')], [tr('Moving one person across', 'Ek insaan ko us paar bhejna'), tr('<b class="tp">Rebalance</b> the sizes', 'Sizes <b class="tp">balance</b> karo')]],
+    trick: tr('You never need full sorting. Keep the two <b>middle</b> values on top of two heaps and the median is ready instantly.', 'Poori sorting ki zaroorat nahi. <b>Beech</b> ki do values ko do heaps ke top par rakho, median turant mil jata hai.'),
+    when: [tr('Median of a stream of numbers', 'Aate hue numbers ka median'), tr('Splitting data into a small half and a big half', 'Data ko chhote aur bade half mein baantna'), tr('You need the largest of one group and smallest of another', 'Ek group ka sabse bada aur doosre ka sabse chhota chahiye')],
+    trap: tr('forgetting to rebalance. If one side grows by 2, its top is no longer the middle.', 'balance karna bhool jana. Ek side 2 se badi ho gayi to uska top ab middle nahi raha.'),
   },
-  legend: [['a', 'Low half'], ['b', 'High half'], ['y', 'New number']],
-  ask: 'Where should this go, or do the sides need balancing?',
-  choices: [['To LOW', 'x ≤ low top', 'a'], ['Balance', 'sizes differ by 2', 'p'], ['To HIGH', 'x > low top', 'b']],
-  inputs: [{ key: 'a', label: 'Numbers as they arrive (2 to 8)', value: '5, 9, 12, 2, 7, 15, 3' }],
+  legend: [['a', 'Low half'], ['b', 'High half'], ['y', tr('New number', 'Naya number')]],
+  ask: tr('Where should this go, or do the sides need balancing?', 'Yeh kahan jayega, ya pehle balance karna hai?'),
+  choices: [[tr('To LOW', 'LOW mein'), 'x ≤ low top', 'a'], ['Balance', tr('sizes differ by 2', 'sizes mein farak'), 'p'], [tr('To HIGH', 'HIGH mein'), 'x > low top', 'b']],
+  inputs: [{ key: 'a', label: tr('Numbers as they arrive (2 to 8)', 'Numbers, jis order mein aate hain (2 se 8)'), value: '5, 9, 12, 2, 7, 15, 3' }],
   parse: (r) => ({ a: ints(r.a, 'Numbers', 2, 8, -99, 99) }),
   random: () => ({ a: randList(7, 1, 40).join(', ') }),
   code: `
@@ -58,23 +58,23 @@ double median() {                     //@med
     const v = (x) => ({ new: x, 'low size': low.length, 'high size': high.length, median: low.length ? median() : '–' });
     a.forEach((x, i) => {
       const toLow = !low.length || x <= a[low[0]];
-      S.push({ s: scene(i, true), v: v(x), e: low.length ? `${chip(x, 'y')}${op(toLow ? '≤' : '&gt;')}${chip(a[low[0]], 'a')}${op('top of low')}` : `${op('first number')}${chip(x, 'y')}`, l: toLow ? 'low' : 'high', c: toLow ? 'a' : 'b', p: toLow ? 0 : 2,
-        t: toLow ? `${x} belongs to the small half` : `${x} belongs to the big half`, m: low.length ? `The biggest small number is ${a[low[0]]}. ${x} is ${toLow ? 'not bigger, so it goes LOW' : 'bigger, so it goes HIGH'}.` : 'Low is empty, so the first number goes there.' });
+      S.push({ s: scene(i, true), v: v(x), e: low.length ? `${chip(x, 'y')}${op(toLow ? '≤' : '&gt;')}${chip(a[low[0]], 'a')}${op('top of low', 'low ka top')}` : `${op('first number', 'pehla number')}${chip(x, 'y')}`, l: toLow ? 'low' : 'high', c: toLow ? 'a' : 'b', p: toLow ? 0 : 2,
+        t: tr(toLow ? `${x} belongs to the small half` : `${x} belongs to the big half`, toLow ? `${x} chhote half ka hai` : `${x} bade half ka hai`), m: tr(low.length ? `The biggest small number is ${a[low[0]]}. ${x} is ${toLow ? 'not bigger, so it goes LOW' : 'bigger, so it goes HIGH'}.` : 'Low is empty, so the first number goes there.', low.length ? `Chhote numbers mein sabse bada ${a[low[0]]} hai. ${x} ${toLow ? 'usse bada nahi, isliye LOW mein jayega' : 'usse bada hai, isliye HIGH mein jayega'}.` : 'Low khaali hai, isliye pehla number wahin jayega.') });
       (toLow ? low : high).push(i); sort();
       const big = low.length > high.length + 1 ? low : high.length > low.length ? high : null;
       if (big) {
         const out = big[0], other = big === low ? 'HIGH' : 'LOW';
-        S.push({ s: scene(i), v: v(x), e: `${chip(`low ${low.length}`, 'a')}${op('vs')}${chip(`high ${high.length}`, 'b')}`, l: 'bal', c: 'p', p: 1, t: 'Sides are uneven. Balance', m: `Move the top number <b>${a[out]}</b> to ${other}. It sits closest to the middle, so the order stays correct.` });
+        S.push({ s: scene(i), v: v(x), e: `${chip(`low ${low.length}`, 'a')}${op('vs')}${chip(`high ${high.length}`, 'b')}`, l: 'bal', c: 'p', p: 1, t: tr('Sides are uneven. Balance', 'Dono side barabar nahi. Balance karo'), m: tr(`Move the top number <b>${a[out]}</b> to ${other}. It sits closest to the middle, so the order stays correct.`, `Top number <b>${a[out]}</b> ko ${other} mein bhejo. Woh middle ke sabse paas hai, isliye order sahi rehta hai.`) });
         big.shift(); (big === low ? high : low).push(out); sort();
       }
     });
-    S.push({ s: scene(n), v: v('–'), l: 'med', c: 'g', e: `${op('median')}${chip(median(), 'g')}`, t: `Median is ${median()}`, m: low.length > high.length ? 'Odd count: the median is the top of LOW.' : `Even count: average of the two tops, ${a[low[0]]} and ${a[high[0]]}.` });
+    S.push({ s: scene(n), v: v('–'), l: 'med', c: 'g', e: `${op('median')}${chip(median(), 'g')}`, t: tr(`Median is ${median()}`, `Median hai ${median()}`), m: tr(low.length > high.length ? 'Odd count: the median is the top of LOW.' : `Even count: average of the two tops, ${a[low[0]]} and ${a[high[0]]}.`, low.length > high.length ? 'Odd count: median LOW ka top hai.' : `Even count: dono tops ka average, ${a[low[0]]} aur ${a[high[0]]}.`) });
     return S;
   },
   unit: 'moves',
-  slow: { name: 'Sort after every add', big: 'O(n² log n) total', grow: (n) => n * n * Math.log2(n), count({ a }) { let c = 0; for (let i = 1; i <= a.length; i++) c += Math.round(i * Math.log2(i + 1)); return c; } },
+  slow: { name: tr('Sort after every add', 'Har baar sort karo'), big: 'O(n² log n) total', grow: (n) => n * n * Math.log2(n), count({ a }) { let c = 0; for (let i = 1; i <= a.length; i++) c += Math.round(i * Math.log2(i + 1)); return c; } },
   fast: { name: 'Two heaps', big: 'O(n log n) total', grow: (n) => n * Math.log2(n), count({ a }) { let c = 0; for (let i = 1; i <= a.length; i++) c += Math.round(Math.log2(i + 1)); return c; } },
-  why: 'A heap only fixes one short path when a number arrives. It never re-sorts everything.',
+  why: tr('A heap only fixes one short path when a number arrives. It never re-sorts everything.', 'Naya number aane par heap sirf ek chhota raasta theek karta hai. Sab kuch dobara sort nahi karta.'),
 });
 </script>
 </body>

@@ -11,22 +11,22 @@
 <script>
 Explainer({
   n: 19, name: 'Graphs', time: 'O(V + E)', space: 'O(V)',
-  problem: 'What is the smallest number of hops from A to every other place?',
+  problem: tr('What is the smallest number of hops from A to every other place?', 'A se har jagah pahunchne mein kam se kam kitne hops lagte hain?'),
   idea: {
-    title: 'Ripples in a pond',
-    story: 'Drop a stone at A. The first ripple touches all places 1 hop away, the next one those 2 hops away. The first time a ripple touches a place is always the shortest way there.',
-    map: [['The ripple edge', 'A <b class="ta">queue</b> of places to visit'], ['Already wet', '<b>visited</b> set'], ['Ripple number', '<b class="tg">distance</b> in hops']],
-    trick: 'A queue serves whoever came first. So near places are always finished <b>before</b> far ones (BFS).',
-    when: ['Fewest steps when every edge costs the same', 'Connected things: friends, cities, web links', 'Edges with different costs: use Dijkstra instead'],
-    trap: 'marking a node visited when it <b>leaves</b> the queue. Mark it when it <b>enters</b>, or it is added twice.',
+    title: tr('Ripples in a pond', 'Talaab mein lehrein'),
+    story: tr('Drop a stone at A. The first ripple touches all places 1 hop away, the next one those 2 hops away. The first time a ripple touches a place is always the shortest way there.', 'A par patthar giraao. Pehli lehar 1 hop door ki saari jagah chhooti hai, agli lehar 2 hop door ki. Lehar jab kisi jagah ko pehli baar chhooti hai, wahi wahan ka sabse chhota raasta hai.'),
+    map: [[tr('The ripple edge', 'Lehar ka kinara'), tr('A <b class="ta">queue</b> of places to visit', 'Visit karne wali jagahon ki <b class="ta">queue</b>')], [tr('Already wet', 'Pehle se geela'), tr('<b>visited</b> set', '<b>visited</b> set')], [tr('Ripple number', 'Lehar ka number'), tr('<b class="tg">distance</b> in hops', 'Hops mein <b class="tg">distance</b>')]],
+    trick: tr('A queue serves whoever came first. So near places are always finished <b>before</b> far ones (BFS).', 'Queue mein jo pehle aaya woh pehle jata hai. Isliye paas ki jagah hamesha door wali se <b>pehle</b> khatam hoti hai (BFS).'),
+    when: [tr('Fewest steps when every edge costs the same', 'Fewest steps, jab har edge ka cost same ho'), tr('Connected things: friends, cities, web links', 'Judi hui cheezein: dost, cities, web links'), tr('Edges with different costs: use Dijkstra instead', 'Edges ke cost alag hon to Dijkstra use karo')],
+    trap: tr('marking a node visited when it <b>leaves</b> the queue. Mark it when it <b>enters</b>, or it is added twice.', 'node ko queue se <b>nikalte</b> waqt visited mark karna. <b>Daalte</b> waqt mark karo, warna do baar add hoga.'),
   },
-  legend: [['y', 'Current'], ['a', 'In the queue'], ['g', 'Finished']],
-  ask: 'Look at the highlighted road. What now?',
-  choices: [['Visit it', 'new: dist + 1, enqueue', 'a'], ['Skip', 'already visited', 'n'], ['Next in queue', 'no more neighbours', 'g']],
-  inputs: [{ key: 'e', label: 'Roads like A-B, letters A to G', value: 'A-B, A-C, B-D, C-D, C-E, D-F, E-F, F-G' }],
+  legend: [['y', 'Current'], ['a', tr('In the queue', 'Queue mein')], ['g', tr('Finished', 'Ho gaya')]],
+  ask: tr('Look at the highlighted road. What now?', 'Highlighted road dekho. Ab kya?'),
+  choices: [[tr('Visit it', 'Visit karo'), tr('new: dist + 1, enqueue', 'naya: dist + 1, enqueue'), 'a'], ['Skip', tr('already visited', 'pehle se visited'), 'n'], [tr('Next in queue', 'Queue ka agla'), tr('no more neighbours', 'aur neighbours nahi'), 'g']],
+  inputs: [{ key: 'e', label: tr('Roads like A-B, letters A to G', 'Roads jaise A-B, letters A se G'), value: 'A-B, A-C, B-D, C-D, C-E, D-F, E-F, F-G' }],
   parse(r) {
-    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-G])\s*-\s*([A-G])$/); if (!m || m[1] === m[2]) throw new Error('Write roads like A-B, B-C using letters A to G.'); return [m[1], m[2]].sort(); });
-    if (e.length > 10 || !e.flat().includes('A')) throw new Error('Use at most 10 roads, and include A.');
+    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-G])\s*-\s*([A-G])$/); if (!m || m[1] === m[2]) throw bad('Write roads like A-B, B-C using letters A to G.', 'Roads aise likho: A-B, B-C. Letters A se G.'); return [m[1], m[2]].sort(); });
+    if (e.length > 10 || !e.flat().includes('A')) throw bad('Use at most 10 roads, and include A.', 'Zyada se zyada 10 roads, aur A zaroor ho.');
     return { e: [...new Map(e.map((x) => [x.join(), x])).values()] };
   },
   random() { const V = [...'ABCDEFG'], s = new Set(); for (let k = 1; k < 7; k++) s.add(`${V[rand(Math.max(0, k - 3), k - 1)]}-${V[k]}`); while (s.size < 8) { const i = rand(0, 4); s.add(`${V[i]}-${V[rand(i + 1, Math.min(6, i + 3))]}`); } return { e: [...s].join(', ') }; },
@@ -57,26 +57,26 @@ while (!queue.isEmpty()) {
       ...q.map((v, k) => Box(`q${v}`, -Math.max(4, V.length * .9) / 2 + .55 + k * .9, 0, 2.8, v, 'a', { w: .7, h: .5, d: .6 })),
     ];
     const v = (n) => ({ node: n, queue: q.join(' ') || 'empty', visited: Object.keys(dist).length });
-    S.push({ s: scene(), v: v('–'), l: 'start', c: 'a', p: 2, t: 'Drop the stone at A', m: 'A is 0 hops from itself. Put it in the queue, then take the first one out.' });
+    S.push({ s: scene(), v: v('–'), l: 'start', c: 'a', p: 2, t: tr('Drop the stone at A', 'A par patthar giraao'), m: tr('A is 0 hops from itself. Put it in the queue, then take the first one out.', 'A khud se 0 hops door hai. Use queue mein daalo, phir pehle wale ko nikalo.') });
     while (q.length) {
       const u = q.shift();
       for (const w of adj[u]) {
         looks++;
         const fresh = dist[w] == null;
-        S.push({ s: scene(u, w), v: v(u), e: `${chip(u, 'y')}${op('→')}${chip(w, fresh ? 'a' : 'n')}${op(fresh ? `${dist[u]} + 1 =` : 'already')}${chip(fresh ? dist[u] + 1 : dist[w], fresh ? 'a' : 'n')}`, l: fresh ? 'new' : 'old', c: fresh ? 'a' : 'n', p: fresh ? 0 : 1, t: fresh ? `${w} is new: ${dist[u] + 1} hop${dist[u] ? 's' : ''}` : `${w} was already reached`, m: fresh ? `First touch means shortest way. Write down ${dist[u] + 1} and add ${w} to the end of the queue.` : `It has ${dist[w]} hop${dist[w] === 1 ? '' : 's'}. This road cannot be shorter, so skip it.` });
+        S.push({ s: scene(u, w), v: v(u), e: `${chip(u, 'y')}${op('→')}${chip(w, fresh ? 'a' : 'n')}${op(fresh ? `${dist[u]} + 1 =` : 'already', fresh ? `${dist[u]} + 1 =` : 'pehle se')}${chip(fresh ? dist[u] + 1 : dist[w], fresh ? 'a' : 'n')}`, l: fresh ? 'new' : 'old', c: fresh ? 'a' : 'n', p: fresh ? 0 : 1, t: tr(fresh ? `${w} is new: ${dist[u] + 1} hop${dist[u] ? 's' : ''}` : `${w} was already reached`, fresh ? `${w} naya hai: ${dist[u] + 1} hop${dist[u] ? 's' : ''}` : `${w} par pehle hi pahunch chuke`), m: tr(fresh ? `First touch means shortest way. Write down ${dist[u] + 1} and add ${w} to the end of the queue.` : `It has ${dist[w]} hop${dist[w] === 1 ? '' : 's'}. This road cannot be shorter, so skip it.`, fresh ? `Pehli baar chhua matlab sabse chhota raasta. ${dist[u] + 1} likho aur ${w} ko queue ke end mein daalo.` : `Uska distance ${dist[w]} hop${dist[w] === 1 ? '' : 's'} hai. Yeh road usse chhoti nahi ho sakti, isliye skip.`) });
         if (fresh) { dist[w] = dist[u] + 1; q.push(w); }
       }
       done.add(u);
-      if (q.length) S.push({ s: scene(u), v: v(u), l: 'poll', c: 'g', p: 2, t: `${u} is finished`, m: `All its roads are checked. Next at the front of the queue: <b>${q[0]}</b>.` });
+      if (q.length) S.push({ s: scene(u), v: v(u), l: 'poll', c: 'g', p: 2, t: tr(`${u} is finished`, `${u} ho gaya`), m: tr(`All its roads are checked. Next at the front of the queue: <b>${q[0]}</b>.`, `Iski saari roads check ho gayi. Queue mein sabse aage: <b>${q[0]}</b>.`) });
     }
     const lost = V.filter((x) => dist[x] == null);
-    S.push({ s: scene(), v: v('–'), l: 'poll', c: 'g', t: 'All shortest hops found', m: `${Object.entries(dist).map(([k, d]) => `${k}: <b>${d}</b>`).join(', ')}.${lost.length ? ` ${lost.join(', ')} cannot be reached.` : ''}` });
+    S.push({ s: scene(), v: v('–'), l: 'poll', c: 'g', t: tr('All shortest hops found', 'Saare shortest hops mil gaye'), m: tr(`${Object.entries(dist).map(([k, d]) => `${k}: <b>${d}</b>`).join(', ')}.${lost.length ? ` ${lost.join(', ')} cannot be reached.` : ''}`, `${Object.entries(dist).map(([k, d]) => `${k}: <b>${d}</b>`).join(', ')}.${lost.length ? ` ${lost.join(', ')} tak nahi pahunch sakte.` : ''}`) });
     return S;
   },
   unit: 'steps', sizes: [5, 10, 15, 20, 1e4, 1e6],
-  slow: { name: 'Try every path', big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count({ e }) { const adj = {}; e.forEach(([a, b]) => { (adj[a] ??= []).push(b); (adj[b] ??= []).push(a); }); let c = 0; const go = (u, seen) => { for (const w of adj[u]) { c++; if (!seen.includes(w)) go(w, [...seen, w]); } }; go('A', ['A']); return c; } },
-  fast: { name: 'BFS with a queue', big: 'O(V + E)', grow: (n) => 3 * n, count: ({ e }) => 2 * e.length },
-  why: 'Each place enters the queue once, and each road is looked at from its two ends.',
+  slow: { name: tr('Try every path', 'Har path try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count({ e }) { const adj = {}; e.forEach(([a, b]) => { (adj[a] ??= []).push(b); (adj[b] ??= []).push(a); }); let c = 0; const go = (u, seen) => { for (const w of adj[u]) { c++; if (!seen.includes(w)) go(w, [...seen, w]); } }; go('A', ['A']); return c; } },
+  fast: { name: tr('BFS with a queue', 'Queue ke saath BFS'), big: 'O(V + E)', grow: (n) => 3 * n, count: ({ e }) => 2 * e.length },
+  why: tr('Each place enters the queue once, and each road is looked at from its two ends.', 'Har jagah queue mein ek baar aati hai, aur har road apne do ends se dekhi jati hai.'),
 });
 </script>
 </body>

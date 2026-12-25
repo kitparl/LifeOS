@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 11, name: 'Greedy Techniques', time: 'O(n)', space: 'O(1)',
-  problem: 'Each number is your longest jump from there. Can you reach the end?',
+  problem: tr('Each number is your longest jump from there. Can you reach the end?', 'Har number batata hai ki wahan se max kitna jump kar sakte ho. End tak pahunch sakte ho?'),
   idea: {
-    title: 'Crossing a river on stones',
-    story: 'Each stone tells how far you can jump from it. You do not plan every route. While walking, you only remember the farthest stone you could reach so far. If you ever stand beyond that point, you are stuck.',
-    map: [['Farthest stone in range', '<b class="ta">reach</b>'], ['A better stone appears', 'reach = max(reach, i + jump)'], ['Water in front of you', '<b class="tr">i > reach</b>: stuck']],
-    trick: 'One number is enough. If you can reach stone 5, you can also reach every stone before it, so only the <b>farthest</b> matters.',
-    when: ['The best local choice never hurts later', 'Scheduling, jumping, fuel stops, boats', 'You can say in one line why the choice is safe'],
-    trap: 'being greedy without a reason. Coins 1, 3, 4 for amount 6: taking 4 first is <b>wrong</b>. That needs dynamic programming.',
+    title: tr('Crossing a river on stones', 'Pattharon par nadi paar karna'),
+    story: tr('Each stone tells how far you can jump from it. You do not plan every route. While walking, you only remember the farthest stone you could reach so far. If you ever stand beyond that point, you are stuck.', 'Har patthar batata hai ki wahan se kitni door jump kar sakte ho. Har raasta plan karne ki zaroorat nahi. Chalte hue bas yaad rakho ki ab tak sabse door kahan pahunch sakte ho. Agar kabhi us point se aage khade ho, to phans gaye.'),
+    map: [[tr('Farthest stone in range', 'Range ka sabse door patthar'), tr('<b class="ta">reach</b>', '<b class="ta">reach</b>')], [tr('A better stone appears', 'Behtar patthar mila'), tr('reach = max(reach, i + jump)', 'reach = max(reach, i + jump)')], [tr('Water in front of you', 'Aage sirf paani'), tr('<b class="tr">i > reach</b>: stuck', '<b class="tr">i > reach</b>: phans gaye')]],
+    trick: tr('One number is enough. If you can reach stone 5, you can also reach every stone before it, so only the <b>farthest</b> matters.', 'Ek number kaafi hai. Patthar 5 tak pahunch sakte ho to usse pehle ke har patthar tak bhi. Isliye sirf <b>sabse door</b> wala matter karta hai.'),
+    when: [tr('The best local choice never hurts later', 'Abhi ki best choice baad mein nuksan na kare'), tr('Scheduling, jumping, fuel stops, boats', 'Scheduling, jumping, fuel stops, boats'), tr('You can say in one line why the choice is safe', 'Ek line mein bata sako ki choice safe kyun hai')],
+    trap: tr('being greedy without a reason. Coins 1, 3, 4 for amount 6: taking 4 first is <b>wrong</b>. That needs dynamic programming.', 'bina reason ke greedy hona. Coins 1, 3, 4 aur amount 6: pehle 4 lena <b>galat</b> hai. Wahan dynamic programming chahiye.'),
   },
-  legend: [['y', 'You'], ['a', 'Within reach'], ['g', 'Goal']],
-  ask: 'Does this stone change the farthest reach?',
-  choices: [['Extend reach', 'i + jump is farther', 'a'], ['No change', 'not farther', 'n'], ['Stuck', 'i > reach', 'r']],
-  inputs: [{ key: 'a', label: 'Jump lengths 0 to 9 (2 to 10)', value: '2, 3, 1, 1, 0, 2, 1, 4' }],
+  legend: [['y', tr('You', 'Tum')], ['a', tr('Within reach', 'Reach ke andar')], ['g', 'Goal']],
+  ask: tr('Does this stone change the farthest reach?', 'Kya yeh patthar sabse door wali reach badalta hai?'),
+  choices: [[tr('Extend reach', 'Reach badhao'), tr('i + jump is farther', 'i + jump zyada door'), 'a'], [tr('No change', 'Koi change nahi'), tr('not farther', 'zyada door nahi'), 'n'], [tr('Stuck', 'Phans gaye'), 'i > reach', 'r']],
+  inputs: [{ key: 'a', label: tr('Jump lengths 0 to 9 (2 to 10)', 'Jump lengths 0 se 9 (2 se 10)'), value: '2, 3, 1, 1, 0, 2, 1, 4' }],
   parse: (r) => ({ a: ints(r.a, 'Jumps', 2, 10, 0, 9) }),
   random: () => ({ a: [rand(1, 3), ...randList(7, 0, 3)].join(', ') }),
   code: `
@@ -50,24 +50,24 @@ return true;                          //@win`,
     for (let i = 0; i < n; i++) {
       const v = { i, jump: a[i], 'i + jump': i + a[i], reach };
       if (i > reach) {
-        S.push({ s: scene(i, false, 'bad'), v, e: `${op('i')}${chip(i, 'r')}${op('&gt;')}${chip(reach, 'a')}${op('reach')}`, l: 'stuck', c: 'r', p: 2, t: `Stone ${i} is out of range`, m: `No earlier stone could jump past ${reach}.` });
-        S.push({ s: scene(i, false, 'bad'), v, l: 'stuck', c: 'r', t: 'Cannot reach the end', m: 'Return <b>false</b>. We knew it in one walk, without trying a single route.' });
+        S.push({ s: scene(i, false, 'bad'), v, e: `${op('i')}${chip(i, 'r')}${op('&gt;')}${chip(reach, 'a')}${op('reach')}`, l: 'stuck', c: 'r', p: 2, t: tr(`Stone ${i} is out of range`, `Patthar ${i} range se bahar hai`), m: tr(`No earlier stone could jump past ${reach}.`, `Pehle ka koi bhi patthar ${reach} se aage jump nahi kar saka.`) });
+        S.push({ s: scene(i, false, 'bad'), v, l: 'stuck', c: 'r', t: tr('Cannot reach the end', 'End tak nahi pahunch sakte'), m: tr('Return <b>false</b>. We knew it in one walk, without trying a single route.', '<b>false</b> return karo. Ek hi walk mein pata chal gaya, koi raasta try kiye bina.') });
         return S;
       }
       const ext = i + a[i] > reach, e = `${chip(i, 'y')}${op('+')}${chip(a[i], 'y')}${op(ext ? '&gt;' : '≤')}${chip(reach, 'a')}${op('reach')}`;
-      S.push({ s: scene(i, true), v, e, l: ext ? 'ext' : 'same', c: ext ? 'a' : 'n', p: ext ? 0 : 1, t: ext ? `Farther! Reach becomes ${i + a[i]}` : `Reach stays ${reach}`, m: ext ? `From stone ${i} you can jump ${a[i]}. That beats the old reach of ${reach}.` : `Stone ${i} only gets you to ${i + a[i]}. An earlier stone already goes as far or farther.` });
+      S.push({ s: scene(i, true), v, e, l: ext ? 'ext' : 'same', c: ext ? 'a' : 'n', p: ext ? 0 : 1, t: tr(ext ? `Farther! Reach becomes ${i + a[i]}` : `Reach stays ${reach}`, ext ? `Aur door! Reach ab ${i + a[i]}` : `Reach ${reach} hi rahegi`), m: tr(ext ? `From stone ${i} you can jump ${a[i]}. That beats the old reach of ${reach}.` : `Stone ${i} only gets you to ${i + a[i]}. An earlier stone already goes as far or farther.`, ext ? `Patthar ${i} se ${a[i]} jump kar sakte ho. Yeh purani reach ${reach} se zyada hai.` : `Patthar ${i} sirf ${i + a[i]} tak le jata hai. Pehle ka koi patthar itna ya isse door pahuncha chuka hai.`) });
       reach = Math.max(reach, i + a[i]);
       if (reach >= n - 1) {
-        S.push({ s: scene(i, false, 'win'), v: { ...v, reach }, l: 'win', c: 'g', t: 'The end is within reach', m: `reach ${reach} covers the last stone (${n - 1}). Return <b>true</b> and stop early.` });
+        S.push({ s: scene(i, false, 'win'), v: { ...v, reach }, l: 'win', c: 'g', t: tr('The end is within reach', 'End reach ke andar hai'), m: tr(`reach ${reach} covers the last stone (${n - 1}). Return <b>true</b> and stop early.`, `reach ${reach} last patthar (${n - 1}) ko cover karti hai. <b>true</b> return karo aur yahin ruk jao.`) });
         return S;
       }
     }
     return S;
   },
   unit: 'steps', sizes: [10, 20, 30, 50, 1e4, 1e6],
-  slow: { name: 'Try every route', big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => { let c = 0; const go = (i) => { c++; if (i >= a.length - 1 || c > 5000) return; for (let k = 1; k <= a[i]; k++) go(i + k); }; go(0); return c; } },
+  slow: { name: tr('Try every route', 'Har raasta try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => { let c = 0; const go = (i) => { c++; if (i >= a.length - 1 || c > 5000) return; for (let k = 1; k <= a[i]; k++) go(i + k); }; go(0); return c; } },
   fast: { name: 'Greedy reach', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
-  why: 'Different routes to the same stone are all the same to us. Greedy keeps only the one fact that matters.',
+  why: tr('Different routes to the same stone are all the same to us. Greedy keeps only the one fact that matters.', 'Ek hi patthar tak pahunchne ke alag raaste hamare liye same hain. Greedy sirf woh ek baat rakhta hai jo matter karti hai.'),
 });
 </script>
 </body>

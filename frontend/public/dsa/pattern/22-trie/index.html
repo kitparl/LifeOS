@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 22, name: 'Trie', time: 'O(word length)', space: 'O(total letters)',
-  problem: 'Store words so that finding all words with a prefix is instant.',
+  problem: tr('Store words so that finding all words with a prefix is instant.', 'Words aise store karo ki kisi prefix wale saare words turant mil jayein.'),
   idea: {
-    title: 'How your phone suggests words',
-    story: 'Typing "ca" narrows the keyboard to words like cat and car. Those words share the same first steps, like one road that later splits. You walk the road letter by letter, and everything beyond is a suggestion.',
-    map: [['One road for a shared start', 'Shared <b class="ta">prefix nodes</b>'], ['The road splits', 'A new <b class="tb">child</b>'], ['A house on the road', '<b class="tg">isWord</b> = true']],
-    trick: 'Words with the same beginning <b>share</b> the same nodes. The cost depends on the word length, not on how many words are stored.',
-    when: ['Autocomplete and "starts with"', 'Many words checked against the same text', 'Word search on a board'],
-    trap: 'forgetting the <b>isWord</b> mark. Without it, "ca" looks like a stored word just because "cat" exists.',
+    title: tr('How your phone suggests words', 'Phone words kaise suggest karta hai'),
+    story: tr('Typing "ca" narrows the keyboard to words like cat and car. Those words share the same first steps, like one road that later splits. You walk the road letter by letter, and everything beyond is a suggestion.', '"ca" type karte hi keyboard cat aur car jaise words dikhata hai. In words ke pehle kadam same hain, jaise ek road jo aage jakar do mein bant jati hai. Tum letter by letter chalte ho, aur aage ka sab kuch suggestion hai.'),
+    map: [[tr('One road for a shared start', 'Same shuruaat ki ek road'), tr('Shared <b class="ta">prefix nodes</b>', 'Shared <b class="ta">prefix nodes</b>')], [tr('The road splits', 'Road bant jati hai'), tr('A new <b class="tb">child</b>', 'Naya <b class="tb">child</b>')], [tr('A house on the road', 'Road par ek ghar'), tr('<b class="tg">isWord</b> = true', '<b class="tg">isWord</b> = true')]],
+    trick: tr('Words with the same beginning <b>share</b> the same nodes. The cost depends on the word length, not on how many words are stored.', 'Same shuruaat wale words same nodes <b>share</b> karte hain. Kharcha word ki length par hai, kitne words store hain us par nahi.'),
+    when: [tr('Autocomplete and "starts with"', 'Autocomplete aur "starts with"'), tr('Many words checked against the same text', 'Bahut saare words ko ek hi text se check karna'), tr('Word search on a board', 'Board par word search')],
+    trap: tr('forgetting the <b>isWord</b> mark. Without it, "ca" looks like a stored word just because "cat" exists.', '<b>isWord</b> mark karna bhool jana. Uske bina "ca" bhi word lagega, sirf isliye ki "cat" hai.'),
   },
-  legend: [['y', 'You are here'], ['a', 'Path'], ['g', 'End of a word']],
-  ask: 'Is there already a node for this letter?',
-  choices: [['Reuse', 'the child exists', 'a'], ['Create', 'new node', 'b'], ['Mark end', 'isWord = true', 'g']],
-  inputs: [{ key: 'w', label: 'Words, 1 to 4 letters each (2 to 5)', value: 'cat, car, do, cart' }, { key: 'p', label: 'Prefix to search', value: 'ca' }],
-  parse(r) { const w = r.w.toLowerCase().split(',').map((s) => letters(s, 'Words', 1, 4)); if (w.length < 2 || w.length > 5) throw new Error('Enter 2 to 5 words.'); return { w: [...new Set(w)], p: letters(r.p.toLowerCase(), 'Prefix', 1, 4) }; },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Path', 'Raasta')], ['g', tr('End of a word', 'Word ka end')]],
+  ask: tr('Is there already a node for this letter?', 'Is letter ka node pehle se hai?'),
+  choices: [['Reuse', tr('the child exists', 'child hai'), 'a'], [tr('Create', 'Banao'), tr('new node', 'naya node'), 'b'], [tr('Mark end', 'End mark karo'), 'isWord = true', 'g']],
+  inputs: [{ key: 'w', label: tr('Words, 1 to 4 letters each (2 to 5)', 'Words, 1 se 4 letters (2 se 5 words)'), value: 'cat, car, do, cart' }, { key: 'p', label: tr('Prefix to search', 'Kaunsa prefix dhoondna hai'), value: 'ca' }],
+  parse(r) { const w = r.w.toLowerCase().split(',').map((s) => letters(s, 'Words', 1, 4)); if (w.length < 2 || w.length > 5) throw bad('Enter 2 to 5 words.', '2 se 5 words daalo.'); return { w: [...new Set(w)], p: letters(r.p.toLowerCase(), 'Prefix', 1, 4) }; },
   random() { const g = [['sun', 'sum', 'set', 'sea'], ['tap', 'tar', 'top', 'to'], ['be', 'bee', 'bat', 'bad'], ['go', 'got', 'gap', 'he']][rand(0, 3)]; return { w: shuffle(g).join(', '), p: g[rand(0, 3)].slice(0, rand(1, 2)) }; },
   cam: { yaw: -.22, pitch: .14 }, pace: 1500,
   code: `
@@ -62,25 +62,25 @@ boolean startsWith(String prefix) {
       word = `insert "${x}"`;
       for (let i = 0; i < x.length; i++) {
         const k = x.slice(0, i), n = x.slice(0, i + 1), has = made.has(n);
-        S.push({ s: scene(k, x), v: v(x[i], k), e: [...x].map((c, j) => chip(c, j < i ? 'a' : j === i ? 'y' : 'n')).join(''), l: i ? (has ? 're' : 'new') : ['start', has ? 're' : 'new'], c: has ? 'a' : 'b', p: has ? 0 : 1, t: has ? `“${x[i]}” is already there. Reuse it` : `No “${x[i]}” here. Create it`, m: has ? 'An earlier word starts the same way, so we share its node and use no new memory.' : `Add a child “${x[i]}” below ${k ? `“${k}”` : 'the root'} and step into it.` });
+        S.push({ s: scene(k, x), v: v(x[i], k), e: [...x].map((c, j) => chip(c, j < i ? 'a' : j === i ? 'y' : 'n')).join(''), l: i ? (has ? 're' : 'new') : ['start', has ? 're' : 'new'], c: has ? 'a' : 'b', p: has ? 0 : 1, t: tr(has ? `“${x[i]}” is already there. Reuse it` : `No “${x[i]}” here. Create it`, has ? `“${x[i]}” pehle se hai. Reuse karo` : `“${x[i]}” yahan nahi hai. Banao`), m: tr(has ? 'An earlier word starts the same way, so we share its node and use no new memory.' : `Add a child “${x[i]}” below ${k ? `“${k}”` : 'the root'} and step into it.`, has ? 'Ek purana word bhi aise hi shuru hota hai, isliye uska node share karte hain. Nayi memory nahi lagi.' : `${k ? `“${k}”` : 'Root'} ke neeche child “${x[i]}” jodo aur us par jao.`) });
         made.add(n);
       }
-      S.push({ s: scene(x, x), v: v('–', x), l: 'end', c: 'g', p: 2, t: `“${x}” ends here`, m: `Mark this node as a word. The path alone does not say that “${x}” was stored.` }); ends.add(x);
+      S.push({ s: scene(x, x), v: v('–', x), l: 'end', c: 'g', p: 2, t: tr(`“${x}” ends here`, `“${x}” yahan khatam hota hai`), m: tr(`Mark this node as a word. The path alone does not say that “${x}” was stored.`, `Is node ko word mark karo. Sirf raasta hone se pata nahi chalta ki “${x}” store hua tha.`) }); ends.add(x);
     }
     word = `find "${p}…"`;
     for (let i = 0; i < p.length; i++) {
       const k = p.slice(0, i), n = p.slice(0, i + 1);
-      if (!made.has(n)) { S.push({ s: scene(k, p), v: v(p[i], k), l: 'miss', c: 'r', t: `No word starts with “${p}”`, m: `There is no “${p[i]}” after ${k ? `“${k}”` : 'the root'}. Stop at once and return <b>false</b>.` }); return S; }
-      S.push({ s: scene(n, p), v: v(p[i], n), e: [...p].map((c, j) => chip(c, j <= i ? 'a' : 'n')).join(''), l: 'walk', c: 'a', t: `Search: step to “${p[i]}”`, m: `Just follow the letter. The other words were never looked at.` });
+      if (!made.has(n)) { S.push({ s: scene(k, p), v: v(p[i], k), l: 'miss', c: 'r', t: tr(`No word starts with “${p}”`, `“${p}” se koi word shuru nahi hota`), m: tr(`There is no “${p[i]}” after ${k ? `“${k}”` : 'the root'}. Stop at once and return <b>false</b>.`, `${k ? `“${k}”` : 'Root'} ke baad “${p[i]}” nahi hai. Turant ruko aur <b>false</b> return karo.`) }); return S; }
+      S.push({ s: scene(n, p), v: v(p[i], n), e: [...p].map((c, j) => chip(c, j <= i ? 'a' : 'n')).join(''), l: 'walk', c: 'a', t: tr(`Search: step to “${p[i]}”`, `Search: “${p[i]}” par jao`), m: tr(`Just follow the letter. The other words were never looked at.`, `Bas letter ko follow karo. Baaki words ko dekha hi nahi.`) });
     }
     const hit = w.filter((x) => x.startsWith(p));
-    S.push({ s: scene(null, p, true), v: v('–', p), l: 'ok', c: 'g', t: `${hit.length} word${hit.length > 1 ? 's' : ''} start with “${p}”`, m: `Everything below this node matches: <b>${hit.join(', ')}</b>. Only ${p.length} step${p.length > 1 ? 's' : ''} to get here.` });
+    S.push({ s: scene(null, p, true), v: v('–', p), l: 'ok', c: 'g', t: tr(`${hit.length} word${hit.length > 1 ? 's' : ''} start with “${p}”`, `“${p}” se ${hit.length} word${hit.length > 1 ? 's' : ''} shuru hote hain`), m: tr(`Everything below this node matches: <b>${hit.join(', ')}</b>. Only ${p.length} step${p.length > 1 ? 's' : ''} to get here.`, `Is node ke neeche sab match hai: <b>${hit.join(', ')}</b>. Yahan tak sirf ${p.length} step${p.length > 1 ? 's' : ''} lage.`) });
     return S;
   },
-  unit: 'letters compared in a search',
-  slow: { name: 'Check every word', big: 'O(words · length)', grow: (n) => n * 5, count: ({ w, p }) => w.reduce((s, x) => { let i = 0; while (i < p.length && x[i] === p[i]) i++; return s + Math.min(p.length, i + 1); }, 0) },
-  fast: { name: 'Walk the trie', big: 'O(length)', grow: () => 5, count: ({ p }) => p.length },
-  why: 'A million stored words do not matter. A 5-letter prefix always takes 5 steps.',
+  unit: tr('letters compared in a search', 'search mein compare hue letters'),
+  slow: { name: tr('Check every word', 'Har word check karo'), big: 'O(words · length)', grow: (n) => n * 5, count: ({ w, p }) => w.reduce((s, x) => { let i = 0; while (i < p.length && x[i] === p[i]) i++; return s + Math.min(p.length, i + 1); }, 0) },
+  fast: { name: tr('Walk the trie', 'Trie par chalo'), big: 'O(length)', grow: () => 5, count: ({ p }) => p.length },
+  why: tr('A million stored words do not matter. A 5-letter prefix always takes 5 steps.', 'Dus lakh words store hon, tab bhi farak nahi. 5 letter ka prefix hamesha 5 steps leta hai.'),
 });
 </script>
 </body>

@@ -19,7 +19,7 @@ pattern/
 |---|---|
 | `n, name, problem, time, space` | Header and complexity |
 | `idea` | `title, story, map [[real, code]], trick, when [], trap` |
-| `inputs, parse(raw), random()` | "Your input" fields. `parse` validates and throws an `Error` with a readable message |
+| `inputs, parse(raw), random()` | "Your input" fields. `parse` validates and throws `bad(...)` with a readable message |
 | `choices` | Move buttons `[label, sub, tone]` |
 | `code` | Java. End a line with `//@tag` so that steps can highlight it by name |
 | `run(input)` | Returns the list of steps |
@@ -28,6 +28,13 @@ pattern/
 A step is `{ s: scene items, t: title, m: message, c: tone, l: code tags, p: index of the right choice, v: variables, e: equation, ch: own choices }`.
 Scene items (`Box, Ball, Pin, Text, Tile, Link, Row`) need a unique `id`. Keep the id the same between steps and the
 engine animates the move. Tones: `a` teal, `b` orange, `g` green, `r` red, `p` purple, `y` yellow, `n` neutral.
+
+## Languages
+
+Every text a reader sees is written as `tr('English', 'Hinglish')`, right where it is used. Input errors use
+`throw bad('English', 'Hinglish')`, and words inside an equation use `op('English', 'Hinglish')`. A plain string shows the same in both.
+English is the default. The app saves the reader's choice in their account (preference `dsa-explainer`) and passes it as `?lang=hi`.
+A page opened on its own remembers it in the browser.
 
 Nothing may scroll. Text shrinks to fit, so keep a message under about 170 characters and code under 48 columns and 20 lines.
 

@@ -26,22 +26,26 @@ function Row(id, arr, opts = {}) {
 
 /* ---------- small helpers for lesson text and input ---------- */
 const chip = (v, tone = 'n') => `<span class="c${tone}">${v}</span>`;
-const op = (v) => `<i>${v}</i>`;
+const op = (v, hi) => (hi ? `<i data-hi="${hi}">${v}</i>` : `<i>${v}</i>`);
+/** A text in both languages. The engine shows the one the reader has chosen. */
+const tr = (en, hi) => ({ en, hi });
+/** An input error in both languages: `throw bad('...', '...')`. */
+const bad = (en, hi) => Object.assign(new Error(en), { hi });
 const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const randList = (n, lo, hi) => Array.from({ length: n }, () => rand(lo, hi));
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function int(s, name, lo, hi) {
-  if (!/^\s*[-+]?\d+\s*$/.test(s) || +s < lo || +s > hi) throw new Error(`${name} must be a whole number from ${lo} to ${hi}.`);
+  if (!/^\s*[-+]?\d+\s*$/.test(s) || +s < lo || +s > hi) throw bad(`${name} must be a whole number from ${lo} to ${hi}.`, `${name}: ${lo} se ${hi} ke beech poora number daalo.`);
   return +s;
 }
 function ints(s, name, min, max, lo, hi) {
   const parts = s.split(',').map((v) => v.trim());
-  if (parts.length < min || parts.length > max) throw new Error(`${name}: enter ${min} to ${max} numbers separated by commas.`);
+  if (parts.length < min || parts.length > max) throw bad(`${name}: enter ${min} to ${max} numbers separated by commas.`, `${name}: ${min} se ${max} numbers daalo, comma ke saath.`);
   return parts.map((v) => int(v, name, lo, hi));
 }
 function letters(s, name, min, max, re = /^[a-z]+$/) {
   s = s.trim();
-  if (s.length < min || s.length > max || !re.test(s)) throw new Error(`${name}: use ${min} to ${max} valid characters (example in the box).`);
+  if (s.length < min || s.length > max || !re.test(s)) throw bad(`${name}: use ${min} to ${max} valid characters (example in the box).`, `${name}: ${min} se ${max} sahi characters daalo (example box mein hai).`);
   return s;
 }
 
@@ -59,35 +63,47 @@ function Explainer(L) {
   const wanted = new URLSearchParams(location.search).get('theme');
   root.dataset.theme = root.dataset.theme || (['light', 'dark'].includes(wanted) ? wanted : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 
+  /* ----- language: English unless the reader chose Hinglish. The app passes ?lang= and saves the choice;
+     a page opened on its own remembers it in this browser. ----- */
+  const LANG_KEY = 'dsa-explainer-lang', LANGS = [['en', 'English'], ['hi', 'Hinglish']];
+  const saved = () => { try { return localStorage.getItem(LANG_KEY); } catch { return null; } };
+  let lang = (framed ? new URLSearchParams(location.search).get('lang') : saved()) === 'hi' ? 'hi' : 'en';
+  const tx = (v) => (v && v.en !== undefined ? v[lang] : v ?? '');
+  /** Fixed page text: remembered, so that switching the language can refill it in place. */
+  const fixed = [];
+  const st = (v) => `<span data-tx="${fixed.push(v) - 1}">${tx(v)}</span>`;
+
   /* ----- page skeleton ----- */
   body.classList.toggle('framed', framed);
   body.innerHTML = `<div id="app">
-<header class="head"><div><h1><small>${String(L.n).padStart(2, '0')}</small>${esc(L.name)}</h1><p>${L.problem}</p></div>
-${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</button>'}
-<button id="quiz" aria-pressed="false" title="Hide the answers and predict each move">? <span>Quiz me</span></button>
-<button id="edit" aria-expanded="false" title="Use your own input">✎ <span>Your input</span></button></header>
+<header class="head"><h1><small>${String(L.n).padStart(2, '0')}</small>${esc(L.name)}</h1>
+<div class="lang" role="group" aria-label="Language">${LANGS.map(([k, t]) => `<button data-lang-to="${k}">${t}</button>`).join('')}</div>
+<p>${st(L.problem)}</p>
+<div class="tools">${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</button>'}
+<button id="quiz" aria-pressed="false">? ${st('Quiz me')}</button>
+<button id="edit" aria-expanded="false">✎ ${st(tr('Your input', 'Apna input'))}</button></div></header>
 <section class="scene"><canvas id="cv" role="img" aria-label="3D view of the current step"></canvas>
-<div class="hud"><div class="legend">${(L.legend || []).map(([c, t]) => `<span class="t${c}">● ${t}</span>`).join('')}</div><div class="badge" id="badge"></div></div>
-<div class="foot"><span>↔ Drag to rotate</span><button id="view">⟳ Reset view</button></div></section>
+<div class="hud"><div class="legend">${(L.legend || []).map(([c, t]) => `<span class="t${c}">● ${st(t)}</span>`).join('')}</div><div class="badge" id="badge"></div></div>
+<div class="foot"><span>↔ ${st(tr('Drag to rotate', 'Ghumane ke liye drag karo'))}</span><button id="view">⟳ Reset view</button></div></section>
 <nav class="tabs" role="tablist">${[['play', 'Steps'], ['idea', 'Idea'], ['code', 'Java code'], ['compare', 'Compare']].map(([k, t]) => `<button role="tab" id="tab-${k}" data-tab="${k}">${t}</button>`).join('')}</nav>
 <section class="play" id="play"><div class="eq" id="eq"></div><div class="say" id="say" aria-live="polite"></div><div class="acts" id="acts"></div></section>
-<section class="pane" id="idea"><div class="story cy"><span class="lab">IN REAL LIFE</span><br><b>${L.idea.title}</b><p>${L.idea.story}</p></div>
-<div class="map">${L.idea.map.map(([a, b]) => `<span>${a}</span><i>→</i><span>${b}</span>`).join('')}</div>
-<div><span class="lab">THE TRICK</span><p>${L.idea.trick}</p></div>
-<div><span class="lab">USE IT WHEN YOU SEE</span><ul>${L.idea.when.map((t) => `<li>${t}</li>`).join('')}</ul></div>
-<div class="trap"><b class="tr">Common mistake:</b> ${L.idea.trap}</div></section>
+<section class="pane" id="idea"><div class="story cy"><span class="lab">${st(tr('IN REAL LIFE', 'REAL LIFE MEIN'))}</span><br><b>${st(L.idea.title)}</b><p>${st(L.idea.story)}</p></div>
+<div class="map">${L.idea.map.map(([a, b]) => `<span>${st(a)}</span><i>→</i><span>${st(b)}</span>`).join('')}</div>
+<div><span class="lab">${st(tr('THE TRICK', 'ASLI TRICK'))}</span><p>${st(L.idea.trick)}</p></div>
+<div><span class="lab">${st(tr('USE IT WHEN YOU SEE', 'KAB USE KARNA HAI'))}</span><ul>${L.idea.when.map((t) => `<li>${st(t)}</li>`).join('')}</ul></div>
+<div class="trap"><b class="tr">${st(tr('Common mistake:', 'Aam galti:'))}</b> ${st(L.idea.trap)}</div></section>
 <section class="pane" id="code"><div class="vars" id="vars"></div><div class="code" id="lines"></div>
 <div class="big"><span>Time <b class="ta">${L.time}</b></span><span>Space <b class="ta">${L.space}</b></span></div></section>
-<section class="pane" id="compare"><span class="lab">SAME INPUT, TWO WAYS</span>
-<div class="race">${['slow', 'fast'].map((k) => `<div class="metric"><small>${L[k].name}</small><b class="${k === 'slow' ? 'tb' : 'ta'}" id="${k}N">0</b><small>${L[k].unit || L.unit || 'steps'} · ${L[k].big}</small><div class="bar"><div id="${k}B" style="background:var(--${k === 'slow' ? 'b' : 'a'})"></div></div></div>`).join('')}</div>
-<button class="primary" id="race">▶ Race them</button><p class="note" id="raceSay"></p>
-<div class="scale"><span class="lab">NOW MAKE THE INPUT BIGGER</span><div class="track"><input type="range" id="size" min="0" max="${(L.sizes || [10, 100, 1e3, 1e4, 1e5, 1e6]).length - 1}" value="2" aria-label="Input size"><b id="sizeN"></b></div>
-<p><span>${L.slow.name}</span><b class="tb" id="slowT"></b></p><p><span>${L.fast.name}</span><b class="ta" id="fastT"></b></p></div>
-<p class="note">${L.why}</p></section>
+<section class="pane" id="compare"><span class="lab">${st(tr('SAME INPUT, TWO WAYS', 'SAME INPUT, DO TAREEKE'))}</span>
+<div class="race">${['slow', 'fast'].map((k) => `<div class="metric"><small>${st(L[k].name)}</small><b class="${k === 'slow' ? 'tb' : 'ta'}" id="${k}N">0</b><small>${st(L[k].unit || L.unit || 'steps')} · ${L[k].big}</small><div class="bar"><div id="${k}B" style="background:var(--${k === 'slow' ? 'b' : 'a'})"></div></div></div>`).join('')}</div>
+<button class="primary" id="race"></button><p class="note" id="raceSay"></p>
+<div class="scale"><span class="lab">${st(tr('NOW MAKE THE INPUT BIGGER', 'AB INPUT BADA KARO'))}</span><div class="track"><input type="range" id="size" min="0" max="${(L.sizes || [10, 100, 1e3, 1e4, 1e5, 1e6]).length - 1}" value="2" aria-label="Input size"><b id="sizeN"></b></div>
+<p>${st(L.slow.name)}<b class="tb" id="slowT"></b></p><p>${st(L.fast.name)}<b class="ta" id="fastT"></b></p></div>
+<p class="note">${st(L.why)}</p></section>
 <section class="ctl"><div class="track"><input type="range" id="seek" min="0" value="0" aria-label="Step"><span id="count"></span></div>
 <div class="btns"><button id="reset">↻ Reset</button><button id="prev">← Back</button><button id="auto">▶ Play</button><button class="primary" id="next">Next →</button></div></section>
-<form class="ask" id="ask" hidden>${L.inputs.map((f) => `<label>${f.label}<input name="${f.key}" value="${esc(f.value)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}
-<span class="err" id="err" role="alert"></span><div><button type="button" id="random">Random</button><button class="primary">Use this</button></div></form></div>`;
+<form class="ask" id="ask" hidden>${L.inputs.map((f) => `<label>${st(f.label)}<input name="${f.key}" value="${esc(f.value)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}
+<span class="err" id="err" role="alert"></span><div><button type="button" id="random">Random</button><button class="primary">${st(tr('Use this', 'Yeh use karo'))}</button></div></form></div>`;
   const $ = (id) => document.getElementById(id);
   document.title = `${L.name} · Explained`;
 
@@ -100,7 +116,7 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
     (m, c, v, k) => `<span class="${c ? 'c' : v ? 'v' : 'k'}">${m}</span>`);
 
   /* ----- state ----- */
-  let input, steps = [], pos = 0, tab = 'idea', quiz = false, shown = true, note = null, noteTimer, playing = false, timer, raceTimer, score = [0, 0], shake = 0;
+  let input, steps = [], pos = 0, tab = 'idea', quiz = false, shown = true, note = null, noteTimer, playing = false, timer, raceTimer, score = [0, 0], shake = 0, raced = false;
   const step = () => steps[pos];
   const choicesOf = (s) => s.ch || L.choices || [];
 
@@ -112,23 +128,24 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
     const cut = 100 / steps.length;
     $('seek').style.setProperty('--trk', `linear-gradient(90deg,${steps.map((s, i) => `var(--${s.c || 'n'}) ${i * cut}% ${(i + 1) * cut}%`).join(',')})`);
     bounds = measure(); live.clear();
-    raceShow(0); $('raceSay').textContent = 'Run both on the input you see in 3D.';
+    raced = false; raceShow(0);
     update();
   }
 
   function update() {
     const s = step(), hide = quiz && !shown && s.p != null, last = pos === steps.length - 1;
-    const tone = note ? note.c : hide ? 'p' : s.c || 'n';
+    const right = note === 'right', wrong = Number.isInteger(note), tone = right ? 'g' : wrong ? 'r' : hide ? 'p' : s.c || 'n';
     const [bl, bv, bc = 'p'] = s.b || (L.badge && L.badge(input)) || [];
     $('badge').hidden = bl == null; $('badge').className = `badge c${bc}`; $('badge').innerHTML = `<small>${bl}</small>${bv}`;
     $('eq').hidden = !s.e; $('eq').innerHTML = s.e || '';
-    const title = note ? note.t : hide ? s.q || L.ask || 'What is the next move?' : s.t;
-    const msg = note ? note.m : hide ? 'Look at the 3D view, then pick a move below.' : s.m;
+    if (lang === 'hi') for (const i of $('eq').querySelectorAll('[data-hi]')) i.textContent = i.dataset.hi;
+    const title = right ? `${tx(tr('Correct!', 'Sahi!'))} ${tx(s.t)}` : wrong ? tx(tr(`Not “${tx(choicesOf(s)[note][0])}” here`, `Yahan “${tx(choicesOf(s)[note][0])}” nahi`)) : hide ? tx(s.q || L.ask) : tx(s.t);
+    const msg = hide ? tx(tr('Look at the 3D view, then pick a move below.', '3D view dekho, phir neeche se move chuno.')) : tx(s.m);
     $('say').innerHTML = `<b class="t t${tone}">${title}</b><p>${msg}</p>`;
     $('say').style.borderLeftColor = `var(--${tone})`;
     const ch = choicesOf(s);
     $('acts').hidden = !ch.length;
-    $('acts').innerHTML = ch.map(([label, sub, c], i) => `<button class="c${c || 'n'}" data-i="${i}" ${s.p == null || playing || (quiz && shown) ? 'disabled' : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('');
+    $('acts').innerHTML = ch.map(([label, sub, c], i) => `<button class="c${c || 'n'}" data-i="${i}" ${s.p == null || playing || (quiz && shown) ? 'disabled' : ''}>${tx(label)}${sub ? `<small>${tx(sub)}</small>` : ''}</button>`).join('');
     $('vars').innerHTML = Object.entries(s.v || {}).map(([k, v]) => `<div class="var"><small>${k}</small><b>${v}</b></div>`).join('');
     const on = hide ? [] : [].concat(s.l || []);
     $('lines').innerHTML = code.map((c, i) => `<div class="${c.tags.some((t) => t && on.includes(t)) ? 'hl' : ''}" style="--h:var(--${s.c || 'n'});--h-bg:var(--${s.c || 'n'}-bg)"><u>${i + 1}</u>${paint(c.text) || ' '}</div>`).join('');
@@ -136,7 +153,7 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
     $('count').textContent = quiz ? `Score ${score[0]}/${score[1]} · ${pos + 1}/${steps.length}` : `Step ${pos + 1} of ${steps.length}`;
     $('prev').disabled = $('reset').disabled = pos === 0;
     $('auto').textContent = playing ? 'Ⅱ Pause' : '▶ Play'; $('auto').disabled = last || quiz;
-    $('next').textContent = hide ? 'Show answer' : last ? 'New input ↻' : 'Next →';
+    $('next').textContent = hide ? tx(tr('Show answer', 'Answer dikhao')) : last ? tx(tr('New input ↻', 'Naya input ↻')) : 'Next →';
     fit();
   }
 
@@ -158,12 +175,12 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
     if (quiz && !shown) score[1]++;
     if (i === s.p) {
       if (!quiz) return go(pos + 1);
-      score[0]++; shown = true; note = { t: `Correct! ${s.t}`, m: s.m, c: 'g' };
+      score[0]++; shown = true; note = 'right';
       return update();
     }
     shake = performance.now();
     shown = true;
-    note = { t: `Not “${choicesOf(s)[i][0]}” here`, m: s.m, c: 'r' };
+    note = i;
     update();
     if (!quiz) noteTimer = setTimeout(() => { note = null; update(); }, 4500);
   }
@@ -201,23 +218,39 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
       $(`${id}N`).textContent = fmt(n); $(`${id}B`).style.width = `${(100 * n) / top}%`;
     });
   }
-  function stopRace() { clearInterval(raceTimer); raceTimer = null; $('race').textContent = '▶ Race them'; }
+  function stopRace() { clearInterval(raceTimer); raceTimer = null; raceText(); }
+  function raceText() {
+    const [s, f] = counts(), pct = Math.round((100 * (s - f)) / s);
+    $('race').textContent = raceTimer ? 'Ⅱ Stop' : tx(tr('▶ Race them', '▶ Race karo'));
+    $('raceSay').innerHTML = tx(!raced ? tr('Run both on the input you see in 3D.', '3D mein jo input hai, usi par dono chalao.')
+      : s > f ? tr(`<b class="ta">${tx(L.fast.name)}</b> needed ${fmt(s - f)} fewer (${pct}% less work).`, `<b class="ta">${tx(L.fast.name)}</b> ko ${fmt(s - f)} kam lage (${pct}% kam kaam).`)
+        : tr('This input is tiny, so there is no gain yet. Try the slider below.', 'Input bahut chhota hai, isliye abhi fayda nahi dikhta. Slider try karo.'));
+    fit();
+  }
   function race() {
     if (raceTimer) return stopRace();
-    let k = 0; $('race').textContent = 'Ⅱ Stop';
+    let k = 0;
     raceTimer = setInterval(() => {
       k = Math.min(1, k + .02); raceShow(k);
       if (k < 1) return;
-      stopRace();
-      const [s, f] = counts();
-      $('raceSay').innerHTML = s > f ? `<b class="ta">${L.fast.name}</b> needed ${fmt(s - f)} fewer (${Math.round(100 * (s - f) / s)}% less work).` : 'This input is tiny, so there is no gain yet. Try the slider below.';
-      fit();
+      raced = true; stopRace();
     }, 40);
+    raceText();
   }
   function scale() {
     const n = (L.sizes || [10, 100, 1e3, 1e4, 1e5, 1e6])[$('size').value];
     $('sizeN').textContent = `n = ${n.toLocaleString('en-US')}`;
     for (const k of ['slow', 'fast']) { const ops = L[k].grow(n); $(`${k}T`).textContent = `${fmt(ops)} · ${duration(ops)}`; }
+  }
+
+  /** Show everything in `next`, keeping the current step, input and quiz. */
+  function setLang(next) {
+    lang = next === 'hi' ? 'hi' : 'en';
+    root.lang = lang === 'hi' ? 'hi-Latn' : 'en';
+    document.querySelectorAll('[data-lang-to]').forEach((b) => { const on = b.dataset.langTo === lang; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
+    document.querySelectorAll('[data-tx]').forEach((e) => { e.innerHTML = tx(fixed[e.dataset.tx]); });
+    $('err').textContent = '';
+    raceText(); update(); showTab(tab);
   }
 
   /* ----- layout: pick one of three shapes, then shrink text until nothing overflows ----- */
@@ -436,7 +469,7 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
   $('random').onclick = randomize;
   $('ask').onsubmit = (e) => {
     e.preventDefault();
-    try { $('err').textContent = ''; start(Object.fromEntries(new FormData(e.target))); ask(false); if (!body.classList.contains('desk')) showTab('play'); } catch (err) { $('err').textContent = err.message; }
+    try { $('err').textContent = ''; start(Object.fromEntries(new FormData(e.target))); ask(false); if (!body.classList.contains('desk')) showTab('play'); } catch (err) { $('err').textContent = (lang === 'hi' && err.hi) || err.message; }
   };
   if (!framed) $('theme').onclick = () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; };
   addEventListener('keydown', (e) => {
@@ -445,8 +478,15 @@ ${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</butto
     if (e.key === 'ArrowRight') { stop(); next(); } else if (e.key === 'ArrowLeft') { stop(); go(pos - 1); }
   });
   addEventListener('resize', layout);
+  document.querySelector('.lang').onclick = (e) => {
+    const to = e.target.dataset.langTo;
+    if (!to || to === lang) return;
+    setLang(to);
+    if (framed) parent.postMessage(`dsa-explainer:lang:${to}`, location.origin);
+    else try { localStorage.setItem(LANG_KEY, to); } catch { /* private mode: the choice lasts for this visit */ }
+  };
 
   start(Object.fromEntries(L.inputs.map((f) => [f.key, f.value])));
-  scale(); tab = innerWidth >= 860 && innerHeight >= 600 ? 'idea' : 'play'; layout();
+  scale(); tab = innerWidth >= 860 && innerHeight >= 600 ? 'idea' : 'play'; layout(); setLang(lang);
   requestAnimationFrame(draw);
 }

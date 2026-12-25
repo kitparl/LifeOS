@@ -11,22 +11,22 @@
 <script>
 Explainer({
   n: 25, name: 'Union Find', time: 'about O(1) per join', space: 'O(n)',
-  problem: 'Friendships arrive one by one. How many separate groups are there?',
+  problem: tr('Friendships arrive one by one. How many separate groups are there?', 'Dostiyan ek ek karke banti hain. Kitne alag groups hain?'),
   idea: {
-    title: 'Friend groups with a leader',
-    story: 'At first everyone is their own leader. When two people become friends, ask each one: who is your leader? Same leader means they are already in one group. Different leaders: one leader follows the other, and the groups become one.',
-    map: [['Who is your leader?', '<b class="tp">find(x)</b>'], ['One leader follows the other', '<b class="ta">union(a, b)</b>'], ['Same leader already', 'This link makes a <b class="tr">cycle</b>']],
-    trick: 'Do not store who knows whom. Store only <b>one arrow per person</b> that leads towards the leader.',
-    when: ['Counting groups or islands', 'Connections arrive over time', 'Finding the one extra link that makes a cycle'],
-    trap: 'joining <b>a</b> and <b>b</b> directly. Always join their <b>leaders</b>, or you tear a group apart.',
+    title: tr('Friend groups with a leader', 'Leader wale friend groups'),
+    story: tr('At first everyone is their own leader. When two people become friends, ask each one: who is your leader? Same leader means they are already in one group. Different leaders: one leader follows the other, and the groups become one.', 'Shuru mein har koi apna leader khud hai. Do log dost bante hain to dono se poochho: tumhara leader kaun? Same leader matlab pehle se ek group. Alag leader ho to ek leader doosre ko follow karega aur groups ek ho jayenge.'),
+    map: [[tr('Who is your leader?', 'Tumhara leader kaun?'), tr('<b class="tp">find(x)</b>', '<b class="tp">find(x)</b>')], [tr('One leader follows the other', 'Ek leader doosre ko follow kare'), tr('<b class="ta">union(a, b)</b>', '<b class="ta">union(a, b)</b>')], [tr('Same leader already', 'Leader pehle se same'), tr('This link makes a <b class="tr">cycle</b>', 'Yeh link <b class="tr">cycle</b> banata hai')]],
+    trick: tr('Do not store who knows whom. Store only <b>one arrow per person</b> that leads towards the leader.', 'Kaun kisko jaanta hai yeh store mat karo. <b>Har insaan ka sirf ek arrow</b> rakho jo leader ki taraf jata hai.'),
+    when: [tr('Counting groups or islands', 'Groups ya islands ginna'), tr('Connections arrive over time', 'Connections dheere dheere aate hon'), tr('Finding the one extra link that makes a cycle', 'Woh ek extra link dhoondna jo cycle banata hai')],
+    trap: tr('joining <b>a</b> and <b>b</b> directly. Always join their <b>leaders</b>, or you tear a group apart.', '<b>a</b> aur <b>b</b> ko seedha jodna. Hamesha unke <b>leaders</b> ko jodo, warna group toot jayega.'),
   },
-  legend: [['g', 'Leader'], ['n', 'Member'], ['y', 'New friends']],
-  ask: 'Do these two have the same leader?',
-  choices: [['Join groups', 'different leaders', 'a'], ['Skip', 'same leader', 'r']],
-  inputs: [{ key: 'n', label: 'People (3 to 8)', value: '7' }, { key: 'e', label: 'Friendships like 0-1', value: '0-1, 2-3, 1-2, 4-5, 0-3, 5-6' }],
+  legend: [['g', 'Leader'], ['n', 'Member'], ['y', tr('New friends', 'Naye dost')]],
+  ask: tr('Do these two have the same leader?', 'Kya in dono ka leader same hai?'),
+  choices: [[tr('Join groups', 'Groups jodo'), tr('different leaders', 'alag leaders'), 'a'], ['Skip', 'same leader', 'r']],
+  inputs: [{ key: 'n', label: tr('People (3 to 8)', 'Kitne log (3 se 8)'), value: '7' }, { key: 'e', label: tr('Friendships like 0-1', 'Dostiyan jaise 0-1'), value: '0-1, 2-3, 1-2, 4-5, 0-3, 5-6' }],
   parse(r) {
-    const n = int(r.n, 'People', 3, 8), e = r.e.split(',').map((s) => { const m = s.trim().match(/^(\d)\s*-\s*(\d)$/); if (!m || m[1] === m[2] || +m[1] >= n || +m[2] >= n) throw new Error(`Write pairs like 0-1, with numbers from 0 to ${n - 1}.`); return [+m[1], +m[2]]; });
-    if (e.length > 10) throw new Error('Use at most 10 friendships.');
+    const n = int(r.n, 'People', 3, 8), e = r.e.split(',').map((s) => { const m = s.trim().match(/^(\d)\s*-\s*(\d)$/); if (!m || m[1] === m[2] || +m[1] >= n || +m[2] >= n) throw bad(`Write pairs like 0-1, with numbers from 0 to ${n - 1}.`, `Pairs aise likho: 0-1, numbers 0 se ${n - 1} tak.`); return [+m[1], +m[2]]; });
+    if (e.length > 10) throw bad('Use at most 10 friendships.', 'Zyada se zyada 10 dostiyan.');
     return { n, e };
   },
   random() { const s = new Set(); while (s.size < 6) { const a = rand(0, 6), b = rand(0, 6); if (a !== b && !s.has(`${b}-${a}`)) s.add(`${a}-${b}`); } return { n: '7', e: [...s].join(', ') }; },
@@ -67,18 +67,18 @@ boolean union(int a, int b) {
     for (const [a, b] of e) {
       const ra = root(a), rb = root(b), same = ra === rb;
       S.push({ s: scene(a, b, same), v: { a, b, 'leader a': ra, 'leader b': rb, groups }, e: `${op(`find(${a}) =`)}${chip(ra, 'g')}${op(same ? '=' : '≠')}${chip(rb, 'g')}${op(`= find(${b})`)}`, l: ['find', same ? 'same' : 'join'], c: same ? 'r' : 'a', p: same ? 1 : 0,
-        t: same ? `${a} and ${b} are already together` : `Join the groups of ${a} and ${b}`, m: same ? `Both lead to <b>${ra}</b>. This link adds nothing new. In a graph it would close a <b>cycle</b>.` : `Leaders ${ra} and ${rb} differ. The ${size[ra] === size[rb] ? 'second' : 'smaller'} group follows the ${size[ra] === size[rb] ? 'first' : 'bigger'} one, which keeps the trees flat.` });
+        t: tr(same ? `${a} and ${b} are already together` : `Join the groups of ${a} and ${b}`, same ? `${a} aur ${b} pehle se saath hain` : `${a} aur ${b} ke groups jodo`), m: tr(same ? `Both lead to <b>${ra}</b>. This link adds nothing new. In a graph it would close a <b>cycle</b>.` : `Leaders ${ra} and ${rb} differ. The ${size[ra] === size[rb] ? 'second' : 'smaller'} group follows the ${size[ra] === size[rb] ? 'first' : 'bigger'} one, which keeps the trees flat.`, same ? `Dono ka leader <b>${ra}</b> hai. Is link se kuch naya nahi juda. Graph mein yeh <b>cycle</b> bana dega.` : `Leaders ${ra} aur ${rb} alag hain. ${size[ra] === size[rb] ? 'Doosra group pehle' : 'Chhota group bade'} ko follow karega, isse tree flat rehta hai.`) });
       let x = find(a), y = find(b); if (x === y) continue;
       if (size[x] < size[y]) [x, y] = [y, x];
       par[y] = x; size[x] += size[y]; groups--;
     }
-    S.push({ s: scene(), v: { groups }, l: 'join', c: 'g', t: `${groups} group${groups > 1 ? 's' : ''} at the end`, m: `Started with ${n} groups, and each successful join removed one. Count the green leaders to check.` });
+    S.push({ s: scene(), v: { groups }, l: 'join', c: 'g', t: tr(`${groups} group${groups > 1 ? 's' : ''} at the end`, `End mein ${groups} group${groups > 1 ? 's' : ''}`), m: tr(`Started with ${n} groups, and each successful join removed one. Count the green leaders to check.`, `${n} groups se shuru kiya, aur har successful join ne ek kam kiya. Green leaders gin kar check karo.`) });
     return S;
   },
   unit: 'steps',
-  slow: { name: 'Search the graph on each link', big: 'O(n²)', grow: (n) => n * n, count: ({ n, e }) => e.reduce((s, _, i) => s + n + i, 0) },
+  slow: { name: tr('Search the graph on each link', 'Har link par graph search'), big: 'O(n²)', grow: (n) => n * n, count: ({ n, e }) => e.reduce((s, _, i) => s + n + i, 0) },
   fast: { name: 'Union find', big: 'about O(n)', grow: (n) => 4 * n, count: ({ e }) => e.length * 2 },
-  why: 'Each find also flattens the path it walked, so later questions become almost instant.',
+  why: tr('Each find also flattens the path it walked, so later questions become almost instant.', 'Har find apne raaste ko flat bhi kar deta hai, isliye aage ke sawal lagbhag instant hote hain.'),
 });
 </script>
 </body>

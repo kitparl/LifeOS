@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 10, name: 'Subsets', time: 'O(n · 2ⁿ)', space: 'O(n · 2ⁿ)',
-  problem: 'List every possible group you can make from the items.',
+  problem: tr('List every possible group you can make from the items.', 'Items se jitne bhi groups ban sakte hain, sab likho.'),
   idea: {
-    title: 'Choosing pizza toppings',
-    story: 'Start with a plain pizza. When cheese arrives, make a copy of every pizza so far and put cheese on the copies. When olives arrive, copy them all again and add olives. Every topping doubles the menu.',
-    map: [['Plain pizza', 'The empty set <b>[ ]</b>'], ['Copy every pizza so far', 'Copy each existing subset'], ['Add the new topping', '<b class="tb">copy.add(x)</b>']],
-    trick: 'For each item there are only two choices: <b>with it</b> or <b>without it</b>. The old groups are "without", the copies are "with".',
-    when: ['"All possible" combinations, groups or permutations', 'A small input (n up to about 20)', 'Phone letters, brackets, letter case choices'],
-    trap: 'looping while the list is growing. Save its size first, or you will copy the copies forever.',
+    title: tr('Choosing pizza toppings', 'Pizza ki toppings chunna'),
+    story: tr('Start with a plain pizza. When cheese arrives, make a copy of every pizza so far and put cheese on the copies. When olives arrive, copy them all again and add olives. Every topping doubles the menu.', 'Plain pizza se shuru karo. Cheese aaya to ab tak ke har pizza ki copy banao aur copies par cheese daalo. Olives aaye to phir sabki copy banao aur olives daalo. Har topping menu ko double kar deti hai.'),
+    map: [[tr('Plain pizza', 'Plain pizza'), tr('The empty set <b>[ ]</b>', 'Empty set <b>[ ]</b>')], [tr('Copy every pizza so far', 'Ab tak ke har pizza ki copy'), tr('Copy each existing subset', 'Har purane subset ki copy')], [tr('Add the new topping', 'Nayi topping daalo'), tr('<b class="tb">copy.add(x)</b>', '<b class="tb">copy.add(x)</b>')]],
+    trick: tr('For each item there are only two choices: <b>with it</b> or <b>without it</b>. The old groups are "without", the copies are "with".', 'Har item ke liye sirf do choices hain: <b>uske saath</b> ya <b>uske bina</b>. Purane groups "bina" hain, copies "saath" hain.'),
+    when: [tr('"All possible" combinations, groups or permutations', '"Saare possible" combinations, groups ya permutations'), tr('A small input (n up to about 20)', 'Chhota input (n lagbhag 20 tak)'), tr('Phone letters, brackets, letter case choices', 'Phone letters, brackets, letter case ki choices')],
+    trap: tr('looping while the list is growing. Save its size first, or you will copy the copies forever.', 'list badhte hue usi par loop chalana. Pehle size save karo, warna copies ki copies banti rahengi.'),
   },
-  legend: [['a', 'Being copied'], ['b', 'New copy'], ['n', 'Already made']],
-  ask: 'Are there old groups left to copy for this item?',
-  choices: [['Copy and add', 'copy.add(x)', 'b'], ['Next item', 'all copied', 'p']],
-  inputs: [{ key: 'a', label: 'Items, single letters or digits (1 to 4)', value: '1, 2, 3' }],
-  parse(r) { const a = r.a.split(',').map((s) => s.trim()); if (a.length > 4 || a.some((s) => !/^[a-zA-Z0-9]$/.test(s)) || new Set(a).size !== a.length) throw new Error('Enter 1 to 4 different letters or digits, separated by commas.'); return { a }; },
+  legend: [['a', tr('Being copied', 'Copy ho raha hai')], ['b', tr('New copy', 'Nayi copy')], ['n', tr('Already made', 'Pehle se bana')]],
+  ask: tr('Are there old groups left to copy for this item?', 'Is item ke liye koi purana group copy karna baaki hai?'),
+  choices: [[tr('Copy and add', 'Copy karke jodo'), 'copy.add(x)', 'b'], [tr('Next item', 'Agla item'), tr('all copied', 'sab copy ho gaye'), 'p']],
+  inputs: [{ key: 'a', label: tr('Items, single letters or digits (1 to 4)', 'Items, single letters ya digits (1 se 4)'), value: '1, 2, 3' }],
+  parse(r) { const a = r.a.split(',').map((s) => s.trim()); if (a.length > 4 || a.some((s) => !/^[a-zA-Z0-9]$/.test(s)) || new Set(a).size !== a.length) throw bad('Enter 1 to 4 different letters or digits, separated by commas.', '1 se 4 alag letters ya digits daalo, comma ke saath.'); return { a }; },
   random: () => ({ a: shuffle([...'ABCDE123']).slice(0, 3).join(', ') }),
   cam: { yaw: -.2, pitch: .62 }, pace: 1600,
   code: `
@@ -48,23 +48,23 @@ return out;                           //@done`,
       ...out.map((o, k) => o.from != null && Link(`l${k}`, `s${o.from}`, `s${k}`, k === neu ? 'b' : 'm', { bend: .5, flow: k === neu, fade: k === neu ? 1 : .2 })),
       ...a.map((x, i) => Text(`lv${i}`, -Math.max(2.6, spot(max - 1)[0] + 1.3), 0, spot(2 ** i)[1], `+ ${x}`, 'b', { size: .36 })),
     ];
-    S.push({ s: scene(0), v: { x: '–', groups: 1 }, l: 'init', c: 'a', t: 'Start with the empty group', m: 'Choosing nothing is also a choice. Everything grows from here.' });
+    S.push({ s: scene(0), v: { x: '–', groups: 1 }, l: 'init', c: 'a', t: tr('Start with the empty group', 'Empty group se shuru'), m: tr('Choosing nothing is also a choice. Everything grows from here.', 'Kuch na chunna bhi ek choice hai. Sab kuch yahin se badhta hai.') });
     a.forEach((x, lv) => {
       const size = out.length;
       for (let i = 0; i < size; i++) {
         const made = out[i].t === '[ ]' ? `[${x}]` : out[i].t.replace(']', `,${x}]`);
-        S.push({ s: scene(i, i ? out.length - 1 : null), v: { x, size, i, groups: out.length }, e: `${chip(out[i].t, 'a')}${op('+')}${chip(x, 'b')}${op('=')}${chip(made, 'b')}`, l: 'copy', c: 'b', p: 0, t: `Copy ${out[i].t} and add ${x}`, m: `The original stays as the choice <b>without ${x}</b>. The copy is the choice <b>with ${x}</b>. ${size - i - 1} left to copy.` });
+        S.push({ s: scene(i, i ? out.length - 1 : null), v: { x, size, i, groups: out.length }, e: `${chip(out[i].t, 'a')}${op('+')}${chip(x, 'b')}${op('=')}${chip(made, 'b')}`, l: 'copy', c: 'b', p: 0, t: tr(`Copy ${out[i].t} and add ${x}`, `${out[i].t} ki copy mein ${x} jodo`), m: tr(`The original stays as the choice <b>without ${x}</b>. The copy is the choice <b>with ${x}</b>. ${size - i - 1} left to copy.`, `Original matlab <b>${x} ke bina</b>. Copy matlab <b>${x} ke saath</b>. ${size - i - 1} copy karna baaki.`) });
         out.push({ t: made, from: i, lv: lv + 1 });
       }
       const last = lv === a.length - 1;
-      S.push({ s: scene(null, out.length - 1), v: { x, size, i: size, groups: out.length }, l: last ? 'done' : 'next', c: last ? 'g' : 'p', p: last ? undefined : 1, e: `${chip(size)}${op('×')}${chip(2)}${op('=')}${chip(out.length, 'g')}`, t: last ? `All ${out.length} groups are ready` : `${x} is done. The list doubled`, m: last ? `${a.length} items with 2 choices each give 2<sup>${a.length}</sup> = <b>${out.length}</b> groups.` : `All ${size} old groups were copied, so there are now <b>${out.length}</b>. Move to the next item.` });
+      S.push({ s: scene(null, out.length - 1), v: { x, size, i: size, groups: out.length }, l: last ? 'done' : 'next', c: last ? 'g' : 'p', p: last ? undefined : 1, e: `${chip(size)}${op('×')}${chip(2)}${op('=')}${chip(out.length, 'g')}`, t: tr(last ? `All ${out.length} groups are ready` : `${x} is done. The list doubled`, last ? `Saare ${out.length} groups taiyaar` : `${x} ho gaya. List double hui`), m: tr(last ? `${a.length} items with 2 choices each give 2<sup>${a.length}</sup> = <b>${out.length}</b> groups.` : `All ${size} old groups were copied, so there are now <b>${out.length}</b>. Move to the next item.`, last ? `${a.length} items, har ek ki 2 choices, to 2<sup>${a.length}</sup> = <b>${out.length}</b> groups.` : `Saare ${size} purane groups copy ho gaye, ab <b>${out.length}</b> hain. Agle item par chalo.`) });
     });
     return S;
   },
-  sizes: [3, 5, 10, 15, 20, 25], unit: 'groups built',
-  slow: { name: 'Pick in any order, remove repeats', big: 'O(n!)', grow: (n) => { let t = 1, s = 1; for (let i = 0; i < n; i++) { t *= n - i; s += t; } return s; }, count: ({ a }) => { let t = 1, s = 1; for (let i = 0; i < a.length; i++) { t *= a.length - i; s += t; } return s; } },
-  fast: { name: 'Double the list', big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
-  why: 'There really are 2ⁿ answers, so nobody can beat that. This way each one is built <b>exactly once</b>.',
+  sizes: [3, 5, 10, 15, 20, 25], unit: tr('groups built', 'groups bane'),
+  slow: { name: tr('Pick in any order, remove repeats', 'Kisi bhi order mein chuno, repeats hatao'), big: 'O(n!)', grow: (n) => { let t = 1, s = 1; for (let i = 0; i < n; i++) { t *= n - i; s += t; } return s; }, count: ({ a }) => { let t = 1, s = 1; for (let i = 0; i < a.length; i++) { t *= a.length - i; s += t; } return s; } },
+  fast: { name: tr('Double the list', 'List double karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  why: tr('There really are 2ⁿ answers, so nobody can beat that. This way each one is built <b>exactly once</b>.', 'Answers hi 2ⁿ hain, isse kam koi nahi kar sakta. Is tareeke mein har group <b>exactly ek baar</b> banta hai.'),
 });
 </script>
 </body>

@@ -11,21 +11,21 @@
 <script>
 Explainer({
   n: 15, name: 'Topological Sort', time: 'O(V + E)', space: 'O(V + E)',
-  problem: 'Some tasks must come before others. Find an order that works.',
+  problem: tr('Some tasks must come before others. Find an order that works.', 'Kuch tasks doosron se pehle karne hain. Sahi order dhoondo.'),
   idea: {
-    title: 'Getting dressed',
-    story: 'Socks go on before shoes and a shirt before a jacket. Start with anything that waits for nothing. Each time you put something on, cross it off the waiting list of the others. Whatever has nothing left to wait for is next.',
-    map: [['Things to wait for', '<b class="tb">in-degree</b> (arrows coming in)'], ['Nothing to wait for', 'In-degree 0: <b class="tg">ready</b>'], ['Cross it off', 'Reduce neighbours by 1']],
-    trick: 'A task with <b>zero</b> arrows coming in is always safe to do now. Doing it may free others.',
-    when: ['Prerequisites, build order, dependencies', '"Is there a valid order?"', 'A directed graph where you suspect a cycle'],
-    trap: 'ignoring leftovers. If tasks remain but none is at 0, there is a <b>cycle</b> and no valid order.',
+    title: tr('Getting dressed', 'Kapde pehenna'),
+    story: tr('Socks go on before shoes and a shirt before a jacket. Start with anything that waits for nothing. Each time you put something on, cross it off the waiting list of the others. Whatever has nothing left to wait for is next.', 'Moze joote se pehle, shirt jacket se pehle. Us cheez se shuru karo jo kisi ka wait nahi kar rahi. Har baar kuch pehno to baaki ki waiting list se use kaat do. Jiska wait khatam, woh agla.'),
+    map: [[tr('Things to wait for', 'Kis kis ka wait hai'), tr('<b class="tb">in-degree</b> (arrows coming in)', '<b class="tb">in-degree</b> (andar aate arrows)')], [tr('Nothing to wait for', 'Kisi ka wait nahi'), tr('In-degree 0: <b class="tg">ready</b>', 'In-degree 0: <b class="tg">ready</b>')], [tr('Cross it off', 'List se kaato'), tr('Reduce neighbours by 1', 'Neighbours ka count 1 kam karo')]],
+    trick: tr('A task with <b>zero</b> arrows coming in is always safe to do now. Doing it may free others.', 'Jis task par <b>zero</b> arrows aa rahe hain, use abhi karna hamesha safe hai. Use karne se doosre free ho sakte hain.'),
+    when: [tr('Prerequisites, build order, dependencies', 'Prerequisites, build order, dependencies'), tr('"Is there a valid order?"', '"Kya koi valid order hai?"'), tr('A directed graph where you suspect a cycle', 'Directed graph jismein cycle ka shak ho')],
+    trap: tr('ignoring leftovers. If tasks remain but none is at 0, there is a <b>cycle</b> and no valid order.', 'bache hue tasks ko ignore karna. Tasks bache hain par koi 0 par nahi, to <b>cycle</b> hai aur koi valid order nahi.'),
   },
-  legend: [['g', 'Ready (0)'], ['n', 'Waiting'], ['a', 'Done']],
-  ask: 'Which task can be done right now?',
-  inputs: [{ key: 'e', label: 'Rules like A>C (A before C), letters A to F', value: 'A>C, B>C, B>D, C>E, D>E, D>F' }],
+  legend: [['g', 'Ready (0)'], ['n', tr('Waiting', 'Wait kar raha')], ['a', tr('Done', 'Ho gaya')]],
+  ask: tr('Which task can be done right now?', 'Abhi kaunsa task kar sakte hain?'),
+  inputs: [{ key: 'e', label: tr('Rules like A>C (A before C), letters A to F', 'Rules jaise A>C (A pehle, C baad mein), letters A se F'), value: 'A>C, B>C, B>D, C>E, D>E, D>F' }],
   parse(r) {
-    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-F])\s*>\s*([A-F])$/); if (!m || m[1] === m[2]) throw new Error('Write rules like A>C, B>D using letters A to F.'); return [m[1], m[2]]; });
-    if (e.length > 9) throw new Error('Use at most 9 rules.');
+    const e = r.e.toUpperCase().split(',').map((s) => { const m = s.trim().match(/^([A-F])\s*>\s*([A-F])$/); if (!m || m[1] === m[2]) throw bad('Write rules like A>C, B>D using letters A to F.', 'Rules aise likho: A>C, B>D. Letters A se F.'); return [m[1], m[2]]; });
+    if (e.length > 9) throw bad('Use at most 9 rules.', 'Zyada se zyada 9 rules.');
     return { e: [...new Map(e.map((x) => [x.join(), x])).values()] };
   },
   random() { const o = shuffle([...'ABCDEF']), s = new Set(); for (let k = 1; k < 6; k++) s.add(`${o[rand(0, k - 1)]}>${o[k]}`); while (s.size < 7) { const i = rand(0, 4); s.add(`${o[i]}>${o[rand(i + 1, 5)]}`); } return { e: [...s].join(', ') }; },
@@ -55,18 +55,18 @@ return order.size() == n              //@done,cycle
     ];
     while (order.length < V.length) {
       const left = V.filter((v) => !order.includes(v)), ready = left.filter((v) => !deg[v]);
-      if (!ready.length) { S.push({ s: scene(), v: { ready: 'none', done: order.length, left: left.length }, l: 'cycle', c: 'r', t: 'Stuck: there is a cycle', m: `${left.join(', ')} all wait for each other, so <b>no valid order</b> exists.` }); return S; }
+      if (!ready.length) { S.push({ s: scene(), v: { ready: 'none', done: order.length, left: left.length }, l: 'cycle', c: 'r', t: tr('Stuck: there is a cycle', 'Phans gaye: cycle hai'), m: tr(`${left.join(', ')} all wait for each other, so <b>no valid order</b> exists.`, `${left.join(', ')} sab ek doosre ka wait kar rahe hain, isliye <b>koi valid order nahi</b>.`) }); return S; }
       const pick = ready[0], wrong = shuffle(left.filter((v) => deg[v])).slice(0, 2), opts = [pick, ...wrong].sort(), frees = e.filter(([a]) => a === pick).map(([, b]) => b), now = frees.filter((b) => deg[b] === 1);
-      S.push({ s: scene(), v: { ready: ready.join(' '), done: order.length, left: left.length }, ch: opts.map((o) => [`Do ${o}`, '', 'n']), l: order.length ? 'take' : ['start', 'take'], c: 'g', p: opts.indexOf(pick), t: `${pick} waits for nothing`, m: `Do ${pick} now and remove its arrows. ${now.length ? `That frees <b>${now.join(', ')}</b>.` : frees.length ? `${frees.join(', ')} ${frees.length > 1 ? 'wait' : 'waits'} for one thing less.` : 'Nothing was waiting for it.'}` });
+      S.push({ s: scene(), v: { ready: ready.join(' '), done: order.length, left: left.length }, ch: opts.map((o) => [tr(`Do ${o}`, `${o} karo`), '', 'n']), l: order.length ? 'take' : ['start', 'take'], c: 'g', p: opts.indexOf(pick), t: tr(`${pick} waits for nothing`, `${pick} kisi ka wait nahi kar raha`), m: tr(`Do ${pick} now and remove its arrows. ${now.length ? `That frees <b>${now.join(', ')}</b>.` : frees.length ? `${frees.join(', ')} ${frees.length > 1 ? 'wait' : 'waits'} for one thing less.` : 'Nothing was waiting for it.'}`, `${pick} abhi karo aur uske arrows hatao. ${now.length ? `Isse <b>${now.join(', ')}</b> free ho jata hai.` : frees.length ? `${frees.join(', ')} ka wait ek kam hua.` : 'Iska koi wait nahi kar raha tha.'}`) });
       order.push(pick); frees.forEach((b) => deg[b]--);
     }
-    S.push({ s: scene(), v: { ready: 'none', done: order.length, left: 0 }, l: 'done', c: 'g', t: 'A valid order', m: `<b>${order.join(' → ')}</b>. Every arrow points forward. Other valid orders may exist.` });
+    S.push({ s: scene(), v: { ready: 'none', done: order.length, left: 0 }, l: 'done', c: 'g', t: tr('A valid order', 'Ek valid order'), m: tr(`<b>${order.join(' → ')}</b>. Every arrow points forward. Other valid orders may exist.`, `<b>${order.join(' → ')}</b>. Har arrow aage ki taraf hai. Aur bhi valid orders ho sakte hain.`) });
     return S;
   },
   unit: 'steps', sizes: [5, 8, 10, 12, 1e4, 1e6],
-  slow: { name: 'Try every order', big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ e }) => { let f = 1; const n = new Set(e.flat()).size; for (let i = 2; i <= n; i++) f *= i; return f; } },
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ e }) => { let f = 1; const n = new Set(e.flat()).size; for (let i = 2; i <= n; i++) f *= i; return f; } },
   fast: { name: 'Topological sort', big: 'O(V + E)', grow: (n) => 3 * n, count: ({ e }) => new Set(e.flat()).size + e.length },
-  why: 'Each task and each arrow is handled exactly once.',
+  why: tr('Each task and each arrow is handled exactly once.', 'Har task aur har arrow sirf ek baar handle hota hai.'),
 });
 </script>
 </body>

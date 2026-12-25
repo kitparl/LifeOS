@@ -11,23 +11,23 @@
 <script>
 Explainer({
   n: 20, name: 'Tree Depth-First Search', time: 'O(n)', space: 'O(height)',
-  problem: 'How deep is this tree? Ask every node, from the bottom up.',
+  problem: tr('How deep is this tree? Ask every node, from the bottom up.', 'Yeh tree kitna gehra hai? Neeche se upar, har node se poochho.'),
   idea: {
-    title: 'Asking a family tree',
-    story: 'You ask your manager how many levels are below. They do not know, so they ask their two assistants, who ask theirs. The people at the bottom say "1, just me". Each boss takes the bigger answer, adds 1, and passes it up.',
-    map: [['Asking an assistant', 'A <b>recursive call</b>'], ['Nobody below', 'null returns <b>0</b>'], ['Bigger answer + 1', '<b class="tg">1 + max(left, right)</b>']],
-    trick: 'Trust the recursion. Solve it for <b>one node</b>, assuming both children already gave you the right answer.',
-    when: ['Depth, path sums, balance, same tree', 'The answer of a node depends on its children', 'You must go to a leaf before deciding'],
-    trap: 'forgetting the <b>null</b> case. Without a stop, the recursion crashes at the first missing child.',
+    title: tr('Asking a family tree', 'Family tree se poochhna'),
+    story: tr('You ask your manager how many levels are below. They do not know, so they ask their two assistants, who ask theirs. The people at the bottom say "1, just me". Each boss takes the bigger answer, adds 1, and passes it up.', 'Tum manager se poochhte ho ki neeche kitne levels hain. Use nahi pata, to woh apne do assistants se poochhta hai, aur woh apne se. Sabse neeche wale kehte hain "1, bas main". Har boss bada answer leta hai, 1 jodta hai aur upar bhejta hai.'),
+    map: [[tr('Asking an assistant', 'Assistant se poochhna'), tr('A <b>recursive call</b>', '<b>Recursive call</b>')], [tr('Nobody below', 'Neeche koi nahi'), tr('null returns <b>0</b>', 'null <b>0</b> return karta hai')], [tr('Bigger answer + 1', 'Bada answer + 1'), tr('<b class="tg">1 + max(left, right)</b>', '<b class="tg">1 + max(left, right)</b>')]],
+    trick: tr('Trust the recursion. Solve it for <b>one node</b>, assuming both children already gave you the right answer.', 'Recursion par bharosa karo. Sirf <b>ek node</b> ka solve karo, yeh maan kar ki dono children sahi answer de chuke hain.'),
+    when: [tr('Depth, path sums, balance, same tree', 'Depth, path sum, balance, same tree'), tr('The answer of a node depends on its children', 'Node ka answer uske children par depend kare'), tr('You must go to a leaf before deciding', 'Faisle se pehle leaf tak jana ho')],
+    trap: tr('forgetting the <b>null</b> case. Without a stop, the recursion crashes at the first missing child.', '<b>null</b> case bhool jana. Rukne ki jagah nahi hui to recursion pehle missing child par crash karega.'),
   },
-  legend: [['y', 'Asking now'], ['a', 'Waiting for an answer'], ['g', 'Answered']],
-  ask: 'What does this node do next?',
-  choices: [['Ask left', 'node.left', 'a'], ['Ask right', 'node.right', 'b'], ['Answer', '1 + max(l, r)', 'g']],
-  inputs: [{ key: 't', label: 'Tree level by level, - for empty (up to 15)', value: '8, 3, 10, 1, 6, -, 14, -, -, 4' }],
+  legend: [['y', tr('Asking now', 'Abhi poochh raha')], ['a', tr('Waiting for an answer', 'Answer ka wait')], ['g', tr('Answered', 'Answer de diya')]],
+  ask: tr('What does this node do next?', 'Yeh node ab kya karega?'),
+  choices: [[tr('Ask left', 'Left se poochho'), 'node.left', 'a'], [tr('Ask right', 'Right se poochho'), 'node.right', 'b'], [tr('Answer', 'Answer do'), '1 + max(l, r)', 'g']],
+  inputs: [{ key: 't', label: tr('Tree level by level, - for empty (up to 15)', 'Tree level by level, khaali ke liye - (15 tak)'), value: '8, 3, 10, 1, 6, -, 14, -, -, 4' }],
   parse(r) {
     const a = r.t.split(',').map((s) => s.trim());
-    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw new Error('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.');
-    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw new Error(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`); });
+    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw bad('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.', '15 tak entries: 0 se 99 ke numbers, ya khaali jagah ke liye -.');
+    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw bad(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`, `${v} ka koi parent nahi hai. Place i ke children 2i+1 aur 2i+2 par hote hain.`); });
     return { a };
   },
   random() { const a = []; for (let i = 0; i < 15; i++) a.push(!i || (a[(i - 1) >> 1] !== '-' && Math.random() < (i < 3 ? .95 : .55)) ? String(rand(1, 60)) : '-'); return { t: a.join(', ') }; },
@@ -51,21 +51,21 @@ int depth(TreeNode node) {
     const go = (i) => {
       st.push(i);
       const v = (l, r) => ({ node: a[i], left: l ?? '?', right: r ?? '?', 'call stack': st.length }), kids = [2 * i + 1, 2 * i + 2]; let l, r;
-      S.push({ s: scene(i, !has(kids[0]) && 'L'), v: v(), l: has(kids[0]) ? 'L' : ['L', 'null'], c: 'a', p: 0, t: has(kids[0]) ? `${a[i]} asks its left child ${a[kids[0]]}` : `${a[i]} asks left, but nobody is there`, m: has(kids[0]) ? `${a[i]} cannot answer yet. It waits while ${a[kids[0]]} works.` : 'An empty place answers <b>0</b> at once.' });
+      S.push({ s: scene(i, !has(kids[0]) && 'L'), v: v(), l: has(kids[0]) ? 'L' : ['L', 'null'], c: 'a', p: 0, t: tr(has(kids[0]) ? `${a[i]} asks its left child ${a[kids[0]]}` : `${a[i]} asks left, but nobody is there`, has(kids[0]) ? `${a[i]} apne left child ${a[kids[0]]} se poochhta hai` : `${a[i]} left mein poochhta hai, par koi nahi hai`), m: tr(has(kids[0]) ? `${a[i]} cannot answer yet. It waits while ${a[kids[0]]} works.` : 'An empty place answers <b>0</b> at once.', has(kids[0]) ? `${a[i]} abhi answer nahi de sakta. ${a[kids[0]]} ke kaam karne tak wait karega.` : 'Khaali jagah turant <b>0</b> bolti hai.') });
       l = has(kids[0]) ? go(kids[0]) : 0;
-      S.push({ s: scene(i, !has(kids[1]) && 'R'), v: v(l), l: has(kids[1]) ? 'R' : ['R', 'null'], c: 'b', p: 1, t: has(kids[1]) ? `Left said ${l}. Now ask right child ${a[kids[1]]}` : `Left said ${l}. Right is empty`, m: has(kids[1]) ? `${a[i]} remembers left = ${l} and waits for ${a[kids[1]]}.` : 'An empty place answers <b>0</b> at once.' });
+      S.push({ s: scene(i, !has(kids[1]) && 'R'), v: v(l), l: has(kids[1]) ? 'R' : ['R', 'null'], c: 'b', p: 1, t: tr(has(kids[1]) ? `Left said ${l}. Now ask right child ${a[kids[1]]}` : `Left said ${l}. Right is empty`, has(kids[1]) ? `Left ne ${l} bola. Ab right child ${a[kids[1]]} se poochho` : `Left ne ${l} bola. Right khaali hai`), m: tr(has(kids[1]) ? `${a[i]} remembers left = ${l} and waits for ${a[kids[1]]}.` : 'An empty place answers <b>0</b> at once.', has(kids[1]) ? `${a[i]} yaad rakhta hai left = ${l} aur ${a[kids[1]]} ka wait karta hai.` : 'Khaali jagah turant <b>0</b> bolti hai.') });
       r = has(kids[1]) ? go(kids[1]) : 0;
-      S.push({ s: scene(i), v: v(l, r), e: `${op('1 + max(')}${chip(l, 'a')}${chip(r, 'b')}${op(') =')}${chip(1 + Math.max(l, r), 'g')}`, l: 'up', c: 'g', p: 2, t: `${a[i]} can answer: ${1 + Math.max(l, r)}`, m: `Both sides replied. Take the bigger one and add 1 for ${a[i]} itself.${i ? ` Pass it up to ${a[(i - 1) >> 1]}.` : ''}` });
+      S.push({ s: scene(i), v: v(l, r), e: `${op('1 + max(')}${chip(l, 'a')}${chip(r, 'b')}${op(') =')}${chip(1 + Math.max(l, r), 'g')}`, l: 'up', c: 'g', p: 2, t: tr(`${a[i]} can answer: ${1 + Math.max(l, r)}`, `${a[i]} ab answer de sakta hai: ${1 + Math.max(l, r)}`), m: tr(`Both sides replied. Take the bigger one and add 1 for ${a[i]} itself.${i ? ` Pass it up to ${a[(i - 1) >> 1]}.` : ''}`, `Dono side ka jawab aa gaya. Bada wala lo aur ${a[i]} ke khud ke liye 1 jodo.${i ? ` ${a[(i - 1) >> 1]} ko upar bhej do.` : ''}`) });
       st.pop(); return (ans[i] = 1 + Math.max(l, r));
     };
     const d = go(0);
-    S.push({ s: scene(null), v: { node: '–', left: '–', right: '–', depth: d }, l: 'up', c: 'g', t: `The tree is ${d} level${d > 1 ? 's' : ''} deep`, m: `Every one of the ${ids.length} nodes answered once. The waiting line was never longer than ${d}.` });
+    S.push({ s: scene(null), v: { node: '–', left: '–', right: '–', depth: d }, l: 'up', c: 'g', t: tr(`The tree is ${d} level${d > 1 ? 's' : ''} deep`, `Tree ${d} level${d > 1 ? 's' : ''} gehra hai`), m: tr(`Every one of the ${ids.length} nodes answered once. The waiting line was never longer than ${d}.`, `Saare ${ids.length} nodes ne ek ek baar answer diya. Wait karne walon ki line kabhi ${d} se lambi nahi hui.`) });
     return S;
   },
   unit: 'node visits',
-  slow: { name: 'Climb up from each node', big: 'O(n · height)', grow: (n) => n * n / 2, count: ({ a }) => a.reduce((s, v, i) => s + (v === '-' ? 0 : Math.floor(Math.log2(i + 1)) + 1), 0) },
-  fast: { name: 'DFS from the root', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
-  why: 'Each node reuses the answers of its children, so no part of the tree is walked twice. The slider shows a long thin tree.',
+  slow: { name: tr('Climb up from each node', 'Har node se upar chadho'), big: 'O(n · height)', grow: (n) => n * n / 2, count: ({ a }) => a.reduce((s, v, i) => s + (v === '-' ? 0 : Math.floor(Math.log2(i + 1)) + 1), 0) },
+  fast: { name: tr('DFS from the root', 'Root se DFS'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
+  why: tr('Each node reuses the answers of its children, so no part of the tree is walked twice. The slider shows a long thin tree.', 'Har node apne children ke answers use karta hai, isliye tree ka koi hissa do baar nahi chalna padta. Slider mein ek lamba patla tree hai.'),
 });
 </script>
 </body>

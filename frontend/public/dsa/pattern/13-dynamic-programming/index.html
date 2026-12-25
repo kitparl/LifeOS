@@ -11,21 +11,21 @@
 <script>
 Explainer({
   n: 13, name: 'Dynamic Programming', time: 'O(amount · coins)', space: 'O(amount)',
-  problem: 'Pay an exact amount using the fewest coins.',
+  problem: tr('Pay an exact amount using the fewest coins.', 'Exact amount kam se kam coins mein do.'),
   idea: {
-    title: 'A shopkeeper’s cheat sheet',
-    story: 'A shopkeeper writes down the best way to pay 1, then 2, then 3 and so on. To work out 7 they do not start from zero. They look at the sheet for 7 minus one coin, and add that one coin.',
-    map: [['The cheat sheet', '<b class="ta">dp[]</b> table'], ['Best way to pay x', 'dp[x]'], ['Look up a smaller amount', '<b class="tb">dp[x − coin] + 1</b>']],
-    trick: 'Solve every small question <b>once</b>, write down the answer, and build bigger answers from it.',
-    when: ['"Fewest", "most" or "how many ways"', 'The same smaller question comes up again and again', 'Greedy fails (try coins 1, 3, 4 for amount 6)'],
-    trap: 'filling the table in the wrong order. dp[x − coin] must be <b>final</b> before you use it.',
+    title: tr('A shopkeeper’s cheat sheet', 'Dukaandar ki cheat sheet'),
+    story: tr('A shopkeeper writes down the best way to pay 1, then 2, then 3 and so on. To work out 7 they do not start from zero. They look at the sheet for 7 minus one coin, and add that one coin.', 'Dukaandar likhta hai ki 1 dene ka best tareeka kya hai, phir 2, phir 3. 7 nikalne ke liye woh zero se shuru nahi karta. Sheet mein 7 minus ek coin dekhta hai aur us par woh ek coin jod deta hai.'),
+    map: [[tr('The cheat sheet', 'Cheat sheet'), tr('<b class="ta">dp[]</b> table', '<b class="ta">dp[]</b> table')], [tr('Best way to pay x', 'x dene ka best tareeka'), tr('dp[x]', 'dp[x]')], [tr('Look up a smaller amount', 'Chhota amount dekhna'), tr('<b class="tb">dp[x − coin] + 1</b>', '<b class="tb">dp[x − coin] + 1</b>')]],
+    trick: tr('Solve every small question <b>once</b>, write down the answer, and build bigger answers from it.', 'Har chhota sawal <b>ek baar</b> solve karo, answer likh lo, aur usse bade answers banao.'),
+    when: [tr('"Fewest", "most" or "how many ways"', '"Fewest", "most" ya "how many ways"'), tr('The same smaller question comes up again and again', 'Wahi chhota sawal baar baar aaye'), tr('Greedy fails (try coins 1, 3, 4 for amount 6)', 'Greedy fail ho (coins 1, 3, 4 aur amount 6 try karo)')],
+    trap: tr('filling the table in the wrong order. dp[x − coin] must be <b>final</b> before you use it.', 'table galat order mein bharna. dp[x − coin] use karne se pehle <b>final</b> hona chahiye.'),
   },
-  legend: [['y', 'Amount being solved'], ['b', 'Looked up'], ['a', 'Solved']],
+  legend: [['y', tr('Amount being solved', 'Abhi solve ho raha amount')], ['b', tr('Looked up', 'Sheet mein dekha')], ['a', 'Solved']],
   badge: (i) => ['COINS', i.c.join(' ')],
-  ask: 'Does using this coin improve dp[x]?',
-  choices: [['Better: update', 'fewer coins', 'g'], ['Keep old', 'not fewer', 'n'], ['Cannot use', 'coin too big or no way', 'r']],
-  inputs: [{ key: 'c', label: 'Coins (1 to 3)', value: '1, 3, 4' }, { key: 't', label: 'Amount (1 to 10)', value: '6' }],
-  parse(r) { const c = ints(r.c, 'Coins', 1, 3, 1, 10); if (new Set(c).size !== c.length) throw new Error('Use different coins.'); return { c, t: int(r.t, 'Amount', 1, 10) }; },
+  ask: tr('Does using this coin improve dp[x]?', 'Kya is coin se dp[x] behtar hota hai?'),
+  choices: [[tr('Better: update', 'Behtar: update'), tr('fewer coins', 'kam coins'), 'g'], [tr('Keep old', 'Purana rakho'), tr('not fewer', 'kam nahi'), 'n'], [tr('Cannot use', 'Use nahi hoga'), tr('coin too big or no way', 'coin bada ya raasta nahi'), 'r']],
+  inputs: [{ key: 'c', label: tr('Coins (1 to 3)', 'Coins (1 se 3)'), value: '1, 3, 4' }, { key: 't', label: tr('Amount (1 to 10)', 'Amount (1 se 10)'), value: '6' }],
+  parse(r) { const c = ints(r.c, 'Coins', 1, 3, 1, 10); if (new Set(c).size !== c.length) throw bad('Use different coins.', 'Alag alag coins daalo.'); return { c, t: int(r.t, 'Amount', 1, 10) }; },
   random: () => ({ c: [...shuffle([1, 2]).slice(0, 1), ...shuffle([3, 4, 5]).slice(0, 2)].sort((a, b) => a - b).join(', '), t: String(rand(5, 8)) }),
   cam: { yaw: -.15, pitch: .3 }, pace: 1700,
   code: `
@@ -54,23 +54,23 @@ return dp[amount] > amount
         ...path.slice(1).map((k, i) => Link(`p${i}`, `d${k}`, `d${path[i]}`, 'g', { bend: .5 + (path[i] - k) * .16, t: path[i] - k })),
       ];
     };
-    S.push({ s: scene(0), v: { x: 0, coin: '–', 'dp[x]': 0 }, l: 'init', c: 'a', t: 'Paying 0 needs 0 coins', m: 'This is the first line of the cheat sheet. ∞ means "no way found yet".' });
+    S.push({ s: scene(0), v: { x: 0, coin: '–', 'dp[x]': 0 }, l: 'init', c: 'a', t: tr('Paying 0 needs 0 coins', '0 dene ke liye 0 coins'), m: tr('This is the first line of the cheat sheet. ∞ means "no way found yet".', 'Yeh cheat sheet ki pehli line hai. ∞ matlab "abhi tak koi tareeka nahi mila".') });
     for (let x = 1; x <= t; x++) for (const coin of c) {
       const base = coin <= x ? dp[x - coin] : INF, use = base + 1, act = base === INF ? 2 : use < dp[x] ? 0 : 1;
       S.push({ s: scene(x, coin), v: { x, coin, 'dp[x]': sh(dp[x]), use: base === INF ? '–' : use }, e: coin <= x ? `${op('dp[')}${chip(x - coin, 'b')}${op('] + 1 =')}${chip(base === INF ? '∞' : use, 'b')}${op('vs')}${chip(sh(dp[x]), 'y')}` : `${op('coin')}${chip(coin, 'r')}${op('&gt;')}${chip(x, 'y')}`,
         l: coin > x ? 'big' : act ? 'keep' : 'better', c: act === 0 ? 'g' : act === 1 ? 'n' : 'r', p: act,
-        t: act === 0 ? `Better! dp[${x}] = ${use}` : act === 1 ? `Keep dp[${x}] = ${dp[x]}` : coin > x ? `Coin ${coin} is bigger than ${x}` : `Paying ${x - coin} is impossible`,
-        m: act === 0 ? `Pay ${x - coin} the best way (${base} coin${base === 1 ? '' : 's'}), then add one ${coin}.` : act === 1 ? `Using a ${coin} here would need ${use} coins. We already know a way with ${dp[x]}.` : coin > x ? 'You cannot give a coin larger than the amount.' : 'No sheet entry to build on, so this coin does not help.' });
+        t: tr(act === 0 ? `Better! dp[${x}] = ${use}` : act === 1 ? `Keep dp[${x}] = ${dp[x]}` : coin > x ? `Coin ${coin} is bigger than ${x}` : `Paying ${x - coin} is impossible`, act === 0 ? `Behtar! dp[${x}] = ${use}` : act === 1 ? `dp[${x}] = ${dp[x]} hi rakho` : coin > x ? `Coin ${coin}, ${x} se bada hai` : `${x - coin} dena possible nahi`),
+        m: tr(act === 0 ? `Pay ${x - coin} the best way (${base} coin${base === 1 ? '' : 's'}), then add one ${coin}.` : act === 1 ? `Using a ${coin} here would need ${use} coins. We already know a way with ${dp[x]}.` : coin > x ? 'You cannot give a coin larger than the amount.' : 'No sheet entry to build on, so this coin does not help.', act === 0 ? `${x - coin} ko best tareeke se do (${base} coin${base === 1 ? '' : 's'}), phir ek ${coin} jodo.` : act === 1 ? `Yahan ${coin} lene se ${use} coins lagenge. Humein ${dp[x]} wala tareeka pehle se pata hai.` : coin > x ? 'Amount se bada coin nahi de sakte.' : 'Sheet mein koi entry nahi jis par aage banayein, isliye yeh coin kaam ka nahi.') });
       if (!act) { dp[x] = use; from[x] = coin; }
     }
     const used = []; for (let k = t; k > 0 && from[k]; k -= from[k]) used.push(from[k]);
-    S.push({ s: scene(t, null, true), v: { x: t, coin: '–', 'dp[x]': sh(dp[t]) }, l: 'done', c: dp[t] === INF ? 'r' : 'g', t: dp[t] === INF ? `${t} cannot be paid` : `${t} needs ${dp[t]} coin${dp[t] > 1 ? 's' : ''}`, m: dp[t] === INF ? 'dp still says ∞, so return <b>-1</b>.' : `Follow the green arcs: <b>${used.join(' + ')} = ${t}</b>. Every smaller amount is solved too.` });
+    S.push({ s: scene(t, null, true), v: { x: t, coin: '–', 'dp[x]': sh(dp[t]) }, l: 'done', c: dp[t] === INF ? 'r' : 'g', t: tr(dp[t] === INF ? `${t} cannot be paid` : `${t} needs ${dp[t]} coin${dp[t] > 1 ? 's' : ''}`, dp[t] === INF ? `${t} nahi diya ja sakta` : `${t} ke liye ${dp[t]} coin${dp[t] > 1 ? 's' : ''}`), m: tr(dp[t] === INF ? 'dp still says ∞, so return <b>-1</b>.' : `Follow the green arcs: <b>${used.join(' + ')} = ${t}</b>. Every smaller amount is solved too.`, dp[t] === INF ? 'dp abhi bhi ∞ hai, isliye <b>-1</b> return karo.' : `Green arcs ko follow karo: <b>${used.join(' + ')} = ${t}</b>. Har chhota amount bhi solve ho gaya.`) });
     return S;
   },
   unit: 'lookups', sizes: [10, 20, 40, 60, 1e3, 1e5],
-  slow: { name: 'Try every combination', big: 'exponential', grow: (n) => 1.6 ** n, count: ({ c, t }) => { let k = 0; const go = (x) => { for (const q of c) if (q <= x) { k++; go(x - q); } }; go(t); return k; } },
+  slow: { name: tr('Try every combination', 'Har combination try karo'), big: 'exponential', grow: (n) => 1.6 ** n, count: ({ c, t }) => { let k = 0; const go = (x) => { for (const q of c) if (q <= x) { k++; go(x - q); } }; go(t); return k; } },
   fast: { name: 'DP table', big: 'O(amount · coins)', grow: (n) => n * 3, count: ({ c, t }) => c.length * t },
-  why: 'Plain recursion solves the same small amounts thousands of times. The table solves each <b>once</b>.',
+  why: tr('Plain recursion solves the same small amounts thousands of times. The table solves each <b>once</b>.', 'Simple recursion wahi chhote amounts hazaron baar solve karta hai. Table har ek ko <b>ek baar</b> karti hai.'),
 });
 </script>
 </body>

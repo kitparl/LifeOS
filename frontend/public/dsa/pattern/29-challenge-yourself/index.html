@@ -10,33 +10,33 @@
 <body>
 <script>
 const CASES = [
-  { q: 'Sorted array. Find two numbers with sum 50.', clue: 'sorted + pair', a: 'Two Pointers', w: ['Trie', 'Backtracking'], m: 'Sorted order lets you drop one end after every check.', l: 'sorted' },
-  { q: 'Longest substring with at most 2 different letters.', clue: 'longest + contiguous', a: 'Sliding Window', w: ['Two Heaps', 'Topological Sort'], m: 'A contiguous part with a rule: grow right, shrink left.', l: 'window' },
-  { q: 'Does this linked list contain a loop? O(1) memory.', clue: 'loop + no memory', a: 'Fast and Slow', w: ['Sort and Search', 'Union Find'], m: 'Two speeds on one road. In a loop they must meet.', l: 'cycle' },
-  { q: 'Find the 10 most frequent words.', clue: 'top K', a: 'Top K (heap)', w: ['Binary Search', 'Cyclic Sort'], m: 'Keep a heap with 10 seats. The weakest one leaves.', l: 'topk' },
-  { q: 'Course A needs course B first. Give a valid order.', clue: 'must come before', a: 'Topological Sort', w: ['Sliding Window', 'Subsets'], m: 'Take whatever has nothing left to wait for.', l: 'order' },
-  { q: 'Fewest coins to pay an amount.', clue: 'fewest + same sub-question', a: 'Dynamic Programming', w: ['Greedy', 'Stacks'], m: 'Greedy can fail with odd coin values. Build answers from smaller amounts.', l: 'dp' },
-  { q: 'Print every possible group of toppings.', clue: 'all possible', a: 'Subsets', w: ['Two Pointers', 'Trie'], m: 'Each item is either in or out, so the list doubles every time.', l: 'all' },
-  { q: 'Is every bracket closed in the right order?', clue: 'nested + last opened', a: 'Stacks', w: ['Hash Maps', 'Intervals'], m: 'The last one opened must close first.', l: 'nested' },
-  { q: 'Fewest moves from start to exit in a grid.', clue: 'fewest steps, equal cost', a: 'Graph BFS', w: ['Tree DFS', 'Greedy'], m: 'Ripples reach near cells first, so the first arrival is the shortest.', l: 'bfs' },
-  { q: 'Suggest words while the user types.', clue: 'prefix', a: 'Trie', w: ['Two Heaps', 'Matrices'], m: 'Words that start the same share one path.', l: 'prefix' },
-  { q: 'Have I seen this number before? Unsorted list.', clue: 'seen before?', a: 'Hash Maps', w: ['Binary Search', 'Backtracking'], m: 'A set answers "seen it?" in one step.', l: 'seen' },
-  { q: 'Smallest ship size that delivers in 5 days.', clue: 'smallest value that works', a: 'Binary Search', w: ['Trie', 'Cyclic Sort'], m: 'If size 20 works, 21 works too. So halve the range of answers.', l: 'sorted' },
+  { q: tr('Sorted array. Find two numbers with sum 50.', 'Sorted array mein aise do numbers dhoondo jinka sum 50 ho.'), clue: 'sorted + pair', a: 'Two Pointers', w: ['Trie', 'Backtracking'], m: tr('Sorted order lets you drop one end after every check.', 'Sorted order mein har check ke baad ek end hata sakte ho.'), l: 'sorted' },
+  { q: tr('Longest substring with at most 2 different letters.', 'Longest substring jismein zyada se zyada 2 alag letters hon.'), clue: 'longest + contiguous', a: 'Sliding Window', w: ['Two Heaps', 'Topological Sort'], m: tr('A contiguous part with a rule: grow right, shrink left.', 'Rule wala contiguous hissa: right se badhao, left se chhota karo.'), l: 'window' },
+  { q: tr('Does this linked list contain a loop? O(1) memory.', 'Kya is linked list mein loop hai? O(1) memory.'), clue: 'loop + no memory', a: 'Fast and Slow', w: ['Sort and Search', 'Union Find'], m: tr('Two speeds on one road. In a loop they must meet.', 'Ek road par do speeds. Loop mein dono ka milna pakka hai.'), l: 'cycle' },
+  { q: tr('Find the 10 most frequent words.', 'Sabse zyada baar aane wale 10 words dhoondo (top 10).'), clue: 'top K', a: 'Top K (heap)', w: ['Binary Search', 'Cyclic Sort'], m: tr('Keep a heap with 10 seats. The weakest one leaves.', '10 seats wala heap rakho. Sabse kamzor bahar jata hai.'), l: 'topk' },
+  { q: tr('Course A needs course B first. Give a valid order.', 'Course A se pehle course B zaroori hai. Valid order do.'), clue: 'must come before', a: 'Topological Sort', w: ['Sliding Window', 'Subsets'], m: tr('Take whatever has nothing left to wait for.', 'Jo kisi ka wait nahi kar raha, use lo.'), l: 'order' },
+  { q: tr('Fewest coins to pay an amount.', 'Amount dene ke liye fewest coins.'), clue: 'fewest + same sub-question', a: 'Dynamic Programming', w: ['Greedy', 'Stacks'], m: tr('Greedy can fail with odd coin values. Build answers from smaller amounts.', 'Ajeeb coin values par greedy fail ho sakta hai. Chhote amounts se answer banao.'), l: 'dp' },
+  { q: tr('Print every possible group of toppings.', 'Toppings ke saare possible groups print karo.'), clue: 'all possible', a: 'Subsets', w: ['Two Pointers', 'Trie'], m: tr('Each item is either in or out, so the list doubles every time.', 'Har item ya to andar hai ya bahar, isliye list har baar double hoti hai.'), l: 'all' },
+  { q: tr('Is every bracket closed in the right order?', 'Kya har bracket sahi order mein band hua?'), clue: 'nested + last opened', a: 'Stacks', w: ['Hash Maps', 'Intervals'], m: tr('The last one opened must close first.', 'Jo aakhir mein khula, woh pehle band hoga.'), l: 'nested' },
+  { q: tr('Fewest moves from start to exit in a grid.', 'Grid mein start se exit tak fewest moves.'), clue: 'fewest steps, equal cost', a: 'Graph BFS', w: ['Tree DFS', 'Greedy'], m: tr('Ripples reach near cells first, so the first arrival is the shortest.', 'Lehar paas ke cells ko pehle chhooti hai, isliye pehli baar pahunchna hi sabse chhota raasta hai.'), l: 'bfs' },
+  { q: tr('Suggest words while the user types.', 'User type kare to words suggest karo (prefix).'), clue: 'prefix', a: 'Trie', w: ['Two Heaps', 'Matrices'], m: tr('Words that start the same share one path.', 'Same shuruaat wale words ek hi raasta share karte hain.'), l: 'prefix' },
+  { q: tr('Have I seen this number before? Unsorted list.', 'Kya yeh number pehle dekha hai? List unsorted hai.'), clue: 'seen before?', a: 'Hash Maps', w: ['Binary Search', 'Backtracking'], m: tr('A set answers "seen it?" in one step.', 'Set ek step mein bata deta hai: dekha hai ya nahi.'), l: 'seen' },
+  { q: tr('Smallest ship size that delivers in 5 days.', 'Sabse chhota ship size jo 5 din mein deliver kar de.'), clue: 'smallest value that works', a: 'Binary Search', w: ['Trie', 'Cyclic Sort'], m: tr('If size 20 works, 21 works too. So halve the range of answers.', 'Size 20 chalta hai to 21 bhi chalega. Isliye answers ki range ko aadha karte jao.'), l: 'sorted' },
 ];
 Explainer({
   n: 29, name: 'Challenge Yourself', time: 'depends on the pattern', space: 'depends',
-  problem: 'No label this time. Read the problem, spot the clue, pick the pattern.',
+  problem: tr('No label this time. Read the problem, spot the clue, pick the pattern.', 'Is baar koi label nahi. Problem padho, clue pakdo, pattern chuno.'),
   idea: {
-    title: 'A doctor and the symptoms',
-    story: 'A good doctor does not try every medicine. They listen for a few symptoms, and those point to one illness. Problems have symptoms too: small words such as "sorted", "longest" or "prefix".',
-    map: [['Symptoms', '<b class="ty">Clue words</b> in the question'], ['The illness', 'The <b class="tg">pattern</b>'], ['Still unsure?', 'Check the input size']],
-    trick: 'Before writing code, finish this sentence: "It is <b>this pattern</b> because the question says <b>this word</b>."',
-    when: ['n up to 20: trying everything is fine', 'n up to 5,000: O(n²) is fine', 'n up to 1,000,000: you need O(n) or O(n log n)'],
-    trap: 'starting to code after 30 seconds. Two minutes spent on finding the clue save twenty.',
+    title: tr('A doctor and the symptoms', 'Doctor aur symptoms'),
+    story: tr('A good doctor does not try every medicine. They listen for a few symptoms, and those point to one illness. Problems have symptoms too: small words such as "sorted", "longest" or "prefix".', 'Achha doctor har dawai try nahi karta. Woh kuch symptoms sunta hai aur unse bimari pata chal jati hai. Problems ke bhi symptoms hote hain: "sorted", "longest" ya "prefix" jaise chhote words.'),
+    map: [[tr('Symptoms', 'Symptoms'), tr('<b class="ty">Clue words</b> in the question', 'Sawal ke <b class="ty">clue words</b>')], [tr('The illness', 'Bimari'), tr('The <b class="tg">pattern</b>', '<b class="tg">Pattern</b>')], [tr('Still unsure?', 'Abhi bhi doubt?'), tr('Check the input size', 'Input size dekho')]],
+    trick: tr('Before writing code, finish this sentence: "It is <b>this pattern</b> because the question says <b>this word</b>."', 'Code likhne se pehle yeh sentence poora karo: "Yeh <b>is pattern</b> ka hai kyunki sawal mein <b>yeh word</b> hai."'),
+    when: [tr('n up to 20: trying everything is fine', 'n 20 tak: sab kuch try karna theek hai'), tr('n up to 5,000: O(n²) is fine', 'n 5,000 tak: O(n²) theek hai'), tr('n up to 1,000,000: you need O(n) or O(n log n)', 'n 10 lakh tak: O(n) ya O(n log n) chahiye')],
+    trap: tr('starting to code after 30 seconds. Two minutes spent on finding the clue save twenty.', '30 second mein code shuru kar dena. Clue dhoondne ke do minute, baad ke bees minute bachate hain.'),
   },
-  legend: [['y', 'Problem'], ['p', 'Clue'], ['g', 'Right key']],
-  ask: 'Which pattern opens this lock?',
-  inputs: [{ key: 'r', label: 'How many problems? (3 to 12)', value: '8' }],
+  legend: [['y', 'Problem'], ['p', 'Clue'], ['g', tr('Right key', 'Sahi pattern')]],
+  ask: tr('Which pattern opens this lock?', 'Kaunsa pattern yeh taala kholega?'),
+  inputs: [{ key: 'r', label: tr('How many problems? (3 to 12)', 'Kitni problems? (3 se 12)'), value: '8' }],
   parse: (r) => ({ r: int(r.r, 'Problems', 3, 12), list: shuffle(CASES) }),
   random: () => ({ r: '8' }),
   cam: { yaw: -.2, pitch: .3 }, pace: 3000,
@@ -65,17 +65,17 @@ if (bestOf && repeatedSubQuestions)   //@dp
         ...pick.map((_, k) => Ball(`s${k}`, X(k, r, .62), .1, 2, '', k < i || (open && k === i) ? 'g' : k === i ? 'y' : 'n', { w: .36, h: .36, d: .36 })),
         Text('clue', 0, 2.75, 0, open ? `clue: ${c.clue}` : `problem ${i + 1}`, open ? 'p' : 'y', { size: .36 }),
       ];
-      S.push({ s: doors(false), v: { problem: `${i + 1}/${r}` }, ch: opts.map((o, k) => [o, '', T[k]]), c: 'y', p, t: c.q, m: 'Which words in the question are the clue? Tap the pattern you would try first.', q: c.q });
-      S.push({ s: doors(true), v: { problem: `${i + 1}/${r}`, clue: c.clue }, l: c.l, c: 'g', t: `${c.a}, because of “${c.clue}”`, m: c.m });
+      S.push({ s: doors(false), v: { problem: `${i + 1}/${r}` }, ch: opts.map((o, k) => [o, '', T[k]]), c: 'y', p, t: c.q, m: tr('Which words in the question are the clue? Tap the pattern you would try first.', 'Sawal mein clue wale words kaunse hain? Jo pattern pehle try karoge us par tap karo.'), q: c.q });
+      S.push({ s: doors(true), v: { problem: `${i + 1}/${r}`, clue: c.clue }, l: c.l, c: 'g', t: tr(`${c.a}, because of “${c.clue}”`, `${c.a}, kyunki “${c.clue}”`), m: c.m });
     });
-    S.push({ s: [...pick.map((c, k) => Box(`f${k}`, X(k, r, 1.08), 0, 0, k + 1, 'g', { h: .6 + k * .16 })), Text('clue', 0, 2.75, 0, 'well done', 'g', { size: .36 })], v: { problem: `${r}/${r}` }, c: 'g', t: 'Round complete', m: 'Now do the problems below this lesson without looking at any label. Say the clue out loud before you code.' });
+    S.push({ s: [...pick.map((c, k) => Box(`f${k}`, X(k, r, 1.08), 0, 0, k + 1, 'g', { h: .6 + k * .16 })), Text('clue', 0, 2.75, 0, 'well done', 'g', { size: .36 })], v: { problem: `${r}/${r}` }, c: 'g', t: tr('Round complete', 'Round poora hua'), m: tr('Now do the problems below this lesson without looking at any label. Say the clue out loud before you code.', 'Ab is lesson ke neeche wali problems bina label dekhe karo. Code se pehle clue zor se bolo.') });
     return S;
   },
-  unit: 'patterns tried',
-  slow: { name: 'Guess and try each one', big: 'up to 29 tries', grow: (n) => n * 14, count: ({ r }) => r * 14 },
-  fast: { name: 'Read the clue first', big: '1 or 2 tries', grow: (n) => n * 1.5, count: ({ r }) => Math.round(r * 1.5) },
+  unit: tr('patterns tried', 'patterns try kiye'),
+  slow: { name: tr('Guess and try each one', 'Guess karke ek ek try'), big: 'up to 29 tries', grow: (n) => n * 14, count: ({ r }) => r * 14 },
+  fast: { name: tr('Read the clue first', 'Pehle clue padho'), big: '1 or 2 tries', grow: (n) => n * 1.5, count: ({ r }) => Math.round(r * 1.5) },
   sizes: [5, 10, 25, 50, 75, 150],
-  why: 'A rough illustration: guessing blindly among 29 patterns takes about 14 tries on average. Spotting the clue gets you there in one or two.',
+  why: tr('A rough illustration: guessing blindly among 29 patterns takes about 14 tries on average. Spotting the clue gets you there in one or two.', 'Ek andaaza: 29 patterns mein bina soche guess karo to average 14 tries lagte hain. Clue pakad lo to ek ya do.'),
 });
 </script>
 </body>

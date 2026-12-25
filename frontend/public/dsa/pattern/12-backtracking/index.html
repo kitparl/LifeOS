@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 12, name: 'Backtracking', time: 'O(n!)', space: 'O(n)',
-  problem: 'Place one queen in every row so that no two attack each other.',
+  problem: tr('Place one queen in every row so that no two attack each other.', 'Har row mein ek queen rakho, aise ki koi doosri par attack na kare.'),
   idea: {
-    title: 'Finding the way out of a maze',
-    story: 'At each fork you pick a path. At a dead end you do not go back to the entrance. You step back to the last fork and try the next path. You also skip paths you can already see are blocked.',
-    map: [['Pick a path', '<b class="ta">Choose</b>: place a queen'], ['See a wall early', '<b class="tr">Prune</b>: square is attacked'], ['Step back to the fork', '<b class="tp">Undo</b>: remove the queen']],
-    trick: 'Choose, explore, <b>undo</b>. Undoing leaves the board exactly as it was, so the next try starts clean.',
-    when: ['Build an answer piece by piece under rules', 'Sudoku, N-Queens, word search, combinations', 'The question asks for all valid arrangements'],
-    trap: 'forgetting to undo. An old queen left on the board breaks every try after it.',
+    title: tr('Finding the way out of a maze', 'Maze se bahar nikalna'),
+    story: tr('At each fork you pick a path. At a dead end you do not go back to the entrance. You step back to the last fork and try the next path. You also skip paths you can already see are blocked.', 'Har mod par ek raasta chunte ho. Dead end aaya to entrance par wapas nahi jate. Sirf last mod tak peeche aate ho aur agla raasta try karte ho. Jo raaste band dikh rahe hain unhe chhod dete ho.'),
+    map: [[tr('Pick a path', 'Raasta chunna'), tr('<b class="ta">Choose</b>: place a queen', '<b class="ta">Choose</b>: queen rakho')], [tr('See a wall early', 'Deewar pehle hi dikh gayi'), tr('<b class="tr">Prune</b>: square is attacked', '<b class="tr">Prune</b>: square par attack hai')], [tr('Step back to the fork', 'Last mod par wapas'), tr('<b class="tp">Undo</b>: remove the queen', '<b class="tp">Undo</b>: queen hatao')]],
+    trick: tr('Choose, explore, <b>undo</b>. Undoing leaves the board exactly as it was, so the next try starts clean.', 'Choose, explore, <b>undo</b>. Undo board ko bilkul pehle jaisa kar deta hai, isliye agli koshish saaf shuru hoti hai.'),
+    when: [tr('Build an answer piece by piece under rules', 'Rules ke saath tukda tukda answer banana'), tr('Sudoku, N-Queens, word search, combinations', 'Sudoku, N-Queens, word search, combinations'), tr('The question asks for all valid arrangements', 'Saare valid arrangements maange hon')],
+    trap: tr('forgetting to undo. An old queen left on the board breaks every try after it.', 'undo karna bhool jana. Board par bachi purani queen aage ki har koshish kharab kar deti hai.'),
   },
-  legend: [['a', 'Queen'], ['r', 'Attacked by'], ['y', 'Trying']],
-  ask: 'Is this square safe?',
-  choices: [['Place', 'square is safe', 'a'], ['Skip', 'attacked', 'r'], ['Step back', 'row has no options', 'p']],
-  inputs: [{ key: 'n', label: 'Board size (4 or 5)', value: '4' }],
+  legend: [['a', 'Queen'], ['r', tr('Attacked by', 'Attack karne wali')], ['y', tr('Trying', 'Try kar rahe')]],
+  ask: tr('Is this square safe?', 'Kya yeh square safe hai?'),
+  choices: [[tr('Place', 'Rakho'), tr('square is safe', 'square safe hai'), 'a'], ['Skip', tr('attacked', 'attack hai'), 'r'], [tr('Step back', 'Peeche jao'), tr('row has no options', 'row mein option nahi'), 'p']],
+  inputs: [{ key: 'n', label: tr('Board size (4 or 5)', 'Board size (4 ya 5)'), value: '4' }],
   parse: (r) => ({ n: int(r.n, 'Board size', 4, 5) }),
   random: () => ({ n: String(rand(4, 5)) }),
   cam: { yaw: -.35, pitch: .82 }, pace: 1300,
@@ -49,24 +49,24 @@ boolean solve(int row) {
     ];
     const v = (r, c) => ({ row: r, col: c, queens: q.length, undone: undo });
     const go = (r) => {
-      if (r === n) { S.push({ s: scene(-1, -1, null, true), v: v(n, '–'), l: 'done', c: 'g', t: 'All queens are safe', m: `Queens at columns <b>${q.join(', ')}</b>. ${tries} squares were tried and ${undo} queen${undo === 1 ? ' was' : 's were'} taken back.` }); return true; }
+      if (r === n) { S.push({ s: scene(-1, -1, null, true), v: v(n, '–'), l: 'done', c: 'g', t: tr('All queens are safe', 'Saari queens safe hain'), m: tr(`Queens at columns <b>${q.join(', ')}</b>. ${tries} squares were tried and ${undo} queen${undo === 1 ? ' was' : 's were'} taken back.`, `Queens in columns mein: <b>${q.join(', ')}</b>. ${tries} squares try hue aur ${undo} queen${undo === 1 ? '' : 's'} wapas uthayi.`) }); return true; }
       for (let c = 0; c < n; c++) {
         tries++;
         const foe = q.findIndex((j, i) => j === c || Math.abs(j - c) === r - i);
-        if (foe >= 0) { S.push({ s: scene(r, c, foe), v: v(r, c), l: 'skip', c: 'r', p: 1, t: 'Attacked. Skip it', m: `The queen in row ${foe} hits this square ${q[foe] === c ? 'down the column' : 'on a diagonal'}. Everything that would follow from here is skipped too.` }); continue; }
-        S.push({ s: scene(r, c), v: v(r, c), l: 'place', c: 'a', p: 0, t: 'Safe. Place a queen', m: `No queen sees row ${r}, column ${c}. Place it and move down to row ${r + 1}.` });
+        if (foe >= 0) { S.push({ s: scene(r, c, foe), v: v(r, c), l: 'skip', c: 'r', p: 1, t: tr('Attacked. Skip it', 'Attack hai. Skip karo'), m: tr(`The queen in row ${foe} hits this square ${q[foe] === c ? 'down the column' : 'on a diagonal'}. Everything that would follow from here is skipped too.`, `Row ${foe} ki queen is square par ${q[foe] === c ? 'column mein' : 'diagonal se'} attack karti hai. Yahan se aage ka sab kuch bhi skip.`) }); continue; }
+        S.push({ s: scene(r, c), v: v(r, c), l: 'place', c: 'a', p: 0, t: tr('Safe. Place a queen', 'Safe hai. Queen rakho'), m: tr(`No queen sees row ${r}, column ${c}. Place it and move down to row ${r + 1}.`, `Row ${r}, column ${c} ko koi queen nahi dekh rahi. Rakho aur row ${r + 1} par jao.`) });
         q.push(c); if (go(r + 1)) return true; q.pop(); undo++;
       }
-      S.push({ s: scene(r, -1), v: v(r, '–'), l: 'back', c: 'p', p: 2, t: `Row ${r} has no safe square`, m: `So the queen in row ${r - 1} was a bad choice. <b>Remove it</b> and try the next column there.` });
+      S.push({ s: scene(r, -1), v: v(r, '–'), l: 'back', c: 'p', p: 2, t: tr(`Row ${r} has no safe square`, `Row ${r} mein koi safe square nahi`), m: tr(`So the queen in row ${r - 1} was a bad choice. <b>Remove it</b> and try the next column there.`, `Matlab row ${r - 1} ki queen galat jagah thi. <b>Use hatao</b> aur wahan agla column try karo.`) });
       return false;
     };
     go(0);
     return S;
   },
   unit: 'placements', sizes: [4, 6, 8, 10, 12, 14],
-  slow: { name: 'Fill the board, then check', big: 'O(nⁿ)', grow: (n) => n ** n, count({ n }) { let c = 0; const ok = (q) => q.every((a, i) => q.every((b, j) => i >= j || (a !== b && Math.abs(a - b) !== j - i))); for (let k = 0; k < n ** n; k++) { c++; const q = []; let x = k; for (let i = 0; i < n; i++) { q.unshift(x % n); x = Math.floor(x / n); } if (ok(q)) return c; } return c; } },
+  slow: { name: tr('Fill the board, then check', 'Board bharo, phir check karo'), big: 'O(nⁿ)', grow: (n) => n ** n, count({ n }) { let c = 0; const ok = (q) => q.every((a, i) => q.every((b, j) => i >= j || (a !== b && Math.abs(a - b) !== j - i))); for (let k = 0; k < n ** n; k++) { c++; const q = []; let x = k; for (let i = 0; i < n; i++) { q.unshift(x % n); x = Math.floor(x / n); } if (ok(q)) return c; } return c; } },
   fast: { name: 'Backtracking', big: 'about O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count: (_, s) => s.filter((x) => x.p != null).length },
-  why: 'One bad square near the top wipes out thousands of boards at once. You never build them.',
+  why: tr('One bad square near the top wipes out thousands of boards at once. You never build them.', 'Upar ka ek galat square ek saath hazaron boards khatam kar deta hai. Unhe banana hi nahi padta.'),
 });
 </script>
 </body>

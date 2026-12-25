@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 27, name: 'Bitwise Manipulation', time: 'O(n)', space: 'O(1)',
-  problem: 'Every number appears twice, except one. Find it.',
+  problem: tr('Every number appears twice, except one. Find it.', 'Har number do baar aata hai, sirf ek akela hai. Use dhoondo.'),
   idea: {
-    title: 'Light switches',
-    story: 'Each number flips some light switches. Press the same switches twice and the lights are back as they were. After everybody has pressed, the only lights still on belong to the number that came alone.',
-    map: [['A row of switches', 'The <b>bits</b> of a number'], ['Pressing a switch', '<b class="tb">XOR</b> with 1 flips a bit'], ['Pressing it twice', '<b>x ^ x = 0</b>: it cancels']],
-    trick: 'XOR gives 1 only when two bits are <b>different</b>. So pairs erase each other, in any order.',
-    when: ['Everything appears twice except one', 'Yes/no flags packed in one number', 'Powers of two, counting bits, no extra memory'],
-    trap: 'reading <b>^</b> as "to the power of". In Java it means XOR.',
+    title: tr('Light switches', 'Light ke switches'),
+    story: tr('Each number flips some light switches. Press the same switches twice and the lights are back as they were. After everybody has pressed, the only lights still on belong to the number that came alone.', 'Har number kuch light switches dabata hai. Wahi switches do baar dabao to lights pehle jaisi ho jati hain. Sabke dabane ke baad jo lights on hain, woh us number ki hain jo akela aaya.'),
+    map: [[tr('A row of switches', 'Switches ki line'), tr('The <b>bits</b> of a number', 'Number ke <b>bits</b>')], [tr('Pressing a switch', 'Switch dabana'), tr('<b class="tb">XOR</b> with 1 flips a bit', '1 ke saath <b class="tb">XOR</b> bit ko palat deta hai')], [tr('Pressing it twice', 'Do baar dabana'), tr('<b>x ^ x = 0</b>: it cancels', '<b>x ^ x = 0</b>: cancel')]],
+    trick: tr('XOR gives 1 only when two bits are <b>different</b>. So pairs erase each other, in any order.', 'XOR tabhi 1 deta hai jab do bits <b>alag</b> hon. Isliye pairs ek doosre ko mita dete hain, order kuch bhi ho.'),
+    when: [tr('Everything appears twice except one', 'Sab do baar aaye, ek ko chhod kar'), tr('Yes/no flags packed in one number', 'Yes/no flags ek hi number mein'), tr('Powers of two, counting bits, no extra memory', 'Powers of two, bits ginna, extra memory nahi')],
+    trap: tr('reading <b>^</b> as "to the power of". In Java it means XOR.', '<b>^</b> ko "power" samajhna. Java mein iska matlab XOR hai.'),
   },
-  legend: [['a', 'Result bit on'], ['b', 'Number bit on'], ['y', 'Column now']],
-  ask: 'Compare the two bits. What is the XOR?',
-  choices: [['0', 'bits are the same', 'n'], ['1', 'bits are different', 'a']],
-  inputs: [{ key: 'a', label: 'Numbers 0 to 15, all in pairs except one (3, 5 or 7)', value: '5, 9, 5, 12, 9' }],
-  parse(r) { const a = ints(r.a, 'Numbers', 1, 7, 0, 15), c = {}; a.forEach((v) => (c[v] = (c[v] || 0) + 1)); if (Object.values(c).filter((v) => v === 1).length !== 1 || Object.values(c).some((v) => v > 2)) throw new Error('Exactly one number must appear once. All others must appear twice.'); return { a }; },
+  legend: [['a', 'Result bit on'], ['b', 'Number bit on'], ['y', tr('Column now', 'Abhi ka column')]],
+  ask: tr('Compare the two bits. What is the XOR?', 'Dono bits compare karo. XOR kya hoga?'),
+  choices: [['0', tr('bits are the same', 'bits same hain'), 'n'], ['1', tr('bits are different', 'bits alag hain'), 'a']],
+  inputs: [{ key: 'a', label: tr('Numbers 0 to 15, all in pairs except one (3, 5 or 7)', 'Numbers 0 se 15, ek ko chhod kar sab pairs mein (3, 5 ya 7)'), value: '5, 9, 5, 12, 9' }],
+  parse(r) { const a = ints(r.a, 'Numbers', 1, 7, 0, 15), c = {}; a.forEach((v) => (c[v] = (c[v] || 0) + 1)); if (Object.values(c).filter((v) => v === 1).length !== 1 || Object.values(c).some((v) => v > 2)) throw bad('Exactly one number must appear once. All others must appear twice.', 'Exactly ek number ek baar aana chahiye. Baaki sab do baar.'); return { a }; },
   random() { const v = shuffle(Array.from({ length: 15 }, (_, i) => i + 1)).slice(0, 3); return { a: shuffle([v[0], v[0], v[1], v[1], v[2]]).join(', ') }; },
   cam: { yaw: -.25, pitch: .8 }, pace: 1300,
   code: `
@@ -51,17 +51,17 @@ return result;                        //@done`,
       const nx = res ^ x;
       for (let k = 0; k < 4; k++) {
         const p = bit(res, k), q = bit(x, k), o = p ^ q;
-        S.push({ s: scene(i, k, res, nx), v: { result: `${res} (${bin(res)})`, x: `${x} (${bin(x)})`, bit: 8 >> k }, e: `${chip(p, p ? 'a' : 'n')}${op('^')}${chip(q, q ? 'b' : 'n')}${op('=')}${chip(o, o ? 'g' : 'n')}`, l: ['xor', o ? 'diff' : 'same'], c: o ? 'a' : 'n', p: o, t: o ? 'Different bits: 1' : p ? 'Both on: they cancel to 0' : 'Both off: 0', m: k < 3 ? `Column worth ${8 >> k}. ${q ? 'x presses this switch, so it flips.' : 'x does not press this switch, so it stays.'}` : `Last column. Now result = ${res} ^ ${x} = <b>${nx}</b>${a.indexOf(x) < i ? `. The second ${x} just erased the first one.` : '.'}` });
+        S.push({ s: scene(i, k, res, nx), v: { result: `${res} (${bin(res)})`, x: `${x} (${bin(x)})`, bit: 8 >> k }, e: `${chip(p, p ? 'a' : 'n')}${op('^')}${chip(q, q ? 'b' : 'n')}${op('=')}${chip(o, o ? 'g' : 'n')}`, l: ['xor', o ? 'diff' : 'same'], c: o ? 'a' : 'n', p: o, t: tr(o ? 'Different bits: 1' : p ? 'Both on: they cancel to 0' : 'Both off: 0', o ? 'Bits alag: 1' : p ? 'Dono on: cancel hokar 0' : 'Dono off: 0'), m: tr(k < 3 ? `Column worth ${8 >> k}. ${q ? 'x presses this switch, so it flips.' : 'x does not press this switch, so it stays.'}` : `Last column. Now result = ${res} ^ ${x} = <b>${nx}</b>${a.indexOf(x) < i ? `. The second ${x} just erased the first one.` : '.'}`, k < 3 ? `Column ki value ${8 >> k}. ${q ? 'x yeh switch dabata hai, isliye palat jata hai.' : 'x yeh switch nahi dabata, isliye waisa hi rehta hai.'}` : `Last column. Ab result = ${res} ^ ${x} = <b>${nx}</b>${a.indexOf(x) < i ? `. Doosre ${x} ne pehle wale ko mita diya.` : '.'}`) });
       }
       res = nx;
     });
-    S.push({ s: scene(n, 4, res, res, true), v: { result: `${res} (${bin(res)})` }, e: `${a.map((v) => chip(v, v === res ? 'g' : 'n')).join(op('^'))}${op('=')}${chip(res, 'g')}`, l: 'done', c: 'g', t: `${res} was alone`, m: 'Every pair cancelled itself. No sorting, no map, just <b>one</b> variable.' });
+    S.push({ s: scene(n, 4, res, res, true), v: { result: `${res} (${bin(res)})` }, e: `${a.map((v) => chip(v, v === res ? 'g' : 'n')).join(op('^'))}${op('=')}${chip(res, 'g')}`, l: 'done', c: 'g', t: tr(`${res} was alone`, `${res} akela tha`), m: tr('Every pair cancelled itself. No sorting, no map, just <b>one</b> variable.', 'Har pair ne khud ko cancel kar diya. Na sorting, na map, bas <b>ek</b> variable.') });
     return S;
   },
   unit: 'checks',
-  slow: { name: 'Look for each partner', big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a }) => { let c = 0; for (let i = 0; i < a.length; i++) { let f = false; for (let j = 0; j < a.length && !f; j++) if (i !== j) { c++; f = a[i] === a[j]; } if (!f) return c; } return c; } },
-  fast: { name: 'XOR everything', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
-  why: 'The computer XORs all bits of a number in <b>one</b> operation. We only slowed it down to see it.',
+  slow: { name: tr('Look for each partner', 'Har ek ka partner dhoondo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a }) => { let c = 0; for (let i = 0; i < a.length; i++) { let f = false; for (let j = 0; j < a.length && !f; j++) if (i !== j) { c++; f = a[i] === a[j]; } if (!f) return c; } return c; } },
+  fast: { name: tr('XOR everything', 'Sabko XOR karo'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The computer XORs all bits of a number in <b>one</b> operation. We only slowed it down to see it.', 'Computer number ke saare bits ka XOR <b>ek hi</b> operation mein karta hai. Humne samajhne ke liye slow kiya hai.'),
 });
 </script>
 </body>

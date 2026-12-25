@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 2, name: 'Fast and Slow Pointers', time: 'O(n)', space: 'O(1)',
-  problem: 'Does this linked list end, or does it loop forever?',
+  problem: tr('Does this linked list end, or does it loop forever?', 'Yeh linked list kahin khatam hoti hai, ya hamesha ghoomti rehti hai?'),
   idea: {
-    title: 'Two runners on a track',
-    story: 'One runner is twice as fast as the other. On a straight road the fast one simply reaches the end. On a circular track the fast one comes around and catches the slow one from behind.',
-    map: [['Slow runner', '<b class="ta">slow</b> moves 1 node'], ['Fast runner', '<b class="tb">fast</b> moves 2 nodes'], ['Catching up', 'There is a <b>cycle</b>']],
-    trick: 'Inside a loop the gap shrinks by exactly 1 on every turn. It can never be jumped over, so they <b>must</b> meet.',
-    when: ['Detecting a loop in a list or in a number sequence', 'Finding the middle of a list in one pass', 'You cannot store visited nodes'],
-    trap: 'reading <b>fast.next.next</b> without first checking that fast and fast.next are not null.',
+    title: tr('Two runners on a track', 'Track par do runners'),
+    story: tr('One runner is twice as fast as the other. On a straight road the fast one simply reaches the end. On a circular track the fast one comes around and catches the slow one from behind.', 'Ek runner doosre se double speed par daudta hai. Seedhi road par tez wala bas end tak pahunch jata hai. Gol track par tez wala ghoom kar aata hai aur dheere wale ko peeche se pakad leta hai.'),
+    map: [[tr('Slow runner', 'Dheera runner'), tr('<b class="ta">slow</b> moves 1 node', '<b class="ta">slow</b> 1 node chalta hai')], [tr('Fast runner', 'Tez runner'), tr('<b class="tb">fast</b> moves 2 nodes', '<b class="tb">fast</b> 2 nodes chalta hai')], [tr('Catching up', 'Pakad lena'), tr('There is a <b>cycle</b>', 'List mein <b>cycle</b> hai')]],
+    trick: tr('Inside a loop the gap shrinks by exactly 1 on every turn. It can never be jumped over, so they <b>must</b> meet.', 'Loop ke andar har turn mein gap exactly 1 kam hota hai. Gap ko koi kood kar paar nahi kar sakta, isliye dono ka milna <b>pakka</b> hai.'),
+    when: [tr('Detecting a loop in a list or in a number sequence', 'List ya number sequence mein loop pakadna ho'), tr('Finding the middle of a list in one pass', 'Ek hi pass mein list ka middle dhoondna ho'), tr('You cannot store visited nodes', 'Visited nodes store karna allowed na ho')],
+    trap: tr('reading <b>fast.next.next</b> without first checking that fast and fast.next are not null.', '<b>fast.next.next</b> padhna, bina yeh check kiye ki fast aur fast.next null to nahi hain.'),
   },
-  legend: [['a', 'Slow'], ['b', 'Fast'], ['g', 'Meeting point']],
-  ask: 'Look at both runners. What now?',
-  choices: [['Keep running', 'slow +1, fast +2', 'a'], ['They met!', 'cycle', 'g'], ['Road ended', 'no cycle', 'b']],
-  inputs: [{ key: 'n', label: 'Number of nodes (3 to 10)', value: '8' }, { key: 'c', label: 'Last node points back to index (-1 for no loop)', value: '3' }],
+  legend: [['a', 'Slow'], ['b', 'Fast'], ['g', tr('Meeting point', 'Milne ki jagah')]],
+  ask: tr('Look at both runners. What now?', 'Dono runners ko dekho. Ab kya hoga?'),
+  choices: [[tr('Keep running', 'Daudte raho'), 'slow +1, fast +2', 'a'], [tr('They met!', 'Dono mil gaye!'), 'cycle', 'g'], [tr('Road ended', 'Road khatam'), 'no cycle', 'b']],
+  inputs: [{ key: 'n', label: tr('Number of nodes (3 to 10)', 'Kitne nodes (3 se 10)'), value: '8' }, { key: 'c', label: tr('Last node points back to index (-1 for no loop)', 'Last node kis index par wapas jaye (-1 matlab loop nahi)'), value: '3' }],
   parse(r) { const n = int(r.n, 'Nodes', 3, 10); return { n, c: int(r.c, 'Loop index', -1, n - 1) }; },
   random() { const n = rand(5, 10); return { n: String(n), c: String(rand(0, 3) ? rand(0, n - 2) : -1) }; },
   cam: { yaw: -.18, pitch: .75 },
@@ -58,27 +58,27 @@ return false;          // no cycle    //@end`,
       ];
     };
     const v = () => ({ slow: s, fast: f ?? 'null', turn });
-    S.push({ s: scene(), v: v(), l: ['init', 'move'], c: 'a', p: 0, t: 'Both start at the head', m: 'The race begins. Slow takes 1 step per turn and fast takes 2.' });
+    S.push({ s: scene(), v: v(), l: ['init', 'move'], c: 'a', p: 0, t: tr('Both start at the head', 'Dono head se shuru karte hain'), m: tr('The race begins. Slow takes 1 step per turn and fast takes 2.', 'Race shuru. Har turn mein slow 1 kadam leta hai aur fast 2.') });
     for (;;) {
       s = nextOf(s); f = nextOf(nextOf(f)); turn++;
       if (f != null && s === f) {
-        S.push({ s: scene(), v: v(), l: 'meet', c: 'g', p: 1, t: 'Same node!', m: `Fast came around the loop and landed on slow at node <b>${s}</b>. On a straight road this is impossible.` });
-        S.push({ s: scene(true), v: v(), l: 'meet', c: 'g', t: 'There is a cycle', m: `Found after ${turn} turns with two variables and no extra memory. Restart one pointer at the head, move both 1 step, and they meet where the loop begins: node <b>${c}</b>.` });
+        S.push({ s: scene(), v: v(), l: 'meet', c: 'g', p: 1, t: tr('Same node!', 'Dono same node par!'), m: tr(`Fast came around the loop and landed on slow at node <b>${s}</b>. On a straight road this is impossible.`, `Fast loop ghoom kar aaya aur node <b>${s}</b> par slow se mil gaya. Seedhi road par yeh ho hi nahi sakta.`) });
+        S.push({ s: scene(true), v: v(), l: 'meet', c: 'g', t: tr('There is a cycle', 'List mein cycle hai'), m: tr(`Found after ${turn} turns with two variables and no extra memory. Restart one pointer at the head, move both 1 step, and they meet where the loop begins: node <b>${c}</b>.`, `${turn} turns mein pata chal gaya, sirf do variables se. Ab ek pointer ko head par rakho aur dono ko 1-1 kadam chalao: woh wahin milenge jahan loop shuru hota hai, node <b>${c}</b>.`) });
         return S;
       }
       if (f == null || nextOf(f) == null) {
-        S.push({ s: scene(), v: v(), l: 'end', c: 'b', p: 2, t: 'Fast reached the end', m: 'A road that ends cannot be a loop.' });
-        S.push({ s: scene(), v: v(), l: 'end', c: 'g', t: 'No cycle', m: `Fast finished in ${turn} turns. Bonus: slow is now standing at the <b>middle</b> of the list.` });
+        S.push({ s: scene(), v: v(), l: 'end', c: 'b', p: 2, t: tr('Fast reached the end', 'Fast end tak pahunch gaya'), m: tr('A road that ends cannot be a loop.', 'Jo road khatam ho jaye, woh loop nahi ho sakti.') });
+        S.push({ s: scene(), v: v(), l: 'end', c: 'g', t: tr('No cycle', 'Cycle nahi hai'), m: tr(`Fast finished in ${turn} turns. Bonus: slow is now standing at the <b>middle</b> of the list.`, `Fast ne ${turn} turns mein list khatam kar di. Bonus: slow abhi list ke <b>middle</b> par khada hai.`) });
         return S;
       }
       const gap = s >= c && c >= 0 && f >= c ? (s - f + loop) % loop : null;
-      S.push({ s: scene(), v: v(), l: 'move', c: 'a', p: 0, t: 'Not together yet. Keep running', m: gap ? `Both are inside the loop and fast is <b>${gap}</b> behind slow. That gap shrinks by 1 every turn.` : 'Slow has not entered the loop yet, or there is no loop. We cannot tell, so keep going.' });
+      S.push({ s: scene(), v: v(), l: 'move', c: 'a', p: 0, t: tr('Not together yet. Keep running', 'Abhi nahi mile. Daudte raho'), m: tr(gap ? `Both are inside the loop and fast is <b>${gap}</b> behind slow. That gap shrinks by 1 every turn.` : 'Slow has not entered the loop yet, or there is no loop. We cannot tell, so keep going.', gap ? `Dono loop ke andar hain aur fast, slow se <b>${gap}</b> peeche hai. Yeh gap har turn 1 kam hoga.` : 'Slow abhi loop mein pahuncha nahi, ya loop hai hi nahi. Abhi pata nahi chal sakta, isliye chalte raho.') });
     }
   },
-  unit: 'nodes remembered',
-  slow: { name: 'Remember every node', big: 'O(n) memory', grow: (n) => n, count: ({ n }) => n },
-  fast: { name: 'Fast and slow', big: 'O(1) memory', grow: () => 2, count: () => 2 },
-  why: 'Both ways take O(n) time. This pattern wins on <b>memory</b>: two pointers instead of a set holding every node.',
+  unit: tr('nodes remembered', 'nodes yaad rakhe'),
+  slow: { name: tr('Remember every node', 'Har node yaad rakho'), big: 'O(n) memory', grow: (n) => n, count: ({ n }) => n },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both ways take O(n) time. This pattern wins on <b>memory</b>: two pointers instead of a set holding every node.', 'Dono tareeke O(n) time lete hain. Yeh pattern <b>memory</b> mein jeetta hai: saare nodes ke set ki jagah sirf do pointers.'),
 });
 </script>
 </body>

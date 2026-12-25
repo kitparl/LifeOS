@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 8, name: 'Top K Elements', time: 'O(n log k)', space: 'O(k)',
-  problem: 'Find the K largest numbers without sorting everything.',
+  problem: tr('Find the K largest numbers without sorting everything.', 'Sab kuch sort kiye bina K sabse bade numbers dhoondo.'),
   idea: {
-    title: 'A podium with K seats',
-    story: 'Only K players fit on the podium. The weakest one on it sits by the door. A new player only has to beat that one person. If they win they swap, otherwise they walk away.',
-    map: [['Podium with K seats', '<b>Min-heap</b> of size K'], ['Weakest one by the door', '<b class="tr">heap.peek()</b>'], ['Beaten player leaves', '<b>poll()</b> then <b>add()</b>']],
-    trick: 'To keep the <b>largest</b> K, use a <b>min</b>-heap. The one to throw out next is then always on top.',
-    when: ['"Top K", "K closest", "K most frequent"', 'The K-th largest or smallest', 'A stream too big to sort'],
-    trap: 'using a max-heap for the largest K. You would have to store all n items.',
+    title: tr('A podium with K seats', 'K seats wala podium'),
+    story: tr('Only K players fit on the podium. The weakest one on it sits by the door. A new player only has to beat that one person. If they win they swap, otherwise they walk away.', 'Podium par sirf K players baith sakte hain. Unmein sabse kamzor darwaze ke paas baitha hai. Naye player ko bas usi ek ko harana hai. Jeeta to seat uski, haara to wapas.'),
+    map: [[tr('Podium with K seats', 'K seats wala podium'), tr('<b>Min-heap</b> of size K', 'Size K ka <b>min-heap</b>')], [tr('Weakest one by the door', 'Darwaze ke paas sabse kamzor'), tr('<b class="tr">heap.peek()</b>', '<b class="tr">heap.peek()</b>')], [tr('Beaten player leaves', 'Haara hua player jata hai'), tr('<b>poll()</b> then <b>add()</b>', '<b>poll()</b> phir <b>add()</b>')]],
+    trick: tr('To keep the <b>largest</b> K, use a <b>min</b>-heap. The one to throw out next is then always on top.', '<b>Sabse bade</b> K rakhne ke liye <b>min</b>-heap lo. Jise nikaalna hai woh hamesha top par milega.'),
+    when: [tr('"Top K", "K closest", "K most frequent"', '"Top K", "K closest", "K most frequent"'), tr('The K-th largest or smallest', 'K-th largest ya smallest'), tr('A stream too big to sort', 'Stream itni badi ki sort na ho sake')],
+    trap: tr('using a max-heap for the largest K. You would have to store all n items.', 'sabse bade K ke liye max-heap lena. Phir saare n items rakhne padenge.'),
   },
-  legend: [['y', 'New number'], ['a', 'On the podium'], ['r', 'Weakest (heap top)']],
+  legend: [['y', tr('New number', 'Naya number')], ['a', tr('On the podium', 'Podium par')], ['r', tr('Weakest (heap top)', 'Sabse kamzor (heap top)')]],
   badge: (i) => ['K', i.k],
-  ask: 'The new number meets the weakest seat. What happens?',
-  choices: [['Take a seat', 'heap has room', 'a'], ['Swap', 'x > weakest', 'g'], ['Reject', 'x ≤ weakest', 'r']],
-  inputs: [{ key: 'a', label: 'Numbers (3 to 10)', value: '4, 9, 2, 12, 7, 5, 15, 6' }, { key: 'k', label: 'K (1 to 5)', value: '3' }],
+  ask: tr('The new number meets the weakest seat. What happens?', 'Naya number sabse kamzor seat se mila. Ab kya?'),
+  choices: [[tr('Take a seat', 'Seat lo'), tr('heap has room', 'jagah khaali hai'), 'a'], ['Swap', tr('x > weakest', 'x > kamzor'), 'g'], ['Reject', tr('x ≤ weakest', 'x ≤ kamzor'), 'r']],
+  inputs: [{ key: 'a', label: tr('Numbers (3 to 10)', 'Numbers (3 se 10)'), value: '4, 9, 2, 12, 7, 5, 15, 6' }, { key: 'k', label: tr('K (1 to 5)', 'K (1 se 5)'), value: '3' }],
   parse(r) { const a = ints(r.a, 'Numbers', 3, 10, -99, 99); return { a, k: int(r.k, 'K', 1, Math.min(5, a.length)) }; },
   random: () => ({ a: randList(8, 1, 50).join(', '), k: String(rand(2, 4)) }),
   cam: { yaw: -.25, pitch: .5 },
@@ -50,20 +50,20 @@ return heap;                          //@done`,
     ];
     a.forEach((x, i) => {
       const full = heap.length === k, low = full ? a[heap[0]] : null, act = !full ? 0 : x > low ? 1 : 2;
-      S.push({ s: scene(i), v: { x, weakest: heap.length ? a[heap[0]] : '–', seats: `${heap.length}/${k}` }, e: full ? `${chip(x, 'y')}${op(x > low ? '&gt;' : '≤')}${chip(low, 'r')}${op('weakest')}` : `${chip(x, 'y')}${op('free seats:')}${chip(k - heap.length, 'a')}`,
-        l: ['room', 'swap', 'skip'][act], c: 'agr'[act], p: act, t: ['There is a free seat', `${x} beats ${low}. Swap`, `${x} cannot beat ${low}`][act],
-        m: [`Fewer than ${k} numbers so far, so ${x} sits down.`, `${low} is the weakest of the top ${k}, so it leaves and ${x} takes its place.`, `${k} numbers are already at least as big, so ${x} is <b>not</b> in the top ${k}.`][act] });
+      S.push({ s: scene(i), v: { x, weakest: heap.length ? a[heap[0]] : '–', seats: `${heap.length}/${k}` }, e: full ? `${chip(x, 'y')}${op(x > low ? '&gt;' : '≤')}${chip(low, 'r')}${op('weakest', 'sabse kamzor')}` : `${chip(x, 'y')}${op('free seats:', 'khaali seats:')}${chip(k - heap.length, 'a')}`,
+        l: ['room', 'swap', 'skip'][act], c: 'agr'[act], p: act, t: tr(['There is a free seat', `${x} beats ${low}. Swap`, `${x} cannot beat ${low}`][act], ['Ek seat khaali hai', `${x} ne ${low} ko hara diya. Swap`, `${x}, ${low} ko nahi hara sakta`][act]),
+        m: tr([`Fewer than ${k} numbers so far, so ${x} sits down.`, `${low} is the weakest of the top ${k}, so it leaves and ${x} takes its place.`, `${k} numbers are already at least as big, so ${x} is <b>not</b> in the top ${k}.`][act], [`Abhi ${k} se kam numbers hain, isliye ${x} baith jata hai.`, `Top ${k} mein ${low} sabse kamzor hai, isliye woh jata hai aur ${x} uski jagah leta hai.`, `${k} numbers pehle se itne ya isse bade hain, isliye ${x} top ${k} mein <b>nahi</b> hai.`][act]) });
       if (act === 1) gone.add(heap.shift());
       if (act < 2) heap.push(i); else gone.add(i);
       heap.sort((p, q) => a[p] - a[q]);
     });
-    S.push({ s: scene(n), v: { x: '–', weakest: a[heap[0]], seats: `${k}/${k}` }, l: 'done', c: 'g', t: `Top ${k}: ${heap.map((i) => a[i]).join(', ')}`, m: `The weakest seat, <b>${a[heap[0]]}</b>, is also the K-th largest number.` });
+    S.push({ s: scene(n), v: { x: '–', weakest: a[heap[0]], seats: `${k}/${k}` }, l: 'done', c: 'g', t: tr(`Top ${k}: ${heap.map((i) => a[i]).join(', ')}`, `Top ${k}: ${heap.map((i) => a[i]).join(', ')}`), m: tr(`The weakest seat, <b>${a[heap[0]]}</b>, is also the K-th largest number.`, `Sabse kamzor seat wala <b>${a[heap[0]]}</b> hi K-th largest number bhi hai.`) });
     return S;
   },
   unit: 'comparisons',
-  slow: { name: 'Sort everything', big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.round(a.length * Math.log2(a.length)) },
-  fast: { name: 'Heap of K', big: 'O(n log k)', grow: (n) => n * Math.log2(4), count: ({ a, k }) => Math.round(a.length * Math.max(1, Math.log2(k))) },
-  why: 'Most numbers are rejected after a single look at the weakest seat, and memory stays at K items.',
+  slow: { name: tr('Sort everything', 'Sab kuch sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.round(a.length * Math.log2(a.length)) },
+  fast: { name: tr('Heap of K', 'K ka heap'), big: 'O(n log k)', grow: (n) => n * Math.log2(4), count: ({ a, k }) => Math.round(a.length * Math.max(1, Math.log2(k))) },
+  why: tr('Most numbers are rejected after a single look at the weakest seat, and memory stays at K items.', 'Zyadatar numbers sabse kamzor seat ko ek baar dekhte hi reject ho jate hain, aur memory mein sirf K items rehte hain.'),
 });
 </script>
 </body>

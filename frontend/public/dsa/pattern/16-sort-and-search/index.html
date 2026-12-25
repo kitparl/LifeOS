@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 16, name: 'Sort and Search', time: 'O(n log n)', space: 'O(1) extra',
-  problem: 'How many numbers in a messy list are at most X?',
+  problem: tr('How many numbers in a messy list are at most X?', 'Bikhri list mein kitne numbers X ya usse chhote hain?'),
   idea: {
-    title: 'Books on a shelf',
-    story: 'In a messy pile you must check every book, every time someone asks. Arrange the books once and you can open the shelf in the middle and decide which way to go. One tidy-up makes every later question quick.',
-    map: [['Arrange the books', '<b>Sort</b> once'], ['Open in the middle', '<b class="ty">mid</b>'], ['Where the big books begin', 'The <b class="tg">boundary</b> = the answer']],
-    trick: 'After sorting, all the "yes" items stand together on the left. You only need the <b>boundary</b>, and it can be found by halving.',
-    when: ['Order in the input does not matter', 'Many questions on the same data', 'Closest value, counting, pairing or finding repeats'],
-    trap: 'sorting when the answer needs <b>original positions</b>. Keep the old index next to each value first.',
+    title: tr('Books on a shelf', 'Shelf par kitabein'),
+    story: tr('In a messy pile you must check every book, every time someone asks. Arrange the books once and you can open the shelf in the middle and decide which way to go. One tidy-up makes every later question quick.', 'Bikhre dher mein har sawal par har kitab check karni padti hai. Ek baar kitabein arrange kar lo, phir beech se dekh kar turant pata chalta hai kis taraf jana hai. Ek baar ki safai se aage ka har sawal fast ho jata hai.'),
+    map: [[tr('Arrange the books', 'Kitabein arrange karo'), tr('<b>Sort</b> once', 'Ek baar <b>sort</b>')], [tr('Open in the middle', 'Beech mein dekho'), tr('<b class="ty">mid</b>', '<b class="ty">mid</b>')], [tr('Where the big books begin', 'Jahan se badi kitabein shuru'), tr('The <b class="tg">boundary</b> = the answer', '<b class="tg">Boundary</b> = answer')]],
+    trick: tr('After sorting, all the "yes" items stand together on the left. You only need the <b>boundary</b>, and it can be found by halving.', 'Sort ke baad saare "yes" items left mein ek saath hote hain. Bas <b>boundary</b> chahiye, aur woh aadha aadha karke mil jati hai.'),
+    when: [tr('Order in the input does not matter', 'Input ka order matter na kare'), tr('Many questions on the same data', 'Same data par bahut saare sawal'), tr('Closest value, counting, pairing or finding repeats', 'Closest value, counting, pairing ya repeats')],
+    trap: tr('sorting when the answer needs <b>original positions</b>. Keep the old index next to each value first.', 'jab answer mein <b>original positions</b> chahiye tab sort kar dena. Pehle har value ke saath purana index rakho.'),
   },
   legend: [['g', '≤ X (yes)'], ['r', '> X (no)'], ['y', 'Middle']],
   badge: (i) => ['X', i.x],
-  ask: 'Middle is checked. Where is the boundary?',
-  choices: [['← Left', 'mid is too big', 'r'], ['Sort first', 'list is messy', 'p'], ['Right →', 'mid counts', 'g']],
-  inputs: [{ key: 'a', label: 'Numbers in any order (3 to 10)', value: '14, 3, 9, 21, 6, 17, 1, 12' }, { key: 'x', label: 'X', value: '12' }],
+  ask: tr('Middle is checked. Where is the boundary?', 'Middle check ho gaya. Boundary kahan hai?'),
+  choices: [['← Left', tr('mid is too big', 'mid bahut bada'), 'r'], [tr('Sort first', 'Pehle sort'), tr('list is messy', 'list bikhri hai'), 'p'], ['Right →', tr('mid counts', 'mid count hoga'), 'g']],
+  inputs: [{ key: 'a', label: tr('Numbers in any order (3 to 10)', 'Numbers, kisi bhi order mein (3 se 10)'), value: '14, 3, 9, 21, 6, 17, 1, 12' }, { key: 'x', label: 'X', value: '12' }],
   parse: (r) => ({ a: ints(r.a, 'Numbers', 3, 10, -99, 99), x: int(r.x, 'X', -99, 99) }),
   random: () => ({ a: randList(9, 1, 40).join(', '), x: String(rand(5, 35)) }),
   code: `
@@ -47,19 +47,19 @@ return left;  // how many are <= x    //@done`,
       list === sorted && Pin('L', X(l, n), l < n ? h(sorted[l]) : .8, 0, done ? 'BOUNDARY' : 'LEFT', done ? 'g' : 'a'), list === sorted && !done && Pin('R', X(r, n), r < n ? h(sorted[r]) : .8, 0, 'RIGHT', 'b'),
       m != null && Pin('M', X(m, n), h(sorted[m]), 0, 'MID', 'y'),
     ];
-    S.push({ s: scene(a.map((_, i) => i)), v: { left: '–', mid: '–', right: '–' }, l: 'sort', c: 'p', p: 1, t: 'No order, no shortcuts', m: 'In a messy list the middle tells you nothing. <b>Sort once</b> and every later question becomes easy.' });
+    S.push({ s: scene(a.map((_, i) => i)), v: { left: '–', mid: '–', right: '–' }, l: 'sort', c: 'p', p: 1, t: tr('No order, no shortcuts', 'Order nahi to shortcut nahi'), m: tr('In a messy list the middle tells you nothing. <b>Sort once</b> and every later question becomes easy.', 'Bikhri list mein middle kuch nahi batata. <b>Ek baar sort karo</b>, phir har sawal aasan hai.') });
     while (l < r) {
       const m = (l + r) >> 1, v = a[sorted[m]], yes = v <= x;
-      S.push({ s: scene(sorted, m), v: { left: l, mid: m, right: r, 'nums[mid]': v }, e: `${chip(v, 'y')}${op(yes ? '≤' : '&gt;')}${chip(x, 'p')}`, l: yes ? 'yes' : 'no', c: yes ? 'g' : 'r', p: yes ? 2 : 0, t: yes ? `${v} counts. Look right` : `${v} is too big. Look left`, m: yes ? `The list is sorted, so <b>everything left of ${v}</b> counts too. No need to check it.` : `<b>Everything right of ${v}</b> is also too big. The boundary is at ${v} or before it.` });
+      S.push({ s: scene(sorted, m), v: { left: l, mid: m, right: r, 'nums[mid]': v }, e: `${chip(v, 'y')}${op(yes ? '≤' : '&gt;')}${chip(x, 'p')}`, l: yes ? 'yes' : 'no', c: yes ? 'g' : 'r', p: yes ? 2 : 0, t: tr(yes ? `${v} counts. Look right` : `${v} is too big. Look left`, yes ? `${v} count hoga. Right dekho` : `${v} bahut bada hai. Left dekho`), m: tr(yes ? `The list is sorted, so <b>everything left of ${v}</b> counts too. No need to check it.` : `<b>Everything right of ${v}</b> is also too big. The boundary is at ${v} or before it.`, yes ? `List sorted hai, isliye <b>${v} ke left ka sab kuch</b> bhi count hoga. Check karne ki zaroorat nahi.` : `<b>${v} ke right ka sab kuch</b> bhi bahut bada hai. Boundary ${v} par ya usse pehle hai.`) });
       if (yes) l = m + 1; else r = m;
     }
-    S.push({ s: scene(sorted, null, true), v: { left: l, mid: '–', right: r }, l: 'done', c: 'g', t: `${l} number${l === 1 ? ' is' : 's are'} at most ${x}`, m: `Left stopped at index <b>${l}</b>, which is exactly how many values stand before it.` });
+    S.push({ s: scene(sorted, null, true), v: { left: l, mid: '–', right: r }, l: 'done', c: 'g', t: tr(`${l} number${l === 1 ? ' is' : 's are'} at most ${x}`, `${l} number${l === 1 ? '' : 's'} ${x} ya usse chhote`), m: tr(`Left stopped at index <b>${l}</b>, which is exactly how many values stand before it.`, `Left index <b>${l}</b> par ruka. Usse pehle exactly itni hi values hain.`) });
     return S;
   },
-  unit: 'looks for 100 questions',
-  slow: { name: 'Scan for each question', big: 'O(n) each', grow: (n) => 100 * n, count: ({ a }) => 100 * a.length },
-  fast: { name: 'Sort once, then halve', big: 'O(log n) each', grow: (n) => n * Math.log2(n) + 100 * Math.log2(n), count: ({ a }) => Math.round((a.length + 100) * Math.log2(a.length)) },
-  why: 'Sorting costs something once. It pays off as soon as you ask <b>many</b> questions.',
+  unit: tr('looks for 100 questions', '100 sawalon ke looks'),
+  slow: { name: tr('Scan for each question', 'Har sawal par scan'), big: 'O(n) each', grow: (n) => 100 * n, count: ({ a }) => 100 * a.length },
+  fast: { name: tr('Sort once, then halve', 'Ek baar sort, phir aadha aadha'), big: 'O(log n) each', grow: (n) => n * Math.log2(n) + 100 * Math.log2(n), count: ({ a }) => Math.round((a.length + 100) * Math.log2(a.length)) },
+  why: tr('Sorting costs something once. It pays off as soon as you ask <b>many</b> questions.', 'Sorting ka kharcha ek baar hai. <b>Bahut saare</b> sawal poochho to fayda dikhta hai.'),
 });
 </script>
 </body>

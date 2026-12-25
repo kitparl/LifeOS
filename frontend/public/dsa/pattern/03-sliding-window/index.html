@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 3, name: 'Sliding Window', time: 'O(n)', space: 'O(k)',
-  problem: 'Find the longest stretch of letters with no letter repeated.',
+  problem: tr('Find the longest stretch of letters with no letter repeated.', 'Sabse lamba hissa dhoondo jismein koi letter repeat na ho.'),
   idea: {
-    title: 'A stretchy window on a train',
-    story: 'You look at passing houses through a window you can stretch. Stretch the right side to see more. When something you do not want appears, pull in the left side until the view is fine again.',
-    map: [['Stretching the right side', '<b class="tb">right++</b> adds a letter'], ['Pulling in the left side', '<b class="ta">left++</b> removes a letter'], ['Best view so far', '<b class="tg">best</b> length']],
-    trick: 'Never restart from scratch. The next window is almost the same as this one, so only fix what changed at the <b>two edges</b>.',
-    when: ['"Longest", "shortest" or "best" <b>contiguous</b> part', 'A substring or subarray with a condition', 'A fixed size k window over a list'],
-    trap: 'shrinking with <b>if</b> instead of <b>while</b>. One step in may not be enough to fix the window.',
+    title: tr('A stretchy window on a train', 'Train ki khinchne wali khidki'),
+    story: tr('You look at passing houses through a window you can stretch. Stretch the right side to see more. When something you do not want appears, pull in the left side until the view is fine again.', 'Tum ek aisi khidki se ghar dekh rahe ho jise kheench kar bada kar sakte ho. Zyada dekhne ke liye right side kheencho. Kuch aisa aa jaye jo nahi chahiye, to left side andar lao jab tak view theek na ho jaye.'),
+    map: [[tr('Stretching the right side', 'Right side kheenchna'), tr('<b class="tb">right++</b> adds a letter', '<b class="tb">right++</b> letter jodta hai')], [tr('Pulling in the left side', 'Left side andar lana'), tr('<b class="ta">left++</b> removes a letter', '<b class="ta">left++</b> letter hatata hai')], [tr('Best view so far', 'Ab tak ka best view'), tr('<b class="tg">best</b> length', '<b class="tg">best</b> length')]],
+    trick: tr('Never restart from scratch. The next window is almost the same as this one, so only fix what changed at the <b>two edges</b>.', 'Kabhi zero se shuru mat karo. Agli window lagbhag isi jaisi hai, isliye sirf <b>dono kinaron</b> par jo badla hai use theek karo.'),
+    when: [tr('"Longest", "shortest" or "best" <b>contiguous</b> part', '"Longest", "shortest" ya "best" <b>contiguous</b> hissa'), tr('A substring or subarray with a condition', 'Kisi condition wala substring ya subarray'), tr('A fixed size k window over a list', 'List par fixed size k ki window')],
+    trap: tr('shrinking with <b>if</b> instead of <b>while</b>. One step in may not be enough to fix the window.', '<b>while</b> ki jagah <b>if</b> se shrink karna. Ek kadam se window hamesha theek nahi hoti.'),
   },
-  legend: [['a', 'In the window'], ['r', 'Repeated letter'], ['g', 'Best']],
-  ask: 'Is the window valid? Grow or shrink?',
-  choices: [['Shrink left', 'left++', 'a'], ['Grow right', 'right++', 'b']],
-  inputs: [{ key: 's', label: 'Letters a to z (2 to 11)', value: 'abcabbde' }],
+  legend: [['a', tr('In the window', 'Window ke andar')], ['r', tr('Repeated letter', 'Repeat hua letter')], ['g', 'Best']],
+  ask: tr('Is the window valid? Grow or shrink?', 'Window valid hai? Badhani hai ya chhoti karni hai?'),
+  choices: [[tr('Shrink left', 'Left se chhoti karo'), 'left++', 'a'], [tr('Grow right', 'Right se badhao'), 'right++', 'b']],
+  inputs: [{ key: 's', label: tr('Letters a to z (2 to 11)', 'Letters a se z (2 se 11)'), value: 'abcabbde' }],
   parse: (r) => ({ s: letters(r.s, 'Letters', 2, 11) }),
   random: () => ({ s: Array.from({ length: 9 }, () => 'abcde'[rand(0, 4)]).join('') }),
   code: `
@@ -55,20 +55,20 @@ return best;                          //@done`,
     const e = (r, bad) => `${op('window')}${chip(a.slice(l, r + 1).join('') || '–', bad ? 'r' : 'a')}${op('best')}${chip(best, 'g')}`;
     for (let r = 0; r < n; r++) {
       while (a.slice(l, r).includes(a[r])) {
-        S.push({ s: scene(r, true), v: { left: l, right: r, best }, e: e(r, true), l: 'shrink', c: 'r', p: 0, t: `“${a[r]}” is already inside. Shrink`, m: `The window has two “${a[r]}”. Drop “${a[l]}” from the left${a[l] === a[r] ? '. That removes the twin.' : ', and check again.'}` });
+        S.push({ s: scene(r, true), v: { left: l, right: r, best }, e: e(r, true), l: 'shrink', c: 'r', p: 0, t: tr(`“${a[r]}” is already inside. Shrink`, `“${a[r]}” pehle se andar hai. Chhoti karo`), m: tr(`The window has two “${a[r]}”. Drop “${a[l]}” from the left${a[l] === a[r] ? '. That removes the twin.' : ', and check again.'}`, `Window mein do “${a[r]}” hain. Left se “${a[l]}” hatao${a[l] === a[r] ? '. Isse duplicate nikal jayega.' : ', phir dobara check karo.'}`) });
         l++;
       }
       const len = r - l + 1, better = len > best;
       if (better) { best = len; bl = l; }
-      S.push({ s: scene(r), v: { left: l, right: r, best }, e: e(r), l: ['add', 'grow'], c: better ? 'g' : 'b', p: r < n - 1 ? 1 : undefined, t: better ? `New best: ${len}` : 'Valid window. Grow it', m: `“${a.slice(l, r + 1).join('')}” has no repeats${better ? ', and it is the longest so far' : `, but it does not beat ${best}`}. ${r < n - 1 ? 'Try to take one more letter.' : 'The right edge reached the end.'}` });
+      S.push({ s: scene(r), v: { left: l, right: r, best }, e: e(r), l: ['add', 'grow'], c: better ? 'g' : 'b', p: r < n - 1 ? 1 : undefined, t: tr(better ? `New best: ${len}` : 'Valid window. Grow it', better ? `Naya best: ${len}` : 'Window valid hai. Badhao'), m: tr(`“${a.slice(l, r + 1).join('')}” has no repeats${better ? ', and it is the longest so far' : `, but it does not beat ${best}`}. ${r < n - 1 ? 'Try to take one more letter.' : 'The right edge reached the end.'}`, `“${a.slice(l, r + 1).join('')}” mein koi repeat nahi${better ? ', aur yeh ab tak ka sabse lamba hai' : `, par yeh ${best} se lamba nahi hai`}. ${r < n - 1 ? 'Ek aur letter lene ki koshish karo.' : 'Right kinara end tak pahunch gaya.'}`) });
     }
-    S.push({ s: scene(n - 1, false, true), v: { left: bl, right: bl + best - 1, best }, l: 'done', c: 'g', t: `Longest: “${s.slice(bl, bl + best)}”`, m: `Length <b>${best}</b>. Each letter entered the window once and left at most once.` });
+    S.push({ s: scene(n - 1, false, true), v: { left: bl, right: bl + best - 1, best }, l: 'done', c: 'g', t: tr(`Longest: “${s.slice(bl, bl + best)}”`, `Sabse lamba: “${s.slice(bl, bl + best)}”`), m: tr(`Length <b>${best}</b>. Each letter entered the window once and left at most once.`, `Length <b>${best}</b>. Har letter window mein ek baar aaya aur zyada se zyada ek baar nikla.`) });
     return S;
   },
   unit: 'letter checks',
-  slow: { name: 'Check every substring', big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ s }) { let c = 0; for (let i = 0; i < s.length; i++) for (let j = i; j < s.length; j++) c += j - i + 1; return c; } },
+  slow: { name: tr('Check every substring', 'Har substring check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ s }) { let c = 0; for (let i = 0; i < s.length; i++) for (let j = i; j < s.length; j++) c += j - i + 1; return c; } },
   fast: { name: 'Sliding window', big: 'O(n)', grow: (n) => 2 * n, count: (_, st) => st.length - 1 },
-  why: 'Left and right only move forward, so together they take at most 2n steps.',
+  why: tr('Left and right only move forward, so together they take at most 2n steps.', 'Left aur right sirf aage badhte hain, isliye dono milkar zyada se zyada 2n steps lete hain.'),
 });
 </script>
 </body>

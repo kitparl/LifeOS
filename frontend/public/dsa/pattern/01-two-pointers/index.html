@@ -11,23 +11,23 @@
 <script>
 Explainer({
   n: 1, name: 'Two Pointers', time: 'O(n)', space: 'O(1)',
-  problem: 'In a sorted list, find two numbers that add up to the target.',
+  problem: tr('In a sorted list, find two numbers that add up to the target.', 'Sorted list mein aise do numbers dhoondo jinka sum target ke barabar ho.'),
   idea: {
-    title: 'Two friends on a price shelf',
-    story: 'Gifts are lined up from cheap to costly and you must spend exactly the target. One friend stands at the cheapest gift, the other at the costliest. Too expensive? The right friend steps down. Too cheap? The left friend steps up.',
-    map: [['Friend at the cheap end', '<b class="ta">left</b> pointer'], ['Friend at the costly end', '<b class="tb">right</b> pointer'], ['Walking past a gift', 'Never checking it again']],
-    trick: 'The list is sorted, so every comparison proves that one number can <b>never</b> be in the answer. You throw it away and move on.',
-    when: ['A sorted array and a pair or triplet to find', 'Comparing both ends, like a palindrome', 'You must use O(1) extra space'],
-    trap: 'using it on an unsorted array. Without order, moving a pointer proves nothing.',
+    title: tr('Two friends on a price shelf', 'Gift shop ki shelf par do dost'),
+    story: tr('Gifts are lined up from cheap to costly and you must spend exactly the target. One friend stands at the cheapest gift, the other at the costliest. Too expensive? The right friend steps down. Too cheap? The left friend steps up.', 'Gifts saste se mehnge ki line mein rakhe hain aur tumhe exactly target jitna kharch karna hai. Ek dost sabse saste gift par khada hai, doosra sabse mehnge par. Total zyada hai? Right wala dost ek kadam neeche aaye. Total kam hai? Left wala ek kadam upar jaye.'),
+    map: [[tr('Friend at the cheap end', 'Saste end wala dost'), tr('<b class="ta">left</b> pointer', '<b class="ta">left</b> pointer')], [tr('Friend at the costly end', 'Mehnge end wala dost'), tr('<b class="tb">right</b> pointer', '<b class="tb">right</b> pointer')], [tr('Walking past a gift', 'Gift ko chhod kar aage badhna'), tr('Never checking it again', 'Use dobara kabhi check nahi karna')]],
+    trick: tr('The list is sorted, so every comparison proves that one number can <b>never</b> be in the answer. You throw it away and move on.', 'List sorted hai, isliye har comparison prove karta hai ki ek number answer mein <b>kabhi nahi</b> aa sakta. Use hatao aur aage badho.'),
+    when: [tr('A sorted array and a pair or triplet to find', 'Sorted array ho aur pair ya triplet dhoondna ho'), tr('Comparing both ends, like a palindrome', 'Dono ends ko compare karna ho, jaise palindrome'), tr('You must use O(1) extra space', 'Sirf O(1) extra space allowed ho')],
+    trap: tr('using it on an unsorted array. Without order, moving a pointer proves nothing.', 'unsorted array par use karna. Order hi nahi hai to pointer move karne se kuch prove nahi hota.'),
   },
-  legend: [['a', 'Left'], ['b', 'Right'], ['g', 'Answer']],
+  legend: [['a', 'Left'], ['b', 'Right'], ['g', tr('Answer', 'Jawab')]],
   badge: (i) => ['TARGET', i.t],
-  ask: 'Compare the sum with the target. Who moves?',
-  choices: [['Left →', 'left++', 'a'], ['✓ Found', 'sum == target', 'g'], ['← Right', 'right--', 'b']],
-  inputs: [{ key: 'a', label: 'Sorted numbers (2 to 10)', value: '1, 2, 3, 4, 6, 8, 11' }, { key: 't', label: 'Target', value: '10' }],
+  ask: tr('Compare the sum with the target. Who moves?', 'Sum ko target se compare karo. Kaun move karega?'),
+  choices: [['Left →', 'left++', 'a'], [tr('✓ Found', '✓ Mil gaya'), 'sum == target', 'g'], ['← Right', 'right--', 'b']],
+  inputs: [{ key: 'a', label: tr('Sorted numbers (2 to 10)', 'Sorted numbers (2 se 10)'), value: '1, 2, 3, 4, 6, 8, 11' }, { key: 't', label: 'Target', value: '10' }],
   parse(r) {
     const a = ints(r.a, 'Numbers', 2, 10, -99, 99);
-    if (a.some((v, i) => i && v < a[i - 1])) throw new Error('The numbers must go from small to big.');
+    if (a.some((v, i) => i && v < a[i - 1])) throw bad('The numbers must go from small to big.', 'Numbers chhote se bade order mein hone chahiye.');
     return { a, t: int(r.t, 'Target', -198, 198) };
   },
   random() {
@@ -59,20 +59,20 @@ return new int[]{-1, -1};             //@none`,
       const x = a[l], y = a[r], sum = x + y, v = { left: l, right: r, sum };
       const e = `${chip(x, 'a')}${op('+')}${chip(y, 'b')}${op('=')}${chip(sum)}${chip(`${sum < t ? '&lt;' : sum > t ? '&gt;' : '='} ${t}`, 'p')}`;
       if (sum === t) {
-        S.push({ s: scene(), v, e, l: 'F', c: 'g', p: 1, t: 'Exact match!', m: `<b>${x} + ${y} = ${t}</b>. Both pointers stand on the answer.` });
-        S.push({ s: scene(true), v, e, l: 'done', c: 'g', t: 'Pair found', m: `Answer: indexes <b>[${l}, ${r}]</b>. It took only ${S.length} checks. Open Compare to see what checking every pair costs.` });
+        S.push({ s: scene(), v, e, l: 'F', c: 'g', p: 1, t: tr('Exact match!', 'Exact match!'), m: tr(`<b>${x} + ${y} = ${t}</b>. Both pointers stand on the answer.`, `<b>${x} + ${y} = ${t}</b>. Dono pointers sahi numbers par khade hain.`) });
+        S.push({ s: scene(true), v, e, l: 'done', c: 'g', t: tr('Pair found', 'Pair mil gaya'), m: tr(`Answer: indexes <b>[${l}, ${r}]</b>. It took only ${S.length} checks. Open Compare to see what checking every pair costs.`, `Answer: indexes <b>[${l}, ${r}]</b>. Sirf ${S.length} checks lage. Har pair check karne ka kharcha Compare tab mein dekho.`) });
         return S;
       }
-      if (sum > t) { S.push({ s: scene(), v, e, l: 'R', c: 'b', p: 2, t: 'Too big. Move RIGHT back', m: `Even with ${x}, the smallest number left, ${y} is too big. So <b>${y} can never fit</b>. Drop it.` }); r--; }
-      else { S.push({ s: scene(), v, e, l: 'L', c: 'a', p: 0, t: 'Too small. Move LEFT forward', m: `Even with ${y}, the biggest number left, ${x} is too small. So <b>${x} can never fit</b>. Drop it.` }); l++; }
+      if (sum > t) { S.push({ s: scene(), v, e, l: 'R', c: 'b', p: 2, t: tr('Too big. Move RIGHT back', 'Sum zyada hai. RIGHT ko peeche lao'), m: tr(`Even with ${x}, the smallest number left, ${y} is too big. So <b>${y} can never fit</b>. Drop it.`, `Sabse chhote bache number ${x} ke saath bhi ${y} zyada hai. Matlab <b>${y} kabhi fit nahi hoga</b>. Use hata do.`) }); r--; }
+      else { S.push({ s: scene(), v, e, l: 'L', c: 'a', p: 0, t: tr('Too small. Move LEFT forward', 'Sum kam hai. LEFT ko aage badhao'), m: tr(`Even with ${y}, the biggest number left, ${x} is too small. So <b>${x} can never fit</b>. Drop it.`, `Sabse bade bache number ${y} ke saath bhi ${x} kam pad raha hai. Matlab <b>${x} kabhi fit nahi hoga</b>. Use hata do.`) }); l++; }
     }
-    S.push({ s: scene(), v: { left: l, right: r, sum: '–' }, l: 'none', c: 'r', t: 'No pair exists', m: 'The pointers met. Every number was ruled out, so the answer is <b>[-1, -1]</b>.' });
+    S.push({ s: scene(), v: { left: l, right: r, sum: '–' }, l: 'none', c: 'r', t: tr('No pair exists', 'Koi pair nahi hai'), m: tr('The pointers met. Every number was ruled out, so the answer is <b>[-1, -1]</b>.', 'Dono pointers mil gaye. Har number hat chuka hai, isliye answer <b>[-1, -1]</b> hai.') });
     return S;
   },
   unit: 'checks',
-  slow: { name: 'Try every pair', big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
+  slow: { name: tr('Try every pair', 'Har pair try karo'), big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count({ a, t }) { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { c++; if (a[i] + a[j] === t) return c; } return c; } },
   fast: { name: 'Two pointers', big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p != null).length },
-  why: 'Each check removes one number for good, so n numbers need at most n − 1 checks.',
+  why: tr('Each check removes one number for good, so n numbers need at most n − 1 checks.', 'Har check ek number ko hamesha ke liye hata deta hai, isliye n numbers ke liye zyada se zyada n − 1 checks lagte hain.'),
 });
 </script>
 </body>

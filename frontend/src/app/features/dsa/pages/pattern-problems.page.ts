@@ -12,6 +12,7 @@ import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { PatternExplainerComponent } from '../components/pattern-explainer.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { PatternDetail, ProblemRow } from '../models/dsa.models';
+import { DsaExplainerPreferencesService } from '../services/dsa-explainer-preferences.service';
 import { DsaService } from '../services/dsa.service';
 
 const DIFFICULTY_FILTERS: ChipOption[] = [
@@ -168,6 +169,7 @@ const STATUS_FILTERS: ChipOption[] = [
 })
 export class PatternProblemsPageComponent implements OnInit {
   private readonly dsa = inject(DsaService);
+  private readonly explainerPreferences = inject(DsaExplainerPreferencesService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -199,6 +201,7 @@ export class PatternProblemsPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.explainerPreferences.init();
     this.load();
   }
 

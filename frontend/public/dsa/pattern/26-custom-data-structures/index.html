@@ -11,20 +11,20 @@
 <script>
 Explainer({
   n: 26, name: 'Custom Data Structures', time: 'O(1) per operation', space: 'O(capacity)',
-  problem: 'Build a small cache that forgets what was used longest ago (LRU).',
+  problem: tr('Build a small cache that forgets what was used longest ago (LRU).', 'Chhota cache banao jo sabse purane use wale ko bhool jaye (LRU).'),
   idea: {
-    title: 'A small desk for your books',
-    story: 'Only a few books fit on your desk. Each book you use goes to the front. When the desk is full and you need a new one, the book at the far end goes back to the shelf, because you have not touched it for the longest time.',
-    map: [['The order on the desk', '<b class="ta">Linked list</b>: easy to move'], ['Knowing where a book is', '<b class="tp">Hash map</b>: easy to find'], ['Back to the shelf', '<b class="tr">Evict</b> the last one']],
-    trick: 'One structure is not enough. The map <b>finds</b> in O(1) and the list <b>moves</b> in O(1). Together they do both.',
-    when: ['"Design a class with O(1) ..."', 'Each operation needs a different strength', 'Caches, min stack, random set, snapshots'],
-    trap: 'updating only one of them. The map and the list must <b>always</b> change together.',
+    title: tr('A small desk for your books', 'Tumhari chhoti si study table'),
+    story: tr('Only a few books fit on your desk. Each book you use goes to the front. When the desk is full and you need a new one, the book at the far end goes back to the shelf, because you have not touched it for the longest time.', 'Table par sirf kuch kitabein aati hain. Jo kitab use karo woh sabse aage aati hai. Table bhari ho aur nayi kitab chahiye, to sabse peeche wali shelf par wapas jati hai, kyunki use sabse lambe time se chhua nahi.'),
+    map: [[tr('The order on the desk', 'Table par order'), tr('<b class="ta">Linked list</b>: easy to move', '<b class="ta">Linked list</b>: move karna aasan')], [tr('Knowing where a book is', 'Kitab kahan hai yeh jaanna'), tr('<b class="tp">Hash map</b>: easy to find', '<b class="tp">Hash map</b>: dhoondna aasan')], [tr('Back to the shelf', 'Shelf par wapas'), tr('<b class="tr">Evict</b> the last one', 'Last wale ko <b class="tr">evict</b> karo')]],
+    trick: tr('One structure is not enough. The map <b>finds</b> in O(1) and the list <b>moves</b> in O(1). Together they do both.', 'Ek structure kaafi nahi. Map O(1) mein <b>dhoondta</b> hai aur list O(1) mein <b>move</b> karti hai. Saath mein dono kaam ho jate hain.'),
+    when: [tr('"Design a class with O(1) ..."', '"Design a class with O(1) ..."'), tr('Each operation needs a different strength', 'Har operation ko alag taakat chahiye'), tr('Caches, min stack, random set, snapshots', 'Cache, min stack, random set, snapshots')],
+    trap: tr('updating only one of them. The map and the list must <b>always</b> change together.', 'sirf ek ko update karna. Map aur list <b>hamesha</b> saath mein badalne chahiye.'),
   },
-  legend: [['g', 'Most recent'], ['a', 'In the cache'], ['r', 'Next to leave']],
+  legend: [['g', tr('Most recent', 'Sabse naya')], ['a', tr('In the cache', 'Cache mein')], ['r', tr('Next to leave', 'Agla jo niklega')]],
   badge: (i) => ['CAPACITY', i.k],
-  ask: 'The key is requested. What should the cache do?',
-  choices: [['Hit: to front', 'key is here', 'a'], ['Miss: add', 'there is room', 'g'], ['Evict last, add', 'cache is full', 'r']],
-  inputs: [{ key: 'o', label: 'Keys used, in order (2 to 12 letters)', value: 'ABCADBEA' }, { key: 'k', label: 'Capacity (2 to 5)', value: '3' }],
+  ask: tr('The key is requested. What should the cache do?', 'Is key ki request aayi. Cache kya kare?'),
+  choices: [[tr('Hit: to front', 'Hit: aage lao'), tr('key is here', 'key yahin hai'), 'a'], [tr('Miss: add', 'Miss: jodo'), tr('there is room', 'jagah hai'), 'g'], [tr('Evict last, add', 'Last hatao, jodo'), tr('cache is full', 'cache bhara hai'), 'r']],
+  inputs: [{ key: 'o', label: tr('Keys used, in order (2 to 12 letters)', 'Use hui keys, order mein (2 se 12 letters)'), value: 'ABCADBEA' }, { key: 'k', label: tr('Capacity (2 to 5)', 'Capacity (2 se 5)'), value: '3' }],
   parse: (r) => ({ o: letters(r.o.toUpperCase(), 'Keys', 2, 12, /^[A-Z]+$/), k: int(r.k, 'Capacity', 2, 5) }),
   random: () => ({ o: Array.from({ length: 9 }, () => 'ABCDE'[rand(0, 4)]).join(''), k: '3' }),
   cam: { yaw: -.22, pitch: .55 },
@@ -58,18 +58,18 @@ void use(char key) {
     ];
     [...o].forEach((c, i) => {
       const hit = list.includes(c), full = list.length === k, act = hit ? 0 : full ? 2 : 1, old = list[k - 1], v = { key: c, size: `${list.length}/${k}`, hits };
-      S.push({ s: scene(i, c), v, e: `${op('map has')}${chip(c, 'y')}${op('?')}${chip(hit ? 'yes' : 'no', hit ? 'g' : 'r')}`, l: ['hit', 'add', 'evict'][act], c: 'agr'[act], p: act, t: [`${c} is in the cache`, `${c} is new and there is room`, `${c} is new, but the cache is full`][act],
-        m: [`The map leads straight to its node. Unhook it and move it to the <b>front</b>.`, 'Add it to the front of the list and write it in the map.', `<b>${old}</b> was not used for the longest time. Remove it from the list <b>and</b> the map, then add ${c} in front.`][act] });
+      S.push({ s: scene(i, c), v, e: `${op('map has', 'map mein hai')}${chip(c, 'y')}${op('?')}${chip(hit ? 'yes' : 'no', hit ? 'g' : 'r')}`, l: ['hit', 'add', 'evict'][act], c: 'agr'[act], p: act, t: tr([`${c} is in the cache`, `${c} is new and there is room`, `${c} is new, but the cache is full`][act], [`${c} cache mein hai`, `${c} naya hai aur jagah hai`, `${c} naya hai, par cache bhara hai`][act]),
+        m: tr([`The map leads straight to its node. Unhook it and move it to the <b>front</b>.`, 'Add it to the front of the list and write it in the map.', `<b>${old}</b> was not used for the longest time. Remove it from the list <b>and</b> the map, then add ${c} in front.`][act], [`Map seedha uske node par le jata hai. Use nikaalo aur <b>sabse aage</b> lao.`, 'List ke aage jodo aur map mein likho.', `<b>${old}</b> sabse lambe time se use nahi hua. Use list <b>aur</b> map dono se hatao, phir ${c} ko aage jodo.`][act]) });
       if (hit) hits++; else if (full) list.pop();
       list = [c, ...list.filter((x) => x !== c)];
     });
-    S.push({ s: scene(), v: { key: '–', size: `${list.length}/${k}`, hits }, c: 'g', t: `${hits} of ${n} requests were hits`, m: `Newest to oldest: <b>${list.join(', ')}</b>. Every operation touched only a few links, however big the cache is.` });
+    S.push({ s: scene(), v: { key: '–', size: `${list.length}/${k}`, hits }, c: 'g', t: tr(`${hits} of ${n} requests were hits`, `${n} mein se ${hits} requests hit thi`), m: tr(`Newest to oldest: <b>${list.join(', ')}</b>. Every operation touched only a few links, however big the cache is.`, `Naye se purana: <b>${list.join(', ')}</b>. Cache kitna bhi bada ho, har operation sirf kuch links chhoota hai.`) });
     return S;
   },
   unit: 'steps',
-  slow: { name: 'Plain array', big: 'O(n) each', grow: (n) => n * 1000, count: ({ o, k }) => o.length * k },
+  slow: { name: tr('Plain array', 'Simple array'), big: 'O(n) each', grow: (n) => n * 1000, count: ({ o, k }) => o.length * k },
   fast: { name: 'Map + linked list', big: 'O(1) each', grow: () => 1000, count: ({ o }) => o.length },
-  why: 'An array must search and shift items. The slider shows 1,000 requests on a cache of size n.',
+  why: tr('An array must search and shift items. The slider shows 1,000 requests on a cache of size n.', 'Array ko items dhoondne aur khiskane padte hain. Slider mein size n ke cache par 1,000 requests hain.'),
 });
 </script>
 </body>

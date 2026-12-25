@@ -11,23 +11,23 @@
 <script>
 Explainer({
   n: 9, name: 'Modified Binary Search', time: 'O(log n)', space: 'O(1)',
-  problem: 'Find a number in a sorted list that was cut and rotated.',
+  problem: tr('Find a number in a sorted list that was cut and rotated.', 'Sorted list ko kaat kar ghuma diya gaya hai. Usmein number dhoondo.'),
   idea: {
-    title: 'A phone book torn in two',
-    story: 'Someone tore a sorted phone book and put the second half first. Open it in the middle: one of the two sides is always still in perfect order. Check if your name is in the ordered side. If not, it must be in the other one.',
-    map: [['Open in the middle', '<b class="ty">mid</b>'], ['The side still in order', 'Compare nums[left] with nums[mid]'], ['Drop the wrong side', 'Half the list is gone']],
-    trick: 'You do not need the whole list sorted. You only need <b>one side you can trust</b> to decide where to go.',
-    when: ['Sorted but rotated, or with one odd element', '"First" or "last" position where something becomes true', 'Minimum value that works (search on the answer)'],
-    trap: 'comparing the target only with nums[mid]. Check the target against <b>both ends</b> of the ordered side.',
+    title: tr('A phone book torn in two', 'Do tukdon mein phati phone book'),
+    story: tr('Someone tore a sorted phone book and put the second half first. Open it in the middle: one of the two sides is always still in perfect order. Check if your name is in the ordered side. If not, it must be in the other one.', 'Kisi ne sorted phone book phaad kar doosra hissa pehle rakh diya. Beech se kholo: do mein se ek side hamesha sahi order mein hoti hai. Dekho tumhara naam us side mein hai ya nahi. Nahi hai, to pakka doosri side mein hoga.'),
+    map: [[tr('Open in the middle', 'Beech se kholna'), tr('<b class="ty">mid</b>', '<b class="ty">mid</b>')], [tr('The side still in order', 'Jo side abhi bhi order mein hai'), tr('Compare nums[left] with nums[mid]', 'nums[left] ko nums[mid] se compare karo')], [tr('Drop the wrong side', 'Galat side chhodo'), tr('Half the list is gone', 'Aadhi list khatam')]],
+    trick: tr('You do not need the whole list sorted. You only need <b>one side you can trust</b> to decide where to go.', 'Poori list sorted hona zaroori nahi. Bas <b>ek side jis par bharosa ho</b>, usse pata chal jata hai kahan jana hai.'),
+    when: [tr('Sorted but rotated, or with one odd element', 'Sorted par rotated, ya ek element alag'), tr('"First" or "last" position where something becomes true', '"Pehli" ya "aakhri" jagah jahan kuch true ho'), tr('Minimum value that works (search on the answer)', 'Sabse chhoti value jo kaam kare (answer par search)')],
+    trap: tr('comparing the target only with nums[mid]. Check the target against <b>both ends</b> of the ordered side.', 'target ko sirf nums[mid] se compare karna. Target ko sorted side ke <b>dono ends</b> se check karo.'),
   },
-  legend: [['a', 'Left / right limit'], ['y', 'Middle'], ['p', 'Ordered side']],
+  legend: [['a', 'Left / right limit'], ['y', 'Middle'], ['p', tr('Ordered side', 'Order wali side')]],
   badge: (i) => ['FIND', i.t],
-  ask: 'Which half can still hold the target?',
-  choices: [['← Go left', 'right = mid - 1', 'a'], ['✓ Found', 'mid is it', 'g'], ['Go right →', 'left = mid + 1', 'b']],
-  inputs: [{ key: 'a', label: 'Rotated sorted numbers, no repeats (3 to 11)', value: '15, 18, 21, 25, 2, 4, 6, 9, 12' }, { key: 't', label: 'Find', value: '6' }],
+  ask: tr('Which half can still hold the target?', 'Target abhi bhi kis half mein ho sakta hai?'),
+  choices: [[tr('← Go left', '← Left jao'), 'right = mid - 1', 'a'], [tr('✓ Found', '✓ Mil gaya'), tr('mid is it', 'mid hi hai'), 'g'], [tr('Go right →', 'Right jao →'), 'left = mid + 1', 'b']],
+  inputs: [{ key: 'a', label: tr('Rotated sorted numbers, no repeats (3 to 11)', 'Rotated sorted numbers, bina repeat (3 se 11)'), value: '15, 18, 21, 25, 2, 4, 6, 9, 12' }, { key: 't', label: tr('Find', 'Kya dhoondna hai'), value: '6' }],
   parse(r) {
     const a = ints(r.a, 'Numbers', 3, 11, -99, 99), drops = a.filter((v, i) => v >= a[(i + 1) % a.length]).length;
-    if (drops !== 1 || new Set(a).size !== a.length) throw new Error('Use a sorted list without repeats, rotated once. Example: 7, 9, 1, 3.');
+    if (drops !== 1 || new Set(a).size !== a.length) throw bad('Use a sorted list without repeats, rotated once. Example: 7, 9, 1, 3.', 'Bina repeat wali sorted list do jo ek baar rotate hui ho. Example: 7, 9, 1, 3.');
     return { a, t: int(r.t, 'Find', -99, 99) };
   },
   random() { const s = [...new Set(randList(16, 1, 50))].sort((x, y) => x - y).slice(0, 9), k = rand(1, 7), a = [...s.slice(k), ...s.slice(0, k)]; return { a: a.join(', '), t: String(rand(0, 5) ? a[rand(0, a.length - 1)] : 51) }; },
@@ -62,22 +62,22 @@ return -1;                                //@none`,
     while (l <= r) {
       const m = (l + r) >> 1, v = { left: l, mid: m, right: r, 'nums[mid]': a[m] };
       if (a[m] === t) {
-        S.push({ s: scene(m), v, l: 'F', c: 'g', p: 1, t: 'The middle is the target!', m: `nums[${m}] = <b>${t}</b>.` });
-        S.push({ s: scene(m, null, null, true), v, l: 'F', c: 'g', t: `Found at index ${m}`, m: `Only <b>${S.length}</b> middle check${S.length > 1 ? 's' : ''} for ${n} numbers. A million numbers would need about 20.` });
+        S.push({ s: scene(m), v, l: 'F', c: 'g', p: 1, t: tr('The middle is the target!', 'Middle hi target hai!'), m: tr(`nums[${m}] = <b>${t}</b>.`, `nums[${m}] = <b>${t}</b>.`) });
+        S.push({ s: scene(m, null, null, true), v, l: 'F', c: 'g', t: tr(`Found at index ${m}`, `Index ${m} par mil gaya`), m: tr(`Only <b>${S.length}</b> middle check${S.length > 1 ? 's' : ''} for ${n} numbers. A million numbers would need about 20.`, `${n} numbers ke liye sirf <b>${S.length}</b> middle check. Dus lakh numbers ke liye bhi lagbhag 20 hi lagenge.`) });
         return S;
       }
       const ls = a[l] <= a[m], [x, y] = ls ? [a[l], a[m]] : [a[m], a[r]], inside = ls ? a[l] <= t && t < a[m] : a[m] < t && t <= a[r], left = ls === inside;
-      S.push({ s: scene(m, ls ? l : m, ls ? m : r), v, e: `${op(ls ? 'left side in order' : 'right side in order')}${chip(`${x} … ${y}`, 'p')}${op(inside ? 'contains' : 'does not contain')}${chip(t, 'y')}`, l: ls ? ['LS', left ? 'LSl' : 'LSr'] : ['RS', left ? 'RSl' : 'RSr'], c: left ? 'a' : 'b', p: left ? 0 : 2,
-        t: left ? 'Go left' : 'Go right', m: `The ${ls ? 'left' : 'right'} side climbs from ${x} to ${y}, so we can trust it. ${t} is ${inside ? '<b>inside</b> that range.' : '<b>not</b> in that range, so it can only be on the other side.'}` });
+      S.push({ s: scene(m, ls ? l : m, ls ? m : r), v, e: `${op(ls ? 'left side in order' : 'right side in order', ls ? 'left side order mein' : 'right side order mein')}${chip(`${x} … ${y}`, 'p')}${op(inside ? 'contains' : 'does not contain', inside ? 'ke andar hai' : 'ke andar nahi')}${chip(t, 'y')}`, l: ls ? ['LS', left ? 'LSl' : 'LSr'] : ['RS', left ? 'RSl' : 'RSr'], c: left ? 'a' : 'b', p: left ? 0 : 2,
+        t: tr(left ? 'Go left' : 'Go right', left ? 'Left jao' : 'Right jao'), m: tr(`The ${ls ? 'left' : 'right'} side climbs from ${x} to ${y}, so we can trust it. ${t} is ${inside ? '<b>inside</b> that range.' : '<b>not</b> in that range, so it can only be on the other side.'}`, `${ls ? 'Left' : 'Right'} side ${x} se ${y} tak badhti hai, isliye us par bharosa hai. ${t} us range ${inside ? 'ke <b>andar</b> hai.' : 'mein <b>nahi</b> hai, isliye doosri side mein hi ho sakta hai.'}`) });
       if (left) r = m - 1; else l = m + 1;
     }
-    S.push({ s: scene(null), v: { left: l, mid: '–', right: r, 'nums[mid]': '–' }, l: 'none', c: 'r', t: `${t} is not in the list`, m: 'Left passed right, so no place is left to look. Return <b>-1</b>.' });
+    S.push({ s: scene(null), v: { left: l, mid: '–', right: r, 'nums[mid]': '–' }, l: 'none', c: 'r', t: tr(`${t} is not in the list`, `${t} list mein nahi hai`), m: tr('Left passed right, so no place is left to look. Return <b>-1</b>.', 'Left, right se aage nikal gaya. Dekhne ko kuch nahi bacha. <b>-1</b> return karo.') });
     return S;
   },
   unit: 'looks',
-  slow: { name: 'Look one by one', big: 'O(n)', grow: (n) => n, count: ({ a, t }) => (a.indexOf(t) + 1 || a.length) },
+  slow: { name: tr('Look one by one', 'Ek ek karke dekho'), big: 'O(n)', grow: (n) => n, count: ({ a, t }) => (a.indexOf(t) + 1 || a.length) },
   fast: { name: 'Binary search', big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, s) => s.filter((x) => x.p != null).length },
-  why: 'Every look throws away <b>half</b> of what is left, so doubling the list adds just one more look.',
+  why: tr('Every look throws away <b>half</b> of what is left, so doubling the list adds just one more look.', 'Har look mein bachi hui list ka <b>aadha</b> hat jata hai. List double ho to sirf ek look badhta hai.'),
 });
 </script>
 </body>

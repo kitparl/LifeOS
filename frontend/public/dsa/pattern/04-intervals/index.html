@@ -11,22 +11,22 @@
 <script>
 Explainer({
   n: 4, name: 'Intervals', time: 'O(n log n)', space: 'O(n)',
-  problem: 'Merge all time ranges that overlap.',
+  problem: tr('Merge all time ranges that overlap.', 'Jo time ranges overlap karti hain, un sabko merge karo.'),
   idea: {
-    title: 'Cleaning up a busy calendar',
-    story: 'You have many meeting blocks. Read them in order of start time. If the next meeting begins before the current block ends, stretch the block. If there is a gap, the block is finished and a new one begins.',
-    map: [['Meetings in start order', '<b>Sort</b> by start'], ['Block you are building', '<b class="ta">last</b> merged range'], ['Meeting starts before it ends', 'Overlap: <b class="tb">stretch</b> the end']],
-    trick: 'After sorting by start, a range can only overlap the <b>last</b> block. You never need to look further back.',
-    when: ['Meetings, bookings or time slots', 'Overlap, merge, insert or free time questions', 'Pairs of [start, end]'],
-    trap: 'setting the end to the new end. A range can sit fully inside, so use <b>max</b>(old end, new end).',
+    title: tr('Cleaning up a busy calendar', 'Busy calendar ko saaf karna'),
+    story: tr('You have many meeting blocks. Read them in order of start time. If the next meeting begins before the current block ends, stretch the block. If there is a gap, the block is finished and a new one begins.', 'Tumhare paas bahut saari meetings hain. Unhe start time ke order mein padho. Agli meeting current block khatam hone se pehle shuru hoti hai? Block ko lamba karo. Beech mein gap hai? Block poora hua, naya block shuru karo.'),
+    map: [[tr('Meetings in start order', 'Start order mein meetings'), tr('<b>Sort</b> by start', 'Start se <b>sort</b> karo')], [tr('Block you are building', 'Jo block ban raha hai'), tr('<b class="ta">last</b> merged range', '<b class="ta">last</b> merged range')], [tr('Meeting starts before it ends', 'Meeting uske end se pehle shuru'), tr('Overlap: <b class="tb">stretch</b> the end', 'Overlap: end ko <b class="tb">badhao</b>')]],
+    trick: tr('After sorting by start, a range can only overlap the <b>last</b> block. You never need to look further back.', 'Start se sort karne ke baad koi range sirf <b>last</b> block se overlap kar sakti hai. Aur peeche dekhne ki zaroorat nahi.'),
+    when: [tr('Meetings, bookings or time slots', 'Meetings, bookings ya time slots'), tr('Overlap, merge, insert or free time questions', 'Overlap, merge, insert ya free time wale sawal'), tr('Pairs of [start, end]', '[start, end] ke pairs')],
+    trap: tr('setting the end to the new end. A range can sit fully inside, so use <b>max</b>(old end, new end).', 'end ko seedha naye end se badal dena. Range poori andar bhi ho sakti hai, isliye <b>max</b>(purana end, naya end) lo.'),
   },
   legend: [['b', 'Current range'], ['a', 'Merged']],
-  ask: 'Does this range touch the last merged block?',
-  choices: [['Overlap', 'stretch the end', 'a'], ['Gap', 'start a new block', 'b']],
-  inputs: [{ key: 'r', label: 'Ranges start-end, 0 to 20 (2 to 7 of them)', value: '8-10, 1-4, 3-6, 5-7, 12-15, 14-18' }],
+  ask: tr('Does this range touch the last merged block?', 'Kya yeh range last merged block ko chhooti hai?'),
+  choices: [['Overlap', tr('stretch the end', 'end ko badhao'), 'a'], ['Gap', tr('start a new block', 'naya block shuru'), 'b']],
+  inputs: [{ key: 'r', label: tr('Ranges start-end, 0 to 20 (2 to 7 of them)', 'Ranges start-end, 0 se 20 (2 se 7)'), value: '8-10, 1-4, 3-6, 5-7, 12-15, 14-18' }],
   parse(r) {
-    const v = r.r.split(',').map((s) => { const m = s.trim().match(/^(\d+)\s*-\s*(\d+)$/); if (!m || +m[1] >= +m[2] || +m[2] > 20) throw new Error('Write ranges like 1-4, with start smaller than end and at most 20.'); return [+m[1], +m[2]]; });
-    if (v.length < 2 || v.length > 7) throw new Error('Enter 2 to 7 ranges.');
+    const v = r.r.split(',').map((s) => { const m = s.trim().match(/^(\d+)\s*-\s*(\d+)$/); if (!m || +m[1] >= +m[2] || +m[2] > 20) throw bad('Write ranges like 1-4, with start smaller than end and at most 20.', 'Ranges aise likho: 1-4. Start chhota ho end se, aur end zyada se zyada 20.'); return [+m[1], +m[2]]; });
+    if (v.length < 2 || v.length > 7) throw bad('Enter 2 to 7 ranges.', '2 se 7 ranges daalo.');
     return { v };
   },
   random: () => ({ r: Array.from({ length: 6 }, () => { const s = rand(0, 16); return `${s}-${s + rand(1, 4)}`; }).join(', ') }),
@@ -53,22 +53,22 @@ return out;                           //@done`,
       ...list.map(({ r, i }, row) => bar(`r${i}`, r, -row * .8 + .3, row === cur ? 'b' : 'n', row < used ? { o: .22 } : {})),
       ...out.map((r, k) => bar(`m${k}`, r, 1.9, 'a')),
     ];
-    S.push({ s: scene(v.map((r, i) => ({ r, i })), -1, 0), v: { ranges: n, merged: 0 }, l: 'sort', c: 'p', t: 'Messy order', m: 'Ranges arrive in any order. Comparing each with every other is slow, so first <b>sort by start time</b>.' });
+    S.push({ s: scene(v.map((r, i) => ({ r, i })), -1, 0), v: { ranges: n, merged: 0 }, l: 'sort', c: 'p', t: tr('Messy order', 'Order bikhra hua hai'), m: tr('Ranges arrive in any order. Comparing each with every other is slow, so first <b>sort by start time</b>.', 'Ranges kisi bhi order mein aati hain. Har ek ko har ek se compare karna slow hai, isliye pehle <b>start time se sort</b> karo.') });
     order.forEach(({ r }, k) => {
       const last = out[out.length - 1], hit = last && r[0] <= last[1];
-      const e = last ? `${op('start')}${chip(r[0], 'b')}${op(hit ? '≤' : '&gt;')}${chip(last[1], 'a')}${op('last end')}` : `${op('first range')}${chip(r.join('–'), 'b')}`;
+      const e = last ? `${op('start')}${chip(r[0], 'b')}${op(hit ? '≤' : '&gt;')}${chip(last[1], 'a')}${op('last end', 'last ka end')}` : `${op('first range', 'pehli range')}${chip(r.join('–'), 'b')}`;
       S.push({ s: scene(order, k, k), v: { current: r.join('–'), last: last ? last.join('–') : 'none', merged: out.length }, e, l: hit ? 'hit' : 'gap', c: hit ? 'a' : 'b', p: hit ? 0 : 1,
-        t: hit ? 'They overlap. Stretch' : last ? 'There is a gap. New block' : 'Nothing merged yet. Start a block',
-        m: hit ? `${r[0]} comes before ${last[1]}, so they touch. New end = max(${last[1]}, ${r[1]}) = <b>${Math.max(last[1], r[1])}</b>.` : last ? `${r[0]} is after ${last[1]}. Later ranges start even later, so the block ${last.join('–')} is <b>finished</b>.` : `Place ${r.join('–')} as the first block.` });
+        t: tr(hit ? 'They overlap. Stretch' : last ? 'There is a gap. New block' : 'Nothing merged yet. Start a block', hit ? 'Overlap hai. Badhao' : last ? 'Gap hai. Naya block' : 'Abhi kuch merged nahi. Pehla block banao'),
+        m: tr(hit ? `${r[0]} comes before ${last[1]}, so they touch. New end = max(${last[1]}, ${r[1]}) = <b>${Math.max(last[1], r[1])}</b>.` : last ? `${r[0]} is after ${last[1]}. Later ranges start even later, so the block ${last.join('–')} is <b>finished</b>.` : `Place ${r.join('–')} as the first block.`, hit ? `${r[0]}, ${last[1]} se aage nahi hai, isliye dono jud jate hain. Naya end = max(${last[1]}, ${r[1]}) = <b>${Math.max(last[1], r[1])}</b>.` : last ? `${r[0]}, ${last[1]} ke baad hai. Aage ki ranges aur bhi baad mein shuru hongi, isliye block ${last.join('–')} <b>poora ho gaya</b>.` : `${r.join('–')} ko pehla block bana do.`) });
       if (hit) last[1] = Math.max(last[1], r[1]); else out.push([...r]);
     });
-    S.push({ s: scene(order, -1, n), v: { ranges: n, merged: out.length }, l: 'done', c: 'g', t: `${n} ranges became ${out.length}`, m: `Result: <b>${out.map((r) => r.join('–')).join(', ')}</b>. One pass after sorting.` });
+    S.push({ s: scene(order, -1, n), v: { ranges: n, merged: out.length }, l: 'done', c: 'g', t: tr(`${n} ranges became ${out.length}`, `${n} ranges se bane ${out.length}`), m: tr(`Result: <b>${out.map((r) => r.join('–')).join(', ')}</b>. One pass after sorting.`, `Result: <b>${out.map((r) => r.join('–')).join(', ')}</b>. Sort ke baad sirf ek pass.`) });
     return S;
   },
   unit: 'comparisons',
-  slow: { name: 'Compare all, repeat', big: 'O(n²)', grow: (n) => n * n, count: ({ v }) => v.length * (v.length - 1) },
-  fast: { name: 'Sort, then sweep', big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v }) => Math.round(v.length * Math.log2(v.length)) },
-  why: 'Sorting is the only expensive part. The sweep looks at each range once.',
+  slow: { name: tr('Compare all, repeat', 'Sabko compare karo, repeat'), big: 'O(n²)', grow: (n) => n * n, count: ({ v }) => v.length * (v.length - 1) },
+  fast: { name: tr('Sort, then sweep', 'Sort karo, phir ek sweep'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v }) => Math.round(v.length * Math.log2(v.length)) },
+  why: tr('Sorting is the only expensive part. The sweep looks at each range once.', 'Mehnga kaam sirf sorting hai. Sweep har range ko ek hi baar dekhta hai.'),
 });
 </script>
 </body>

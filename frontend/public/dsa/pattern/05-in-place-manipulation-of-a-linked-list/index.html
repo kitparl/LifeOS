@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 5, name: 'In-Place Linked List', time: 'O(n)', space: 'O(1)',
-  problem: 'Reverse a linked list without building a new one.',
+  problem: tr('Reverse a linked list without building a new one.', 'Nayi list banaye bina linked list ko ulta karo.'),
   idea: {
-    title: 'Turning around a line of people',
-    story: 'Everyone in a line has a hand on the shoulder of the person ahead. To reverse the line, each person turns around. But before letting go, somebody must remember who came next, or the rest of the line is lost.',
-    map: [['Hand on a shoulder', 'The <b>next</b> arrow'], ['Remember who is next', 'Save <b class="tp">next</b> first'], ['People already turned', 'List behind <b class="ta">prev</b>']],
-    trick: 'Repeat three tiny moves for every node: <b>save, flip, step</b>. No values are copied. Only arrows change.',
-    when: ['Reverse all or part of a list', 'Reorder, swap or rotate nodes', 'The question says "in place" or O(1) space'],
-    trap: 'flipping the arrow before saving <b>next</b>. The rest of the list is then gone forever.',
+    title: tr('Turning around a line of people', 'Line mein khade logon ko palatna'),
+    story: tr('Everyone in a line has a hand on the shoulder of the person ahead. To reverse the line, each person turns around. But before letting go, somebody must remember who came next, or the rest of the line is lost.', 'Line mein har insaan ka haath aage wale ke kandhe par hai. Line ulti karne ke liye har ek palat jata hai. Par haath hatane se pehle kisi ko yaad rakhna hoga ki aage kaun tha, warna baaki line kho jayegi.'),
+    map: [[tr('Hand on a shoulder', 'Kandhe par haath'), tr('The <b>next</b> arrow', '<b>next</b> arrow')], [tr('Remember who is next', 'Aage kaun hai, yaad rakho'), tr('Save <b class="tp">next</b> first', 'Pehle <b class="tp">next</b> save karo')], [tr('People already turned', 'Jo log palat chuke'), tr('List behind <b class="ta">prev</b>', '<b class="ta">prev</b> ke peeche wali list')]],
+    trick: tr('Repeat three tiny moves for every node: <b>save, flip, step</b>. No values are copied. Only arrows change.', 'Har node ke liye teen chhote kaam: <b>save, flip, step</b>. Koi value copy nahi hoti, sirf arrows badalte hain.'),
+    when: [tr('Reverse all or part of a list', 'Poori ya aadhi list reverse karni ho'), tr('Reorder, swap or rotate nodes', 'Nodes ko reorder, swap ya rotate karna ho'), tr('The question says "in place" or O(1) space', 'Sawal mein "in place" ya O(1) space likha ho')],
+    trap: tr('flipping the arrow before saving <b>next</b>. The rest of the list is then gone forever.', '<b>next</b> save karne se pehle arrow palat dena. Phir baaki list hamesha ke liye kho jati hai.'),
   },
   legend: [['a', 'prev'], ['b', 'cur'], ['p', 'next']],
-  ask: 'Save, flip or step: which comes now?',
-  choices: [['1 Save', 'next = cur.next', 'p'], ['2 Flip', 'cur.next = prev', 'b'], ['3 Step', 'prev, cur move on', 'a']],
-  inputs: [{ key: 'a', label: 'List values (2 to 7)', value: '3, 7, 1, 9, 5' }],
+  ask: tr('Save, flip or step: which comes now?', 'Save, flip ya step: ab kaunsa?'),
+  choices: [['1 Save', 'next = cur.next', 'p'], ['2 Flip', 'cur.next = prev', 'b'], ['3 Step', tr('prev, cur move on', 'prev, cur aage'), 'a']],
+  inputs: [{ key: 'a', label: tr('List values (2 to 7)', 'List ki values (2 se 7)'), value: '3, 7, 1, 9, 5' }],
   parse: (r) => ({ a: ints(r.a, 'Values', 2, 7, -99, 99) }),
   random: () => ({ a: randList(rand(4, 6), 1, 30).join(', ') }),
   cam: { yaw: -.22, pitch: .3 },
@@ -47,20 +47,20 @@ return prev;                          //@done`,
     ];
     const name = (i) => (i == null ? '–' : a[i] ?? 'null'), v = () => ({ prev: name(prev), cur: name(cur), next: name(nxt) });
     while (cur < n) {
-      S.push({ s: scene(), v: v(), l: 'save', c: 'p', p: 0, t: 'Save the next node', m: `We are about to cut the arrow leaving <b>${a[cur]}</b>. Remember <b>${name(cur + 1)}</b> first, or we can never reach it again.` });
+      S.push({ s: scene(), v: v(), l: 'save', c: 'p', p: 0, t: tr('Save the next node', 'Next node ko save karo'), m: tr(`We are about to cut the arrow leaving <b>${a[cur]}</b>. Remember <b>${name(cur + 1)}</b> first, or we can never reach it again.`, `Hum <b>${a[cur]}</b> ka arrow kaatne wale hain. Pehle <b>${name(cur + 1)}</b> ko yaad rakho, warna wahan kabhi nahi pahunch payenge.`) });
       nxt = cur + 1;
-      S.push({ s: scene(), v: v(), l: 'flip', c: 'b', p: 1, t: 'Flip the arrow', m: `<b>next</b> is safe. Now turn the arrow of <b>${a[cur]}</b> so it points back to <b>${name(prev)}</b>.` });
+      S.push({ s: scene(), v: v(), l: 'flip', c: 'b', p: 1, t: tr('Flip the arrow', 'Arrow ko palto'), m: tr(`<b>next</b> is safe. Now turn the arrow of <b>${a[cur]}</b> so it points back to <b>${name(prev)}</b>.`, `<b>next</b> safe hai. Ab <b>${a[cur]}</b> ka arrow ghuma kar peeche <b>${name(prev)}</b> ki taraf karo.`) });
       to[cur] = prev;
-      S.push({ s: scene(cur), v: v(), l: 'step', c: 'a', p: 2, t: 'Step both pointers forward', m: `The arrow is flipped. <b>prev</b> moves to ${a[cur]} and <b>cur</b> moves to ${name(nxt)}.` });
+      S.push({ s: scene(cur), v: v(), l: 'step', c: 'a', p: 2, t: tr('Step both pointers forward', 'Dono pointers ko aage badhao'), m: tr(`The arrow is flipped. <b>prev</b> moves to ${a[cur]} and <b>cur</b> moves to ${name(nxt)}.`, `Arrow palat gaya. <b>prev</b> ab ${a[cur]} par aur <b>cur</b> ab ${name(nxt)} par jayega.`) });
       prev = cur; cur = nxt; nxt = null;
     }
-    S.push({ s: scene(), v: v(), l: 'done', c: 'g', t: 'List reversed', m: `cur is null, so <b>prev (${a[n - 1]})</b> is the new head: ${[...a].reverse().join(' → ')}.` });
+    S.push({ s: scene(), v: v(), l: 'done', c: 'g', t: tr('List reversed', 'List ulti ho gayi'), m: tr(`cur is null, so <b>prev (${a[n - 1]})</b> is the new head: ${[...a].reverse().join(' → ')}.`, `cur null hai, isliye <b>prev (${a[n - 1]})</b> naya head hai: ${[...a].reverse().join(' → ')}.`) });
     return S;
   },
   unit: 'extra nodes',
-  slow: { name: 'Copy to a new list', big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
-  fast: { name: 'Flip arrows in place', big: 'O(1) memory', grow: () => 3, count: () => 3 },
-  why: 'Both visit every node once. In place needs just <b>three pointers</b>, however long the list is.',
+  slow: { name: tr('Copy to a new list', 'Nayi list mein copy'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Flip arrows in place', 'Arrows palto, in place'), big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: tr('Both visit every node once. In place needs just <b>three pointers</b>, however long the list is.', 'Dono har node par ek baar jate hain. In place mein sirf <b>teen pointers</b> lagte hain, list kitni bhi lambi ho.'),
 });
 </script>
 </body>

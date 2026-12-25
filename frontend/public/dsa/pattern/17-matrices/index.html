@@ -11,19 +11,19 @@
 <script>
 Explainer({
   n: 17, name: 'Matrices', time: 'O(rows · cols)', space: 'O(1) extra',
-  problem: 'Read a grid in a spiral, from the outside to the centre.',
+  problem: tr('Read a grid in a spiral, from the outside to the centre.', 'Grid ko spiral mein padho, bahar se andar ki taraf.'),
   idea: {
-    title: 'Mowing a lawn in circles',
-    story: 'You mow along the fence: right, down, left, up. After finishing a side you move the fence in by one row or column. You keep turning until no grass is left.',
-    map: [['The fence', 'Four walls: <b class="ta">top, right, bottom, left</b>'], ['A finished side', 'Move that wall inward'], ['No grass left', 'Walls cross: <b>stop</b>']],
-    trick: 'Do not track visited cells. Keep <b>four walls</b> and pull one in after each side.',
-    when: ['Spiral, rotate, diagonal or layer questions', 'Any 2D grid you must walk in a pattern', 'You must change the grid in place'],
-    trap: 'a last single row or column gets read twice. Check <b>top ≤ bottom</b> and <b>left ≤ right</b> before going back.',
+    title: tr('Mowing a lawn in circles', 'Gol gol ghaas kaatna'),
+    story: tr('You mow along the fence: right, down, left, up. After finishing a side you move the fence in by one row or column. You keep turning until no grass is left.', 'Tum fence ke saath ghaas kaatte ho: right, down, left, up. Ek side poori hui to fence ko ek row ya column andar kar do. Ghoomte raho jab tak ghaas khatam na ho.'),
+    map: [[tr('The fence', 'Fence'), tr('Four walls: <b class="ta">top, right, bottom, left</b>', 'Chaar walls: <b class="ta">top, right, bottom, left</b>')], [tr('A finished side', 'Ek side poori'), tr('Move that wall inward', 'Us wall ko andar lao')], [tr('No grass left', 'Ghaas khatam'), tr('Walls cross: <b>stop</b>', 'Walls cross ho gayi: <b>ruko</b>')]],
+    trick: tr('Do not track visited cells. Keep <b>four walls</b> and pull one in after each side.', 'Visited cells yaad mat rakho. <b>Chaar walls</b> rakho aur har side ke baad ek ko andar lao.'),
+    when: [tr('Spiral, rotate, diagonal or layer questions', 'Spiral, rotate, diagonal ya layer wale sawal'), tr('Any 2D grid you must walk in a pattern', '2D grid ko kisi pattern mein chalna ho'), tr('You must change the grid in place', 'Grid ko in place badalna ho')],
+    trap: tr('a last single row or column gets read twice. Check <b>top ≤ bottom</b> and <b>left ≤ right</b> before going back.', 'aakhri single row ya column do baar padh lena. Wapas jane se pehle <b>top ≤ bottom</b> aur <b>left ≤ right</b> check karo.'),
   },
-  legend: [['y', 'You'], ['g', 'Read'], ['a', 'Inside the walls']],
-  ask: 'Which way does the path go next?',
+  legend: [['y', tr('You', 'Tum')], ['g', tr('Read', 'Padh liya')], ['a', tr('Inside the walls', 'Walls ke andar')]],
+  ask: tr('Which way does the path go next?', 'Raasta ab kis taraf jayega?'),
   choices: [['→ Right', '', 'a'], ['↓ Down', '', 'b'], ['← Left', '', 'p'], ['↑ Up', '', 'y']],
-  inputs: [{ key: 'r', label: 'Rows (1 to 5)', value: '3' }, { key: 'c', label: 'Columns (1 to 6)', value: '4' }],
+  inputs: [{ key: 'r', label: tr('Rows (1 to 5)', 'Rows (1 se 5)'), value: '3' }, { key: 'c', label: tr('Columns (1 to 6)', 'Columns (1 se 6)'), value: '4' }],
   parse: (r) => ({ R: int(r.r, 'Rows', 1, 5), C: int(r.c, 'Columns', 1, 6) }),
   random: () => ({ r: String(rand(3, 5)), c: String(rand(3, 5)) }),
   cam: { yaw: -.3, pitch: .8 }, pace: 1000,
@@ -66,15 +66,15 @@ while (top <= bottom && left <= right) {
         nx && Tile('wall', (X(wl[3], C) + X(wl[1], C)) / 2, (X(wl[0], R) + X(wl[2], R)) / 2, Math.max(.2, (wl[1] - wl[3] + 1) * 1.08 + .1), Math.max(.2, (wl[2] - wl[0] + 1) * 1.08 + .1), 'a'),
         nx && Pin('me', X(j, C), .5, X(i, R), 'YOU', 'y'),
       ];
-      S.push(nx ? { s, v: { top: wl[0], right: wl[1], bottom: wl[2], left: wl[3] }, l: String(nx[2]), c: 'abpy'[nx[2]], p: nx[2], t: turn ? `Wall ahead. Turn ${D[nx[2]].toLowerCase()}` : `Keep going ${D[side].toLowerCase()}`, m: turn ? `This side is finished, so the <b>${W[side]}</b> wall moves in by one. The path turns ${D[nx[2]].toLowerCase()}.` : `The next cell is <b>${num(nx[0], nx[1])}</b> and it is still inside the walls.` }
-        : { s, v: { read: path.length, of: R * C }, c: 'g', t: 'Every cell is read once', m: `<b>${path.join(', ')}</b>` });
+      S.push(nx ? { s, v: { top: wl[0], right: wl[1], bottom: wl[2], left: wl[3] }, l: String(nx[2]), c: 'abpy'[nx[2]], p: nx[2], t: tr(turn ? `Wall ahead. Turn ${D[nx[2]].toLowerCase()}` : `Keep going ${D[side].toLowerCase()}`, turn ? `Aage wall hai. ${D[nx[2]]} mudo` : `${D[side]} chalte raho`), m: tr(turn ? `This side is finished, so the <b>${W[side]}</b> wall moves in by one. The path turns ${D[nx[2]].toLowerCase()}.` : `The next cell is <b>${num(nx[0], nx[1])}</b> and it is still inside the walls.`, turn ? `Yeh side poori hui, isliye <b>${W[side]}</b> wall ek andar aati hai. Raasta ${D[nx[2]].toLowerCase()} mudta hai.` : `Agla cell <b>${num(nx[0], nx[1])}</b> hai aur woh walls ke andar hai.`) }
+        : { s, v: { read: path.length, of: R * C }, c: 'g', t: tr('Every cell is read once', 'Har cell ek baar padha gaya'), m: tr(`<b>${path.join(', ')}</b>`, `<b>${path.join(', ')}</b>`) });
     });
     return S;
   },
-  unit: 'extra cells of memory',
-  slow: { name: 'Visited grid', big: 'O(rows · cols) memory', grow: (n) => n * n, count: ({ R, C }) => R * C },
-  fast: { name: 'Four walls', big: 'O(1) memory', grow: () => 4, count: () => 4 },
-  why: 'Both read each cell once. Four walls replace a whole second grid (n × n in the slider).',
+  unit: tr('extra cells of memory', 'extra memory cells'),
+  slow: { name: tr('Visited grid', 'Visited grid'), big: 'O(rows · cols) memory', grow: (n) => n * n, count: ({ R, C }) => R * C },
+  fast: { name: tr('Four walls', 'Chaar walls'), big: 'O(1) memory', grow: () => 4, count: () => 4 },
+  why: tr('Both read each cell once. Four walls replace a whole second grid (n × n in the slider).', 'Dono har cell ek baar padhte hain. Chaar walls ek poori doosri grid (slider mein n × n) ki jagah le leti hain.'),
 });
 </script>
 </body>

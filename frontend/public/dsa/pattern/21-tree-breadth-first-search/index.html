@@ -11,23 +11,23 @@
 <script>
 Explainer({
   n: 21, name: 'Tree Breadth-First Search', time: 'O(n)', space: 'O(width)',
-  problem: 'Read a tree level by level, from left to right.',
+  problem: tr('Read a tree level by level, from left to right.', 'Tree ko level by level padho, left se right.'),
   idea: {
-    title: 'Boarding a plane by rows',
-    story: 'Row 1 stands in the queue. As each person leaves the queue, their children join at the back. When everybody from row 1 has left, exactly row 2 is standing in the queue.',
-    map: [['People standing in line', 'The <b class="ta">queue</b>'], ['Count the line first', '<b class="tp">size</b> = nodes in this level'], ['Children join the back', '<b>queue.add(child)</b>']],
-    trick: 'Freeze the queue size before each level. Those <b>size</b> nodes are the level, and whatever joins belongs to the next one.',
-    when: ['Level order, zigzag, right side view', 'The <b>nearest</b> leaf or the minimum depth', 'Average or largest value per level'],
-    trap: 'using queue.size() inside the loop condition. It grows while you add children, so levels get mixed.',
+    title: tr('Boarding a plane by rows', 'Plane mein row se boarding'),
+    story: tr('Row 1 stands in the queue. As each person leaves the queue, their children join at the back. When everybody from row 1 has left, exactly row 2 is standing in the queue.', 'Row 1 queue mein khadi hai. Jo queue se nikalta hai, uske children peeche lag jate hain. Jab row 1 ke sab nikal jate hain, to queue mein exactly row 2 khadi hoti hai.'),
+    map: [[tr('People standing in line', 'Line mein khade log'), tr('The <b class="ta">queue</b>', '<b class="ta">Queue</b>')], [tr('Count the line first', 'Pehle line gino'), tr('<b class="tp">size</b> = nodes in this level', '<b class="tp">size</b> = is level ke nodes')], [tr('Children join the back', 'Children peeche lagte hain'), tr('<b>queue.add(child)</b>', '<b>queue.add(child)</b>')]],
+    trick: tr('Freeze the queue size before each level. Those <b>size</b> nodes are the level, and whatever joins belongs to the next one.', 'Har level se pehle queue ka size freeze karo. Wahi <b>size</b> nodes yeh level hain, aur baad mein jo aaye woh agla level hai.'),
+    when: [tr('Level order, zigzag, right side view', 'Level order, zigzag, right side view'), tr('The <b>nearest</b> leaf or the minimum depth', '<b>Sabse paas</b> ka leaf ya minimum depth'), tr('Average or largest value per level', 'Har level ka average ya largest value')],
+    trap: tr('using queue.size() inside the loop condition. It grows while you add children, so levels get mixed.', 'loop condition mein queue.size() use karna. Children add hone par woh badhta hai, to levels mix ho jate hain.'),
   },
-  legend: [['y', 'Leaving the queue'], ['a', 'In the queue'], ['g', 'Read']],
-  ask: 'Is this level finished?',
-  choices: [['Take next', 'same level', 'a'], ['New level', 'size = queue.size()', 'p']],
-  inputs: [{ key: 't', label: 'Tree level by level, - for empty (up to 15)', value: '8, 3, 10, 1, 6, -, 14' }],
+  legend: [['y', tr('Leaving the queue', 'Queue se nikal raha')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('Read', 'Padh liya')]],
+  ask: tr('Is this level finished?', 'Kya yeh level poora hua?'),
+  choices: [[tr('Take next', 'Agla lo'), 'same level', 'a'], [tr('New level', 'Naya level'), 'size = queue.size()', 'p']],
+  inputs: [{ key: 't', label: tr('Tree level by level, - for empty (up to 15)', 'Tree level by level, khaali ke liye - (15 tak)'), value: '8, 3, 10, 1, 6, -, 14' }],
   parse(r) {
     const a = r.t.split(',').map((s) => s.trim());
-    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw new Error('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.');
-    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw new Error(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`); });
+    if (a.length > 15 || a[0] === '-' || a.some((s) => !/^(-|\d{1,2})$/.test(s))) throw bad('Use up to 15 entries: numbers from 0 to 99, or - for an empty place.', '15 tak entries: 0 se 99 ke numbers, ya khaali jagah ke liye -.');
+    a.forEach((v, i) => { if (i && v !== '-' && (a[(i - 1) >> 1] ?? '-') === '-') throw bad(`${v} has no parent. Children of place i are places 2i+1 and 2i+2.`, `${v} ka koi parent nahi hai. Place i ke children 2i+1 aur 2i+2 par hote hain.`); });
     return { a };
   },
   random() { const a = []; for (let i = 0; i < 15; i++) a.push(!i || (a[(i - 1) >> 1] !== '-' && Math.random() < (i < 3 ? .95 : .55)) ? String(rand(1, 60)) : '-'); return { t: a.join(', ') }; },
@@ -61,23 +61,23 @@ while (!queue.isEmpty()) {
     ];
     const v = () => ({ level: Math.max(0, level), size, left: size - i, queue: q.length });
     while (q.length) {
-      S.push({ s: scene(), v: v(), l: level < 0 ? 'level' : ['end', 'level'], c: 'p', p: 1, t: level < 0 ? 'The root is alone in the queue' : `Level ${level} is complete`, m: `The queue now holds exactly level ${level + 1}: <b>${q.map((n) => a[n]).join(', ')}</b>. Freeze size = ${q.length}.` });
+      S.push({ s: scene(), v: v(), l: level < 0 ? 'level' : ['end', 'level'], c: 'p', p: 1, t: tr(level < 0 ? 'The root is alone in the queue' : `Level ${level} is complete`, level < 0 ? 'Queue mein sirf root hai' : `Level ${level} poora hua`), m: tr(`The queue now holds exactly level ${level + 1}: <b>${q.map((n) => a[n]).join(', ')}</b>. Freeze size = ${q.length}.`, `Queue mein ab exactly level ${level + 1} hai: <b>${q.map((n) => a[n]).join(', ')}</b>. size = ${q.length} freeze karo.`) });
       level++; size = q.length; i = 0; const row = [];
       while (i < size) {
         const n = q[0], kids = [2 * n + 1, 2 * n + 2].filter(has);
-        S.push({ s: scene(n), v: v(), l: 'take', c: 'a', p: 0, t: `Read ${a[n]}`, m: `${kids.length ? `Its child${kids.length > 1 ? 'ren' : ''} <b>${kids.map((k) => a[k]).join(' and ')}</b> will join the back of the queue.` : 'It has no children, so nobody joins.'} ${size - i - 1} more in this level.` });
+        S.push({ s: scene(n), v: v(), l: 'take', c: 'a', p: 0, t: tr(`Read ${a[n]}`, `${a[n]} padho`), m: tr(`${kids.length ? `Its child${kids.length > 1 ? 'ren' : ''} <b>${kids.map((k) => a[k]).join(' and ')}</b> will join the back of the queue.` : 'It has no children, so nobody joins.'} ${size - i - 1} more in this level.`, `${kids.length ? `Iske child${kids.length > 1 ? 'ren' : ''} <b>${kids.map((k) => a[k]).join(' aur ')}</b> queue ke peeche lagenge.` : 'Iske children nahi hain, isliye koi nahi judega.'} Is level mein ${size - i - 1} aur.`) });
         q = [...q.slice(1), ...kids]; done.push(n); row.push(a[n]); i++;
       }
       out.push(row);
     }
     level = H + 1;
-    S.push({ s: scene(), v: { level: H + 1, size: 0, left: 0, queue: 0 }, l: 'end', c: 'g', t: `${out.length} level${out.length > 1 ? 's' : ''}, in order`, m: `<b>${out.map((r) => `[${r.join(', ')}]`).join(' ')}</b>. The queue is empty, so we are done.` });
+    S.push({ s: scene(), v: { level: H + 1, size: 0, left: 0, queue: 0 }, l: 'end', c: 'g', t: tr(`${out.length} level${out.length > 1 ? 's' : ''}, in order`, `${out.length} level${out.length > 1 ? 's' : ''}, sahi order mein`), m: tr(`<b>${out.map((r) => `[${r.join(', ')}]`).join(' ')}</b>. The queue is empty, so we are done.`, `<b>${out.map((r) => `[${r.join(', ')}]`).join(' ')}</b>. Queue khaali hai, kaam khatam.`) });
     return S;
   },
   unit: 'node visits',
-  slow: { name: 'Restart from the root per level', big: 'O(n · height)', grow: (n) => n * n / 2, count({ a }) { let c = 0; const ids = a.map((_, i) => i).filter((i) => a[i] !== '-'), d = (i) => Math.floor(Math.log2(i + 1)); for (let l = 0; l <= Math.max(...ids.map(d)); l++) c += ids.filter((i) => d(i) <= l).length; return c; } },
-  fast: { name: 'BFS with a queue', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
-  why: 'The queue already holds the next level, so you never walk down from the root again. The slider shows a long thin tree.',
+  slow: { name: tr('Restart from the root per level', 'Har level ke liye root se shuru'), big: 'O(n · height)', grow: (n) => n * n / 2, count({ a }) { let c = 0; const ids = a.map((_, i) => i).filter((i) => a[i] !== '-'), d = (i) => Math.floor(Math.log2(i + 1)); for (let l = 0; l <= Math.max(...ids.map(d)); l++) c += ids.filter((i) => d(i) <= l).length; return c; } },
+  fast: { name: tr('BFS with a queue', 'Queue ke saath BFS'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.filter((v) => v !== '-').length },
+  why: tr('The queue already holds the next level, so you never walk down from the root again. The slider shows a long thin tree.', 'Queue mein agla level pehle se hota hai, isliye root se dobara chalna nahi padta. Slider mein ek lamba patla tree hai.'),
 });
 </script>
 </body>
