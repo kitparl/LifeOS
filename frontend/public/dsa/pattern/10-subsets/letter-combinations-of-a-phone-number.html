@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Letter Combinations of a Phone Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Letter Combinations of a Phone Number', time: 'O(n · 4ⁿ)', space: 'O(n · 4ⁿ)',
+  problem: tr('Each digit on an old phone stands for 3 or 4 letters. Which words can the digits mean?', 'Purane phone par har digit ke 3 ya 4 letters hain. In digits se kaunse words ban sakte hain?'),
+  idea: {
+    title: tr('Texting on an old phone', 'Purane phone par SMS'),
+    story: tr('Your friend pressed 2 and then 3. The 2 can be a, b or c. For each of these the 3 can be d, e or f. So take every word you have so far and write it down once for each letter of the next key. The list grows by 3 or 4 times with every key.', 'Dost ne pehle 2 aur phir 3 dabaya. 2 ka matlab a, b ya c. Har ek ke saath 3 ka matlab d, e ya f. To ab tak ke har word ko lo aur agle key ke har letter ke saath ek baar likho. Har key par list 3 ya 4 guna ho jati hai.'),
+    map: [[tr('Words so far', 'Ab tak ke words'), '<b class="ta">words</b>'], [tr('Letters of the key', 'Key ke letters'), '<b class="ty">KEYS[digit]</b>'], [tr('Longer words', 'Lambe words'), '<b class="tb">word + letter</b>']],
+    trick: tr('The digits do not influence each other. So simply <b>multiply</b>: 3 · 3 · 4 letters give 36 words.', 'Digits ek doosre par asar nahi dalte. Isliye bas <b>multiply</b> karo: 3 · 3 · 4 letters se 36 words.'),
+    when: [tr('One choice for each place', 'Har jagah ek choice'), tr('All combinations are wanted', 'Saare combinations chahiye'), tr('Order of the places is fixed', 'Jagah ka order fixed hai')],
+    trap: tr('an empty input. The answer is an <b>empty list</b>, not a list with one empty word.', 'khaali input. Answer <b>khaali list</b> hai, ek khaali word wali list nahi.'),
+  },
+  legend: [['a', tr('Word we extend', 'Jis word ko badha rahe')], ['y', tr('Key', 'Key')], ['b', tr('New words', 'Naye words')]],
+  badge: (i) => ['DIGITS', i.d || '–'],
+  ask: tr('How many new words come from this one?', 'Is ek word se kitne naye words bante hain?'),
+  choices: [['1', '', 'n'], ['3', tr('letters on the key', 'key par letters'), 'a'], ['4', tr('letters on the key', 'key par letters'), 'b']],
+  inputs: [{ key: 'digits', label: tr('Digits 2 to 9 (up to 3)', 'Digits 2 se 9 (3 tak)'), value: '27' }],
+  parse: (r) => ({ d: r.digits.trim() ? letters(r.digits, 'Digits', 1, 3, /^[2-9]+$/) : '' }),
+  random: () => ({ digits: Array.from({ length: rand(1, 3) }, () => rand(2, 9)).join('') }),
+  cam: { yaw: -.08, pitch: .7 }, pace: 1900,
+  code: `
+String[] KEYS = {"", "", "abc", "def", "ghi", "jkl",
+                 "mno", "pqrs", "tuv", "wxyz"};
+
+List<String> letterCombinations(String digits) {
+    List<String> words = new ArrayList<>();
+    if (digits.isEmpty()) return words;    //@none
+    words.add("");                         //@init
+    for (char d : digits.toCharArray()) {
+        List<String> next = new ArrayList<>();
+        for (String word : words)          //@add
+            for (char c : KEYS[d - '0'].toCharArray()) //@add
+                next.add(word + c);        //@add
+        words = next;                      //@done
+    }
+    return words;                          //@done
+}`,
+  run({ d }) {
+    const S = [], K = ['', '', 'abc', 'def', 'ghi', 'jkl', 'mno', 'pqrs', 'tuv', 'wxyz']; let words = [''];
+    const scene = (at, cur, next, fresh, end) => {
+      const n = words.length, w = Math.min(1.5, 11 / Math.max(n, 6)), x = (i) => X(i, n, w), per = at == null ? 1 : K[+d[at]].length, pw = 1.35, cols = Math.min(8, n), ew = Math.min(1.5, 11 / cols);
+      return [
+        ...[2, 3, 4, 5, 6, 7, 8, 9].map((k) => Box(`k${k}`, X(k - 2, 8, pw), 0, -3.5, `${k} ${K[k]}`, at != null && +d[at] === k ? 'y' : 'n', { w: pw - .12, h: .3, d: .9, note: true, o: !end && (d.includes(k) || at == null) ? 1 : .45 })),
+        ...(end ? words.map((s, i) => Box(`w${s}`, X(i % cols, cols, ew), 0, -1.6 + Math.floor(i / cols) * .8, s, 'g', { w: ew - .1, h: .34, d: .64, note: true }))
+          : [...words.map((s, i) => Box(`w${s}`, x(i), 0, -1.8, s || '" "', i === cur ? 'a' : 'n', { w: w - .1, h: .34, d: .7, note: true, o: cur != null && i < cur ? .4 : 1 })),
+            ...next.map((s, i) => { const col = Math.floor(i / per), row = i % per, on = i >= next.length - fresh; return Box(`w${s}`, x(col), 0, -.2 + row * .85, s, on ? 'b' : 'n', { w: w - .1, h: .34, d: .66, note: true, ...(on ? { tell: true } : {}) }); }),
+            fresh > 0 && Link('dn', `w${words[cur]}`, [x(cur), .3, -.6], 'b', { flow: true, tell: true })]),
+      ];
+    };
+    if (!d) return [{ s: [Text('e', 0, 0, 0, 'NO KEYS PRESSED', 'm', { size: .6 })], v: { digits: '–' }, l: 'none', c: 'n', t: tr('No key was pressed', 'Koi key nahi dabi'), m: tr('Without digits there are no words.', 'Digits nahi to words bhi nahi.') }, { s: [Text('e', 0, 0, 0, '[ ]', 'g', { size: .9 })], v: { answer: '[]' }, l: 'none', c: 'g', t: tr('The answer is an empty list', 'Answer khaali list hai'), m: tr('Check this case first, before the loop starts.', 'Yeh case pehle check karo, loop shuru hone se pehle.') }];
+    S.push({ s: scene(null, null, [], 0), v: { digits: d, words: 1 }, l: 'init', c: 'n', t: tr('Start with one empty word', 'Ek khaali word se shuru'), m: tr(`The keys ${[...d].join(', ')} were pressed. Every key adds one letter to each word.`, `Keys ${[...d].join(', ')} dabi hain. Har key har word mein ek letter jodti hai.`) });
+    [...d].forEach((c, at) => {
+      const next = [], k = K[+c];
+      words.forEach((s, i) => {
+        const made = [...k].map((q) => s + q); next.push(...made);
+        S.push({ s: scene(at, i, [...next], made.length), v: { digit: c, letters: k, word: s || '""', 'new words': next.length }, e: `${chip(s || '""', 'a')} + ${chip([...k].join(' / '), 'y')}`, l: 'add', c: 'b', p: k.length - 2, t: s ? tr(`${s} becomes ${made.join(', ')}`, `${s} se bane ${made.join(', ')}`) : tr(`Key ${c} gives ${made.join(', ')}`, `Key ${c} se ${made.join(', ')}`),
+          m: tr(`Key ${c} has ${k.length} letters, so there are ${k.length} new words.${words.length - i - 1 ? ` ${words.length - i - 1} more word${words.length - i - 1 > 1 ? 's' : ''} to extend with this key.` : ' All words are done with this key.'}`, `Key ${c} par ${k.length} letters hain, isliye ${k.length} naye words.${words.length - i - 1 ? ` Is key se ${words.length - i - 1} aur words badhane hain.` : ' Is key ke saath saare words ho gaye.'}`) });
+      });
+      words = next;
+    });
+    S.push({ s: scene(null, null, [], 0, true), v: { answer: JSON.stringify(words) }, l: 'done', c: 'g', e: `${[...d].map((c) => K[+c].length).join(' · ')} = ${chip(words.length, 'g')}`, t: tr(`${words.length} words are possible`, `${words.length} words possible hain`), m: tr('Multiply the letters of all keys, and you know the count before you start.', 'Saari keys ke letters multiply karo, shuru karne se pehle hi ginti pata chal jati hai.') });
+    return S;
+  },
+  sizes: [2, 3, 4, 6, 8, 10], unit: tr('words built', 'words banaye'),
+  slow: { name: tr('Try all 26 letters everywhere', 'Har jagah saare 26 letters'), big: 'O(26ⁿ)', grow: (n) => 26 ** n, count: ({ d }) => 26 ** d.length },
+  fast: { name: tr('Only the letters of the key', 'Sirf key ke letters'), big: 'O(4ⁿ)', grow: (n) => 4 ** n, count: (_, S) => S.filter((s) => s.p != null).reduce((q, s) => q + s.p + 2, 0) },
+  why: tr('Old phones did the same and then looked up which of the words are in the dictionary.', 'Purane phone yahi karte the aur phir dekhte the ki kaunsa word dictionary mein hai.'),
+});
+</script>
+</body>
+</html>

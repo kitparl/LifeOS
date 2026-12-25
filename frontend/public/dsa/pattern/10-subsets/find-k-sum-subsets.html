@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find K-Sum Subsets · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find K-Sum Subsets', time: 'O(n · 2ⁿ)', space: 'O(n)',
+  problem: tr('All numbers are positive and different. Find every group with the sum k.', 'Saare numbers positive aur alag hain. Har group dhoondo jiska sum k hai.'),
+  idea: {
+    title: tr('Fill the shelf exactly', 'Shelf bilkul poori bharo'),
+    story: tr('A shelf is exactly k wide and you have boards of different widths. Put boards on it, from small to large. Is there still a gap? Add the next larger one. Is it exactly full? Write it down. Does a board stick out? Then every larger board sticks out too, so stop here, take one board off and try the next.', 'Shelf theek k chaudi hai aur tumhare paas alag chaudai ke takhte hain. Chhote se bade order mein rakho. Abhi jagah hai? Agla bada jodo. Bilkul bhar gayi? Likh lo. Takhta bahar nikal raha hai? To har bada takhta bhi nikalega, isliye yahin ruko, ek takhta hatao aur agla try karo.'),
+    map: [[tr('Width of the shelf', 'Shelf ki chaudai'), '<b class="tg">k</b>'], [tr('Gap that is left', 'Bachi hui jagah'), '<b class="tp">left</b>'], [tr('Board sticks out', 'Takhta bahar nikla'), '<b class="tr">nums[j] &gt; left</b>, stop']],
+    trick: tr('<b>Sort first.</b> When one number is too large, all later ones are too, and a whole part of the search is cut off.', '<b>Pehle sort karo.</b> Ek number zyada bada hua to baad ke sab bhi, aur search ka poora hissa kat jata hai.'),
+    when: [tr('All groups with a given sum', 'Diye hue sum wale saare groups'), tr('Only positive numbers', 'Sirf positive numbers'), tr('Each number at most once', 'Har number zyada se zyada ek baar')],
+    trap: tr('starting each round at 0 again. Then 3 + 7 and 7 + 3 both appear. Only take numbers <b>after</b> the last one.', 'har baar 0 se shuru karna. Tab 3 + 7 aur 7 + 3 dono aate hain. Sirf aakhri ke <b>baad</b> wale numbers lo.'),
+  },
+  legend: [['a', tr('On the shelf', 'Shelf par')], ['y', tr('Just added', 'Abhi rakha')], ['r', tr('Sticks out', 'Bahar nikla')], ['g', tr('Exactly k', 'Theek k')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('The yellow board was added. What now?', 'Peela takhta rakha. Ab kya?'),
+  choices: [[tr('Gap left: go on', 'Jagah hai: aage'), 'sum < k', 'a'], [tr('Exactly full: save', 'Poori bhari: save'), 'sum = k', 'g'], [tr('Too wide: stop', 'Zyada: ruko'), 'sum > k', 'r']],
+  inputs: [{ key: 'nums', label: tr('Different positive numbers (1 to 7)', 'Alag positive numbers (1 se 7)'), value: '7, 2, 5, 3, 9' }, { key: 'k', label: 'k', value: '10' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 7, 1, 50), k = int(r.k, 'k', 1, 500), s = [...a].sort((x, y) => x - y);
+    if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.');
+    const tries = (i, left) => { let c = 0; for (let j = i; j < s.length; j++) { c++; if (s[j] >= left) break; c += tries(j + 1, left - s[j]); } return c; };
+    if (tries(0, k) > 34) throw bad('This would need too many steps to show. Use fewer numbers or a smaller k.', 'Isme dikhane ke liye bahut zyada steps lagenge. Kam numbers ya chhota k lo.');
+    return { a: s, k };
+  },
+  random: () => ({ nums: shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 5).join(', '), k: String(rand(7, 13)) }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 1900,
+  code: `
+List<List<Integer>> getKSumSubsets(int[] nums, int k) {
+    List<List<Integer>> res = new ArrayList<>();
+    Arrays.sort(nums);                     //@init
+    walk(nums, 0, k, new ArrayList<>(), res); //@init
+    return res;                            //@done
+}
+void walk(int[] nums, int i, int left,
+          List<Integer> bag, List<List<Integer>> res) {
+    for (int j = i; j < nums.length; j++) {
+        if (nums[j] > left) break;         //@over
+        bag.add(nums[j]);                  //@low,hit
+        if (nums[j] == left)               //@hit
+            res.add(new ArrayList<>(bag)); //@hit
+        else                               //@low
+            walk(nums, j + 1, left - nums[j], bag, res); //@low
+        bag.remove(bag.size() - 1);        //@low,hit
+    }
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, U = 8 / k, L0 = -5, found = [], G = Math.min(1.3, 9 / n);
+    const scene = (bag, end) => {
+      const sum = bag.reduce((s, i) => s + a[i], 0), last = bag.at(-1), over = sum > k; let x = L0;
+      return [
+        ...a.map((v, i) => { const on = bag.includes(i); return on ? Tile(`h${i}`, X(i, n, G) - .5, -2, G - .15, .8, 'n') : Box(`b${i}`, X(i, n, G) - .5, 0, -2, v, 'n', { w: G - .2, h: .4, d: .7, note: true, o: !end && last != null && i < last ? .35 : 1 }); }), Text('nt', X(0, n, G) - 2.1, .3, -2, 'SORTED', 'm', { size: .34 }),
+        Tile('shelf', L0 + (k * U) / 2, 0, k * U + .1, 1.3, 'g'), Box('edge', L0 + k * U + .06, 0, 0, null, 'g', { w: .08, h: .75, d: 1.3 }), Text('kt', L0 + k * U, 0, 1.2, `k = ${k}`, 'g', { size: .42 }),
+        ...bag.map((i) => { const w = Math.min(a[i] * U, L0 + k * U + 3.5 - x), b = Box(`b${i}`, x + w / 2, 0, 0, a[i], i === last ? 'y' : 'a', { w: Math.max(.12, w - .06), h: .45, d: .95, note: true, ...(i === last ? { told: over ? 'r' : sum === k ? 'g' : 'a' } : {}) }); x += w; return b; }),
+        !end && Text('sum', L0 + k * U * .4, 0, 1.2, bag.length ? `${bag.map((i) => a[i]).join(' + ')}` : 'EMPTY SHELF', 'm', { size: .42 }),
+        ...found.map((f, i) => Box(`f${f.join('-')}`, X(i % 4, Math.min(4, Math.max(found.length, 1)), 2.5) - .5, 0, 2.6 + Math.floor(i / 4) * .8, f.join('+'), 'g', { w: 2.3, h: .36, d: .62 })), end && !found.length && Text('none', -.5, 0, 2.3, 'NO GROUP', 'r', { size: .5 }),
+      ];
+    };
+    S.push({ s: scene([]), v: { k, groups: 0 }, l: 'init', c: 'n', t: tr('Sort the boards by width', 'Takhte chaudai se sort karo'), m: tr(`The shelf is ${k} wide. We always add boards from left to right, so no group comes twice.`, `Shelf ${k} chaudi hai. Hamesha left se right takhte rakhte hain, isliye koi group do baar nahi aata.`) });
+    const walk = (i, bag, sum) => {
+      for (let j = i; j < n; j++) {
+        const b = [...bag, j], s = sum + a[j], d = s - k, more = j + 1 < n;
+        S.push({ s: scene(b), v: { 'nums[j]': a[j], sum: s, left: Math.max(0, k - s), groups: found.length }, e: `${b.map((q) => (q === j ? chip(a[q], 'y') : a[q])).join(' + ')} = ${chip(s, d > 0 ? 'r' : d ? 'a' : 'g')}`, l: d > 0 ? 'over' : d ? 'low' : 'hit', c: d > 0 ? 'r' : d ? 'a' : 'g', p: d > 0 ? 2 : d ? 0 : 1,
+          t: d > 0 ? tr(`${s} is too wide`, `${s} zyada chauda hai`) : d ? tr(`${s} leaves a gap of ${-d}`, `${s} se ${-d} ki jagah bachi`) : tr(`${s} is exactly right, save it`, `${s} bilkul sahi, save karo`),
+          m: d > 0 ? tr(`${a[j]} sticks out by ${d}.${more ? ` ${a.slice(j + 1).join(', ')} would stick out even more, so we skip them all.` : ''} Take a board off and go on.`, `${a[j]} bahar nikla, ${d} zyada.${more ? ` ${a.slice(j + 1).join(', ')} aur bhi zyada niklenge, isliye sab chhodo.` : ''} Ek takhta hatao aur aage badho.`) : d ? (more ? tr(`Try to fill the gap with a larger board, starting with ${a[j + 1]}.`, `Bachi jagah bade takhte se bharo, ${a[j + 1]} se shuru.`) : tr('But there is no larger board left. Go back.', 'Par koi bada takhta nahi bacha. Wapas jao.')) : tr('A larger board in this place would be too wide. So take the last one off and go back.', 'Is jagah bada takhta zyada chauda hoga. Isliye aakhri hatao aur wapas jao.') });
+        if (d > 0) break; if (!d) { found.push(b.map((q) => a[q])); break; } walk(j + 1, b, s);
+      }
+    };
+    walk(0, [], 0);
+    S.push({ s: scene([], true), v: { answer: JSON.stringify(found) }, l: 'done', c: found.length ? 'g' : 'r', t: found.length ? tr(`${found.length} group${found.length > 1 ? 's' : ''} with the sum ${k}`, `Sum ${k} wale ${found.length} groups`) : tr(`No group has the sum ${k}`, `Kisi group ka sum ${k} nahi`), m: tr(`${S.length - 1} tries instead of all ${2 ** n} groups. The larger the numbers, the more is cut off.`, `Saare ${2 ** n} groups ke bajaye ${S.length - 1} try. Numbers jitne bade, utna zyada kat-ta hai.`) });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 25], unit: tr('groups tried', 'groups try kiye'),
+  slow: { name: tr('Add up every group', 'Har group ka sum karo'), big: 'O(n · 2ⁿ)', grow: (n) => n * 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Sort and stop early', 'Sort karo, jaldi ruko'), big: 'O(2ⁿ)', grow: (n) => 2 ** n / 4, count: (_, S) => S.length - 2 },
+  why: tr('In the worst case it is still exponential. But in practice most branches are cut off early.', 'Worst case mein abhi bhi exponential hai. Par asal mein zyadatar branches jaldi kat jati hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subsets · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subsets', time: 'O(n · 2ⁿ)', space: 'O(n)',
+  problem: tr('List every group you can make from the numbers, the empty one too.', 'Numbers se jitne groups ban sakte hain sab likho, khaali wala bhi.'),
+  idea: {
+    title: tr('Packing a bag', 'Bag pack karna'),
+    story: tr('Your things lie in a row and you walk along with a bag. In front of each thing the path splits: take it, or leave it. At the end of the row you write down what is in the bag. Then you go back to the last fork, put that thing back and try the other way. When no fork is left, you have seen every possible bag.', 'Tumhari cheezein line mein rakhi hain aur tum bag lekar chalte ho. Har cheez par raasta do mein bant-ta hai: lo, ya chhodo. Line ke ant mein likho ki bag mein kya hai. Phir pichhle mod par wapas jao, cheez wapas rakho aur doosra raasta lo. Jab koi mod na bache, har possible bag dekh liya.'),
+    map: [[tr('A fork', 'Ek mod'), tr('One call <b class="ty">walk(i)</b>', 'Ek call <b class="ty">walk(i)</b>')], [tr('Take it', 'Lo'), '<b class="ta">bag.add(nums[i])</b>'], [tr('Put it back', 'Wapas rakho'), '<b class="tb">bag.remove(last)</b>']],
+    trick: tr('Two ways at each of n forks make 2 · 2 · 2 … = <b>2ⁿ</b> ends. Every end is a different group.', 'n mod par do-do raaste: 2 · 2 · 2 … = <b>2ⁿ</b> ant. Har ant ek alag group hai.'),
+    when: [tr('“All subsets” or “all groups”', '“Saare subsets” ya “saare groups”'), tr('Each item: in or out', 'Har item: andar ya bahar'), tr('n is small (about 20)', 'n chhota hai (lagbhag 20)')],
+    trap: tr('saving the bag itself. It changes later and all answers end up empty. Save a <b>copy</b>.', 'bag ko hi save karna. Woh baad mein badalta hai aur saare answers khaali ho jate hain. <b>Copy</b> save karo.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Taken', 'Liya')], ['b', tr('Left out', 'Chhoda')], ['g', tr('Saved', 'Save hua')]],
+  badge: (i) => ['GROUPS', 2 ** i.a.length],
+  ask: tr('First take, later leave. What happens now?', 'Pehle lo, baad mein chhodo. Ab kya hoga?'),
+  choices: [[tr('Take it', 'Lo'), 'bag.add(nums[i])', 'a'], [tr('Go back and leave it', 'Wapas jao aur chhodo'), 'bag.remove(last)', 'b']],
+  inputs: [{ key: 'nums', label: tr('Different numbers (1 to 3)', 'Alag numbers (1 se 3)'), value: '1, 2, 3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 3, -10, 10); if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.'); return { a }; },
+  random: () => ({ nums: shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, rand(2, 3)).join(', ') }),
+  cam: { yaw: -.06, pitch: .78 }, pace: 1900,
+  code: `
+List<List<Integer>> subsets(int[] nums) {
+    List<List<Integer>> res = new ArrayList<>();
+    walk(nums, 0, new ArrayList<>(), res); //@init
+    return res;                            //@done
+}
+void walk(int[] nums, int i, List<Integer> bag,
+          List<List<Integer>> res) {
+    if (i == nums.length) {                //@save
+        res.add(new ArrayList<>(bag));     //@save
+        return;                            //@save
+    }
+    bag.add(nums[i]);           // take it //@take
+    walk(nums, i + 1, bag, res);           //@take
+    bag.remove(bag.size() - 1); // put back //@skip
+    walk(nums, i + 1, bag, res);           //@skip
+}`,
+  run({ a }) {
+    const S = [], n = a.length, nodes = [{ id: 'r', from: null, t: 'START', bag: [], d: 0 }], name = (b) => (b.length ? b.join(',') : 'empty');
+    const grow = (p) => { if (p.d === n) return; for (const take of [true, false]) { const c = { id: `${p.id}${take ? 1 : 0}`, from: p.id, take, t: take ? a[p.d] : '–', bag: take ? [...p.bag, a[p.d]] : p.bag, d: p.d + 1 }; nodes.push(c); grow(c); } };
+    grow(nodes[0]); const seen = new Set(['r']), saved = [];
+    const scene = (cur, end) => {
+      const tree = Tree(nodes, (q) => (seen.has(q.id) || q === cur ? { c: q === cur ? 'y' : end ? 'n' : q.d && cur && cur.id.startsWith(q.id) ? (q.take ? 'a' : 'b') : 'n', o: end || !cur || cur.id.startsWith(q.id) ? 1 : .4 } : null), { z: -3, dz: 1.35, width: 13, gap: 1.5, edge: (q) => (q === cur ? { c: q.take ? 'a' : 'b', flow: true, fade: 1, tell: true } : { c: q.take ? 'a' : 'b', fade: cur && cur.id.startsWith(q.id) ? 1 : .35 }) }).map((b) => (cur && b.id === cur.id ? { ...b, tell: true } : b));
+      const spots = Tree(nodes, () => ({}), { z: -3, dz: 1.35, width: 13, gap: 1.5 }), leaves = nodes.filter((q) => q.d === n), left = spots.find((b) => b.id === leaves[0].id).x;
+      return [
+        ...tree, ...a.map((v, i) => Text(`q${i}`, left - 1.5, 0, -3 + (i + 1) * 1.35, `${v}?`, cur && cur.d === i + 1 ? 'y' : 'm', { size: .42 })), Text('qs', left - 1.5, 0, -3 + (n + 1) * 1.35, 'BAG', 'g', { size: .36 }),
+        ...leaves.map((q, k) => { const p = spots.find((b) => b.id === q.id), on = saved.includes(q.id) || q === cur; return on ? Box(`s${q.id}`, p.x, 0, p.z + 1.35, name(q.bag), 'g', { w: p.w, h: .34, d: .7, ...(q === cur && !end ? { tell: true } : {}) }) : Tile(`t${k}`, p.x, p.z + 1.35, p.w, .7, 'n'); }),
+      ];
+    };
+    S.push({ s: scene(null), v: { i: 0, bag: '[ ]' }, l: 'init', c: 'n', t: tr('Start with an empty bag', 'Khaali bag se shuru'), m: tr(`${n} thing${n > 1 ? 's' : ''}, so ${n} fork${n > 1 ? 's' : ''} one after the other. The empty places in front are for the ${2 ** n} finished bags.`, `${n} cheezein, yani ek ke baad ek ${n} mod. Aage ki khaali jagah ${2 ** n} taiyaar bags ke liye hai.`) });
+    nodes.slice(1).forEach((q) => {
+      const leaf = q.d === n, v = a[q.d - 1];
+      S.push({ s: scene(q), v: { i: q.d - 1, 'nums[i]': v, bag: `[${q.bag.join(', ')}]` }, l: [q.take ? 'take' : 'skip', ...(leaf ? ['save'] : [])], c: q.take ? 'a' : 'b', p: q.take ? 0 : 1, t: q.take ? tr(`Take ${v}`, `${v} lo`) : tr(`Go back and leave ${v} out`, `Wapas jao aur ${v} chhodo`),
+        m: leaf ? tr(`The row ends here. Write down a copy of the bag: ${name(q.bag)}. Then back to the last fork that has a way left.`, `Line yahin khatam. Bag ki copy likho: ${q.bag.length ? name(q.bag) : 'khaali'}. Phir us pichhle mod par jahan ek raasta bacha hai.`) : tr(`In the bag now: ${name(q.bag)}. The next question is about ${a[q.d]}.`, `Bag mein ab: ${q.bag.length ? name(q.bag) : 'kuch nahi'}. Agla sawaal ${a[q.d]} ka hai.`) });
+      seen.add(q.id); if (leaf) saved.push(q.id);
+    });
+    const res = nodes.filter((q) => q.d === n).map((q) => q.bag);
+    S.push({ s: scene(null, true), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`All ${2 ** n} groups are found`, `Saare ${2 ** n} groups mil gaye`), m: tr(`${n} fork${n > 1 ? 's' : ''} with 2 ways each. No group is missing and none is there twice, because every path is different.`, `${n} mod, har ek par 2 raaste. Koi group chhoota nahi aur koi do baar nahi, kyunki har raasta alag hai.`) });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 25], unit: tr('bags packed', 'bags pack kiye'),
+  slow: { name: tr('Pick in any order, remove repeats', 'Kisi bhi order mein chuno, repeats hatao'), big: 'O(n!)', grow: (n) => { let t = 1, s = 1; for (let i = 0; i < n; i++) { t *= n - i; s += t; } return s; }, count: ({ a }) => { let t = 1, s = 1; for (let i = 0; i < a.length; i++) { t *= a.length - i; s += t; } return s; } },
+  fast: { name: tr('Take or leave', 'Lo ya chhodo'), big: 'O(n · 2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  why: tr('The answer itself has 2ⁿ groups, so no method can be faster. The pattern page shows a second way: copy and double.', 'Answer mein hi 2ⁿ groups hain, isliye koi tareeka isse tez nahi. Pattern page par doosra tareeka hai: copy karke double.'),
+});
+</script>
+</body>
+</html>

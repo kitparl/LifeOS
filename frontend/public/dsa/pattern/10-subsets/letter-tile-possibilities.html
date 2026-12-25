@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Letter Tile Possibilities · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Letter Tile Possibilities', time: 'O(n · n!)', space: 'O(n)',
+  problem: tr('You may use some or all letter tiles. How many different words can you lay?', 'Kuch ya saare letter tiles use kar sakte ho. Kitne alag words bana sakte ho?'),
+  idea: {
+    title: tr('Scrabble with piles', 'Dheri wala Scrabble'),
+    story: tr('Two tiles with an A look the same. If you treat them as different, you count the same word twice. So sort the tiles into piles first: one pile of A, one pile of B. Now ask at every place only: which pile do I take from? Taking from the A pile is one choice, no matter how many A tiles are in it.', 'A wale do tiles ek jaise dikhte hain. Unhe alag maanoge to ek hi word do baar ginoge. Isliye pehle tiles ki dheri banao: ek A ki, ek B ki. Ab har jagah sirf poocho: kis dheri se loon? A ki dheri se lena ek hi choice hai, chahe usme kitne bhi A hon.'),
+    map: [[tr('A pile', 'Ek dheri'), '<b class="ta">count[letter]</b>'], [tr('Lay a tile', 'Tile rakho'), tr('<b class="ty">total++</b>, a new word', '<b class="ty">total++</b>, naya word')], [tr('Take it back', 'Wapas uthao'), '<b class="tb">count[letter]++</b>']],
+    trick: tr('Every step in the tree is already a <b>finished word</b>. So count at each step, not only at the ends.', 'Tree ka har kadam pehle se ek <b>poora word</b> hai. Isliye har kadam par gino, sirf ant mein nahi.'),
+    when: [tr('Repeated letters', 'Repeat hone wale letters'), tr('Words of every length', 'Har lambai ke words'), tr('Only the number is asked', 'Sirf ginti poochi hai')],
+    trap: tr('building all words and removing repeats with a set. It works, but with 7 equal tiles it builds 13699 words for <b>7 answers</b>.', 'saare words banakar set se repeats hatana. Chalta hai, par 7 same tiles ho to <b>7 answers</b> ke liye 13699 words bante hain.'),
+  },
+  legend: [['y', tr('Word just laid', 'Abhi bana word')], ['a', tr('Way to it', 'Us tak ka raasta')], ['b', tr('Pile', 'Dheri')]],
+  badge: (i) => ['TILES', i.t],
+  ask: tr('In how many ways can this word grow by one tile?', 'Yeh word ek tile se kitne tareekon se badh sakta hai?'),
+  choices: [['0', tr('no pile left', 'koi dheri nahi'), 'r'], ['1', tr('pile', 'dheri'), 'a'], ['2', tr('piles', 'dheri'), 'b'], ['3', tr('piles', 'dheri'), 'p']],
+  inputs: [{ key: 'tiles', label: tr('Capital letters (1 to 4, few different)', 'Bade letters (1 se 4, kam alag)'), value: 'AAB' }],
+  parse(r) {
+    const t = letters(r.tiles, 'Tiles', 1, 7, /^[A-Z]+$/), c = {}; [...t].sort().forEach((q) => { c[q] = (c[q] || 0) + 1; }); const ks = Object.keys(c);
+    const count = () => ks.reduce((s, q) => { if (!c[q] || s > 40) return s; c[q]--; s += 1 + count(); c[q]++; return s; }, 0);
+    if (ks.length > 3 || count() > 20) throw bad('That makes more than 20 words, too many to show. Try AABB or ABC.', 'Isse 20 se zyada words bante hain, dikhane ke liye bahut. AABB ya ABC try karo.');
+    return { t, c, ks };
+  },
+  random: () => ({ tiles: shuffle([...['AAB', 'ABB', 'ABC', 'AABB', 'AAAB', 'XYZ', 'KKKM', 'TTOO', 'SEE', 'NNN'][rand(0, 9)]]).join('') }),
+  cam: { yaw: -.06, pitch: .76 }, pace: 2000,
+  code: `
+int numTilePossibilities(String tiles) {
+    int[] count = new int[26];
+    for (char c : tiles.toCharArray())     //@init
+        count[c - 'A']++;                  //@init
+    return words(count);                   //@done
+}
+int words(int[] count) {
+    int total = 0;
+    for (int i = 0; i < 26; i++) {
+        if (count[i] == 0) continue; // pile empty //@none
+        count[i]--;           // lay the tile //@lay
+        total++;              // a new word //@lay
+        total += words(count);             //@lay
+        count[i]++;           // take it back //@lay
+    }
+    return total;
+}`,
+  run({ t, c, ks }) {
+    const S = [], nodes = [{ id: 'w', from: null, t: 'START', left: { ...c } }];
+    const grow = (p) => ks.forEach((q) => { if (!p.left[q]) return; const word = p.from == null ? q : p.t + q, n = { id: `w${word}`, from: p.id, t: word, last: q, left: { ...p.left, [q]: p.left[q] - 1 } }; nodes.push(n); grow(n); }); grow(nodes[0]);
+    const deep = t.length, seen = new Set(['w']), W = 1.6, wide = Math.min(9.5, nodes.filter((n) => !nodes.some((q) => q.from === n.id)).length * 2.2), px = (i) => wide / 2 + 1.4 + i * W;
+    const scene = (cur, end) => {
+      const left = cur ? cur.left : c, z = -3.2 + deep * .75;
+      return [
+        ...Tree(nodes, (n) => (seen.has(n.id) || n === cur ? { c: end && n.from != null ? 'g' : n === cur ? 'y' : cur && n.from != null && cur.id.startsWith(n.id) ? 'a' : 'n', o: end || !cur || cur.id.startsWith(n.id) ? 1 : .45 } : null), { z: -3.2, dz: 1.5, width: wide, gap: 2.2, edge: (n) => (n === cur ? { c: 'y', flow: true, fade: 1 } : { c: cur && cur.id.startsWith(n.id) ? 'a' : 'm', fade: cur && cur.id.startsWith(n.id) ? 1 : .4 }) }),
+        ...ks.flatMap((q, i) => [Tile(`p${q}`, px(i), z, 1.2, 1.1, 'b'), ...Array.from({ length: left[q] }, (_, j) => Box(`t${q}${j}`, px(i), j * .26, z, j === left[q] - 1 ? q : null, 'b', { w: .9, h: .22, d: .8, note: true })), Text(`c${q}`, px(i), 0, z + .95, `${q}: ${left[q]}`, left[q] ? 'b' : 'm', { size: .4 })]),
+        Text('tot', px((ks.length - 1) / 2), 0, z + 2, `COUNT ${end ? nodes.length - 1 : cur ? nodes.indexOf(cur) : 0}`, 'g', { size: .5 }),
+      ];
+    };
+    const ways = (n) => ks.filter((q) => n.left[q]).length;
+    S.push({ s: scene(null), v: { tiles: t, total: 0 }, l: 'init', c: 'n', t: tr('Sort the tiles into piles', 'Tiles ki dheri banao'), m: tr(`${ks.map((q) => `${c[q]} × ${q}`).join(', ')}. From the start the first tile can come from ${ks.length} pile${ks.length > 1 ? 's' : ''}.`, `${ks.map((q) => `${c[q]} × ${q}`).join(', ')}. Pehla tile ${ks.length} dheri se aa sakta hai.`) });
+    nodes.slice(1).forEach((n, i) => {
+      const k = ways(n), open = ks.filter((q) => n.left[q]);
+      S.push({ s: scene(n), v: { word: n.t, total: i + 1 }, l: k ? 'lay' : ['lay', 'none'], c: k ? 'a' : 'r', p: k, t: k ? tr(`${n.t} can grow in ${k} way${k > 1 ? 's' : ''}`, `${n.t} ${k} tareeke se badh sakta hai`) : tr(`${n.t} cannot grow, all tiles are used`, `${n.t} nahi badh sakta, saare tiles lag gaye`),
+        m: k ? tr(`${n.t} is word number ${i + 1}. Next we may take ${open.join(' or ')}.${open.some((q) => n.left[q] > 1) ? ' Several equal tiles are still only one way.' : ''}`, `${n.t} word number ${i + 1} hai. Aage ${open.join(' ya ')} le sakte hain.${open.some((q) => n.left[q] > 1) ? ' Kai same tiles phir bhi ek hi tareeka hai.' : ''}`) : tr(`It is word number ${i + 1}. Take the last tile back and try the next pile.`, `Yeh word number ${i + 1} hai. Aakhri tile wapas uthao aur agli dheri try karo.`) });
+      seen.add(n.id);
+    });
+    const N = nodes.length - 1;
+    S.push({ s: scene(null, true), v: { answer: N }, l: 'done', c: 'g', t: tr(`${N} different word${N > 1 ? 's' : ''}`, `${N} alag words`), m: tr('Every green box is one word. The start does not count, because an empty word is not allowed.', 'Har hara box ek word hai. Start nahi gina jata, kyunki khaali word allowed nahi.') });
+    return S;
+  },
+  sizes: [2, 3, 4, 6, 8, 10], unit: tr('words built', 'words banaye'),
+  slow: { name: tr('All orders, remove repeats', 'Saare orders, repeats hatao'), big: 'O(n · n!)', grow: (n) => { let q = 1, s = 0; for (let i = 0; i < n; i++) { q *= n - i; s += q; } return s; }, count: ({ t }) => { let q = 1, s = 0; for (let i = 0; i < t.length; i++) { q *= t.length - i; s += q; } return s; } },
+  fast: { name: tr('Choose a pile', 'Dheri chuno'), big: 'O(answer)', grow: (n) => { let q = 1, s = 0; for (let i = 0; i < n; i++) { q *= n - i; s += q; } return s / 2 ** (n / 2); }, count: (_, S) => S.length - 2 },
+  why: tr('The more tiles are equal, the more we save. If all are different, both do the same work.', 'Jitne zyada tiles same, utni zyada bachat. Sab alag hon to dono barabar kaam karte hain.'),
+});
+</script>
+</body>
+</html>

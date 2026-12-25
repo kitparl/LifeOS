@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Letter Case Permutation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Letter Case Permutation', time: 'O(n · 2ᴸ)', space: 'O(n)',
+  problem: tr('Each letter may be small or capital, digits stay. Which strings are possible?', 'Har letter chhota ya bada ho sakta hai, digits wahi rehte hain. Kaunse strings possible hain?'),
+  idea: {
+    title: tr('A row of light switches', 'Light switches ki line'),
+    story: tr('Above every letter is a switch. Down means small, up means capital. Digits have no switch. How do you try all positions without forgetting one? Count in binary: 000, 001, 010, 011 and so on. Each number is one position of the switches, and each position is one string.', 'Har letter ke upar ek switch hai. Neeche matlab chhota, upar matlab bada. Digits par switch nahi hai. Saari positions kaise try karo bina kuch bhoole? Binary mein gino: 000, 001, 010, 011 aise hi. Har number switches ki ek position hai, aur har position ek string.'),
+    map: [[tr('Switches', 'Switches'), tr('Bits of <b class="ty">mask</b>', '<b class="ty">mask</b> ke bits')], [tr('Switch is up', 'Switch upar'), tr('Bit 1: <b class="ta">capital</b>', 'Bit 1: <b class="ta">bada</b>')], [tr('Digit', 'Digit'), tr('No switch, no choice', 'Switch nahi, choice nahi')]],
+    trick: tr('No recursion is needed. A <b>simple counter</b> from 0 to 2ᴸ − 1 visits every combination exactly once.', 'Recursion ki zaroorat nahi. 0 se 2ᴸ − 1 tak ek <b>simple counter</b> har combination par theek ek baar jata hai.'),
+    when: [tr('Every place has two states', 'Har jagah do states'), tr('At most about 20 of them', 'Zyada se zyada lagbhag 20'), tr('All combinations are wanted', 'Saare combinations chahiye')],
+    trap: tr('giving digits a bit too. Then “1” has two states that look the same, and every string comes <b>twice</b>.', 'digits ko bhi bit dena. Tab “1” ki do same dikhne wali states hoti hain, aur har string <b>do baar</b> aata hai.'),
+  },
+  legend: [['a', tr('Up: capital', 'Upar: bada')], ['b', tr('Down: small', 'Neeche: chhota')], ['n', tr('Digit, fixed', 'Digit, fixed')], ['g', tr('Saved', 'Save hua')]],
+  badge: (i) => ['SWITCHES', i.L.length],
+  ask: tr('Which string do these switches show?', 'Yeh switches kaunsa string dikhate hain?'),
+  choices: [],
+  inputs: [{ key: 's', label: tr('Letters and digits (1 to 8, at most 4 letters)', 'Letters aur digits (1 se 8, max 4 letters)'), value: 'a1b2c' }],
+  parse(r) {
+    const s = letters(r.s, 'Text', 1, 8, /^[a-zA-Z0-9]+$/), L = [...s].map((c, i) => (/[a-z]/i.test(c) ? i : -1)).filter((i) => i >= 0);
+    if (L.length > 4) throw bad('Use at most 4 letters, that already makes 16 strings.', 'Zyada se zyada 4 letters lo, usse hi 16 strings bante hain.');
+    return { s, L };
+  },
+  random() { const n = rand(2, 4), t = shuffle([...shuffle([...'abcdefghkmnprst']).slice(0, n), ...Array.from({ length: rand(0, 2) }, () => String(rand(1, 9)))]); return { s: t.join('') }; },
+  cam: { yaw: -.12, pitch: .46 }, pace: 1900,
+  code: `
+List<String> letterCasePermutation(String s) {
+    int letters = 0;
+    for (char c : s.toCharArray())         //@init
+        if (Character.isLetter(c)) letters++; //@init
+    List<String> res = new ArrayList<>();
+    for (int mask = 0; mask < 1 << letters; mask++) {
+        char[] w = s.toLowerCase().toCharArray(); //@set
+        int bits = mask;                   //@set
+        for (int i = w.length - 1; i >= 0; i--) { //@set
+            if (!Character.isLetter(w[i])) continue; //@set
+            if ((bits & 1) == 1)           //@set
+                w[i] = Character.toUpperCase(w[i]); //@set
+            bits >>= 1;                    //@set
+        }
+        res.add(new String(w));            //@set
+    }
+    return res;                            //@done
+}`,
+  run({ s, L }) {
+    const S = [], n = s.length, k = L.length, G = Math.min(1.5, 10 / n), low = s.toLowerCase(), res = [], bit = (m, i) => (m >> (k - 1 - L.indexOf(i))) & 1;
+    const word = (m) => [...low].map((c, i) => (L.includes(i) && bit(m, i) ? c.toUpperCase() : c)).join(''), bin = (m) => (k ? m.toString(2).padStart(k, '0') : '–'), cols = Math.min(8, 2 ** k);
+    const scene = (m, end) => [
+      ...[...low].flatMap((c, i) => {
+        const x = X(i, n, G), sw = L.includes(i), on = sw && m != null && bit(m, i);
+        return [...(sw ? [Box(`p${i}`, x, 0, -1.7, null, 'n', { w: .5, h: 2.2, d: .1 }), Ball(`k${i}`, x, on ? 1.6 : .8, -1.3, on ? '1' : '0', on ? 'a' : 'b', { w: .56, h: .56, d: .4, note: true })] : [Text(`f${i}`, x, 1.1, -1.5, 'fixed', 'm', { size: .3 })]),
+          Box(`w${i}`, x, 0, .1, m == null ? c : word(m)[i], sw && m != null ? (on ? 'a' : 'b') : 'n', { w: G - .2, h: .62, d: .8, ...(m != null && !end ? { tell: true } : {}) })];
+      }),
+      m != null && Text('mask', (n * G) / 2 + 1.1, 1.3, -1.5, `= ${m}`, 'y', { size: .6 }),
+      ...res.map((r, i) => Box(`r${r}`, X(i % cols, cols, 11 / Math.max(cols, 5)), 0, 1.7 + Math.floor(i / cols) * .78, r, 'g', { w: 11 / Math.max(cols, 5) - .14, h: .34, d: .6 })), ...Array.from({ length: 2 ** k }, (_, i) => i >= res.length && Tile(`e${i}`, X(i % cols, cols, 11 / Math.max(cols, 5)), 1.7 + Math.floor(i / cols) * .78, 11 / Math.max(cols, 5) - .14, .6, 'n')),
+    ];
+    S.push({ s: scene(null), v: { letters: k, strings: 2 ** k }, l: 'init', c: 'n', t: tr(`${k} letter${k === 1 ? '' : 's'}, so ${k} switch${k === 1 ? '' : 'es'}`, `${k} letters, yani ${k} switches`), m: tr(`Each switch has 2 positions. Together that makes ${2 ** k} string${k ? 's' : ''}, and their places are ready in front.`, `Har switch ki 2 positions hain. Milakar ${2 ** k} strings bante hain, unki jagah aage taiyaar hai.`) });
+    for (let m = 0; m < 2 ** k; m++) {
+      const w = word(m), opts = [...new Set([m, m ^ 1, (m ^ 2) % 2 ** k, 2 ** k - 1 - m])].slice(0, 3).sort((a, b) => a - b), up = L.filter((i) => bit(m, i)).map((i) => w[i]);
+      S.push({ s: scene(m), v: { mask: m, binary: bin(m) }, ...(k ? { ch: opts.map((q, j) => [word(q), '', ['a', 'b', 'p'][j]]), p: opts.indexOf(m) } : {}), e: k ? `${m} = ${[...bin(m)].map((b) => chip(b, b === '1' ? 'a' : 'b')).join(' ')}` : '', l: 'set', c: 'a', t: tr(`Number ${m} is ${w}`, `Number ${m} matlab ${w}`),
+        m: !k ? tr('There is no letter, so there is only this one string.', 'Koi letter nahi hai, isliye sirf yahi ek string hai.') : up.length ? tr(`Binary ${bin(m)}: the switches of ${up.join(', ')} are up. ${m < 2 ** k - 1 ? 'Then count on by one.' : 'All are up, so this was the last one.'}`, `Binary ${bin(m)}: ${up.join(', ')} ke switch upar hain. ${m < 2 ** k - 1 ? 'Phir ek aage gino.' : 'Sab upar hain, yani yeh aakhri tha.'}`) : tr(`Binary ${bin(m)}: all switches are down, everything is small.`, `Binary ${bin(m)}: saare switches neeche, sab kuch chhota.`) });
+      res.push(w);
+    }
+    S.push({ s: scene(2 ** k - 1, true), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`${res.length} string${res.length > 1 ? 's' : ''}`, `${res.length} strings`), m: tr(`The counter went from 0 to ${2 ** k - 1}. No position was missed and none came twice.`, `Counter 0 se ${2 ** k - 1} tak gaya. Koi position chhooti nahi aur koi do baar nahi aayi.`) });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 25], unit: tr('strings built', 'strings banaye'),
+  slow: { name: tr('Give digits a switch too', 'Digits ko bhi switch do'), big: 'O(n · 2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** s.length },
+  fast: { name: tr('Switches only for letters', 'Sirf letters ke switches'), big: 'O(n · 2ᴸ)', grow: (n) => 2 ** (n / 2), count: ({ L }) => 2 ** L.length },
+  why: tr('The chart assumes that half of the characters are digits. If all are letters, both are the same.', 'Chart maanta hai ki aadhe characters digits hain. Sab letters hon to dono barabar.'),
+});
+</script>
+</body>
+</html>

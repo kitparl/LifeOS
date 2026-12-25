@@ -113,6 +113,21 @@ function Answers(first, last, l, r, m, opts = {}) {
   const sum = parts.reduce((s, p) => s + p[3], 0), k = Math.min(1, width / sum); let x = (-sum * k) / 2;
   return [Tile('Atile', 0, z, sum * k + .2, .95, 'n', { t }), ...parts.map(([id, text, c, w, o]) => { x += w * k; return Box(id, x - (w * k) / 2, 0, z, text, c, { w: w * k - .12, h: .42, d: .6, ...o }); })];
 }
+/**
+ * A tree of choices, the root at the back. nodes: [{ id, from: id of the parent, t }], the root first and children in their order. All of them fix the
+ * places, so nothing moves when the tree grows. draw(n) gives { c: tone, o, ... } for a node, or null to hide it.
+ * opts: edge(n) options of the arrow to it, z of the root, dz between levels, width of the whole tree, gap: largest space per leaf.
+ */
+function Tree(nodes, draw, opts = {}) {
+  const { edge = () => ({}), z = -3, dz = 1.3, width = 12, gap = 1.6 } = opts, at = new Map(); let leaves = 0;
+  const place = (n, d) => { const k = nodes.filter((c) => c.from === n.id).map((c) => place(c, d + 1)), x = k.length ? (k[0] + k.at(-1)) / 2 : leaves++; at.set(n.id, [x, d]); return x; };
+  place(nodes[0], 0);
+  const g = Math.min(gap, width / leaves), shown = nodes.map((n) => [n, draw(n)]).filter(([, look]) => look);
+  return shown.flatMap(([n, { c = 'n', ...look }]) => {
+    const [x, d] = at.get(n.id);
+    return [Box(n.id, (x - (leaves - 1) / 2) * g, 0, z + d * dz, n.t, c, { w: Math.min(1.3, g - .1), h: .34, d: .66, note: true, ...look }), n.from != null && Link(`to${n.id}`, n.from, n.id, 'm', { fade: .7, ...edge(n) })];
+  });
+}
 /** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
 function TimeLine(points, width = 10) {
   const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;

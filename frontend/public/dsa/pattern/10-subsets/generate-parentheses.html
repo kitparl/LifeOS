@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Generate Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Generate Parentheses', time: 'O(4ⁿ / √n)', space: 'O(n)',
+  problem: tr('Write every correct string with n pairs of brackets.', 'n jodi brackets ke saare sahi strings likho.'),
+  idea: {
+    title: tr('A walk over the hills', 'Pahadiyon par sair'),
+    story: tr('Read “(” as one step up and “)” as one step down. A correct string is a walk that starts on the ground, never goes under it and ends on the ground again. You have n steps up. So there are only two rules: go up while you have steps up left, and go down only when you are above the ground.', '“(” ko ek kadam upar aur “)” ko ek kadam neeche samjho. Sahi string ek sair hai jo zameen se shuru hoti hai, kabhi zameen ke neeche nahi jati aur zameen par hi khatam hoti hai. Upar ke n kadam hain. Isliye sirf do rules: upar tab tak jab tak kadam bache hon, aur neeche tabhi jab zameen se upar ho.'),
+    map: [[tr('Step up', 'Kadam upar'), tr('<b class="ta">(</b> if open &lt; n', '<b class="ta">(</b> agar open &lt; n')], [tr('Step down', 'Kadam neeche'), tr('<b class="tb">)</b> if close &lt; open', '<b class="tb">)</b> agar close &lt; open')], [tr('Height above the ground', 'Zameen se unchai'), 'open − close']],
+    trick: tr('Because of the two rules a <b>wrong string is never built</b>. So nothing has to be checked or thrown away.', 'Do rules ki wajah se <b>galat string kabhi banta hi nahi</b>. Isliye kuch check ya phenkna nahi padta.'),
+    when: [tr('Build strings by simple rules', 'Simple rules se strings banao'), tr('Every prefix must be allowed', 'Har shuruaati hissa sahi hona chahiye'), tr('All of them are wanted', 'Saare chahiye')],
+    trap: tr('testing only that both counts are equal at the end. “)(” has equal counts, but it goes <b>under the ground</b>.', 'sirf ant mein ginti barabar dekhna. “)(” mein ginti barabar hai, par woh <b>zameen ke neeche</b> jata hai.'),
+  },
+  legend: [['a', tr('( up', '( upar')], ['b', tr(') down', ') neeche')], ['y', tr('You are here', 'Tum yahan ho')], ['g', tr('Finished walk', 'Poori sair')]],
+  badge: (i) => ['PAIRS', i.n],
+  ask: tr('Which steps are allowed from here?', 'Yahan se kaunse kadam allowed hain?'),
+  choices: [[tr('Only up', 'Sirf upar'), tr('on the ground', 'zameen par ho'), 'a'], [tr('Both', 'Dono'), '( )', 'p'], [tr('Only down', 'Sirf neeche'), 'open = n', 'b']],
+  inputs: [{ key: 'n', label: tr('Pairs n (1 to 4)', 'Jodi n (1 se 4)'), value: '3' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 4) }),
+  random: () => ({ n: String(rand(2, 4)) }),
+  cam: { yaw: -.12, pitch: .42 }, pace: 1900,
+  code: `
+List<String> generateParenthesis(int n) {
+    List<String> res = new ArrayList<>();
+    build("", 0, 0, n, res);               //@init
+    return res;                            //@done
+}
+void build(String s, int open, int close, int n,
+           List<String> res) {
+    if (s.length() == 2 * n) {             //@save
+        res.add(s);                        //@save
+        return;                            //@save
+    }
+    if (open < n)              // go up    //@up
+        build(s + "(", open + 1, close, n, res); //@up
+    if (close < open)          // go down  //@down
+        build(s + ")", open, close + 1, n, res); //@down
+}`,
+  run({ n }) {
+    const S = [], res = [], T = 2 * n, G = Math.min(1.5, 10.5 / T), U = Math.min(.8, 2.6 / n), x = (i) => X(i, T + 1, G), cols = n > 3 ? 7 : 5;
+    const walk = (s) => { let h = 0; return [0, ...[...s].map((c) => (h += c === '(' ? 1 : -1))]; };
+    const scene = (s, opt, end) => {
+      const full = end ?? s, h = walk(full), now = s.length, dot = (i, c, o) => Ball(`d${i}`, x(i), h[i] * U, -1, null, c, { w: .34, h: .34, d: .34, note: true, ...o });
+      return [
+        Box('ground', 0, -.12, -1, null, 'g', { w: T * G + 1, h: .1, d: .9, o: .7 }), ...Array.from({ length: n }, (_, k) => Text(`h${k}`, x(0) - .9, (k + 1) * U, -1, k + 1, 'm', { size: .3 })),
+        ...h.map((_, i) => dot(i, i === now ? 'y' : i > now ? 'b' : 'n', i > now ? { tell: true } : {})), ...h.slice(1).map((v, i) => Link(`p${i}`, `d${i}`, `d${i + 1}`, v > h[i] ? 'a' : 'b', { line: true, ...(i >= now ? { tell: true, flow: true } : {}) })),
+        ...(opt || []).map((d) => Link(`o${d}`, [x(now) + .1, h[now] * U + .17, -1], [x(now + 1) - .1, (h[now] + d) * U + .17, -1], d > 0 ? 'a' : 'b', { dash: true, flow: true, tell: true })),
+        ...Array.from({ length: T }, (_, i) => (full[i] ? Box(`c${i}`, x(i + .5), 0, .6, full[i], full[i] === '(' ? 'a' : 'b', { w: G - .16, h: .55, d: .4, ...(i >= now ? { tell: true } : {}) }) : Tile(`t${i}`, x(i + .5), .6, G - .16, .4, 'n'))),
+        ...res.map((r, i) => Box(`r${r}`, X(i % cols, cols, 11 / cols), 0, 2.2 + Math.floor(i / cols) * 1.2, r, 'g', { w: 11 / cols - .15, h: .52, d: .3 })),
+      ];
+    };
+    S.push({ s: scene(''), v: { open: 0, close: 0, n }, l: 'init', c: 'n', t: tr(`Plan a walk with ${n} step${n > 1 ? 's' : ''} up`, `${n} kadam upar wali sair banao`), m: tr(`The walk has ${T} steps. In front we write a bracket for each step.`, `Sair mein ${T} kadam hain. Aage har kadam ka bracket likhte hain.`) });
+    const build = (s, o, c) => {
+      const say = s || tr('the start', 'shuruaat'), at = { en: say.en || s, hi: say.hi || s };
+      if (o === n) {
+        const all = s + ')'.repeat(n - c);
+        S.push({ s: scene(s, null, all), v: { open: o, close: c, height: o - c }, l: ['down', 'save'], c: 'b', p: 2, t: tr(`Only down is left: ${all}`, `Sirf neeche jaana bacha: ${all}`), m: tr(`All ${n} steps up are used. Go down ${o - c} time${o - c > 1 ? 's' : ''} to the ground, and one string is finished.`, `Saare ${n} kadam upar khatam. ${o - c} baar neeche jao, zameen aa gayi aur ek string poori.`) });
+        res.push(all); return;
+      }
+      const both = c < o;
+      S.push({ s: scene(s, both ? [1, -1] : [1]), v: { open: o, close: c, height: o - c }, l: both ? ['up', 'down'] : 'up', c: both ? 'p' : 'a', p: both ? 1 : 0, t: both ? tr(`After ${at.en}: up and down are possible`, `${at.hi} ke baad: upar aur neeche dono possible`) : tr(`At height 0: only up`, `Unchai 0 par: sirf upar`),
+        m: both ? tr(`${o} of ${n} steps up are used and we stand at height ${o - c}. First we try up, later we come back and try down.`, `${n} mein se ${o} kadam upar ho gaye aur hum unchai ${o - c} par hain. Pehle upar try karte hain, baad mein wapas aakar neeche.`) : tr(`We are on the ground. A step down would go under it, so “)” is forbidden here.`, `Hum zameen par hain. Neeche gaye to zameen ke andar, isliye yahan “)” mana hai.`) });
+      build(`${s}(`, o + 1, c); if (both) build(`${s})`, o, c + 1);
+    };
+    build('', 0, 0);
+    S.push({ s: scene(res.at(-1)), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`${res.length} correct string${res.length > 1 ? 's' : ''}`, `${res.length} sahi strings`), m: tr(`With ${T} brackets there are ${2 ** T} strings in total. We built only the ${res.length} correct one${res.length > 1 ? 's' : ''}.`, `${T} brackets se kul ${2 ** T} strings bante hain. Humne sirf ${res.length} sahi wale banaye.`) });
+    return S;
+  },
+  sizes: [2, 3, 4, 6, 8, 10], unit: tr('strings finished', 'strings poore kiye'),
+  slow: { name: tr('Build all, then check', 'Sab banao, phir check'), big: 'O(n · 4ⁿ)', grow: (n) => 4 ** n, count: ({ n }) => 4 ** n },
+  fast: { name: tr('Only allowed steps', 'Sirf allowed kadam'), big: 'O(4ⁿ / √n)', grow: (n) => { let c = 1; for (let i = 0; i < n; i++) c = (c * 2 * (2 * i + 1)) / (i + 2); return c; }, count: (_, S) => JSON.parse(S.at(-1).v.answer).length },
+  why: tr('For n = 8 there are 65536 strings, but only 1430 correct ones.', 'n = 8 ke liye 65536 strings hain, par sahi sirf 1430.'),
+});
+</script>
+</body>
+</html>

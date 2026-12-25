@@ -189,6 +189,16 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'zero-array-transformation-ii',
     'house-robber-iv',
   ],
+  '10-subsets': [
+    'find-k-sum-subsets',
+    'subsets',
+    'permutations',
+    'letter-combinations-of-a-phone-number',
+    'generate-parentheses',
+    'letter-case-permutation',
+    'letter-tile-possibilities',
+    'subsets-ii',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

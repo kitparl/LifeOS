@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Permutations · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Permutations', time: 'O(n · n!)', space: 'O(n · n!)',
+  problem: tr('Write the numbers in every possible order.', 'Numbers ko har possible order mein likho.'),
+  idea: {
+    title: tr('Squeeze into the photo', 'Photo mein ghus jao'),
+    story: tr('Friends line up for a photo. One more friend comes. Where can he stand? In front, at the end, or in any gap between two others. In a row of 2 there are 3 places. Take one photo for each place. Then the next friend comes, and every photo gives a whole set of new ones.', 'Dost photo ke liye line mein khade hain. Ek aur dost aata hai. Woh kahan khada ho sakta hai? Sabse aage, sabse peeche, ya kisi do ke beech. 2 logon ki line mein 3 jagah hain. Har jagah ki ek photo lo. Phir agla dost aata hai, aur har photo se naye photos bante hain.'),
+    map: [[tr('A photo so far', 'Ab tak ki photo'), tr('One row in <b class="ta">rows</b>', '<b class="ta">rows</b> ki ek row')], [tr('A place to stand', 'Khade hone ki jagah'), tr('<b class="ty">g</b> from 0 to size', '<b class="ty">g</b> 0 se size tak')], [tr('A new photo', 'Nayi photo'), '<b class="tb">copy.add(g, x)</b>']],
+    trick: tr('A row of m has <b>m + 1 gaps</b>. So the counts are 1, then 1 · 2, then 1 · 2 · 3: that is n!', 'm ki line mein <b>m + 1 jagah</b> hain. Isliye ginti 1, phir 1 · 2, phir 1 · 2 · 3 hoti hai: yahi n! hai.'),
+    when: [tr('“Every order” or “every arrangement”', '“Har order” ya “har tareeka”'), tr('All numbers are used', 'Saare numbers use hote hain'), tr('n is at most about 8', 'n zyada se zyada lagbhag 8')],
+    trap: tr('putting x into the old row itself. Make a <b>copy</b> for every gap, or all results are the same row.', 'x ko purani row mein hi daalna. Har gap ke liye <b>copy</b> banao, warna saare results ek hi row honge.'),
+  },
+  legend: [['a', tr('Row we extend', 'Jis row ko badha rahe')], ['y', tr('New friend', 'Naya dost')], ['b', tr('New rows', 'Nayi rows')]],
+  badge: (i) => ['ORDERS', [1, 1, 2, 6, 24][i.a.length]],
+  ask: tr('In how many places can the new friend stand?', 'Naya dost kitni jagah khada ho sakta hai?'),
+  choices: [['1', '', 'a'], ['2', '', 'b'], ['3', '', 'p'], ['4', '', 'y']],
+  inputs: [{ key: 'nums', label: tr('Different numbers (1 to 4)', 'Alag numbers (1 se 4)'), value: '1, 2, 3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 4, -10, 10); if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.'); return { a }; },
+  random: () => ({ nums: shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, rand(3, 4)).join(', ') }),
+  cam: { yaw: -.08, pitch: .66 }, pace: 2400,
+  code: `
+List<List<Integer>> permute(int[] nums) {
+    List<List<Integer>> rows = new ArrayList<>();
+    rows.add(new ArrayList<>());           //@init
+    for (int x : nums) {
+        List<List<Integer>> next = new ArrayList<>();
+        for (List<Integer> row : rows)     //@put
+            for (int g = 0; g <= row.size(); g++) { //@put
+                var copy = new ArrayList<>(row); //@put
+                copy.add(g, x);            //@put
+                next.add(copy);            //@put
+            }
+        rows = next;                       //@done
+    }
+    return rows;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, txt = (r) => (r.length ? r.join(' ') : '( )'), id = (r) => `r${r.join('_')}`, G = 1.5; let rows = [[]];
+    // back: the rows of this round, middle: the row we extend with its gaps, front: the new rows
+    const scene = (cur, x, next, fresh, end) => {
+      const all = end ? rows : next, total = end ? rows.length : rows.length * (rows[0].length + 1), cols = total > 6 ? n : total, row = cur == null ? null : rows[cur], w = 1.75;
+      return [
+        ...(end ? [] : [Text('tr', -(Math.max(rows.length, 1) * w) / 2 - .9, .3, -3, 'ROWS', 'a', { size: .34 }), ...rows.map((r, i) => Box(id(r), X(i, rows.length, w), 0, -3, txt(r), i === cur ? 'a' : 'n', { w: w - .15, h: .34, d: .66, note: true, o: cur != null && i < cur ? .35 : 1 }))]),
+        ...(row ? [...row.map((v, i) => Ball(`f${i}`, X(i, row.length, G), 0, -.9, v, 'a')), ...Array.from({ length: row.length + 1 }, (_, g) => Ball(`g${g}`, X(g - .5, row.length, G), 0, -.9, x, 'y', { w: .52, h: .52, d: .52, tell: true })), Text('new', (row.length * G) / 2 + 1.3, 0, -.9, `+ ${x}`, 'y', { size: .6 })] : []),
+        ...all.map((r, i) => { const on = fresh && i >= next.length - fresh; return Box(id(r), X(i % cols, cols, w), 0, 1.1 + Math.floor(i / cols) * .8, txt(r), end ? 'g' : on ? 'b' : 'n', { w: w - .15, h: .34, d: .66, note: true, ...(on ? { tell: true } : {}) }); }),
+        ...(row && fresh ? Array.from({ length: fresh }, (_, g) => Link(`l${g}`, `g${g}`, id(next[next.length - fresh + g]), 'b', { bend: .3, flow: true, tell: true })) : []),
+      ];
+    };
+    S.push({ s: scene(null, null, []), v: { rows: 1 }, l: 'init', c: 'n', t: tr('Start with one empty row', 'Ek khaali row se shuru'), m: tr(`Nobody stands in the photo yet. The friends ${a.join(', ')} come one after the other.`, `Photo mein abhi koi nahi. Dost ${a.join(', ')} ek ke baad ek aate hain.`) });
+    a.forEach((x) => {
+      const next = [];
+      rows.forEach((r, i) => {
+        const made = Array.from({ length: r.length + 1 }, (_, g) => [...r.slice(0, g), x, ...r.slice(g)]); next.push(...made);
+        S.push({ s: scene(i, x, [...next], made.length), v: { x, row: `[${r.join(', ')}]`, 'new rows': next.length }, e: `${r.length} + 1 = ${chip(made.length, 'b')}`, l: 'put', c: 'b', p: r.length, t: r.length ? tr(`${x} has ${made.length} places in ${txt(r)}`, `${txt(r)} mein ${x} ke liye ${made.length} jagah`) : tr(`${x} stands alone: 1 place`, `${x} akela khada hai: 1 jagah`),
+          m: r.length ? tr(`In front, at the end, or in a gap. Each place gives one new row: ${made.map(txt).join(' | ')}.`, `Aage, peeche, ya beech mein. Har jagah ek nayi row deti hai: ${made.map(txt).join(' | ')}.`) : tr('An empty row has only one place.', 'Khaali row mein sirf ek jagah hai.') });
+      });
+      rows = next;
+    });
+    S.push({ s: scene(null, null, [], 0, true), v: { answer: JSON.stringify(rows) }, l: 'done', c: 'g', e: `${a.map((_, i) => i + 1).join(' · ')} = ${chip(rows.length, 'g')}`, t: tr(`${rows.length} different order${rows.length > 1 ? 's' : ''}`, `${rows.length} alag order`), m: tr('No row can appear twice: take the last friend out again and you get the only row it came from.', 'Koi row do baar nahi aa sakti: aakhri dost ko nikaalo to wahi ek row milti hai jisse woh bani.') });
+    return S;
+  },
+  sizes: [2, 3, 4, 6, 8, 10], unit: tr('rows built', 'rows banayi'),
+  slow: { name: tr('Try all n·n·n… and remove repeats', 'Saare n·n·n… try karo, repeats hatao'), big: 'O(nⁿ)', grow: (n) => n ** n, count: ({ a }) => a.length ** a.length },
+  fast: { name: tr('Insert into every gap', 'Har gap mein daalo'), big: 'O(n · n!)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return n * f; }, count: ({ a }) => { let f = 1, s = 0; a.forEach((_, i) => { f *= i + 1; s += f; }); return s; } },
+  why: tr('There are n! answers. For 7 numbers that is 5040, for 12 already 479 million.', 'Answers n! hain. 7 numbers ke liye 5040, 12 ke liye 479 million (47.9 crore).'),
+});
+</script>
+</body>
+</html>

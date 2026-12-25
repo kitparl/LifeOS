@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subsets II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subsets II', time: 'O(n · 2ⁿ)', space: 'O(n · 2ⁿ)',
+  problem: tr('Some numbers repeat. List every different group exactly once.', 'Kuch numbers repeat hote hain. Har alag group theek ek baar likho.'),
+  idea: {
+    title: tr('A second scoop of vanilla', 'Vanilla ka doosra scoop'),
+    story: tr('You make all possible ice cream cups. When a new flavour comes, copy every cup and add a scoop. Now vanilla comes a second time. If you add it to a cup without vanilla, you get a cup with one vanilla, and that one is already on the table. So only copy the cups that just got their vanilla.', 'Tum ice cream ke saare possible cups banate ho. Naya flavour aaye to har cup ki copy mein ek scoop daalo. Ab vanilla doosri baar aata hai. Bina vanilla wale cup mein daaloge to ek vanilla wala cup banega, jo pehle se table par hai. Isliye sirf un cups ki copy karo jinme abhi-abhi vanilla aaya.'),
+    map: [[tr('New flavour', 'Naya flavour'), tr('Copy from <b class="ta">index 0</b>', '<b class="ta">Index 0</b> se copy karo')], [tr('Same flavour again', 'Wahi flavour phir se'), tr('Copy from <b class="tb">newest</b>', '<b class="tb">newest</b> se copy karo')], [tr('Newest cups', 'Sabse naye cups'), tr('Made in the last round', 'Pichhle round mein bane')]],
+    trick: tr('<b>Sort first</b>, so that equal numbers come one after the other. Then one comparison with the number before is enough.', '<b>Pehle sort karo</b>, taaki same numbers ek ke baad ek aayein. Phir pichhle number se ek comparison kaafi hai.'),
+    when: [tr('Subsets with repeated values', 'Repeat values wale subsets'), tr('“Without duplicates”', '“Bina duplicate ke”'), tr('A set would be too slow', 'Set lagana dheema hoga')],
+    trap: tr('forgetting to sort. In 2, 1, 2 the two 2s are not neighbours, and the group 2 appears <b>twice</b>.', 'sort karna bhoolna. 2, 1, 2 mein dono 2 saath nahi hain, aur group 2 <b>do baar</b> aata hai.'),
+  },
+  legend: [['a', tr('Copied', 'Copy hote hain')], ['b', tr('New groups', 'Naye groups')], ['r', tr('Would be a repeat', 'Repeat banta')]],
+  badge: (i) => ['NUMBERS', i.a.join(' ')],
+  ask: tr('Which groups do we copy for this number?', 'Is number ke liye kaunse groups copy karein?'),
+  choices: [[tr('All groups', 'Saare groups'), tr('a new number', 'naya number'), 'a'], [tr('Only the newest ones', 'Sirf sabse naye'), tr('same number again', 'wahi number phir se'), 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5, at most 16 groups)', 'Numbers (1 se 5, max 16 groups)'), value: '2, 1, 2, 2' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 7, -10, 10).sort((x, y) => x - y), c = {}; a.forEach((v) => { c[v] = (c[v] || 0) + 1; });
+    if (a.length > 5 || Object.values(c).reduce((p, q) => p * (q + 1), 1) > 16) throw bad('Use at most 5 numbers and 16 groups, for example 1, 2, 2 or 1, 1, 2, 3.', 'Zyada se zyada 5 numbers aur 16 groups lo, jaise 1, 2, 2 ya 1, 1, 2, 3.');
+    return { a };
+  },
+  random() { const s = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]); return { nums: shuffle([[s[0], s[1], s[1]], [s[0], s[1], s[1], s[1]], [s[0], s[0], s[1], s[1]], [s[0], s[1], s[2], s[2]], [s[0], s[1], s[2]]][rand(0, 4)]).join(', ') }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 2400,
+  code: `
+List<List<Integer>> subsetsWithDup(int[] nums) {
+    Arrays.sort(nums);                     //@init
+    List<List<Integer>> res = new ArrayList<>();
+    res.add(new ArrayList<>());            //@init
+    int newest = 0;  // where the last round began
+    for (int i = 0; i < nums.length; i++) {
+        int from = 0;                      //@all
+        if (i > 0 && nums[i] == nums[i - 1]) //@same
+            from = newest;                 //@same
+        newest = res.size();               //@copy
+        for (int j = from; j < newest; j++) { //@copy
+            var copy = new ArrayList<>(res.get(j)); //@copy
+            copy.add(nums[i]);             //@copy
+            res.add(copy);                 //@copy
+        }
+    }
+    return res;                            //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, res = [{ g: [], round: 0, k: 0 }], name = (g) => (g.length ? g.join(' ') : 'empty'); let newest = 0;
+    const plan = [1]; { let last = 0, size = 1; a.forEach((x, i) => { const c = i && x === a[i - 1] ? size - last : size; last = size; size += c; plan.push(c); }); }
+    const most = Math.max(...plan), W = 2.7, D = Math.min(1, 6.4 / most), x = (r) => X(r, n + 1, W), z = (q) => (q.k - (plan[q.round] - 1) / 2) * D, front = (most * D) / 2;
+    const scene = (o = {}) => { const { from, size, made = 0, end, i } = o, on = (j) => from != null && j >= from && j < size, old = (j) => from > 0 && j < from; return [
+      ...a.map((v, r) => Text(`r${r}`, x(r + 1), 0, -front - .7, `+ ${v}`, r === i ? 'y' : 'm', { size: .5 })),
+      ...res.map((q, j) => Box(`g${j}`, x(q.round), 0, z(q), name(q.g), end ? 'g' : j >= res.length - made && made ? 'b' : 'n', { w: 1.75, h: .34, d: Math.min(.74, D - .1), note: true, ...(!made && on(j) ? { told: 'a' } : !made && old(j) ? { told: 'r' } : {}) })),
+      ...res.map((q, j) => q.from != null && Link(`l${j}`, `g${q.from}`, `g${j}`, made && j >= res.length - made ? 'b' : 'm', { bend: .25, flow: !!made && j >= res.length - made, fade: made && j >= res.length - made ? 1 : .25 })),
+      from > 0 && !made && Text('rep', x(res[from - 1].round / 2), 0, front + .7, 'would repeat', 'r', { size: .36, tell: true }),
+    ]; };
+    S.push({ s: scene(), v: { sorted: `[${a.join(', ')}]`, groups: 1 }, l: 'init', c: 'n', t: tr('Sort, and start with the empty group', 'Sort karo, khaali group se shuru'), m: tr(`Sorted: ${a.join(', ')}. Equal numbers are now neighbours. Each number gets its own column.`, `Sorted: ${a.join(', ')}. Same numbers ab padosi hain. Har number ka apna column hai.`) });
+    a.forEach((v, i) => {
+      const same = i > 0 && v === a[i - 1], from = same ? newest : 0, size = res.length, c = size - from;
+      S.push({ s: scene({ from, size, i }), v: { 'nums[i]': v, from, 'groups': size }, ...(i ? { e: `${chip(a[i - 1], 'n')}${op(same ? '=' : '≠')}${chip(v, 'y')}` } : {}), l: same ? 'same' : 'all', c: same ? 'b' : 'a', p: same ? 1 : 0, t: same ? tr(`${v} again: copy only the newest`, `${v} phir se: sirf sabse naye copy karo`) : tr(`${v} is new: copy all groups`, `${v} naya hai: saare groups copy karo`),
+        m: same ? tr(`Red group plus ${v}: that group is already there. Only the ${c} teal group${c > 1 ? 's give' : ' gives'} something new.`, `Laal group mein ${v} jodo: woh group pehle se hai. Sirf ${c} teal group kuch naya dete hain.`) : tr(`No group has a ${v} yet, so every copy is different. ${size} group${size > 1 ? 's' : ''} will be copied.`, `Kisi group mein abhi ${v} nahi hai, isliye har copy alag hai. ${size} group copy honge.`) });
+      for (let j = from; j < size; j++) res.push({ g: [...res[j].g, v], round: i + 1, k: j - from, from: j }); newest = size;
+      S.push({ s: scene({ made: c, i }), v: { 'nums[i]': v, newest, groups: res.length }, e: `${size} + ${c} = ${chip(res.length, 'g')}`, l: 'copy', c: 'b', t: tr(`${c} new group${c > 1 ? 's' : ''} with ${v}`, `${v} ke saath ${c} naye groups`), m: tr(`The old groups stay, the copies get ${v}. These copies are now the newest ones.`, `Purane groups rehte hain, copies mein ${v} aata hai. Yeh copies ab sabse nayi hain.`) });
+    });
+    S.push({ s: scene({ end: true }), v: { answer: JSON.stringify(res.map((q) => q.g)) }, l: 'done', c: 'g', t: tr(`${res.length} different groups`, `${res.length} alag groups`), m: res.length < 2 ** n ? tr(`Copying everything each time would give ${2 ** n}, with ${2 ** n - res.length} repeats.`, `Har baar sab copy karte to ${2 ** n} bante, jinme ${2 ** n - res.length} repeat hote.`) : tr('All numbers were different, so nothing had to be skipped.', 'Saare numbers alag the, isliye kuch chhodna nahi pada.') });
+    return S;
+  },
+  sizes: [3, 5, 10, 15, 20, 25], unit: tr('groups built', 'groups banaye'),
+  slow: { name: tr('Copy all, remove repeats', 'Sab copy karo, repeats hatao'), big: 'O(n · 2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Skip repeats at once', 'Repeats pehle hi chhodo'), big: 'O(answer)', grow: (n) => 3 ** (n / 2), count: (_, S) => JSON.parse(S.at(-1).v.answer).length },
+  why: tr('The chart assumes that every number is there twice. If all are different, both do the same work.', 'Chart maanta hai ki har number do baar hai. Sab alag hon to dono barabar kaam karte hain.'),
+});
+</script>
+</body>
+</html>
