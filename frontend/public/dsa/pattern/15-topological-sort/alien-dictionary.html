@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alien Dictionary · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Alien Dictionary', time: 'O(all letters)', space: 'O(1)',
+  problem: tr('These words are sorted by an unknown alphabet. Find an alphabet that fits, or return "".', 'Yeh words ek unknown alphabet se sorted hain. Sahi alphabet dhoondo, ya "" do.'),
+  idea: {
+    title: tr('A detective with a phone book', 'Phone book wala detective'),
+    story: tr('You find a phone book from another planet. You can not read it, but you know it is sorted. Compare two neighbours: up to the first difference they are the same, and there one letter came first. That is one clue, like "t before f". Nothing after this place tells you anything. Collect all clues as arrows. Then write down a letter whenever no arrow points to it any more.', 'Tumhe doosre planet ki phone book milti hai. Padh nahi sakte, par pata hai ki sorted hai. Do padosi compare karo: pehle fark tak same hain, aur wahan ek letter pehle aaya. Yeh ek clue hai, jaise "t, f se pehle". Uske baad ke letters kuch nahi batate. Saare clues arrows ki tarah jama karo. Phir jis letter par koi arrow na bache, use likho.'),
+    map: [[tr('First different letters', 'Pehle alag letters'), '<b class="ty">x → y</b>'], [tr('Clues that point to a letter', 'Letter par kitne clues'), '<b class="tb">waits[y]</b>'], [tr('No clue left against it', 'Koi clue baaki nahi'), '<b class="tg">write it down</b>']],
+    trick: tr('Each neighbour pair gives <b>at most one</b> clue. So there are only few arrows, even for long words.', 'Har padosi jodi <b>zyada se zyada ek</b> clue deti hai. Isliye lambe words mein bhi arrows kam hain.'),
+    when: [tr('Find rules from sorted examples', 'Sorted examples se rules nikalna'), tr('Build an order from clues', 'Clues se order banana'), tr('Clues may contradict each other', 'Clues ulte ho sakte hain')],
+    trap: tr('"abc" before "ab". No alphabet can sort that, because <b>the shorter word must come first</b>. Return "".', '"abc", "ab" se pehle. Koi alphabet ise sort nahi kar sakta, kyunki <b>chhota word pehle</b> aata hai. "" return karo.'),
+  },
+  legend: [['y', tr('First difference', 'Pehla fark')], ['b', tr('New clue', 'Naya clue')], ['g', tr('Written down', 'Likh diya')], ['r', tr('Contradiction', 'Ulta clue')]],
+  badge: (i) => ['LETTERS', i.V.length],
+  ask: tr('What do these two words tell us?', 'Yeh do words kya batate hain?'),
+  inputs: [{ key: 'words', label: tr('Sorted words (1 to 6, up to 5 letters)', 'Sorted words (1 se 6, 5 letters tak)'), value: 'wrt, wrf, er, ett, rftt' }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'word', 1, 5)), V = [...new Set(w.join(''))].sort(); if (w.length > 6) throw bad('At most 6 words.', 'Zyada se zyada 6 words.'); if (V.length > 9) throw bad('At most 9 different letters.', 'Zyada se zyada 9 alag letters.'); return { w, V }; },
+  random() { const o = shuffle([...'abcdeg']).slice(0, 5), key = (s) => [...s].map((c) => o.indexOf(c)).join(''), w = [...new Set(times(5, () => times(rand(2, 3), () => o[rand(0, 4)]).join('')))].sort((a, b) => (key(a) < key(b) ? -1 : 1)); if (Math.random() < .25) w.reverse(); return { words: w.join(', ') }; },
+  cam: { yaw: -.05, pitch: .76 }, pace: 2400,
+  code: `
+String alienOrder(String[] words) {
+    Map<Character, Set<Character>> next = new TreeMap<>();
+    int[] waits = new int[128];
+    for (char c : String.join("", words).toCharArray()) //@init
+        next.put(c, new HashSet<>());      //@init
+    for (int i = 0; i + 1 < words.length; i++) {
+        String a = words[i], b = words[i + 1];
+        int k = 0, len = Math.min(a.length(), b.length());
+        while (k < len && a.charAt(k) == b.charAt(k)) k++; //@clue,none
+        if (k == b.length() && a.length() > k) return ""; //@bad
+        if (k == len) continue;            //@none
+        char x = a.charAt(k), y = b.charAt(k); //@clue
+        if (next.get(x).add(y)) waits[y]++;    //@clue
+    }
+    StringBuilder res = new StringBuilder();
+    for (char c : next.keySet())           //@start
+        if (waits[c] == 0) res.append(c);  //@start
+    for (int i = 0; i < res.length(); i++) //@take
+        for (char d : next.get(res.charAt(i)))  //@take
+            if (--waits[d] == 0) res.append(d); //@take
+    return res.length() == next.size() ? res.toString() : ""; //@done,fail
+}`,
+  run({ w, V }) {
+    const { S, add, skip } = Story(24), n = w.length, clue = []; let wrong = -1, reads = 0; for (let i = 0; i + 1 < n; i++) { let k = 0; while (w[i][k] && w[i][k] === w[i + 1][k]) k++; reads += k + 1; clue.push({ i, k, x: w[i][k], y: w[i + 1][k] }); if (w[i][k] && !w[i + 1][k]) { wrong = i; break; } }
+    const E = []; clue.forEach(({ x, y }) => { if (x && y && !E.some(([a, b]) => a === x && b === y)) E.push([x, y]); }); const G = Graph(V, E, { x: 3.1, z: -.9, width: 6.6, depth: 4.6 }), g = Math.min(1.1, 9 / V.length), known = [], res = [], waits = Object.fromEntries(V.map((v) => [v, 0]));
+    const scene = (q, now, end) => { const c = q != null ? clue[q] : null; return [
+      ...w.flatMap((x, r) => [...x].map((t, k) => { const on = c && (r === c.i || r === c.i + 1); return Box(`w${r}_${k}`, -5.3 + k * .8, 0, -.8 + X(r, n, .86), t, on ? (k < c.k ? 'a' : k === c.k ? 'y' : 'n') : 'n', { w: .7, h: .3, d: .7, note: true, o: on ? (k > c.k ? .5 : 1) : c || res.length || now || end ? .4 : 1 }); })), Text('wt', -4.5, .05, -.8 + X(0, n, .86) - .85, 'WORDS', 'm', { size: .36 }),
+      ...G.items((v) => { const k = res.indexOf(v); return k >= 0 ? ['g', { x: X(k, V.length, g), z: 3.2 }] : [end === 'r' ? 'r' : v === now ? 'n' : 'n', { ...(c && (v === c.x || v === c.y) && c.x && c.y ? { told: 'b' } : now && !waits[v] ? { told: 'g' } : {}) }]; },
+        (a, b) => { const fresh = c && a === c.x && b === c.y; return end === 'g' ? ['g', { bend: .45 + .3 * (res.indexOf(b) - res.indexOf(a)) }] : res.includes(a) ? null : fresh ? ['b', { flow: true, tell: true }] : known.some(([x, y]) => x === a && y === b) ? [end === 'r' ? 'r' : a === now ? 'g' : 'm', a === now ? { flow: true, tell: true } : {}] : null; }),
+      Tile('to', 0, 3.2, V.length * g + .15, 1.05, 'g', { t: 'alphabet' }),
+    ]; };
+    S.push({ s: scene(null), v: { words: n, letters: V.length }, l: 'init', c: 'n', t: tr(`${V.length} letters, order unknown`, `${V.length} letters, order pata nahi`), m: tr('First compare the neighbours in the list and collect clues.', 'Pehle list ke padosi compare karo aur clues jama karo.') });
+    clue.forEach((c, q) => { const has = c.x && c.y, again = has && known.some(([a, b]) => a === c.x && b === c.y), two = has ? [c.x, c.y].sort() : [w[c.i][0], [...V].find((v) => v !== w[c.i][0]) || '?'].sort(), dead = q === wrong;
+      const ch = [[tr(`${two[0]} before ${two[1]}`, `${two[0]}, ${two[1]} se pehle`), '', 'a'], [tr(`${two[1]} before ${two[0]}`, `${two[1]}, ${two[0]} se pehle`), '', 'b'], [tr('No clue', 'Koi clue nahi'), '', 'n'], ...(dead ? [[tr('Impossible', 'Impossible'), '', 'r']] : [])];
+      const s = scene(q); add(() => ({ s, v: { a: w[c.i], b: w[c.i + 1], k: c.k }, l: dead ? 'bad' : has ? 'clue' : 'none', c: dead ? 'r' : has ? 'b' : 'n', ch, p: dead ? 3 : has ? (two[0] === c.x ? 0 : 1) : 2, t: dead ? tr(`${w[c.i]} can not stand before ${w[c.i + 1]}`, `${w[c.i]}, ${w[c.i + 1]} se pehle nahi aa sakta`) : has ? tr(`Clue: ${c.x} comes before ${c.y}`, `Clue: ${c.x}, ${c.y} se pehle`) : tr('No clue from this pair', 'Is jodi se koi clue nahi'), m: dead ? tr('The second word is the beginning of the first one. The shorter word must come first in every alphabet.', 'Doosra word pehle ki shuruaat hai. Har alphabet mein chhota pehle aata hai.') : has ? (again ? tr('We knew this already, so no new arrow.', 'Yeh pehle se pata tha, isliye naya arrow nahi.') : tr(`${w[c.i]} and ${w[c.i + 1]} differ first at letter ${c.k + 1}. What follows does not count.`, `${w[c.i]} aur ${w[c.i + 1]} pehli baar letter ${c.k + 1} par alag hain. Aage ka nahi ginte.`)) : tr('The first word is the beginning of the second one, that fits every alphabet.', 'Pehla word doosre ki shuruaat hai, yeh har alphabet mein theek hai.') })); if (has && !again) { known.push([c.x, c.y]); waits[c.y]++; } });
+    if (wrong < 0) { const queue = V.filter((v) => !waits[v]); let first = true;
+      while (queue.length) { const c = queue.shift(), bads = V.filter((v) => !res.includes(v) && waits[v]).slice(0, 2), opts = [c, ...bads].sort(), nx = known.filter(([a]) => a === c).map(([, b]) => b), free = nx.filter((b) => waits[b] === 1), s = scene(null, c), l = first ? ['start', 'take'] : 'take'; first = false;
+        const text = res.join('') + c; add(() => ({ s, v: { res: text, queue: queue.join(' ') || '–' }, l, c: 'g', q: tr('Which letter can be written next?', 'Agla kaunsa letter likh sakte hain?'), ch: opts.map((o) => [o, '', 'n']), ...(bads.length ? { p: opts.indexOf(c) } : {}), t: tr(`Write ${c}`, `${c} likho`), m: free.length ? tr(`No arrow points to ${c}. Now ${free.join(' and ')} ${free.length > 1 ? 'are' : 'is'} free too.`, `${c} par koi arrow nahi. Ab ${free.join(' aur ')} bhi free.`) : tr(`No arrow points to ${c}.`, `${c} par koi arrow nahi aa raha.`) }));
+        res.push(c); nx.forEach((b) => { if (!--waits[b]) queue.push(b); }); } }
+    const ok = wrong < 0 && res.length === V.length; skip(scene(null), 'take');
+    S.push({ s: scene(null, null, ok ? 'g' : 'r'), v: { answer: ok ? res.join('') : '' }, l: ok ? 'done' : wrong < 0 ? 'fail' : 'bad', c: ok ? 'g' : 'r', t: ok ? tr(`Alphabet: ${res.join('')}`, `Alphabet: ${res.join('')}`) : tr('No alphabet fits: ""', 'Koi alphabet nahi: ""'), m: ok ? tr('All clue arrows point forward. When clues leave a choice, several alphabets are right.', 'Saare clue arrows aage jaate hain. Clues mein choice ho to kai alphabets sahi hain.') : wrong < 0 ? tr(`${V.filter((v) => !res.includes(v)).join(', ')} wait for each other: the clues form a circle.`, `${V.filter((v) => !res.includes(v)).join(', ')} ek doosre ka wait karte hain: clues ka circle.`) : tr('The list itself is not sorted by any rule.', 'List khud kisi rule se sorted nahi.') });
+    S.reads = reads + V.length + E.length; return S;
+  },
+  sizes: [3, 5, 8, 12, 20, 26], unit: tr('alphabets or steps', 'alphabets ya steps'),
+  slow: { name: tr('Try every alphabet', 'Har alphabet try karo'), big: 'O(26!)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count: ({ V }) => V.reduce((p, _, i) => p * (i + 1), 1) },
+  fast: { name: tr('Collect clues, then sort', 'Clues jama karo, phir sort'), big: 'O(all letters)', grow: (n) => 5 * n, count: (_, S) => S.reads },
+  why: tr('Each word is read once, and there are at most 26 letters to put in order.', 'Har word ek baar padha jata hai, aur order mein zyada se zyada 26 letters lagane hain.'),
+});
+</script>
+</body>
+</html>

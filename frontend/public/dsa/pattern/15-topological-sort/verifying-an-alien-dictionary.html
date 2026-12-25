@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Verifying an Alien Dictionary · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Verifying an Alien Dictionary', time: 'O(all letters)', space: 'O(1)',
+  problem: tr('The 26 letters have a different order here. Are the words sorted by this order?', 'Yahan 26 letters ka order alag hai. Kya words is order mein sorted hain?'),
+  idea: {
+    title: tr('Two people comparing names', 'Do log naam compare karte hain'),
+    story: tr('Imagine a line of people sorted by name, in a country with another alphabet. You do not have to compare everybody with everybody. It is enough that each person checks the one right behind. Two neighbours spell their names letter by letter. As long as the letters are equal, go on. The first different letter decides, and nothing after it matters.', 'Naam se sorted ek line socho, aise desh mein jahan alphabet alag hai. Sabko sabse compare karna zaroori nahi. Bas har insaan apne theek peeche wale se check kare. Do padosi apna naam letter by letter bolte hain. Letters same hain to aage. Pehla alag letter faisla karta hai, uske baad kuch matter nahi karta.'),
+    map: [[tr('Place of a letter', 'Letter ki jagah'), '<b class="ta">rank[c]</b>'], [tr('Only neighbours', 'Sirf padosi'), '<b class="tb">words[i], words[i + 1]</b>'], [tr('First difference decides', 'Pehla fark faisla karta hai'), '<b class="ty">rank[a] &lt; rank[b]</b>']],
+    trick: tr('First write down the <b>place</b> of each letter. Then comparing two letters is comparing two numbers.', 'Pehle har letter ki <b>jagah</b> likh lo. Phir do letters compare karna bas do numbers compare karna hai.'),
+    when: [tr('Check an order, do not build one', 'Order check karna, banana nahi'), tr('Your own sorting rule', 'Apna sorting rule'), tr('Neighbours are enough', 'Padosi kaafi hain')],
+    trap: tr('"apple" before "app". If one word is the beginning of the other, the <b>shorter one comes first</b>.', '"apple" ko "app" se pehle rakhna. Ek word doosre ki shuruaat ho to <b>chhota pehle</b> aata hai.'),
+  },
+  legend: [['y', tr('Letters compared', 'Compare ho rahe')], ['a', tr('Equal so far', 'Ab tak same')], ['g', tr('Right order', 'Sahi order')], ['r', tr('Wrong', 'Galat')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Look up both letters. What do they say?', 'Dono letters dekho. Kya pata chalta hai?'),
+  choices: [[tr('Equal: next letter', 'Same: agla letter'), '', 'a'], [tr('Pair is right', 'Jodi sahi hai'), '', 'g'], [tr('Pair is wrong', 'Jodi galat hai'), '', 'r']],
+  inputs: [{ key: 'words', label: tr('Words (1 to 5, up to 8 letters)', 'Words (1 se 5, 8 letters tak)'), value: 'hello, help, leet, lead' }, { key: 'order', label: tr('Alphabet (all 26 letters)', 'Alphabet (saare 26 letters)'), value: 'hlabcdefgijkmnopqrstuvwxyz' }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'word', 1, 8)); if (w.length > 5) throw bad('At most 5 words.', 'Zyada se zyada 5 words.'); const o = letters(r.order, 'order', 26, 26); if (new Set(o).size < 26) throw bad('Each letter exactly once.', 'Har letter theek ek baar.'); return { w, o }; },
+  random() { const o = shuffle([...'abcdefghijklmnopqrstuvwxyz']).join(''), key = (s) => [...s].map((c) => String.fromCharCode(97 + o.indexOf(c))).join(''), p = shuffle(['car', 'cat', 'care', 'dog', 'door', 'sun', 'sum', 'sunny', 'tree', 'trip', 'house', 'horse', 'home']).slice(0, 4).sort((a, b) => (key(a) < key(b) ? -1 : 1)); if (Math.random() < .4) [p[1], p[2]] = [p[2], p[1]]; return { words: p.join(', '), order: o }; },
+  cam: { yaw: -.05, pitch: .74 }, pace: 2200,
+  code: `
+boolean isAlienSorted(String[] words, String order) {
+    int[] rank = new int[26];
+    for (int i = 0; i < 26; i++)           //@init
+        rank[order.charAt(i) - 'a'] = i;   //@init
+    for (int i = 0; i + 1 < words.length; i++) {
+        String a = words[i], b = words[i + 1];
+        int k = 0;
+        while (k < a.length() && k < b.length()
+               && a.charAt(k) == b.charAt(k)) k++;   //@same
+        if (k == a.length()) continue;     //@short
+        if (k == b.length()) return false; //@long
+        if (rank[a.charAt(k) - 'a'] > rank[b.charAt(k) - 'a']) //@less,more
+            return false;                  //@more
+    }
+    return true;                           //@done
+}`,
+  run({ w, o }) {
+    const { S, add, skip } = Story(24), n = w.length, at = (c) => { const i = o.indexOf(c); return [X(i % 13, 13, .92), i < 13 ? -3.9 : -2.2]; }, rank = (c) => o.indexOf(c) + 1; let ok = true, looks = 0, stop = -1;
+    const scene = (i, k, tone, passed, bad = 9) => [
+      ...[...o].map((c) => { const on = i != null && (w[i][k] === c || w[i + 1][k] === c); return Box(`o${c}`, at(c)[0], 0, at(c)[1], c, on ? 'y' : 'n', { w: .8, h: on ? .5 : .26, d: .66, note: true, sub: String(rank(c)), o: i == null || on ? 1 : .6 }); }),
+      ...(i == null ? [] : [0, 1].flatMap((r) => [...w[i + r]].map((c, q) => Box(`w${i + r}_${q}`, -4.6 + q * 1.02, 0, .35 + r * 1.35, c, q < k ? 'a' : q === k ? 'y' : 'n', { w: .88, h: .5, d: .8, note: true, o: q > k ? .55 : 1, ...(q === k && tone ? { told: tone } : {}) })))),
+      ...(i != null ? [0, 1].map((r) => w[i + r][k] && Link(`l${r}`, `w${i + r}_${k}`, `o${w[i + r][k]}`, 'y', { flow: true, bend: .3 })) : []),
+      ...w.map((x, q) => Box(`p${q}`, 5.1, 0, -.7 + X(q, n, .8) + 1.6, x, q === bad || q - 1 === bad ? 'r' : q <= passed ? 'g' : i != null && (q === i || q === i + 1) ? 'y' : 'n', { w: 2.1, h: .26, d: .64, note: true })),
+    ];
+    S.push({ s: scene(null, 0, null, -1), v: { words: n }, l: 'init', c: 'n', t: tr(`This alphabet starts with ${o.slice(0, 3).split('').join(', ')}`, `Yeh alphabet ${o.slice(0, 3).split('').join(', ')} se shuru hota hai`), m: tr('Each letter has its place number. On the right are the words, from first to last.', 'Har letter ka jagah number hai. Right mein words hain, pehle se aakhri tak.') });
+    for (let i = 0; i + 1 < n && ok; i++) for (let k = 0; ; k++) {
+      const a = w[i][k], b = w[i + 1][k]; looks++;
+      if (a && a === b) { add(() => ({ s: scene(i, k, 'a', i - 1), v: { a: w[i], b: w[i + 1], k }, l: 'same', c: 'a', p: 0, t: tr(`${a} and ${b} are equal`, `${a} aur ${b} same hain`), m: tr('No decision yet. Look at the next letter.', 'Abhi faisla nahi. Agla letter dekho.') })); continue; }
+      const good = !a || (b && rank(a) < rank(b)); if (!good) { ok = false; stop = i; } const tag = !a ? 'short' : !b ? 'long' : good ? 'less' : 'more';
+      add(() => ({ s: scene(i, k, good ? 'g' : 'r', i - 1), e: a && b ? `${a}: ${chip(rank(a), 'y')} ${good ? '&lt;' : '&gt;'} ${b}: ${chip(rank(b), 'y')}` : null, v: { a: w[i], b: w[i + 1], k }, l: tag, c: good ? 'g' : 'r', p: good ? 1 : 2, t: a && b ? (good ? tr(`${a} comes before ${b}: right`, `${a}, ${b} se pehle: sahi`) : tr(`${a} comes after ${b}: wrong`, `${a}, ${b} ke baad: galat`)) : good ? tr(`${w[i]} is over, ${w[i + 1]} is longer or equal: right`, `${w[i]} khatam, ${w[i + 1]} lamba ya same: sahi`) : tr(`${w[i + 1]} is over first: wrong`, `${w[i + 1]} pehle khatam: galat`), m: a && b ? (good ? tr(`${w[i]} stands before ${w[i + 1]}. The letters after this one do not matter.`, `${w[i]}, ${w[i + 1]} se pehle hai. Iske baad ke letters matter nahi karte.`) : tr(`${w[i + 1]} should stand before ${w[i]}. One wrong pair is enough, stop.`, `${w[i + 1]} ko ${w[i]} se pehle hona chahiye. Ek galat jodi kaafi hai, ruko.`)) : tr('When all letters are equal, the shorter word has to come first.', 'Jab saare letters same hain, chhota word pehle aana chahiye.') })); break;
+    }
+    skip(scene(null, 0, null, -1), 'less');
+    S.push({ s: scene(null, 0, null, ok ? n : stop, ok ? 9 : stop), v: { answer: ok }, l: ok ? 'done' : 'more', c: ok ? 'g' : 'r', t: ok ? tr('Sorted: true', 'Sorted: true') : tr('Not sorted: false', 'Sorted nahi: false'), m: ok ? tr(n > 1 ? 'Every neighbour pair is right, so the whole list is.' : 'A single word is always sorted.', n > 1 ? 'Har padosi jodi sahi hai, isliye poori list sahi.' : 'Akela word hamesha sorted hai.') : tr('One neighbour pair is in the wrong order.', 'Ek padosi jodi galat order mein hai.') });
+    S.looks = looks; return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('letter comparisons', 'letter comparisons'),
+  slow: { name: tr('Compare all pairs', 'Saari jodiyan compare karo'), big: 'O(n² · length)', grow: (n) => (n * (n - 1)) / 2 * 5, count: ({ w }) => { let s = 0; for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { let k = 0; while (w[i][k] && w[i][k] === w[j][k]) k++; s += k + 1; } return s; } },
+  fast: { name: tr('Compare neighbours', 'Padosi compare karo'), big: 'O(n · length)', grow: (n) => (n - 1) * 5, count: (_, S) => S.looks },
+  why: tr('If 1 is before 2, and 2 before 3, then 1 is before 3. So neighbours are enough.', 'Agar 1, 2 se pehle hai aur 2, 3 se pehle, to 1, 3 se pehle hai. Isliye padosi kaafi hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Compilation Order · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Compilation Order', time: 'O(V + E)', space: 'O(V + E)',
+  problem: tr('[x, y] means: x needs y, so y is compiled first. Give an order for all classes, or an empty list.', '[x, y] matlab: x ko y chahiye, isliye y pehle compile. Saari classes ka order do, ya khaali list.'),
+  idea: {
+    title: tr('Ask first, then cook', 'Pehle poocho, phir banao'),
+    story: tr('This time we walk backwards. You want class E. Ask: what does E need? D. And what does D need? C. So you go deeper and deeper, until you find something that needs nothing. That can be compiled. Then you come back up, and on the way each class finds everything ready. If you meet a class again that you are still in the middle of, it needs itself: a circle.', 'Is baar ulta chalte hain. Tumhe class E chahiye. Poocho: E ko kya chahiye? D. Aur D ko? C. Aise andar jaate jao, jab tak kuch aisa mile jise kuch nahi chahiye. Use compile karo. Phir wapas upar aao, aur raaste mein har class ko sab tayyar milta hai. Agar aisi class phir mile jo abhi beech mein hai, to use khud ki zaroorat hai: circle.'),
+    map: [[tr('In the middle of it', 'Abhi beech mein'), '<b class="ty">open</b>'], [tr('Compiled', 'Compile ho gayi'), '<b class="tg">done</b>'], [tr('Met an open one again', 'Open wali phir mili'), '<b class="tr">return false</b>']],
+    trick: tr('Add a class to the list when you <b>leave</b> it, not when you enter. Then its needs are already in.', 'Class ko list mein <b>nikalte waqt</b> daalo, ghuste waqt nahi. Tab uski zarooratein pehle se andar hain.'),
+    when: [tr('Follow what a thing needs', 'Kisi cheez ki zaroorat ke peeche jao'), tr('Order by depth-first search', 'Depth-first search se order'), tr('Names instead of numbers', 'Numbers ki jagah names')],
+    trap: tr('using only one "visited" mark. You must tell <b>open</b> and <b>done</b> apart, otherwise every shared need looks like a circle.', 'sirf ek "visited" mark. <b>open</b> aur <b>done</b> alag rakho, warna har common zaroorat circle lagegi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['b', tr('Open, waits for its needs', 'Open, zarooraton ka wait')], ['g', tr('Compiled', 'Compile ho gayi')], ['r', tr('Circle', 'Circle')]],
+  badge: (i) => ['CLASSES', i.V.length],
+  ask: tr('What happens at the yellow class?', 'Peeli class par kya hoga?'),
+  choices: [[tr('Go to a need first', 'Pehle zaroorat par jao'), '', 'b'], [tr('Compile it now', 'Abhi compile karo'), '', 'g'], [tr('Circle: stop', 'Circle: ruko'), '', 'r']],
+  inputs: [{ key: 'dependencies', label: tr('Rules X-Y: X needs Y (1 to 9)', 'Rules X-Y: X ko Y chahiye (1 se 9)'), value: 'B-A, C-A, D-C, E-D, E-B' }],
+  parse(r) {
+    const d = r.dependencies.split(',').map((p) => p.trim().match(/^([A-Za-z0-9]{1,6})\s*-\s*([A-Za-z0-9]{1,6})$/)); if (d.length > 9 || d.includes(null)) throw bad('Write 1 to 9 rules like B-A, C-A.', '1 se 9 rules likho, jaise B-A, C-A.');
+    const e = d.map((m) => [m[1], m[2]]); if (e.some(([a, b]) => a === b)) throw bad('A class can not need itself.', 'Class ko khud ki zaroorat nahi ho sakti.'); const V = [...new Set(e.flat())]; if (V.length > 8) throw bad('At most 8 classes.', 'Zyada se zyada 8 classes.'); return { d: [...new Map(e.map((p) => [p.join('-'), p])).values()], V };
+  },
+  random: () => ({ dependencies: shuffle(randRules(rand(5, 6), rand(5, 7))).map(([a, b]) => `${'ABCDEF'[b]}-${'ABCDEF'[a]}`).join(', ') }),
+  cam: { yaw: -.12, pitch: .68 }, pace: 2300,
+  code: `
+Map<String, List<String>> needs = new LinkedHashMap<>();
+Set<String> open = new HashSet<>(), done = new LinkedHashSet<>();
+String[] compilationOrder(String[][] dependencies) {
+    for (String[] d : dependencies) {      //@init
+        needs.putIfAbsent(d[0], new ArrayList<>());
+        needs.putIfAbsent(d[1], new ArrayList<>());
+        needs.get(d[0]).add(d[1]);         //@init
+    }
+    for (String c : needs.keySet())
+        if (!build(c)) return new String[0]; //@fail
+    return done.toArray(new String[0]);    //@done
+}
+boolean build(String c) {
+    if (done.contains(c)) return true;
+    if (!open.add(c)) return false;        //@loop
+    for (String d : needs.get(c))          //@down
+        if (!build(d)) return false;       //@down
+    done.add(c);                           //@put
+    return true;                           //@put
+}`,
+  run({ d, V }) {
+    const S = [], arrows = d.map(([x, y]) => [y, x]), long = Math.max(...V.map((v) => v.length)) > 2, G = Graph(V, arrows, { z: -.9, ...(long ? { w: 1.5 } : {}) }), open = [], done = [], g = long ? 1.55 : Math.min(1.2, 10 / V.length), pz = 2.9; let loop = null;
+    const scene = (now, to) => [
+      Tile('td', 0, pz, V.length * g + .15, 1.1, 'g', { t: 'compiled' }),
+      ...G.items((v) => { const k = done.indexOf(v); return k >= 0 ? ['g', { x: X(k, V.length, g), z: pz }] : loop?.includes(v) ? ['r'] : v === now ? ['y'] : open.includes(v) ? ['b'] : ['n']; },
+        (y, x) => { const k = open.indexOf(x), on = k >= 0 && open[k + 1] === y; return done.length === V.length ? ['g', { bend: .45 + .3 * (done.indexOf(x) - done.indexOf(y)) }] : done.includes(y) || done.includes(x) ? null : loop && loop.includes(x) && loop[(loop.indexOf(x) + 1) % loop.length] === y ? ['r', { flow: true, bend: 1 }] : on ? ['b', { fade: 1 }] : x === now && y === to ? ['y', { flow: true, tell: true }] : ['m', { fade: .6 }]; }),
+    ];
+    S.push({ s: scene(null), v: { classes: V.length }, l: 'init', c: 'n', t: tr('An arrow goes from the need to the class', 'Arrow zaroorat se class ki taraf'), m: tr(`We start with ${V[0]}, the first class in the list, and walk against the arrows.`, `Hum list ki pehli class ${V[0]} se shuru karke arrows ke ulta chalte hain.`) });
+    const visit = (c) => {
+      if (done.includes(c)) return true; if (open.includes(c)) { loop = open.slice(open.indexOf(c)); return false; } open.push(c);
+      const need = d.filter(([x]) => x === c).map(([, y]) => y);
+      for (const y of need) { if (done.includes(y)) continue; const circle = open.includes(y); S.push({ s: scene(c, y), v: { c, needs: need.join(' '), open: open.join(' ') }, l: circle ? 'loop' : 'down', c: circle ? 'r' : 'b', p: circle ? 2 : 0, t: circle ? tr(`${c} needs ${y}, but ${y} is still open`, `${c} ko ${y} chahiye, par ${y} abhi open hai`) : tr(`${c} needs ${y}: go there first`, `${c} ko ${y} chahiye: pehle wahan jao`), m: circle ? tr('We came from there. So it would have to be ready before itself.', 'Hum wahin se aaye the. Yaani use khud se pehle tayyar hona padega.') : tr(`${c} stays open and waits until ${y} is compiled.`, `${c} open rehti hai aur ${y} ke compile hone tak rukti hai.`) }); if (!visit(y)) return false; }
+      S.push({ s: scene(c), v: { c, needs: need.join(' ') || '–', open: open.join(' ') }, l: 'put', c: 'g', p: 1, t: tr(`Compile ${c}`, `${c} compile karo`), m: need.length ? tr(`Everything it needs is there: ${need.join(', ')}. Then go back to where we came from.`, `Jo chahiye sab hai: ${need.join(', ')}. Phir wahin wapas jahan se aaye.`) : tr('It needs nothing. Then go back to where we came from.', 'Ise kuch nahi chahiye. Phir wahin wapas jahan se aaye.') });
+      open.pop(); done.push(c); return true;
+    };
+    const ok = V.every(visit);
+    S.push({ s: scene(null), v: { answer: JSON.stringify(ok ? done : []) }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr(`Order: ${done.join(', ')}`, `Order: ${done.join(', ')}`) : tr('A circle: return an empty list', 'Circle: khaali list'), m: ok ? tr('Each class stands behind everything it needs, so all arrows point forward.', 'Har class un sab ke peeche hai jo use chahiye, isliye saare arrows aage jaate hain.') : tr(`${loop.join(' needs ')} needs ${loop[0]}.`, `${loop.join(' ko chahiye ')} ko chahiye ${loop[0]}.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ V }) => V.reduce((p, _, i) => p * (i + 1), 1) },
+  fast: { name: tr('Follow the needs', 'Zaroorat ke peeche jao'), big: 'O(V + E)', grow: (n) => 3 * n, count: ({ V, d }) => V.length + d.length },
+  why: tr('Each class is compiled once, and each rule is followed once.', 'Har class ek baar compile hoti hai, aur har rule ek baar dekha jata hai.'),
+});
+</script>
+</body>
+</html>

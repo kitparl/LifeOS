@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Path With Different Adjacent Characters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Path With Different Adjacent Characters', time: 'O(n)', space: 'O(n)',
+  problem: tr('Each node of a tree has a letter. How many nodes has the longest path without equal neighbours?', 'Tree ke har node par ek letter hai. Bina same padosi wale sabse lambe path mein kitne nodes?'),
+  idea: {
+    title: tr('The two longest arms', 'Do sabse lambe haath'),
+    story: tr('Think of a rope through the tree. It climbs up to one highest node and goes down on the other side. So ask each node: if you are the highest, how long are your two longest arms down? Start with the leaves and work upwards. Each child tells its parent the length of its arm. But if both have the same letter, the rope is cut there, and this arm counts nothing.', 'Tree ke andar ek rassi socho. Woh ek sabse upar wale node tak chadhti hai aur doosri taraf utarti hai. Har node se poocho: agar tum sabse upar ho, to neeche tumhare do sabse lambe haath kitne hain? Leaves se upar jao. Har bachcha parent ko apne haath ki lambai batata hai. Dono ka letter same ho to rassi kat jati hai, aur woh haath 0 ginta hai.'),
+    map: [[tr('Longest arm so far', 'Ab tak ka lamba haath'), '<b class="ta">arm[p]</b>'], [tr('New arm from a child', 'Bachche se naya haath'), '<b class="tb">len</b>'], [tr('Rope through p', 'p se guzarti rassi'), '<b class="tg">arm[p] + len + 1</b>']],
+    trick: tr('You need not store two arms. When a new arm comes, <b>first</b> join it with the best one, <b>then</b> update the best.', 'Do haath save nahi karne padte. Naya haath aaye to <b>pehle</b> best ke saath jodo, <b>phir</b> best update karo.'),
+    when: [tr('Longest path in a tree', 'Tree ka longest path'), tr('Children report to the parent', 'Bachche parent ko batate hain'), tr('Leaves first, like a topological sort', 'Leaves pehle, topological sort jaisa')],
+    trap: tr('passing <b>both arms</b> on to the parent. A path can not fork, so only the longer arm goes up.', 'parent ko <b>dono haath</b> dena. Path do hisson mein nahi bant sakta, isliye sirf lamba upar jata hai.'),
+  },
+  legend: [['y', tr('Child reports', 'Bachcha batata hai')], ['b', tr('Its parent', 'Uska parent')], ['r', tr('Same letter: cut', 'Same letter: kaato')], ['g', tr('Longest path', 'Longest path')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('The yellow child reports to its parent. What happens?', 'Peela bachcha parent ko batata hai. Kya hoga?'),
+  choices: [[tr('Same letter: cut', 'Same letter: kaato'), '', 'r'], [tr('New longest path', 'Naya longest path'), '', 'g'], [tr('Not longer', 'Lamba nahi'), '', 'n']],
+  inputs: [{ key: 'parent', label: tr('Parent of each node, -1 first (1 to 10)', 'Har node ka parent, pehle -1 (1 se 10)'), value: '-1, 0, 0, 1, 1, 2, 2, 5' }, { key: 's', label: tr('One letter per node', 'Har node ka ek letter'), value: 'abacbcda' }],
+  parse(r) {
+    const a = ints(r.parent, 'parent', 1, 10, -1, 9), s = letters(r.s, 's', a.length, a.length); if (a[0] !== -1 || a.some((p, i) => i && (p < 0 || p >= a.length))) throw bad('The first parent is -1, all others are node numbers.', 'Pehla parent -1 hai, baaki sab node numbers.');
+    a.forEach((_, i) => { let v = i, k = 0; while (v > 0 && k++ <= a.length) v = a[v]; if (v) throw bad('Every node must lead up to node 0.', 'Har node se node 0 tak raasta hona chahiye.'); }); return { a, s };
+  },
+  random() { const n = rand(7, 9); return { parent: [-1, ...times(n - 1, (i) => rand(Math.max(0, i - 3), i))].join(', '), s: times(n, () => 'abc'[rand(0, 2)]).join('') }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2400,
+  code: `
+int longestPath(int[] parent, String s) {
+    int n = parent.length, best = 1;
+    int[] kids = new int[n], arm = new int[n];
+    for (int i = 1; i < n; i++) kids[parent[i]]++;  //@init
+    Queue<Integer> ready = new ArrayDeque<>();
+    for (int i = 1; i < n; i++)
+        if (kids[i] == 0) ready.add(i);             //@init
+    while (!ready.isEmpty()) {
+        int v = ready.poll(), p = parent[v];        //@cut,more,less
+        int len = s.charAt(v) == s.charAt(p)        //@cut,more,less
+                  ? 0 : arm[v] + 1;                 //@cut,more,less
+        best = Math.max(best, arm[p] + len + 1);    //@more,less
+        arm[p] = Math.max(arm[p], len);             //@more,less
+        if (--kids[p] == 0 && p > 0) ready.add(p);
+    }
+    return best;                                    //@done
+}`,
+  run({ a, s }) {
+    const S = [], n = a.length, kids = Array(n).fill(0), arm = times(n, (i) => []), told = new Set(), dep = times(n, (i) => { let d = 0; for (let v = i; v > 0; v = a[v]) d++; return d; }), deep = Math.max(...dep), nodes = [{ id: 'n0', from: null, t: s[0], i: 0 }]; a.forEach((p, i) => { if (i) kids[p]++; }); for (const q of nodes) a.forEach((p, i) => { if (i && p === q.i) nodes.push({ id: `n${i}`, from: `n${p}`, t: s[i], i }); }); let path = [0];
+    const scene = (v, o = {}) => { const p = v != null ? a[v] : null, P = o.path || [], on = (i) => P.includes(i); return [
+      ...Tree(nodes, ({ i }) => ({ c: o.end ? (on(i) ? 'g' : 'n') : i === v ? 'y' : i === p ? 'b' : told.has(i) ? 'a' : 'n', o: o.end && !on(i) ? .45 : 1, sub: `#${i}${o.end || !arm[i].length ? '' : ` arm ${arm[i].length}`}`, w: 1.15, h: .5, ...(P.length && !o.end && on(i) && i !== v && i !== p ? { told: 'g' } : {}) }), { z: -3, dz: Math.min(1.9, 6.6 / Math.max(1, deep)), width: 11.5, gap: 2.1, edge: ({ i }) => { const cut = s[i] === s[a[i]]; return { c: o.end && on(i) && on(a[i]) ? 'g' : cut ? 'r' : i === v ? 'y' : 'm', fade: cut || i === v || o.end ? .9 : .7, flow: i === v || (o.end && on(i) && on(a[i])) }; } }),
+      Text('best', 4.9, .1, -3.1, `LONGEST ${o.end ? path.length : o.was}`, 'g', { size: .45, w: 2.6 }),
+    ]; };
+    S.push({ s: scene(null, { was: 1 }), v: { best: 1 }, l: 'init', c: 'n', t: tr('One node alone is a path of 1', 'Akela node 1 ka path hai'), m: tr('Red lines join equal letters: no path may use them. Now the leaves start to report.', 'Laal lines same letters jodti hain: koi path unse nahi ja sakta. Ab leaves batana shuru karti hain.') });
+    const queue = times(n).filter((i) => i && !kids[i]);
+    while (queue.length) {
+      const v = queue.shift(), p = a[v], cut = s[v] === s[p], up = cut ? [] : [...arm[v], v], len = up.length, was = path.length, tot = arm[p].length + len + 1, better = tot > was, old = arm[p].length, np = better ? [...up, p, ...[...arm[p]].reverse()] : path;
+      S.push({ s: scene(v, { was, path: better ? np : [] }), e: cut ? null : `${chip(old, 'b')} + ${chip(len, 'y')} + 1 = ${tot} ${better ? '&gt;' : '≤'} ${was}`, v: { v, p, len, 'arm[p]': old, best: Math.max(was, tot) }, l: cut ? 'cut' : better ? 'more' : 'less', c: cut ? 'r' : better ? 'g' : 'n', p: cut ? 0 : better ? 1 : 2, t: cut ? tr(`Node ${v} and node ${p} both have ${s[v]}`, `Node ${v} aur node ${p} dono par ${s[v]}`) : better ? tr(`A path of ${tot} through node ${p}`, `Node ${p} se guzarta ${tot} ka path`) : tr(`Only ${tot} through node ${p}`, `Node ${p} se sirf ${tot}`), m: cut ? tr(`The arm of node ${v} ends here and counts 0 for node ${p}.`, `Node ${v} ka haath yahin khatam, node ${p} ke liye 0.`) : tr(`Node ${v} brings an arm of ${len}, node ${p} already has one of ${old}, and node ${p} itself counts 1.`, `Node ${v} ${len} ka haath lata hai, node ${p} ke paas ${old} ka hai, aur node ${p} khud 1.`) });
+      if (better) path = np; if (len > old) arm[p] = up; told.add(v); if (!--kids[p] && p > 0) queue.push(p);
+    }
+    S.push({ s: scene(null, { end: true, path }), v: { answer: path.length }, l: 'done', c: 'g', t: tr(`Longest path: ${path.length} node${path.length > 1 ? 's' : ''}`, `Longest path: ${path.length} nodes`), m: tr(`Its letters: ${path.map((i) => s[i]).join(' ')}. No two neighbours are equal.`, `Iske letters: ${path.map((i) => s[i]).join(' ')}. Koi do padosi same nahi.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Start a walk at every node', 'Har node se walk shuru karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('Each child reports once', 'Har bachcha ek baar batata hai'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('Each node tells its parent one number, and then it is finished.', 'Har node parent ko ek number batata hai, phir uska kaam khatam.'),
+});
+</script>
+</body>
+</html>

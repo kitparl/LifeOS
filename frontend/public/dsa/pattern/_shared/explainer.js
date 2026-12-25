@@ -148,6 +148,29 @@ function Seats(cards, first, opts = {}) {
     now != null && Pin('i', at(now), .8, 0, 'i', 'y'), now != null && home != null && home !== now && Link('go', `v${cards[now].id}`, `v${cards[home].id}`, 'b', { bend: .9, flow: true, tell: true }),
   ];
 }
+/**
+ * A directed graph in columns: arrows run from left to right, and one that closes a circle runs back as a high arc. ids: node names, edges: [[from, to], ...].
+ * opts: x and z of the middle, width, depth, w: width of a node when the names are long (boxes instead of balls), id: prefix of the item ids.
+ * at(v): floor position [x, z], level(v): column. items(node, wire): node(v) gives [tone, options], wire(from, to) the same for an arrow; null hides it.
+ */
+function Graph(ids, edges, opts = {}) {
+  const { x = 0, z = 0, width = 11, depth = 5, w, id = 'n' } = opts, key = (a, b) => `${id}${a}>${b}`, seen = {}, back = new Set(), lv = Object.fromEntries(ids.map((v) => [v, 0])), row = {};
+  const visit = (v) => { seen[v] = 1; for (const [a, b] of edges) if (a === v) { if (seen[b] === 1) back.add(key(a, b)); else if (!seen[b]) visit(b); } seen[v] = 2; };
+  ids.forEach((v) => seen[v] || visit(v)); ids.forEach(() => edges.forEach(([a, b]) => { if (!back.has(key(a, b))) lv[b] = Math.max(lv[b], lv[a] + 1); }));
+  const n = Math.max(...ids.map((v) => lv[v])) + 1, dx = Math.min(2.6, (width - 1) / Math.max(1, n - 1));
+  for (let k = 0; k < n; k++) {
+    const mid = (v) => { const p = edges.filter(([a, b]) => b === v && lv[a] < k).map(([a]) => row[a]); return p.length ? p.reduce((s, q) => s + q, 0) / p.length : 0; }, col = ids.filter((v) => lv[v] === k).sort((a, b) => mid(a) - mid(b));
+    col.forEach((v, i) => { row[v] = X(i, col.length, Math.min(1.9, depth / col.length)) + (n > 2 && k % 2 ? .35 : 0); });
+  }
+  const at = (v) => [x + X(lv[v], n, dx), z + row[v]], bend = (a, b) => (back.has(key(a, b)) ? 1.3 : lv[b] - lv[a] > 1 ? .8 : 0);
+  return {
+    at, level: (v) => lv[v],
+    items: (node, wire = () => ['m']) => [
+      ...ids.map((v) => { const q = node(v); return q && (w ? Box(`${id}${v}`, at(v)[0], 0, at(v)[1], v, q[0], { w, h: .36, d: .72, note: true, ...q[1] }) : Ball(`${id}${v}`, at(v)[0], 0, at(v)[1], v, q[0], { note: true, ...q[1] })); }),
+      ...edges.map(([a, b]) => { const q = wire(a, b); return q && Link(key(a, b), `${id}${a}`, `${id}${b}`, q[0], { bend: bend(a, b), ...q[1] }); }),
+    ],
+  };
+}
 /** [f(0), f(1), ..., f(n - 1)] */
 const times = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 /**
@@ -233,6 +256,20 @@ function pairs(s, name, min, max, lo, hi) {
   const parts = s.trim() ? s.split(',').map((p) => p.trim().match(/^(\d+)\s*-\s*(\d+)$/)) : [];
   if (parts.length < min || parts.length > max || parts.includes(null)) throw bad(`${name}: enter ${min} to ${max} pairs like 10-20, 30-5.`, `${name}: ${min} se ${max} jodi daalo, jaise 10-20, 30-5.`);
   return parts.map((m) => [int(m[1], name, lo, hi), int(m[2], name, lo, hi)]);
+}
+/** "1-0, 2-0" as rules between two different things. A rule that is there twice counts once. */
+function rules(s, name, min, max, lo, hi) {
+  const out = pairs(s, name, min, max, lo, hi);
+  if (out.some(([a, b]) => a === b)) throw bad(`${name}: a rule needs two different numbers.`, `${name}: ek rule mein do alag numbers chahiye.`);
+  return [...new Map(out.map((p) => [p.join('-'), p])).values()];
+}
+/** Random rules [before, after] between the n things first, first + 1, ... One in four times they contain a circle, unless circle is false. */
+function randRules(n, count, first = 0, circle = true) {
+  const o = shuffle(times(n, (i) => i + first)), out = new Map(), add = (i, j) => out.set(`${o[i]}-${o[j]}`, [o[i], o[j]]);
+  for (let k = 1; k < n; k++) if (Math.random() < .85) add(rand(0, k - 1), k);
+  for (let k = 0; k < 40 && out.size < count; k++) { const j = rand(1, n - 1); add(rand(0, j - 1), j); }
+  if (circle && Math.random() < .25) { const [a, b] = shuffle([...out.values()])[0]; out.set(`${b}-${a}`, [b, a]); }
+  return [...out.values()];
 }
 /** Returns the list, or fails when it does not go from small to big. */
 function sorted(a, name) {
@@ -625,11 +662,13 @@ function Explainer(L) {
     if (!i) return null;
     const y = i.k === 'box' ? i.y + (arc ? i.h : i.h / 2) : i.y;
     // An arc touches the top of a box. A flat box has its label there, so the arc stays at the edge.
-    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.top || i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o };
+    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.top || i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o, ball: i.k === 'ball' };
   }
   function drawLink(i, time) {
     const a = end(i.a, i.bend > 0), b = end(i.b, i.bend > 0); if (!a || !b) return;
-    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1, t0 = Math.min(.45, a.r / len), t1 = 1 - Math.min(.45, (b.r + .04) / len);
+    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
+    // A high arc leaves a ball steeply, so it is outside the ball much sooner than a straight line.
+    const cut = (e, r) => Math.min(.45, r / (e.ball && i.bend > 0 ? Math.hypot(len, 4 * i.bend) : len)), t0 = cut(a, a.r), t1 = 1 - cut(b, b.r + .04);
     const at = (t) => P(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + i.bend * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
     const pts = Array.from({ length: 19 }, (_, n) => at(t0 + ((t1 - t0) * n) / 18)), tip = pts[18], tail = pts[16];
     ctx.save(); ctx.globalAlpha = i.o * Math.min(a.o, b.o) * (i.fade || 1); ctx.strokeStyle = ctx.fillStyle = css(i.rgb);

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Build a Matrix with Conditions · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Build a Matrix with Conditions', time: 'O(k² + rules)', space: 'O(k² + rules)',
+  problem: tr('Place 1 to k in a k × k table. Some numbers must be above others, some must be left of others.', '1 se k ko k × k table mein rakho. Kuch numbers doosron ke upar, kuch doosron ke left hone chahiye.'),
+  idea: {
+    title: tr('Two lists instead of one puzzle', 'Ek puzzle ki jagah do lists'),
+    story: tr('It looks like a hard puzzle, but above/below and left/right have nothing to do with each other. So make two separate lists. First put the numbers in an order from top to bottom, using only the row rules. Then make a new order from left to right, using only the column rules. Now every number has a place in both lists: one gives its row, the other its column. As in a cinema: row 3, seat 2.', 'Mushkil puzzle lagta hai, par upar/neeche aur left/right ka aapas mein koi lena dena nahi. Isliye do alag lists banao. Pehle sirf row rules se numbers ko upar se neeche order mein lagao. Phir sirf column rules se left se right ka naya order. Ab har number ki dono lists mein jagah hai: ek row deti hai, doosri column. Jaise cinema mein: row 3, seat 2.'),
+    map: [[tr('Order from top to bottom', 'Upar se neeche ka order'), '<b class="ta">rows</b>'], [tr('Order from left to right', 'Left se right ka order'), '<b class="tb">cols</b>'], [tr('Place of number v', 'Number v ki jagah'), '<b class="tg">m[rows.indexOf(v)][cols.indexOf(v)]</b>']],
+    trick: tr('Each number gets <b>its own row and its own column</b>. So two numbers can never land in the same cell.', 'Har number ko <b>apni row aur apna column</b> milta hai. Isliye do numbers ek cell mein aa hi nahi sakte.'),
+    when: [tr('Two kinds of rules that do not mix', 'Do tarah ke rules jo mix nahi hote'), tr('Any valid result is fine', 'Koi bhi sahi result chalega'), tr('Place things on a grid', 'Grid par cheezein rakhna')],
+    trap: tr('trying to place numbers cell by cell. And if <b>one</b> of the two lists has a circle, the answer is empty.', 'cell by cell rakhne ki koshish. Aur agar dono mein se <b>ek</b> list mein circle ho, jawab khaali hai.'),
+  },
+  legend: [['a', tr('Row order', 'Row order')], ['b', tr('Column order', 'Column order')], ['g', tr('Placed', 'Rakh diya')], ['r', tr('Circle', 'Circle')]],
+  badge: (i) => ['SIZE', `${i.k} × ${i.k}`],
+  ask: tr('Which number can be next in this order?', 'Is order mein agla number kaunsa ho sakta hai?'),
+  inputs: [{ key: 'k', label: tr('k (2 to 5)', 'k (2 se 5)'), value: '4' }, { key: 'rowConditions', label: tr('a-b: a above b (1 to 8)', 'a-b: a upar, b neeche (1 se 8)'), value: '1-2, 3-2, 3-4' }, { key: 'colConditions', label: tr('a-b: a left of b (1 to 8)', 'a-b: a left, b right (1 se 8)'), value: '2-1, 3-2, 4-1' }],
+  parse(r) { const k = int(r.k, 'k', 2, 5); return { k, r: rules(r.rowConditions, 'rowConditions', 1, 8, 1, k), c: rules(r.colConditions, 'colConditions', 1, 8, 1, k) }; },
+  random() { const k = rand(3, 5), f = () => randRules(k, k - 1, 1, Math.random() < .4).map((p) => p.join('-')).join(', ') || '1-2'; return { k: String(k), rowConditions: f(), colConditions: f() }; },
+  cam: { yaw: -.05, pitch: .78 }, pace: 2300,
+  code: `
+int[][] buildMatrix(int k, int[][] rowConditions,
+                    int[][] colConditions) {
+    List<Integer> rows = order(k, rowConditions);   //@rows
+    List<Integer> cols = order(k, colConditions);   //@cols
+    if (rows.size() < k || cols.size() < k)         //@fail
+        return new int[0][0];                       //@fail
+    int[][] m = new int[k][k];                      //@put
+    for (int v = 1; v <= k; v++)                    //@put
+        m[rows.indexOf(v)][cols.indexOf(v)] = v;    //@put
+    return m;                                       //@done
+}
+List<Integer> order(int k, int[][] rules) {
+    int[] waits = new int[k + 1];
+    for (int[] r : rules) waits[r[1]]++;            //@init
+    List<Integer> out = new ArrayList<>();  // also the queue
+    for (int v = 1; v <= k; v++)
+        if (waits[v] == 0) out.add(v);              //@next
+    for (int i = 0; i < out.size(); i++)            //@next
+        for (int[] r : rules)                       //@next
+            if (r[0] == out.get(i) && --waits[r[1]] == 0)
+                out.add(r[1]);                      //@next
+    return out;
+}`,
+  run({ k, r, c }) {
+    const S = [], V = times(k, (i) => i + 1), sort = (e) => { const w = Object.fromEntries(V.map((v) => [v, e.filter(([, b]) => b === v).length])), out = V.filter((v) => !w[v]); for (const v of out) e.forEach(([a, b]) => { if (a === v && !--w[b]) out.push(b); }); return out; }, R = sort(r), C = sort(c), ok = R.length === k && C.length === k;
+    const size = Math.min(1.15, 4.8 / k), B = Board(k, k, { x: 3.3, z: .5, size }), left = B.at(0, 0)[0] - size - .15, top = B.at(0, 0)[1] - size - .1, GR = Graph(V, r, { x: -3.4, z: .3, width: 5.4, depth: 4.4, id: 'r' }), GC = Graph(V, c, { x: -3.4, z: .3, width: 5.4, depth: 4.4, id: 'k' }), put = {};
+    const scene = (phase, nr, nc, now, stuck) => [
+      ...B.cells((i, j) => { const v = put[`${i}_${j}`]; return v ? [v, 'g'] : phase === 2 && now && (R[i] === now || C[j] === now) ? [null, 'y', { o: .7, told: R[i] === now && C[j] === now ? 'g' : 'y' }] : [phase === 3 ? 0 : null, 'n', { o: .55 }]; }),
+      ...(phase === 0 ? GR.items((v) => { const q = R.slice(0, nr).indexOf(v); return q >= 0 ? ['a', { x: left, z: B.at(q, 0)[1], w: .8, h: .8, d: .8 }] : [stuck ? 'r' : 'n', {}]; }, (a, b) => (R.slice(0, nr).includes(a) ? null : a === now ? ['a', { flow: true, tell: true }] : stuck ? ['r'] : ['m'])) : R.slice(0, nr).map((v, q) => Ball(`r${v}`, left, 0, B.at(q, 0)[1], v, v === now ? 'y' : 'a', { w: .8, h: .8, d: .8, note: true }))),
+      ...(phase === 1 ? GC.items((v) => { const q = C.slice(0, nc).indexOf(v); return q >= 0 ? ['b', { x: B.at(0, q)[0], z: top, w: .8, h: .8, d: .8 }] : [stuck ? 'r' : 'n', {}]; }, (a, b) => (C.slice(0, nc).includes(a) ? null : a === now ? ['b', { flow: true, tell: true }] : stuck ? ['r'] : ['m'])) : C.slice(0, nc).map((v, q) => Ball(`k${v}`, B.at(0, q)[0], 0, top, v, v === now ? 'y' : 'b', { w: .8, h: .8, d: .8, note: true }))),
+      Text('pt', -3.4, .1, 3.5, phase === 0 ? 'ROW RULES: top to bottom' : phase === 1 ? 'COLUMN RULES: left to right' : ' ', phase ? 'b' : 'a', { size: .42, w: 5 }),
+    ];
+    S.push({ s: scene(0, 0, 0), v: { k }, l: 'init', c: 'n', t: tr('First only the row rules', 'Pehle sirf row rules'), m: tr('An arrow goes from the number above to the number below. The columns do not matter yet.', 'Arrow upar wale number se neeche wale tak jata hai. Columns abhi matter nahi karte.') });
+    const walk = (phase, order, e) => { order.forEach((v, q) => { const before = order.slice(0, q), wait = V.filter((x) => !before.includes(x) && e.some(([a, b]) => b === x && !before.includes(a))), no = wait.slice(0, 2), opts = [v, ...no].sort((a, b) => a - b);
+      S.push({ s: phase ? scene(1, k, q, v) : scene(0, q, 0, v), v: phase ? { cols: [...before, v].join(' ') } : { rows: [...before, v].join(' ') }, l: ['next', phase ? 'cols' : 'rows'], c: phase ? 'b' : 'a', ch: opts.map((x) => [String(x), '', 'n']), ...(no.length ? { p: opts.indexOf(v) } : {}), t: phase ? tr(`${v} gets column ${q + 1}`, `${v} ko column ${q + 1}`) : tr(`${v} gets row ${q + 1}`, `${v} ko row ${q + 1}`), m: e.some(([, b]) => b === v) ? tr(`Everything that must be ${phase ? 'left of' : 'above'} ${v} already has its place.`, `${v} ke ${phase ? 'left' : 'upar'} jo hona chahiye, sabko jagah mil chuki hai.`) : tr(`Nothing has to be ${phase ? 'left of' : 'above'} ${v}.`, `${v} ke ${phase ? 'left' : 'upar'} kuch hona zaroori nahi.`) }); }); };
+    walk(0, R, r); if (R.length === k) { S.push({ s: scene(1, k, 0), v: { rows: R.join(' ') }, l: 'cols', c: 'n', t: tr('Now only the column rules', 'Ab sirf column rules'), m: tr('Forget the rows and start again with all numbers.', 'Rows bhool jao aur saare numbers ke saath phir shuru karo.') }); walk(1, C, c); }
+    if (ok) V.forEach((v) => { const i = R.indexOf(v), j = C.indexOf(v), all = [[i, j], [j, i], [(i + 1) % k, j], [i, (j + 1) % k]].filter(([a, b], q, l) => l.findIndex(([x, y]) => x === a && y === b) === q).slice(0, 3).sort((x, y) => x[0] - y[0] || x[1] - y[1]); const s = scene(2, k, k, v); put[`${i}_${j}`] = v;
+      S.push({ s, v: { v, row: i + 1, col: j + 1 }, l: 'put', c: 'g', q: tr(`Where does ${v} go?`, `${v} kahan jayega?`), ch: all.map(([a, b], q) => [tr(`Row ${a + 1}, column ${b + 1}`, `Row ${a + 1}, column ${b + 1}`), '', 'abp'[q]]), p: all.findIndex(([a, b]) => a === i && b === j), t: tr(`${v}: row ${i + 1}, column ${j + 1}`, `${v}: row ${i + 1}, column ${j + 1}`), m: tr('Look it up in both lists and go to the crossing.', 'Dono lists mein dekho aur jahan milte hain wahan jao.') }); });
+    const M = ok ? times(k, (i) => times(k, (j) => put[`${i}_${j}`] || 0)) : [], bad0 = R.length < k;
+    S.push({ s: ok ? scene(3, k, k) : bad0 ? scene(0, R.length, 0, null, true) : scene(1, k, C.length, null, true), v: { answer: JSON.stringify(M) }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr('All rules are kept', 'Saare rules sahi') : tr(`A circle in the ${bad0 ? 'row' : 'column'} rules`, `${bad0 ? 'Row' : 'Column'} rules mein circle`), m: ok ? tr('Each row and each column holds exactly one number, the rest is 0.', 'Har row aur har column mein theek ek number, baaki 0.') : tr(`${V.filter((v) => !(bad0 ? R : C).includes(v)).join(', ')} wait for each other. No table is possible, return an empty one.`, `${V.filter((v) => !(bad0 ? R : C).includes(v)).join(', ')} ek doosre ka wait karte hain. Koi table possible nahi, khaali do.`) });
+    return S;
+  },
+  sizes: [2, 3, 4, 5, 10, 400], unit: tr('tables or steps', 'tables ya steps'),
+  slow: { name: tr('Try every table', 'Har table try karo'), big: 'O((k!)²)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f * f; }, count: ({ k }) => times(k, (i) => i + 1).reduce((p, x) => p * x, 1) ** 2 },
+  fast: { name: tr('Two orders', 'Do orders'), big: 'O(k² + rules)', grow: (n) => n * n + 6 * n, count: ({ k, r, c }) => 2 * k + r.length + c.length + k * k },
+  why: tr('Rows and columns are independent, so two small problems replace one huge one.', 'Rows aur columns alag hain, isliye do chhote sawaal ek bade ki jagah.'),
+});
+</script>
+</body>
+</html>

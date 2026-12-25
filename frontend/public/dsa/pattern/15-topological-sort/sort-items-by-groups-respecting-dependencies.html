@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort Items by Groups Respecting Dependencies · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort Items by Groups Respecting Dependencies', time: 'O(n + m + rules)', space: 'O(n + m + rules)',
+  problem: tr('Put the items in a row: groups stay together, and each item comes after those in its "before" list.', 'Items ko row mein lagao: group saath rahe, aur har item apni "before" list ke baad aaye.'),
+  idea: {
+    title: tr('Families get on a train', 'Families train mein chadhti hain'),
+    story: tr('Families must sit together in one row of seats, and some people must sit before others. Do it in two levels. First order all people, as if there were no families. Then order the families: if a person of family A must come before one of family B, the whole family A goes first. At the end call the families one by one, and inside each family keep the order of the people.', 'Families ko seats ki ek row mein saath baithna hai, aur kuch logon ko doosron se pehle. Do level par karo. Pehle saare logon ka order nikalo, jaise families hain hi nahi. Phir families ka order: agar family A ka koi family B ke kisi se pehle aana chahiye, to poori family A pehle. Ant mein ek ek family bulao, aur andar logon ka order wahi rakho.'),
+    map: [[tr('Order of the people', 'Logon ka order'), '<b class="ta">topo(n, items)</b>'], [tr('Order of the families', 'Families ka order'), '<b class="tp">topo(m, groups)</b>'], [tr('No family (-1)', 'Koi family nahi (-1)'), '<b class="tb">group[i] = m++</b>']],
+    trick: tr('An item without a group gets <b>a group of its own</b>. Then there is no special case any more.', 'Bina group wale item ko <b>apna alag group</b> do. Phir koi special case nahi bachta.'),
+    when: [tr('Things that must stay together', 'Cheezein jo saath rehni chahiye'), tr('Rules inside and between groups', 'Group ke andar aur beech ke rules'), tr('Two levels of order', 'Order ke do level')],
+    trap: tr('sorting only the items. A valid item order may <b>tear a group apart</b>, like A B A.', 'sirf items sort karna. Sahi item order bhi <b>group ko tod</b> sakta hai, jaise A B A.'),
+  },
+  legend: [['a', tr('Order of items', 'Items ka order')], ['p', tr('Order of groups', 'Groups ka order')], ['g', tr('Final row', 'Final row')], ['r', tr('Circle', 'Circle')]],
+  badge: (i) => ['ITEMS', i.n],
+  ask: tr('Which one can be next?', 'Agla kaunsa ho sakta hai?'),
+  inputs: [{ key: 'n', label: tr('Items n (1 to 8)', 'Items n (1 se 8)'), value: '6' }, { key: 'm', label: tr('Groups m', 'Groups m'), value: '2' }, { key: 'group', label: tr('Group of each item, -1 = none', 'Har item ka group, -1 = koi nahi'), value: '0, 1, 0, 1, -1, 1' }, { key: 'beforeItems', label: tr('Before lists, - = empty', 'Before lists, - = khaali'), value: '2, -, 5, 1, 0, 1' }],
+  parse(r) {
+    const n = int(r.n, 'n', 1, 8), m = int(r.m, 'm', 1, n), g = ints(r.group, 'group', n, n, -1, m - 1), b = r.beforeItems.split(',').map((x) => x.trim().split(/\s+/).filter((y) => y && y !== '-').map((y) => int(y, 'beforeItems', 0, n - 1)));
+    if (b.length !== n || b.some((x, i) => x.includes(i) || new Set(x).size < x.length)) throw bad(`beforeItems needs ${n} lists, like 2, -, 5 1. An item is never in its own list.`, `beforeItems mein ${n} lists chahiye, jaise 2, -, 5 1. Item khud ki list mein nahi.`); if (b.flat().length > 10) throw bad('At most 10 rules.', 'Zyada se zyada 10 rules.'); return { n, m, g, b };
+  },
+  random() { const n = rand(6, 7), m = 2, g = times(n, () => (Math.random() < .25 ? -1 : rand(0, 1))), b = times(n, () => []), rank = shuffle([0, 1]), pos = shuffle(times(n)).sort((x, y) => (g[x] < 0 ? 1 : rank[g[x]] * 2) - (g[y] < 0 ? 1 : rank[g[y]] * 2)); for (let k = 0; k < n; k++) { const j = rand(1, n - 1), i = rand(0, j - 1); if (!b[pos[j]].includes(pos[i])) b[pos[j]].push(pos[i]); } if (Math.random() < .15 && !b[pos[0]].includes(pos[n - 1])) b[pos[0]].push(pos[n - 1]); return { n: String(n), m: String(m), group: g.join(', '), beforeItems: b.map((x) => x.join(' ') || '-').join(', ') }; },
+  cam: { yaw: -.05, pitch: .8 }, pace: 2400,
+  code: `
+int[] sortItems(int n, int m, int[] group, int[][] beforeItems) {
+    for (int i = 0; i < n; i++)            //@init
+        if (group[i] < 0) group[i] = m++;  //@init
+    List<int[]> items = new ArrayList<>(), groups = new ArrayList<>();
+    for (int i = 0; i < n; i++)
+        for (int b : beforeItems[i]) {
+            int[] g = {group[b], group[i]};
+            items.add(new int[]{b, i});    //@init
+            if (g[0] != g[1]) groups.add(g);  //@group
+        }
+    List<Integer> a = topo(n, items), c = topo(m, groups); //@item,group
+    if (a.size() < n || c.size() < m) return new int[0];   //@fail
+    List<List<Integer>> bag = lists(m);
+    for (int i : a) bag.get(group[i]).add(i);              //@call
+    return c.stream().flatMap(x -> bag.get(x).stream())    //@call,done
+            .mapToInt(x -> x).toArray();                   //@call,done
+}
+List<Integer> topo(int n, List<int[]> rules) {
+    List<List<Integer>> next = lists(n);
+    int[] waits = new int[n];
+    for (int[] r : rules) next.get(r[0]).add(r[1]);
+    for (int[] r : rules) waits[r[1]]++;
+    List<Integer> out = new ArrayList<>();
+    for (int i = 0; i < n; i++) if (waits[i] == 0) out.add(i);
+    for (int i = 0; i < out.size(); i++)                   //@item,group
+        for (int d : next.get(out.get(i)))                 //@item,group
+            if (--waits[d] == 0) out.add(d);               //@item,group
+    return out;
+}
+List<List<Integer>> lists(int n) {
+    List<List<Integer>> l = new ArrayList<>();
+    for (int i = 0; i < n; i++) l.add(new ArrayList<>());
+    return l;
+}`,
+  run({ n, m: m0, g: g0, b }) {
+    const { S, add, skip } = Story(24); let m = m0; const g = g0.map((x) => (x < 0 ? m++ : x)), V = times(n), Q = times(m).filter((x) => g.includes(x)), E = V.flatMap((i) => b[i].map((x) => [x, i])), W = [...new Map(E.filter(([x, i]) => g[x] !== g[i]).map(([x, i]) => [`${g[x]}-${g[i]}`, [g[x], g[i]]])).values()];
+    const topo = (ids, e) => { const w = Object.fromEntries(ids.map((v) => [v, e.filter(([, y]) => y === v).length])), out = ids.filter((v) => !w[v]); for (const v of out) e.forEach(([x, y]) => { if (x === v && !--w[y]) out.push(y); }); return out; }, A = topo(V, E), O = topo(Q, W), ok = A.length === n && O.length === Q.length, name = (x) => 'ABCDEFGHIJKLMNOP'[Q.indexOf(x)];
+    const cw = Math.min(2.2, 11.5 / Q.length), inG = (x) => V.filter((i) => g[i] === x), rowsMax = Math.max(...Q.map((x) => inG(x).length)), dz = Math.min(1.15, 3.9 / rowsMax), pos = (i) => { const l = inG(g[i]); return [X(Q.indexOf(g[i]), Q.length, cw) + (l.indexOf(i) % 2 ? .18 : -.18), -2.9 + l.indexOf(i) * dz]; }, u = Math.min(1.1, 8.6 / n), px = (k) => 1.2 + X(k, n, u), res = [];
+    const line = (id, z, t, list, len, c, f) => [Text(`${id}t`, px(0) - u / 2 - 1.05, .1, z, t, c, { size: .38, w: 1.8 }), ...times(len, (k) => { const v = list[k]; return Box(`${id}${k}`, px(k), 0, z, v != null ? f(v) : null, v != null ? c : 'n', { w: u - .12, h: .28, d: .66, note: true, o: v != null ? 1 : .4 }); })];
+    const scene = (o) => [
+      ...Q.map((x) => Tile(`g${x}`, X(Q.indexOf(x), Q.length, cw), -2.9 + ((rowsMax - 1) * dz) / 2, cw - .2, rowsMax * dz + .25, o.nowG === x ? 'y' : o.gs?.includes(x) ? 'p' : o.badG?.includes(x) ? 'r' : 'n', { t: `group ${name(x)}` })),
+      ...V.map((i) => { const k = res.indexOf(i); return Ball(`i${i}`, k >= 0 ? px(k) : pos(i)[0], 0, k >= 0 ? 4.2 : pos(i)[1], i, k >= 0 ? 'g' : o.now === i ? 'y' : o.badI?.includes(i) ? 'r' : o.items.includes(i) ? 'a' : 'n', { w: .74, h: .74, d: .74, note: true }); }),
+      ...E.map(([x, i]) => { const cross = g[x] !== g[i]; return res.length || (o.gs && !cross) ? null : Link(`e${x}_${i}`, `i${x}`, `i${i}`, o.gs ? (o.nowG === g[x] ? 'y' : 'p') : o.now === x ? 'y' : 'm', { bend: cross ? .5 : 0, fade: o.gs || o.now === x ? 1 : .65, flow: o.gs ? o.nowG === g[x] : o.now === x }); }),
+      ...line('a', 2.3, 'ITEMS', o.items, n, 'a', (v) => v), ...line('b', 3.2, 'GROUPS', o.gs || [], Q.length, 'p', name), Text('ft', px(0) - u / 2 - 1.05, .1, 4.2, 'RESULT', 'g', { size: .38, w: 1.8 }), Tile('ft2', px((n - 1) / 2), 4.2, n * u + .1, .9, 'g'),
+    ];
+    S.push({ s: scene({ items: [] }), v: { items: n, groups: Q.length }, l: 'init', c: 'n', t: tr(`${Q.length} group${Q.length > 1 ? 's' : ''}, ${E.length} rule${E.length === 1 ? '' : 's'}`, `${Q.length} groups, ${E.length} rules`), m: g0.includes(-1) ? tr('An item without a group got a group of its own. Arrow: comes before.', 'Bina group wale item ko apna group mila. Arrow: pehle aata hai.') : tr('Items in one tile belong together. Arrow: comes before.', 'Ek tile ke items saath hain. Arrow: pehle aata hai.') });
+    A.forEach((v, k) => { const bef = A.slice(0, k), no = V.filter((x) => !bef.includes(x) && b[x].some((y) => !bef.includes(y))).slice(0, 2), opts = [v, ...no].sort((x, y) => x - y); add(() => ({ s: scene({ items: bef, now: v }), v: { a: [...bef, v].join(' ') }, l: 'item', c: 'a', ch: opts.map((x) => [tr(`Item ${x}`, `Item ${x}`), '', 'n']), ...(no.length ? { p: opts.indexOf(v) } : {}), t: tr(`Item ${v} is next`, `Item ${v} agla`), m: b[v].length ? tr(`${b[v].join(', ')} came already. Groups do not matter yet.`, `${b[v].join(', ')} pehle aa chuke. Groups abhi matter nahi karte.`) : tr('Nothing has to come before it. Groups do not matter yet.', 'Isse pehle kuch zaroori nahi. Groups abhi matter nahi karte.') })); });
+    if (A.length === n) O.forEach((x, k) => { const bef = O.slice(0, k), no = Q.filter((y) => !bef.includes(y) && W.some(([p, q]) => q === y && !bef.includes(p))).slice(0, 2), opts = [x, ...no].sort((p, q) => p - q), pre = W.filter(([, q]) => q === x).map(([p]) => name(p)); add(() => ({ s: scene({ items: A, gs: bef, nowG: x }), v: { g: [...bef, x].map(name).join(' ') }, l: 'group', c: 'p', ch: opts.map((y) => [tr(`Group ${name(y)}`, `Group ${name(y)}`), '', 'n']), ...(no.length ? { p: opts.indexOf(x) } : {}), t: tr(`Group ${name(x)} is next`, `Group ${name(x)} agla`), m: pre.length ? tr(`Only arrows between groups count now. ${pre.join(', ')} came already.`, `Ab sirf groups ke beech ke arrows. ${pre.join(', ')} pehle aa chuke.`) : tr('Only arrows between groups count now, and none points to this group.', 'Ab sirf groups ke beech ke arrows ginte hain, aur is group par koi nahi.') })); });
+    if (ok) O.forEach((x) => { const l = A.filter((i) => g[i] === x); res.push(...l); const s = scene({ items: A, gs: O, nowG: x }), t = res.join(' '); add(() => ({ s, v: { res: t }, l: 'call', c: 'g', t: tr(`Call group ${name(x)}: ${l.join(', ')}`, `Group ${name(x)} bulao: ${l.join(', ')}`), m: l.length > 1 ? tr('Inside the group they keep their order from the items row.', 'Group ke andar order wahi jo items row mein hai.') : tr('Only one item in this group.', 'Is group mein ek hi item.') })); });
+    const bi = V.filter((v) => !A.includes(v)), bg = Q.filter((x) => !O.includes(x)); skip(scene({ items: A, gs: O }), 'call');
+    S.push({ s: scene(ok ? { items: A, gs: O } : bi.length ? { items: A, badI: bi } : { items: A, gs: O, badG: bg }), v: { answer: JSON.stringify(ok ? res : []) }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr(`Result: ${res.join(', ')}`, `Result: ${res.join(', ')}`) : tr('A circle: return an empty list', 'Circle: khaali list'), m: ok ? tr('Every group is in one piece and every rule is kept.', 'Har group ek saath hai aur har rule sahi.') : bi.length ? tr(`Items ${bi.join(', ')} wait for each other.`, `Items ${bi.join(', ')} ek doosre ka wait karte hain.`) : tr(`Groups ${bg.map(name).join(', ')} wait for each other: each one would have to be first.`, `Groups ${bg.map(name).join(', ')} ek doosre ka wait karte hain: har ek ko pehle hona padta.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 1000], unit: tr('orders or steps', 'orders ya steps'),
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ n }) => times(n, (i) => i + 1).reduce((p, x) => p * x, 1) },
+  fast: { name: tr('Sort twice, then collect', 'Do baar sort, phir jama'), big: 'O(n + m + rules)', grow: (n) => 8 * n, count: ({ n, m, b }) => 3 * n + 2 * m + 2 * b.flat().length },
+  why: tr('Two normal topological sorts and one walk to collect.', 'Do normal topological sorts aur jama karne ki ek walk.'),
+});
+</script>
+</body>
+</html>

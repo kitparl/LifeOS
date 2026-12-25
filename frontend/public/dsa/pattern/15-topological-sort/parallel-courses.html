@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parallel Courses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Parallel Courses', time: 'O(V + E)', space: 'O(V + E)',
+  problem: tr('[a, b] means: a in an earlier semester than b. You may take any number at once. How many semesters?', '[a, b] matlab: a pehle ke semester mein, b baad mein. Ek saath kitne bhi. Kitne semesters?'),
+  idea: {
+    title: tr('A ferry that takes everyone who is ready', 'Ferry jo har tayyar insaan ko le jati hai'),
+    story: tr('People want to cross a river, but some must meet a friend on the other side first. The ferry has room for all. On every trip it takes everybody who is not waiting for anyone. When they arrive, others are free to go on the next trip. Nobody gains by staying behind. So the number of trips is the answer. If the ferry would leave empty while people still wait, they wait for each other for ever.', 'Log nadi paar karna chahte hain, par kuch ko pehle us paar kisi dost se milna hai. Ferry mein sabki jagah hai. Har trip mein woh un sabko le jati hai jo kisi ka wait nahi kar rahe. Unke pahunchne par doosre agli trip ke liye free ho jaate hain. Rukne ka koi fayda nahi. Isliye trips ki ginti hi jawab hai. Agar ferry khaali jaye par log bache hon, to woh ek doosre ka wait kar rahe hain.'),
+    map: [[tr('Everybody who is ready', 'Jo sab tayyar hain'), '<b class="tg">ready.size()</b>'], [tr('One trip', 'Ek trip'), '<b class="ta">semesters++</b>'], [tr('Someone never crossed', 'Koi reh gaya'), '<b class="tr">return -1</b>']],
+    trick: tr('Fix the size of the queue <b>before</b> the inner loop. What joins during the trip belongs to the next one.', 'Andar wale loop se <b>pehle</b> queue ka size fix karo. Trip ke dauran jo aaye woh agli trip ka hai.'),
+    when: [tr('Things can run at the same time', 'Cheezein ek saath ho sakti hain'), tr('How many rounds?', 'Kitne rounds?'), tr('Longest chain of rules', 'Rules ki sabse lambi chain')],
+    trap: tr('counting courses instead of rounds. 100 courses without rules need only <b>one</b> semester.', 'rounds ki jagah courses ginna. Bina rules ke 100 courses ko sirf <b>ek</b> semester chahiye.'),
+  },
+  legend: [['g', tr('Goes this semester', 'Is semester mein')], ['a', tr('Finished', 'Ho gaya')], ['n', tr('Waiting', 'Wait kar raha')], ['r', tr('Never ready', 'Kabhi tayyar nahi')]],
+  badge: (i) => ['COURSES', i.n],
+  ask: tr('How many courses go in this semester?', 'Is semester mein kitne courses honge?'),
+  inputs: [{ key: 'n', label: tr('Number of courses (1 to 9)', 'Kitne courses (1 se 9)'), value: '7' }, { key: 'relations', label: tr('Rules a-b: a before b (1 to 11)', 'Rules a-b: a pehle, phir b (1 se 11)'), value: '1-3, 2-3, 2-4, 3-5, 4-6, 5-7, 1-4' }],
+  parse(r) { const n = int(r.n, 'n', 1, 9); return { n, e: rules(r.relations, 'relations', n > 1 ? 1 : 0, 11, 1, n) }; },
+  random() { const n = rand(6, 8); return { n: String(n), relations: randRules(n, n + 1, 1).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .66 }, pace: 2700,
+  code: `
+int minimumSemesters(int n, int[][] relations) {
+    List<List<Integer>> next = new ArrayList<>();
+    int[] waits = new int[n + 1];
+    for (int i = 0; i <= n; i++) next.add(new ArrayList<>());
+    for (int[] r : relations) {
+        next.get(r[0]).add(r[1]);          //@init
+        waits[r[1]]++;                     //@init
+    }
+    Queue<Integer> ready = new ArrayDeque<>();
+    for (int c = 1; c <= n; c++)
+        if (waits[c] == 0) ready.add(c);   //@init
+    int semesters = 0, done = 0;
+    while (!ready.isEmpty()) {
+        semesters++;                       //@trip
+        for (int k = ready.size(); k > 0; k--) { //@trip
+            int c = ready.poll();          //@trip
+            done++;                        //@trip
+            for (int d : next.get(c))      //@trip
+                if (--waits[d] == 0) ready.add(d); //@trip
+        }
+    }
+    return done == n ? semesters : -1;     //@done,fail
+}`,
+  run({ n, e }) {
+    const S = [], V = times(n, (i) => i + 1), G = Graph(V, e, { z: -.3 }), waits = Object.fromEntries(V.map((v) => [v, e.filter(([, b]) => b === v).length])), done = [], sem = {}; let ready = V.filter((v) => !waits[v]), k = 0;
+    const scene = (now = [], end) => [
+      ...G.items((v) => { const d = done.includes(v), w = !d && !now.includes(v); return [d ? 'a' : w && end ? 'r' : 'n', { sub: d ? `sem ${sem[v]}` : `waits ${waits[v]}`, ...(now.includes(v) ? { told: 'g' } : {}) }]; }, (a, b) => (now.includes(a) ? ['g', { flow: true, tell: true }] : done.includes(a) ? ['a', { fade: .35 }] : end ? ['r'] : ['m'])),
+      Text('sem', 0, .1, 3.1, now.length ? `SEMESTER ${k}` : `SEMESTERS ${k}`, 'a', { size: .5, w: 4 }),
+    ];
+    S.push({ s: scene(), v: { courses: n, rules: e.length }, l: 'init', c: 'n', t: tr('Who waits for how many?', 'Kaun kitno ka wait kar raha?'), m: tr('The small number says how many courses must be finished before this one.', 'Chhota number batata hai is course se pehle kitne khatam hone chahiye.') });
+    while (ready.length) {
+      k++; const now = ready, left = n - done.length - now.length, s = scene(now), free = []; now.forEach((c) => { sem[c] = k; e.forEach(([a, b]) => { if (a === c && !--waits[b]) free.push(b); }); });
+      S.push({ s, v: { semester: k, ready: now.join(' '), done: done.length }, l: 'trip', c: 'g', ...Guess(now.length, now.length > 1 ? 1 : 2, now.length + 1), t: tr(`Semester ${k}: take ${now.join(', ')}`, `Semester ${k}: ${now.join(', ')} karo`), m: free.length ? tr(`${now.length > 1 ? 'All of them at the same time.' : 'Only one is ready.'} After that ${free.join(', ')} ${free.length > 1 ? 'are' : 'is'} free.`, `${now.length > 1 ? 'Sab ek saath.' : 'Sirf ek tayyar hai.'} Uske baad ${free.join(', ')} free.`) : left ? tr('After that nobody becomes free, although some still wait.', 'Iske baad koi free nahi hota, jabki kuch abhi wait mein hain.') : tr('These are the last ones.', 'Yeh aakhri wale hain.') });
+      done.push(...now); ready = free;
+    }
+    const ok = done.length === n; S.push({ s: scene([], true), v: { answer: ok ? k : -1 }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr(`${k} semester${k > 1 ? 's' : ''}`, `${k} semester`) : tr('Impossible: -1', 'Impossible: -1'), m: ok ? tr('One column of the picture per semester. It is the longest chain of arrows, counted in courses.', 'Picture ka ek column ek semester hai. Yahi arrows ki sabse lambi chain hai, courses mein gini.') : tr(`${V.filter((v) => !done.includes(v)).join(', ')} never get ready, because of a circle.`, `${V.filter((v) => !done.includes(v)).join(', ')} circle ki wajah se kabhi tayyar nahi hote.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 5000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Look at all rules every semester', 'Har semester saare rules dekho'), big: 'O(V · E)', grow: (n) => 1.5 * n * n, count: ({ e }, S) => Math.max(1, e.length) * Math.max(1, S.length - 2) },
+  fast: { name: tr('Queue, round by round', 'Queue, round by round'), big: 'O(V + E)', grow: (n) => 2.5 * n, count: ({ n, e }) => n + e.length },
+  why: tr('Each course goes on the ferry once, and each arrow is used once.', 'Har course ek baar ferry par jata hai, aur har arrow ek baar lagta hai.'),
+});
+</script>
+</body>
+</html>

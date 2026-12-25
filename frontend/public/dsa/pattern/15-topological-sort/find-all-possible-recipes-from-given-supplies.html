@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find All Possible Recipes from Given Supplies · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find All Possible Recipes from Given Supplies', time: 'O(all ingredients)', space: 'O(all ingredients)',
+  problem: tr('A recipe may need another recipe. Which ones can you cook with your supplies?', 'Ek recipe ko doosri recipe chahiye ho sakti hai. Apne saaman se kaunsi bana sakte ho?'),
+  idea: {
+    title: tr('A kitchen with check lists', 'Check list wali kitchen'),
+    story: tr('Each recipe has a note on the wall with the things that are missing. Take one thing from your cupboard, walk along the notes and cross it off everywhere. If a note is empty, cook this recipe right away. Now the dish itself is a new thing in your cupboard, and maybe another recipe waits for exactly that. Go on until there is nothing new to carry around.', 'Har recipe ka deewar par ek note hai jispar baaki cheezein likhi hain. Almari se ek cheez lo, saare notes ke paas jao aur use har jagah kaato. Koi note khaali ho jaye to woh recipe turant banao. Ab woh dish khud almari ki nayi cheez hai, aur shayad koi recipe usi ka wait kar rahi ho. Tab tak chalo jab tak kuch naya na bache.'),
+    map: [[tr('Things missing on the note', 'Note par baaki cheezein'), '<b class="tb">missing[i]</b>'], [tr('Things to carry around', 'Jo cheezein le kar ghoomni hain'), '<b class="ta">have</b>'], [tr('Note is empty', 'Note khaali'), '<b class="tg">cook, have.add(recipe)</b>']],
+    trick: tr('A cooked dish goes into the <b>same queue</b> as the supplies. So recipes of recipes need no extra code.', 'Bani hui dish <b>usi queue</b> mein jati hai jisme saaman hai. Isliye recipe ki recipe ke liye extra code nahi.'),
+    when: [tr('Things made of other things', 'Cheezein doosri cheezon se banti hain'), tr('Start from what you have', 'Jo hai usse shuru'), tr('Some may stay impossible', 'Kuch kabhi nahi ban sakte')],
+    trap: tr('two recipes that need <b>each other</b>. Nobody starts, and that is right: neither is in the answer.', 'do recipes jinhe <b>ek doosre</b> ki zaroorat hai. Koi shuru nahi hoti, aur yahi sahi hai: dono jawab mein nahi.'),
+  },
+  legend: [['a', tr('In the cupboard', 'Almari mein')], ['y', tr('Carried now', 'Abhi le ja rahe')], ['n', tr('Note not empty', 'Note baaki')], ['g', tr('Cooked', 'Ban gayi')], ['r', tr('Not available', 'Milta nahi')]],
+  badge: (i) => ['RECIPES', i.R.length],
+  ask: tr('How many recipes are complete with the yellow thing?', 'Peeli cheez se kitni recipes poori hoti hain?'),
+  inputs: [{ key: 'recipes', label: tr('Recipes (1 to 4)', 'Recipes (1 se 4)'), value: 'bread, sandwich, burger' }, { key: 'ingredients', label: tr('Their ingredients, same order', 'Unke ingredients, same order'), value: 'yeast flour, bread meat, sandwich meat bread' }, { key: 'supplies', label: tr('Supplies (1 to 7)', 'Saaman (1 se 7)'), value: 'yeast, flour, meat' }],
+  parse(r) {
+    const name = (x) => letters(x, 'name', 1, 9), R = r.recipes.split(',').map(name), I = r.ingredients.split(',').map((p) => p.trim().split(/\s+/).map(name)), H = r.supplies.split(',').map(name);
+    if (R.length > 4 || H.length > 7 || I.some((x) => x.length > 4)) throw bad('At most 4 recipes, 4 ingredients each and 7 supplies.', 'Zyada se zyada 4 recipes, har ek mein 4 ingredients, aur 7 supplies.'); if (I.length !== R.length) throw bad(`Give one ingredient list for each of the ${R.length} recipes.`, `${R.length} recipes mein har ek ki ingredient list do.`);
+    if (new Set(R).size < R.length || new Set(H).size < H.length || I.some((x) => new Set(x).size < x.length) || R.some((x, i) => H.includes(x) || I[i].includes(x))) throw bad('Names must be different, and no recipe is a supply or its own ingredient.', 'Names alag hon, aur koi recipe supply ya khud ka ingredient na ho.'); return { R, I, H };
+  },
+  random() { const [a, b, c] = shuffle([['bread, sandwich', 'yeast flour, bread meat', 'yeast, flour, meat'], ['dough, pizza, party', 'flour water, dough cheese, pizza cola', 'flour, water, cheese, cola'], ['sauce, pasta, lasagna', 'tomato salt, flour egg, pasta sauce cheese', 'tomato, salt, flour, egg'], ['tea, chai', 'water leaf, tea milk sugar', 'water, leaf, milk, sugar'], ['cake, icing', 'flour icing, sugar cake', 'flour, sugar'], ['ghee, roti, thali', 'butter, atta water, roti ghee dal', 'butter, atta, water, dal']])[0]; return { recipes: a, ingredients: b, supplies: c }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2400,
+  code: `
+List<String> findAllRecipes(String[] recipes,
+        String[][] ingredients, String[] supplies) {
+    Map<String, List<Integer>> usedIn = new HashMap<>();
+    int[] missing = new int[recipes.length];
+    for (int i = 0; i < recipes.length; i++)
+        for (String x : ingredients[i]) {  //@init
+            usedIn.putIfAbsent(x, new ArrayList<>());
+            usedIn.get(x).add(i);          //@init
+            missing[i]++;                  //@init
+        }
+    List<String> done = new ArrayList<>();
+    Queue<String> have = new ArrayDeque<>();
+    Collections.addAll(have, supplies);    //@init
+    while (!have.isEmpty()) {
+        String x = have.poll();            //@take
+        if (!usedIn.containsKey(x)) continue;
+        for (int i : usedIn.get(x))        //@take
+            if (--missing[i] == 0) {       //@take
+                done.add(recipes[i]);      //@cook
+                have.add(recipes[i]);      //@cook
+            }
+    }
+    return done;                           //@done
+}`,
+  run({ R, I, H }) {
+    const S = [], E = R.flatMap((r, i) => I[i].map((x) => [x, r])), V = [...new Set([...E.map(([x]) => x), ...R])], G = Graph(V, E, { w: 1.75, z: -.2, width: 10, depth: 5.4 }), left = Object.fromEntries(R.map((r, i) => [r, I[i].length])), used = [], done = [], queue = H.filter((x) => V.includes(x)); let looks = H.length;
+    const scene = (now, fresh = [], end) => G.items((v) => { const r = R.includes(v), ok = done.includes(v); return [v === now ? 'y' : ok ? 'g' : r ? (end ? 'r' : 'n') : H.includes(v) ? 'a' : 'r', { ...(r && !ok ? { sub: `needs ${left[v]}` } : r ? { sub: 'cooked' } : {}), h: r ? .55 : .36, o: used.includes(v) && !r && v !== now ? .5 : 1, ...(fresh.includes(v) ? { told: 'g' } : {}) }]; }, (a, b) => (used.includes(a) ? ['g', { fade: .35 }] : a === now ? ['y', { flow: true }] : end ? ['r', { fade: .7 }] : ['m', { fade: .7 }]));
+    const never = V.filter((v) => !R.includes(v) && !H.includes(v));
+    S.push({ s: scene(null), v: { have: queue.join(' ') || '–' }, l: 'init', c: 'n', t: tr('Each recipe has a list of missing things', 'Har recipe ki baaki cheezon ki list'), m: never.length ? tr(`Red: ${never.join(', ')}. We neither have it nor can we cook it.`, `Laal: ${never.join(', ')}. Na hamare paas hai, na bana sakte hain.`) : tr('Arrows go from an ingredient to the recipe that needs it.', 'Arrows ingredient se us recipe tak jate hain jise woh chahiye.') });
+    while (queue.length) {
+      const x = queue.shift(), nx = E.filter(([a]) => a === x).map(([, b]) => b), free = nx.filter((b) => left[b] === 1); looks += nx.length;
+      S.push({ s: scene(x, free), v: { x, have: queue.join(' ') || '–', done: done.length }, l: free.length ? ['take', 'cook'] : 'take', c: free.length ? 'g' : 'a', ...(nx.length ? Guess(free.length, nx.length, free.length + 1) : {}), t: free.length ? tr(`${x}: now cook ${free.join(' and ')}`, `${x}: ab ${free.join(' aur ')} banao`) : nx.length ? tr(`${x}: cross it off`, `${x}: list se kaato`) : tr(`${x}: nobody needs it`, `${x}: kisi ko nahi chahiye`), m: free.length ? tr(`It was the last missing thing. ${free.join(' and ')} goes into the cupboard too.`, `Yahi aakhri baaki cheez thi. ${free.join(' aur ')} bhi almari mein jata hai.`) : nx.length ? tr(`${nx.map((b) => `${b} still needs ${left[b] - 1}`).join(', ')}.`, `${nx.map((b) => `${b} ko abhi ${left[b] - 1} chahiye`).join(', ')}.`) : tr('It is a finished dish, but no recipe is made of it.', 'Yeh bani hui dish hai, par isse koi recipe nahi banti.') });
+      used.push(x); nx.forEach((b) => { if (!--left[b]) { done.push(b); queue.push(b); } });
+    }
+    const no = R.filter((r) => !done.includes(r)); S.push({ s: scene(null, [], true), v: { answer: JSON.stringify(done) }, l: 'done', c: done.length ? 'g' : 'r', t: done.length ? tr(`Possible: ${done.join(', ')}`, `Possible: ${done.join(', ')}`) : tr('No recipe is possible', 'Koi recipe possible nahi'), m: no.length ? tr(`${no.join(', ')}: something on the list never arrives.`, `${no.join(', ')}: list ki koi cheez kabhi nahi aati.`) : tr('Every list is empty.', 'Har list khaali ho gayi.') });
+    S.looks = looks; return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps (4 ingredients each)', 'steps (har ek mein 4 ingredients)'),
+  slow: { name: tr('Go through all recipes again and again', 'Baar baar saari recipes dekho'), big: 'O(recipes · all ingredients)', grow: (n) => 4 * n * n, count: ({ R, I }) => R.length * I.flat().length },
+  fast: { name: tr('Carry each thing around once', 'Har cheez ek baar ghumao'), big: 'O(all ingredients)', grow: (n) => 5 * n, count: (_, S) => S.looks },
+  why: tr('Each thing is carried once, and it only visits the recipes that need it.', 'Har cheez ek baar jati hai, aur sirf un recipes tak jinhe woh chahiye.'),
+});
+</script>
+</body>
+</html>

@@ -320,6 +320,20 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'sort-array-by-parity-ii',
     'cyclic-sort',
   ],
+  '15-topological-sort': [
+    'alien-dictionary',
+    'course-schedule',
+    'compilation-order',
+    'verifying-an-alien-dictionary',
+    'course-schedule-ii',
+    'find-all-possible-recipes-from-given-supplies',
+    'build-a-matrix-with-conditions',
+    'longest-path-with-different-adjacent-characters',
+    'parallel-courses-iii',
+    'parallel-courses',
+    'sort-items-by-groups-respecting-dependencies',
+    'collect-coins-in-a-tree',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

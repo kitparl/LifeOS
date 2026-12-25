@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Collect Coins in a Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Collect Coins in a Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('Start anywhere in a tree. You collect all coins within 2 steps of you. How many moves until you have all and are back?', 'Tree mein kahin se shuru karo. 2 steps tak ke saare coins mil jaate hain. Sab le kar wapas aane tak kitne moves?'),
+  idea: {
+    title: tr('A gardener cuts the tree', 'Mali tree ko kaatta hai'),
+    story: tr('Do not search for the best walk. Cut away everything where you never have to walk. First: a tip without a coin is useless, cut it. Maybe the next one is a useless tip now, so cut on. After that every tip has a coin. But your arm reaches 2 steps far. So you never have to walk to a tip, and not even to the one before it. Cut twice more. What is left must be walked, there and back.', 'Best walk mat dhoondo. Woh sab kaat do jahan kabhi chalna hi nahi. Pehle: bina coin wali tip bekaar hai, kaato. Ab shayad agli bekaar tip ho, to kaat te jao. Uske baad har tip par coin hai. Par tumhara haath 2 steps tak pahunchta hai. Isliye tip tak jana hi nahi, aur usse pehle wale tak bhi nahi. Do baar aur kaato. Jo bacha us par chalna hai, jana aur aana.'),
+    map: [[tr('Tip without a coin', 'Bina coin wali tip'), tr('<b class="tr">cut it</b>', '<b class="tr">kaato</b>')], [tr('The arm reaches 2 steps', 'Haath 2 steps tak'), tr('<b class="tb">cut 2 layers</b>', '<b class="tb">2 layers kaato</b>')], [tr('Walk there and back', 'Jana aur aana'), '<b class="tg">2 * edges</b>']],
+    trick: tr('A round trip through a tree uses <b>each edge exactly twice</b>, no matter where you start.', 'Tree ka round trip <b>har edge theek do baar</b> use karta hai, kahin se bhi shuru karo.'),
+    when: [tr('Visit parts of a tree and come back', 'Tree ke hisse dekh kar wapas aana'), tr('Useless ends can be cut', 'Bekaar sire kaat sakte hain'), tr('Work from the leaves inwards', 'Leaves se andar ki taraf')],
+    trap: tr('cutting the two layers first. Then a <b>useless tip</b> uses up your reach, and coins are missed.', 'pehle do layers kaatna. Tab <b>bekaar tip</b> tumhari pahunch kha jati hai, aur coins reh jaate hain.'),
+  },
+  legend: [['y', tr('Coin', 'Coin')], ['n', tr('No coin', 'Coin nahi')], ['r', tr('Cut now', 'Abhi kaato')], ['g', tr('Must be walked', 'Yahan chalna hai')]],
+  badge: (i) => ['COINS', i.c.filter(Boolean).length],
+  ask: tr('How many edges are left after this cut?', 'Is kaat ke baad kitne edges bachenge?'),
+  inputs: [{ key: 'coins', label: tr('Coin (1) or not (0) per node (1 to 12)', 'Har node par coin (1) ya nahi (0) (1 se 12)'), value: '1, 0, 0, 0, 0, 0, 1, 0, 1, 0' }, { key: 'edges', label: tr('Edges a-b', 'Edges a-b'), value: '0-1, 1-2, 2-3, 3-4, 4-5, 5-6, 3-7, 4-8, 2-9' }],
+  parse(r) {
+    const c = ints(r.coins, 'coins', 1, 12, 0, 1), n = c.length, e = pairs(r.edges, 'edges', n - 1, n - 1, 0, n - 1), seen = new Set([0]); for (let k = 0; k < n; k++) e.forEach(([a, b]) => { if (seen.has(a) || seen.has(b)) { seen.add(a); seen.add(b); } });
+    if (seen.size < n) throw bad('The edges must join all nodes to one tree.', 'Edges se saare nodes ek tree mein judne chahiye.'); return { c, e };
+  },
+  random() { const n = rand(8, 11), e = times(n - 1, (i) => [rand(Math.max(0, i - 2), i), i + 1]), c = times(n, () => (Math.random() < .35 ? 1 : 0)); return { coins: c.join(', '), edges: e.map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2600,
+  code: `
+int collectTheCoins(int[] coins, int[][] edges) {
+    int n = coins.length, left = n - 1;    // edges
+    List<Set<Integer>> near = new ArrayList<>();
+    for (int i = 0; i < n; i++) near.add(new HashSet<>());
+    for (int[] e : edges) {                //@init
+        near.get(e[0]).add(e[1]);
+        near.get(e[1]).add(e[0]);
+    }
+    for (int i = 0; i < n; i++) {          //@tip
+        int v = i;                         //@tip
+        while (coins[v] == 0 && near.get(v).size() == 1) { //@tip
+            v = cut(v, near);              //@tip
+            left--;                        //@tip
+        }
+    }
+    for (int k = 0; k < 2; k++) {          //@arm
+        List<Integer> tips = new ArrayList<>();
+        for (int i = 0; i < n; i++)        //@arm
+            if (near.get(i).size() == 1) tips.add(i);  //@arm
+        for (int v : tips)                 //@arm
+            if (!near.get(v).isEmpty()) {  //@arm
+                cut(v, near);              //@arm
+                left--;                    //@arm
+            }
+    }
+    return 2 * left;                       //@done
+}
+int cut(int v, List<Set<Integer>> near) {  // returns the neighbour
+    int u = near.get(v).iterator().next();
+    near.get(v).clear();
+    near.get(u).remove(v);
+    return u;
+}`,
+  run({ c, e }) {
+    const S = [], n = c.length, adj = times(n, (i) => e.filter((p) => p.includes(i)).map(([a, b]) => (a === i ? b : a))), far = (r) => { const d = { [r]: 0 }, q = [r]; for (const v of q) adj[v].forEach((u) => { if (d[u] == null) { d[u] = d[v] + 1; q.push(u); } }); return Math.max(...Object.values(d)); }, root = times(n).sort((a, b) => far(a) - far(b) || adj[b].length - adj[a].length)[0], nodes = [{ id: `n${root}`, i: root, from: null, up: null, t: root }]; for (const q of nodes) adj[q.i].forEach((u) => { if (u !== q.up) nodes.push({ id: `n${u}`, i: u, from: q.id, up: q.i, t: u }); });
+    const near = adj.map((l) => new Set(l)), gone = new Set(), dead = new Set(), key = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`), deep = far(root); let left = n - 1;
+    const scene = (cut = [], o = {}) => [
+      ...Tree(nodes, ({ i }) => { const off = gone.has(i); return { c: o.end && !off ? 'g' : c[i] ? 'y' : 'n', o: off ? .22 : 1, h: c[i] ? .6 : .3, w: 1, ...(cut.includes(i) ? { told: 'r' } : {}), ...(c[i] ? { sub: 'coin' } : {}) }; }, { z: -3, dz: Math.min(1.7, 6.4 / Math.max(1, deep)), width: 11.5, gap: 1.8, edge: ({ i, up }) => { const off = dead.has(key(i, up)), now = o.edges?.includes(key(i, up)); return { c: now ? 'r' : off ? 'm' : o.end ? 'g' : 'a', line: true, fade: off ? .18 : 1, flow: !!o.end && !off, ...(now ? { flow: true } : {}) }; } }),
+      Text('left', 4.7, .1, -3.2, `EDGES ${left}`, 'a', { size: .45, w: 2.4 }),
+    ];
+    const chop = (v) => { if (!near[v].size) return null; const u = [...near[v]][0]; near[v].clear(); near[u].delete(v); return u; };
+    S.push({ s: scene(), v: { nodes: n, edges: left }, l: 'init', c: 'n', t: tr(`${c.filter(Boolean).length} coins, ${left} edges`, `${c.filter(Boolean).length} coins, ${left} edges`), m: tr('Tall yellow boxes hold a coin. You start where you like, so there is no fixed root.', 'Lambe peele boxes par coin hai. Kahin se bhi shuru kar sakte ho, koi fixed root nahi.') });
+    let tips = times(n).filter((i) => near[i].size === 1 && !c[i]), first = true;
+    while (tips.length) { const cut = [], es = [], next = []; const was = left; tips.forEach((v) => { const u = [...near[v]][0]; if (u == null) return; cut.push(v); es.push(key(v, u)); }); const ed = [...new Set(es)]; const s = scene(cut, { edges: ed }); tips.forEach((v) => { const u = chop(v); if (u == null) return; left--; dead.add(key(v, u)); gone.add(v); if (near[u].size === 1 && !c[u]) next.push(u); if (!near[u].size && !c[u]) gone.add(u); });
+      if (!cut.length) break; S.push({ s, v: { tips: cut.join(' '), left }, l: 'tip', c: 'r', ...Guess(left, was, left ? left - 1 : left + 2), t: tr(`Cut tip${cut.length > 1 ? 's' : ''} ${cut.join(', ')}: no coin`, `Tip ${cut.join(', ')} kaato: coin nahi`), m: first ? tr('A tip is a node with only one neighbour. Without a coin nobody has to go there.', 'Tip woh node hai jiska ek hi padosi hai. Coin nahi to wahan jana hi nahi.') : tr('These became tips by the last cut, and they have no coin either.', 'Yeh pichle kaat se tip bane, aur inpar bhi coin nahi.') }); first = false; tips = next.filter((v) => near[v].size === 1); }
+    for (let k = 0; k < 2; k++) { const all = times(n).filter((i) => near[i].size === 1), es = [...new Set(all.map((v) => key(v, [...near[v]][0])))], was = left, s = scene(all, { edges: es }); all.forEach((v) => { const u = chop(v); if (u == null) return; left--; dead.add(key(v, u)); gone.add(v); });
+      S.push({ s, v: { round: k + 1, tips: all.join(' ') || '–', left }, l: 'arm', c: 'b', ...(all.length ? Guess(left, was, left + 1 === was ? left + 2 : left + 1) : {}), t: k ? tr('The arm reaches one step further', 'Haath ek step aur aage pahunchta hai') : tr('Do not walk to the tips', 'Tips tak mat jao'), m: !all.length ? tr('Nothing is left to cut.', 'Kaatne ko kuch nahi bacha.') : k ? tr(`From 2 steps away you still get the coin. So cut ${all.join(', ')} as well.`, `2 steps door se bhi coin mil jata hai. Isliye ${all.join(', ')} bhi kaato.`) : tr(`Every tip has a coin now, but you can take it from the neighbour. Cut ${all.join(', ')}.`, `Ab har tip par coin hai, par padosi se hi le sakte ho. ${all.join(', ')} kaato.`) }); }
+    times(n).forEach((i) => { if (!near[i].size) gone.add(i); }); S.push({ s: scene([], { end: true }), e: `2 · ${chip(left, 'a')} = ${chip(2 * left, 'g')}`, v: { answer: 2 * left }, l: 'done', c: 'g', t: tr(`${2 * left} moves`, `${2 * left} moves`), m: left ? tr(`${left} edge${left > 1 ? 's' : ''} must be walked, once there and once back.`, `${left} edges par chalna hai, ek baar jana aur ek baar aana.`) : tr('One good place is enough: from there all coins are in reach.', 'Ek achhi jagah kaafi hai: wahan se saare coins pahunch mein.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every start with every walk', 'Har start, har walk try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ c }) => 2 ** c.length },
+  fast: { name: tr('Cut from the tips', 'Tips se kaato'), big: 'O(n)', grow: (n) => 4 * n, count: ({ c }) => 4 * c.length },
+  why: tr('Each node is cut at most once. What remains is the answer.', 'Har node zyada se zyada ek baar katta hai. Jo bacha wahi jawab.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Course Schedule · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Course Schedule', time: 'O(V + E)', space: 'O(V + E)',
+  problem: tr('[a, b] means: course b before course a. Is it possible to finish all courses?', '[a, b] matlab: course b, course a se pehle. Kya saare courses khatam ho sakte hain?'),
+  idea: {
+    title: tr('Rooms, locks and keys', 'Kamre, taale aur chaabiyan'),
+    story: tr('Every course is a room. Its door has one lock for each course that must come before. In every room lie the keys for the doors that wait for it. So start with a door without locks, take the keys and open one lock on each of the next doors. Go on while some door has no lock left. If the doors that remain have their keys locked up behind each other, you can never get in: that is a circle.', 'Har course ek kamra hai. Uske darwaze par har pehle wale course ka ek taala hai. Kamre ke andar un darwazon ki chaabiyan hain jo iska wait kar rahe hain. Bina taale wale darwaze se shuru karo, chaabiyan lo aur agle darwazon ka ek ek taala kholo. Jab tak koi bina taale ka mile, chalte raho. Agar bache darwazon ki chaabiyan ek doosre ke andar band hain, to kabhi nahi khulenge: yahi circle hai.'),
+    map: [[tr('Locks on a door', 'Darwaze ke taale'), '<b class="tb">locks[a]++</b>'], [tr('No lock left', 'Koi taala nahi'), '<b class="tg">ready.add(a)</b>'], [tr('Rooms visited', 'Kitne kamre dekhe'), '<b class="ta">done == numCourses</b>']],
+    trick: tr('You do not have to search for a circle. Just <b>count</b>: if fewer than all rooms open, there is one.', 'Circle dhoondna nahi padta. Bas <b>gino</b>: sab kamre na khule to circle hai.'),
+    when: [tr('Something must come before something else', 'Kuch cheezein pehle karni hain'), tr('"Is it possible at all?"', '"Kya yeh possible hai?"'), tr('Circle in a directed graph', 'Directed graph mein circle')],
+    trap: tr('reading the pair the wrong way round. In [1, 0] the arrow goes <b>from 0 to 1</b>.', 'pair ulta padhna. [1, 0] mein arrow <b>0 se 1</b> jata hai.'),
+  },
+  legend: [['g', tr('No lock left', 'Koi taala nahi')], ['n', tr('Locked', 'Band')], ['a', tr('Finished', 'Ho gaya')], ['r', tr('Circle', 'Circle')]],
+  badge: (i) => ['COURSES', i.n],
+  ask: tr('Which course can be taken right now?', 'Abhi kaunsa course kar sakte hain?'),
+  inputs: [{ key: 'numCourses', label: tr('Number of courses (2 to 8)', 'Kitne courses (2 se 8)'), value: '6' }, { key: 'prerequisites', label: tr('Rules a-b: b before a (up to 10)', 'Rules a-b: b pehle, phir a (10 tak)'), value: '1-0, 2-0, 3-1, 3-2, 4-3, 5-2' }],
+  parse(r) { const n = int(r.numCourses, 'numCourses', 1, 8); return { n, e: rules(r.prerequisites, 'prerequisites', 0, 10, 0, n - 1).map(([a, b]) => [b, a]) }; },
+  random() { const n = rand(5, 7); return { numCourses: String(n), prerequisites: randRules(n, n + 1).map(([a, b]) => `${b}-${a}`).join(', ') }; },
+  cam: { yaw: -.12, pitch: .66 }, pace: 2300,
+  code: `
+boolean canFinish(int numCourses, int[][] prerequisites) {
+    List<List<Integer>> next = new ArrayList<>();
+    int[] locks = new int[numCourses];
+    for (int i = 0; i < numCourses; i++)
+        next.add(new ArrayList<>());
+    for (int[] p : prerequisites) {        //@init
+        next.get(p[1]).add(p[0]);          //@init
+        locks[p[0]]++;                     //@init
+    }
+    Queue<Integer> ready = new ArrayDeque<>();
+    for (int c = 0; c < numCourses; c++)
+        if (locks[c] == 0) ready.add(c);   //@init
+    int done = 0;
+    while (!ready.isEmpty()) {
+        int c = ready.poll();              //@take
+        done++;                            //@take
+        for (int a : next.get(c))          //@take
+            if (--locks[a] == 0) ready.add(a); //@take
+    }
+    return done == numCourses;             //@yes,no
+}`,
+  run({ n, e }) {
+    const S = [], V = times(n), G = Graph(V, e, { z: -.3 }), locks = V.map((v) => e.filter(([, b]) => b === v).length), done = [], queue = V.filter((v) => !locks[v]);
+    const scene = (now, loop) => [
+      ...G.items((v) => { const d = done.includes(v), c = loop?.includes(v) ? 'r' : d ? 'a' : 'n'; return [c, { sub: d ? 'done' : `${locks[v]} lock${locks[v] === 1 ? '' : 's'}`, o: d || (loop && c !== 'r') ? .55 : 1, ...(!d && !locks[v] ? { told: 'g' } : {}) }]; },
+        (a, b) => { const on = loop && loop.includes(a) && loop[(loop.indexOf(a) + 1) % loop.length] === b; return on ? ['r', { flow: true, bend: 1 }] : done.includes(a) ? null : a === now ? ['g', { flow: true, tell: true }] : ['m']; }),
+      Text('cnt', 0, .1, 3.1, `FINISHED ${done.length} OF ${n}`, 'a', { size: .45, w: 4 }),
+    ];
+    S.push({ s: scene(null), v: { courses: n, rules: e.length }, l: 'init', c: 'n', t: tr('Count the locks on each door', 'Har darwaze ke taale gino'), m: tr('Each arrow brings one key. The number under a course says how many keys are still needed.', 'Har arrow ek chaabi lata hai. Course ke neeche likha hai kitni chaabiyan abhi chahiye.') });
+    while (queue.length) {
+      const c = queue.shift(), wrong = V.filter((v) => !done.includes(v) && locks[v]).slice(0, 2), opts = [c, ...wrong].sort((a, b) => a - b), nx = e.filter(([a]) => a === c).map(([, b]) => b), free = nx.filter((b) => locks[b] === 1);
+      S.push({ s: scene(c), v: { c, done: done.length + 1, unlocks: nx.join(' ') || '–' }, l: 'take', c: 'a', ch: opts.map((o) => [tr(`Course ${o}`, `Course ${o}`), '', 'n']), ...(wrong.length ? { p: opts.indexOf(c) } : {}), t: tr(`Course ${c} has no lock: take it`, `Course ${c} par taala nahi: karo`), m: free.length ? tr(`Its keys open the last lock of course ${free.join(' and ')}.`, `Iski chaabi se course ${free.join(' aur ')} ka aakhri taala khul gaya.`) : nx.length ? tr(`It opens one lock on course ${nx.join(' and ')}, but others are left.`, `Course ${nx.join(' aur ')} ka ek taala khula, par aur baaki hain.`) : tr('No other course was waiting for it.', 'Koi aur course iska wait nahi kar raha tha.') });
+      done.push(c); nx.forEach((b) => { if (!--locks[b]) queue.push(b); });
+    }
+    const left = V.filter((v) => !done.includes(v)), loop = []; if (left.length) { let v = left[0]; while (!loop.includes(v)) { loop.unshift(v); v = e.find(([a, b]) => b === v && left.includes(a))[0]; } loop.length = loop.indexOf(v) + 1; }
+    S.push({ s: scene(null, left.length ? loop : null), v: { answer: !left.length }, l: left.length ? 'no' : 'yes', c: left.length ? 'r' : 'g', t: left.length ? tr('Not possible: a circle', 'Possible nahi: circle hai') : tr(`All ${n} courses are finished`, `Saare ${n} courses khatam`), m: left.length ? tr(`${loop.join(' → ')} → ${loop[0]}: each one needs a key that is locked up behind the next.`, `${loop.join(' → ')} → ${loop[0]}: har ek ki chaabi doosre ke andar band hai.`) : tr('Every door could be opened, so there is no circle.', 'Har darwaza khul gaya, isliye koi circle nahi.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 2000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 170); i++) f *= i; return f; }, count: ({ n }) => times(n, (i) => i + 1).reduce((p, x) => p * x, 1) },
+  fast: { name: tr('Open doors without locks', 'Bina taale ke darwaze kholo'), big: 'O(V + E)', grow: (n) => 3 * n, count: ({ n, e }) => n + e.length },
+  why: tr('Each course is taken once and each key is used once.', 'Har course ek baar hota hai aur har chaabi ek baar lagti hai.'),
+});
+</script>
+</body>
+</html>

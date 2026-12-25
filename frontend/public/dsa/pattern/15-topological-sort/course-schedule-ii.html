@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Course Schedule II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Course Schedule II', time: 'O(V + E)', space: 'O(V + E)',
+  problem: tr('[a, b] means: course b before course a. Give an order for all courses, or an empty list.', '[a, b] matlab: course b, course a se pehle. Saare courses ka order do, ya khaali list.'),
+  idea: {
+    title: tr('An office with one counter', 'Ek counter wala office'),
+    story: tr('Many forms lie in a waiting room. Some need stamps from other forms first. As soon as a form has all its stamps, it joins the queue at the counter. The clerk always serves the first one in the queue, writes it into the book, and gives out its stamps. That may send new forms to the queue. The book is the order. If the queue is empty but forms still wait, they wait for each other.', 'Waiting room mein bahut forms hain. Kuch ko pehle doosre forms ka stamp chahiye. Jaise hi kisi form ke saare stamps ho jaayein, woh counter ki line mein lagta hai. Clerk hamesha line ka pehla form leta hai, register mein likhta hai, aur uske stamps deta hai. Isse naye forms line mein aa sakte hain. Register hi order hai. Line khaali ho par forms bache hon, to woh ek doosre ka wait kar rahe hain.'),
+    map: [[tr('Stamps still missing', 'Kitne stamps baaki'), '<b class="tb">waits[a]</b>'], [tr('Queue at the counter', 'Counter ki line'), '<b class="ty">ready</b>'], [tr('The book', 'Register'), '<b class="tg">order[k++] = c</b>']],
+    trick: tr('A course enters the queue only when <b>everything before it is in the book</b>. So the book can not be wrong.', 'Course line mein tabhi aata hai jab <b>usse pehle ka sab register mein ho</b>. Isliye order galat ho hi nahi sakta.'),
+    when: [tr('Any valid order is wanted', 'Koi bhi sahi order chahiye'), tr('Build steps, courses, installs', 'Build steps, courses, installs'), tr('It may be impossible', 'Ho sakta hai possible na ho')],
+    trap: tr('returning a half-filled list when there is a circle. Check that <b>all n</b> are in the book.', 'circle hone par aadhi list return karna. Check karo ki <b>saare n</b> register mein hain.'),
+  },
+  legend: [['n', tr('Waiting', 'Wait kar raha')], ['b', tr('In the queue', 'Line mein')], ['y', tr('At the counter', 'Counter par')], ['g', tr('In the book', 'Register mein')]],
+  badge: (i) => ['COURSES', i.n],
+  ask: tr('How many courses join the queue after the yellow one?', 'Peele wale ke baad kitne courses line mein aate hain?'),
+  inputs: [{ key: 'numCourses', label: tr('Number of courses (1 to 8)', 'Kitne courses (1 se 8)'), value: '6' }, { key: 'prerequisites', label: tr('Rules a-b: b before a (up to 10)', 'Rules a-b: b pehle, phir a (10 tak)'), value: '1-0, 2-0, 3-1, 3-2, 4-2, 5-3, 5-4' }],
+  parse(r) { const n = int(r.numCourses, 'numCourses', 1, 8); return { n, e: rules(r.prerequisites, 'prerequisites', 0, 10, 0, n - 1).map(([a, b]) => [b, a]) }; },
+  random() { const n = rand(5, 7); return { numCourses: String(n), prerequisites: randRules(n, n + 1).map(([a, b]) => `${b}-${a}`).join(', ') }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2400,
+  code: `
+int[] findOrder(int numCourses, int[][] prerequisites) {
+    List<List<Integer>> next = new ArrayList<>();
+    int[] waits = new int[numCourses];
+    int[] order = new int[numCourses];
+    for (int i = 0; i < numCourses; i++)
+        next.add(new ArrayList<>());
+    for (int[] p : prerequisites) {
+        next.get(p[1]).add(p[0]);          //@init
+        waits[p[0]]++;                     //@init
+    }
+    Queue<Integer> ready = new ArrayDeque<>();
+    for (int c = 0; c < numCourses; c++)
+        if (waits[c] == 0) ready.add(c);   //@init
+    int k = 0;
+    while (!ready.isEmpty()) {
+        int c = ready.poll();              //@take
+        order[k++] = c;                    //@take
+        for (int a : next.get(c))          //@take
+            if (--waits[a] == 0) ready.add(a); //@take
+    }
+    return k == numCourses ? order : new int[0]; //@done,fail
+}`,
+  run({ n, e }) {
+    const S = [], V = times(n), G = Graph(V, e, { z: -2, depth: 4.4 }), waits = V.map((v) => e.filter(([, b]) => b === v).length), book = [], queue = V.filter((v) => !waits[v]), g = Math.min(1.15, 8.5 / n), px = (k) => 1 + X(k, n, g);
+    const scene = (now, end) => [
+      Tile('tq', 1, 1.9, n * g + .15, 1.1, 'b'), Tile('tb', 1, 3.15, n * g + .15, 1.1, 'g'), Text('qt', px(0) - g / 2 - .95, .1, 1.9, 'QUEUE', 'b', { size: .42, w: 1.6 }), Text('bt', px(0) - g / 2 - .95, .1, 3.15, 'BOOK', 'g', { size: .42, w: 1.6 }),
+      ...G.items((v) => { const b = book.indexOf(v), q = queue.indexOf(v); return b >= 0 ? ['g', { x: px(b), z: 3.15, sub: null }] : v === now ? ['y', { x: px(0), z: 1.9, sub: null }] : q >= 0 ? ['b', { x: px(q + (now != null)), z: 1.9, sub: null }] : [end ? 'r' : 'n', { sub: `waits ${waits[v]}` }]; },
+        (a, b) => (end && book.length === n ? ['g', { bend: .45 + .3 * (book.indexOf(b) - book.indexOf(a)) }] : book.includes(a) ? null : a === now ? ['g', { flow: true, bend: .5, ...(waits[b] === 1 ? { told: 'y' } : {}) }] : end ? ['r'] : ['m', { fade: .7 }])),
+    ];
+    S.push({ s: scene(null), v: { queue: queue.join(' ') || '–' }, l: 'init', c: 'n', t: queue.length ? tr(`${queue.join(', ')} can go to the counter`, `${queue.join(', ')} counter par ja sakte hain`) : tr('Nobody can start', 'Koi shuru nahi kar sakta'), m: tr('All others stay in the waiting room. The number says how many stamps are missing.', 'Baaki waiting room mein hain. Number batata hai kitne stamps baaki hain.') });
+    while (queue.length) {
+      const c = queue.shift(), nx = e.filter(([a]) => a === c).map(([, b]) => b), free = nx.filter((b) => waits[b] === 1);
+      S.push({ s: scene(c), v: { c, k: book.length, queue: queue.join(' ') || '–' }, l: 'take', c: 'a', ...Guess(free.length, nx.length, nx.length > free.length ? free.length + 2 : 3), t: free.length ? tr(`Serve ${c}: ${free.join(' and ')} join${free.length > 1 ? '' : 's'} the queue`, `${c} ho gaya: ${free.join(' aur ')} line mein`) : tr(`Serve ${c}: nobody new in the queue`, `${c} ho gaya: line mein naya koi nahi`), m: !nx.length ? tr(`No course needs a stamp from ${c}.`, `Kisi ko ${c} ka stamp nahi chahiye.`) : free.length === nx.length ? tr(`The stamp of ${c} was the last one missing.`, `${c} ka stamp hi aakhri baaki tha.`) : tr(`${nx.filter((b) => !free.includes(b)).join(' and ')} got a stamp too, but still waits for another one.`, `${nx.filter((b) => !free.includes(b)).join(' aur ')} ko bhi stamp mila, par abhi aur chahiye.`) });
+      book.push(c); nx.forEach((b) => { if (!--waits[b]) queue.push(b); });
+    }
+    const ok = book.length === n; S.push({ s: scene(null, true), v: { answer: JSON.stringify(ok ? book : []) }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr(`Order: ${book.join(', ')}`, `Order: ${book.join(', ')}`) : tr('No order: return an empty list', 'Koi order nahi: khaali list'), m: ok ? tr('Look at the arrows: all of them point forward now. Other orders may be right too.', 'Arrows dekho: ab sab aage ki taraf hain. Aur bhi orders sahi ho sakte hain.') : tr(`The queue is empty, but ${V.filter((v) => !book.includes(v)).join(', ')} still wait. There is a circle.`, `Line khaali hai, par ${V.filter((v) => !book.includes(v)).join(', ')} abhi wait mein. Circle hai.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 2000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Search a free course each time', 'Har baar free course dhoondo'), big: 'O(V · E)', grow: (n) => 2 * n * n, count: ({ n, e }) => n * Math.max(1, e.length) },
+  fast: { name: tr('Keep a queue', 'Queue rakho'), big: 'O(V + E)', grow: (n) => 3 * n, count: ({ n, e }) => n + e.length },
+  why: tr('The counters tell at once who is free. Nobody has to look through all rules again.', 'Counter turant bata dete hain kaun free hai. Saare rules phir se dekhne nahi padte.'),
+});
+</script>
+</body>
+</html>
