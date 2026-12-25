@@ -7,7 +7,7 @@ One folder per pattern, with one more page for each problem that has its own les
 pattern/
   _shared/explainer.js, explainer.css   engine: 3D scene, animation, controls, themes, fit to screen
   01-two-pointers/index.html            everything about this lesson: story, code, steps, input, comparison
-  01-two-pointers/3sum.html             the lesson of one problem (every problem of patterns 01 to 06 has one)
+  01-two-pointers/3sum.html             the lesson of one problem (every problem of patterns 01 to 07 has one)
 ```
 
 - **Change one lesson:** edit only its own HTML file. **Change the look of all:** edit `_shared`.

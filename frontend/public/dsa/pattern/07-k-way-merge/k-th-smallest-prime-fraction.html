@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>K-th Smallest Prime Fraction · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'K-th Smallest Prime Fraction', time: 'O((n + k) log n)', space: 'O(n)',
+  problem: tr('Build all fractions smaller / larger from the sorted array. Which one is k-th smallest?', 'Sorted array se saare chhota / bada fractions banao. K-th smallest kaunsa hai?'),
+  idea: {
+    title: tr('How sweet is the lemonade?', 'Nimbu paani kitna meetha?'),
+    story: tr('Each jug holds a fixed number of glasses of water. You may stir in 1 spoon of sugar, or the next larger amount. For one jug the taste gets sweeter with every step. So for each jug keep only its weakest mix that is not yet tasted, and always drink the least sweet one.', 'Har jug mein paani ke fixed glass hain. Usme 1 chammach cheeni daalo, ya agli badi matra. Ek jug mein har step par swaad meetha hota jata hai. Isliye har jug ka sirf sabse feeka mix rakho jo abhi chakha nahi, aur hamesha sabse feeka piyo.'),
+    map: [[tr('Glasses of water', 'Paani ke glass'), tr('<b class="tb">Denominator</b> arr[j]', '<b class="tb">Denominator</b> arr[j]')], [tr('Spoons of sugar', 'Cheeni ke chammach'), tr('<b class="ta">Numerator</b> arr[i], i &lt; j', '<b class="ta">Numerator</b> arr[i], i &lt; j')], [tr('Least sweet jug', 'Sabse feeka jug'), tr('Top of the <b class="ty">min-heap</b>', '<b class="ty">Min-heap</b> ka top')]],
+    trick: tr('Fix the denominator: 1/7, 2/7, 3/7, 5/7 is a <b>sorted list</b>. So we merge one list per denominator.', 'Denominator fix karo: 1/7, 2/7, 3/7, 5/7 ek <b>sorted list</b> hai. Yaani har denominator ki ek list merge karni hai.'),
+    when: [tr('K-th smallest fraction or ratio', 'K-th smallest fraction ya ratio'), tr('Pairs i &lt; j of a sorted array', 'Sorted array ke i &lt; j pairs'), tr('Hidden sorted lists', 'Chhupi hui sorted lists')],
+    trap: tr('dividing whole numbers: 2 / 5 is 0 in Java. Compare with <b>a · d &lt; c · b</b> instead, that is exact.', 'poore numbers divide karna: Java mein 2 / 5 = 0. <b>a · d &lt; c · b</b> se compare karo, yeh exact hai.'),
+  },
+  legend: [['a', tr('Sweetness of the jug', 'Jug ki mithaas')], ['g', tr('Tasted, in order', 'Chakha, order mein')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which jug is the least sweet?', 'Kaunsa jug sabse feeka hai?'),
+  choices: [],
+  inputs: [{ key: 'arr', label: tr('1 and primes, sorted (2 to 5)', '1 aur primes, sorted (2 se 5)'), value: '1, 2, 3, 5' }, { key: 'k', label: 'k', value: '4' }],
+  parse(r) {
+    const a = sorted(ints(r.arr, 'arr', 2, 5, 1, 30000), 'arr'), prime = (x) => { for (let d = 2; d * d <= x; d++) if (x % d === 0) return false; return x > 1; };
+    if (a[0] !== 1 || a.slice(1).some((x, i) => !prime(x) || x === a[i])) throw bad('Start with 1, then different primes such as 2, 3, 5, 7.', '1 se shuru karo, phir alag-alag primes jaise 2, 3, 5, 7.');
+    return { a, k: int(r.k, 'k', 1, (a.length * (a.length - 1)) / 2) };
+  },
+  random() { const p = shuffle([2, 3, 5, 7, 11, 13, 17]).slice(0, rand(3, 4)).sort((x, y) => x - y); return { arr: [1, ...p].join(', '), k: String(rand(3, 6)) }; },
+  cam: { yaw: -.18, pitch: .42 }, pace: 2300,
+  code: `
+int[] kthSmallestPrimeFraction(int[] arr, int k) {
+    // heap entry: {i, j} for arr[i] / arr[j]
+    var heap = new PriorityQueue<int[]>((a, b) ->
+            arr[a[0]] * arr[b[1]]
+            - arr[b[0]] * arr[a[1]]);
+    for (int j = 1; j < arr.length; j++)
+        heap.add(new int[] {0, j});        //@init
+
+    while (--k > 0) {
+        int[] top = heap.poll();           //@take
+        top[0]++;                          //@take
+        if (top[0] < top[1])               //@push
+            heap.add(top);                 //@push
+    }
+    int[] top = heap.peek();               //@done
+    return new int[] {arr[top[0]], arr[top[1]]}; //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, at = a.map(() => 0), out = [], tones = ['n', 'a', 'b', 'p', 'r'], f = (j, i = at[j]) => `${a[i]}/${a[j]}`, W = 2.2, big = Math.max(...a.map((x) => String(x).length)) > 2, w = Math.max(big ? 1.7 : 1.1, Math.min(1.4, 10 / k)), dec = (x) => String(+x.toFixed(3));
+    const live = (j) => at[j] < j;
+    const scene = (end) => [
+      ...a.slice(1).flatMap((_, q) => { const j = q + 1, x = X(q, n - 1, W); return [Box(`t${j}`, x, 0, -1.2, null, 'n', { w: 1.4, h: 2.3, o: .22 }), live(j) ? Box(`c${j}`, x, 0, -1.18, f(j), tones[j], { w: 1.34, h: Math.max(.55, (a[at[j]] / a[j]) * 2.3) }) : null, Text(`n${j}`, x, 0, -.05, live(j) ? dec(a[at[j]] / a[j]) : 'empty', live(j) ? tones[j] : 'm', { size: .4 })].filter(Boolean); }),
+      ...Array.from({ length: k }, (_, q) => Tile(`p${q}`, X(q, k, w), 1.9, w - .1, 1, q === k - 1 ? 'g' : 'n')), ...out.map(([i, j], q) => Box(`o${q}`, X(q, k, w), 0, 1.9, f(j, i), end && q === k - 1 ? 'g' : tones[j], { w: w - .18, h: .45 })), Text('kt', X(k - 1, k, w), 0, 2.8, `k = ${k}`, 'g', { size: .4 }),
+    ];
+    const V = () => ({ k: k - out.length, 'heap size': a.filter((_, j) => live(j)).length });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('Every jug starts with 1 spoon', 'Har jug 1 chammach se shuru'), m: tr(`${n - 1} jug${n > 2 ? 's' : ''}, one per denominator. 1 is the smallest numerator, so each jug starts at its weakest.`, `${n - 1} jug, har denominator ka ek. 1 sabse chhota numerator hai, isliye har jug sabse feeka shuru hota hai.`) });
+    for (;;) {
+      const js = a.map((_, j) => j).filter(live), j = js.reduce((x, y) => (a[at[y]] * a[x] < a[at[x]] * a[y] ? y : x)), other = js.filter((x) => x !== j).sort((x, y) => a[at[x]] * a[y] - a[at[y]] * a[x])[0], last = out.length + 1 === k, nx = at[j] + 1 < j;
+      S.push({ s: scene(), ch: a.slice(1).map((d, q) => [tr(`Jug ${d}`, `Jug ${d}`), live(q + 1) ? f(q + 1) : tr('empty', 'khaali'), tones[q + 1]]), v: V(), ...(n > 2 ? { p: j - 1 } : {}), e: other ? `${chip(f(j), tones[j])}${op('&lt;')}${chip(f(other), tones[other])}${op('because', 'kyunki')} ${a[at[j]]}·${a[other]} &lt; ${a[at[other]]}·${a[j]}` : '', l: last ? 'done' : nx ? ['take', 'push'] : 'take', c: last ? 'g' : tones[j], t: tr(`Number ${out.length + 1}: ${f(j)}`, `Number ${out.length + 1}: ${f(j)}`), m: last ? tr(`${k - 1} fraction${k === 2 ? ' is' : 's are'} smaller. So the top of the heap is number ${k}.`, `${k - 1} fraction isse chhote hain. Isliye heap ka top number ${k} hai.`) : nx ? tr(`This jug gets the next amount of sugar and comes back as <b>${a[at[j] + 1]}/${a[j]}</b>.`, `Is jug mein cheeni ki agli matra, aur woh <b>${a[at[j] + 1]}/${a[j]}</b> ban kar wapas aata hai.`) : tr(`The next numerator would be ${a[j]} itself, that is no real fraction. This jug is finished.`, `Agla numerator khud ${a[j]} hota, woh asli fraction nahi. Yeh jug khatam.`) });
+      out.push([at[j]++, j]);
+      if (last) { const [i, q] = out.at(-1); S.push({ s: scene(true), v: { answer: `[${a[i]}, ${a[q]}]` }, l: 'done', c: 'g', t: tr(`The answer is ${f(q, i)}`, `Answer ${f(q, i)} hai`), m: tr(`In order: <b>${out.map(([x, y]) => f(y, x)).join(', ')}</b>. The others never had to be compared.`, `Order mein: <b>${out.map(([x, y]) => f(y, x)).join(', ')}</b>. Baaki ko compare karna hi nahi pada.`) }); return S; }
+    }
+  },
+  unit: tr('fractions handled', 'fractions dekhe'),
+  slow: { name: tr('Build all and sort', 'Sab banao aur sort karo'), big: 'O(n² log n)', grow: (n) => n * n * Math.log2(n), count: ({ a: { length: n } }) => { const c = (n * (n - 1)) / 2; return Math.ceil(c * Math.log2(c + 1)); } },
+  fast: { name: tr('Heap, one per jug', 'Heap, har jug ka ek'), big: 'O((n + k) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, k }) => a.length - 1 + k },
+  why: tr('The chart uses k = n. With 1000 numbers there are almost 500,000 fractions, but the heap holds at most 999.', 'Chart mein k = n hai. 1000 numbers mein lagbhag 500,000 fractions hain, par heap mein zyada se zyada 999.'),
+});
+</script>
+</body>
+</html>

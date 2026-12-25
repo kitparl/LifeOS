@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Merge k Sorted Lists · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Merge k Sorted Lists', time: 'O(N log k)', space: 'O(k)',
+  problem: tr('Join k sorted linked lists into one sorted list.', 'k sorted linked lists ko jod kar ek sorted list banao.'),
+  idea: {
+    title: tr('The railway yard', 'Railway yard'),
+    story: tr('Several tracks hold wagons with numbers, small ones in front. A locomotive has to build one long train in order. It only looks at the first wagon of each track and couples the smallest. Then the next wagon on that track is in front. No wagon is copied, only the couplings change.', 'Kai patriyon par number wale wagon khade hain, chhote aage. Engine ko order mein ek lambi train banani hai. Woh har patri ka sirf pehla wagon dekhta hai aur sabse chhota jodta hai. Phir us patri ka agla wagon aage hota hai. Koi wagon copy nahi hota, sirf jod badalte hain.'),
+    map: [[tr('First wagon of each track', 'Har patri ka pehla wagon'), tr('<b class="ty">min-heap</b> with k nodes', 'k nodes ka <b class="ty">min-heap</b>')], [tr('Couple it to the train', 'Train se jodo'), '<b class="tg">tail.next</b> = poll()'], [tr('Next wagon rolls up', 'Agla wagon aage aata hai'), tr('add node.next', 'node.next daalo')]],
+    trick: tr('A <b>dummy</b> locomotive stands in front of the train. So the first wagon needs no special case.', 'Train ke aage ek <b>dummy</b> engine hai. Isliye pehle wagon ke liye alag case nahi chahiye.'),
+    when: [tr('Many sorted linked lists', 'Kai sorted linked lists'), tr('Merge sorted files or logs', 'Sorted files ya logs merge karna'), tr('Reuse nodes, do not copy', 'Nodes reuse karo, copy nahi')],
+    trap: tr('adding an empty list (null) to the heap. The comparator then crashes.', 'khaali list (null) ko heap mein daalna. Comparator crash ho jata hai.'),
+  },
+  legend: [['y', tr('In the heap', 'Heap mein')], ['g', tr('In the train', 'Train mein')]],
+  ask: tr('Which wagon is coupled next?', 'Agla kaunsa wagon judega?'),
+  choices: [],
+  inputs: [{ key: 'lists', label: tr('Lists, comma between (up to 4)', 'Lists, beech mein comma (4 tak)'), value: '1 4 5, 1 3 4, 2 6' }],
+  parse(r) { const L = rows(r.lists, 'Lists', 4, 5, -10000, 10000); if (L.flat().length > 12) throw bad('Use at most 12 numbers in total.', 'Total zyada se zyada 12 numbers lo.'); return { L }; },
+  random: () => ({ lists: Array.from({ length: 3 }, () => randList(rand(2, 4), 1, 20).sort((a, b) => a - b).join(' ')).join(', ') }),
+  cam: { yaw: -.18, pitch: .65 },
+  code: `
+ListNode mergeKLists(ListNode[] lists) {
+    var heap = new PriorityQueue<ListNode>(
+            (a, b) -> a.val - b.val);
+    for (ListNode head : lists)
+        if (head != null) heap.add(head);  //@init
+
+    ListNode dummy = new ListNode(0), tail = dummy;
+    while (!heap.isEmpty()) {
+        tail.next = heap.poll();           //@take
+        tail = tail.next;                  //@take
+        if (tail.next != null)             //@push
+            heap.add(tail.next);           //@push
+    }
+    return dummy.next;                     //@done
+}`,
+  run({ L }) {
+    const S = [], k = L.length, N = L.flat().length, len = Math.max(1, ...L.map((l) => l.length)), at = L.map(() => 0), out = [], tones = ['a', 'b', 'p', 'r'];
+    const z = (r) => -3 + r * 1.25, W = Math.max(1.1, 11 / (N + 1) > 1.25 ? 1.25 : 11 / (N + 1)), zo = z(k) + .5;
+    const scene = (end) => [
+      ...L.flatMap((l, r) => [Tile(`t${r}`, .3, z(r), len * 1.4 + .2, .95, tones[r]), Text(`n${r}`, X(-1, len, 1.4) - .1, .1, z(r), `T${r + 1}`, tones[r], { size: .4 }), ...l.flatMap((x, c) => (c < at[r] ? [] : [Box(`w${r}-${c}`, X(c, len, 1.4) + .3, 0, z(r), x, c === at[r] ? 'y' : tones[r], { h: .42 }), c + 1 < l.length && Link(`k${r}-${c}`, `w${r}-${c}`, `w${r}-${c + 1}`, 'm')]))]),
+      Box('eng', X(0, N + 1, W), 0, zo, 'dummy', 'n', { w: W - .15, h: .6 }), ...out.flatMap(([r, c], q) => [Box(`w${r}-${c}`, X(q + 1, N + 1, W), 0, zo, L[r][c], end ? 'g' : tones[r], { h: .42 }), Link(`g${q}`, q ? `w${out[q - 1].join('-')}` : 'eng', `w${r}-${c}`, 'g')]),
+    ];
+    const V = () => ({ 'heap size': at.filter((c, r) => c < L[r].length).length, 'in the train': out.length });
+    const ch = () => L.map((l, r) => [`T${r + 1}`, at[r] < l.length ? `${l[at[r]]}` : tr('empty', 'khaali'), tones[r]]);
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('The first wagons go into the heap', 'Pehle wagons heap mein'), m: tr(`${N} wagons, but the heap never holds more than ${k}: one for each track. Empty tracks are skipped.`, `${N} wagons, par heap mein kabhi ${k} se zyada nahi: har patri ka ek. Khaali patri chhod do.`) });
+    while (out.length < N) {
+      const live = L.map((_, r) => r).filter((r) => at[r] < L[r].length), v = Math.min(...live.map((r) => L[r][at[r]])), tie = live.filter((r) => L[r][at[r]] === v), r = tie[0], nx = L[r][at[r] + 1];
+      S.push({ s: scene(), ch: ch(), v: V(), ...(tie.length < 2 && k > 1 ? { p: r } : {}), l: nx === undefined ? 'take' : ['take', 'push'], c: tones[r], t: tr(`Couple ${v} from track T${r + 1}`, `Patri T${r + 1} se ${v} jodo`), m: nx === undefined ? tr(`This track is empty now, so nothing new goes into the heap.`, `Yeh patri ab khaali hai, isliye heap mein kuch naya nahi jata.`) : tie.length > 1 ? tr(`${tie.map((q) => `T${q + 1}`).join(' and ')} both offer ${v}, either is fine. Then ${nx} rolls up on T${r + 1}.`, `${tie.map((q) => `T${q + 1}`).join(' aur ')} dono ${v} dete hain, koi bhi chalega. Phir T${r + 1} par ${nx} aage aata hai.`) : tr(`${v} is the smallest first wagon. Then ${nx} rolls up and goes into the heap.`, `${v} sabse chhota pehla wagon hai. Phir ${nx} aage aata hai aur heap mein jata hai.`) });
+      out.push([r, at[r]++]);
+    }
+    S.push({ s: scene(true), v: { answer: `[${out.map(([r, c]) => L[r][c]).join(', ')}]` }, l: 'done', c: 'g', t: tr('The heap is empty: the train is ready', 'Heap khaali: train taiyaar'), m: tr('Return dummy.next, because the dummy itself is not a real wagon.', 'dummy.next return karo, kyunki dummy asli wagon nahi hai.') });
+    return S;
+  },
+  unit: tr('wagons compared', 'wagons compare kiye'),
+  slow: { name: tr('Look at all k tracks each time', 'Har baar saari k patriyan dekho'), big: 'O(N · k)', grow: (n) => n * 100, count: ({ L }) => L.flat().length * L.length },
+  fast: { name: tr('Heap of first wagons', 'Pehle wagons ka heap'), big: 'O(N log k)', grow: (n) => n * Math.log2(100), count: ({ L }) => L.flat().length * Math.ceil(Math.log2(L.length + 1)) },
+  why: tr('The chart uses 100 tracks. The heap needs about 7 comparisons per wagon instead of 100.', 'Chart mein 100 patriyan hain. Heap ko har wagon par 100 ki jagah lagbhag 7 comparison chahiye.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Smallest Element in a Sorted Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Smallest in a Sorted Matrix', time: 'O(k log n)', space: 'O(n)',
+  problem: tr('Rows and columns are sorted. Find the k-th smallest number of the matrix.', 'Rows aur columns sorted hain. Matrix ka k-th smallest number dhoondo.'),
+  idea: {
+    title: tr('Seats in a theatre', 'Theatre ki seats'),
+    story: tr('In this theatre seats get more expensive to the right and to the front rows. Guests always buy the cheapest seat. In the beginning only the corner seat can be the cheapest. When it is sold, the seat to its right and the first seat of the next row come into question.', 'Is theatre mein seats right ki taraf aur agli rows mein mehngi hoti hain. Log hamesha sabse sasti seat lete hain. Shuru mein sirf kone wali seat sabse sasti ho sakti hai. Woh biki to uske right wali aur agli row ki pehli seat bhi mauka pati hai.'),
+    map: [[tr('Seats that may be next', 'Jo agli ho sakti hain'), tr('<b class="ty">min-heap</b>, one per row', '<b class="ty">min-heap</b>, har row ki ek')], [tr('Seat sold', 'Seat bik gayi'), 'poll()'], [tr('New candidates', 'Naye candidates'), tr('Right neighbour, and row below at column 0', 'Right padosi, aur column 0 par agli row')]],
+    trick: tr('The columns are sorted too. So row r + 1 is <b>not needed</b> before the first seat of row r is sold.', 'Columns bhi sorted hain. Isliye row r ki pehli seat bikne se pehle row r + 1 ki <b>zaroorat nahi</b>.'),
+    when: [tr('Rows and columns sorted', 'Rows aur columns sorted'), tr('K-th smallest, small k', 'K-th smallest, chhota k'), tr('Grow from one corner', 'Ek kone se badhna')],
+    trap: tr('thinking the k-th smallest is at a fixed place, such as row k / n. Only the corners are certain.', 'yeh sochna ki k-th smallest kisi fixed jagah par hai, jaise row k / n. Sirf kone pakke hain.'),
+  },
+  legend: [['y', tr('In the heap', 'Heap mein')], ['a', tr('Sold', 'Bik gayi')], ['g', tr('Number k', 'Number k')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('In which row is the next cheapest seat?', 'Agli sabse sasti seat kis row mein hai?'),
+  choices: [],
+  inputs: [{ key: 'matrix', label: tr('Rows, comma between (up to 4×4)', 'Rows, beech mein comma (4×4 tak)'), value: '1 5 9, 3 8 11, 6 12 14' }, { key: 'k', label: 'k', value: '6' }],
+  parse(r) {
+    const g = rows(r.matrix, 'Matrix', 4, 4, -9999, 9999), n = g.length; if (g.some((q) => q.length !== n)) throw bad('The matrix must be square, for example 3 rows with 3 numbers.', 'Matrix square ho, jaise 3 rows mein 3 numbers.');
+    g[0].forEach((_, c) => sorted(g.map((q) => q[c]), `Column ${c + 1}`)); return { g, k: int(r.k, 'k', 1, n * n) };
+  },
+  random() { const n = rand(3, 4), g = Array.from({ length: n }, () => []); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) g[r][c] = Math.max(r ? g[r - 1][c] : 0, c ? g[r][c - 1] : 0) + rand(1, 5); return { matrix: g.map((q) => q.join(' ')).join(', '), k: String(rand(5, 8)) }; },
+  cam: { yaw: -.3, pitch: .75 },
+  code: `
+int kthSmallest(int[][] matrix, int k) {
+    int n = matrix.length;
+    // heap entry: {row, column}
+    var heap = new PriorityQueue<int[]>((a, b) ->
+            Integer.compare(matrix[a[0]][a[1]],
+                            matrix[b[0]][b[1]]));
+    heap.add(new int[] {0, 0});            //@init
+
+    while (--k > 0) {
+        int[] top = heap.poll();           //@take
+        int r = top[0], c = top[1];        //@take
+        if (c + 1 < n)                     //@right
+            heap.add(new int[] {r, c + 1}); //@right
+        if (c == 0 && r + 1 < n)           //@down
+            heap.add(new int[] {r + 1, 0}); //@down
+    }
+    int[] top = heap.peek();               //@done
+    return matrix[top[0]][top[1]];         //@done
+}`,
+  run({ g, k }) {
+    const S = [], n = g.length, out = [], tones = ['a', 'b', 'p', 'r'], digits = Math.max(...g.flat().map((x) => String(x).length)), G = Math.max(1.2, digits * .24), key = ([r, c]) => `${r}-${c}`; let heap = [[0, 0]]; const val = ([r, c]) => g[r][c];
+    const scene = (end) => [
+      ...g.flatMap((q, r) => q.map((x, c) => { const i = out.findIndex((p) => key(p) === `${r}-${c}`), live = heap.some((p) => key(p) === `${r}-${c}`), hit = end && i === k - 1; return Box(`g${r}-${c}`, X(c, n, G), hit ? .3 : 0, X(r, n, 1.2) - .6, x, hit ? 'g' : i >= 0 ? 'a' : live ? 'y' : 'n', { w: G - .16, d: 1.02, h: live ? .49 : .3, o: i >= 0 || live ? 1 : .6 }); })),
+      ...g.map((_, r) => Text(`r${r}`, X(-1, n, G) - .2, .1, X(r, n, 1.2) - .6, `ROW ${r + 1}`, 'm', { size: .3 })), Text('cnt', 0, .1, X(n, n, 1.2) + .1, `${out.length} of ${k}`, end ? 'g' : 'm', { size: .5 }),
+    ];
+    const V = () => ({ k: k - out.length, 'heap size': heap.length });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('Only the corner is in the heap', 'Heap mein sirf kona hai'), m: tr(`${g[0][0]} is the smallest of all: everything else lies to its right or below.`, `${g[0][0]} sabse chhota hai: baaki sab uske right ya neeche hai.`) });
+    for (;;) {
+      heap.sort((a, b) => val(a) - val(b) || a[0] - b[0]);
+      const t = heap[0], [r, c] = t, v = val(t), tie = heap.filter((p) => val(p) === v).length > 1, place = out.length + 1, last = place === k, add = [];
+      if (!last) { if (c + 1 < n) add.push([r, c + 1]); if (!c && r + 1 < n) add.push([r + 1, 0]); }
+      S.push({ s: scene(), ch: g.map((_, q) => { const p = heap.find((h) => h[0] === q); return [`Row ${q + 1}`, p ? `${val(p)}` : '–', tones[q]]; }), v: V(), ...(tie || n < 2 ? {} : { p: r }), l: last ? 'done' : ['take', ...(c + 1 < n ? ['right'] : []), ...(!c && r + 1 < n ? ['down'] : [])], c: last ? 'g' : tones[r], t: tr(`Number ${place}: ${v}`, `Number ${place}: ${v}`), m: last ? tr(`${k - 1} smaller or equal seats are sold. The top of the heap is number ${k}.`, `${k - 1} chhoti ya barabar seats bik chuki. Heap ka top number ${k} hai.`) : add.length === 2 ? tr(`${val(add[0])} on the right comes in. Row ${r + 2} opens too, with ${val(add[1])}.`, `Right wala ${val(add[0])} aata hai. Row ${r + 2} bhi khulti hai, ${val(add[1])} ke saath.`) : add.length ? (add[0][0] === r ? tr(`Its right neighbour ${val(add[0])} takes its place in the heap.`, `Uska right padosi ${val(add[0])} heap mein uski jagah leta hai.`) : tr(`Row ${r + 2} opens with ${val(add[0])}.`, `Row ${r + 2}, ${val(add[0])} ke saath khulti hai.`)) : tr(`Row ${r + 1} is finished. No new seat comes in.`, `Row ${r + 1} poori ho gayi. Koi nayi seat nahi aati.`) });
+      heap.shift(); out.push(t); heap.push(...add);
+      if (last) { S.push({ s: scene(true), v: { answer: v }, l: 'done', c: 'g', t: tr(`The answer is ${v}`, `Answer ${v} hai`), m: tr(`The heap held at most one seat per row, never more than ${n}.`, `Heap mein har row ki zyada se zyada ek seat thi, kabhi ${n} se zyada nahi.`) }); return S; }
+    }
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Put all in one list and sort', 'Sab ek list mein, phir sort'), big: 'O(n² log n)', grow: (n) => n * n * 2 * Math.log2(n), count: ({ g }) => { const n = g.length ** 2; return Math.ceil(n * Math.log2(n + 1)); } },
+  fast: { name: tr('Heap from the corner', 'Kone se heap'), big: 'O(k log n)', grow: (n) => n * Math.log2(n), count: ({ g, k }) => Math.min(g.length ** 2, 2 * k) },
+  why: tr('The chart uses k = n. For a very large k a binary search on the value is even better: O(n log(max − min)).', 'Chart mein k = n hai. Bahut bade k ke liye value par binary search aur behtar hai: O(n log(max − min)).'),
+});
+</script>
+</body>
+</html>

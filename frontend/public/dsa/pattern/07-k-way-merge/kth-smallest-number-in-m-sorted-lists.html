@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Smallest Number in M Sorted Lists · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Smallest in M Sorted Lists', time: 'O((m + k) log m)', space: 'O(m)',
+  problem: tr('Which number would be at place k if all sorted lists were merged?', 'Saari sorted lists merge hon to k-th jagah par kaunsa number hoga?'),
+  idea: {
+    title: tr('A race in several groups', 'Kai groups ki race'),
+    story: tr('A run was held in groups. Each group has its own list of times, the fastest first. Who came in at place k overall? You do not have to sort everybody. Give out the places one by one: 1st, 2nd, 3rd … and stop as soon as place k is reached.', 'Race groups mein hui. Har group ki apni time list hai, sabse tez pehle. Overall k-th jagah kiski hai? Sabko sort karne ki zaroorat nahi. Ek-ek karke jagah do: 1st, 2nd, 3rd … aur k-th aate hi ruk jao.'),
+    map: [[tr('Best runner not yet placed', 'Bacha hua sabse tez'), tr('One <b class="ty">head</b> per list in the heap', 'Heap mein har list ka ek <b class="ty">head</b>')], [tr('Give out a place', 'Ek jagah do'), 'poll()'], [tr('Place k is reached', 'k-th jagah aa gayi'), '<b class="tg">peek()</b>']],
+    trick: tr('Throw away exactly <b>k − 1</b> numbers. The next top of the heap is the answer, whatever comes later.', 'Theek <b>k − 1</b> numbers hatao. Heap ka agla top hi answer hai, baad mein jo bhi ho.'),
+    when: [tr('K-th smallest in several lists', 'Kai lists mein k-th smallest'), tr('Only the start is needed', 'Sirf shuru ka hissa chahiye'), tr('Median of many sorted lists', 'Kai sorted lists ka median')],
+    trap: tr('counting equal numbers only once. Two runners with the same time take <b>two</b> places.', 'same numbers ko ek hi baar ginna. Same time wale do runners <b>do</b> jagah lete hain.'),
+  },
+  legend: [['y', tr('In the heap', 'Heap mein')], ['m', tr('Placed', 'Jagah mil gayi')], ['g', tr('Place k', 'k-th jagah')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Who gets the next place?', 'Agli jagah kise milegi?'),
+  choices: [],
+  inputs: [{ key: 'lists', label: tr('Lists, comma between (up to 4)', 'Lists, beech mein comma (4 tak)'), value: '2 6 8, 3 7 9, 1 4 5' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) { const L = rows(r.lists, 'Lists', 4, 5, -100000, 100000), N = L.flat().length; if (!N) throw bad('Enter at least one number.', 'Kam se kam ek number daalo.'); return { L, k: int(r.k, 'k', 1, N) }; },
+  random() { const L = Array.from({ length: rand(3, 4) }, () => randList(rand(2, 4), 1, 30).sort((a, b) => a - b)); return { lists: L.map((l) => l.join(' ')).join(', '), k: String(rand(4, 6)) }; },
+  cam: { yaw: -.18, pitch: .65 },
+  code: `
+int kthSmallest(int[][] lists, int k) {
+    // heap entry: {list, index}
+    var heap = new PriorityQueue<int[]>((a, b) ->
+            lists[a[0]][a[1]] - lists[b[0]][b[1]]);
+    for (int i = 0; i < lists.length; i++)
+        if (lists[i].length > 0)           //@init
+            heap.add(new int[] {i, 0});    //@init
+
+    while (--k > 0) {
+        int[] top = heap.poll();           //@take
+        top[1]++;                          //@take
+        if (top[1] < lists[top[0]].length) //@push
+            heap.add(top);                 //@push
+    }
+    int[] top = heap.peek();               //@done
+    return lists[top[0]][top[1]];          //@done
+}`,
+  run({ L, k }) {
+    const S = [], m = L.length, len = Math.max(...L.map((l) => l.length)), at = L.map(() => 0), out = [], tones = ['a', 'b', 'p', 'r'], digits = Math.max(...L.flat().map((x) => String(x).length)), G = Math.max(1.15, digits * .22), W = Math.max(.95, Math.min(1.15, 11 / k), digits * .2);
+    const z = (r) => -3 + r * 1.15, zo = z(m) + .55;
+    const scene = (end) => [
+      ...L.flatMap((l, r) => [Text(`n${r}`, X(-1, len, G) - .2, .1, z(r), `L${r + 1}`, tones[r], { size: .42 }), Tile(`t${r}`, 0, z(r), len * G + .1, 1.02, tones[r]), ...l.flatMap((x, c) => (c < at[r] ? [] : [Box(`w${r}-${c}`, X(c, len, G), 0, z(r), x, c === at[r] ? 'y' : tones[r], { w: G - .18, h: .45, o: c === at[r] ? 1 : .7 })]))]),
+      ...Array.from({ length: k }, (_, q) => [Tile(`p${q}`, X(q, k, W), zo, W - .08, 1, q === k - 1 ? 'g' : 'n'), Text(`q${q}`, X(q, k, W), 0, zo + .85, `${q + 1}`, q === k - 1 ? 'g' : 'm', { size: q === k - 1 ? .5 : .32 })]).flat(), ...out.map(([r, c], q) => Box(`w${r}-${c}`, X(q, k, W), 0, zo, L[r][c], end && q === k - 1 ? 'g' : 'n', { w: W - .14, h: .45 })),
+    ];
+    const V = () => ({ k: k - out.length, 'heap size': at.filter((c, r) => c < L[r].length).length });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('The first of each list goes into the heap', 'Har list ka pehla heap mein'), m: tr(`Below are ${k} places. The number that lands in place ${k} is the answer.`, `Neeche ${k} jagah hain. Jo number jagah ${k} par aaye wahi answer hai.`) });
+    for (;;) {
+      const live = L.map((_, r) => r).filter((r) => at[r] < L[r].length), v = Math.min(...live.map((r) => L[r][at[r]])), tie = live.filter((r) => L[r][at[r]] === v), r = tie[0], nx = L[r][at[r] + 1], place = out.length + 1, last = place === k;
+      S.push({ s: scene(), ch: L.map((l, q) => [`L${q + 1}`, at[q] < l.length ? `${l[at[q]]}` : tr('empty', 'khaali'), tones[q]]), v: V(), ...(tie.length < 2 && m > 1 ? { p: r } : {}), l: last ? 'done' : nx === undefined ? 'take' : ['take', 'push'], c: last ? 'g' : tones[r], t: tr(`Place ${place}: ${v} from L${r + 1}`, `Jagah ${place}: L${r + 1} se ${v}`), m: last ? tr(`k − 1 = ${k - 1} numbers are gone. Now only look at the top, there is no need to go on.`, `k − 1 = ${k - 1} numbers nikal chuke. Ab sirf top dekho, aage jaane ki zaroorat nahi.`) : tie.length > 1 ? tr(`${v} is there more than once. Each one takes its own place, so the order does not matter.`, `${v} ek se zyada baar hai. Har ek apni jagah leta hai, isliye order se fark nahi.`) : nx === undefined ? tr(`L${r + 1} is used up. The heap gets smaller by one.`, `L${r + 1} khatam. Heap ek se chhota hota hai.`) : tr(`It is the smallest top. L${r + 1} moves on, ${nx} goes into the heap.`, `Yeh sabse chhota top hai. L${r + 1} aage badhta hai, ${nx} heap mein jata hai.`) });
+      out.push([r, at[r]++]); if (last) { S.push({ s: scene(true), v: { answer: v }, l: 'done', c: 'g', t: tr(`Number ${k} is ${v}`, `Number ${k} hai ${v}`), m: tr(`${L.flat().length - k} of ${L.flat().length} numbers never got a place. That is the time we saved.`, `${L.flat().length} mein se ${L.flat().length - k} numbers ko jagah deni hi nahi padi. Yahi bacha hua time hai.`) }); return S; }
+    }
+  },
+  unit: tr('numbers handled', 'numbers dekhe'),
+  slow: { name: tr('Join all and sort', 'Sab jodo aur sort karo'), big: 'O(N log N)', grow: (n) => n * Math.log2(n), count: ({ L }) => { const n = L.flat().length; return Math.ceil(n * Math.log2(n + 1)); } },
+  fast: { name: tr('Heap, stop at k', 'Heap, k par ruko'), big: 'O((m + k) log m)', grow: (n) => (10 + n / 10) * Math.log2(10), count: ({ L, k }) => L.filter((l) => l.length).length + 2 * (k - 1) + 1 },
+  why: tr('The chart uses 10 lists and k = N / 10. The smaller k is, the more work is saved.', 'Chart mein 10 lists aur k = N / 10 hai. k jitna chhota, utna kaam bachta hai.'),
+});
+</script>
+</body>
+</html>

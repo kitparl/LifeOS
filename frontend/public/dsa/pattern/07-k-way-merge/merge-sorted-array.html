@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Merge Sorted Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Merge Sorted Array', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('nums1 has free places at the end. Merge nums2 into it, sorted, without a new array.', 'nums1 ke ant mein khaali jagah hai. nums2 ko usme sorted merge karo, bina naye array ke.'),
+  idea: {
+    title: tr('A bookshelf filled from the right', 'Right se bharti bookshelf'),
+    story: tr('Your shelf has books by height and free space on the right. A friend brings more books, also by height. If you start on the left, you must push all books aside. Start on the right instead: put the tallest book of both groups into the last free place, then the next one.', 'Tumhari shelf par books height ke order mein hain, right mein khaali jagah. Dost aur books laata hai, woh bhi order mein. Left se shuru karo to saari books khiskani padti hain. Right se shuru karo: dono mein sabse lambi book aakhri khaali jagah par, phir agli.'),
+    map: [[tr('Your tallest book', 'Tumhari sabse lambi book'), '<b class="ta">i = m − 1</b>'], [tr('Your friend’s tallest', 'Dost ki sabse lambi'), '<b class="tb">j = n − 1</b>'], [tr('Last free place', 'Aakhri khaali jagah'), '<b class="ty">k = m + n − 1</b>']],
+    trick: tr('From the right you only ever write into <b>free or already moved</b> places. Nothing is overwritten.', 'Right se tum sirf <b>khaali ya pehle hi khaali hui</b> jagah par likhte ho. Kuch bhi mitta nahi.'),
+    when: [tr('Merge inside one array', 'Ek hi array ke andar merge'), tr('Free space is at the end', 'Khaali jagah ant mein hai'), tr('No extra memory allowed', 'Extra memory allowed nahi')],
+    trap: tr('stopping when nums1 is used up. The rest of <b>nums2</b> must still be copied.', 'nums1 khatam hote hi ruk jana. <b>nums2</b> ka baaki hissa ab bhi copy karna hai.'),
+  },
+  legend: [['a', 'nums1'], ['b', 'nums2'], ['g', tr('In its final place', 'Final jagah par')]],
+  ask: tr('Which one goes into place k?', 'Jagah k par kaun jayega?'),
+  choices: [['nums1[i]', tr('it is larger', 'yeh bada hai'), 'a'], ['nums2[j]', tr('larger, equal or alone', 'bada, barabar ya akela'), 'b']],
+  inputs: [{ key: 'nums1', label: tr('nums1 (last n are free)', 'nums1 (aakhri n khaali)'), value: '1, 4, 7, 0, 0, 0' }, { key: 'm', label: 'm', value: '3' }, { key: 'nums2', label: tr('nums2 (sorted)', 'nums2 (sorted)'), value: '2, 5, 6' }, { key: 'n', label: 'n', value: '3' }],
+  parse(r) {
+    const m = int(r.m, 'm', 0, 10), n = int(r.n, 'n', 0, 10); if (m + n < 1 || m + n > 10) throw bad('m + n must be from 1 to 10.', 'm + n 1 se 10 ke beech ho.');
+    return { a: sorted(ints(r.nums1, 'nums1', m + n, m + n, -9999, 9999).slice(0, m), 'nums1'), b: sorted(ints(r.nums2, 'nums2', n, n, -9999, 9999), 'nums2') };
+  },
+  random() { const m = rand(2, 4), n = rand(2, 4), up = (k) => randList(k, 1, 20).sort((x, y) => x - y); return { nums1: [...up(m), ...Array(n).fill(0)].join(', '), m: String(m), nums2: up(n).join(', '), n: String(n) }; },
+  cam: { yaw: -.16, pitch: .5 },
+  code: `
+void merge(int[] nums1, int m, int[] nums2, int n) {
+    int i = m - 1;                         //@init
+    int j = n - 1;                         //@init
+    for (int k = m + n - 1; j >= 0; k--) {
+        if (i >= 0 && nums1[i] > nums2[j]) {
+            nums1[k] = nums1[i];           //@one
+            i--;                           //@one
+        } else {
+            nums1[k] = nums2[j];           //@two
+            j--;                           //@two
+        }
+    }
+    // j < 0: the rest of nums1 is in place //@done
+}`,
+  run({ a, b }) {
+    const S = [], m = a.length, n = b.length, N = m + n, at = a.map((_, q) => q), bt = b.map(() => -1), G = 1.12; let i = m - 1, j = n - 1;
+    const scene = (k, end) => [
+      ...Array.from({ length: N }, (_, q) => Tile(`p${q}`, X(q, N, G), -1, 1.02, 1.02, q === k ? 'y' : 'n')), ...Array.from({ length: N }, (_, q) => Text(`q${q}`, X(q, N, G), 0, q === k ? -1 : -.15, q === k ? 'k' : `${q}`, q === k ? 'y' : 'm', { size: q === k ? .5 : .3 })),
+      ...a.map((x, q) => Box(`a${q}`, X(at[q], N, G), 0, -1, x, end || q > i ? 'g' : 'a')), ...b.map((x, q) => (bt[q] < 0 ? Box(`b${q}`, X(q, n, G), 0, 2.4, x, 'b') : Box(`b${q}`, X(bt[q], N, G), 0, -1, x, 'g'))),
+      !end && i >= 0 && Pin('i', X(at[i], N, G), .8, -1, 'i', 'a'), !end && j >= 0 && Pin('j', X(j, n, G), .8, 2.4, 'j', 'b'), Text('n1', X(-1, N, G) - .2, .1, -1, 'nums1', 'a', { size: .36 }), n > 0 && Text('n2', X(-1, n, G) - .2, .1, 2.4, 'nums2', 'b', { size: .36 }),
+    ];
+    S.push({ s: scene(), v: { i, j, k: N - 1 }, l: 'init', c: 'n', t: tr('Look at both ends', 'Dono ke ant dekho'), m: tr(`The largest number of all must be at one of the two ends. It belongs into place ${N - 1}.`, `Sabse bada number do mein se ek ant par hi hai. Uski jagah ${N - 1} hai.`) });
+    for (let k = N - 1; j >= 0; k--) {
+      const one = i >= 0 && a[i] > b[j], x = one ? a[i] : b[j];
+      S.push({ s: scene(k), v: { i, j, k }, e: i >= 0 ? `${chip(a[i], 'a')}${op(one ? '&gt;' : '≤')}${chip(b[j], 'b')}` : '', l: one ? 'one' : 'two', c: one ? 'a' : 'b', p: one ? 0 : 1, t: tr(`${x} goes into place ${k}`, `${x} jagah ${k} par`), m: one ? tr(`nums1 has the larger one. Its old place ${i} is free for later now.`, `nums1 wala bada hai. Uski purani jagah ${i} ab baad ke liye khaali hai.`) : i < 0 ? tr('nums1 is used up. Only numbers of nums2 are left, so copy them.', 'nums1 khatam hai. Sirf nums2 ke numbers bache hain, to unhe copy karo.') : a[i] === b[j] ? tr(`Both are equal, so either would do. We take the one of nums2.`, `Dono barabar hain, koi bhi chalega. Hum nums2 wala lete hain.`) : tr(`nums2 has the larger one. Copy it and move j one to the left.`, `nums2 wala bada hai. Use copy karo aur j ko ek left le jao.`) });
+      if (one) at[i--] = k; else bt[j--] = k;
+    }
+    const out = []; a.forEach((x, q) => { out[at[q]] = x; }); b.forEach((x, q) => { out[bt[q]] = x; });
+    S.push({ s: scene(undefined, true), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('nums2 is empty: done', 'nums2 khaali: ho gaya'), m: i >= 0 ? tr(`The first ${i + 1} of nums1 never moved. They are smaller and already in place.`, `nums1 ke pehle ${i + 1} hile hi nahi. Woh chhote hain aur pehle se sahi jagah par.`) : tr('Every number was written exactly once, and no new array was needed.', 'Har number theek ek baar likha gaya, aur naya array nahi laga.') });
+    return S;
+  },
+  unit: tr('numbers moved', 'numbers khiskaye'),
+  slow: { name: tr('Insert each one from the left', 'Har ek ko left se daalo'), big: 'O(m · n)', grow: (n) => n * n / 4, count: ({ a, b }) => b.reduce((s, x, q) => s + 1 + a.filter((y) => y > x).length, 0) },
+  fast: { name: tr('Fill from the right', 'Right se bharo'), big: 'O(m + n)', grow: (n) => n, count: ({ a, b }) => b.length + a.filter((x) => x > b[0]).length },
+  why: tr('Each book moves at most once, straight to its final place.', 'Har book zyada se zyada ek baar hilti hai, seedha apni final jagah par.'),
+});
+</script>
+</body>
+</html>

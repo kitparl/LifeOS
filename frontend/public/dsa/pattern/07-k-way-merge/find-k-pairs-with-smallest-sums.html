@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find K Pairs with Smallest Sums · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'K Pairs with Smallest Sums', time: 'O(k log k)', space: 'O(k)',
+  problem: tr('Take one number from each sorted array. Find the k pairs with the smallest sums.', 'Har sorted array se ek number lo. Sabse chhote sum wali k jodiyan dhoondo.'),
+  idea: {
+    title: tr('The cheapest menus', 'Sabse saste menu'),
+    story: tr('A snack bar sells dishes and drinks, both listed by price. You want the k cheapest menus of one dish and one drink. For each dish the cheapest menu has the cheapest drink. Only after you have used that one, its next drink becomes interesting.', 'Snack bar mein dishes aur drinks hain, dono price ke order mein. Tumhe ek dish aur ek drink ke k sabse saste menu chahiye. Har dish ka sabse sasta menu sabse saste drink ke saath hai. Use lene ke baad hi uska agla drink kaam ka hota hai.'),
+    map: [[tr('One line per dish', 'Har dish ki ek line'), tr('Row i: nums1[i] + every drink', 'Row i: nums1[i] + har drink')], [tr('Best menu of each line', 'Har line ka best menu'), tr('One entry per row in the <b class="ty">heap</b>', '<b class="ty">Heap</b> mein har row ki ek entry')], [tr('Next drink', 'Agla drink'), 'j + 1']],
+    trick: tr('Each row is a sorted list that is <b>never written down</b>. So this is k-way merge with imaginary lists.', 'Har row ek sorted list hai jo <b>kabhi likhi nahi jati</b>. Yaani khayali lists ka k-way merge.'),
+    when: [tr('Pairs from two sorted arrays', 'Do sorted arrays ki jodiyan'), tr('Only the k best are needed', 'Sirf k best chahiye'), tr('All pairs would be too many', 'Saari jodiyan bahut zyada hon')],
+    trap: tr('comparing with a − b. With sums near two billion this overflows. Use <b>Integer.compare</b>.', 'a − b se compare karna. Do arab ke paas ke sums mein overflow hota hai. <b>Integer.compare</b> use karo.'),
+  },
+  legend: [['y', tr('In the heap', 'Heap mein')], ['g', tr('Chosen', 'Chuna hua')], ['n', tr('Not computed yet', 'Abhi nikala nahi')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which row has the cheapest menu now?', 'Ab kis row mein sabse sasta menu hai?'),
+  choices: [],
+  inputs: [{ key: 'nums1', label: tr('nums1, sorted (1 to 4)', 'nums1, sorted (1 se 4)'), value: '1, 5, 8' }, { key: 'nums2', label: tr('nums2, sorted (1 to 5)', 'nums2, sorted (1 se 5)'), value: '2, 4, 9' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) { const a = sorted(ints(r.nums1, 'nums1', 1, 4, -99, 99), 'nums1'), b = sorted(ints(r.nums2, 'nums2', 1, 5, -99, 99), 'nums2'); return { a, b, k: int(r.k, 'k', 1, Math.min(10, a.length * b.length)) }; },
+  random() { const up = (n) => randList(n, 1, 15).sort((x, y) => x - y).join(', '); return { nums1: up(rand(3, 4)), nums2: up(rand(3, 4)), k: String(rand(4, 7)) }; },
+  cam: { yaw: -.2, pitch: .8 },
+  code: `
+List<List<Integer>> kSmallestPairs(int[] nums1,
+        int[] nums2, int k) {
+    // heap entry: {sum, i, j}
+    var heap = new PriorityQueue<int[]>(
+            (x, y) -> Integer.compare(x[0], y[0]));
+    for (int i = 0; i < nums1.length && i < k; i++)
+        heap.add(new int[] {nums1[i] + nums2[0], i, 0}); //@init
+
+    var out = new ArrayList<List<Integer>>();
+    while (out.size() < k) {
+        int[] top = heap.poll();           //@take
+        int i = top[1], j = top[2] + 1;    //@take
+        out.add(List.of(nums1[i], nums2[j - 1])); //@take
+        if (j < nums2.length)              //@push
+            heap.add(new int[] {           //@push
+                nums1[i] + nums2[j], i, j}); //@push
+    }
+    return out;                            //@done
+}`,
+  run({ a, b, k }) {
+    const S = [], m = a.length, n = b.length, at = a.map((_, i) => (i < k ? 0 : -1)), out = [], tones = ['a', 'b', 'p', 'r'], G = 1.35, x = (c) => X(c + 1, n + 1, G), z = (r) => -2.2 + r * 1.08, zo = z(m) + .75, W = Math.max(1.15, Math.min(1.35, 11 / k));
+    const scene = (end) => [
+      ...b.map((v, c) => Box(`d${c}`, x(c), 0, z(-1) - .15, v, 'n', { w: 1.1, h: .35 })), Text('dl', x(-1), .1, z(-1) - .15, 'nums2 →', 'm', { size: .3 }), ...a.map((v, r) => Box(`f${r}`, x(-1), 0, z(r), v, tones[r], { w: 1.1, h: .35 })),
+      ...a.flatMap((u, r) => b.map((v, c) => { const got = out.some(([p, q]) => p === r && q === c), live = at[r] === c; return got || live ? Box(`c${r}-${c}`, x(c), 0, z(r), u + v, got ? 'g' : 'y', { w: 1.1, h: .45, o: got && !end ? .75 : 1 }) : Tile(`c${r}-${c}`, x(c), z(r), 1.1, .87, 'n'); })),
+      ...out.map(([r, c], q) => Box(`o${q}`, X(q, k, W), 0, zo, `${a[r]}, ${b[c]}`, 'g', { w: W - .1, h: .45 })), Tile('ot', 0, zo, k * W + .15, 1.15, 'g', { t: 'OUT' }),
+    ];
+    const V = () => ({ 'heap size': at.filter((c) => c >= 0 && c < n).length, found: out.length });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('Each row starts with the first of nums2', 'Har row nums2 ke pehle se shuru'), m: tr(`Rows are nums1, columns are nums2. ${m > k ? `Only the first ${k} rows can matter. ` : ''}Grey cells are not even computed.`, `Rows nums1 hain, columns nums2. ${m > k ? `Sirf pehli ${k} rows kaam ki hain. ` : ''}Grey cells nikale bhi nahi gaye.`) });
+    while (out.length < k) {
+      const live = a.map((_, r) => r).filter((r) => at[r] >= 0 && at[r] < n), sum = (r) => a[r] + b[at[r]], v = Math.min(...live.map(sum)), tie = live.filter((r) => sum(r) === v), r = tie[0], c = at[r];
+      S.push({ s: scene(), ch: a.map((_, q) => [`Row ${q + 1}`, live.includes(q) ? `${a[q]} + ${b[at[q]]} = ${sum(q)}` : '–', tones[q]]), v: V(), ...(tie.length < 2 && m > 1 ? { p: r } : {}), l: c + 1 < n ? ['take', 'push'] : 'take', c: tones[r], t: tr(`Take ${a[r]} + ${b[c]} = ${v}`, `${a[r]} + ${b[c]} = ${v} lo`), m: c + 1 < n ? tr(`${tie.length > 1 ? 'Another row has the same sum, either is fine' : 'It is the smallest sum in the heap'}. Row ${r + 1} moves on to ${a[r]} + ${b[c + 1]} = ${a[r] + b[c + 1]}.`, `${tie.length > 1 ? 'Doosri row ka sum bhi same hai, koi bhi chalega' : 'Heap mein yahi sabse chhota sum hai'}. Row ${r + 1} aage: ${a[r]} + ${b[c + 1]} = ${a[r] + b[c + 1]}.`) : tr(`Row ${r + 1} has no more partners, so nothing new goes into the heap.`, `Row ${r + 1} mein aur jodi nahi, isliye heap mein kuch naya nahi jata.`) });
+      out.push([r, c]); at[r]++;
+    }
+    const used = out.length + at.filter((c) => c >= 0 && c < n).length;
+    S.push({ s: scene(true), v: { answer: `[${out.map(([r, c]) => `[${a[r]}, ${b[c]}]`).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${k} pair${k > 1 ? 's' : ''} found`, `${k} jodiyan mil gayi`), m: tr(`Only ${used} of ${m * n} sums were computed. All others are at least as large.`, `${m * n} mein se sirf ${used} sums nikale. Baaki sab kam se kam itne bade hain.`) });
+    return S;
+  },
+  unit: tr('sums computed', 'sums nikale'),
+  slow: { name: tr('All pairs, then sort', 'Saari jodiyan, phir sort'), big: 'O(m·n log(m·n))', grow: (n) => n * n * 2 * Math.log2(n), count: ({ a, b }) => a.length * b.length },
+  fast: { name: tr('Heap, one per row', 'Heap, har row ka ek'), big: 'O(k log k)', grow: (n) => n * Math.log2(n), count: ({ a, b, k }) => Math.min(a.length * b.length, Math.min(a.length, k) + k) },
+  why: tr('With 100,000 numbers in each array there are ten billion pairs. The heap touches about 2 · k of them.', 'Har array mein 100,000 numbers hon to das arab jodiyan hain. Heap unme se lagbhag 2 · k ko chhuta hai.'),
+});
+</script>
+</body>
+</html>

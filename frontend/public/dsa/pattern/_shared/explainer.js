@@ -123,6 +123,17 @@ function ranges(s, name, min, max, top, least = 0) {
     return [+m[1], +m[2]];
   });
 }
+/** Returns the list, or fails when it does not go from small to big. */
+function sorted(a, name) {
+  if (a.some((x, i) => i && x < a[i - 1])) throw bad(`${name} must go from small to big.`, `${name} chhote se bade order mein hona chahiye.`);
+  return a;
+}
+/** "1 4 5, 1 3 4" as sorted rows. A row may be empty. */
+function rows(s, name, max, len, lo, hi) {
+  const parts = s.split(',').map((p) => p.trim().split(/\s+/).filter(Boolean));
+  if (parts.length > max || parts.some((p) => p.length > len)) throw bad(`${name}: at most ${max} rows with ${len} numbers each, like 1 4, 2 6.`, `${name}: zyada se zyada ${max} rows, har ek mein ${len} numbers, jaise 1 4, 2 6.`);
+  return parts.map((p, i) => sorted(p.map((x) => int(x, name, lo, hi)), `Row ${i + 1}`));
+}
 function letters(s, name, min, max, re = /^[a-z]+$/) {
   s = s.trim();
   if (s.length < min || s.length > max || !re.test(s)) throw bad(`${name}: use ${min} to ${max} valid characters (example in the box).`, `${name}: ${min} se ${max} sahi characters daalo (example box mein hai).`);

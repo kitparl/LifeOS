@@ -130,6 +130,15 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'trapping-rain-water-ii',
     'last-stone-weight',
   ],
+  '07-k-way-merge': [
+    'merge-sorted-array',
+    'merge-k-sorted-lists',
+    'kth-smallest-number-in-m-sorted-lists',
+    'find-k-pairs-with-smallest-sums',
+    'kth-smallest-element-in-a-sorted-matrix',
+    'k-th-smallest-prime-fraction',
+    'super-ugly-number',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super Ugly Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Super Ugly Number', time: 'O(n · p log p)', space: 'O(n + p)',
+  problem: tr('Numbers built only from the given primes, in order, starting with 1. Find the n-th.', 'Sirf diye gaye primes se bane numbers, order mein, 1 se shuru. n-th dhoondo.'),
+  idea: {
+    title: tr('Robots on a number line', 'Number line par robots'),
+    story: tr('Each prime has a robot. It stands on a number of the finished list and offers “this number times my prime”. The smallest offer is written at the end of the list. The robot that made it takes one step forward. So the list feeds its own robots.', 'Har prime ka ek robot hai. Woh taiyaar list ke ek number par khada hokar offer deta hai: “yeh number guna mera prime”. Sabse chhota offer list ke ant mein likha jata hai. Jisne diya woh robot ek kadam aage badhta hai. Yaani list khud apne robots ko chalati hai.'),
+    map: [[tr('Offer of a robot', 'Robot ka offer'), '<b class="ty">prime × ugly[index]</b>'], [tr('Smallest offer', 'Sabse chhota offer'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')], [tr('One step forward', 'Ek kadam aage'), 'index + 1']],
+    trick: tr('ugly × 2 is a sorted list, ugly × 7 too. We <b>merge lists that are still growing</b>.', 'ugly × 2 ek sorted list hai, ugly × 7 bhi. Hum aisi <b>lists merge karte hain jo abhi badh rahi hain</b>.'),
+    when: [tr('Numbers from given factors', 'Diye factors se bane numbers'), tr('The n-th in order', 'Order mein n-th'), tr('Results create new candidates', 'Result naye candidates banaye')],
+    trap: tr('writing 14 twice, as 2 × 7 and 7 × 2. <b>All</b> robots with this offer must step.', '14 ko do baar likhna, 2 × 7 aur 7 × 2. Is offer wale <b>saare</b> robots aage badhein.'),
+  },
+  legend: [['g', tr('Finished list', 'Taiyaar list')], ['y', tr('Smallest offer', 'Sabse chhota offer')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Which robot has the smallest offer?', 'Kis robot ka offer sabse chhota hai?'),
+  choices: [],
+  inputs: [{ key: 'n', label: tr('n (1 to 14)', 'n (1 se 14)'), value: '9' }, { key: 'primes', label: tr('Primes, growing (1 to 4)', 'Primes, badhte hue (1 se 4)'), value: '2, 3, 7' }],
+  parse(r) {
+    const n = int(r.n, 'n', 1, 14), p = sorted(ints(r.primes, 'Primes', 1, 4, 2, 1000), 'Primes');
+    if (p.some((x, i) => { for (let d = 2; d * d <= x; d++) if (x % d === 0) return true; return i && x === p[i - 1]; })) throw bad('Use different primes such as 2, 3, 5, 7.', 'Alag-alag primes lo, jaise 2, 3, 5, 7.');
+    const u = [1], at = p.map(() => 0); while (u.length < n) { const o = p.map((x, i) => x * u[at[i]]), v = Math.min(...o); u.push(v); o.forEach((x, i) => { if (x === v) at[i]++; }); }
+    if (u.at(-1) > 2147483647) throw bad('The answer is too large for an int. Use a smaller n.', 'Answer int ke liye bahut bada hai. Chhota n lo.');
+    return { n, p, u };
+  },
+  random: () => ({ n: String(rand(7, 11)), primes: shuffle([2, 3, 5, 7, 11, 13]).slice(0, 3).sort((a, b) => a - b).join(', ') }),
+  cam: { yaw: -.16, pitch: .6 },
+  code: `
+int nthSuperUglyNumber(int n, int[] primes) {
+    int[] ugly = new int[n];
+    ugly[0] = 1;                           //@init
+    // heap entry: {offer, prime, index}
+    var heap = new PriorityQueue<long[]>(
+            (a, b) -> Long.compare(a[0], b[0]));
+    for (int p : primes)
+        heap.add(new long[] {p, p, 0});    //@init
+
+    for (int i = 1; i < n; i++) {
+        ugly[i] = (int) heap.peek()[0];    //@take
+        while (heap.peek()[0] == ugly[i]) { //@step
+            long[] top = heap.poll();      //@step
+            int next = (int) top[2] + 1;   //@step
+            heap.add(new long[] {          //@step
+                top[1] * ugly[next], top[1], next}); //@step
+        }
+    }
+    return ugly[n - 1];                    //@done
+}`,
+  run({ n, p, u }) {
+    const S = [], at = p.map(() => 0), tones = ['a', 'b', 'p', 'r'], G = Math.max(.98, String(u.at(-1)).length * .2), offer = (r) => p[r] * u[at[r]], z = (r) => .1 + r * 1.05; let len = 1;
+    const scene = (low = [], end) => [
+      ...Array.from({ length: n }, (_, i) => (i < len ? Box(`u${i}`, X(i, n, G), 0, -1.5, u[i], end && i === n - 1 ? 'y' : 'g', { w: G - .12, h: .45 }) : Tile(`u${i}`, X(i, n, G), -1.5, G - .12, .87, 'n'))),
+      ...p.flatMap((x, r) => [Tile(`l${r}`, 0, z(r), n * G, .92, tones[r]), Ball(`b${r}`, X(at[r], n, G), 0, z(r), `×${x}`, tones[r]), !end && Text(`o${r}`, X(n, n, G) + .9, .1, z(r), `= ${offer(r)}`, low.includes(r) ? 'y' : tones[r], { size: low.includes(r) ? .5 : .42 })]),
+    ];
+    S.push({ s: scene(), v: { ugly: 1, robots: p.length }, l: 'init', c: 'n', t: tr('The list starts with 1', 'List 1 se shuru'), m: tr(`All ${p.length} robots stand on the 1. Their offers are simply the primes ${p.join(', ')}.`, `Saare ${p.length} robots 1 par khade hain. Unke offers bas primes hain: ${p.join(', ')}.`) });
+    while (len < n) {
+      const v = u[len], hit = p.map((_, r) => r).filter((r) => offer(r) === v), name = hit.map((r) => `×${p[r]}`);
+      S.push({ s: scene(), ch: p.map((x, r) => [`×${x}`, `${x} · ${u[at[r]]} = ${offer(r)}`, tones[r]]), v: { i: len, smallest: v }, ...(hit.length < 2 && p.length > 1 ? { p: hit[0] } : {}), l: ['take', 'step'], c: hit.length > 1 ? 'y' : tones[hit[0]], t: hit.length > 1 ? tr(`${name.join(' and ')} offer ${v}`, `${name.join(' aur ')} ${v} dete hain`) : tr(`${name[0]} offers ${v}`, `${name[0]} ka offer ${v}`), m: hit.length > 1 ? tr(`Write ${v} only once, but let each of the ${hit.length} robots step forward. Otherwise it would come again.`, `${v} sirf ek baar likho, par saare ${hit.length} robots aage badhein. Warna woh phir aayega.`) : tr(`It is the smallest offer: ${p[hit[0]]} · ${u[at[hit[0]]]}. Write it at index ${len}, and this robot steps forward.`, `Yeh sabse chhota offer hai: ${p[hit[0]]} · ${u[at[hit[0]]]}. Index ${len} par likho, aur yeh robot aage badhta hai.`) });
+      len++; hit.forEach((r) => at[r]++);
+    }
+    S.push({ s: scene([], true), v: { answer: u[n - 1] }, l: 'done', c: 'g', t: tr(`Number ${n} is ${u[n - 1]}`, `Number ${n} hai ${u[n - 1]}`), m: tr('No number was tested. Every one was built from a smaller one, already in order.', 'Koi number test nahi kiya. Har ek chhote number se bana, seedha order mein.') });
+    return S;
+  },
+  unit: tr('numbers checked', 'numbers check kiye'),
+  slow: { name: tr('Test 1, 2, 3 … one by one', '1, 2, 3 … ek-ek test karo'), big: 'O(answer)', grow: (n) => n * n, count: ({ n, u }) => u[n - 1] },
+  fast: { name: tr('Robots and a heap', 'Robots aur heap'), big: 'O(n · p log p)', grow: (n) => 2 * n, count: ({ n, p }) => p.length + n - 1 },
+  why: tr('The numbers soon lie far apart. Testing wastes time on all the numbers between them.', 'Yeh numbers jaldi door-door ho jate hain. Test karne mein beech ke saare numbers par time jata hai.'),
+});
+</script>
+</body>
+</html>
