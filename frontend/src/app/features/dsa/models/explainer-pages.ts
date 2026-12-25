@@ -44,6 +44,18 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'remove-duplicates-from-sorted-list-ii',
     'sum-of-square-numbers',
   ],
+  '02-fast-and-slow-pointers': [
+    'happy-number',
+    'linked-list-cycle',
+    'middle-of-the-linked-list',
+    'circular-array-loop',
+    'find-the-duplicate-number',
+    'palindrome-linked-list',
+    'linked-list-cycle-iii',
+    'linked-list-cycle-iv',
+    'maximum-twin-sum-of-a-linked-list',
+    'split-a-circular-linked-list',
+  ],
   '03-sliding-window': [
     'longest-repeating-character-replacement',
     'minimum-window-substring',
@@ -69,6 +81,19 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'longest-subarray-with-diff-at-most-limit',
     'subarray-product-less-than-k',
     'count-number-of-nice-subarrays',
+  ],
+  '04-intervals': [
+    'merge-intervals',
+    'insert-interval',
+    'meeting-rooms-ii',
+    'interval-list-intersections',
+    'employee-free-time',
+    'task-scheduler',
+    'remove-covered-intervals',
+    'count-days-without-meetings',
+    'car-pooling',
+    'data-stream-as-disjoint-intervals',
+    'minimum-interval-to-include-each-query',
   ],
 };
 

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linked List Cycle IV · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Linked List Cycle IV', time: 'O(n)', space: 'O(1)',
+  problem: tr('Break the cycle: the last node must point to null. Keep every node.', 'Cycle todo: last node null par jaye. Har node rehna chahiye.'),
+  idea: {
+    title: tr('Opening a necklace', 'Haar ko kholna'),
+    story: tr('A chain hangs down and ends in a ring. You want one straight chain again, without losing a pearl. So find the pearl where the chain enters the ring. Walk around to the pearl just before it, and open the clasp there.', 'Ek chain neeche jaakar ring ban gayi hai. Use phir seedha karna hai, bina koi moti khoye. Isliye woh moti dhoondo jahan chain ring mein judti hai. Ghoom kar usse theek pehle wale moti tak jao aur wahan clasp khol do.'),
+    map: [[tr('Is there a ring?', 'Ring hai kya?'), tr('Race until slow == fast', 'Race jab tak slow == fast')], [tr('Where does it begin?', 'Kahan shuru hoti hai?'), tr('slow from the head, both 1 step', 'slow head se, dono 1 kadam')], [tr('Open the clasp', 'Clasp kholo'), '<b class="tr">fast.next = null</b>']],
+    trick: tr('From the head and from the meeting point it is the <b>same distance</b> to the entrance (plus full laps). So walking at equal speed, they meet exactly there.', 'Head se aur milne ki jagah se entrance <b>barabar door</b> hai (plus poore chakkar). Isliye same speed se chalne par dono theek wahin milte hain.'),
+    when: [tr('Find or remove the start of a cycle', 'Cycle ki shuruaat dhoondni ya hatani ho'), tr('The list must stay complete', 'List poori rehni chahiye'), tr('O(1) memory', 'O(1) memory')],
+    trap: tr('cutting at the meeting point. That loses all nodes behind the cut.', 'milne ki jagah par kaatna. Cut ke baad ke saare nodes kho jate hain.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['p', tr('Arrow to cut', 'Kaatne wala arrow')], ['g', tr('Entrance', 'Entrance')]],
+  badge: (i) => ['POS', i.pos],
+  ask: tr('Which part are we in?', 'Hum kis part mein hain?'),
+  choices: [[tr('Race', 'Race'), '+1, +2', 'a'], [tr('Same speed', 'Same speed'), tr('find the entrance', 'entrance dhoondo'), 'y'], [tr('Go to the last, cut', 'Last tak jao, kaato'), 'fast.next = null', 'r']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 9)', 'List ki values (0 se 9)'), value: '3, 2, 0, -4, 6, 8' }, { key: 'pos', label: tr('Last node points to index (-1: none)', 'Last node ka arrow kis index par (-1: nahi)'), value: '2' }],
+  parse(r) { const a = r.head.trim() ? ints(r.head, 'Values', 1, 9, -99999, 99999) : []; return { a, pos: int(r.pos, 'pos', -1, a.length - 1) }; },
+  random() { const k = rand(4, 8); return { head: randList(k, 1, 30).join(', '), pos: String(rand(0, 6) ? rand(0, k - 2) : -1) }; },
+  cam: { yaw: -.18, pitch: .75 },
+  pace: 1800,
+  code: `
+ListNode removeCycle(ListNode head) {
+    ListNode slow = head, fast = head;     //@init
+    do {
+        if (fast == null || fast.next == null) //@none
+            return head;   // no cycle     //@none
+        slow = slow.next;                  //@race
+        fast = fast.next.next;             //@race
+    } while (slow != fast);                //@race
+    slow = head;                           //@back
+    while (slow != fast) {                 //@walk
+        slow = slow.next;                  //@walk
+        fast = fast.next;                  //@walk
+    }
+    while (fast.next != slow)              //@last
+        fast = fast.next;                  //@last
+    fast.next = null;                      //@cut
+    return head;                           //@done
+}`,
+  run({ a, pos: c }) {
+    const S = [], n = a.length, at = LoopAt(n, c), nx = (i) => (i === null ? null : i + 1 < n ? i + 1 : c < 0 ? null : c), spot = (i) => at(i ?? n), name = (i) => (i === null ? 'null' : a[i]); let s = n ? 0 : null, f = s, turn = 0;
+    const scene = (o = {}) => [...Chain(a, c, (i) => (o.ent && i === c ? 'g' : o.met && i === s ? 'y' : i === s ? 'a' : i === f ? 'b' : 'n')).map((x) => (x && o.cut && x.id === `l${n - 1}` ? { ...x, c: 'r', dash: 1 } : x)), Pin('S', spot(s)[0], .5, spot(s)[1], 'SLOW', 'a'), Pin('F', spot(f)[0], .5, spot(f)[1], 'FAST', 'b')];
+    const v = () => ({ slow: name(s), fast: name(f) }), out = `[${a.join(', ')}]`;
+    for (;;) {
+      if (f === null || nx(f) === null) { S.push({ s: scene(), v: { answer: out }, l: 'none', c: 'g', t: tr('No cycle, nothing to cut', 'Cycle nahi, kaatna kuch nahi'), m: n ? tr('fast found the end of the list. We return it unchanged.', 'fast ko list ka end mil gaya. List waisi hi return karte hain.') : tr('The list is empty. We return it unchanged.', 'List khaali hai. Waisi hi return karte hain.') }); return S; }
+      S.push({ s: scene(), v: v(), l: turn ? 'race' : ['init', 'race'], c: 'a', p: 0, t: turn ? tr('Not together. Race on', 'Saath nahi. Race jaari') : tr('Part 1: race from the head', 'Part 1: head se race'), m: tr(`slow goes to ${name(nx(s))}, fast jumps two to ${name(nx(nx(f)))}.`, `slow ${name(nx(s))} par, fast do kadam ${name(nx(nx(f)))} par.`) });
+      s = nx(s); f = nx(nx(f)); turn++; if (s === f && s !== null) break;
+    }
+    S.push({ s: scene({ met: true }), v: v(), l: ['race', 'back'], c: 'y', p: 1, t: tr(`They met on ${a[s]}. There is a cycle`, `Dono ${a[s]} par mile. Cycle hai`), m: tr('Part 2: put slow back on the head and leave fast here. From now on both take one step.', 'Part 2: slow ko head par rakho, fast yahin rahe. Ab se dono ek ek kadam.') });
+    s = 0;
+    while (s !== f) { S.push({ s: scene(), v: v(), l: 'walk', c: 'y', p: 1, t: tr('Same speed now', 'Ab same speed'), m: tr(`slow has ${c - s} step${c - s === 1 ? '' : 's'} to the entrance, and fast gets there at the same moment.`, `slow entrance se ${c - s} kadam door hai, aur fast bhi usi waqt wahan pahunchega.`) }); s = nx(s); f = nx(f); }
+    S.push({ s: scene({ ent: true }), v: v(), l: ['walk', 'last'], c: 'g', p: 2, t: tr(`The cycle begins at ${a[c]}`, `Cycle ${a[c]} se shuru hota hai`), m: nx(f) === s ? tr('Part 3: this node points to itself, so it is the last node too.', 'Part 3: yeh node khud ko point karta hai, isliye last node bhi yahi hai.') : tr('Part 3: slow stays here. Send fast around until its next node is slow.', 'Part 3: slow yahin rahe. fast ko ghumao jab tak uska next node slow na ho.') });
+    while (nx(f) !== s) { f = nx(f); if (nx(f) !== s) S.push({ s: scene({ ent: true }), v: v(), l: 'last', c: 'r', p: 2, t: tr(`fast is on ${a[f]}, go on`, `fast ${a[f]} par, aage chalo`), m: tr(`Its next node is ${a[nx(f)]}, not the entrance. So this is not the last node.`, `Iska next node ${a[nx(f)]} hai, entrance nahi. Yani yeh last node nahi.`) }); }
+    S.push({ s: scene({ ent: true, cut: true }), v: v(), l: ['last', 'cut'], c: 'r', p: 2, t: tr(`✂ Cut the arrow of ${a[f]}`, `✂ ${a[f]} ka arrow kaato`), m: tr(`The next node of ${a[f]} is the entrance ${a[c]}. This is the arrow that closes the ring. Set it to <b>null</b>.`, `${a[f]} ka next node entrance ${a[c]} hai. Yahi arrow ring banata hai. Ise <b>null</b> karo.`) });
+    S.push({ s: Chain(a, -1, () => 'g'), v: { answer: out }, l: 'done', c: 'g', t: tr('The list is straight again', 'List phir seedhi ho gayi'), m: tr(`<b>${a.join(' → ')} → null</b>. All ${n} node${n > 1 ? 's are' : ' is'} still there.`, `<b>${a.join(' → ')} → null</b>. Saare ${n} nodes abhi bhi hain.`) });
+    return S;
+  },
+  unit: tr('nodes remembered', 'nodes yaad rakhe'),
+  slow: { name: tr('Remember every node', 'Har node yaad rakho'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Meet, find, cut', 'Milo, dhoondo, kaato'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('All three parts are single walks, so the time stays O(n) with only two pointers.', 'Teeno parts bas ek ek walk hain, isliye time O(n) hai aur sirf do pointers.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Insert Interval · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Insert Interval', time: 'O(n)', space: 'O(n)',
+  problem: tr('Put a new interval into a sorted list and merge what it touches.', 'Sorted list mein naya interval daalo aur jo chhuye use merge karo.'),
+  idea: {
+    title: tr('A big drop between small ones', 'Chhoti boondon ke beech ek badi boond'),
+    story: tr('Water drops lie in a line and never touch. Now a new drop falls. The drops far to the left stay as they are. All drops it touches flow into it and it grows. The drops to the right stay as they are again.', 'Paani ki boondein line mein hain aur kabhi chhooti nahi. Ab ek nayi boond girti hai. Bahut left wali waisi hi rehti hain. Jinhe woh chhooti hai woh usme mil jati hain aur woh badi ho jati hai. Right wali phir waisi hi rehti hain.'),
+    map: [[tr('Drops on the left', 'Left wali boondein'), tr('End before the new start: <b>copy</b>', 'Naye start se pehle khatam: <b>copy</b>')], [tr('Drops it touches', 'Jinhe chhooti hai'), tr('<b class="tp">Merge</b>: min start, max end', '<b class="tp">Merge</b>: min start, max end')], [tr('Drops on the right', 'Right wali boondein'), tr('<b>Copy</b> the rest', 'Baaki <b>copy</b>')]],
+    trick: tr('The list is sorted already, so do not sort again. There are always just <b>three parts</b>: before, touching, after.', 'List pehle se sorted hai, dobara sort mat karo. Hamesha sirf <b>teen hisse</b> hote hain: pehle, chhoone wale, baad ke.'),
+    when: [tr('Sorted intervals plus one new one', 'Sorted intervals aur ek naya'), tr('Add a booking to a calendar', 'Calendar mein booking jodni ho'), tr('O(n) without sorting', 'Bina sorting ke O(n)')],
+    trap: tr('forgetting to add the new interval when it comes last or when the list is empty.', 'naya interval jodna bhool jana jab woh sabse aakhri ho ya list khaali ho.'),
+  },
+  legend: [['p', tr('New interval', 'Naya interval')], ['b', tr('Looking at', 'Isko dekh rahe')], ['a', tr('Result', 'Result')]],
+  badge: (i) => ['NEW', i.nw.join('–')],
+  ask: tr('What do we do with this interval?', 'Is interval ka kya karna hai?'),
+  choices: [[tr('Copy it', 'Copy karo'), tr('no contact', 'chhoota nahi'), 'b'], [tr('Merge into new', 'Naye mein milao'), tr('they touch', 'chhoota hai'), 'p'], [tr('Place the new one', 'Naya rakho'), tr('it is complete', 'ab poora hai'), 'g']],
+  inputs: [{ key: 'intervals', label: tr('Sorted, no overlap (0 to 6)', 'Sorted, bina overlap (0 se 6)'), value: '1-2, 3-5, 6-7, 8-10, 12-16' }, { key: 'newInterval', label: tr('New interval', 'Naya interval'), value: '4-8' }],
+  parse(r) { const v = ranges(r.intervals, 'Intervals', 0, 6, 999), nw = ranges(r.newInterval, 'New', 1, 1, 999)[0]; if (v.some((x, i) => i && x[0] <= v[i - 1][1])) throw bad('The intervals must be sorted and must not overlap.', 'Intervals sorted hon aur overlap na karein.'); return { v, nw }; },
+  random() { const v = []; let t = rand(0, 2); for (let i = rand(4, 6); i--;) { const e = t + rand(1, 3); v.push(`${t}-${e}`); t = e + rand(1, 3); } const s = rand(1, 14); return { intervals: v.join(', '), newInterval: `${s}-${s + rand(1, 6)}` }; },
+  cam: { yaw: -.22, pitch: .72 },
+  code: `
+List<List<Integer>> insert(int[][] intervals,
+                           int[] newInterval) {
+    List<List<Integer>> out = new ArrayList<>();
+    int i = 0, n = intervals.length;
+    int start = newInterval[0], end = newInterval[1];
+    for (; i < n && intervals[i][1] < start; i++) //@before
+        out.add(List.of(intervals[i][0],   //@before
+                intervals[i][1]));         //@before
+    for (; i < n && intervals[i][0] <= end; i++) { //@merge
+        start = Math.min(start, intervals[i][0]); //@merge
+        end = Math.max(end, intervals[i][1]); //@merge
+    }
+    out.add(List.of(start, end));          //@add
+    for (; i < n; i++)                     //@after
+        out.add(List.of(intervals[i][0],   //@after
+                intervals[i][1]));         //@after
+    return out;                            //@done
+}`,
+  run({ v, nw }) {
+    const S = [], n = v.length, T = TimeLine([...v.flat(), ...nw]), out = []; let [s, e] = nw, i = 0, placed = false;
+    const lane = (id, z, t, c) => [Tile(`${id}L`, 0, z, 10.8, 1.2, c, { o: .8 }), Text(`${id}T`, -6.5, .1, z, t, c === 'n' ? 'm' : c, { size: .36 })];
+    const scene = (cur, end) => [...lane('a', -1.7, 'LIST', 'n'), ...lane('b', 0, 'NEW', 'p'), ...lane('c', 1.7, 'RESULT', 'a'), ...T.axis(2.9),
+      ...v.map((r, k) => T.bar(`r${k}`, r, -1.7, k === cur ? 'b' : 'n', { o: k < i || end ? .3 : 1 })), T.bar('new', [s, e], placed ? 1.7 : 0, end ? 'g' : 'p'), ...out.map((r, k) => T.bar(`m${k}`, r, 1.7, 'a'))];
+    const V = () => ({ i, start: s, end: e });
+    const place = () => { S.push({ s: scene(-1), v: V(), l: 'add', c: 'g', p: 2, t: tr(`Nothing else touches ${s}–${e}`, `${s}–${e} ko aur koi nahi chhoota`), m: i < n ? tr(`The next interval starts at ${v[i][0]}, after ${e}. The new interval is complete, so put it into the result.`, `Agla interval ${v[i][0]} par shuru hota hai, ${e} ke baad. Naya interval poora hai, use result mein rakho.`) : tr('There are no more intervals. Put the new one into the result.', 'Aur koi interval nahi bacha. Naya wala result mein rakho.') }); placed = true; };
+    for (; i < n && v[i][1] < s; i++) { S.push({ s: scene(i), v: V(), e: `${op('end')}${chip(v[i][1], 'b')}${op('&lt;')}${chip(s, 'p')}${op('new start')}`, l: 'before', c: 'b', p: 0, t: tr(`${v[i].join('–')} is completely before`, `${v[i].join('–')} poora pehle hai`), m: tr(`It ends at ${v[i][1]}, before ${s}. They cannot touch, so copy it as it is.`, `Yeh ${v[i][1]} par khatam hota hai, ${s} se pehle. Chhoo nahi sakte, isliye waisa hi copy karo.`) }); out.push(v[i]); }
+    for (; i < n && v[i][0] <= e; i++) { const ns = Math.min(s, v[i][0]), ne = Math.max(e, v[i][1]); S.push({ s: scene(i), v: V(), e: `${op('start')}${chip(v[i][0], 'b')}${op('≤')}${chip(e, 'p')}${op('new end')}`, l: 'merge', c: 'p', p: 1, t: tr(`${v[i].join('–')} touches the new one`, `${v[i].join('–')} naye ko chhoota hai`), m: tr(`They flow together: min(${s}, ${v[i][0]}) = <b>${ns}</b> and max(${e}, ${v[i][1]}) = <b>${ne}</b>. The new interval is ${ns}–${ne} now.`, `Dono mil jate hain: min(${s}, ${v[i][0]}) = <b>${ns}</b> aur max(${e}, ${v[i][1]}) = <b>${ne}</b>. Naya interval ab ${ns}–${ne} hai.`) }); s = ns; e = ne; }
+    place();
+    for (; i < n; i++) { S.push({ s: scene(i), v: V(), l: 'after', c: 'b', p: 0, t: tr(`${v[i].join('–')} is completely after`, `${v[i].join('–')} poora baad mein hai`), m: tr('The list is sorted, so everything from here on is after the new interval. Just copy.', 'List sorted hai, isliye yahan se sab kuch naye interval ke baad hai. Bas copy karo.') }); out.push(v[i]); }
+    const all = [...out, [s, e]].sort((a, b) => a[0] - b[0]);
+    S.push({ s: scene(-1, true), v: { answer: `[${all.map((r) => `[${r.join(', ')}]`).join(', ')}]` }, l: 'done', c: 'g', t: tr('Still sorted, no overlap', 'Ab bhi sorted, koi overlap nahi'), m: tr(`Result: <b>${all.map((r) => r.join('–')).join(', ')}</b>. Each interval was visited once.`, `Result: <b>${all.map((r) => r.join('–')).join(', ')}</b>. Har interval ek baar dekha.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Append, sort, merge', 'Jodo, sort karo, merge karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n) + n, count: ({ v: { length: n } }) => Math.round((n + 1) * Math.log2(n + 1) + n + 1) },
+  fast: { name: tr('Three parts, one walk', 'Teen hisse, ek walk'), big: 'O(n)', grow: (n) => n, count: ({ v: { length: n } }) => n + 1 },
+  why: tr('The list is already sorted. Using that saves the whole sorting step.', 'List pehle se sorted hai. Iska fayda uthane se poora sorting step bach jata hai.'),
+});
+</script>
+</body>
+</html>

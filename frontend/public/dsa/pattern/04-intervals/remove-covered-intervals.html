@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Covered Intervals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Covered Intervals', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Remove every interval that lies inside another one. How many stay?', 'Jo interval kisi doosre ke andar ho use hatao. Kitne bachenge?'),
+  idea: {
+    title: tr('Carpets on the floor', 'Farsh par carpets'),
+    story: tr('Carpets lie on the floor, ordered by their left edge. If two begin at the same place, the longer one comes first. You walk to the right and remember how far the floor is covered. A carpet that does not reach further than that is hidden under another one.', 'Carpets left edge ke order mein bichhe hain. Do ek hi jagah se shuru hon to lamba pehle. Tum right chalte ho aur yaad rakhte ho farsh kahan tak dhaka hai. Jo carpet usse aage nahi jata woh kisi doosre ke neeche chhupa hai.'),
+    map: [[tr('Order of the carpets', 'Carpets ka order'), tr('Start up, end <b>down</b>', 'Start badhta, end <b>ghatta</b>')], [tr('Covered up to here', 'Yahan tak dhaka'), '<b class="tp">maxEnd</b>'], [tr('Hidden carpet', 'Chhupa carpet'), 'end ≤ maxEnd']],
+    trick: tr('After sorting, an earlier interval always starts at or before this one. So only the <b>end</b> has to be checked.', 'Sort ke baad pehle wala interval hamesha isse pehle ya saath shuru hota hai. Isliye sirf <b>end</b> check karna hai.'),
+    when: [tr('One interval inside another', 'Ek interval doosre ke andar'), tr('"Covered", "contains"', '"Covered", "contains"'), tr('Two conditions, sort removes one', 'Do conditions, sort ek hata deta hai')],
+    trap: tr('sorting by start only. With 1–4 before 1–8 you would count both, although 1–4 is covered.', 'sirf start se sort karna. 1–4 agar 1–8 se pehle aaye to dono gin loge, jabki 1–4 dhaka hua hai.'),
+  },
+  legend: [['b', tr('Looking at', 'Isko dekh rahe')], ['p', 'maxEnd'], ['a', tr('Stays', 'Rahega')], ['r', tr('Covered', 'Dhaka hua')]],
+  ask: tr('Does it reach further than MAX END?', 'Kya yeh MAX END se aage jata hai?'),
+  choices: [[tr('It is covered', 'Dhaka hua hai'), 'end ≤ maxEnd', 'r'], [tr('It stays', 'Yeh rahega'), 'end > maxEnd', 'a']],
+  inputs: [{ key: 'intervals', label: tr('Different intervals (1 to 7)', 'Alag-alag intervals (1 se 7)'), value: '3-6, 1-4, 2-8, 1-3, 7-10, 5-8' }],
+  parse(r) { const v = ranges(r.intervals, 'Intervals', 1, 7, 999, 1); if (new Set(v.map(String)).size < v.length) throw bad('Every interval may appear only once.', 'Har interval sirf ek baar aa sakta hai.'); return { v }; },
+  random: () => ({ intervals: [...new Set(Array.from({ length: rand(5, 7) }, () => { const s = rand(0, 8); return `${s}-${s + rand(1, 8)}`; }))].join(', ') }),
+  cam: { yaw: -.22, pitch: .78 },
+  code: `
+int removeCoveredIntervals(int[][] intervals) {
+    Arrays.sort(intervals, (a, b) -> a[0] != b[0] //@sort
+            ? a[0] - b[0]    // start: small first //@sort
+            : b[1] - a[1]);  // end: big first //@sort
+    int count = 0, maxEnd = 0;
+    for (int[] cur : intervals) {
+        if (cur[1] > maxEnd) {             //@stay
+            count++;                       //@stay
+            maxEnd = cur[1];               //@stay
+        }                                  //@cover
+    }
+    return count;                          //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, T = TimeLine(v.flat()), all = v.map((r, i) => ({ r, i })), order = [...all].sort((a, b) => a.r[0] - b.r[0] || b.r[1] - a.r[1]), state = {}; let max = 0, by = null, count = 0;
+    const z = (row) => (row - (n - 1) / 2) * 1.1 - .4;
+    const scene = (list, cur, end) => [
+      ...list.map(({ r, i }, row) => T.bar(`r${i}`, r, z(row), i === cur ? 'b' : state[i] === 'x' ? 'r' : state[i] ? (end ? 'g' : 'a') : 'n', { o: state[i] === 'x' ? .4 : 1 })), ...T.axis(z(n) + 1.1),
+      by && !end && Tile('cov', (T.x(order[0].r[0]) + T.x(max)) / 2, z(n) + .45, T.x(max) - T.x(order[0].r[0]), .3, 'p'), by && !end && Pin('M', T.x(max), .05, z(n) + .45, `MAX END ${max}`, 'p'),
+    ];
+    S.push({ s: scene(all, -1), v: { intervals: n }, l: 'sort', c: 'n', t: tr('Sort: start up, end down', 'Sort: start badhta, end ghatta'), m: tr('A smaller start comes first. With equal starts the <b>longer</b> interval comes first, because it can cover the shorter one.', 'Chhota start pehle. Start barabar ho to <b>lamba</b> interval pehle, kyunki woh chhote ko dhak sakta hai.') });
+    for (const { r, i } of order) {
+      const stay = r[1] > max, old = max;
+      S.push({ s: scene(order, i), v: { cur: r.join('–'), maxEnd: old, count }, e: `${op('end')}${chip(r[1], 'b')}${op(stay ? '&gt;' : '≤')}${chip(old, 'p')}${op('maxEnd')}`, l: stay ? 'stay' : 'cover', c: stay ? 'a' : 'r', p: stay ? 1 : 0,
+        t: stay ? tr(`${r.join('–')} stays`, `${r.join('–')} rahega`) : tr(`${r.join('–')} is inside ${by.join('–')}`, `${r.join('–')}, ${by.join('–')} ke andar hai`),
+        m: stay ? tr(by ? `It reaches past ${old}, and no earlier interval does. Count it. maxEnd is now <b>${r[1]}</b>.` : `It is the first one, so nothing can cover it. maxEnd is now <b>${r[1]}</b>.`, by ? `Yeh ${old} se aage jata hai, pehle ka koi nahi jata. Gin lo. maxEnd ab <b>${r[1]}</b>.` : `Yeh pehla hai, ise koi nahi dhak sakta. maxEnd ab <b>${r[1]}</b>.`) : tr(`${by.join('–')} starts at ${by[0]}, not later than ${r[0]}, and ends at ${old}, not earlier than ${r[1]}. Remove it.`, `${by.join('–')} ${by[0]} par shuru hai, ${r[0]} ke baad nahi, aur ${old} par khatam, ${r[1]} se pehle nahi. Hatao.`) });
+      state[i] = stay ? 's' : 'x'; if (stay) { max = r[1]; by = r; count++; }
+    }
+    S.push({ s: scene(order, -1, true), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} of ${n} stay`, `${n} mein se ${count} bache`), m: tr(`${n - count} covered interval${n - count === 1 ? ' was' : 's were'} removed. One number, maxEnd, was enough memory.`, `${n - count} dhake hue hataye. Yaad rakhne ko ek number, maxEnd, kaafi tha.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare with all others', 'Baaki sabse compare karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ v: { length: n } }) => n * (n - 1) },
+  fast: { name: tr('Sort, then check the end', 'Sort, phir end check'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v: { length: n } }) => n },
+  why: tr('The walk needs one comparison per interval. The sorting before it costs O(n log n).', 'Walk mein har interval par ek comparison. Usse pehle ki sorting O(n log n) leti hai.'),
+});
+</script>
+</body>
+</html>

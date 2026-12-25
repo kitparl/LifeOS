@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meeting Rooms II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Meeting Rooms II', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('What is the smallest number of rooms for all these meetings?', 'In saari meetings ke liye kam se kam kitne rooms chahiye?'),
+  idea: {
+    title: tr('At the hotel desk', 'Hotel ke reception par'),
+    story: tr('Guests arrive in order of time. For each one you look at only one room: the one that gets free first. Is it free already? Give it to the guest. If not, all other rooms are busy even longer, so you have to open a new one.', 'Guests time ke order mein aate hain. Har ek ke liye sirf ek room dekho: jo sabse pehle khaali hoga. Woh khaali ho gaya? Guest ko de do. Nahi? To baaki rooms aur bhi der tak busy hain, isliye naya room kholna padega.'),
+    map: [[tr('Guests in order', 'Order mein guests'), tr('<b>Sort</b> by start', 'Start se <b>sort</b>')], [tr('Room that is free first', 'Jo room pehle khaali hoga'), tr('Top of the <b class="tp">min-heap</b> of end times', 'End times ke <b class="tp">min-heap</b> ka top')], [tr('Rooms in total', 'Total rooms'), '<b class="tg">heap.size()</b>']],
+    trick: tr('Keep only the <b>end times</b> in a min-heap. One look at the smallest end answers "is any room free?"', 'Min-heap mein sirf <b>end times</b> rakho. Sabse chhota end dekhte hi pata chal jata hai "koi room khaali hai kya?"'),
+    when: [tr('How many things run at the same time', 'Ek saath kitni cheezein chalti hain'), tr('Rooms, platforms, machines', 'Rooms, platforms, machines'), tr('A resource is free again after its end', 'End ke baad resource phir khaali')],
+    trap: tr('comparing with the last meeting only. The room that is free may belong to a much earlier meeting.', 'sirf last meeting se compare karna. Khaali room kisi bahut pehle wali meeting ka ho sakta hai.'),
+  },
+  legend: [['b', tr('Next meeting', 'Agli meeting')], ['p', tr('Free first', 'Sabse pehle khaali')], ['a', tr('In a room', 'Room mein')]],
+  ask: tr('Is the room that ends first free by now?', 'Jo room pehle khaali hota hai, ab tak khaali hai?'),
+  choices: [[tr('Reuse it', 'Wahi room do'), 'end ≤ start', 'a'], [tr('Open a new room', 'Naya room kholo'), tr('all are busy', 'sab busy'), 'r']],
+  inputs: [{ key: 'intervals', label: tr('Meetings start-end (1 to 7)', 'Meetings start-end (1 se 7)'), value: '9-12, 1-5, 2-7, 5-8, 6-10, 8-12' }],
+  parse: (r) => ({ v: ranges(r.intervals, 'Meetings', 1, 7, 999, 1) }),
+  random: () => ({ intervals: Array.from({ length: rand(5, 7) }, () => { const s = rand(0, 14); return `${s}-${s + rand(2, 6)}`; }).join(', ') }),
+  cam: { yaw: -.22, pitch: .82 },
+  code: `
+int minMeetingRooms(int[][] intervals) {
+    Arrays.sort(intervals, (a, b) -> a[0] - b[0]); //@sort
+    Queue<Integer> ends = new PriorityQueue<>();
+    for (int[] m : intervals) {
+        if (!ends.isEmpty() && ends.peek() <= m[0]) //@free
+            ends.poll();   // that room is free //@free
+        ends.add(m[1]);                    //@add
+    }
+    return ends.size();                    //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, T = TimeLine(v.flat()), order = v.map((r, i) => ({ r, i })).sort((a, b) => a.r[0] - b.r[0]), rooms = []; let total = 0; { const h = []; for (const { r } of order) { h.sort((a, b) => a - b); if (h.length && h[0] <= r[0]) h.shift(); h.push(r[1]); } total = h.length; }
+    const inRoom = new Map(), ends = () => rooms.map((q) => q.end);
+    const scene = (list, cur, top, end) => [
+      ...Array.from({ length: total }, (_, k) => k < rooms.length ? [Tile(`f${k}`, 0, 1.4 + k * 1.2, 10.8, 1.1, end ? 'g' : k === top ? 'p' : 'a', { o: .8 }), Text(`ft${k}`, -6.4, .1, 1.4 + k * 1.2, `ROOM ${k + 1}`, end ? 'g' : k === top ? 'p' : 'a', { size: .34 })] : []).flat(),
+      ...list.map(({ r, i }, row) => (inRoom.has(i) ? T.bar(`r${i}`, r, 1.4 + inRoom.get(i) * 1.2, end ? 'g' : 'a') : T.bar(`r${i}`, r, -(n - 1 - row) * 1.15 - .3, row === cur ? 'b' : 'n'))), ...T.axis(1.4 + total * 1.2 + .1),
+    ];
+    S.push({ s: scene(v.map((r, i) => ({ r, i })), -1, -1), v: { meetings: n, rooms: 0 }, l: 'sort', c: 'n', t: tr('Sort the meetings by start', 'Meetings ko start se sort karo'), m: tr('We handle them in the order in which people arrive at the door.', 'Hum unhe usi order mein lete hain jismein log darwaze par aate hain.') });
+    order.forEach(({ r, i }, k) => {
+      const top = rooms.length ? ends().indexOf(Math.min(...ends())) : -1, free = top >= 0 && rooms[top].end <= r[0], old = top >= 0 ? rooms[top].end : null;
+      S.push({ s: scene(order, k, top), v: { meeting: r.join('–'), heap: ends().sort((a, b) => a - b).join(' ') || '–', rooms: rooms.length }, e: top >= 0 ? `${op('first free at', 'pehla khaali')}${chip(old, 'p')}${op(free ? '≤' : '&gt;')}${chip(r[0], 'b')}` : '', l: free ? ['free', 'add'] : 'add', c: free ? 'a' : 'r', p: free ? 0 : 1,
+        t: free ? tr(`Room ${top + 1} is free since ${old}`, `Room ${top + 1}, ${old} se khaali hai`) : top >= 0 ? tr('Every room is still busy', 'Har room abhi busy hai') : tr('Open the first room', 'Pehla room kholo'),
+        m: free ? tr(`Meeting ${r.join('–')} goes in there. Remove ${old} from the heap and add the new end ${r[1]}.`, `Meeting ${r.join('–')} usi mein jayegi. Heap se ${old} hatao, naya end ${r[1]} daalo.`) : top >= 0 ? tr(`The earliest one ends at ${old}, but this meeting starts at ${r[0]}. Open room ${rooms.length + 1}.`, `Sabse pehla ${old} par khaali hoga, par yeh meeting ${r[0]} par shuru hai. Room ${rooms.length + 1} kholo.`) : tr(`Meeting ${r.join('–')} is the first one. Put its end, ${r[1]}, into the heap.`, `Meeting ${r.join('–')} pehli hai. Iska end ${r[1]} heap mein daalo.`) });
+      const at = free ? top : rooms.length; if (free) rooms[top].end = r[1]; else rooms.push({ end: r[1] }); inRoom.set(i, at);
+    });
+    S.push({ s: scene(order, -1, -1, true), v: { answer: rooms.length }, l: 'done', c: 'g', t: tr(`${rooms.length} room${rooms.length > 1 ? 's are' : ' is'} enough`, `${rooms.length} room kaafi hain`), m: tr('A new room was opened only when all others were really in use at that moment. So fewer would not work.', 'Naya room tabhi khola jab us waqt baaki sab sach mein busy the. Isliye isse kam mein kaam nahi chalega.') });
+    return S;
+  },
+  unit: tr('rooms checked', 'rooms check kiye'),
+  slow: { name: tr('Ask every room', 'Har room se poochho'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ v: { length: n } }) => n * (n - 1) / 2 },
+  fast: { name: tr('Min-heap of end times', 'End times ka min-heap'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v: { length: n } }) => n - 1 },
+  why: tr('We look at one room per meeting. Each change of the heap costs log n, and so does the sorting per item.', 'Har meeting ke liye ek hi room dekhte hain. Heap ka har badlav log n leta hai, sorting bhi har item par utna hi.'),
+});
+</script>
+</body>
+</html>

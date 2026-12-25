@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Twin Sum of a Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Twin Sum', time: 'O(n)', space: 'O(1)',
+  problem: tr('First + last, second + second last, … Which pair has the largest sum?', 'Pehla + aakhri, doosra + aakhri se doosra, … Kis jodi ka sum sabse bada?'),
+  idea: {
+    title: tr('Dancers in a row', 'Line mein dancers'),
+    story: tr('Dancers stand in a row. The two in the middle are partners, then the two around them, and so on. If two people start in the middle and walk outwards, they always stand next to partners. So on the way to the middle, make the first half ready to be walked backwards.', 'Dancers line mein hain. Beech ke do partners hain, phir unke bahar wale do, aur aise hi. Do log beech se shuru karke bahar ki taraf chalein to hamesha partners ke paas honge. Isliye beech tak jaate jaate pehle aadhe ko ulta chalne layak bana do.'),
+    map: [[tr('Reach the middle', 'Beech tak pahuncho'), '<b class="ta">slow</b>, <b class="tb">fast</b>'], [tr('Way back to the left', 'Left ka wapsi rasta'), tr('<b class="tp">back</b>: arrows turned', '<b class="tp">back</b>: arrows ulte')], [tr('Partners', 'Partners'), 'back.val + slow.val']],
+    trick: tr('Do two jobs in one walk: while slow goes to the middle, <b>turn the arrows behind it</b>. Then twins are found by walking outwards.', 'Ek walk mein do kaam: slow beech tak jaate hue <b>apne peeche ke arrows ulte</b> karta jaye. Phir bahar ki taraf chalte hue twins milte jate hain.'),
+    when: [tr('Pairs from both ends of a list', 'List ke dono ends se jodiyan'), tr('Even number of nodes', 'Nodes ki ginti even ho'), tr('O(1) extra space', 'O(1) extra space')],
+    trap: tr('moving slow after its arrow was turned. Save <b>next</b> first, or slow walks back to the left.', 'arrow ulta karne ke baad slow chalana. Pehle <b>next</b> save karo, warna slow left mein chala jayega.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['p', 'back'], ['g', 'Best']],
+  ask: tr('What is the next job?', 'Agla kaam kya hai?'),
+  choices: [[tr('Move and turn', 'Chalo aur ulta karo'), tr('fast can still go', 'fast abhi chal sakta'), 'a'], [tr('New best sum', 'Naya best sum'), 'sum > best', 'g'], [tr('Keep the best', 'Best wahi rakho'), 'sum ≤ best', 'n']],
+  inputs: [{ key: 'head', label: tr('Even count of values (2 to 10)', 'Even ginti mein values (2 se 10)'), value: '5, 4, 2, 1, 9, 3' }],
+  parse(r) { const a = ints(r.head, 'Values', 2, 10, 1, 99999); if (a.length % 2) throw bad('Enter an even number of values.', 'Values ki ginti even honi chahiye.'); return { a }; },
+  random: () => ({ head: randList(2 * rand(2, 4), 1, 30).join(', ') }),
+  code: `
+int pairSum(ListNode head) {
+    ListNode slow = head, fast = head, back = null; //@init
+    while (fast != null) {
+        fast = fast.next.next;           //@move
+        ListNode next = slow.next;       //@move
+        slow.next = back;  // turn it    //@move
+        back = slow;                     //@move
+        slow = next;                     //@move
+    }
+    int best = 0;                        //@mid
+    while (slow != null) {
+        best = Math.max(best,            //@sum
+                back.val + slow.val);    //@sum
+        back = back.next;                //@sum
+        slow = slow.next;                //@sum
+    }
+    return best;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, G = 1.45, m = n / 2, x = (j) => X(j, n, G); let s = 0, best = 0, bp = null;
+    const scene = (o = {}) => [
+      ...a.map((q, j) => Box(`n${j}`, x(j), 0, 0, q, o.tone ? o.tone(j) : j === s ? 'a' : j === 2 * s ? 'b' : j < s ? 'p' : 'n')),
+      ...a.map((_, j) => (j < s ? (j ? Link(`l${j}`, `n${j}`, `n${j - 1}`, 'p') : null) : j < n - 1 ? Link(`l${j}`, `n${j}`, `n${j + 1}`) : null)),
+      ...a.map((_, j) => Text(`x${j}`, x(j), -.1, .78, j)),
+      ...(o.pins || []).map(([id, j, t, c]) => Pin(id, x(j), .8, 0, t, c)), o.pair && Link('pair', `n${o.pair[0]}`, `n${o.pair[1]}`, o.pc || 'y', { bend: .25 + .09 * (o.pair[1] - o.pair[0]), line: 1, t: a[o.pair[0]] + a[o.pair[1]] }),
+    ];
+    for (; s < m; s++) S.push({ s: scene({ pins: [['S', s, 'SLOW', 'a'], ['F', 2 * s, 'FAST', 'b'], s && ['B', s - 1, 'BACK', 'p']].filter(Boolean) }), v: { slow: a[s], fast: a[2 * s], back: s ? a[s - 1] : 'null' }, l: s ? 'move' : ['init', 'move'], c: 'a', p: 0, t: s ? tr(`Turn the arrow of ${a[s]}`, `${a[s]} ka arrow ulta karo`) : tr('Walk to the middle', 'Beech tak chalo'), m: s ? tr(`fast jumps two. ${a[s]} now points back to ${a[s - 1]}, then slow steps on.`, `fast do kadam. ${a[s]} ab ${a[s - 1]} ki taraf point karta hai, phir slow aage.`) : tr(`fast jumps two. ${a[0]} is the first node, so its turned arrow goes to null. Then slow steps on.`, `fast do kadam. ${a[0]} pehla node hai, uska ulta arrow null par. Phir slow aage.`) });
+    for (let k = 0; k < m; k++) {
+      const i = m - 1 - k, j = m + k, sum = a[i] + a[j], up = sum > best; if (up) { best = sum; bp = [i, j]; }
+      S.push({ s: scene({ pins: [['B', i, 'BACK', 'p'], ['S', j, 'SLOW', 'a']], pair: [i, j], pc: up ? 'g' : 'y', tone: (q) => (q === i || q === j ? (up ? 'g' : 'y') : 'n') }), v: { back: a[i], slow: a[j], best }, e: `${chip(a[i], 'p')}${op('+')}${chip(a[j], 'a')}${op('=')}${chip(sum, up ? 'g' : 'n')}`, l: k ? 'sum' : ['mid', 'sum'], c: up ? 'g' : 'n', p: up ? 1 : 2, t: up ? tr(`Sum ${sum}: new best`, `Sum ${sum}: naya best`) : tr(`Sum ${sum}. Best stays ${best}`, `Sum ${sum}. Best ${best} hi hai`), m: k ? tr(`One step outwards on both sides: index ${i} and index ${j} are twins.`, `Dono taraf ek kadam bahar: index ${i} aur index ${j} twins hain.`) : tr(`slow is in the middle. The two inner nodes, index ${i} and ${j}, are the first twins.`, `slow beech mein hai. Andar ke do nodes, index ${i} aur ${j}, pehle twins hain.`) });
+    }
+    S.push({ s: scene({ tone: (q) => (bp.includes(q) ? 'g' : 'n'), pair: bp, pc: 'g' }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Largest twin sum: ${best}`, `Sabse bada twin sum: ${best}`), m: tr(`${a[bp[0]]} + ${a[bp[1]]}, from index ${bp[0]} and index ${bp[1]}. We looked at ${m} pair${m > 1 ? 's' : ''}.`, `${a[bp[0]]} + ${a[bp[1]]}, index ${bp[0]} aur index ${bp[1]} se. Humne ${m} jodiyan dekhi.`) });
+    return S;
+  },
+  unit: tr('values stored', 'values store ki'),
+  slow: { name: tr('Copy into an array', 'Array mein copy karo'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Turn the first half', 'Pehla aadha ulta karo'), big: 'O(1) memory', grow: () => 4, count: () => 4 },
+  why: tr('Both take O(n) time. With turned arrows the list itself does the job of the array.', 'Dono O(n) time lete hain. Arrows ulte hone par list khud array ka kaam kar deti hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linked List Cycle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Linked List Cycle', time: 'O(n)', space: 'O(1)',
+  problem: tr('Does this list end, or does some arrow lead back into it?', 'Yeh list khatam hoti hai, ya koi arrow wapas andar le aata hai?'),
+  idea: {
+    title: tr('A bike and a walker in the fog', 'Kohre mein cycle aur paidal'),
+    story: tr('Two people start on a foggy road, one walking, one on a bike at double speed. You cannot see if the road is straight or a ring. But if the bike comes up from behind and passes the walker, the road must be a ring. If the bike hits the end sign, it is not.', 'Kohre mein do log chalte hain, ek paidal, ek cycle par double speed se. Dikhta nahi ki sadak seedhi hai ya gol. Par cycle wala peeche se aakar paidal wale tak pahunch jaye, to sadak gol hai. Cycle wale ko end ka board mil jaye, to gol nahi.'),
+    map: [[tr('Walker', 'Paidal'), tr('<b class="ta">slow</b>: 1 node per turn', '<b class="ta">slow</b>: har turn 1 node')], [tr('Bike', 'Cycle'), tr('<b class="tb">fast</b>: 2 nodes per turn', '<b class="tb">fast</b>: har turn 2 nodes')], [tr('End sign', 'End ka board'), '<b>null</b>']],
+    trick: tr('Inside a ring, fast comes closer by exactly <b>1 node per turn</b>. So it cannot jump over slow. It has to land on it.', 'Ring ke andar fast har turn mein theek <b>1 node</b> paas aata hai. Isliye woh slow ke upar se kood nahi sakta. Use us par aana hi padega.'),
+    when: [tr('"Is there a cycle?"', '"Kya cycle hai?"'), tr('Only O(1) extra memory is allowed', 'Sirf O(1) extra memory allowed'), tr('You may not change the list', 'List badalna mana ho')],
+    trap: tr('comparing values. Two nodes can hold the same number, so compare the <b>nodes</b>: slow == fast.', 'values compare karna. Do nodes mein same number ho sakta hai, isliye <b>nodes</b> compare karo: slow == fast.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['g', tr('They met', 'Mil gaye')], ['p', tr('Arrow back', 'Wapas wala arrow')]],
+  badge: (i) => ['POS', i.pos],
+  ask: tr('Look at both pointers. What now?', 'Dono pointers ko dekho. Ab kya?'),
+  choices: [[tr('Keep moving', 'Chalte raho'), '+1, +2', 'a'], [tr('They met!', 'Mil gaye!'), 'return true', 'g'], [tr('End of the list', 'List khatam'), 'return false', 'b']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 9)', 'List ki values (0 se 9)'), value: '3, 2, 0, -4, 7, 5' }, { key: 'pos', label: tr('Last node points to index (-1: none)', 'Last node ka arrow kis index par (-1: nahi)'), value: '2' }],
+  parse(r) { const a = r.head.trim() ? ints(r.head, 'Values', 1, 9, -99999, 99999) : []; return { a, pos: int(r.pos, 'pos', -1, a.length - 1) }; },
+  random() { const k = rand(4, 8); return { head: randList(k, 1, 30).join(', '), pos: String(rand(0, 3) ? rand(0, k - 2) : -1) }; },
+  cam: { yaw: -.18, pitch: .75 },
+  code: `
+boolean hasCycle(ListNode head) {
+    ListNode slow = head, fast = head;     //@init
+    while (fast != null && fast.next != null) { //@check
+        slow = slow.next;                  //@move
+        fast = fast.next.next;             //@move
+        if (slow == fast) return true;     //@meet
+    }
+    return false;                          //@end
+}`,
+  run({ a, pos: c }) {
+    const S = [], n = a.length, at = LoopAt(n, c), nx = (i) => (i === null ? null : i + 1 < n ? i + 1 : c < 0 ? null : c), spot = (i) => at(i ?? n), name = (i) => (i === null ? 'null' : a[i]);
+    let s = n ? 0 : null, f = s, turn = 0;
+    const scene = (o = {}) => [...Chain(a, c, (i) => (o.met && i === s ? 'g' : o.all && i >= c ? 'g' : i === s ? 'a' : i === f ? 'b' : 'n')), !o.all && Pin('S', spot(s)[0], .5, spot(s)[1], 'SLOW', 'a'), !o.all && Pin('F', spot(f)[0], .5, spot(f)[1], 'FAST', 'b')];
+    const v = () => ({ slow: name(s), fast: name(f), turn });
+    for (;;) {
+      if (turn && s === f) {
+        S.push({ s: scene({ met: true }), v: v(), l: ['move', 'meet'], c: 'g', p: 1, t: tr('Same node!', 'Same node!'), m: tr(`After ${turn} turn${turn > 1 ? 's' : ''} fast stands on slow. On a road that ends, the faster one could never be here again.`, `${turn} turns ke baad fast, slow ke node par hai. Khatam hone wali sadak par tez wala dobara yahan aa hi nahi sakta.`) });
+        S.push({ s: scene({ all: true }), v: { answer: 'true' }, l: 'meet', c: 'g', t: tr('There is a cycle: true', 'Cycle hai: true'), m: tr(`The last node, ${a[n - 1]}, points back to index ${c}. We found this out with only two pointers.`, `Last node ${a[n - 1]} wapas index ${c} par jata hai. Yeh sirf do pointers se pata chal gaya.`) });
+        return S;
+      }
+      if (f === null || nx(f) === null) {
+        S.push({ s: scene(), v: v(), l: turn ? ['move', 'check'] : ['init', 'check'], c: 'b', p: 2, t: f === null ? tr('fast is null', 'fast null hai') : tr('fast has no next node', 'fast ke aage koi node nahi'), m: n ? tr('A road with an end is not a ring. Nothing more to check.', 'Jis sadak ka end ho woh gol nahi. Aur kuch dekhna nahi.') : tr('The list is empty, so there is nothing to walk on.', 'List khaali hai, chalne ko kuch nahi.') });
+        S.push({ s: scene(), v: { answer: 'false' }, l: 'end', c: 'r', t: tr('No cycle: false', 'Cycle nahi: false'), m: tr(`fast needed ${turn} turn${turn === 1 ? '' : 's'} to find the end, about half the length of the list.`, `fast ko end dhoondne mein ${turn} turns lage, list ki lagbhag aadhi length.`) });
+        return S;
+      }
+      const inside = c >= 0 && s >= c && f >= c, gap = inside && turn ? (s - f + n - c) % (n - c) : 0;
+      S.push({ s: scene(), v: v(), l: turn ? ['move', 'check'] : ['init', 'check'], c: 'a', p: 0, t: turn ? tr('Different nodes. Keep moving', 'Alag nodes. Chalte raho') : tr('Both start at the head', 'Dono head se shuru'), m: gap ? tr(`Both are in the ring and fast is <b>${gap}</b> behind slow. Next turn it will be ${gap - 1}.`, `Dono ring mein hain aur fast, slow se <b>${gap}</b> peeche hai. Agle turn mein ${gap - 1} hoga.`) : turn ? tr('They are not both in a ring yet. We cannot decide, so we go on.', 'Abhi dono ring mein nahi hain. Faisla nahi ho sakta, aage chalo.') : tr('They are on the same node now, but only because they have not moved. That does not count.', 'Abhi same node par hain, par sirf isliye ki chale nahi. Yeh ginti mein nahi.') });
+      s = nx(s); f = nx(nx(f)); turn++;
+    }
+  },
+  unit: tr('nodes remembered', 'nodes yaad rakhe'),
+  slow: { name: tr('Remember every node', 'Har node yaad rakho'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both take O(n) time. The gain is memory: two pointers instead of a set with every node.', 'Dono O(n) time lete hain. Fayda memory mein hai: har node ke set ki jagah do pointers.'),
+});
+</script>
+</body>
+</html>

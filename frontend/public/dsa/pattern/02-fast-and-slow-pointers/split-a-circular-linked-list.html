@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split a Circular Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Split a Circular Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Cut one ring into two rings. The first gets one more node if n is odd.', 'Ek ring ko do rings mein kaato. n odd ho to pehli ko ek node zyada.'),
+  idea: {
+    title: tr('Friends holding hands in a circle', 'Haath pakde dost, gol ghere mein'),
+    story: tr('Children hold hands in one big circle and the teacher wants two circles. Only two hands must change: the child in the middle takes the hand of the first one, and the last child takes the hand of the one after the middle. Nobody has to move.', 'Bachche haath pakad kar ek bade ghere mein hain, teacher ko do ghere chahiye. Sirf do haath badalne hain: beech wala bachcha pehle ka haath pakde, aur aakhri bachcha beech ke baad wale ka. Kisi ko hilna nahi padta.'),
+    map: [[tr('Child in the middle', 'Beech wala bachcha'), '<b class="ta">slow</b>'], [tr('Last child', 'Aakhri bachcha'), '<b class="tb">fast</b>'], [tr('Two hands change', 'Do haath badle'), 'slow.next, fast.next']],
+    trick: tr('There is no null in a ring. The end is where <b>fast.next == list</b>, so that is the test for "one round done".', 'Ring mein null nahi hota. End wahan hai jahan <b>fast.next == list</b>, isliye "ek chakkar poora" ka test yahi hai.'),
+    when: [tr('Middle of a circular list', 'Circular list ka middle'), tr('Split without new nodes', 'Naye nodes ke bina split'), tr('Only arrows may change', 'Sirf arrows badal sakte ho')],
+    trap: tr('changing slow.next before saving it. Then the second half is lost, so keep it in <b>second</b>.', 'save kiye bina slow.next badalna. Doosra aadha kho jayega, isliye use <b>second</b> mein rakho.'),
+  },
+  legend: [['a', tr('slow / first ring', 'slow / pehli ring')], ['b', tr('fast / second ring', 'fast / doosri ring')], ['p', tr('Arrow to change', 'Badalne wala arrow')]],
+  ask: tr('Where is fast? What now?', 'fast kahan hai? Ab kya?'),
+  choices: [[tr('Move both', 'Dono chalo'), '+1, +2', 'a'], [tr('fast one step', 'fast ek kadam'), tr('one node before the end', 'end se ek pehle'), 'b'], [tr('✂ Change two arrows', '✂ Do arrows badlo'), tr('fast is the last node', 'fast last node hai'), 'p']],
+  inputs: [{ key: 'list', label: tr('Values of the ring (2 to 10)', 'Ring ki values (2 se 10)'), value: '1, 5, 7, 2, 6, 3, 8' }],
+  parse: (r) => ({ a: ints(r.list, 'Values', 2, 10, 0, 1000000000) }),
+  random: () => ({ list: randList(rand(4, 9), 0, 30).join(', ') }),
+  cam: { yaw: -.18, pitch: .78 },
+  code: `
+ListNode[] splitCircularLinkedList(ListNode list) {
+    ListNode slow = list, fast = list;   //@init
+    while (fast.next != list             //@check
+            && fast.next.next != list) { //@check
+        slow = slow.next;                //@move
+        fast = fast.next.next;           //@move
+    }
+    if (fast.next != list)               //@last
+        fast = fast.next;                //@last
+    ListNode second = slow.next;         //@cut
+    slow.next = list;                    //@cut
+    fast.next = second;                  //@cut
+    return new ListNode[] {list, second}; //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, k = Math.ceil(n / 2), rad = (q) => Math.max(1.1, q * .32); let s = 0, f = 0;
+    const ring = (i, q, cx) => { const g = Math.PI / 2 + (i / q) * 2 * Math.PI, r = q === 1 ? 0 : rad(q); return [cx - Math.cos(g) * r * 1.15, -Math.sin(g) * r]; };
+    const scene = (o = {}) => {
+      const r1 = rad(k) * 1.15 + .9, at = (i) => (o.split ? (i < k ? ring(i, k, -r1) : ring(i - k, n - k, r1)) : ring(i, n, 0)), nx = (i) => (o.split || o.re ? (i === k - 1 ? 0 : i === n - 1 ? k : i + 1) : (i + 1) % n);
+      return [
+        ...a.map((q, i) => Ball(`n${i}`, at(i)[0], 0, at(i)[1], q, o.split || o.re ? (i < k ? 'a' : 'b') : i === s ? 'a' : i === f ? 'b' : 'n')),
+        ...a.map((_, i) => { const j = nx(i), c = (o.re || o.mark) && (i === k - 1 || i === n - 1) ? 'p' : 'm'; return j === i ? Link(`l${i}`, [at(i)[0] + .3, .3, at(i)[1]], [at(i)[0] - .3, .3, at(i)[1]], c, { bend: .3 }) : Link(`l${i}`, `n${i}`, `n${j}`, c, { flow: !!(o.re && c === 'p'), dash: o.mark && c === 'p' }); }),
+        Pin('H', at(0)[0], .5, at(0)[1], o.split ? 'FIRST' : 'LIST', 'g'), o.split ? Pin('H2', at(k)[0], .5, at(k)[1], 'SECOND', 'g') : o.re && Pin('H2', at(k)[0], .5, at(k)[1], 'SECOND', 'g'),
+        !o.split && Pin('S', at(s)[0], .5, at(s)[1], 'SLOW', 'a'), !o.split && Pin('F', at(f)[0], .5, at(f)[1], 'FAST', 'b'),
+      ];
+    };
+    const v = () => ({ slow: a[s], fast: a[f] });
+    while (f + 1 < n && f + 2 < n) { S.push({ s: scene(), v: v(), l: f ? ['move', 'check'] : ['init', 'check'], c: 'a', p: 0, t: f ? tr('fast is not at the end yet', 'fast abhi end par nahi') : tr('Both start at the head', 'Dono head se shuru'), m: tr(`Two more nodes come before we are back at ${a[0]}. slow goes to ${a[s + 1]}, fast to ${a[f + 2]}.`, `${a[0]} par wapas aane se pehle do nodes aur hain. slow ${a[s + 1]} par, fast ${a[f + 2]} par.`) }); s++; f += 2; }
+    if (f + 1 < n) { S.push({ s: scene(), v: v(), l: ['check', 'last'], c: 'b', p: 1, t: tr('fast is one node before the end', 'fast end se ek node pehle hai'), m: tr(`The count is even (${n}). fast takes one single step to the last node, ${a[f + 1]}. slow is already right.`, `Ginti even hai (${n}). fast ek akela kadam leta hai last node ${a[f + 1]} tak. slow pehle se sahi hai.`) }); f++; }
+    S.push({ s: scene({ mark: true }), v: v(), l: ['last', 'cut'], c: 'p', p: 2, t: tr(`slow is on ${a[s]}, fast on the last node ${a[f]}`, `slow ${a[s]} par, fast last node ${a[f]} par`), m: tr(`The first ring ends at ${a[s]}, the second one begins with ${a[k]}. Only the two dashed arrows must change.`, `Pehli ring ${a[s]} par khatam, doosri ${a[k]} se shuru. Sirf do dashed arrows badalne hain.`) });
+    S.push({ s: scene({ re: true }), v: { ...v(), second: a[k] }, l: 'cut', c: 'p', t: tr('Two arrows changed', 'Do arrows badal gaye'), m: tr(`${a[s]} now points to ${a[0]}, and ${a[f]} points to ${a[k]}. No node has moved.`, `${a[s]} ab ${a[0]} par jata hai, aur ${a[f]} jata hai ${a[k]} par. Koi node hila nahi.`) });
+    S.push({ s: scene({ split: true }), v: { answer: `[[${a.slice(0, k).join(', ')}], [${a.slice(k).join(', ')}]]` }, l: 'done', c: 'g', t: tr('Two rings', 'Do rings ban gayi'), m: tr(`First: <b>${a.slice(0, k).join(', ')}</b> with ${k} node${k > 1 ? 's' : ''}. Second: <b>${a.slice(k).join(', ')}</b> with ${n - k}.`, `Pehli: <b>${a.slice(0, k).join(', ')}</b>, ${k} nodes. Doosri: <b>${a.slice(k).join(', ')}</b>, ${n - k} nodes.`) });
+    return S;
+  },
+  unit: tr('node visits', 'node visits'),
+  slow: { name: tr('Count, then walk again', 'Pehle gino, phir dobara chalo'), big: '2 passes', grow: (n) => 1.5 * n, count: ({ a: { length: n } }) => n + Math.ceil(n / 2) },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: '1 pass', grow: (n) => n, count: ({ a: { length: n } }) => n },
+  why: tr('Both are O(n). Two pointers find the middle and the last node in the same lap.', 'Dono O(n) hain. Two pointers middle aur last node ek hi chakkar mein dhoond lete hain.'),
+});
+</script>
+</body>
+</html>

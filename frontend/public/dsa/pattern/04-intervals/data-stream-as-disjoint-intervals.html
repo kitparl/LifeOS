@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Data Stream as Disjoint Intervals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Data Stream as Disjoint Intervals', time: 'O(log n)', space: 'O(n)',
+  problem: tr('Numbers arrive one by one. Always know them as a short list of intervals.', 'Numbers ek-ek karke aate hain. Unhe hamesha intervals ki chhoti list mein rakho.'),
+  idea: {
+    title: tr('Friends in a cinema row', 'Cinema ki row mein dost'),
+    story: tr('People come into a cinema row and sit down on their seat. People who sit side by side hold hands and form a group. A new person only looks left and right: nobody there? A new group. One neighbour? Join the group. Two? The person connects both groups.', 'Log cinema ki row mein aakar apni seat par baithte hain. Jo paas-paas hain woh haath pakad kar group banate hain. Naya insaan sirf left aur right dekhta hai: koi nahi? Naya group. Ek padosi? Usme jud jao. Dono taraf? Woh do groups ko jod deta hai.'),
+    map: [[tr('Seat number', 'Seat number'), '<b class="tb">value</b>'], [tr('A group', 'Ek group'), '<b class="ta">start → end</b>'], [tr('Look left and right', 'Left aur right dekho'), '<b>floorKey</b>, <b>higherKey</b>']],
+    trick: tr('Keep the groups in a <b>TreeMap</b>: start → end. It finds the nearest group on the left and on the right in O(log n).', 'Groups ko <b>TreeMap</b> mein rakho: start → end. Left aur right ka sabse paas wala group O(log n) mein mil jata hai.'),
+    when: [tr('Data comes one at a time', 'Data ek-ek karke aaye'), tr('Intervals must stay sorted', 'Intervals hamesha sorted rahein'), tr('"Nearest smaller / bigger key"', '"Nearest chhoti / badi key"')],
+    trap: tr('growing to the left and forgetting the right. A number that fills a hole must join both groups.', 'left mein jod kar right bhool jana. Jo number khaali jagah bharta hai woh dono groups jodta hai.'),
+  },
+  legend: [['b', tr('New number', 'Naya number')], ['a', tr('Group', 'Group')], ['y', tr('Changed', 'Badla hua')]],
+  ask: tr('This number arrives. What happens?', 'Yeh number aaya. Kya hoga?'),
+  choices: [[tr('Nothing', 'Kuch nahi'), tr('already there', 'pehle se hai'), 'n'], [tr('A new group', 'Naya group'), tr('no neighbour', 'koi padosi nahi'), 'a'], [tr('Join neighbours', 'Padosi se judo'), tr('left, right or both', 'left, right ya dono'), 'y']],
+  inputs: [{ key: 'values', label: tr('Numbers 0 to 13 (1 to 10)', 'Numbers 0 se 13 (1 se 10)'), value: '1, 3, 7, 2, 6, 3, 10' }],
+  parse: (r) => ({ q: ints(r.values, 'Numbers', 1, 10, 0, 13) }),
+  random: () => ({ values: randList(rand(7, 9), 1, 11).join(', ') }),
+  cam: { yaw: -.2, pitch: .72 },
+  code: `
+class SummaryRanges {
+    TreeMap<Integer, Integer> groups = new TreeMap<>();
+
+    public void addNum(int value) {
+        Integer left = groups.floorKey(value); //@look
+        Integer right = groups.higherKey(value); //@look
+        if (left != null && groups.get(left) >= value)
+            return;                        //@in
+        int start = value, end = value;
+        if (left != null
+                && groups.get(left) == value - 1)
+            start = left;                  //@left
+        if (right != null && right == value + 1)
+            end = groups.remove(right);    //@right
+        groups.put(start, end);            //@put
+    }
+    public List<List<Integer>> getIntervals() {
+        List<List<Integer>> out = new ArrayList<>(); //@get
+        groups.forEach((s, e) ->               //@get
+                out.add(List.of(s, e)));       //@get
+        return out;                        //@get
+    }
+}`,
+  run({ q }) {
+    const join = (a, b) => tr(a.en + b.en, a.hi + b.hi);
+    const S = [], top = Math.max(9, ...q) + 1, g = .95, x = (k) => X(k, top, g), sit = new Set(); let gr = [];
+    const scene = (cur, hot, end) => [
+      ...Array.from({ length: top }, (_, k) => [Tile(`t${k}`, x(k), 0, .85, .95, 'n'), Text(`n${k}`, x(k), -.1, .8, k)]).flat(),
+      ...[...sit].map((k) => Box(`p${k}`, x(k), .05, 0, k, end ? 'g' : k === cur ? 'b' : 'a', { w: .8, h: .7, d: .8 })),
+      ...gr.map(([s, e]) => Box(`g${s}`, (x(s) + x(e)) / 2, 0, 2, s === e ? `${s}` : `${s}–${e}`, end ? 'g' : s === hot ? 'y' : 'a', { w: (e - s + 1) * g - .1, h: .35, d: .8 })),
+      ...(cur !== null && cur !== undefined && !sit.has(cur) ? [Box('new', x(cur), 1.3, 0, cur, 'b', { w: .8, h: .7, d: .8 })] : []), Text('gt', x(0) - 1.6, .1, 2, 'GROUPS', 'a', { size: .32 }),
+    ];
+    const kind = (k) => (sit.has(k) ? 0 : sit.has(k - 1) || sit.has(k + 1) ? 2 : 1), list = () => gr.map(([s, e]) => `${s}–${e}`).join(' ') || '–';
+    S.push({ s: scene(q[0]), v: { numbers: q.length, groups: 0 }, l: 'look', c: 'n', p: 1, t: tr(`${q[0]} arrives, the row is empty`, `${q[0]} aaya, row khaali hai`), m: tr('After every number the list of groups must be ready. We never want to start all over.', 'Har number ke baad groups ki list taiyaar honi chahiye. Hum shuru se dobara nahi karna chahte.') });
+    q.forEach((k, i) => {
+      const old = kind(k), L = gr.find((r) => r[1] === k - 1), Rr = gr.find((r) => r[0] === k + 1), inside = gr.find((r) => r[0] <= k && k <= r[1]), s = L ? L[0] : k, e = Rr ? Rr[1] : k;
+      if (old) { gr = [...gr.filter((r) => r !== L && r !== Rr), [s, e]].sort((a, b) => a[0] - b[0]); sit.add(k); }
+      const next = q[i + 1], more = next !== undefined;
+      S.push({ s: scene(k, old ? s : null), v: { value: k, groups: list() }, l: old ? ['look', L && 'left', Rr && 'right', 'put'].filter(Boolean) : ['look', 'in'], c: old === 0 ? 'n' : old === 1 ? 'a' : 'y', ...(more ? { p: kind(next) } : {}),
+        t: old === 0 ? tr(`${k} is already in ${inside.join('–')}`, `${k} pehle se ${inside.join('–')} mein hai`) : L && Rr ? tr(`${k} connects two groups`, `${k} ne do groups jod diye`) : old === 1 ? tr(`${k} starts a new group`, `${k} se naya group`) : tr(`${k} joins the group on the ${L ? 'left' : 'right'}`, `${k} ${L ? 'left' : 'right'} wale group mein juda`),
+        m: join(old === 0 ? tr('Nothing to do. Each number counts only once.', 'Kuch nahi karna. Har number ek hi baar ginta hai.') : L && Rr ? tr(`${L.join('–')} ends at ${k - 1} and ${Rr.join('–')} starts at ${k + 1}. Together they are <b>${s}–${e}</b>.`, `${L.join('–')}, ${k - 1} par khatam aur ${Rr.join('–')}, ${k + 1} par shuru. Milkar <b>${s}–${e}</b>.`) : old === 1 ? tr(`Neither ${k - 1} nor ${k + 1} is there. Store <b>${k} → ${k}</b>.`, `Na ${k - 1} hai na ${k + 1}. <b>${k} → ${k}</b> store karo.`) : tr(`${L ? k - 1 : k + 1} is there, so the group becomes <b>${s}–${e}</b>.`, `${L ? k - 1 : k + 1} wahan hai, isliye group <b>${s}–${e}</b> ban gaya.`), more ? tr(` Next: ${next}.`, ` Agla: ${next}.`) : tr('', '')) });
+    });
+    S.push({ s: scene(null, null, true), v: { answer: `[${gr.map((r) => `[${r.join(', ')}]`).join(', ')}]` }, l: 'get', c: 'g', t: tr('getIntervals() just reads the map', 'getIntervals() bas map padhta hai'), m: tr(`<b>${list().replaceAll(' ', ', ')}</b>. The TreeMap is sorted by start, so no sorting and no merging is needed.`, `<b>${list().replaceAll(' ', ', ')}</b>. TreeMap start se sorted hai, isliye na sort chahiye na merge.`) });
+    return S;
+  },
+  unit: tr('numbers touched', 'numbers chhue'),
+  slow: { name: tr('Rebuild after every number', 'Har number par phir se banao'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ q: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('TreeMap, look at neighbours', 'TreeMap, padosi dekho'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ q: { length: n } }) => n },
+  why: tr('Each number looks only at its two neighbours. Finding them in the TreeMap costs O(log n).', 'Har number sirf apne do padosi dekhta hai. TreeMap mein unhe dhoondhna O(log n) leta hai.'),
+});
+</script>
+</body>
+</html>

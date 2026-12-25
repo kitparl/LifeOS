@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.text import is_http_url
+from app.core.timezone import as_utc
 
 JobDocument = Literal["resume", "cover_letter"]
 JobStatus = Literal["saved", "applied", "interview", "offer", "rejected", "on_hold", "not_interested", "not_available"]
@@ -25,6 +26,8 @@ def _check_link(value: str | None) -> str | None:
     return value or None
 
 
+# SQLite returns naive values; without an offset the browser would read them as local time.
+UtcDatetime = Annotated[datetime, AfterValidator(as_utc)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 Score = Annotated[int, Field(ge=0, le=100, description="How well the user matches the job, from 0 to 100.")]
@@ -96,7 +99,7 @@ class JobListItem(BaseModel):
     posted_date: date | None
     status: JobStatus
     match_score: int | None
-    created_at: datetime
+    created_at: UtcDatetime
     updated_at: datetime
 
 
@@ -125,7 +128,7 @@ class JobResponse(BaseModel):
     resume_url: str | None
     cover_letter_text: str | None
     cover_letter_url: str | None
-    created_at: datetime
+    created_at: UtcDatetime
     updated_at: datetime
 
 

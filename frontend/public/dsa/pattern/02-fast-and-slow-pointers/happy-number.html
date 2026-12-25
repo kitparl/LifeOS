@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Happy Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Happy Number', time: 'O(log n)', space: 'O(1)',
+  problem: tr('Square the digits, add them, repeat. Do we ever reach 1?', 'Digits ka square karo, jodo, phir dohrao. Kya kabhi 1 aata hai?'),
+  idea: {
+    title: tr('Following signs in a strange city', 'Anjaan sheher mein signboards'),
+    story: tr('Every sign sends you to exactly one next place. Either you arrive at home (1), or you walk in circles forever. How do you notice the circle without writing a list? Send a friend who walks twice as fast. If they catch you from behind, you are both in a circle.', 'Har signboard tumhe theek ek agli jagah bhejta hai. Ya to ghar (1) aa jata hai, ya hamesha gol gol ghoomte ho. List likhe bina circle kaise pakdein? Ek dost ko double speed se bhejo. Woh peeche se tumhe pakad le, to dono circle mein ho.'),
+    map: [[tr('A place in the city', 'Sheher ki ek jagah'), tr('A number', 'Ek number')], [tr('The sign', 'Signboard'), tr('Sum of the squared digits', 'Digits ke squares ka sum')], [tr('You and your friend', 'Tum aur dost'), '<b class="ta">slow</b>, <b class="tb">fast</b>']],
+    trick: tr('This is a <b>linked list without nodes</b>: each number points to the next one. So the question is just "does this list have a cycle?"', 'Yeh <b>bina nodes wali linked list</b> hai: har number agle number ko point karta hai. Sawal bas itna hai: "is list mein cycle hai kya?"'),
+    when: [tr('A rule turns one value into the next', 'Ek rule se agli value banti ho'), tr('It may repeat forever', 'Woh hamesha repeat ho sakta ho'), tr('No extra memory for seen values', 'Dekhi hui values ke liye memory na ho')],
+    trap: tr('looping "until it is 1". An unhappy number never gets there, so the program hangs.', '"1 aane tak" loop chalana. Unhappy number wahan kabhi nahi pahunchta, program atak jata hai.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['g', '1'], ['r', tr('They met', 'Mil gaye')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('Look at slow and fast. What now?', 'slow aur fast ko dekho. Ab kya?'),
+  choices: [[tr('Keep going', 'Chalte raho'), 'slow ×1, fast ×2', 'a'], [tr('Happy!', 'Happy!'), 'fast == 1', 'g'], [tr('A circle', 'Circle hai'), 'slow == fast', 'r']],
+  inputs: [{ key: 'n', label: tr('n (1 to 2147483647)', 'n (1 se 2147483647)'), value: '19' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 2147483647) }),
+  random: () => ({ n: String([19, 7, 23, 44, 82, 2, 5, 61, 20, 85, rand(10, 999)][rand(0, 10)]) }),
+  cam: { yaw: -.18, pitch: .75 },
+  code: `
+boolean isHappy(int n) {
+    int slow = n, fast = next(n);      //@init
+    while (fast != 1 && slow != fast) { //@check
+        slow = next(slow);             //@move
+        fast = next(next(fast));       //@move
+    }
+    return fast == 1;                  //@done
+}
+int next(int n) {
+    int sum = 0;
+    while (n > 0) {
+        int digit = n % 10;
+        sum += digit * digit;
+        n /= 10;
+    }
+    return sum;
+}`,
+  run({ n }) {
+    const next = (x) => [...String(x)].reduce((t, d) => t + d * d, 0), path = [n]; let c;
+    for (;;) { const y = next(path.at(-1)); c = path.indexOf(y); if (c >= 0) break; path.push(y); }
+    const S = [], nx = (i) => (i + 1 < path.length ? i + 1 : c), at = LoopAt(path.length, c); let s = 0, f = nx(0), seen = f, turn = 0; // seen: how far fast has shown the path
+    const eq = (x) => `${[...String(x)].map((d) => `${d}²`).join(' + ')} = ${next(x)}`;
+    const scene = (o = {}) => [
+      ...Chain(path.map((x, i) => (i <= seen || o.end ? x : '?')), c, (i) => (path[i] === 1 && i <= seen ? 'g' : o.met && i === s ? 'r' : i === s ? 'a' : i === f ? 'b' : o.end && i >= c ? 'r' : 'n'), (i) => (i <= seen || o.end ? 1 : .35)),
+      !o.end && Pin('S', at(s)[0], .5, at(s)[1], 'SLOW', 'a'), !o.end && Pin('F', at(f)[0], .5, at(f)[1], 'FAST', 'b'),
+    ];
+    const v = () => ({ slow: path[s], fast: path[f], turn });
+    for (;;) {
+      const a = path[s], b = path[f], L = turn ? ['move', 'check'] : ['init', 'check'];
+      if (b === 1) { S.push({ s: scene(), v: v(), l: L, c: 'g', p: 1, t: tr('fast reached 1', 'fast 1 par pahunch gaya'), m: tr('1² is 1, so from here nothing changes any more. This is the happy end.', '1² bhi 1 hai, isliye yahan se kuch nahi badalta. Yahi happy end hai.') }); break; }
+      if (a === b) { S.push({ s: scene({ met: true }), v: v(), l: L, c: 'r', p: 2, t: tr(`Both are on ${a}`, `Dono ${a} par hain`), m: tr('fast was ahead and still met slow. That is only possible if the path goes round in a circle.', 'fast aage tha phir bhi slow se mil gaya. Yeh tabhi ho sakta hai jab rasta gol ghoomta ho.') }); break; }
+      S.push({ s: scene(), v: v(), l: L, e: chip(eq(a), 'a'), c: 'a', p: 0, t: turn ? tr(`slow is on ${a}, fast on ${b}`, `slow ${a} par, fast ${b} par`) : tr(`Start: slow on ${a}, fast one step ahead on ${b}`, `Shuru: slow ${a} par, fast ek kadam aage ${b} par`), m: tr(`Not 1 and not the same number. slow goes one step to <b>${next(a)}</b>, fast goes two steps to <b>${next(next(b))}</b>.`, `Na 1 hai, na same number. slow ek kadam: <b>${next(a)}</b>. fast do kadam: <b>${next(next(b))}</b>.`) });
+      s = nx(s); f = nx(nx(f)); turn++; seen = Math.min(path.length - 1, 1 + 2 * turn);
+    }
+    const ok = path[f] === 1, loop = path.slice(c);
+    S.push({ s: scene({ end: true }), v: { answer: String(ok) }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr(`${n} is happy: true`, `${n} happy hai: true`) : tr(`${n} is not happy: false`, `${n} happy nahi: false`), m: ok ? tr(`The path is ${path.length > 7 ? `${path.slice(0, 3).join(' → ')} … → 1` : path.join(' → ')}.`, `Rasta: ${path.length > 7 ? `${path.slice(0, 3).join(' → ')} … → 1` : path.join(' → ')}.`) : tr(`These ${loop.length} numbers repeat forever: ${loop.join(' → ')}. 1 is not one of them.`, `Yeh ${loop.length} numbers hamesha repeat hote hain: ${loop.join(' → ')}. Inme 1 nahi hai.`) });
+    return S;
+  },
+  unit: tr('numbers remembered', 'numbers yaad rakhe'),
+  slow: { name: tr('Write down every number', 'Har number likh lo'), big: 'O(n) memory', grow: (n) => n, count: ({ n }) => { const seen = new Set(); while (!seen.has(n)) { seen.add(n); n = [...String(n)].reduce((t, d) => t + d * d, 0); } return seen.size; } },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Here n is the length of the path. Both ways need O(n) steps, but two pointers remember only two numbers.', 'Yahan n raste ki lambai hai. Dono mein O(n) steps lagte hain, par two pointers sirf do numbers yaad rakhte hain.'),
+});
+</script>
+</body>
+</html>

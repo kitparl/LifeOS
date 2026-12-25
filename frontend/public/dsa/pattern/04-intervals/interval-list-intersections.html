@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interval List Intersections · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Interval List Intersections', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Two sorted lists of intervals. Where are both active at the same time?', 'Do sorted interval lists. Dono ek saath kab active hain?'),
+  idea: {
+    title: tr('When are both friends free?', 'Dono dost kab free hain?'),
+    story: tr('Two friends each show a list of their free times. Lay one finger on the first slot of each list. The common time runs from the later start to the earlier end. Then the slot that ends first is used up: no later slot can meet it, so move that finger.', 'Do dost apne free time ki list dikhate hain. Dono lists ke pehle slot par ek ek ungli rakho. Common time baad wale start se pehle wale end tak hai. Phir jo slot pehle khatam ho uska kaam poora: aage ka koi slot use nahi milega, isliye wahi ungli aage karo.'),
+    map: [[tr('Common start', 'Common start'), '<b>max</b>(starts)'], [tr('Common end', 'Common end'), '<b>min</b>(ends)'], [tr('Slot that is used up', 'Jo slot khatam hua'), tr('the one with the smaller end', 'jiska end chhota hai')]],
+    trick: tr('Two steps for every pair: <b>max start, min end</b> gives the overlap. The <b>smaller end</b> tells which finger moves.', 'Har jodi ke liye do steps: <b>max start, min end</b> se overlap milta hai. <b>Chhota end</b> batata hai kaunsi ungli chalegi.'),
+    when: [tr('Two sorted lists of intervals', 'Do sorted interval lists'), tr('"Common", "both", "intersection"', '"Common", "dono", "intersection"'), tr('Each list has no overlap in itself', 'Har list ke andar overlap na ho')],
+    trap: tr('moving both fingers after a hit. The longer slot may also meet the next one.', 'match ke baad dono ungliyan aage karna. Lamba slot agle wale se bhi mil sakta hai.'),
+  },
+  legend: [['a', tr('First list', 'Pehli list')], ['b', tr('Second list', 'Doosri list')], ['g', tr('Both', 'Dono')]],
+  ask: tr('Save the overlap. Then which finger moves?', 'Overlap save karo. Phir kaunsi ungli chalegi?'),
+  choices: [[tr('Move A', 'A aage'), tr('A ends first', 'A pehle khatam'), 'a'], [tr('Move B', 'B aage'), tr('B ends first or equal', 'B pehle ya saath'), 'b']],
+  inputs: [{ key: 'firstList', label: tr('A: sorted, no overlap (0 to 5)', 'A: sorted, bina overlap (0 se 5)'), value: '0-2, 5-10, 13-23, 24-25' }, { key: 'secondList', label: tr('B: sorted, no overlap (0 to 5)', 'B: sorted, bina overlap (0 se 5)'), value: '1-5, 8-12, 15-24, 25-26' }],
+  parse(r) { const get = (s, k) => { const v = ranges(s, k, 0, 5, 999); if (v.some((x, i) => i && x[0] <= v[i - 1][1])) throw bad(`${k} must be sorted and must not overlap.`, `${k} sorted ho aur overlap na kare.`); return v; }; return { a: get(r.firstList, 'A'), b: get(r.secondList, 'B') }; },
+  random() { const mk = () => { const v = []; let t = rand(0, 3); for (let i = rand(3, 4); i--;) { const e = t + rand(1, 5); v.push(`${t}-${e}`); t = e + rand(1, 3); } return v.join(', '); }; return { firstList: mk(), secondList: mk() }; },
+  cam: { yaw: -.22, pitch: .72 },
+  code: `
+List<List<Integer>> intervalIntersection(
+        int[][] firstList, int[][] secondList) {
+    List<List<Integer>> out = new ArrayList<>();
+    int i = 0, j = 0;
+    while (i < firstList.length
+            && j < secondList.length) {
+        int[] a = firstList[i], b = secondList[j]; //@pair
+        int start = Math.max(a[0], b[0]);  //@pair
+        int end = Math.min(a[1], b[1]);    //@pair
+        if (start <= end)                  //@save
+            out.add(List.of(start, end));  //@save
+        if (a[1] < b[1]) i++;              //@a
+        else j++;                          //@b
+    }
+    return out;                            //@done
+}`,
+  run({ a, b }) {
+    const S = [], pts = [...a.flat(), ...b.flat()], T = TimeLine(pts.length ? pts : [0, 1]), out = []; let i = 0, j = 0;
+    const lane = (id, z, t, c) => [Tile(`${id}L`, 0, z, 10.8, 1.2, c, { o: .7 }), Text(`${id}T`, -6.2, .1, z, t, c, { size: .4 })];
+    const scene = (end) => [...lane('a', -1.8, 'A', 'a'), ...lane('g', 0, 'BOTH', 'g'), ...lane('b', 1.8, 'B', 'b'), ...T.axis(3),
+      ...a.map((r, k) => T.bar(`a${k}`, r, -1.8, !end && k === i ? 'a' : 'n', { o: k < i || end ? .4 : 1 })), ...b.map((r, k) => T.bar(`b${k}`, r, 1.8, !end && k === j ? 'b' : 'n', { o: k < j || end ? .4 : 1 })), ...out.map((r, k) => T.bar(`g${k}`, r, 0, 'g')),
+      !end && i < a.length && Pin('I', T.x(a[i][1]), .4, -1.8, 'A ENDS', 'a'), !end && j < b.length && Pin('J', T.x(b[j][1]), .4, 1.8, 'B ENDS', 'b')];
+    while (i < a.length && j < b.length) {
+      const x = a[i], y = b[j], s = Math.max(x[0], y[0]), e = Math.min(x[1], y[1]), hit = s <= e, moveA = x[1] < y[1]; if (hit) out.push([s, e]);
+      S.push({ s: scene(), v: { a: x.join('–'), b: y.join('–'), start: s, end: e }, e: `${op('max start')}${chip(s, hit ? 'g' : 'r')}${op(hit ? '≤' : '&gt;')}${chip(e, hit ? 'g' : 'r')}${op('min end')}`, l: ['pair', hit && 'save', moveA ? 'a' : 'b'].filter(Boolean), c: hit ? 'g' : 'n', p: moveA ? 0 : 1,
+        t: hit ? tr(s === e ? `They share one point: ${s}` : `Both are active from ${s} to ${e}`, s === e ? `Sirf ek point common: ${s}` : `Dono ${s} se ${e} tak active`) : tr('No common time here', 'Yahan common time nahi'),
+        m: moveA ? tr(`${x.join('–')} ends first. Every later slot of B starts after ${y[1]}, so A’s slot can meet nobody else. Move A.`, `${x.join('–')} pehle khatam. B ke aage ke slots ${y[1]} ke baad shuru hote hain, isliye A ka yeh slot aur kisi se nahi milega. A aage.`) : tr(`${y.join('–')} ends ${x[1] === y[1] ? 'at the same time' : 'first'}. Every later slot of A starts after ${x[1]}, so B’s slot can meet nobody else. Move B.`, `${y.join('–')} ${x[1] === y[1] ? 'saath mein' : 'pehle'} khatam. A ke aage ke slots ${x[1]} ke baad shuru hote hain, isliye B ka yeh slot aur kisi se nahi milega. B aage.`) });
+      if (moveA) i++; else j++;
+    }
+    S.push({ s: scene(true), v: { answer: `[${out.map((r) => `[${r.join(', ')}]`).join(', ')}]` }, l: 'done', c: out.length ? 'g' : 'r', t: out.length ? tr(`${out.length} common part${out.length > 1 ? 's' : ''}`, `${out.length} common hisse`) : tr('Nothing in common', 'Kuch common nahi'), m: out.length ? tr(`<b>${out.map((r) => r.join('–')).join(', ')}</b>. One list is finished, so no further overlap is possible.`, `<b>${out.map((r) => r.join('–')).join(', ')}</b>. Ek list khatam ho gayi, isliye aur overlap nahi ho sakta.`) : tr('One list is finished and no pair had a common time. The answer is an empty list.', 'Ek list khatam ho gayi aur kisi jodi mein common time nahi tha. Answer khaali list hai.') });
+    return S;
+  },
+  unit: tr('pairs compared', 'jodiyan compare ki'),
+  slow: { name: tr('Compare every pair', 'Har jodi compare karo'), big: 'O(n·m)', grow: (n) => n * n / 4, count: ({ a, b }) => a.length * b.length },
+  fast: { name: tr('Two fingers', 'Do ungliyan'), big: 'O(n + m)', grow: (n) => n, count: (_, s) => s.length - 1 },
+  why: tr('Each comparison finishes one interval for good, so there are fewer than n + m of them.', 'Har comparison ek interval ko hamesha ke liye khatam karta hai, isliye woh n + m se kam hain.'),
+});
+</script>
+</body>
+</html>

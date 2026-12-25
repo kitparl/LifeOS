@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Interval to Include Each Query · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Interval to Include Each Query', time: 'O((n + q) log n)', space: 'O(n + q)',
+  problem: tr('For every query: how long is the shortest interval that contains it?', 'Har query ke liye: use rakhne wala sabse chhota interval kitna lamba hai?'),
+  idea: {
+    title: tr('Walking past open shops', 'Khuli dukaanon ke paas se guzarna'),
+    story: tr('Each shop is open for some hours, and visitors ask: "Which shop open now has the shortest day?" Serve the visitors in order of time. Shops that have opened go on a pile with the shortest day on top. If the top shop has already closed, throw it away for good.', 'Har dukaan kuch ghante khuli hai, aur log poochte hain: "Abhi khuli dukaanon mein sabse chhota din kiska hai?" Logon ko time ke order mein lo. Khul chuki dukaanein pile par, sabse chhota din upar. Upar wali band ho chuki ho to hamesha ke liye hata do.'),
+    map: [[tr('Visitors in order', 'Order mein log'), tr('<b>Sort</b> the queries', 'Queries ko <b>sort</b>')], [tr('Shortest day on top', 'Sabse chhota din upar'), tr('<b class="tp">Min-heap</b> by size', 'Size se <b class="tp">min-heap</b>')], [tr('Already closed', 'Band ho chuki'), tr('end &lt; q: <b class="tr">poll</b>', 'end &lt; q: <b class="tr">poll</b>')]],
+    trick: tr('Queries only get bigger, so a closed interval never opens again. Clean up <b>only the top</b>; closed ones further down do no harm.', 'Queries sirf badi hoti hain, isliye band interval phir kabhi nahi khulega. <b>Sirf top</b> saaf karo; neeche ke band wale nuksaan nahi karte.'),
+    when: [tr('Many questions about intervals', 'Intervals par kai sawaal'), tr('All questions are known at the start', 'Saare sawaal shuru se pata hon'), tr('"Smallest one that is active"', '"Active mein sabse chhota"')],
+    trap: tr('returning the answers in sorted order. Remember the original place of every query.', 'answers sorted order mein de dena. Har query ki asli jagah yaad rakho.'),
+  },
+  legend: [['b', tr('Query', 'Query')], ['p', tr('In the heap', 'Heap mein')], ['r', tr('Closed', 'Band')], ['g', tr('Answer', 'Answer')]],
+  ask: tr('What is the next step for query q?', 'Query q ke liye agla step kya hai?'),
+  choices: [[tr('Add to the heap', 'Heap mein daalo'), 'start ≤ q', 'p'], [tr('Throw away the top', 'Top hatao'), 'end < q', 'r'], [tr('Read the answer', 'Answer padho'), tr('top, or −1 if empty', 'top, khaali ho to −1'), 'g']],
+  inputs: [{ key: 'intervals', label: tr('Intervals (1 to 6)', 'Intervals (1 se 6)'), value: '1-4, 2-4, 3-6, 4-4, 9-12' }, { key: 'queries', label: tr('Queries (1 to 5)', 'Queries (1 se 5)'), value: '4, 2, 5, 8' }],
+  parse(r) { const v = ranges(r.intervals, 'Intervals', 1, 6, 999); if (v.some((x) => !x[0])) throw bad('Intervals start at 1 or later.', 'Intervals 1 ya uske baad se shuru hon.'); return { v, q: ints(r.queries, 'Queries', 1, 5, 1, 999) }; },
+  random: () => ({ intervals: Array.from({ length: rand(4, 5) }, () => { const s = rand(1, 10); return `${s}-${s + rand(0, 6)}`; }).join(', '), queries: randList(rand(3, 4), 1, 15).join(', ') }),
+  cam: { yaw: -.22, pitch: .78 },
+  code: `
+int[] minInterval(int[][] intervals, int[] queries) {
+    Arrays.sort(intervals, (a, b) -> a[0] - b[0]); //@sort
+    int n = intervals.length, i = 0;
+    int[] out = new int[queries.length];
+    var order = new ArrayList<Integer>();  //@sort
+    for (int k = 0; k < out.length; k++)   //@sort
+        order.add(k);                      //@sort
+    order.sort((a, b) -> queries[a] - queries[b]); //@sort
+    // heap of {size, end}, smallest size on top
+    var heap = new PriorityQueue<int[]>(
+            (a, b) -> a[0] - b[0]);
+    for (int k : order) {
+        int q = queries[k];
+        for (; i < n && intervals[i][0] <= q; i++) { //@add
+            int end = intervals[i][1];     //@add
+            heap.add(new int[] {           //@add
+                end - intervals[i][0] + 1, end}); //@add
+        }
+        while (!heap.isEmpty() && heap.peek()[1] < q) //@pop
+            heap.poll();                   //@pop
+        out[k] = heap.isEmpty() ? -1 : heap.peek()[0]; //@take
+    }
+    return out;                            //@done
+}`,
+  run({ v, q }) {
+    const join = (a, b) => tr(a.en + b.en, a.hi + b.hi);
+    const S = [], n = v.length, T = TimeLine([...v.flat(), ...q]), iv = v.map((r, id) => ({ r, id, size: r[1] - r[0] + 1 })).sort((a, b) => a.r[0] - b.r[0]), order = q.map((_, k) => k).sort((a, b) => q[a] - q[b]), out = q.map(() => null), heap = [], gone = new Set(); let i = 0;
+    const z = (row) => (row - n) * 1 + .5;
+    const scene = (k, o = {}) => [
+      ...iv.map((s, row) => T.bar(`r${s.id}`, s.r, z(row), s.id === o.win ? 'g' : s.id === o.out ? 'r' : heap.includes(s) ? 'p' : 'n', { o: gone.has(s.id) ? .25 : 1, h: .35 })), ...T.axis(.75),
+      k !== null && Tile('ray', T.x(q[k]), z(0) / 2, .14, Math.abs(z(0)) + 1.4, 'b'), k !== null && Pin('Q', T.x(q[k]), .1, z(0) - .75, `q = ${q[k]}`, 'b'),
+      Text('ht', -6.3, .1, 2.1, 'HEAP', 'p', { size: .34 }), ...heap.map((s, h) => Box(`h${s.id}`, h * 1.5 - 4.6, 0, 2.1, `${s.size}`, s.id === o.win ? 'g' : s.id === o.out ? 'r' : 'p', { w: 1.3, h: .4, d: .8, sub: `end ${s.r[1]}` })),
+      Text('ot', -6.3, .1, 4, 'OUT', 'g', { size: .34 }), ...q.map((x, p) => Box(`o${p}`, p * 1.5 - 4.6, 0, 4, out[p] === null ? '?' : `${out[p]}`, out[p] === null ? 'n' : 'g', { w: 1.3, h: .4, d: .8, sub: `q ${x}` })),
+    ];
+    const next = (x) => (i < n && iv[i].r[0] <= x ? 0 : heap.length && heap[0].r[1] < x ? 1 : 2), asc = order.map((k) => q[k]).join(', ');
+    S.push({ s: scene(null), v: { intervals: n, queries: q.length }, l: 'sort', c: 'n', p: next(q[order[0]]), t: tr('Sort the intervals and the queries', 'Intervals aur queries dono sort karo'), m: tr(`Queries in order: <b>${asc}</b>. Each answer still goes to its original place in OUT. First q = ${q[order[0]]}.`, `Queries order mein: <b>${asc}</b>. Har answer phir bhi OUT mein apni asli jagah jata hai. Pehle q = ${q[order[0]]}.`) });
+    order.forEach((k, at) => {
+      const x = q[k], from = i; while (i < n && iv[i].r[0] <= x) heap.push(iv[i++]);
+      if (i > from) { heap.sort((a, b) => a.size - b.size); const names = iv.slice(from, i).map((s) => s.r.join('–')).join(', '); S.push({ s: scene(k), v: { q: x, heap: heap.length }, l: 'add', c: 'p', p: next(x), t: tr(`${i - from} interval${i - from > 1 ? 's have' : ' has'} started by ${x}`, `${x} tak ${i - from} interval shuru ho gaye`), m: tr(`Into the heap: <b>${names}</b>. The shortest one is on top: size ${heap[0].size}.`, `Heap mein: <b>${names}</b>. Sabse chhota upar hai: size ${heap[0].size}.`) }); }
+      while (heap.length && heap[0].r[1] < x) { const s = heap[0], view = scene(k, { out: s.id }); heap.shift(); gone.add(s.id); S.push({ s: view, v: { q: x, 'top end': s.r[1] }, e: `${op('end')}${chip(s.r[1], 'r')}${op('&lt;')}${chip(x, 'b')}${op('q')}`, l: 'pop', c: 'r', p: next(x), t: tr(`${s.r.join('–')} is over`, `${s.r.join('–')} khatam ho chuka`), m: tr(`It ended at ${s.r[1]}. Later queries are even bigger, so throw it away for good.`, `Yeh ${s.r[1]} par khatam hua. Aage ki queries aur badi hain, isliye hamesha ke liye hatao.`) }); }
+      const win = heap[0]; out[k] = win ? win.size : -1; const nx = order[at + 1];
+      S.push({ s: scene(k, { win: win?.id }), v: { q: x, answer_q: out[k] }, e: win ? `${chip(win.r[1], 'n')} − ${chip(win.r[0], 'n')} + 1 = ${chip(win.size, 'g')}` : '', l: 'take', c: win ? 'g' : 'r', ...(nx !== undefined ? { p: next(q[nx]) } : {}), t: win ? tr(`Query ${x}: size ${win.size}`, `Query ${x}: size ${win.size}`) : tr(`Query ${x}: no interval, so −1`, `Query ${x}: koi interval nahi, isliye −1`),
+        m: join(win ? tr(`${win.r.join('–')} contains ${x}, and everything else in the heap is at least as long.`, `${win.r.join('–')} mein ${x} hai, aur heap mein baaki sab kam se kam itne hi lambe hain.`) : tr('The heap is empty: every interval is over or has not started yet.', 'Heap khaali hai: har interval khatam ho chuka ya abhi shuru nahi hua.'), nx !== undefined ? tr(` Next: q = ${q[nx]}.`, ` Ab q = ${q[nx]}.`) : tr('', '')) });
+    });
+    S.push({ s: scene(null), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('Answers in the original order', 'Answers asli order mein'), m: tr(`<b>[${out.join(', ')}]</b>. Each interval went into the heap at most once and came out at most once.`, `<b>[${out.join(', ')}]</b>. Har interval heap mein zyada se zyada ek baar gaya aur ek baar nikla.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('All intervals for every query', 'Har query par saare intervals'), big: 'O(n · q)', grow: (n) => n * n, count: ({ v, q }) => v.length * q.length },
+  fast: { name: tr('Sort + min-heap', 'Sort + min-heap'), big: 'O((n + q) log n)', grow: (n) => 2 * n * Math.log2(n), count: (_, s) => s.length - 1 },
+  why: tr('With few intervals both need about the same. With 100,000 of each, n · q would be ten billion steps.', 'Kam intervals mein dono lagbhag barabar hain. Dono 100,000 hon to n · q das arab steps ho jate hain.'),
+});
+</script>
+</body>
+</html>

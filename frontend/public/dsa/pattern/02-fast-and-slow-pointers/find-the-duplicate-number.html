@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find The Duplicate Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Duplicate Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('n + 1 numbers from 1 to n. One is repeated. Find it without changing the array.', '1 se n tak ke n + 1 numbers. Ek repeat hai. Array badle bina use dhoondo.'),
+  idea: {
+    title: tr('Rooms with a note in each', 'Kamre aur har kamre mein ek parchi'),
+    story: tr('Each room has a note with the number of the next room. Start in room 0 and follow the notes. Two notes name the same room, so that room has two doors in. A path with two ways into one room must run in a circle, and that room is the entrance of the circle.', 'Har kamre mein ek parchi hai jis par agle kamre ka number hai. Kamra 0 se shuru karo. Do parchiyon par same kamra likha hai, to us kamre mein do raste aate hain. Aisa rasta gol ghoomta hi hai, aur wahi kamra circle ka entrance hai.'),
+    map: [[tr('Room number', 'Kamre ka number'), 'index'], [tr('Note in the room', 'Kamre ki parchi'), '<b>nums[index]</b>'], [tr('Room with two doors in', 'Do raston wala kamra'), tr('<b class="tg">the duplicate</b>', '<b class="tg">duplicate</b>')]],
+    trick: tr('Read the array as a linked list: <b>i → nums[i]</b>. The duplicate is where the cycle begins. Meet once, put slow back to 0, walk at the same speed, and they meet at that entrance.', 'Array ko linked list samjho: <b>i → nums[i]</b>. Duplicate wahi hai jahan cycle shuru hota hai. Ek baar milo, slow ko 0 par rakho, same speed se chalo, dono entrance par milenge.'),
+    when: [tr('Values are valid indexes (1 to n)', 'Values khud index ban sakti hon (1 se n)'), tr('Array may not be changed or copied', 'Array badalna ya copy karna mana'), tr('Find where a cycle begins', 'Cycle kahan shuru hota hai')],
+    trap: tr('returning the first meeting point. That is only some place in the cycle, not its entrance.', 'pehli milne wali jagah return karna. Woh cycle ki koi bhi jagah hai, entrance nahi.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['g', tr('Entrance = duplicate', 'Entrance = duplicate')]],
+  ask: tr('Which move comes next?', 'Agla move kaunsa?'),
+  choices: [[tr('Race: 1 and 2 steps', 'Race: 1 aur 2 kadam'), tr('not met yet', 'abhi nahi mile'), 'a'], [tr('Same speed', 'Same speed'), tr('find the entrance', 'entrance dhoondo'), 'p'], [tr('Entrance found', 'Entrance mila'), 'return slow', 'g']],
+  inputs: [{ key: 'nums', label: tr('n + 1 numbers from 1 to n (2 to 10)', '1 se n tak ke n + 1 numbers (2 se 10)'), value: '1, 3, 4, 2, 5, 3' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 2, 10, 1, r.nums.split(',').length - 1); if (new Set(nums.filter((x, i) => nums.indexOf(x) !== i)).size > 1) throw bad('Only one number may repeat.', 'Sirf ek hi number repeat ho sakta hai.'); return { nums }; },
+  random() { const n = rand(4, 8), a = shuffle(Array.from({ length: n }, (_, i) => i + 1)); return { nums: shuffle([...a, a[rand(0, n - 1)]]).join(', ') }; },
+  cam: { yaw: -.18, pitch: .75 },
+  code: `
+int findDuplicate(int[] nums) {
+    int slow = 0, fast = 0;          //@init
+    do {
+        slow = nums[slow];           //@race
+        fast = nums[nums[fast]];     //@race
+    } while (slow != fast);          //@race
+    slow = 0;                        //@back
+    while (slow != fast) {
+        slow = nums[slow];           //@walk
+        fast = nums[fast];           //@walk
+    }
+    return slow;                     //@done
+}`,
+  run({ nums: a }) {
+    const S = [], path = [0]; let c; for (;;) { const y = a[path.at(-1)]; c = path.indexOf(y); if (c >= 0) break; path.push(y); }
+    const at = LoopAt(path.length, c), nx = (i) => (i + 1 < path.length ? i + 1 : c), dz = Math.max(1.1, (path.length - c) * .3) + 1.9; let s = 0, f = 0;
+    const scene = (o = {}) => [
+      ...Chain(path, c, (i) => (o.end && i === c ? 'g' : o.met && i === s ? 'y' : i === s ? 'a' : i === f ? 'b' : 'n')),
+      ...Row('r', a, { z: dz, c: (i) => (o.end ? (a[i] === path[c] ? 'g' : 'n') : i === path[s] ? 'a' : i === path[f] ? 'b' : 'n') }).map((b) => (b.k === 'box' ? { ...b, h: .75, d: .6 } : b)), Text('nt', X(0, a.length) - 1.25, .15, dz, 'nums', 'm', { size: .32 }),
+      !o.end && Pin('S', at(s)[0], .5, at(s)[1], 'SLOW', 'a'), !o.end && Pin('F', at(f)[0], .5, at(f)[1], 'FAST', 'b'),
+    ];
+    const v = () => ({ slow: path[s], fast: path[f] }), P = (i) => path[i];
+    S.push({ s: scene(), v: v(), l: ['init', 'race'], c: 'a', p: 0, t: tr('Read the array as arrows', 'Array ko arrows ki tarah padho'), m: tr(`Room 0 holds ${a[0]}, so its arrow goes to room ${a[0]}, and so on. No value is 0, so nobody comes back to room 0.`, `Kamra 0 mein ${a[0]} hai, to arrow kamra ${a[0]} par jata hai, aise hi aage. Koi value 0 nahi, isliye 0 par koi wapas nahi aata.`) });
+    for (;;) {
+      s = nx(s); f = nx(nx(f));
+      if (s === f) break;
+      S.push({ s: scene(), v: v(), l: 'race', c: 'a', p: 0, t: tr(`slow in room ${P(s)}, fast in room ${P(f)}`, `slow kamra ${P(s)} mein, fast kamra ${P(f)} mein`), m: tr(`slow follows one note to ${P(nx(s))}. fast follows two notes to ${P(nx(nx(f)))}.`, `slow ek parchi follow karta hai: ${P(nx(s))}. fast do parchiyan: ${P(nx(nx(f)))}.`) });
+    }
+    S.push({ s: scene({ met: true }), v: v(), l: ['race', 'back'], c: 'y', p: 1, t: tr(`They met in room ${P(s)}`, `Dono kamra ${P(s)} mein mile`), m: tr('So there is a cycle. This room is just somewhere inside it. Now put slow back to room 0, and from here both walk one step at a time.', 'Yani cycle hai. Par yeh kamra bas uske andar kahin hai. Ab slow ko kamra 0 par rakho, aur dono ek ek kadam chalein.') });
+    s = 0;
+    while (s !== f) {
+      S.push({ s: scene(), v: v(), l: 'walk', c: 'p', p: 1, t: tr('Both walk one step', 'Dono ek ek kadam'), m: tr(`slow has <b>${c - s}</b> step${c - s === 1 ? '' : 's'} left to the entrance. fast also reaches the entrance in ${c - s}, perhaps after full rounds.`, `slow entrance se <b>${c - s}</b> kadam door hai. fast bhi ${c - s} kadam mein entrance par hoga, chahe poore chakkar lagakar.`) });
+      s = nx(s); f = nx(f);
+    }
+    S.push({ s: scene({ met: true }), v: v(), l: ['walk', 'done'], c: 'g', p: 2, t: tr(`They meet again, in room ${P(s)}`, `Phir mile, kamra ${P(s)} mein`), m: tr('This is the entrance. One arrow comes from outside the cycle and one from inside, so two places in the array hold this number.', 'Yahi entrance hai. Ek arrow cycle ke bahar se aata hai, ek andar se. Yani array mein do jagah yahi number hai.') });
+    const where = a.flatMap((x, i) => (x === P(c) ? [i] : []));
+    S.push({ s: scene({ end: true }), v: { answer: P(c) }, l: 'done', c: 'g', t: tr(`The duplicate is ${P(c)}`, `Duplicate ${P(c)} hai`), m: tr(`It stands at index ${where.join(', ')}. The array was not changed and we kept only two numbers in memory.`, `Yeh index ${where.join(', ')} par hai. Array ko chhua nahi, memory mein sirf do numbers rakhe.`) });
+    return S;
+  },
+  unit: tr('numbers remembered', 'numbers yaad rakhe'),
+  slow: { name: tr('Put all into a set', 'Sab set mein daalo'), big: 'O(n) memory', grow: (n) => n, count: ({ nums: a }) => new Set(a).size },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both take O(n) time. A set would break the O(1) memory rule. Sorting would change the array.', 'Dono O(n) time lete hain. Set O(1) memory ka rule todta hai. Sorting array ko badal deti hai.'),
+});
+</script>
+</body>
+</html>

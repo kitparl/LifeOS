@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Days Without Meetings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Days Without Meetings', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Days 1 to days, some with meetings. On how many days is there no meeting?', 'Din 1 se days tak, kuch mein meetings. Kitne din koi meeting nahi?'),
+  idea: {
+    title: tr('Holidays in the calendar', 'Calendar mein chhutti ke din'),
+    story: tr('You read the meetings in order of time and keep a finger on the last busy day. If the next meeting starts right after it, no day is free. If it starts later, the days between your finger and the meeting are your holidays.', 'Tum meetings time ke order mein padhte ho aur ungli last busy day par rakhte ho. Agli meeting theek agle din shuru ho to koi din free nahi. Baad mein shuru ho to ungli aur meeting ke beech ke din tumhari chhutti hain.'),
+    map: [[tr('Finger', 'Ungli'), tr('<b class="tr">last</b> busy day', '<b class="tr">last</b> busy din')], [tr('Days in between', 'Beech ke din'), 'start − last − 1'], [tr('Days at the end', 'Aakhir ke din'), 'days − last']],
+    trick: tr('Do not mark every day. Subtract the borders: that is one calculation per meeting, even with <b>1,000,000,000</b> days.', 'Har din par nishaan mat lagao. Borders ko subtract karo: har meeting par ek hisaab, chahe <b>1,000,000,000</b> din hon.'),
+    when: [tr('Count what is not covered', 'Jo dhaka nahi woh gino'), tr('Very big range, few intervals', 'Bahut badi range, kam intervals'), tr('Both ends belong to the interval', 'Dono ends interval mein shamil')],
+    trap: tr('forgetting − 1. From day 3 to a meeting on day 5 there is one free day, not two.', '− 1 bhool jana. Din 3 se din 5 ki meeting tak ek free din hai, do nahi.'),
+  },
+  legend: [['b', tr('This meeting', 'Yeh meeting')], ['r', tr('Busy days', 'Busy din')], ['g', tr('Free days', 'Free din')]],
+  ask: tr('Are there free days before this meeting?', 'Kya is meeting se pehle free din hain?'),
+  choices: [[tr('Yes, count them', 'Haan, gino'), 'start > last + 1', 'g'], [tr('No free day', 'Koi free din nahi'), 'start ≤ last + 1', 'b']],
+  inputs: [{ key: 'days', label: tr('Days (1 to 14)', 'Din (1 se 14)'), value: '12' }, { key: 'meetings', label: tr('Meetings first-last day (1 to 5)', 'Meetings pehla-aakhri din (1 se 5)'), value: '5-7, 1-3, 6-8, 10-11' }],
+  parse(r) { const days = int(r.days, 'days', 1, 14), v = ranges(r.meetings, 'Meetings', 1, 5, days); if (v.some((m) => !m[0])) throw bad('The first day is 1.', 'Pehla din 1 hai.'); return { days, v }; },
+  random() { const days = rand(10, 14); return { days: String(days), meetings: Array.from({ length: rand(2, 4) }, () => { const s = rand(1, days); return `${s}-${Math.min(days, s + rand(0, 3))}`; }).join(', ') }; },
+  cam: { yaw: -.2, pitch: .8 },
+  code: `
+int countDays(int days, int[][] meetings) {
+    Arrays.sort(meetings, (a, b) -> a[0] - b[0]); //@sort
+    int free = 0;
+    int last = 0;            // last busy day
+    for (int[] m : meetings) {
+        if (m[0] > last + 1)               //@gap
+            free += m[0] - last - 1;       //@gap
+        last = Math.max(last, m[1]);       //@max
+    }
+    return free + (days - last);           //@end
+}`,
+  run({ days, v }) {
+    const S = [], n = v.length, all = v.map((r, i) => ({ r, i })), order = [...all].sort((a, b) => a.r[0] - b.r[0]), g = .92, x = (d) => X(d - 1, days, g), off = new Set(), busy = new Set(); let last = 0, free = 0;
+    const scene = (list, cur, end) => [
+      ...Array.from({ length: days }, (_, k) => k + 1).map((d) => Box(`d${d}`, x(d), 0, 1.5, d, off.has(d) ? 'g' : busy.has(d) ? 'r' : 'n', { w: .82, h: .6, d: .82 })),
+      ...list.map(({ r, i }, row) => Box(`m${i}`, (x(r[0]) + x(r[1])) / 2, 0, (row - n) * 1.05 + .9, r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`, i === cur ? 'b' : 'n', { w: (r[1] - r[0] + 1) * g - .1, h: .4, d: .75 })),
+      !end && cur >= 0 && Pin('L', x(last), .6, 1.5, last ? `LAST ${last}` : 'LAST 0', 'r'),
+    ];
+    S.push({ s: scene(all, -1), v: { days, meetings: n }, l: 'sort', c: 'n', t: tr('Sort the meetings by first day', 'Meetings ko pehle din se sort karo'), m: tr('Both days of a meeting count: 5-7 blocks days 5, 6 and 7. Nothing is busy yet, so last = 0.', 'Meeting ke dono din ginte hain: 5-7 matlab din 5, 6 aur 7. Abhi kuch busy nahi, isliye last = 0.') });
+    for (const { r, i } of order) {
+      const [s, e] = r, gap = s > last + 1, old = last, k = s - old - 1; if (gap) { free += k; for (let d = old + 1; d < s; d++) off.add(d); }
+      const V = { meeting: `${s}–${e}`, last: old, free };
+      S.push({ s: scene(order, i), v: V, e: gap ? `${chip(s, 'b')} − ${chip(old, 'r')} − 1 = ${chip(k, 'g')}` : `${op('start')}${chip(s, 'b')}${op('≤')}${chip(old, 'r')} + 1`, l: gap ? ['gap', 'max'] : 'max', c: gap ? 'g' : 'b', p: gap ? 0 : 1,
+        t: gap ? tr(k > 1 ? `Days ${old + 1} to ${s - 1} are free` : `Day ${s - 1} is free`, k > 1 ? `Din ${old + 1} se ${s - 1} free hain` : `Din ${s - 1} free hai`) : tr('No free day in between', 'Beech mein koi free din nahi'),
+        m: tr(`${gap ? `All later meetings start on day ${s} or after, so nobody will take these days. ` : `Day ${s} ${s <= old ? 'is already busy' : `comes right after day ${old}`}. `}last = max(${old}, ${e}) = <b>${Math.max(old, e)}</b>.`, `${gap ? `Baaki meetings din ${s} ya baad mein hain, isliye yeh din koi nahi lega. ` : `Din ${s} ${s <= old ? 'pehle se busy hai' : `din ${old} ke theek baad hai`}. `}last = max(${old}, ${e}) = <b>${Math.max(old, e)}</b>.`) });
+      last = Math.max(old, e); for (let d = s; d <= e; d++) busy.add(d);
+    }
+    const rest = days - last; for (let d = last + 1; d <= days; d++) off.add(d);
+    S.push({ s: scene(order, -1, true), v: { answer: free + rest }, e: `${chip(free, 'g')} + (${chip(days, 'n')} − ${chip(last, 'r')}) = ${chip(free + rest, 'g')}`, l: 'end', c: free + rest ? 'g' : 'r', t: tr(`${free + rest} free day${free + rest === 1 ? '' : 's'}`, `${free + rest} free din`), m: rest ? tr(`After the last meeting there ${rest > 1 ? `are ${rest} more days` : 'is 1 more day'}. Do not forget this end of the calendar.`, `Last meeting ke baad ${rest} din aur bache. Calendar ka yeh aakhri hissa mat bhoolna.`) : tr(`The meetings run up to day ${days}, the last one. Nothing is added at the end.`, `Meetings aakhri din ${days} tak hain. End mein kuch nahi judta.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Mark every day', 'Har din par nishaan'), big: 'O(n · days)', grow: (n) => n * 100, count: ({ days, v }) => days + v.reduce((s, r) => s + r[1] - r[0] + 1, 0) },
+  fast: { name: tr('Sort, subtract borders', 'Sort, borders subtract'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ v }) => v.length + 1 },
+  why: tr('With up to 1,000,000,000 days, marking them all is hopeless. The walk does not care how many days there are.', '1,000,000,000 din tak ho sakte hain, sab par nishaan lagana namumkin hai. Walk ko dinon ki ginti se fark nahi padta.'),
+});
+</script>
+</body>
+</html>

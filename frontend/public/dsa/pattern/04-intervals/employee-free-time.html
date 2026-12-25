@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Employee Free Time · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Employee Free Time', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('When is nobody working? Return the gaps between busy times.', 'Kab koi bhi kaam nahi kar raha? Busy times ke beech ke gaps do.'),
+  idea: {
+    title: tr('The light in the office', 'Office ki light'),
+    story: tr('The office light is on as long as at least one person is there. You do not care who it is. Go through all shifts by start time and remember how long the light stays on. If the next shift starts later than that, the office was dark in between.', 'Office ki light tab tak jalti hai jab tak kam se kam ek insaan ho. Kaun hai, isse matlab nahi. Saari shifts start time se dekho aur yaad rakho light kab tak jalegi. Agli shift usse baad mein shuru ho, to beech mein office andhera tha.'),
+    map: [[tr('All shifts, any person', 'Saari shifts, koi bhi insaan'), tr('One list, <b>sorted</b> by start', 'Ek list, start se <b>sorted</b>')], [tr('Light is on until', 'Light kab tak'), '<b class="tb">busyUntil</b>'], [tr('Office is dark', 'Office andhera'), tr('<b class="tg">gap</b>: free for all', '<b class="tg">gap</b>: sab free')]],
+    trick: tr('Forget the employees. Throw all intervals into <b>one list</b>. Free for everyone means: not covered by any interval.', 'Employees ko bhool jao. Saare intervals <b>ek list</b> mein daalo. Sab free ka matlab: kisi interval se dhaka nahi.'),
+    when: [tr('Common free time of many people', 'Kai logon ka common free time'), tr('Gaps after merging', 'Merge ke baad ke gaps'), tr('It does not matter who is busy', 'Kaun busy hai yeh matter na kare')],
+    trap: tr('setting busyUntil to the latest shift’s end. A long earlier shift may last longer, so use <b>max</b>.', 'busyUntil ko nayi shift ke end par set karna. Pehle ki lambi shift aur der tak chal sakti hai, <b>max</b> lo.'),
+  },
+  legend: [['b', tr('Looking at', 'Isko dekh rahe')], ['r', tr('Busy until', 'Busy until')], ['g', tr('Free for all', 'Sab free')]],
+  ask: tr('Does this shift start after BUSY UNTIL?', 'Kya yeh shift BUSY UNTIL ke baad shuru hoti hai?'),
+  choices: [[tr('Free time found', 'Free time mila'), 'start > busyUntil', 'g'], [tr('Still busy', 'Abhi busy'), 'start ≤ busyUntil', 'b']],
+  inputs: [{ key: 'schedule', label: tr('Shifts, one person per / (1 to 4)', 'Shifts, har insaan / se alag (1 se 4)'), value: '1-3, 6-7 / 2-4 / 2-5, 9-12' }],
+  parse(r) { const p = r.schedule.split('/').map((s) => ranges(s, 'Shifts', 1, 4, 999, 1)); if (p.length > 4) throw bad('At most 4 people.', 'Zyada se zyada 4 log.'); if (p.some((v) => v.some((x, i) => i && x[0] < v[i - 1][1]))) throw bad('The shifts of one person must be sorted and must not overlap.', 'Ek insaan ki shifts sorted hon aur overlap na karein.'); return { p }; },
+  random() { return { schedule: Array.from({ length: 3 }, () => { const v = []; let t = rand(0, 5); for (let i = rand(1, 2); i--;) { const e = t + rand(1, 4); v.push(`${t}-${e}`); t = e + rand(3, 7); } return v.join(', '); }).join(' / ') }; },
+  cam: { yaw: -.22, pitch: .76 },
+  code: `
+List<List<Integer>> employeeFreeTime(
+        int[][][] schedule) {
+    List<int[]> all = new ArrayList<>();
+    for (int[][] person : schedule)        //@sort
+        all.addAll(Arrays.asList(person)); //@sort
+    all.sort((a, b) -> a[0] - b[0]);       //@sort
+
+    List<List<Integer>> free = new ArrayList<>();
+    int busyUntil = all.get(0)[1];         //@first
+    for (int[] shift : all) {
+        if (shift[0] > busyUntil)          //@gap
+            free.add(List.of(busyUntil, shift[0])); //@gap
+        busyUntil = Math.max(busyUntil, shift[1]); //@max
+    }
+    return free;                           //@done
+}`,
+  run({ p }) {
+    const S = [], all = p.flatMap((v, k) => v.map((r, i) => ({ r, k, id: `s${k}_${i}` }))), T = TimeLine(all.flatMap((q) => q.r)), sorted = [...all].sort((a, b) => a.r[0] - b.r[0]), m = p.length, free = [], done = new Set(); let until = null;
+    const z = (k) => (k - m) * 1.2 + .4;
+    const scene = (cur, end) => [
+      ...p.map((_, k) => [Tile(`l${k}`, 0, z(k), 10.8, 1.1, 'n', { o: .7 }), Text(`lt${k}`, -6.4, .1, z(k), `P${k + 1}`, 'm', { size: .4 })]).flat(), Tile('fl', 0, 1.3, 10.8, 1.2, 'g', { o: .8 }), Text('ft', -6.4, .1, 1.3, 'FREE', 'g', { size: .4 }), ...T.axis(2.5),
+      ...all.map((q) => T.bar(q.id, q.r, z(q.k), q.id === cur ? 'b' : done.has(q.id) ? 'a' : 'n')), ...free.map((r, i) => T.bar(`f${i}`, r, 1.3, 'g')), !end && until !== null && Pin('U', T.x(until), .1, 1.3, `BUSY UNTIL ${until}`, 'r'),
+    ];
+    S.push({ s: scene(), v: { people: m, shifts: all.length }, l: 'sort', c: 'n', t: tr('One list for everyone', 'Sabke liye ek list'), m: tr(`Throw all ${all.length} shift${all.length > 1 ? 's' : ''} together and sort them by start. From now on it does not matter whose shift it is.`, `Saari ${all.length} shifts ek saath daalo aur start se sort karo. Ab se matter nahi karta ki shift kiski hai.`) });
+    sorted.forEach((q, n) => {
+      const [s, e] = q.r, gap = n > 0 && s > until, old = until; if (gap) free.push([until, s]); until = n ? Math.max(until, e) : e;
+      S.push({ s: scene(q.id), v: { shift: `${s}–${e}`, busyUntil: until, free: free.length }, e: n ? `${op('start')}${chip(s, 'b')}${op(gap ? '&gt;' : '≤')}${chip(old, 'r')}${op('busy until')}` : '', l: n ? [gap && 'gap', 'max'].filter(Boolean) : ['first', 'max'], c: gap ? 'g' : 'b', p: gap ? 0 : n ? 1 : undefined,
+        t: gap ? tr(`Nobody works from ${old} to ${s}`, `${old} se ${s} tak koi kaam nahi karta`) : n ? tr('No gap here', 'Yahan gap nahi') : tr(`The first shift: busy until ${e}`, `Pehli shift: ${e} tak busy`),
+        m: gap ? tr(`Everything before is over at ${old}, and all shifts still to come start at ${s} or later. The light is on again until <b>${until}</b>.`, `Pehle ka sab ${old} par khatam, aur aage ki shifts ${s} ya baad mein shuru. Light phir <b>${until}</b> tak.`) : n ? tr(`Somebody is still there when P${q.k + 1} starts at ${s}. Busy until max(${old}, ${e}) = <b>${until}</b>.`, `P${q.k + 1} jab ${s} par aata hai tab koi abhi bhi hai. Busy until max(${old}, ${e}) = <b>${until}</b>.`) : tr('The time before it does not count, because it has no beginning.', 'Isse pehle ka time nahi ginte, kyunki uski koi shuruaat nahi.') });
+      done.add(q.id);
+    });
+    S.push({ s: scene(null, true), v: { answer: `[${free.map((r) => `[${r.join(', ')}]`).join(', ')}]` }, l: 'done', c: free.length ? 'g' : 'r', t: free.length ? tr(`${free.length} free slot${free.length > 1 ? 's' : ''} for everybody`, `Sabke liye ${free.length} free slot`) : tr('No common free time', 'Common free time nahi'), m: free.length ? tr(`<b>${free.map((r) => r.join('–')).join(', ')}</b>. The time after the last shift does not count.`, `<b>${free.map((r) => r.join('–')).join(', ')}</b>. Last shift ke baad ka time nahi ginte.`) : tr('Someone was always there between the first and the last shift. The answer is an empty list.', 'Pehli aur last shift ke beech hamesha koi na koi tha. Answer khaali list hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs', 'Saari jodiyan compare karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ p }) => { const n = p.flat().length; return n * (n - 1) / 2; } },
+  fast: { name: tr('Sort, then one walk', 'Sort, phir ek walk'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ p }) => p.flat().length - 1 },
+  why: tr('Here n is the number of all shifts. The walk is O(n), the sorting before it O(n log n).', 'Yahan n saari shifts ki ginti hai. Walk O(n) hai, usse pehle ki sorting O(n log n).'),
+});
+</script>
+</body>
+</html>

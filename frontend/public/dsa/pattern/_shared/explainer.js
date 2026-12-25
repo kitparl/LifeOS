@@ -34,6 +34,32 @@ function Slide(id, arr, lo, hi, opts = {}) {
 }
 /** A flat row of notes in front of the scene, such as counts. entries: [key, text, tone]. */
 const Notes = (id, entries, opts = {}) => { const { z = 2.75, w = 1.5 } = opts; return entries.map(([k, t, c = 'n'], i) => Box(`${id}${k}`, X(i, entries.length, w + .18), 0, z, t, c, { w, h: .52, d: .5 })); };
+/** Floor positions [x, z] of a linked list of n nodes. The last one points back to node c, or c = -1: the list ends. */
+function LoopAt(n, c) {
+  const gap = 1.35, size = n - c, r = Math.max(1.1, size * .3);
+  if (c < 0) return (i) => [(i - n / 2) * gap, 0];
+  return (i) => { const g = Math.PI + ((i - c) / size) * 2 * Math.PI; return i < c ? [(i - c) * gap - r, 0] : [Math.cos(g) * r, -Math.sin(g) * r]; };
+}
+/** A linked list drawn with LoopAt: balls n0, n1… and arrows l0, l1… `tone(i)` colours a node, `o(i)` fades it. */
+function Chain(labels, c, tone = () => 'n', o = () => 1) {
+  const n = labels.length, at = LoopAt(n, c), last = n - 1, end = at(n);
+  return [
+    ...labels.map((t, i) => Ball(`n${i}`, at(i)[0], 0, at(i)[1], t, tone(i) || 'n', { o: o(i) })),
+    ...labels.slice(1).map((_, i) => Link(`l${i}`, `n${i}`, `n${i + 1}`)),
+    ...(c < 0 ? [Text('null', end[0], 0, 0, 'null', 'm', { size: .4 }), n > 0 && Link(`l${last}`, `n${last}`, [end[0] - .35, 0, 0])]
+      : [c === last ? Link(`l${last}`, [at(last)[0] + .3, .3, at(last)[1]], [at(last)[0] - .3, .3, at(last)[1]], 'p', { bend: .3 }) : Link(`l${last}`, `n${last}`, `n${c}`, 'p')]),
+  ];
+}
+/** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
+function TimeLine(points, width = 10) {
+  const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;
+  const marks = [...new Set(points)].sort((a, b) => a - b).reduce((m, t) => (m.length && (t - m.at(-1)) * unit < .6 ? m : [...m, t]), []);
+  return {
+    x,
+    axis: (z) => marks.map((t) => Text(`t${t}`, x(t), 0, z, t)),
+    bar(id, [s, e], z, c, o) { const w = Math.max(.24, (e - s) * unit), t = `${s}–${e}`; return Box(id, x((s + e) / 2), 0, z, w < 1 ? null : t, c, { w, h: .4, d: .7, ...(w < 1 ? { sub: t } : {}), ...o }); },
+  };
+}
 
 /* ---------- small helpers for lesson text and input ---------- */
 const chip = (v, tone = 'n') => `<span class="c${tone}">${v}</span>`;
@@ -53,6 +79,16 @@ function ints(s, name, min, max, lo, hi) {
   const parts = s.split(',').map((v) => v.trim());
   if (parts.length < min || parts.length > max) throw bad(`${name}: enter ${min} to ${max} numbers separated by commas.`, `${name}: ${min} se ${max} numbers daalo, comma ke saath.`);
   return parts.map((v) => int(v, name, lo, hi));
+}
+/** "1-4, 3-6" as [[1, 4], [3, 6]]. `least` is the smallest allowed length (0 lets start and end be equal). */
+function ranges(s, name, min, max, top, least = 0) {
+  const parts = s.trim() ? s.split(',') : [];
+  if (parts.length < min || parts.length > max) throw bad(`${name}: enter ${min} to ${max} ranges like 1-4, 3-6.`, `${name}: ${min} se ${max} ranges daalo, jaise 1-4, 3-6.`);
+  return parts.map((p) => {
+    const m = p.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!m || +m[2] - m[1] < least || +m[2] > top) throw bad(`${name}: write start-end, for example 1-4. The end may be at most ${top}${least ? ' and must be after the start' : ''}.`, `${name}: start-end likho, jaise 1-4. End zyada se zyada ${top}${least ? ' aur start ke baad' : ''}.`);
+    return [+m[1], +m[2]];
+  });
 }
 function letters(s, name, min, max, re = /^[a-z]+$/) {
   s = s.trim();

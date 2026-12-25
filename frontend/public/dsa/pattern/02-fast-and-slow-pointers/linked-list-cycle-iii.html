@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linked List Cycle III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Linked List Cycle III', time: 'O(n)', space: 'O(1)',
+  problem: tr('How many nodes are in the cycle? Return 0 if there is none.', 'Cycle mein kitne nodes hain? Cycle na ho to 0.'),
+  idea: {
+    title: tr('Measuring a round track', 'Gol track ko naapna'),
+    story: tr('You walk on a track and want to know how long one round is. First make sure it is a round track: the fast runner catches the slow one. Then put a flag where they met, walk once around and count your steps until you are back at the flag.', 'Tum track par ho aur jaanna hai ki ek chakkar kitna lamba hai. Pehle pakka karo ki track gol hai: tez runner dheere ko pakad le. Phir jahan mile wahan jhanda lagao, ek chakkar lagao aur jhande tak wapas aane ke kadam gino.'),
+    map: [[tr('Is it round?', 'Gol hai kya?'), '<b class="ta">slow</b> == <b class="tb">fast</b>'], [tr('The flag', 'Jhanda'), tr('<b class="ta">slow</b> stays there', '<b class="ta">slow</b> wahin ruka')], [tr('Walk one round', 'Ek chakkar'), '<b class="tp">walk</b>, count++']],
+    trick: tr('The meeting point is always <b>inside</b> the cycle. So one lap from there back to itself has exactly as many steps as the cycle has nodes.', 'Milne ki jagah hamesha cycle ke <b>andar</b> hoti hai. Isliye wahan se wapas wahin tak ek chakkar mein utne hi kadam hain jitne cycle mein nodes.'),
+    when: [tr('Length of a cycle', 'Cycle ki length'), tr('You already have a node inside the cycle', 'Cycle ke andar ka ek node mil chuka ho'), tr('O(1) memory', 'O(1) memory')],
+    trap: tr('counting the turns until they meet. That number depends on the tail too, it is not the cycle length.', 'milne tak ke turns ginna. Woh number tail par bhi depend karta hai, cycle ki length nahi hai.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['p', 'walk'], ['g', tr('Counted', 'Gine gaye')]],
+  badge: (i) => ['POS', i.pos],
+  ask: tr('What is the next move?', 'Agla move kya hai?'),
+  choices: [[tr('Keep racing', 'Race jaari'), '+1, +2', 'a'], [tr('Count a node', 'Ek node gino'), tr('walk one step', 'walk ek kadam'), 'p'], [tr('Stop', 'Ruko'), tr('round done or list ended', 'chakkar poora ya list khatam'), 'g']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 9)', 'List ki values (0 se 9)'), value: '3, 2, 0, -4, 6, 8' }, { key: 'pos', label: tr('Last node points to index (-1: none)', 'Last node ka arrow kis index par (-1: nahi)'), value: '2' }],
+  parse(r) { const a = r.head.trim() ? ints(r.head, 'Values', 1, 9, -99999, 99999) : []; return { a, pos: int(r.pos, 'pos', -1, a.length - 1) }; },
+  random() { const k = rand(4, 8); return { head: randList(k, 1, 30).join(', '), pos: String(rand(0, 5) ? rand(0, k - 2) : -1) }; },
+  cam: { yaw: -.18, pitch: .75 },
+  pace: 1800,
+  code: `
+int cycleLength(ListNode head) {
+    ListNode slow = head, fast = head;     //@init
+    while (fast != null && fast.next != null) { //@check
+        slow = slow.next;                  //@move
+        fast = fast.next.next;             //@move
+        if (slow == fast) {                //@meet
+            int count = 1;                 //@meet
+            ListNode walk = slow.next;     //@meet
+            while (walk != slow) {         //@lap
+                walk = walk.next;          //@walk
+                count++;                   //@walk
+            }
+            return count;                  //@done
+        }
+    }
+    return 0;                              //@none
+}`,
+  run({ a, pos: c }) {
+    const S = [], n = a.length, at = LoopAt(n, c), nx = (i) => (i === null ? null : i + 1 < n ? i + 1 : c < 0 ? null : c), spot = (i) => at(i ?? n), name = (i) => (i === null ? 'null' : a[i]); let s = n ? 0 : null, f = s, turn = 0;
+    const scene = (o = {}) => [...Chain(a, c, (i) => (o.done ? (i >= c ? 'g' : 'n') : o.w !== undefined ? (i === o.w ? 'p' : i === s ? 'a' : o.seen?.includes(i) ? 'g' : 'n') : i === s ? 'a' : i === f ? 'b' : 'n')),
+      !o.done && Pin('S', spot(s)[0], .5, spot(s)[1], o.w !== undefined ? 'FLAG' : 'SLOW', 'a'), !o.done && o.w === undefined && Pin('F', spot(f)[0], .5, spot(f)[1], 'FAST', 'b'), o.w !== undefined && Pin('W', spot(o.w)[0], .5, spot(o.w)[1], 'WALK', 'p'),
+      ...(o.done || o.w !== undefined ? Notes('c', [['c', `count ${o.done ? n - c : o.count}`, 'g']], { z: Math.max(1.1, (n - c) * .3) + 1.7, w: 2.4 }).map((b) => ({ ...b, h: 1 })) : [])];
+    while (f !== null && nx(f) !== null) {
+      S.push({ s: scene(), v: { slow: name(s), fast: name(f), turn }, l: turn ? ['move', 'check'] : ['init', 'check'], c: 'a', p: 0, t: turn ? tr(`Turn ${turn}: not together`, `Turn ${turn}: saath nahi`) : tr('Part 1: is there a cycle?', 'Part 1: cycle hai kya?'), m: turn ? tr('Different nodes. slow takes 1 step, fast takes 2.', 'Alag nodes. slow 1 kadam, fast 2 kadam.') : tr('Both start at the head. slow takes 1 step per turn, fast takes 2.', 'Dono head se shuru. Har turn mein slow 1 kadam, fast 2.') });
+      s = nx(s); f = nx(nx(f)); turn++;
+      if (s !== null && s === f) {
+        let w = nx(s), count = 1; const seen = [s];
+        S.push({ s: scene({ w, seen, count }), v: { slow: name(s), walk: name(w), count }, l: ['move', 'meet'], c: 'p', p: w === s ? 2 : 1, t: tr(`They met on ${a[s]}. Plant the flag`, `Dono ${a[s]} par mile. Jhanda lagao`), m: w === s ? tr('Part 2: the next node is the flag itself. The cycle has only one node.', 'Part 2: agla node khud jhanda hai. Cycle mein sirf ek node hai.') : tr(`Part 2: count the round. The flag node is number 1, and walk starts right after it, on ${a[w]}.`, `Part 2: chakkar gino. Jhande wala node number 1 hai, aur walk uske theek baad ${a[w]} se shuru.`) });
+        while (w !== s) { seen.push(w); w = nx(w); count++; const back = w === s; S.push({ s: scene({ w, seen, count }), v: { slow: name(s), walk: name(w), count }, l: ['walk', 'lap'], c: back ? 'g' : 'p', p: back ? 2 : 1, t: back ? tr('Back at the flag', 'Jhande par wapas') : tr(`Count: ${count}`, `Count: ${count}`), m: back ? tr(`walk has gone once around. We counted <b>${count}</b> nodes.`, `walk ne ek chakkar poora kiya. Humne <b>${count}</b> nodes gine.`) : tr(`walk is on ${a[w]}, not on the flag yet. Take one more step.`, `walk ${a[w]} par hai, abhi jhanda nahi aaya. Ek kadam aur.`) }); }
+        S.push({ s: scene({ done: true }), v: { answer: count }, l: 'done', c: 'g', t: tr(`The cycle has ${count} node${count > 1 ? 's' : ''}`, `Cycle mein ${count} nodes hain`), m: tr(`${a.slice(c).join(' → ')} and back again. The ${c} node${c === 1 ? '' : 's'} before it do not count.`, `${a.slice(c).join(' → ')} aur phir wapas. Usse pehle ke ${c} nodes nahi ginte.`) });
+        return S;
+      }
+    }
+    S.push({ s: scene(), v: { slow: name(s), fast: name(f), turn }, l: turn ? ['move', 'check'] : ['init', 'check'], c: 'b', p: 2, t: tr('fast reached the end', 'fast end par pahunch gaya'), m: n ? tr('The list ends, so there is no cycle to count.', 'List khatam hoti hai, isliye ginne ko koi cycle nahi.') : tr('The list is empty.', 'List khaali hai.') });
+    S.push({ s: scene(), v: { answer: 0 }, l: 'none', c: 'r', t: tr('No cycle: 0', 'Cycle nahi: 0'), m: tr('Part 2 never starts. We return <b>0</b>.', 'Part 2 shuru hi nahi hota. <b>0</b> return karte hain.') });
+    return S;
+  },
+  unit: tr('nodes remembered', 'nodes yaad rakhe'),
+  slow: { name: tr('Number every node in a map', 'Har node ko map mein number do'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Meet, then one lap', 'Milo, phir ek chakkar'), big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: tr('Finding the meeting point and one lap are both O(n), and three pointers are enough.', 'Milna aur ek chakkar, dono O(n) hain, aur teen pointers kaafi hain.'),
+});
+</script>
+</body>
+</html>

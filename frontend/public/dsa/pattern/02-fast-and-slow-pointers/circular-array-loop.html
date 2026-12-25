@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Circular Array Loop · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Circular Array Loop', time: 'O(n²)', space: 'O(1)',
+  problem: tr('Each number is a jump on a ring. Is there a loop in one direction, longer than 1?', 'Har number ring par ek jump hai. Kya ek hi direction mein 1 se lamba loop hai?'),
+  idea: {
+    title: tr('A round board game', 'Gol board game'),
+    story: tr('Fields lie in a circle. The number on a field tells how far to jump and in which direction. You want a lap that repeats forever. Two rules: never change direction, and do not just jump on the spot. Try each field as a start and send two players, one twice as fast.', 'Khaane gol lage hain. Khaane ka number batata hai kitna aur kis direction mein kudna hai. Aisa chakkar chahiye jo hamesha repeat ho. Do rules: direction kabhi na badle, aur usi jagah par na kudte raho. Har khaane se shuru karke do players bhejo, ek double speed wala.'),
+    map: [[tr('Jump from field i', 'Khaane i se jump'), '(i + nums[i]) mod n'], [tr('Direction changed or stuck', 'Direction badli ya atak gaye'), tr('<b class="tr">−1</b>: this start is dead', '<b class="tr">−1</b>: yeh start bekaar')], [tr('Fast catches slow', 'Fast ne slow ko pakda'), '<b class="tg">return true</b>']],
+    trick: tr('Put both rules into one helper, <b>next()</b>. It returns −1 when a rule breaks. Then the rest is the normal fast and slow loop.', 'Dono rules ek helper <b>next()</b> mein daalo. Rule toote to woh −1 deta hai. Baaki sab normal fast aur slow loop hai.'),
+    when: [tr('Every position leads to exactly one next position', 'Har jagah se theek ek agli jagah'), tr('A loop must follow extra rules', 'Loop ke extra rules hon'), tr('Indexes wrap around', 'Index ghoom kar wapas aata ho')],
+    trap: tr('using % with negative numbers. In Java −1 % 5 is −1, so use <b>Math.floorMod</b>.', 'negative par % use karna. Java mein −1 % 5 = −1 hai, isliye <b>Math.floorMod</b> lo.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['r', tr('Rule broken', 'Rule toota')], ['g', 'Loop']],
+  ask: tr('What happens from this start?', 'Is start se kya hota hai?'),
+  choices: [[tr('Keep jumping', 'Kudte raho'), '+1, +2', 'a'], [tr('Dead: next start', 'Bekaar: agla start'), tr('a rule is broken', 'rule toota'), 'r'], [tr('They met!', 'Mil gaye!'), 'return true', 'g']],
+  inputs: [{ key: 'nums', label: tr('Jumps, not 0 (1 to 8)', 'Jumps, 0 nahi (1 se 8)'), value: '1, -1, 5, 1, 4' }],
+  parse(r) { const nums = ints(r.nums, 'Jumps', 1, 8, -1000, 1000); if (nums.includes(0)) throw bad('0 is not allowed: every field needs a jump.', '0 allowed nahi: har khaane mein jump chahiye.'); return { nums }; },
+  random: () => ({ nums: Array.from({ length: rand(5, 7) }, () => rand(1, 4) * (Math.random() < .35 ? -1 : 1)).join(', ') }),
+  cam: { yaw: -.18, pitch: .8 },
+  code: `
+boolean circularArrayLoop(int[] nums) {
+    for (int i = 0; i < nums.length; i++) { //@start
+        boolean fwd = nums[i] > 0;         //@start
+        int slow = i, fast = i;            //@start
+        do {
+            slow = next(nums, fwd, slow);  //@move
+            fast = next(nums, fwd, fast);  //@move
+            if (fast != -1)                //@move
+                fast = next(nums, fwd, fast); //@move
+        } while (fast != -1 && slow != fast); //@check
+        if (fast != -1) return true;       //@meet
+    }
+    return false;                          //@no
+}
+int next(int[] nums, boolean fwd, int i) {
+    int j = Math.floorMod(i + nums[i], nums.length); //@rule
+    boolean ok = nums[j] > 0 == fwd && j != i; //@rule
+    return ok ? j : -1;                    //@rule
+}`,
+  run({ nums: a }) {
+    const S = [], n = a.length, R = Math.max(1.5, n * .42), at = (i) => { const g = Math.PI / 2 + (i / n) * 2 * Math.PI; return [Math.cos(g) * R * 1.15, -Math.sin(g) * R]; }, to = (i) => (((i + a[i]) % n) + n) % n;
+    const scene = (o) => [
+      ...a.map((x, i) => Ball(`n${i}`, at(i)[0], 0, at(i)[1], x > 0 ? `+${x}` : x, o.tone(i) || 'n', { sub: `i=${i}` })),
+      ...a.flatMap((_, i) => { const j = to(i), on = o.path?.includes(i), c = on ? (o.bad === i ? 'r' : o.c || 'a') : 'm', op1 = { bend: .35, fade: on ? 1 : .3, flow: on && o.c === 'g' }; return [j === i ? Link(`l${i}`, [at(i)[0] + .3, .3, at(i)[1]], [at(i)[0] - .3, .3, at(i)[1]], c, { ...op1, bend: .3 }) : Link(`l${i}`, `n${i}`, `n${j}`, c, op1)]; }),
+      ...(o.pins || []).map(([id, i, t, c]) => Pin(id, at(i)[0], .5, at(i)[1], t, c)),
+    ];
+    for (let i = 0; i < n; i++) {
+      const fwd = a[i] > 0, nx = (k) => { const j = to(k); return a[j] > 0 === fwd && j !== k ? j : -1; }, path = [i]; let bad = -1;
+      for (;;) { const k = path.at(-1), j = nx(k); if (j < 0) { bad = k; break; } if (path.includes(j)) break; path.push(j); }
+      if (bad >= 0) {
+        const j = to(bad), self = j === bad;
+        S.push({ s: scene({ path, bad, tone: (k) => (k === i ? 'a' : k === bad || k === j ? 'r' : path.includes(k) ? 'a' : 'n'), pins: [['I', i, 'START', 'a']] }), v: { i, dir: fwd ? '+' : '−', next: -1 }, l: ['start', 'move', 'check', 'rule'], c: 'r', p: 1, t: self ? tr(`Start ${i}: index ${bad} jumps onto itself`, `Start ${i}: index ${bad} khud par kudta hai`) : tr(`Start ${i}: the direction changes at index ${j}`, `Start ${i}: index ${j} par direction badli`), m: self ? tr(`A jump of ${a[bad]} on ${n} field${n > 1 ? 's' : ''} ends where it began. A loop of length 1 does not count. next() gives −1.`, `${n} khaanon par ${a[bad]} ka jump wahin khatam hota hai. Length 1 ka loop nahi ginte. next() −1 deta hai.`) : tr(`We go ${fwd ? 'forward' : 'backward'}, but index ${j} holds ${a[j]}, which goes the other way. next() gives −1.`, `Hum ${fwd ? 'aage' : 'peeche'} ja rahe hain, par index ${j} par ${a[j]} hai, jo ulti taraf jata hai. next() −1 deta hai.`) });
+        continue;
+      }
+      let s = i, f = i, turn = 0; const loop = path.slice(path.indexOf(nx(path.at(-1))));
+      for (;;) {
+        const met = turn && s === f;
+        S.push({ s: scene({ path, c: 'a', tone: (k) => (met && k === s ? 'g' : k === s ? 'a' : k === f ? 'b' : 'n'), pins: [['S', s, 'SLOW', 'a'], ['F', f, 'FAST', 'b']] }), v: { i, slow: s, fast: f, turn }, l: met ? ['move', 'check', 'meet'] : turn ? ['move', 'check'] : 'start', c: met ? 'g' : 'a', p: met ? 2 : 0, t: met ? tr(`Both are on index ${s}`, `Dono index ${s} par hain`) : turn ? tr(`slow on ${s}, fast on ${f}`, `slow ${s} par, fast ${f} par`) : tr(`Start ${i}: every jump goes ${fwd ? 'forward' : 'backward'}`, `Start ${i}: har jump ${fwd ? 'aage' : 'peeche'} ki taraf`), m: met ? tr('fast has gone round and caught slow, and next() never said −1. So both rules hold.', 'fast ghoom kar slow tak aa gaya, aur next() ne kabhi −1 nahi diya. Yani dono rules sahi hain.') : tr(`slow takes 1 jump to index <b>${nx(s)}</b>, fast takes 2 jumps to index <b>${nx(nx(f))}</b>.`, `slow 1 jump: index <b>${nx(s)}</b>. fast 2 jumps: index <b>${nx(nx(f))}</b>.`) });
+        if (met) break;
+        s = nx(s); f = nx(nx(f)); turn++;
+      }
+      S.push({ s: scene({ path: loop, c: 'g', tone: (k) => (loop.includes(k) ? 'g' : 'n') }), v: { answer: 'true' }, l: 'meet', c: 'g', t: tr('There is a loop: true', 'Loop hai: true'), m: tr(`Indexes ${loop.join(' → ')} → ${loop[0]}. Length ${loop.length}, always ${fwd ? 'forward' : 'backward'}.`, `Indexes ${loop.join(' → ')} → ${loop[0]}. Length ${loop.length}, hamesha ${fwd ? 'aage' : 'peeche'}.`) });
+      return S;
+    }
+    S.push({ s: scene({ tone: () => 'n' }), v: { answer: 'false' }, l: 'no', c: 'r', t: tr('No loop: false', 'Loop nahi: false'), m: tr(`All ${n} start${n > 1 ? 's' : ''} broke a rule: the direction changed or a field jumped onto itself.`, `Saare ${n} starts ne rule toda: direction badli ya khaana khud par kuda.`) });
+    return S;
+  },
+  unit: tr('fields remembered', 'khaane yaad rakhe'),
+  slow: { name: tr('Remember the path', 'Rasta yaad rakho'), big: 'O(n) memory', grow: (n) => n, count: ({ nums }) => nums.length },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Two pointers save the memory. To get O(n) time as well, set the fields of a dead path to 0 and skip them later.', 'Two pointers memory bachate hain. O(n) time bhi chahiye to bekaar raste ke khaanon ko 0 kar do aur baad mein chhod do.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Car Pooling · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Car Pooling', time: 'O(n + stops)', space: 'O(stops)',
+  problem: tr('Can the car drive all trips without ever having too many people inside?', 'Kya gaadi saari trips kar sakti hai bina kabhi zyada log bithaye?'),
+  idea: {
+    title: tr('The conductor’s little notebook', 'Conductor ki chhoti diary'),
+    story: tr('The conductor does not follow every passenger. For every stop there is just one number in the notebook: how many people get in minus how many get out. While driving, only this number is added at each stop, and one look tells whether the car is too full.', 'Conductor har passenger ka peecha nahi karta. Har stop ke liye diary mein sirf ek number: kitne chadhe minus kitne utre. Chalte hue har stop par wahi number jodo, aur ek nazar mein pata chal jata hai gaadi zyada bhari hai ya nahi.'),
+    map: [[tr('Get in at "from"', '"from" par chadhna'), '<b class="tg">+ people</b>'], [tr('Get out at "to"', '"to" par utarna'), '<b class="tr">− people</b>'], [tr('People in the car', 'Gaadi mein log'), tr('<b class="tb">running sum</b>', '<b class="tb">running sum</b>')]],
+    trick: tr('A long trip changes something at only <b>two</b> stops. Write down the two changes and add them up while driving.', 'Lambi trip bhi sirf <b>do</b> stops par kuch badalti hai. Woh do changes likho aur chalte hue jodte jao.'),
+    when: [tr('How much is active at each point?', 'Har point par kitna active hai?'), tr('Many ranges add to a total', 'Kai ranges total mein judti hain'), tr('Small range of positions', 'Positions ki range chhoti ho')],
+    trap: tr('letting people in before others get out. At the same stop the seats become free first.', 'utarne se pehle chadha dena. Ek hi stop par seats pehle khaali hoti hain.'),
+  },
+  legend: [['g', tr('More get in', 'Zyada chadhe')], ['r', tr('More get out', 'Zyada utre')], ['b', tr('In the car', 'Gaadi mein')]],
+  badge: (i) => ['CAPACITY', i.cap],
+  ask: tr('Add the number of this stop. Do all people fit?', 'Is stop ka number jodo. Kya sab log fit hote hain?'),
+  choices: [[tr('They fit', 'Fit hain'), 'inCar ≤ capacity', 'b'], [tr('Too many!', 'Zyada hain!'), 'inCar > capacity', 'r']],
+  inputs: [{ key: 'trips', label: tr('Trips people:from-to (1 to 5)', 'Trips log:from-to (1 se 5)'), value: '2:1-5, 3:3-7, 2:5-9, 1:6-9' }, { key: 'capacity', label: 'Capacity', value: '5' }],
+  parse(r) { const v = r.trips.split(',').map((p) => { const m = p.trim().match(/^(\d+)\s*:\s*(\d+)\s*-\s*(\d+)$/), t = m && m.slice(1).map(Number); if (!t || t[0] < 1 || t[0] > 100 || t[1] >= t[2] || t[2] > 1000) throw bad('Write each trip as people:from-to, for example 2:1-5 (people 1 to 100, stops up to 1000).', 'Har trip aise likho: log:from-to, jaise 2:1-5 (log 1 se 100, stops 1000 tak).'); return t; }); if (v.length > 5) throw bad('At most 5 trips.', 'Zyada se zyada 5 trips.'); return { v, cap: int(r.capacity, 'capacity', 1, 100000) }; },
+  random: () => ({ trips: Array.from({ length: rand(3, 5) }, () => { const f = rand(0, 7); return `${rand(1, 4)}:${f}-${f + rand(1, 5)}`; }).join(', '), capacity: String(rand(4, 9)) }),
+  cam: { yaw: -.22, pitch: .7 },
+  code: `
+boolean carPooling(int[][] trips, int capacity) {
+    int[] change = new int[1001];
+    for (int[] t : trips) {
+        change[t[1]] += t[0];   // get in  //@note
+        change[t[2]] -= t[0];   // get out //@note
+    }
+    int inCar = 0;
+    for (int c : change) {
+        inCar += c;                        //@drive
+        if (inCar > capacity) return false; //@full
+    }
+    return true;                           //@ok
+}`,
+  run({ v, cap }) {
+    const S = [], stops = [...new Set(v.flatMap((t) => [t[1], t[2]]))].sort((a, b) => a - b), n = stops.length, m = v.length, ch = stops.map(() => 0), g = Math.min(1.7, 11 / n), x = (s) => X(stops.indexOf(s), n, g); let sum = 0, bad = false;
+    const sign = (k) => (k > 0 ? `+${k}` : k < 0 ? `−${-k}` : '0');
+    const scene = (known, at, tone) => [
+      ...v.map(([p, f, t], k) => Box(`t${k}`, (x(f) + x(t)) / 2, 0, (k - m) * 1.05 + .5, `${p}`, k === known - 1 && at < 0 && known < m ? 'y' : at >= 0 && at < n && f <= stops[at] && stops[at] < t ? 'b' : 'n', { w: x(t) - x(f) - .1, h: .4, d: .75 })),
+      ...stops.flatMap((s, k) => [Box(`c${k}`, x(s), 0, 1.4, known ? sign(ch[k]) : '0', known && ch[k] > 0 ? 'g' : known && ch[k] < 0 ? 'r' : 'n', { w: g * .8, h: .5, d: .8, o: at >= 0 && k > at ? .6 : 1 }), Text(`s${k}`, x(s), 0, 2.2, s)]), Text('ct', X(0, n, g) - 1.5, .1, 1.4, 'CHANGE', 'm', { size: .3 }),
+      Tile('road', 0, 3.6, n * g + .6, 1.1, 'n'), Box('car', at < 0 ? X(0, n, g) - 1.3 : X(Math.min(at, n - 1), n, g), .05, 3.6, sum, tone || 'b', { w: 1.1, h: .75 }),
+    ];
+    v.forEach(([p, f, t], k) => { ch[stops.indexOf(f)] += p; ch[stops.indexOf(t)] -= p; if (!k || k === m - 1) S.push({ s: scene(k + 1, -1), v: { trip: `${p}: ${f}–${t}`, capacity: cap }, l: 'note', c: 'n', ...(k === m - 1 ? { p: ch[0] > cap ? 1 : 0 } : {}), t: k ? tr('All trips are in the notebook', 'Saari trips diary mein hain') : tr(`${p} ${p > 1 ? 'people ride' : 'person rides'} from ${f} to ${t}`, `${p} log ${f} se ${t} tak`), m: k ? tr('Changes at the same stop are added together. So getting out and getting in are settled at once. Now drive.', 'Ek hi stop ke changes jud jate hain. Isliye utarna aur chadhna ek saath hisaab mein aa jata hai. Ab chalo.') : tr(`Write <b>+${p}</b> at stop ${f} and <b>−${p}</b> at stop ${t}. Between them nothing changes.`, `Stop ${f} par <b>+${p}</b> aur stop ${t} par <b>−${p}</b> likho. Beech mein kuch nahi badalta.`) }); });
+    for (let k = 0; k < n && !bad; k++) {
+      const old = sum; sum += ch[k]; bad = sum > cap; const next = k + 1 < n && !bad;
+      S.push({ s: scene(m, k, bad ? 'r' : 'b'), v: { stop: stops[k], inCar: sum, capacity: cap }, e: `${chip(old, 'n')} ${ch[k] < 0 ? '−' : '+'} ${chip(Math.abs(ch[k]), ch[k] < 0 ? 'r' : 'g')} = ${chip(sum, bad ? 'r' : 'b')}`, l: bad ? ['drive', 'full'] : 'drive', c: bad ? 'r' : 'b', ...(next ? { p: sum + ch[k + 1] > cap ? 1 : 0 } : {}),
+        t: tr(`Stop ${stops[k]}: ${sum} in the car`, `Stop ${stops[k]}: gaadi mein ${sum}`), m: bad ? tr(`${sum} people, but there is room for only ${cap}. We can stop right here.`, `${sum} log hain, par jagah sirf ${cap} ki hai. Yahin ruk sakte hain.`) : ch[k] ? tr(`The notebook says <b>${sign(ch[k])}</b>. ${sum} of ${cap} seats are taken until the next stop.`, `Diary mein <b>${sign(ch[k])}</b> hai. Agle stop tak ${cap} mein se ${sum} seats bhari hain.`) : tr(`As many get in as get out: <b>0</b>. Still ${sum} of ${cap} seats are taken.`, `Jitne chadhe utne utre: <b>0</b>. Ab bhi ${cap} mein se ${sum} seats bhari hain.`) });
+    }
+    S.push({ s: scene(m, bad ? stops.findIndex((_, k) => ch.slice(0, k + 1).reduce((a, b) => a + b) > cap) : n, bad ? 'r' : 'g'), v: { answer: !bad }, l: bad ? 'full' : 'ok', c: bad ? 'r' : 'g', t: bad ? tr('Not possible: false', 'Possible nahi: false') : tr('All trips are possible: true', 'Saari trips possible: true'), m: bad ? tr(`At one point ${sum} people would sit in a car for ${cap}. One such moment is enough to say no.`, `Ek waqt par ${cap} ki gaadi mein ${sum} log hote. Aisa ek hi pal "nahi" kehne ko kaafi hai.`) : tr(`The car was never fuller than ${cap}. At the last stop everybody is out again.`, `Gaadi mein kabhi ${cap} se zyada log nahi the. Last stop par sab utar chuke hain.`) });
+    return S;
+  },
+  unit: tr('changes', 'changes'),
+  slow: { name: tr('Add people at every kilometre', 'Har kilometre par log jodo'), big: 'O(n · stops)', grow: (n) => n * 50, count: ({ v }) => v.reduce((s, t) => s + t[2] - t[1], 0) },
+  fast: { name: tr('Two changes per trip', 'Har trip ke do changes'), big: 'O(n + stops)', grow: (n) => 2 * n, count: ({ v }) => 2 * v.length },
+  why: tr('A trip costs two notes, however long it is. Afterwards we drive along the 1001 possible stops once.', 'Trip kitni bhi lambi ho, do hi notes lagte hain. Phir 1001 possible stops par ek baar chalte hain.'),
+});
+</script>
+</body>
+</html>

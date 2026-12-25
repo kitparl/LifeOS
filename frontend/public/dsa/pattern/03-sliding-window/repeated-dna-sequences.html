@@ -27,7 +27,7 @@ Explainer({
   parse: (r) => ({ s: letters(r.s.toUpperCase(), 'DNA', 1, 17, /^[ACGT]+$/) }),
   random() { const u = Array.from({ length: rand(2, 5) }, () => 'ACGT'[rand(0, 3)]).join(''), a = [...u.repeat(9).slice(0, rand(13, 16))]; if (rand(0, 3) === 0) a[rand(0, a.length - 1)] = 'ACGT'[rand(0, 3)]; return { s: a.join('') }; },
   code: `
-String[] findRepeatedDnaSequences(String s) {
+List<String> findRepeatedDnaSequences(String s) {
     Set<String> seen = new HashSet<>();
     Set<String> twice = new LinkedHashSet<>();
     for (int left = 0; left + 10 <= s.length(); left++) {
@@ -35,7 +35,7 @@ String[] findRepeatedDnaSequences(String s) {
         if (!seen.add(piece))        //@seen
             twice.add(piece);        //@twice
     }
-    return twice.toArray(new String[0]); //@done
+    return new ArrayList<>(twice);   //@done
 }`,
   run({ s }) {
     const S = [], a = [...s], seen = [], twice = new Set(), n = a.length;

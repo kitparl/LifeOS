@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Middle of the Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Middle of the Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Return the middle node. If there are two, return the second one.', 'Beech wala node return karo. Do hon to doosra wala.'),
+  idea: {
+    title: tr('Half the speed, half the way', 'Aadhi speed, aadha rasta'),
+    story: tr('Two friends walk through a tunnel of unknown length. One walks twice as fast. The moment the fast one steps out at the other end, the slow one has gone exactly half as far. Shout "stop!" and the slow one is standing in the middle.', 'Do dost ek surang mein chalte hain jiski lambai nahi pata. Ek double speed se chalta hai. Jaise hi tez wala doosri taraf nikle, dheere wala theek aadha rasta chala hai. Bolo "ruko!" aur dheere wala beech mein khada hai.'),
+    map: [[tr('Slow friend', 'Dheera dost'), tr('<b class="ta">slow</b>: 1 node', '<b class="ta">slow</b>: 1 node')], [tr('Fast friend', 'Tez dost'), tr('<b class="tb">fast</b>: 2 nodes', '<b class="tb">fast</b>: 2 nodes')], [tr('End of the tunnel', 'Surang ka end'), 'fast == null, fast.next == null']],
+    trick: tr('We never learn the length and do not need it. After t turns fast is at 2t and slow at t, so slow is always <b>halfway to fast</b>.', 'Length kabhi pata nahi chalti, aur chahiye bhi nahi. t turns ke baad fast 2t par aur slow t par hai, yani slow hamesha <b>fast ke aadhe raste</b> par hai.'),
+    when: [tr('Middle of a list in one pass', 'Ek pass mein list ka middle'), tr('A first step for palindrome or merge sort', 'Palindrome ya merge sort ka pehla step'), tr('The length is unknown', 'Length pata na ho')],
+    trap: tr('checking only fast.next. With an even length fast becomes null, so check <b>fast != null</b> first.', 'sirf fast.next check karna. Even length mein fast null ho jata hai, isliye pehle <b>fast != null</b> dekho.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['g', tr('Answer', 'Answer')]],
+  ask: tr('Can fast take two more steps?', 'Kya fast do kadam aur chal sakta hai?'),
+  choices: [[tr('Yes, move both', 'Haan, dono chalo'), '+1, +2', 'a'], [tr('No, slow is the middle', 'Nahi, slow hi middle hai'), tr('fast is at the end', 'fast end par hai'), 'g']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 10)', 'List ki values (1 se 10)'), value: '1, 2, 3, 4, 5, 6, 7' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 1, 10, 1, 999) }),
+  random: () => ({ head: randList(rand(4, 10), 1, 50).join(', ') }),
+  code: `
+ListNode middleNode(ListNode head) {
+    ListNode slow = head, fast = head;     //@init
+    while (fast != null && fast.next != null) { //@check
+        slow = slow.next;                  //@move
+        fast = fast.next.next;             //@move
+    }
+    return slow;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, at = LoopAt(n, -1); let s = 0, f = 0, turn = 0;
+    const scene = (end) => [...Chain(a, -1, (i) => (end ? (i >= s ? 'g' : 'n') : i === s ? 'a' : i === f ? 'b' : 'n'), (i) => (end && i < s ? .4 : 1)), Tile('done', (at(0)[0] + at(Math.min(f, n))[0]) / 2, 0, Math.max(.9, at(Math.min(f, n))[0] - at(0)[0]), 1.4, 'b', { o: end ? .3 : 1 }), Pin('S', at(s)[0], .5, 0, end ? 'MIDDLE' : 'SLOW', end ? 'g' : 'a'), !end && Pin('F', at(f)[0], .5, 0, 'FAST', 'b')];
+    const v = () => ({ slow: a[s], fast: f < n ? a[f] : 'null', turn }), e = () => `${op('steps: slow')}${chip(s, 'a')}${op('fast')}${chip(f, 'b')}`;
+    while (f < n && f + 1 < n) {
+      S.push({ s: scene(), v: v(), e: e(), l: turn ? ['move', 'check'] : ['init', 'check'], c: 'a', p: 0, t: turn ? tr(`slow walked ${s}, fast walked ${f}`, `slow ${s} chala, fast ${f} chala`) : tr('Both start at the head', 'Dono head se shuru'), m: tr(`There is a node after ${a[f]}, so fast can go on. slow steps to <b>${a[s + 1]}</b>, fast jumps two.`, `${a[f]} ke baad node hai, isliye fast chal sakta hai. slow <b>${a[s + 1]}</b> par, fast do aage.`) });
+      s++; f += 2; turn++;
+    }
+    S.push({ s: scene(), v: v(), e: e(), l: turn ? ['move', 'check'] : ['init', 'check'], c: 'g', p: 1, t: f >= n ? tr('fast ran off the list: null', 'fast list se bahar: null') : tr('fast is on the last node', 'fast last node par hai'), m: f >= n ? tr(`The length is even (${n}), so there are two middles: ${a[s - 1]} and ${a[s]}. slow is on the second one, as we want.`, `Length even hai (${n}), isliye do middle hain: ${a[s - 1]} aur ${a[s]}. slow doosre par hai, wahi chahiye.`) : tr(`The length is odd (${n}). There are ${s} node${s === 1 ? '' : 's'} on each side of slow.`, `Length odd hai (${n}). slow ke dono taraf ${s} nodes hain.`) });
+    S.push({ s: scene(true), v: { answer: `[${a.slice(s).join(', ')}]` }, l: 'done', c: 'g', t: tr(`The middle is ${a[s]}`, `Middle ${a[s]} hai`), m: tr(`We return this node, and the rest of the list hangs on it: <b>${a.slice(s).join(' → ')}</b>.`, `Yahi node return karte hain, aur baaki list isi se judi hai: <b>${a.slice(s).join(' → ')}</b>.`) });
+    return S;
+  },
+  unit: tr('node visits', 'node visits'),
+  slow: { name: tr('Count, then walk again', 'Pehle gino, phir dobara chalo'), big: '2 passes', grow: (n) => 1.5 * n, count: ({ a: { length: n } }) => n + Math.floor(n / 2) },
+  fast: { name: tr('Fast and slow', 'Fast aur slow'), big: '1 pass', grow: (n) => n, count: ({ a: { length: n } }) => n },
+  why: tr('Both are O(n). The two pointers finish as soon as the end is seen, without a second walk.', 'Dono O(n) hain. Two pointers end dikhte hi kaam khatam kar dete hain, doosri walk nahi chahiye.'),
+});
+</script>
+</body>
+</html>

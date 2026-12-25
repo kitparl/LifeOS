@@ -115,8 +115,8 @@ const NO_FILTERS: JobFilters = {
                 <th class="w-[14%]">Source</th>
                 <th class="w-40" aria-sort="descending">Created <span aria-hidden="true">↓</span></th>
                 <th class="w-40">Status</th>
-                <th class="w-[19%]">My note</th>
-                <th class="w-24 text-right">Actions</th>
+                <th class="w-36">My note</th>
+                <th class="w-24">Actions</th>
               </tr>
             </thead>
             <tbody class="@max-4xl:block">
@@ -144,7 +144,7 @@ const NO_FILTERS: JobFilters = {
                   <td class="col-span-2 text-xs">
                     <span class="@4xl:hidden">Created </span>
                     <time [attr.datetime]="job.created_at" [title]="job.created_at | date: 'medium'">
-                      {{ job.created_at | date: 'mediumDate' }}
+                      {{ job.created_at | date: 'MMM d, y, h:mm a' }}
                     </time>
                     <span class="text-[var(--text-muted)] @4xl:block">
                       <span class="@4xl:hidden"> · </span>
@@ -193,8 +193,8 @@ const NO_FILTERS: JobFilters = {
                       </button>
                     }
                   </td>
-                  <td class="text-right @max-4xl:order-last">
-                    <div class="flex flex-wrap items-center justify-end gap-2 @4xl:flex-col @4xl:items-end">
+                  <td class="@max-4xl:order-last @max-4xl:text-right">
+                    <div class="flex flex-wrap items-center justify-end gap-2 @4xl:flex-col @4xl:items-start">
                       <button type="button" class="btn-secondary text-xs" (click)="opened.set(job)">View</button>
                       @if (job.job_url) {
                         <a class="link text-xs" [href]="job.job_url" target="_blank" rel="noopener noreferrer">Open ↗</a>

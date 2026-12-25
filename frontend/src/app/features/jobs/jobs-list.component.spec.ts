@@ -85,6 +85,7 @@ describe('JobsListComponent', () => {
     expect(fixture.nativeElement.querySelector('th[aria-sort="descending"]').textContent).toContain('Created');
     expect(fixture.nativeElement.querySelector('[aria-live="polite"]').textContent).toContain('32 jobs');
     expect(row().querySelector('time')!.dateTime).toBe(latest.created_at);
+    expect(row().querySelector('time')!.textContent).toMatch(/\d{1,2}:\d{2} (AM|PM)/);
     expect(row().textContent).toContain('No posting date');
   });
 

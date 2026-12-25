@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palindrome Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Palindrome Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Does the list read the same from both ends?', 'Kya list dono taraf se same padhi jati hai?'),
+  idea: {
+    title: tr('Folding a paper strip', 'Kaagaz ki patti modna'),
+    story: tr('Numbers stand on a paper strip. To test it, fold the strip in the middle. Now the last number lies on the first, the one before it on the second. If every pair is equal, it is a palindrome. Finding the fold is a job for the two runners.', 'Kaagaz ki patti par numbers hain. Test karne ke liye patti ko beech se modo. Ab aakhri number pehle ke upar hai, uske pehle wala doosre ke upar. Har jodi same ho to palindrome hai. Modne ki jagah do runners dhoondte hain.'),
+    map: [[tr('Where to fold', 'Kahan se modna hai'), tr('<b class="ta">slow</b> when fast ends', '<b class="ta">slow</b>, jab fast khatam ho')], [tr('Fold it', 'Modo'), tr('<b class="tp">Reverse</b> the second half', 'Doosra aadha <b class="tp">reverse</b> karo')], [tr('Compare layers', 'Parten milao'), '<b>head.val</b> = <b>back.val</b>']],
+    trick: tr('A list cannot be walked backwards. So make the second half <b>point backwards</b>, then two normal walks compare both ends.', 'List ko ulta nahi chal sakte. Isliye doosre aadhe ke arrows hi <b>ulte kar do</b>, phir do seedhi walks dono ends compare kar leti hain.'),
+    when: [tr('Compare the front with the back of a list', 'List ke aage aur peeche ko compare karna'), tr('O(1) extra space is asked', 'O(1) extra space maanga ho'), tr('Combine: middle + reverse + compare', 'Jodo: middle + reverse + compare')],
+    trap: tr('losing the rest of the list while turning an arrow. Save <b>next</b> first, then turn it.', 'arrow ulta karte hue baaki list kho dena. Pehle <b>next</b> save karo, phir ulta karo.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['p', tr('Turned', 'Ulta kiya')], ['g', tr('Equal', 'Same')], ['r', tr('Different', 'Alag')]],
+  ask: tr('What is the next job?', 'Agla kaam kya hai?'),
+  choices: [[tr('Find the middle', 'Middle dhoondo'), '+1, +2', 'a'], [tr('Turn the arrow', 'Arrow ulta karo'), tr('second half', 'doosra aadha'), 'p'], [tr('Compare a pair', 'Jodi milao'), tr('front and back', 'aage aur peeche'), 'g']],
+  inputs: [{ key: 'head', label: tr('Digits 0 to 9 (1 to 9)', 'Digits 0 se 9 (1 se 9)'), value: '1, 2, 3, 3, 2, 1' }],
+  parse: (r) => ({ a: ints(r.head, 'Digits', 1, 9, 0, 9) }),
+  random() { const h = randList(rand(2, 4), 0, 5), a = [...h, ...(rand(0, 1) ? [rand(0, 5)] : []), ...h.slice().reverse()]; if (rand(0, 2) === 0) a[rand(0, a.length - 1)] = rand(6, 9); return { head: a.join(', ') }; },
+  pace: 1800,
+  code: `
+boolean isPalindrome(ListNode head) {
+    ListNode slow = head, fast = head;    //@init
+    while (fast != null && fast.next != null) {
+        slow = slow.next;                 //@mid
+        fast = fast.next.next;            //@mid
+    }
+    ListNode back = null;                 //@half
+    while (slow != null) {
+        ListNode next = slow.next;        //@flip
+        slow.next = back;                 //@flip
+        back = slow;                      //@flip
+        slow = next;                      //@flip
+    }
+    while (back != null) {
+        if (head.val != back.val) return false; //@cmp
+        head = head.next;                 //@cmp
+        back = back.next;                 //@cmp
+    }
+    return true;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, G = 1.45, m = Math.floor(n / 2); let s = 0, f = 0, k = m, i = 0;
+    const scene = (o = {}) => {
+      const fold = o.fold, pos = (j) => (fold && j >= m ? [X(n - 1 - j, n - m, G), 3] : fold ? [X(j, n - m, G), 0] : [X(j, n, G), 0]);
+      const tone = (j) => { if (o.tone) return o.tone(j); if (fold) { const q = Math.min(j, n - 1 - j); return q < i ? 'g' : q === i ? (o.bad ? 'r' : 'y') : j >= m ? 'p' : 'n'; } return j >= m && j < k ? 'p' : j === s ? 'a' : j === f ? 'b' : 'n'; };
+      return [
+        ...a.map((x, j) => Box(`n${j}`, pos(j)[0], 0, pos(j)[1], x, tone(j))),
+        ...a.map((_, j) => { if (j >= m && j < k) return j > m ? Link(`l${j}`, `n${j}`, `n${j - 1}`, 'p') : null; return j < n - 1 && !(fold && j === m - 1) ? Link(`l${j}`, `n${j}`, `n${j + 1}`) : null; }),
+        ...(o.pins || []).map(([id, j, t, c]) => (j < n ? Pin(id, pos(j)[0], .8, pos(j)[1], t, c) : Pin(id, X(n, n, G), .3, 0, t, c))),
+        o.pair && n - 1 - i !== i && Link('pair', `n${i}`, `n${n - 1 - i}`, o.bad ? 'r' : 'y', { bend: .4, line: 1 }),
+      ];
+    };
+    const val = (j) => (j < n && j >= 0 ? a[j] : 'null');
+    while (f < n && f + 1 < n) { S.push({ s: scene({ pins: [['S', s, 'SLOW', 'a'], ['F', f, 'FAST', 'b']] }), v: { slow: val(s), fast: val(f) }, l: f ? 'mid' : ['init', 'mid'], c: 'a', p: 0, t: tr('Job 1: find the middle', 'Kaam 1: middle dhoondo'), m: tr('slow takes 1 step, fast takes 2. When fast cannot go on, slow marks the start of the second half.', 'slow 1 kadam, fast 2 kadam. Jab fast aage na ja sake, slow doosre aadhe ki shuruaat par hoga.') }); s++; f += 2; }
+    for (; k < n; k++) {
+      const first = k === m;
+      S.push({ s: scene({ pins: [['S', k, 'SLOW', 'a'], !first && ['B', k - 1, 'BACK', 'p']].filter(Boolean) }), v: { slow: val(k), back: first ? 'null' : val(k - 1), next: val(k + 1) }, l: first ? ['half', 'flip'] : 'flip', c: 'p', p: 1, t: first ? tr(`Job 2: turn the second half, from ${a[k]}`, `Kaam 2: doosra aadha ulta karo, ${a[k]} se`) : tr(`Turn the arrow of ${a[k]}`, `${a[k]} ka arrow ulta karo`), m: first ? tr(`slow is at index ${m}. This node becomes the end of the turned part, so its arrow goes to <b>null</b>.`, `slow index ${m} par hai. Yeh node ulte hisse ka end banega, isliye iska arrow <b>null</b> par.`) : tr(`Save the next node, then point ${a[k]} back to ${a[k - 1]}. Nothing gets lost.`, `Pehle agla node save karo, phir ${a[k]} ka arrow ${a[k - 1]} par. Kuch nahi khota.`) });
+    }
+    for (; i < n - m; i++) {
+      const j = n - 1 - i, same = a[i] === a[j], mid = i === j;
+      S.push({ s: scene({ fold: true, pair: true, bad: !same, pins: [['H', i, 'HEAD', 'a'], ['B', j, 'BACK', 'p']] }), v: { head: a[i], back: a[j] }, e: `${chip(a[i], same ? 'g' : 'r')}${op(same ? '=' : '≠')}${chip(a[j], same ? 'g' : 'r')}`, l: 'cmp', c: same ? 'g' : 'r', p: 2, t: same ? tr(`${a[i]} equals ${a[j]}`, `${a[i]} aur ${a[j]} same hain`) : tr(`${a[i]} is not ${a[j]}`, `${a[i]} aur ${a[j]} alag hain`), m: !same ? tr(`Index ${i} and index ${j} should be equal. One wrong pair is enough.`, `Index ${i} aur index ${j} same hone chahiye the. Ek galat jodi kaafi hai.`) : mid ? tr('This is the middle node itself. It lies on the fold and always matches.', 'Yeh khud middle node hai. Modne ki line par hai aur hamesha match karta hai.') : tr(`The strip is folded: index ${i} lies on index ${j}. Move both to the next pair.`, `Patti mud chuki hai: index ${i}, index ${j} ke saath hai. Dono ko agli jodi par le jao.`) });
+      if (!same) { S.push({ s: scene({ fold: true, bad: true }), v: { answer: 'false' }, l: 'cmp', c: 'r', t: tr('Not a palindrome: false', 'Palindrome nahi: false'), m: tr(`Front and back differ at index ${i} and ${j}, so we stop right there.`, `Aage aur peeche index ${i} aur ${j} par alag hain, isliye wahin ruk gaye.`) }); return S; }
+    }
+    S.push({ s: scene({ fold: true }), v: { answer: 'true' }, l: 'done', c: 'g', t: tr('Palindrome: true', 'Palindrome hai: true'), m: tr('Every pair is equal. Three simple walks and no extra list.', 'Har jodi same hai. Teen simple walks, koi extra list nahi.') });
+    return S;
+  },
+  unit: tr('values stored', 'values store ki'),
+  slow: { name: tr('Copy into an array', 'Array mein copy karo'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Fold the list', 'List ko modo'), big: 'O(1) memory', grow: () => 4, count: () => 4 },
+  why: tr('Both take O(n) time. Folding needs only four pointers, however long the list is.', 'Dono O(n) time lete hain. Modne ke liye sirf chaar pointers chahiye, list kitni bhi lambi ho.'),
+});
+</script>
+</body>
+</html>

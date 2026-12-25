@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Task Scheduler · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Task Scheduler', time: 'O(n)', space: 'O(1)',
+  problem: tr('The same task needs a pause of n units before it runs again. How short can the plan be?', 'Same task dobara chalne se pehle n units ka gap chahiye. Plan kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('One oven, many cakes', 'Ek oven, kai cakes'),
+    story: tr('The chocolate cake is ordered most often, and its tin must cool down after every bake. So put chocolate cakes on the plan first, with the cooling gaps between them. Then bake the other cakes inside the gaps. Only gaps that stay empty are lost time.', 'Chocolate cake ka order sabse zyada hai, aur har baar uska tin thanda hona chahiye. Isliye pehle chocolate cakes plan mein rakho, beech mein cooling gaps. Phir baaki cakes un gaps mein banao. Sirf jo gaps khaali rahein wahi waste time hai.'),
+    map: [[tr('Cake ordered most', 'Sabse zyada order'), tr('<b class="ta">most</b> = highest count', '<b class="ta">most</b> = sabse badi count')], [tr('One round: bake + cool', 'Ek round: bake + thanda'), 'n + 1'], [tr('Equally popular cakes', 'Utne hi popular cakes'), tr('<b class="tp">ties</b> in the last round', 'Last round mein <b class="tp">ties</b>')]],
+    trick: tr('You do not need the real plan, only its length: <b>(most − 1) · (n + 1) + ties</b>, but never less than the number of tasks.', 'Asli plan nahi, sirf uski lambai chahiye: <b>(most − 1) · (n + 1) + ties</b>, par tasks ki ginti se kam kabhi nahi.'),
+    when: [tr('Equal things need a distance', 'Same cheezon mein doori chahiye'), tr('"Cooldown", "at least n apart"', '"Cooldown", "kam se kam n door"'), tr('Order may be chosen freely', 'Order tum chun sakte ho')],
+    trap: tr('forgetting the max with the number of tasks. With many different tasks no gap is empty and the formula is too small.', 'tasks ki ginti ke saath max lena bhoolna. Bahut alag tasks hon to koi gap khaali nahi, aur formula chhota pad jata hai.'),
+  },
+  legend: [['a', tr('Most frequent', 'Sabse zyada')], ['p', tr('Tie', 'Barabar')], ['b', tr('Fills gaps', 'Gaps bharta hai')], ['m', tr('Idle', 'Khaali')]],
+  ask: tr('Where does this task go?', 'Yeh task kahan jayega?'),
+  choices: [[tr('Every round', 'Har round mein'), tr('count = most', 'count = most'), 'p'], [tr('Into the gaps', 'Gaps mein'), tr('there is room', 'jagah hai'), 'b'], [tr('Make rounds longer', 'Round lamba karo'), tr('gaps are full', 'gaps bhare hain'), 'g']],
+  inputs: [{ key: 'tasks', label: tr('Tasks, letters A–Z (1 to 12)', 'Tasks, letters A–Z (1 se 12)'), value: 'AAABBBCCD' }, { key: 'n', label: tr('Pause n (0 to 4)', 'Gap n (0 se 4)'), value: '3' }],
+  parse(r) { const q = letters(r.tasks, 'Tasks', 1, 12, /^[A-Z]+$/), count = {}; for (const c of q) count[c] = (count[c] || 0) + 1; if (Math.max(...Object.values(count)) > 5) throw bad('Use one letter at most 5 times, so that the plan fits on the screen.', 'Ek letter zyada se zyada 5 baar lo, taaki plan screen par fit ho.'); return { q, n: int(r.n, 'n', 0, 4), count }; },
+  random: () => ({ tasks: shuffle([...'A'.repeat(rand(2, 4)), ...'B'.repeat(rand(1, 3)), ...'C'.repeat(rand(1, 2)), ...'DEF'.slice(0, rand(0, 3))]).join(''), n: String(rand(1, 4)) }),
+  cam: { yaw: -.2, pitch: .85 },
+  code: `
+int leastInterval(char[] tasks, int n) {
+    int[] count = new int[26];
+    int most = 0, ties = 0;
+    for (char t : tasks)                   //@count
+        most = Math.max(most, ++count[t - 'A']); //@count
+    for (int c : count)                    //@ties
+        if (c == most) ties++;             //@ties
+
+    int plan = (most - 1) * (n + 1) + ties; //@plan
+    return Math.max(tasks.length, plan);   //@done
+}`,
+  run({ q, n, count }) {
+    const S = [], kinds = Object.entries(count).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), most = kinds[0][1], ties = kinds.filter((k) => k[1] === most).length, rounds = Array.from({ length: most }, () => []);
+    const plan = (most - 1) * (n + 1) + ties, answer = Math.max(q.length, plan), cols = Math.max(n + 1, ties, most > 1 ? Math.ceil((q.length - ties) / (most - 1)) : 0), z = (r) => (r - (most - 1) / 2) * 1.15 + .6; let row = most - 2;
+    const scene = (done, cur, end) => [
+      ...kinds.map(([ch, k], i) => i >= done && Box(`q${ch}`, X(i, kinds.length, 1.4), 0, z(0) - 1.9, `${ch}×${k}`, i === cur ? 'y' : 'n', { w: 1.2, h: .7 })),
+      ...rounds.flatMap((_, r) => [Text(`rt${r}`, X(0, cols, 1.12) - 1.7, .1, z(r), `ROUND ${r + 1}`, 'm', { size: .3 }), ...Array.from({ length: r < most - 1 ? Math.max(n + 1, rounds[r].length) : rounds[r].length }, (_, c) => Tile(`t${r}_${c}`, X(c, cols, 1.12), z(r), 1, 1, rounds[r][c] ? 'n' : 'm', { o: .7 }))]),
+      ...rounds.flatMap((list, r) => list.map((ch, c) => Box(`b${ch}${r}`, X(c, cols, 1.12), .05, z(r), ch, end ? 'g' : ch === kinds[0][0] ? 'a' : count[ch] === most ? 'p' : 'b', { h: .35 }))),
+    ];
+    S.push({ s: scene(0, 0), v: { tasks: q.length, n, most }, l: 'count', c: 'n', p: 0, t: tr(`Task ${kinds[0][0]} is needed most: ${most}×`, `Task ${kinds[0][0]} sabse zyada chahiye: ${most}×`), m: tr(`It decides the plan: ${most} round${most > 1 ? 's' : ''}, one ${kinds[0][0]} in each. A round has n + 1 = ${n + 1} place${n ? 's' : ''}, so equal tasks are far enough apart.`, `Wahi plan tay karta hai: ${most} round, har ek mein ek ${kinds[0][0]}. Ek round mein n + 1 = ${n + 1} jagah, isliye same tasks kaafi door rehte hain.`) });
+    kinds.forEach(([ch, k], i) => {
+      const tie = k === most; let longer = false;
+      for (let x = 0; x < k; x++) { if (tie) { if (x < most - 1 && rounds[x].length > n) longer = true; rounds[x].push(ch); } else { if (rounds[row].length > n) longer = true; rounds[row].push(ch); row = row ? row - 1 : most - 2; } }
+      if (!i) { if (kinds.length > 1) S.push({ s: scene(1, 1), v: { most, rounds: most, places: n + 1 }, l: 'count', c: 'a', p: kinds[1][1] === most ? 0 : n ? 1 : 2, t: tr(`All ${ch} are on the plan`, `Saare ${ch} plan mein aa gaye`), m: tr(`The last round needs no cooling after it, so it has no gaps. Next is ${kinds[1][0]} with count ${kinds[1][1]}.`, `Last round ke baad thanda hone ki zaroorat nahi, isliye usme gaps nahi. Ab ${kinds[1][0]}, count ${kinds[1][1]}.`) }); return; }
+      const next = kinds[i + 1], free = rounds.slice(0, -1).reduce((s, l) => s + Math.max(0, n + 1 - l.length), 0);
+      S.push({ s: scene(i + 1, i + 1), v: { task: ch, count: k, 'free gaps': free }, l: tie ? 'ties' : 'plan', c: longer ? 'g' : tie ? 'p' : 'b', p: next ? (next[1] === most ? 0 : free >= next[1] ? 1 : 2) : undefined,
+        t: tie && !longer ? tr(`${ch} is needed ${k}× as well: one in every round`, `${ch} bhi ${k}× chahiye: har round mein ek`) : longer ? tr(`No gap left: rounds get longer`, `Gap nahi bacha: rounds lambe hue`) : tr(`${ch} goes into the gaps`, `${ch} gaps mein gaya`),
+        m: (tie && !longer ? tr(`It also needs a place in the last round, so the plan grows by one there.`, `Ise last round mein bhi jagah chahiye, isliye wahan plan ek badh jata hai.`) : longer ? tr('A longer round is harmless: equal tasks only move further apart, and no time is lost.', 'Lamba round theek hai: same tasks aur door ho jate hain, aur time waste nahi hota.') : tr(`Each ${ch} sits in a different round. It uses time that would be lost otherwise.`, `Har ${ch} alag round mein. Yeh woh time use karta hai jo warna waste hota.`)) });
+    });
+    const order = rounds.flatMap((l, r) => [...l, ...Array(r < most - 1 ? Math.max(0, n + 1 - l.length) : 0).fill('–')]).join(' ');
+    S.push({ s: scene(kinds.length, -1, true), v: { answer }, e: `max(${chip(q.length, 'b')}${op('tasks')} , ${chip(`${most - 1}·${n + 1}+${ties}`, 'a')}) = ${chip(answer, 'g')}`, l: 'done', c: 'g', t: tr(`${answer} units of time`, `${answer} units time`), m: tr(`One best plan: <b>${order}</b>. ${answer > q.length ? `${answer - q.length} idle.` : 'No idle time at all.'}`, `Ek best plan: <b>${order}</b>. ${answer > q.length ? `${answer - q.length} khaali.` : 'Koi khaali time nahi.'}`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Simulate every time unit', 'Har time unit simulate karo'), big: 'O(26 · time)', grow: (n) => 26 * n, count: ({ q, n, count }) => { const m = Math.max(...Object.values(count)), t = Object.values(count).filter((c) => c === m).length; return 26 * Math.max(q.length, (m - 1) * (n + 1) + t); } },
+  fast: { name: tr('Count and use the formula', 'Gino aur formula lagao'), big: 'O(n)', grow: (n) => n + 26, count: ({ q }) => q.length + 26 },
+  why: tr('A simulation looks through 26 letters for every unit of time. The formula needs only the counts.', 'Simulation har time unit ke liye 26 letters dekhta hai. Formula ko sirf counts chahiye.'),
+});
+</script>
+</body>
+</html>
