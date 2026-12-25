@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split Array Into Two Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Split Array Into Two Arrays', time: 'O(n · 2ⁿ)', space: 'O(2ⁿ)',
+  problem: tr('Split 2n numbers into two teams of n. How small can the difference of the two sums be?', '2n numbers ko n-n ki do teams mein baanto. Dono sums ka farq kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('Two coaches meet in the middle', 'Do coach beech mein milte hain'),
+    story: tr('30 players must form two equal teams. That is 155 million ways, too many. So two coaches share the work. Each takes 15 players and writes down every group he could send and its strength. Then the first coach reads out one group, and the second looks in his sorted list for the best match.', '30 players ki do barabar teams banani hain. 15.5 crore tareeke, bahut zyada. Isliye do coach kaam baantte hain. Har coach 15 players leta hai aur har possible group ki taakat likhta hai. Phir pehla coach ek group bolta hai, aur doosra apni sorted list mein sabse achha match dhoondta hai.'),
+    map: [[tr('Players of one coach', 'Ek coach ke players'), tr('One half, <b class="tp">2ⁿ groups</b>', 'Ek half, <b class="tp">2ⁿ groups</b>')], [tr('Team needs n players', 'Team mein n players'), tr('c from here, <b class="ta">n − c</b> from there', 'c yahan se, <b class="ta">n − c</b> wahan se')], [tr('Perfect match', 'Perfect match'), '<b class="ty">total / 2 − s</b>']],
+    trick: tr('If one team has half of the total, the other one has too. So we only look for a team sum <b>close to total / 2</b>.', 'Ek team ke paas total ka aadha ho to doosri ke paas bhi hai. Isliye sirf <b>total / 2 ke paas</b> wala team sum dhoondo.'),
+    when: [tr('n is about 30 to 40', 'n lagbhag 30 se 40'), tr('2ⁿ is too much, 2ⁿᐟ² is fine', '2ⁿ zyada hai, 2ⁿᐟ² theek hai'), tr('Two halves can be combined', 'Do halves jod sakte hain')],
+    trap: tr('mixing groups of different size. Keep <b>one list for each group size</b>, or the teams will not be equal.', 'alag size ke groups mila dena. <b>Har group size ki alag list</b> rakho, warna teams barabar nahi hongi.'),
+  },
+  legend: [['a', tr('Team 1', 'Team 1')], ['b', tr('Team 2', 'Team 2')], ['y', tr('Sum we would like', 'Jo sum chahiye')], ['g', tr('Best match', 'Sabse achha match')]],
+  badge: (i) => ['TOTAL', i.a.reduce((s, x) => s + x, 0)],
+  ask: tr('Which sum of the right half fits best?', 'Right half ka kaunsa sum sabse achha fit hai?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (2, 4, 6 or 8)', 'Numbers (2, 4, 6 ya 8)'), value: '3, 10, 6, 14, 1, 8' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 2, 8, -9999, 9999); if (a.length % 2) throw bad('Enter an even number of numbers.', 'Even ginti mein numbers daalo.'); return { a }; },
+  random: () => ({ nums: randList(2 * rand(2, 3), -9, 20).join(', ') }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2600,
+  code: `
+int minimumDifference(int[] nums) {
+    int n = nums.length / 2, sum = 0, best = 1 << 30;
+    for (int x : nums) sum += x;
+    var left = groups(nums, 0, n);         //@half
+    var right = groups(nums, n, n);        //@half
+    for (int c = 0; c <= n; c++)
+        for (int s : left.get(c)) {        //@pick
+            var list = right.get(n - c);   //@pick
+            int want = (sum >> 1) - s;     //@pick
+            for (Integer t : Arrays.asList( //@pick
+                    list.floor(want), list.higher(want))) //@pick
+                if (t != null) best = Math.min(best, //@best
+                        Math.abs(sum - 2 * (s + t))); //@best
+        }
+    return best;                           //@done
+}
+// result[c]: all sums of c numbers, sorted
+List<TreeSet<Integer>> groups(int[] a, int from, int n) {
+    List<TreeSet<Integer>> res = new ArrayList<>();
+    for (int c = 0; c <= n; c++) res.add(new TreeSet<>());
+    res.get(0).add(0);
+    for (int i = 0; i < n; i++)
+        for (int c = i; c >= 0; c--)
+            for (int s : res.get(c))
+                res.get(c + 1).add(s + a[from + i]); //@half
+    return res;
+}`,
+  run({ a }) {
+    const S = [], n = a.length / 2, total = a.reduce((s, x) => s + x, 0), L = a.slice(0, n), R = a.slice(n), f = (x) => (Number.isInteger(x) ? x : x.toFixed(1));
+    const groups = (h) => Array.from({ length: 2 ** n }, (_, m) => { const set = h.map((_, i) => i).filter((i) => (m >> i) & 1); return { set, s: set.reduce((q, i) => q + h[i], 0) }; }), lg = groups(L), rg = groups(R);
+    const bySize = Array.from({ length: n + 1 }, (_, c) => rg.filter((g) => g.set.length === c).filter((g, i, all) => all.findIndex((o) => o.s === g.s) === i).sort((p, q) => p.s - q.s)); let best = null;
+    const G = n > 3 ? 1.1 : 1.3, x = (i) => X(i % n, n, G) + (i < n ? -1 : 1) * (n * G * .5 + .7);
+    const scene = (g, hit, end) => {
+      const list = g ? bySize[n - g.set.length] : [], want = g ? total / 2 - g.s : 0, w = list.filter((q) => q.s < want).length, LG = Math.min(1.7, 11 / Math.max(1, list.length)), one = g && hit ? [...g.set, ...hit.set.map((i) => i + n)] : [];
+      return [
+        ...a.map((v, i) => { const mine = one.includes(i), known = i < n || end; return Box(`v${i}`, x(i), 0, mine && known ? -1.6 : -.6, v, g ? (known ? (mine ? 'a' : 'b') : 'n') : 'n', { w: G - .14, h: .6, note: true, ...(g && !known ? { told: mine ? 'a' : 'b' } : {}) }); }),
+        Text('lt', x(0) + ((n - 1) * G) / 2, 0, .4, 'LEFT HALF', 'm', { size: .34 }), Text('rt', x(n) + ((n - 1) * G) / 2, 0, .4, 'RIGHT HALF', 'm', { size: .34 }),
+        ...(g && !end ? [Tile('list', 0, 1.9, list.length * LG + .2, 1, 'n', { t: `SUMS OF ${n - g.set.length} FROM THE RIGHT HALF` }), ...list.map((q, i) => Box(`q${q.s}`, X(i, list.length, LG), 0, 1.9, q.s, 'n', { w: LG - .14, h: .36, d: .7, ...(q.s === hit.s ? { told: 'g' } : {}) })), Pin('want', list.some((q) => q.s === want) ? X(w, list.length, LG) : X(w - .5, list.length, LG), .4, 1.9, `WANT ${f(want)}`, 'y')] : []),
+        end && Text('s1', -2.4, 0, 1.6, `TEAM 1: ${one.reduce((s, i) => s + a[i], 0)}`, 'a', { size: .55 }), end && Text('s2', 2.4, 0, 1.6, `TEAM 2: ${total - one.reduce((s, i) => s + a[i], 0)}`, 'b', { size: .55 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { total, n }, l: 'half', c: 'n', t: tr(`Two halves with ${2 ** n} groups each`, `Do halves, har ek mein ${2 ** n} groups`), m: tr(`The total is ${total}, so a perfect team has ${f(total / 2)}. The groups of the right half are sorted by sum, one list for each size.`, `Total ${total} hai, to perfect team ka sum ${f(total / 2)} hai. Right half ke groups sum se sorted hain, har size ki alag list.`) });
+    let bestStep = null;
+    for (let c = 0; c <= n; c++) for (const g of lg.filter((q) => q.set.length === c)) {
+      const list = bySize[n - c], want = total / 2 - g.s, near = [...list].sort((p, q) => Math.abs(p.s - want) - Math.abs(q.s - want)), hit = near[0], tie = near[1] && Math.abs(near[1].s - want) === Math.abs(hit.s - want), d = Math.abs(total - 2 * (g.s + hit.s)), win = best === null || d < best;
+      const at = list.indexOf(hit), from = Math.max(0, Math.min(at - 1, list.length - 4)), show = list.slice(from, from + 4), who = g.set.length ? g.set.map((i) => L[i]).join(', ') : null;
+      if (win) { best = d; bestStep = [g, hit]; }
+      S.push({ s: scene(g, hit), ch: show.map((q, i) => [String(q.s), '', ['a', 'b', 'p', 'y'][i]]), ...(tie || show.length < 2 ? {} : { p: show.indexOf(hit) }), v: { s: g.s, want: f(want), best }, e: `| ${total} − 2 · (${g.s} + ${chip(hit.s, 'g')}) | = ${chip(d, win ? 'g' : 'n')}`, l: ['pick', 'best'], c: win ? 'g' : 'n', t: win ? tr(`Match ${hit.s}: difference ${d}, a new best`, `Match ${hit.s}: farq ${d}, naya best`) : tr(`Match ${hit.s}: difference ${d}`, `Match ${hit.s}: farq ${d}`),
+        m: who ? tr(`From the left we take ${who} (sum ${g.s}). To reach ${f(total / 2)} the right half should add ${f(want)}. The nearest is ${hit.s}.`, `Left se ${who} liye (sum ${g.s}). ${f(total / 2)} tak pahunchne ke liye right se ${f(want)} chahiye. Sabse paas ${hit.s} hai.`) : tr(`We take nothing from the left, so all ${n} come from the right. The nearest to ${f(want)} is ${hit.s}.`, `Left se kuch nahi liya, isliye saare ${n} right se. ${f(want)} ke sabse paas ${hit.s} hai.`) });
+    }
+    const [g, hit] = bestStep, one = [...g.set.map((i) => L[i]), ...hit.set.map((i) => R[i])], s1 = g.s + hit.s;
+    S.push({ s: scene(g, hit, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The smallest difference is ${best}`, `Sabse chhota farq ${best} hai`), m: tr(`Team 1 is ${one.join(', ')} with ${s1}. Team 2 has ${total - s1}.`, `Team 1 hai ${one.join(', ')}, sum ${s1}. Team 2 ka sum ${total - s1}.`) });
+    return S;
+  },
+  unit: tr('groups looked at', 'groups dekhe'),
+  slow: { name: tr('Try every team', 'Har team aazmao'), big: 'O(2²ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a }) => { const n = a.length / 2; let c = 1; for (let i = 1; i <= n; i++) c = (c * (n + i)) / i; return Math.round(c); } },
+  fast: { name: tr('Meet in the middle', 'Beech mein milo'), big: 'O(n · 2ⁿ)', grow: (n) => 2 ** Math.min(n / 2, 30) * n / 2, count: ({ a }) => 2 ** (a.length / 2) },
+  why: tr('With 30 numbers: 155 million teams, or two lists with 32,768 groups each.', '30 numbers mein: 155 million (15.5 crore) teams, ya 32,768 groups ki do lists.'),
+});
+</script>
+</body>
+</html>

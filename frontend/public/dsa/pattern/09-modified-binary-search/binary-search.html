@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Search · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Search', time: 'O(log n)', space: 'O(1)',
+  problem: tr('The numbers are sorted. At which index is the target? −1 if it is not there.', 'Numbers sorted hain. Target kis index par hai? Nahi hai to −1.'),
+  idea: {
+    title: tr('Guess my number', 'Mera number batao'),
+    story: tr('I think of a number from 1 to 100 and only say “higher” or “lower”. You would say 50 first, not 1. Whatever I answer, half of the numbers are out. A sorted list works the same way: one look in the middle removes half of it.', 'Main 1 se 100 tak ek number sochta hoon aur sirf “bada” ya “chhota” bolta hoon. Tum pehle 50 bologe, 1 nahi. Main kuch bhi bolun, aadhe numbers bahar. Sorted list mein bhi yahi hota hai: beech mein ek baar dekho aur aadhi list gayi.'),
+    map: [[tr('Your guess', 'Tumhara guess'), '<b class="ty">mid</b>'], [tr('“Higher”', '“Bada”'), tr('<b class="ta">L</b> = mid + 1', '<b class="ta">L</b> = mid + 1')], [tr('“Lower”', '“Chhota”'), tr('<b class="tb">R</b> = mid − 1', '<b class="tb">R</b> = mid − 1')]],
+    trick: tr('The bars below the row show what is left after each look. Every bar is <b>less than half</b> of the one above it.', 'Row ke neeche ki pattiyan dikhati hain ki har look ke baad kya bacha. Har patti upar wali ke <b>aadhe se bhi kam</b> hai.'),
+    when: [tr('The list is sorted', 'List sorted hai'), tr('Find one exact value', 'Ek exact value dhoondni hai'), tr('O(log n) is asked', 'O(log n) maanga hai')],
+    trap: tr('writing <b>R = mid</b> or <b>L = mid</b> with this loop. mid was already checked, and the loop may never end.', 'is loop mein <b>R = mid</b> ya <b>L = mid</b> likhna. mid check ho chuka hai, aur loop kabhi khatam nahi hoga.'),
+  },
+  legend: [['y', tr('Middle', 'Beech wala')], ['p', tr('Still possible', 'Abhi possible')], ['g', tr('Found', 'Mil gaya')]],
+  badge: (i) => ['FIND', i.t],
+  ask: tr('The middle is open. What now?', 'Beech wala khula. Ab kya?'),
+  choices: [[tr('← Go left', '← Left jao'), 'R = mid − 1', 'b'], [tr('✓ Found', '✓ Mil gaya'), 'return mid', 'g'], [tr('Go right →', 'Right jao →'), 'L = mid + 1', 'a']],
+  inputs: [{ key: 'nums', label: tr('Sorted numbers, no repeats (1 to 12)', 'Sorted numbers, bina repeat (1 se 12)'), value: '-1, 0, 3, 5, 9, 12, 15, 18, 21, 27, 30' }, { key: 'target', label: 'target', value: '9' }],
+  parse(r) {
+    const a = sorted(ints(r.nums, 'Numbers', 1, 12, -10000, 10000), 'Numbers');
+    if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.');
+    return { a, t: int(r.target, 'Target', -10000, 10000) };
+  },
+  random() { const a = [...new Set(randList(13, -9, 40))].sort((p, q) => p - q).slice(0, 12); return { nums: a.join(', '), target: String(rand(0, 3) ? a[rand(0, a.length - 1)] : rand(-9, 40)) }; },
+  cam: { yaw: -.06, pitch: .72 },
+  code: `
+int search(int[] nums, int target) {
+    int l = 0, r = nums.length - 1;        //@init
+    while (l <= r) {
+        int mid = l + (r - l) / 2;
+        if (nums[mid] == target)           //@hit
+            return mid;                    //@hit
+        if (nums[mid] < target)            //@right
+            l = mid + 1;                   //@right
+        else
+            r = mid - 1;                   //@left
+    }
+    return -1;                             //@none
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, past = []; let l = 0, r = n - 1;
+    const scene = (m, done) => [
+      ...Halves('v', a, l, r, m, { z: -1.6, mt: done ? 'g' : 'y' }),
+      ...past.map(([p, q], k) => Box(`h${k}`, (X(p, n) + X(q, n)) / 2, 0, .2 + k * .72, q - p + 1, k === past.length - 1 ? 'p' : 'n', { w: (q - p + 1) * 1.08 - .12, h: .3, d: .5 })), Text('left', X(0, n) - 1.35, 0, .2, 'LEFT', 'p', { size: .34 }),
+    ];
+    past.push([l, r]);
+    S.push({ s: scene(null), v: { L: l, R: r }, l: 'init', c: 'n', t: tr(`Find ${t} among ${n} numbers`, `${n} numbers mein ${t} dhoondo`), m: tr('L and R mark the part where the target can still be. At first that is the whole list.', 'L aur R woh hissa dikhate hain jahan target ho sakta hai. Shuru mein poori list.') });
+    while (l <= r) {
+      const m = (l + r) >> 1, x = a[m], hit = x === t, more = x < t, gone = more ? m - l + 1 : r - m + 1;
+      S.push({ s: scene(m), v: { L: l, mid: m, R: r }, e: `${chip(x, 'y')}${op(hit ? '=' : more ? '&lt;' : '&gt;')}${chip(t, 'g')}`, l: hit ? 'hit' : more ? 'right' : 'left', c: hit ? 'g' : more ? 'a' : 'b', p: hit ? 1 : more ? 2 : 0,
+        t: hit ? tr(`${x} is the target`, `${x} hi target hai`) : more ? tr(`${x} is too small, go right`, `${x} chhota hai, right jao`) : tr(`${x} is too big, go left`, `${x} bada hai, left jao`),
+        m: hit ? tr(`mid = (${l} + ${r}) / 2 = ${m}, and nums[${m}] is ${t}.`, `mid = (${l} + ${r}) / 2 = ${m}, aur nums[${m}] = ${t} hai.`) : tr(`Everything on the ${more ? 'left' : 'right'} of ${x} is even ${more ? 'smaller' : 'bigger'}. ${gone} number${gone > 1 ? 's are' : ' is'} out with one look.`, `${x} ke ${more ? 'left' : 'right'} mein sab aur bhi ${more ? 'chhota' : 'bada'} hai. Ek look mein ${gone} number bahar.`) });
+      if (hit) { const looks = past.length; S.push({ s: scene(m, true), v: { answer: m }, l: 'hit', c: 'g', t: tr(`Found at index ${m}`, `Index ${m} par mil gaya`), m: tr(`${looks} look${looks > 1 ? 's' : ''} for ${n} numbers. A million numbers need only about 20.`, `${n} numbers ke liye ${looks} look. Dus lakh numbers ke liye bhi sirf lagbhag 20.`) }); return S; }
+      if (more) l = m + 1; else r = m - 1; if (l <= r) past.push([l, r]);
+    }
+    S.push({ s: scene(null), v: { answer: -1 }, l: 'none', c: 'r', t: tr(`${t} is not in the list`, `${t} list mein nahi hai`), m: tr('L has passed R, so no place is left where it could be. Return −1.', 'L, R se aage nikal gaya, ab koi jagah nahi bachi. −1 return karo.') });
+    return S;
+  },
+  unit: tr('numbers opened', 'numbers khole'),
+  slow: { name: tr('Look from left to right', 'Left se right dekho'), big: 'O(n)', grow: (n) => n, count: ({ a, t }) => (a.indexOf(t) + 1 || a.length) },
+  fast: { name: tr('Halve every time', 'Har baar aadha'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('Doubling the list costs only one more look.', 'List double karo to sirf ek look aur lagta hai.'),
+});
+</script>
+</body>
+</html>

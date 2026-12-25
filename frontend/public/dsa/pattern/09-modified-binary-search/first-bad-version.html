@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>First Bad Version · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'First Bad Version', time: 'O(log n)', space: 'O(1)',
+  problem: tr('Once a version is bad, all later ones are bad too. Which version is the first bad one?', 'Ek version bad hua to uske baad ke sab bad hain. Pehla bad version kaunsa hai?'),
+  idea: {
+    title: tr('A string of lights with a broken wire', 'Lights ki ladi jiska taar toota hai'),
+    story: tr('The lamps on a festival string hang on one wire. The wire is broken somewhere, so every lamp after the break is dark. All lamps are still covered. Uncover one in the middle. Is it lit? Then the break is later. Is it dark? Then the break is here or before it.', 'Diwali ki ladi mein saare bulb ek taar par hain. Taar kahin toota hai, to uske baad ke saare bulb band hain. Sab bulb dhake hue hain. Beech wala kholo. Jal raha hai? To toota hissa aage hai. Band hai? To toota hissa yahin hai ya isse pehle.'),
+    map: [[tr('Lit lamp', 'Jalta bulb'), tr('<b class="tg">false</b>, good version', '<b class="tg">false</b>, achha version')], [tr('Dark lamp', 'Band bulb'), tr('<b class="tr">true</b>, bad version', '<b class="tr">true</b>, bad version')], [tr('Where the wire broke', 'Jahan taar toota'), tr('The first <b class="tr">true</b>', 'Pehla <b class="tr">true</b>')]],
+    trick: tr('A dark lamp may itself be the first one. So <b>keep it</b>: r = mid, not mid − 1.', 'Band bulb khud pehla ho sakta hai. Isliye <b>use rakho</b>: r = mid, mid − 1 nahi.'),
+    when: [tr('No, no, no, yes, yes', 'Nahi, nahi, nahi, haan, haan'), tr('First place where something is true', 'Pehli jagah jahan kuch true hai'), tr('Each test is expensive', 'Har test mehnga hai')],
+    trap: tr('mixing the two styles. With <b>r = mid</b> the loop must be <b>l &lt; r</b>, or it never ends.', 'do style mila dena. <b>r = mid</b> ke saath loop <b>l &lt; r</b> hona chahiye, warna kabhi khatam nahi hoga.'),
+  },
+  legend: [['g', tr('Good', 'Achha')], ['r', tr('Bad', 'Bad')], ['n', tr('Still covered', 'Abhi dhaka hua')]],
+  badge: (i) => ['n', i.a.length],
+  ask: tr('This lamp was uncovered. Which part do we keep?', 'Yeh bulb khola. Kaunsa hissa rakhein?'),
+  choices: [[tr('← This one and before', '← Yeh aur pehle wale'), 'r = mid', 'r'], [tr('Only after it →', 'Sirf iske baad wale →'), 'l = mid + 1', 'g']],
+  inputs: [{ key: 'versions', label: tr('false = good, true = bad (1 to 12)', 'false = achha, true = bad (1 se 12)'), value: 'false, false, false, false, false, false, false, true, true, true, true' }],
+  parse(r) {
+    const w = r.versions.split(',').map((s) => s.trim().toLowerCase());
+    if (w.length > 12 || w.some((s) => s !== 'true' && s !== 'false')) throw bad('Write 1 to 12 words, true or false, with commas.', 'true ya false likho, 1 se 12 baar, comma ke saath.');
+    const a = w.map((s) => s === 'true');
+    if (!a.at(-1) || a.some((b, i) => i && a[i - 1] && !b)) throw bad('First all false, then all true. The last one must be true.', 'Pehle saare false, phir saare true. Aakhri true hona chahiye.');
+    return { a };
+  },
+  random() { const n = rand(8, 12), k = rand(0, n - 1); return { versions: Array.from({ length: n }, (_, i) => i >= k).join(', ') }; },
+  cam: { yaw: -.1, pitch: .5 },
+  code: `
+int firstBadVersion(boolean[] versions) {
+    int l = 0, r = versions.length - 1;    //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (versions[mid])                 //@bad
+            r = mid;         // keep it    //@bad
+        else
+            l = mid + 1;                   //@good
+    }
+    return l + 1;    // numbered from 1    //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, seen = new Set(); let l = 0, r = n - 1;
+    const lamp = (i, m) => {
+      const known = i < l ? 'g' : seen.has(i) || i > r ? (a[i] ? 'r' : 'g') : 'n', open = seen.has(i) || i === m;
+      return [Ball(`b${i}`, X(i, n), .55, 0, open ? (a[i] ? '✗' : '✓') : '?', i === m ? (a[i] ? 'r' : 'g') : known, { o: open ? 1 : known === 'n' ? .85 : .35 }), Text(`v${i}`, X(i, n), 0, .75, i + 1, i === m ? 'y' : 'm', { size: .36 })];
+    };
+    const scene = (m, done) => [
+      Box('wire1', 0, 1.35, 0, null, 'n', { w: n * 1.08 + .4, h: .06, d: .06 }), ...a.flatMap((_, i) => lamp(i, m)), l <= r && !done && Tile('part', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.1, 'p'),
+      m != null && Pin('M', X(m, n), 1.4, 0, 'MID', 'y'), done && Pin('F', X(l, n), 1.4, 0, 'BREAK', 'r'),
+    ];
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`${n} covered lamps`, `${n} dhake hue bulb`), m: tr('The purple area shows where the first dark lamp can be. At least the last one is dark.', 'Purple hissa dikhata hai ki pehla band bulb kahan ho sakta hai. Kam se kam aakhri band hai.') });
+    while (l < r) {
+      const m = (l + r) >> 1, b = a[m]; seen.add(m);
+      S.push({ s: scene(m), v: { l, mid: m, r, 'versions[mid]': b }, l: b ? 'bad' : 'good', c: b ? 'r' : 'g', p: b ? 0 : 1, t: b ? tr(`Lamp ${m + 1} is dark: keep it and look before it`, `Bulb ${m + 1} band hai: use rakho aur pehle dekho`) : tr(`Lamp ${m + 1} is lit: the break is later`, `Bulb ${m + 1} jal raha hai: toota hissa aage hai`),
+        m: b ? tr(`All lamps after ${m + 1} are dark too, no need to test them. But ${m + 1} itself can still be the first.`, `${m + 1} ke baad ke sab bhi band hain, test ki zaroorat nahi. Par ${m + 1} khud pehla ho sakta hai.`) : tr(`Then all lamps before ${m + 1} are lit as well. None of them can be the first dark one.`, `To ${m + 1} se pehle ke sab bhi jal rahe hain. Unme se koi pehla band bulb nahi ho sakta.`) });
+      if (b) r = m; else l = m + 1;
+    }
+    seen.add(l);
+    S.push({ s: scene(null, true), v: { answer: l + 1 }, l: 'done', c: 'g', t: tr(`Version ${l + 1} is the first bad one`, `Version ${l + 1} pehla bad hai`), m: tr(`l and r have met. ${S.length - 1} test${S.length === 2 ? '' : 's'} for ${n} versions. Index ${l} is version ${l + 1}.`, `l aur r mil gaye. ${n} versions ke liye ${S.length - 1} test. Index ${l} matlab version ${l + 1}.`) });
+    return S;
+  },
+  unit: tr('versions tested', 'versions test kiye'),
+  slow: { name: tr('Test one after the other', 'Ek ke baad ek test'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.indexOf(true) + 1 },
+  fast: { name: tr('Test the middle', 'Beech wala test'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('The tool <b>git bisect</b> finds a broken commit in exactly this way.', '<b>git bisect</b> tool bilkul isi tarah kharab commit dhoondta hai.'),
+});
+</script>
+</body>
+</html>

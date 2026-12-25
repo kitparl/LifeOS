@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Divide Chocolate · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Divide Chocolate', time: 'O(n log sum)', space: 'O(1)',
+  problem: tr('Break the bar into k + 1 pieces. You get the least sweet one. How sweet can it be at most?', 'Chocolate ko k + 1 tukdon mein todo. Tumhe sabse kam meetha milega. Woh zyada se zyada kitna meetha ho sakta hai?'),
+  idea: {
+    title: tr('Sharing is hard', 'Baantna mushkil hai'),
+    story: tr('Your friends pick first, so you are left with the least sweet piece. You want even that one to be good. Make a promise: “every piece has at least 6”. Break the bar from the left and stop as soon as a piece has reached 6. Are there enough pieces for everyone? Then promise more. If not, you promised too much.', 'Dost pehle chunte hain, tumhe sabse kam meetha tukda milta hai. Tum chahte ho ki woh bhi achha ho. Ek waada karo: “har tukde mein kam se kam 6”. Left se todo aur tukda 6 tak pahunchte hi ruk jao. Sabke liye tukde ban gaye? To zyada waada karo. Nahi bane? To waada zyada tha.'),
+    map: [[tr('The promise', 'Waada'), tr('Smallest piece <b class="ty">mid</b>', 'Sabse chhota tukda <b class="ty">mid</b>')], [tr('Piece is ready', 'Tukda taiyaar'), tr('sum <b class="tg">≥ mid</b>, cut', 'sum <b class="tg">≥ mid</b>, kaato')], [tr('Enough for all', 'Sabke liye kaafi'), tr('pieces <b class="tp">≥ k + 1</b>', 'tukde <b class="tp">≥ k + 1</b>')]],
+    trick: tr('Now small answers work and large ones fail. We look for the <b>last green</b> one, so mid must round up.', 'Yahan chhote answers chalte hain aur bade fail. Hume <b>aakhri hara</b> chahiye, isliye mid upar round hota hai.'),
+    when: [tr('Maximise the minimum', 'Minimum ko maximum karo'), tr('Pieces stay connected', 'Tukde jude rehte hain'), tr('If 6 works, 5 works', '6 chale to 5 bhi chalega')],
+    trap: tr('mid = (l + r) / 2 with l = mid. For l = 4, r = 5 it stays at 4 forever. Use <b>(l + r + 1) / 2</b>.', 'l = mid ke saath mid = (l + r) / 2. l = 4, r = 5 par hamesha 4 hi aata rahega. <b>(l + r + 1) / 2</b> likho.'),
+  },
+  legend: [['b', tr('Chunk', 'Tukdi')], ['g', tr('Piece is ready', 'Tukda taiyaar')], ['r', tr('Not enough', 'Kam pada')], ['y', tr('Promise we try', 'Waada jo try kar rahe')]],
+  badge: (i) => ['PIECES', i.k + 1],
+  ask: tr('Can everybody get a piece this sweet?', 'Kya sabko itna meetha tukda mil sakta hai?'),
+  choices: [[tr('Yes: promise more', 'Haan: zyada waada'), 'l = mid', 'g'], [tr('No: promise less', 'Nahi: kam waada'), 'r = mid − 1', 'r']],
+  inputs: [{ key: 'sweetness', label: tr('Chunks (1 to 10)', 'Tukdiyan (1 se 10)'), value: '4, 2, 5, 1, 6, 3, 2, 7, 3' }, { key: 'k', label: tr('Friends k', 'Dost k'), value: '3' }],
+  parse(r) { const a = ints(r.sweetness, 'Chunks', 1, 10, 1, 100); return { a, k: int(r.k, 'k', 0, a.length - 1) }; },
+  random() { const n = rand(7, 10); return { sweetness: randList(n, 1, 9).join(', '), k: String(rand(1, 4)) }; },
+  cam: { yaw: -.12, pitch: .5 },
+  code: `
+int maximizeSweetness(int[] sweetness, int k) {
+    int l = 1, total = 0;
+    for (int s : sweetness) total += s;    //@init
+    int r = total / (k + 1);               //@init
+    while (l < r) {
+        int mid = (l + r + 1) / 2;  // up  //@ok,no
+        int pieces = 0, sum = 0;
+        for (int s : sweetness) {          //@ok,no
+            sum += s;                      //@ok,no
+            if (sum >= mid) { pieces++; sum = 0; } //@ok,no
+        }
+        if (pieces >= k + 1) l = mid;      //@ok
+        else r = mid - 1;                  //@no
+    }
+    return l;                              //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, total = a.reduce((s, x) => s + x, 0), last = Math.floor(total / (k + 1)), big = Math.max(...a); let l = 1, r = last;
+    const cut = (min) => { const p = []; let s = 0, from = 0; a.forEach((x, i) => { s += x; if (s >= min) { p.push([from, i, s]); from = i + 1; s = 0; } }); return { p, rest: from < n ? [from, n - 1, s] : null }; };
+    const scene = (m, done) => {
+      const min = done || m, { p, rest } = done ? { p: cut(min).p.map((q, j, P) => (j === P.length - 1 ? [q[0], n - 1, a.slice(q[0]).reduce((s, v) => s + v, 0)] : q)), rest: null } : min ? cut(min) : { p: [[0, n - 1, total]], rest: null }, all = rest ? [...p, rest] : p, gap = .42, x = (i) => X(i, n, .98) + (all.findIndex((q) => i <= q[1]) - (all.length - 1) / 2) * gap;
+      return [
+        ...a.map((v, i) => Box(`c${i}`, x(i), 0, -.7, v, done ? 'g' : 'b', { w: .92, d: 1.1, h: .4 + (v / big) * 1.1, ...(rest && i >= rest[0] ? { c: 'n' } : {}) })),
+        ...(min ? all.map(([f, t, s], j) => { const half = rest && j === all.length - 1; return [Tile(`p${j}`, (x(f) + x(t)) / 2, -.7, x(t) - x(f) + 1.1, 1.45, half ? 'n' : 'g', half ? {} : { c: 'n', told: 'g' }), Text(`s${j}`, (x(f) + x(t)) / 2, 0, .45, half ? `rest ${s}` : s, half ? 'm' : 'b', { size: .5 })]; }).flat() : []),
+        ...Answers(1, last, l, r, m, { max: true, t: 'SWEETNESS OF EVERY PIECE', done, z: 2.6 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, 'k + 1': k + 1 }, l: 'init', c: 'n', t: tr(`${k + 1} piece${k ? 's' : ''} from a bar of ${total}`, `${total} ki bar se ${k + 1} tukde`), m: tr(`Even a perfect split gives at most ${total} / ${k + 1}, rounded down ${last}. So the answer is from 1 to ${last}.`, `Bilkul barabar baanto to bhi zyada se zyada ${total} / ${k + 1}, neeche round karke ${last}. Answer 1 se ${last} tak hai.`) });
+    while (l < r) {
+      const m = (l + r + 1) >> 1, { p, rest } = cut(m), ok = p.length > k;
+      S.push({ s: scene(m), v: { l, mid: m, r, pieces: p.length }, e: `${op('pieces', 'tukde')} ${chip(p.length, 'b')}${op(ok ? '≥' : '&lt;')}${chip(k + 1, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${m} works: ${p.length} pieces are ready`, `${m} chalta hai: ${p.length} tukde taiyaar`) : tr(`${m} is too much: only ${p.length} piece${p.length === 1 ? '' : 's'}`, `${m} zyada hai: sirf ${p.length} tukde`),
+        m: ok ? tr(`We need ${k + 1}. ${rest ? 'The rest simply stays on the last piece. ' : ''}Smaller promises work too, so try a bigger one.`, `Hume ${k + 1} chahiye. ${rest ? 'Bacha hua aakhri tukde ke saath rehta hai. ' : ''}Chhota waada bhi chalega, isliye bada try karo.`) : tr(`We cut as early as possible and still have fewer than ${k + 1}. So ${m} and everything above is out.`, `Jitna jaldi ho sake kaata, phir bhi ${k + 1} se kam. Isliye ${m} aur usse upar sab bahar.`) });
+      if (ok) l = m; else r = m - 1;
+    }
+    const { p } = cut(l);
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`Your piece has ${l}`, `Tumhare tukde mein ${l} hai`), m: p.length > k + 1 ? tr(`${p.length} pieces reach ${l}. Join some of them to get ${k + 1}; no piece gets smaller.`, `${p.length} tukde ${l} tak pahunchte hain. Kuch jod kar ${k + 1} karo; koi tukda chhota nahi hota.`) : tr(`${k + 1} piece${k ? 's' : ''} with at least ${l} each. With ${l + 1} it is no longer possible.`, `${k + 1} tukde, har ek mein kam se kam ${l}. ${l + 1} ke saath ab mumkin nahi.`) });
+    return S;
+  },
+  unit: tr('list walks', 'list ke chakkar'),
+  slow: { name: tr('Try all ways to cut', 'Kaatne ke sab tareeke'), big: 'O(nᵏ)', grow: (n) => (n * n) / 2, count: ({ a, k }) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (a.length - i)) / i; return Math.round(c); } },
+  fast: { name: tr('Search the promise', 'Waada search karo'), big: 'O(n log sum)', grow: (n) => n * 5, count: (_, S) => S.length - 2 },
+  why: tr('The chart uses k = 2. It is the mirror image of “Split Array Largest Sum”.', 'Chart mein k = 2 hai. Yeh “Split Array Largest Sum” ka ulta roop hai.'),
+});
+</script>
+</body>
+</html>

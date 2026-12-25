@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Search Insert Position · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Search Insert Position', time: 'O(log n)', space: 'O(1)',
+  problem: tr('At which index is the target? If it is missing, where would it have to stand?', 'Target kis index par hai? Nahi hai to use kahan khada hona chahiye?'),
+  idea: {
+    title: tr('Late for the class photo', 'Class photo mein late'),
+    story: tr('The class stands in a row, from short to tall. You come late and look for your place. Compare with the child in the middle. Is it shorter than you? Then you stand somewhere on its right. Otherwise you stand on its place or on its left. In the end there is one place left, and that is yours.', 'Class line mein khadi hai, chhote se lambe. Tum late aaye aur apni jagah dhoondte ho. Beech wale bachche se compare karo. Woh tumse chhota hai? To tum uske right mein kahin ho. Warna uski jagah par ya uske left mein. Ant mein ek jagah bachti hai, wahi tumhari hai.'),
+    map: [[tr('Your place', 'Tumhari jagah'), tr('First number <b class="tb">≥ target</b>', 'Pehla number <b class="tb">≥ target</b>')], [tr('Shorter child', 'Chhota bachcha'), '<b class="ta">l = mid + 1</b>'], [tr('Same or taller', 'Barabar ya lamba'), '<b class="tb">r = mid</b>']],
+    trick: tr('Found or not found is the <b>same question</b>: where is the first number that is not smaller than the target?', 'Mila ya nahi mila, <b>sawaal ek hi hai</b>: pehla number jo target se chhota nahi, kahan hai?'),
+    when: [tr('Insert and stay sorted', 'Daalo aur sorted rakho'), tr('First value ≥ x', 'Pehli value ≥ x'), tr('Called “lower bound” in many languages', 'Kai languages mein ise “lower bound” kehte hain')],
+    trap: tr('starting with r = n − 1. The place may be <b>behind the last one</b>, so r must start at n.', 'r = n − 1 se shuru karna. Jagah <b>aakhri ke bhi baad</b> ho sakti hai, isliye r, n se shuru hota hai.'),
+  },
+  legend: [['g', tr('You (target)', 'Tum (target)')], ['y', tr('Middle child', 'Beech wala bachcha')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('Is the middle child shorter than you?', 'Kya beech wala bachcha tumse chhota hai?'),
+  choices: [[tr('No: here or left', 'Nahi: yahin ya left'), 'r = mid', 'b'], [tr('Yes: to its right', 'Haan: uske right'), 'l = mid + 1', 'a']],
+  inputs: [{ key: 'nums', label: tr('Sorted numbers, no repeats (1 to 10)', 'Sorted numbers, bina repeat (1 se 10)'), value: '2, 5, 8, 11, 14, 17, 21, 26' }, { key: 'target', label: 'target', value: '13' }],
+  parse(r) {
+    const a = sorted(ints(r.nums, 'Numbers', 1, 10, -10000, 10000), 'Numbers');
+    if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.');
+    return { a, t: int(r.target, 'Target', -10000, 10000) };
+  },
+  random() { const a = [...new Set(randList(11, 1, 40))].sort((p, q) => p - q).slice(0, 9); return { nums: a.join(', '), target: String(rand(0, 42)) }; },
+  cam: { yaw: -.14, pitch: .42 },
+  code: `
+int searchInsert(int[] nums, int target) {
+    int l = 0;
+    int r = nums.length;  // maybe behind all //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (nums[mid] < target)            //@more
+            l = mid + 1;                   //@more
+        else
+            r = mid;                       //@less
+    }
+    return l;                              //@done
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, lo = Math.min(a[0], t), span = Math.max(1, Math.max(a[n - 1], t) - lo), H = (v) => .75 + ((v - lo) / span) * 1.35, at = (i) => X(i, n + 1); let l = 0, r = n;
+    const kid = (i, x, c, o) => Box(`v${i}`, x, 0, 0, a[i], c, { h: H(a[i]), o });
+    const scene = (m, done) => {
+      const hit = done && a[l] === t, open = done && !hit, x = (i) => (open && i >= l ? at(i + 1) : at(i));
+      return [
+        ...a.map((v, i) => kid(i, x(i), hit && i === l ? 'g' : i === m ? 'y' : 'n', done || (i >= l && i < r) ? 1 : .22)), ...Array.from({ length: n + 1 }, (_, i) => !(m === i || (m == null && !done && Math.abs(i - (l + r) / 2) < 1)) && Text(`i${i}`, at(i), -.1, .85, i, done && i === l ? 'g' : 'm')),
+        !hit && Box('me', done ? at(l) : m == null ? at((l + r) / 2) : at(m), 0, done ? 0 : 2.1, t, 'g', { h: H(t) }),
+        !done && Tile('part', (at(l) + at(r)) / 2, 0, (r - l + 1) * 1.08, 1.1, 'p'),
+        ...(done ? [Pin('ans', at(l), H(t), 0, `INDEX ${l}`, 'g')] : [[l, 'L', 'a'], [r, 'R', 'b'], [m, 'MID', 'y']].filter(([i]) => i != null).map(([i, s, c]) => Pin(`p${s}`, at(i), i < n ? H(a[i]) : .1, 0, s, c))),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`Where does ${t} belong?`, `${t} ki jagah kahan hai?`), m: tr(`There are ${n + 1} possible places, 0 to ${n}. Place ${n} is behind everybody.`, `${n + 1} jagah possible hain, 0 se ${n} tak. Jagah ${n} sabke peeche hai.`) });
+    while (l < r) {
+      const m = (l + r) >> 1, more = a[m] < t;
+      S.push({ s: scene(m), v: { l, mid: m, r }, e: `${chip(a[m], 'y')}${op(more ? '&lt;' : '≥')}${chip(t, 'g')}`, l: more ? 'more' : 'less', c: more ? 'a' : 'b', p: more ? 1 : 0, t: more ? tr(`${a[m]} is smaller than ${t}: go to its right`, `${a[m]}, ${t} se chhota hai: uske right jao`) : a[m] === t ? tr(`${a[m]} is equal: this place or further left`, `${a[m]} barabar hai: yahi jagah ya aur left`) : tr(`${a[m]} is not smaller: this place or further left`, `${a[m]} chhota nahi hai: yahi jagah ya aur left`),
+        m: more ? tr(`Place ${m} and everything before it is out. ${t} must stand behind ${a[m]}.`, `Jagah ${m} aur usse pehle ki sab bahar. ${t} ko ${a[m]} ke baad khada hona hai.`) : tr(`Place ${m} would be fine, because ${a[m]} can stand behind ${t}. Maybe there is an even earlier one.`, `Jagah ${m} chalegi, kyunki ${a[m]}, ${t} ke baad khada ho sakta hai. Shayad usse pehle bhi koi ho.`) });
+      if (more) l = m + 1; else r = m;
+    }
+    const hit = a[l] === t;
+    S.push({ s: scene(null, true), v: { answer: l }, l: 'done', c: 'g', t: hit ? tr(`${t} is at index ${l}`, `${t} index ${l} par hai`) : tr(`${t} goes to index ${l}`, `${t} index ${l} par jayega`), m: hit ? tr('l and r have met on the target itself.', 'l aur r target par hi mil gaye.') : l === n ? tr(`All ${n} numbers are smaller, so the place is behind the last one.`, `Saare ${n} numbers chhote hain, isliye jagah aakhri ke baad hai.`) : tr(`${a[l]} is the first number that is not smaller. ${t} takes its place, and the rest move on by one.`, `${a[l]} pehla number hai jo chhota nahi. ${t} uski jagah leta hai, baaki ek aage khisakte hain.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Walk along the row', 'Line mein chalte jao'), big: 'O(n)', grow: (n) => n, count: ({ a, t }) => Math.min(a.length, a.filter((v) => v < t).length + 1) },
+  fast: { name: tr('Halve the places', 'Jagah aadhi karo'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('This small loop is the base of most binary search problems. It is worth knowing by heart.', 'Yeh chhota loop zyadatar binary search problems ki neev hai. Ise yaad rakhna faydemand hai.'),
+});
+</script>
+</body>
+</html>

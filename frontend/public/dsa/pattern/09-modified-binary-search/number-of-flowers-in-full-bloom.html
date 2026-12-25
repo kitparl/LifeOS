@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Flowers in Full Bloom · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Flowers in Full Bloom', time: 'O((n + p) log n)', space: 'O(n)',
+  problem: tr('Each flower blooms from a start day to an end day. How many are in bloom when each person comes?', 'Har phool ek start day se end day tak khilta hai. Har insaan ke aane par kitne phool khile hain?'),
+  idea: {
+    title: tr('In and out of the museum', 'Museum ke andar aur bahar'),
+    story: tr('How many people are in the museum right now? You do not need to know who. Count how many came in and how many went out, and subtract. Flowers are the same: how many have opened by this day, and how many have already faded? Two sorted lists answer both questions very fast.', 'Museum mein abhi kitne log hain? Kaun hai, yeh jaanna zaroori nahi. Gino kitne andar aaye aur kitne bahar gaye, phir minus karo. Phool bhi aise hi hain: is din tak kitne khil chuke, aur kitne murjha chuke? Do sorted lists dono sawaal bahut jaldi batati hain.'),
+    map: [[tr('Came in', 'Andar aaye'), tr('<b class="ta">start ≤ day</b>', '<b class="ta">start ≤ day</b>')], [tr('Went out', 'Bahar gaye'), tr('<b class="tr">end &lt; day</b>', '<b class="tr">end &lt; day</b>')], [tr('Still inside', 'Abhi andar'), tr('<b class="tg">opened − faded</b>', '<b class="tg">khile − murjhaye</b>')]],
+    trick: tr('Sort starts and ends <b>separately</b>. It does not matter which end belongs to which start.', 'Starts aur ends ko <b>alag-alag</b> sort karo. Kaunsa end kis start ka hai, isse farq nahi padta.'),
+    when: [tr('How many ranges cover this point?', 'Kitni ranges is point par hain?'), tr('Many questions, fixed ranges', 'Bahut sawaal, ranges fixed'), tr('Days up to a billion', 'Din ek arab tak')],
+    trap: tr('counting a flower as gone on its last day. It still blooms then, so count only <b>end &lt; day</b>.', 'aakhri din phool ko gaya hua ginna. Us din woh khila hai, isliye sirf <b>end &lt; day</b> gino.'),
+  },
+  legend: [['g', tr('In bloom', 'Khila hai')], ['a', tr('Opened', 'Khul chuka')], ['r', tr('Faded', 'Murjhaya')], ['y', tr('Visit', 'Aane ka din')]],
+  badge: (i) => ['VISITORS', i.p.length],
+  ask: tr('How many flowers cross the yellow line?', 'Kitne phool peeli line ko chhute hain?'),
+  choices: [],
+  inputs: [{ key: 'flowers', label: tr('Flowers (1 to 5)', 'Phool (1 se 5)'), value: '1-6, 3-7, 9-12, 4-13' }, { key: 'people', label: tr('Visit days (1 to 6)', 'Aane ke din (1 se 6)'), value: '2, 6, 8, 11' }],
+  parse: (r) => ({ f: ranges(r.flowers, 'Flowers', 1, 5, 999), p: ints(r.people, 'People', 1, 6, 1, 999) }),
+  random: () => ({ flowers: Array.from({ length: rand(3, 5) }, () => { const s = rand(1, 12); return `${s}-${s + rand(1, 7)}`; }).join(', '), people: randList(rand(3, 5), 1, 18).join(', ') }),
+  cam: { yaw: -.08, pitch: .74 }, pace: 2300,
+  code: `
+int[] fullBloomFlowers(int[][] flowers, int[] people) {
+    int[] start = Arrays.stream(flowers)   //@sort
+        .mapToInt(f -> f[0]).sorted().toArray(); //@sort
+    int[] end = Arrays.stream(flowers)     //@sort
+        .mapToInt(f -> f[1]).sorted().toArray(); //@sort
+    int[] res = new int[people.length];
+    for (int i = 0; i < res.length; i++) {
+        int opened = below(start, people[i] + 1); //@ask
+        int faded = below(end, people[i]); //@ask
+        res[i] = opened - faded;           //@ask
+    }
+    return res;                            //@done
+}
+int below(int[] a, int x) { // how many are < x
+    int l = 0, r = a.length;               //@ask
+    while (l < r) {                        //@ask
+        int mid = (l + r) / 2;             //@ask
+        if (a[mid] < x) l = mid + 1; else r = mid; //@ask
+    }
+    return l;                              //@ask
+}`,
+  run({ f, p }) {
+    const S = [], n = f.length, st = f.map((x) => x[0]).sort((a, b) => a - b), en = f.map((x) => x[1]).sort((a, b) => a - b), T = TimeLine([...f.flat(), ...p], 11), z = (i) => (i - n) * .78 + .3, res = [];
+    const scene = (d) => [
+      ...f.map((x, i) => { const on = d != null && x[0] <= d && d <= x[1]; return T.bar(`f${i}`, x, z(i), 'n', { ...(on ? { told: 'g' } : {}), d: .6 }); }), T.axis(.45),
+      d != null && Box('day', T.x(d), 0, z(0) + (n * .78) / 2 - .4, null, 'y', { w: .07, h: .75, d: n * .78 + .2, o: .8 }), d != null && Pin('dp', T.x(d), .7, z(0) - .3, `DAY ${d}`, 'y'),
+      Text('ts', -4.9, 0, 1.55, 'STARTS', 'a', { size: .36 }), ...st.map((v, i) => Box(`s${i}`, X(i, n, 1.4), 0, 1.55, v, 'n', { w: 1.26, h: .36, d: .66, ...(d != null && v <= d ? { told: 'a' } : {}) })),
+      Text('te', -4.9, 0, 2.5, 'ENDS', 'r', { size: .36 }), ...en.map((v, i) => Box(`e${i}`, X(i, n, 1.4), 0, 2.5, v, 'n', { w: 1.26, h: .36, d: .66, ...(d != null && v < d ? { told: 'r' } : {}) })),
+      ...(d != null ? [Text('cs', 4.9, 0, 1.55, `${st.filter((v) => v <= d).length} opened`, 'a', { size: .4, tell: true }), Text('ce', 4.9, 0, 2.5, `${en.filter((v) => v < d).length} faded`, 'r', { size: .4, tell: true })] : []),
+      ...p.map((v, i) => Tile(`at${i}`, X(i, p.length, 1.4), 3.6, 1.3, .8, p[i] === d ? 'y' : 'n')), ...res.map((v, i) => Box(`a${i}`, X(i, p.length, 1.4), 0, 3.6, v, 'g', { w: 1.2, h: .36, d: .6, sub: `day ${p[i]}` })), Text('ta', -4.9, 0, 3.6, 'ANSWER', 'g', { size: .36 }),
+    ].flat();
+    S.push({ s: scene(null), v: { flowers: n, people: p.length }, l: 'sort', c: 'n', t: tr('Sort all starts and all ends', 'Saare starts aur saare ends sort karo'), m: tr('The bars are the flowers. In front are the two sorted lists, the pairs are no longer needed.', 'Pattiyan phool hain. Aage do sorted lists hain, ab jodi ki zaroorat nahi.') });
+    p.forEach((d, q) => {
+      const o = st.filter((v) => v <= d).length, g = en.filter((v) => v < d).length, c = o - g, opts = [...new Set([c, c + 1, c ? c - 1 : 2])].filter((v) => v <= n).sort((a, b) => a - b); if (opts.length < 2) opts.push(opts[0] + 1);
+      S.push({ s: scene(d), v: { day: d, opened: o, faded: g }, ch: opts.map((v, j) => [String(v), '', ['a', 'b', 'p'][j]]), p: opts.indexOf(c), e: `${chip(o, 'a')} − ${chip(g, 'r')} = ${chip(c, 'g')}`, l: 'ask', c: 'g', t: tr(`Day ${d}: ${c} in bloom`, `Din ${d}: ${c} khile hain`), m: tr(`${o} start${o === 1 ? ' is' : 's are'} on day ${d} or before, ${g} end${g === 1 ? ' is' : 's are'} before day ${d}. Two binary searches, no look at single flowers.`, `${o} starts din ${d} ya pehle hain, ${g} ends din ${d} se pehle. Do binary search, ek-ek phool dekhna nahi.`) });
+      res[q] = c;
+    });
+    S.push({ s: scene(null), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Answer: ${res.join(', ')}`, `Answer: ${res.join(', ')}`), m: tr('One number for each person, in the order in which they were given.', 'Har insaan ke liye ek number, usi order mein jisme woh diye gaye the.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Every person asks every flower', 'Har insaan har phool dekhe'), big: 'O(n · p)', grow: (n) => n * n, count: ({ f, p }) => f.length * p.length },
+  fast: { name: tr('Two sorted lists', 'Do sorted lists'), big: 'O((n + p) log n)', grow: (n) => 4 * n * Math.log2(n), count: ({ f, p }) => 2 * p.length * Math.ceil(Math.log2(f.length + 1)) },
+  why: tr('With few flowers both are the same. With 50,000 flowers and people it is 2.5 billion against about 3 million.', 'Thode phoolon mein dono barabar hain. 50,000 phool aur log hon to 2.5 arab ke mukable lagbhag 3 million (30 lakh).'),
+});
+</script>
+</body>
+</html>

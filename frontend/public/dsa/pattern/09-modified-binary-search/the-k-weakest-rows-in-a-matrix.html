@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The K Weakest Rows in a Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'The K Weakest Rows in a Matrix', time: 'O(m log(m · n))', space: 'O(m)',
+  problem: tr('In each row the soldiers (1) stand before the civilians (0). Which k rows have the fewest soldiers?', 'Har row mein soldiers (1) civilians (0) se pehle khade hain. Kaunsi k rows mein sabse kam soldiers hain?'),
+  idea: {
+    title: tr('Do not count heads', 'Sar mat gino'),
+    story: tr('A general wants to know which lines are weakest. In every line all soldiers stand on the left. So he does not count them. He asks the one in the middle: “Are you a soldier?” If yes, the end of the soldiers is further right. The place where they end is the number of soldiers.', 'General jaanna chahta hai ki kaunsi line sabse kamzor hai. Har line mein saare soldiers left mein hain. Isliye woh ginta nahi. Beech wale se poochta hai: “Soldier ho?” Haan, to soldiers ka ant aur right mein hai. Jahan woh khatam hote hain, wahi unki ginti hai.'),
+    map: [[tr('End of the soldiers', 'Soldiers ka ant'), tr('First <b class="tr">0</b> in the row', 'Row ka pehla <b class="tr">0</b>')], [tr('How many soldiers', 'Kitne soldiers'), tr('Index of that 0', 'Us 0 ka index')], [tr('Weakest lines', 'Sabse kamzor lines'), tr('Sort by <b class="tb">count</b>, then row', '<b class="tb">Ginti</b> se sort, phir row')]],
+    trick: tr('The index of the first 0 <b>is</b> the number of 1s, because indexes start at 0.', 'Pehle 0 ka index <b>hi</b> 1 ki ginti hai, kyunki index 0 se shuru hota hai.'),
+    when: [tr('Rows like 1 1 1 0 0', 'Rows jaise 1 1 1 0 0'), tr('Count without walking', 'Bina chale ginna'), tr('Then the k smallest', 'Phir k sabse chhote')],
+    trap: tr('forgetting equal rows. With the same count the <b>smaller row number</b> is weaker. A stable sort keeps that order.', 'barabar rows bhoolna. Same ginti ho to <b>chhota row number</b> kamzor hai. Stable sort yeh order rakhta hai.'),
+  },
+  legend: [['a', tr('Soldier', 'Soldier')], ['n', tr('Civilian', 'Civilian')], ['y', tr('We ask this one', 'Isse poochte hain')], ['g', tr('Weakest', 'Sabse kamzor')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Where do the soldiers of this row end?', 'Is row ke soldiers kahan khatam hote hain?'),
+  choices: [[tr('A 0: here or left', '0 hai: yahin ya left'), 'r = mid', 'b'], [tr('A 1: further right', '1 hai: aur right'), 'l = mid + 1', 'a']],
+  inputs: [{ key: 'mat', label: tr('Rows of 1s then 0s (up to 5 × 7)', 'Pehle 1 phir 0 wali rows (5 × 7 tak)'), value: '1 1 1 0 0 0, 1 1 1 1 1 0, 1 0 0 0 0 0, 1 1 1 0 0 0' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) {
+    const g = r.mat.split(',').map((q) => q.trim().split(/\s+/).map((v) => int(v, 'Rows', 0, 1)));
+    if (g.length > 5 || g[0].length > 7 || g.some((q) => q.length !== g[0].length)) throw bad('Use up to 5 rows of the same length, 1 to 7.', '5 tak rows do, sabki lambai same, 1 se 7.');
+    if (g.some((q) => q.some((v, i) => i && v > q[i - 1]))) throw bad('In every row the 1s must come before the 0s.', 'Har row mein 1 pehle aur 0 baad mein hone chahiye.');
+    return { g, k: int(r.k, 'k', 1, g.length) };
+  },
+  random() { const m = rand(3, 5), n = rand(5, 7); return { mat: Array.from({ length: m }, () => { const c = rand(0, n); return Array.from({ length: n }, (_, j) => +(j < c)).join(' '); }).join(', '), k: String(rand(1, m)) }; },
+  cam: { yaw: -.12, pitch: .66 }, pace: 2000,
+  code: `
+int[] kWeakestRows(int[][] mat, int k) {
+    int m = mat.length;
+    Integer[] order = new Integer[m];
+    int[] men = new int[m];
+    for (int i = 0; i < m; i++) {
+        order[i] = i;
+        men[i] = count(mat[i]);            //@init
+    }
+    Arrays.sort(order, (a, b) -> men[a] - men[b]); //@sort
+    int[] res = new int[k];
+    for (int i = 0; i < k; i++) res[i] = order[i]; //@done
+    return res;                            //@done
+}
+int count(int[] row) {  // place of the first 0
+    int l = 0, r = row.length;
+    while (l < r) {
+        int mid = (l + r) / 2;
+        if (row[mid] == 1) l = mid + 1;    //@one
+        else r = mid;                      //@zero
+    }
+    return l;
+}`,
+  run({ g, k }) {
+    const S = [], m = g.length, n = g[0].length, men = [], G = 1.15;
+    const scene = (cur, l, r, mid, order, end) => {
+      const z = (i) => ((order ? order.indexOf(i) : i) - (m - 1) / 2) * 1.15 + .2, x = (j) => X(j, n + 1, G) - .3;
+      return g.flatMap((row, i) => {
+        const win = end && order.indexOf(i) < k, on = i === cur;
+        return [
+          ...row.map((v, j) => Ball(`c${i}-${j}`, x(j), 0, z(i), v, on && j === mid ? 'y' : win && v ? 'g' : v ? 'a' : 'n', { w: .72, h: .72, d: .72, o: on && (j < l || j >= r) ? .3 : end && !win ? .3 : 1 })),
+          Text(`r${i}`, x(0) - 1.3, .32, z(i), `row ${i}`, win ? 'g' : on ? 'y' : 'm', { size: .4 }), men[i] != null && Box(`m${i}`, x(n) + .7, 0, z(i), men[i], win ? 'g' : 'b', { w: 1.1, h: .4, d: .7 }),
+          on && Tile('row', (x(l) + x(Math.max(l, r - 1))) / 2, z(i), Math.max(1, r - l) * G, .98, 'p'), on && mid != null && Pin('M', x(mid), .72, z(i), 'MID', 'y'),
+        ];
+      });
+    };
+    S.push({ s: scene(), v: { rows: m, k }, l: 'init', c: 'n', t: tr(`${m} rows with ${n} people each`, `${m} rows, har ek mein ${n} log`), m: tr('In each row the 1s come first. We look for the place where they stop.', 'Har row mein 1 pehle aate hain. Hum woh jagah dhoondte hain jahan woh khatam hote hain.') });
+    g.forEach((row, i) => {
+      let l = 0, r = n;
+      while (l < r) {
+        const mid = (l + r) >> 1, one = row[mid] === 1;
+        S.push({ s: scene(i, l, r, mid), v: { row: i, l, mid, r }, l: one ? 'one' : 'zero', c: one ? 'a' : 'b', p: one ? 1 : 0, t: one ? tr(`Row ${i}: place ${mid} is a soldier, go right`, `Row ${i}: jagah ${mid} soldier hai, right jao`) : tr(`Row ${i}: place ${mid} is a civilian, here or left`, `Row ${i}: jagah ${mid} civilian hai, yahin ya left`),
+          m: one ? tr(`Everybody before ${mid} is a soldier too. So this row has at least ${mid + 1}.`, `${mid} se pehle sab bhi soldiers hain. Yani is row mein kam se kam ${mid + 1} hain.`) : tr(`Everybody after ${mid} is a civilian too. So this row has at most ${mid} soldier${mid === 1 ? '' : 's'}.`, `${mid} ke baad sab bhi civilians hain. Yani is row mein zyada se zyada ${mid} soldiers hain.`) });
+        if (one) l = mid + 1; else r = mid;
+      }
+      men[i] = l;
+    });
+    const order = g.map((_, i) => i).sort((a, b) => men[a] - men[b] || a - b), res = order.slice(0, k);
+    S.push({ s: scene(null, 0, 0, null), v: { men: `[${men.join(', ')}]` }, l: 'sort', c: 'p', t: tr('All counts are known, now sort', 'Saari ginti pata hai, ab sort karo'), m: tr('Fewest soldiers first. Rows with the same count keep their order.', 'Kam soldiers pehle. Same ginti wali rows apna order rakhti hain.') });
+    S.push({ s: scene(null, 0, 0, null, order, true), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Weakest: row${k > 1 ? 's' : ''} ${res.join(', ')}`, `Sabse kamzor: row ${res.join(', ')}`), m: tr(`The rows now stand from weak to strong. The first ${k} are the answer.`, `Rows ab kamzor se mazboot order mein hain. Pehli ${k} answer hain.`) });
+    return S;
+  },
+  unit: tr('people asked', 'log pooche'),
+  slow: { name: tr('Count every 1', 'Har 1 gino'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.flat().length },
+  fast: { name: tr('Search the first 0', 'Pehla 0 dhoondo'), big: 'O(m log n)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 3 },
+  why: tr('For very large m and small k, a heap of size k replaces the full sort.', 'm bahut bada aur k chhota ho to poore sort ki jagah size k ka heap lo.'),
+});
+</script>
+</body>
+</html>

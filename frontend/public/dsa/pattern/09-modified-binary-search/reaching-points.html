@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reaching Points · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reaching Points', time: 'O(log(max))', space: 'O(1)',
+  problem: tr('From (x, y) you may go to (x + y, y) or (x, x + y). Can you get from the start to the target?', '(x, y) se tum (x + y, y) ya (x, x + y) par ja sakte ho. Kya start se target tak pahunch sakte ho?'),
+  idea: {
+    title: tr('A child has only one mother', 'Bachche ki ek hi maa hoti hai'),
+    story: tr('Forward, every point has two children, so the ways explode. Backward it is easy. In (3, 5) the 5 must be the newer number, because it is larger. So the point before was (3, 2). There is no choice at all. Go back from the target until you meet the start, or know that you will miss it.', 'Aage ki taraf har point ke do bachche hain, raaste bahut badh jate hain. Peeche jaana aasan hai. (3, 5) mein 5 hi naya number hai, kyunki woh bada hai. To pehle (3, 2) tha. Koi choice hi nahi. Target se peeche jao jab tak start na mile, ya pata chal jaye ki nahi milega.'),
+    map: [[tr('The newer number', 'Naya number'), tr('Always the <b class="ty">larger</b> one', 'Hamesha <b class="ty">bada</b> wala')], [tr('One step back', 'Ek kadam peeche'), tr('larger − smaller', 'bada − chhota')], [tr('Many steps back', 'Bahut kadam peeche'), tr('larger <b class="tb">%</b> smaller', 'bada <b class="tb">%</b> chhota')]],
+    trick: tr('Draw the point as a rectangle. Going back cuts off a <b>square</b>. With % all squares of one size fall off at once.', 'Point ko rectangle samjho. Peeche jaana matlab ek <b>square</b> kaatna. % se ek size ke saare squares ek saath kat jate hain.'),
+    when: [tr('Forward has choices, backward has none', 'Aage choices hain, peeche ek bhi nahi'), tr('Repeated subtraction', 'Baar-baar minus'), tr('Numbers up to a billion', 'Numbers ek arab tak')],
+    trap: tr('using % all the way down. You may <b>jump over the start</b>. Stop when one number has reached it and check the rest.', 'ant tak % lagana. Tum <b>start ke upar se kood</b> sakte ho. Ek number start tak pahunche to ruko aur baaki check karo.'),
+  },
+  legend: [['b', tr('Squares cut off', 'Kate hue squares')], ['a', tr('What stays', 'Jo bachta hai')], ['g', tr('Start', 'Start')]],
+  badge: (i) => ['START', `${i.sx}, ${i.sy}`],
+  ask: tr('What was the move before this point?', 'Is point se pehle kya hua tha?'),
+  choices: [[tr('x is larger: cut x', 'x bada hai: x kaato'), 'tx %= ty', 'b'], [tr('y is larger: cut y', 'y bada hai: y kaato'), 'ty %= tx', 'p'], [tr('Stop and check', 'Ruko aur check karo'), tr('x or y is not above the start', 'x ya y start se upar nahi'), 'g']],
+  inputs: [{ key: 'sx', label: 'sx', value: '3' }, { key: 'sy', label: 'sy', value: '4' }, { key: 'tx', label: 'tx', value: '69' }, { key: 'ty', label: 'ty', value: '40' }],
+  parse: (r) => ({ sx: int(r.sx, 'sx', 1, 1000000000), sy: int(r.sy, 'sy', 1, 1000000000), tx: int(r.tx, 'tx', 1, 1000000000), ty: int(r.ty, 'ty', 1, 1000000000) }),
+  random() { let x = rand(1, 5), y = rand(1, 5); const sx = x, sy = y; for (let i = rand(3, 6); i; i--) if (rand(0, 1)) x += y; else y += x; return { sx: String(sx), sy: String(sy), tx: String(rand(0, 3) ? x : x + 1), ty: String(y) }; },
+  cam: { yaw: -.16, pitch: .82 }, pace: 2300,
+  code: `
+boolean reachingPoints(int sx, int sy,
+                       int tx, int ty) {
+    while (tx > sx && ty > sy) {           //@cutX,cutY,stop
+        if (tx > ty) tx %= ty;             //@cutX
+        else ty %= tx;                     //@cutY
+    }
+    if (tx == sx && ty >= sy)              //@colX
+        return (ty - sy) % sx == 0;        //@colX
+    if (ty == sy && tx >= sx)              //@colY
+        return (tx - sx) % sy == 0;        //@colY
+    return false;                          //@miss
+}`,
+  run({ sx, sy, tx, ty }) {
+    const S = [], M = 5; let x = tx, y = ty; const path = [[x, y]];
+    // the current point as a rectangle x wide and y deep, always drawn with the same longer side
+    const scene = (cut, end) => {
+      const U = M / Math.max(x, y), w = Math.max(.3, x * U), d = Math.max(.3, y * U), out = [Tile('rect', 0, -1, w + .16, d + .16, end === true ? 'g' : end === false ? 'r' : 'n'), Text('tx', 0, 0, -1 + d / 2 + .5, `x = ${x}`, 'b', { size: .5 }), Text('ty', -w / 2 - 1.2, 0, -1, `y = ${y}`, 'p', { size: .5 })];
+      if (cut) {
+        const inX = cut === 'x', big = inX ? x : y, small = inX ? y : x, q = Math.floor(big / small), rest = big - q * small, side = inX ? d : w, long = inX ? w : d, keep = rest * U, c = inX ? 'b' : 'p', n = Math.min(q, 8), room = (long - keep) / n;
+        for (let i = 0; i < n; i++) { const at = keep + room * (i + .5) - long / 2; out.push(Box(`q${i}`, inX ? at : 0, 0, inX ? -1 : -1 + at, side > .8 && room > .8 ? small : null, 'n', { told: c, w: (inX ? room : side) - .07, d: (inX ? side : room) - .07, h: .2, note: true })); }
+        if (keep > .06) out.push(Box('keep', inX ? keep / 2 - long / 2 : 0, 0, inX ? -1 : -1 + keep / 2 - long / 2, null, 'n', { told: 'a', w: (inX ? keep : side) - .05, d: (inX ? side : keep) - .05, h: .2, note: true }));
+        out.push(Text('cnt', M / 2 + 2, 0, -1, `${q} × ${small} off`, c, { size: .5, tell: true }));
+      } else if (!end && end !== false) out.push(Box('keep', 0, 0, -1, null, 'a', { w: w - .05, d: d - .05, h: .2, note: true }));
+      else out.push(Box('keep', 0, 0, -1, null, end ? 'g' : 'r', { w: w - .05, d: d - .05, h: .2, note: true }));
+      const show = path.slice(-5);
+      return [...out, ...show.map((p, i) => { const id = path.length - show.length + i; return Box(`p${id}`, X(show.length - 1 - i, 5, 2.5), 0, 2.9, `${p[0]}, ${p[1]}`, i === show.length - 1 ? 'y' : 'n', { w: 2.3, h: .36, d: .7, note: true, sub: id ? '' : 'target' }); })];
+    };
+    S.push({ s: scene(), v: { tx: x, ty: y }, l: ['cutX', 'cutY'], c: 'n', t: tr(`Go back from (${x}, ${y})`, `(${x}, ${y}) se peeche jao`), m: tr(`The point is drawn as a rectangle, ${x} wide and ${y} deep. The last move added the smaller side to the larger one.`, `Point ek rectangle hai, ${x} chauda aur ${y} gehra. Aakhri move ne chhoti side ko badi mein joda tha.`) });
+    while (x > sx && y > sy) {
+      const inX = x > y, big = inX ? x : y, small = inX ? y : x, q = Math.floor(big / small), rest = big % small, name = inX ? 'x' : 'y';
+      S.push({ s: scene(name), v: { tx: x, ty: y }, e: `${big} % ${chip(small, inX ? 'p' : 'b')} = ${chip(rest, 'a')}`, l: inX ? 'cutX' : 'cutY', c: inX ? 'b' : 'p', ...(x === y ? {} : { p: inX ? 0 : 1 }), t: tr(`${name} is ${x === y ? 'not smaller' : 'larger'}: ${big} becomes ${rest}`, `${name} ${x === y ? 'chhota nahi' : 'bada'} hai: ${big} se ${rest}`),
+        m: tr(`${big} was made by adding ${small}, ${q > 1 ? `${q} times in a row` : 'once'}. We take ${q > 1 ? 'all of that' : 'it'} back in one step.`, `${big}, ${small} jodne se bana, ${q > 1 ? `lagataar ${q} baar` : 'ek baar'}. ${q > 1 ? 'Woh sab' : 'Use'} ek hi step mein wapas lete hain.`) });
+      if (inX) x = rest; else y = rest; path.push([x, y]);
+    }
+    S.push({ s: scene(), v: { tx: x, ty: y, sx, sy }, l: 'stop', c: 'g', p: 2, t: tr('Stop here and check', 'Yahan ruko aur check karo'), m: tr(`We are at (${x}, ${y}), the start is (${sx}, ${sy}). At least one number is no longer above the start.`, `Hum (${x}, ${y}) par hain, start (${sx}, ${sy}) hai. Kam se kam ek number ab start se upar nahi hai.`) });
+    const inY = x === sx && y >= sy, inX = !inY && y === sy && x >= sx, gap = inY ? y - sy : x - sx, step = inY ? sx : sy, ok = (inY || inX) && gap % step === 0;
+    S.push({ s: scene(null, ok), v: { answer: ok }, l: inY ? 'colX' : inX ? 'colY' : 'miss', c: ok ? 'g' : 'r', ...(inY || inX ? { e: `${gap} % ${chip(step, 'p')} = ${chip(gap % step, ok ? 'g' : 'r')}` } : {}), t: ok ? tr('Yes, the target can be reached', 'Haan, target tak pahunch sakte hain') : tr('No, the target cannot be reached', 'Nahi, target tak nahi pahunch sakte'),
+      m: ok ? (gap ? tr(`${inY ? 'x' : 'y'} is right. The other number is ${gap} too large, and that is exactly ${gap / step} times ${step}.`, `${inY ? 'x' : 'y'} sahi hai. Doosra number ${gap} zyada hai, aur woh theek ${gap / step} baar ${step} hai.`) : tr('We have landed exactly on the start.', 'Hum theek start par aa gaye.')) : inY || inX ? tr(`${inY ? 'x' : 'y'} is right, but the other number is ${gap} too large. Steps of ${step} never fit into that.`, `${inY ? 'x' : 'y'} sahi hai, par doosra number ${gap} zyada hai. ${step} ke kadam usme fit nahi hote.`) : tr(`(${x}, ${y}) is already below or beside the start (${sx}, ${sy}). The way back is unique, so there is no other try.`, `(${x}, ${y}) start (${sx}, ${sy}) se neeche ya side mein nikal gaya. Peeche ka raasta ek hi hai, doosra try nahi.`) });
+    return S;
+  },
+  unit: tr('steps back', 'kadam peeche'),
+  slow: { name: tr('Subtract one by one', 'Ek-ek karke minus'), big: 'O(max)', grow: (n) => n, count({ sx, sy, tx, ty }) { let c = 0; while (tx > sx && ty > sy) { if (tx > ty) { c += Math.floor(tx / ty); tx %= ty; } else { c += Math.floor(ty / tx); ty %= tx; } } return c + 1; } },
+  fast: { name: tr('Many steps with %', '% se bahut kadam'), big: 'O(log(max))', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('It is not a normal binary search, but the same idea: each step removes a large part. It is Euclid’s old trick for the greatest common divisor.', 'Yeh normal binary search nahi, par idea wahi: har step bada hissa hataata hai. Yeh HCF nikaalne ki Euclid ki purani trick hai.'),
+});
+</script>
+</body>
+</html>

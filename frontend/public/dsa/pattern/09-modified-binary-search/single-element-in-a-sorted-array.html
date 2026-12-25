@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Single Element in a Sorted Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Single Element in a Sorted Array', time: 'O(log n)', space: 'O(1)',
+  problem: tr('Every number is there twice, only one is there once. Which one?', 'Har number do baar hai, sirf ek number ek baar hai. Kaunsa?'),
+  idea: {
+    title: tr('Benches for two', 'Do logon ki bench'),
+    story: tr('Couples walk into a cinema with benches for two. Each couple shares a bench, until one guest comes alone. He takes one seat, and from then on every couple is split over two benches. Look at any bench: is a couple sitting on it? Then the single guest sits further back.', 'Cinema mein do logon ki bench hain aur jodiyan aa rahi hain. Har jodi ek bench par baithti hai, jab tak ek mehmaan akela nahi aata. Woh ek seat leta hai, aur uske baad har jodi do bench par bant jati hai. Koi bhi bench dekho: jodi saath baithi hai? To akela mehmaan aage hai.'),
+    map: [[tr('A bench', 'Ek bench'), tr('Index <b class="tp">even, even + 1</b>', 'Index <b class="tp">even, even + 1</b>')], [tr('Couple on it', 'Jodi baithi hai'), '<b class="tg">nums[mid] == nums[mid+1]</b>'], [tr('Couple is split', 'Jodi bant gayi'), tr('The single is here or before', 'Akela yahin ya pehle hai')]],
+    trick: tr('The value does not tell us where to go. The <b>place</b> does: before the single one, pairs start at even indexes.', 'Value nahi batati ki kahan jana hai. <b>Jagah</b> batati hai: akele se pehle har jodi even index se shuru hoti hai.'),
+    when: [tr('Sorted, all in pairs but one', 'Sorted, ek ko chhod sab jodi mein'), tr('A pattern that breaks once', 'Pattern jo ek baar tootta hai'), tr('O(log n) is asked', 'O(log n) maanga hai')],
+    trap: tr('using an odd mid. Then you compare the second of one pair with the first of the next. Go one step back if mid is odd.', 'odd mid lena. Tab ek jodi ka doosra aur agli jodi ka pehla compare hota hai. mid odd ho to ek peeche jao.'),
+  },
+  legend: [['p', tr('Bench for two', 'Do logon ki bench')], ['y', tr('Bench we look at', 'Jo bench dekh rahe')], ['g', tr('The single one', 'Akela')]],
+  badge: (i) => ['n', i.a.length],
+  ask: tr('Look at the bench. Where is the single guest?', 'Bench dekho. Akela mehmaan kahan hai?'),
+  choices: [[tr('← Here or before', '← Yahin ya pehle'), 'r = mid', 'b'], [tr('Further back →', 'Aage →'), 'l = mid + 2', 'a']],
+  inputs: [{ key: 'nums', label: tr('Sorted pairs and one single (1 to 13)', 'Sorted jodiyan aur ek akela (1 se 13)'), value: '1, 1, 2, 2, 4, 4, 5, 8, 8, 9, 9, 12, 12' }],
+  parse(r) {
+    const a = sorted(ints(r.nums, 'Numbers', 1, 13, 0, 100000), 'Numbers'), cnt = {}; a.forEach((v) => { cnt[v] = (cnt[v] || 0) + 1; }); const c = Object.values(cnt);
+    if (c.some((q) => q > 2) || c.filter((q) => q === 1).length !== 1) throw bad('Every number must be there twice, and exactly one of them once.', 'Har number do baar hona chahiye, aur sirf ek number ek baar.');
+    return { a };
+  },
+  random() { const p = rand(4, 6), v = [...new Set(randList(40, 1, 40))].slice(0, p + 1).sort((x, y) => x - y), s = rand(0, p); return { nums: v.flatMap((x, i) => (i === s ? [x] : [x, x])).join(', ') }; },
+  cam: { yaw: -.08, pitch: .55 },
+  code: `
+int singleNonDuplicate(int[] nums) {
+    int l = 0, r = nums.length - 1;        //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (mid % 2 == 1) mid--; // bench  //@pair,split
+        if (nums[mid] == nums[mid + 1])    //@pair
+            l = mid + 2;                   //@pair
+        else
+            r = mid;                       //@split
+    }
+    return nums[l];                        //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, G = 1; let l = 0, r = n - 1;
+    const x = (i) => X(i, n, G) + (i % 2 ? -.06 : .06), known = new Set();
+    const scene = (m, done) => [
+      ...Array.from({ length: (n + 1) / 2 }, (_, b) => Tile(`b${b}`, (X(2 * b, n, G) + X(2 * b + 1, n, G)) / 2, 0, 1.92, 1.25, 2 * b === m ? 'y' : 'p', { o: 2 * b >= l && 2 * b <= r ? 1 : .35 })),
+      ...a.map((v, i) => Ball(`v${i}`, x(i), 0, 0, v, done && i === l ? 'g' : m != null && (i === m || i === m + 1) ? 'y' : 'n', { w: .8, h: .8, d: .8, o: i >= l && i <= r ? 1 : .22 })), ...a.map((_, i) => Text(`i${i}`, x(i), -.1, .95, i)),
+      ...a.flatMap((v, i) => (a[i + 1] === v && (known.has(i) || i === m) ? [Link(`k${i}`, [x(i), .85, 0], [x(i + 1), .85, 0], i % 2 ? 'r' : 'g', { bend: .4, line: true, told: i % 2 ? 'r' : 'g' })] : a[i + 1] === v && m != null && i === m + 1 ? [Link(`k${i}`, [x(i), .85, 0], [x(i + 1), .85, 0], 'r', { bend: .4, line: true, tell: true })] : [])),
+      ...[[l, 'L', 'a'], [r, 'R', 'b'], [m, 'MID', 'y']].filter(([i]) => i != null && !done).map(([i, t, c]) => Pin(`p${t}`, x(i), 1.15, 0, t, c)), done && Pin('ans', x(l), .9, 0, 'SINGLE', 'g'),
+    ];
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`${n} guests, ${(n + 1) / 2} benches`, `${n} mehmaan, ${(n + 1) / 2} bench`), m: tr('Bench 1 has the seats 0 and 1, bench 2 the seats 2 and 3, and so on. Equal numbers are a couple.', 'Bench 1 par seat 0 aur 1, bench 2 par seat 2 aur 3, aise hi aage. Same number matlab ek jodi.') });
+    while (l < r) {
+      const raw = (l + r) >> 1, m = raw - (raw % 2), ok = a[m] === a[m + 1];
+      S.push({ s: scene(m), v: { l, mid: m, r }, e: `${chip(a[m], 'y')}${op(ok ? '=' : '≠')}${chip(a[m + 1], 'y')}`, l: ok ? 'pair' : 'split', c: ok ? 'a' : 'b', p: ok ? 1 : 0, t: ok ? tr(`A couple of ${a[m]}s: go further back`, `${a[m]} ki jodi saath hai: aage jao`) : tr(`${a[m]} and ${a[m + 1]} are no couple: here or before`, `${a[m]} aur ${a[m + 1]} jodi nahi: yahin ya pehle`),
+        m: (ok ? tr(`Up to seat ${m + 1} nobody has shifted the couples. So the single one comes later.`, `Seat ${m + 1} tak jodiyan khiski nahi hain. Isliye akela aage hai.`) : tr(`Something has already shifted the seats. The single one is at seat ${m} or before it.`, `Seats pehle hi khisak chuki hain. Akela seat ${m} par ya usse pehle hai.`)) });
+      if (ok) known.add(m); if (ok) l = m + 2; else r = m;
+    }
+    S.push({ s: scene(null, true), v: { answer: a[l] }, l: 'done', c: 'g', t: tr(`${a[l]} is alone`, `${a[l]} akela hai`), m: tr(`Only seat ${l} is left. ${S.length - 1} bench${S.length === 2 ? '' : 'es'} checked for ${n} guests.`, `Sirf seat ${l} bachi. ${n} mehmaanon ke liye ${S.length - 1} bench dekhi.`) });
+    return S;
+  },
+  unit: tr('benches checked', 'bench dekhi'),
+  slow: { name: tr('XOR or walk over all', 'XOR ya sab dekho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Look at the middle bench', 'Beech wali bench dekho'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('XOR is simple and works without sorting. But here the list is sorted, and halving is much faster.', 'XOR aasan hai aur bina sorting chalta hai. Par yahan list sorted hai, to aadha karna bahut tez hai.'),
+});
+</script>
+</body>
+</html>

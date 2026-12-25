@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Koko Eating Bananas · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Koko Eating Bananas', time: 'O(n log max)', space: 'O(1)',
+  problem: tr('Koko eats k bananas per hour from one pile. What is the smallest k that finishes all piles in h hours?', 'Koko ek ghante mein ek pile se k kele khati hai. Sabse chhota k kya hai jisse saari piles h ghante mein khatam hon?'),
+  idea: {
+    title: tr('How slowly can Koko eat?', 'Koko kitna dheere kha sakti hai?'),
+    story: tr('Koko wants to eat as slowly as possible, but the guards come back in h hours. We do not calculate the speed, we try one: at speed 6, how many hours does she need? Too many? Then every slower speed fails too. In time? Then every faster speed works as well. So one try removes half of all speeds.', 'Koko jitna ho sake dheere khana chahti hai, par guard h ghante mein laut aayenge. Speed calculate nahi karte, ek try karte hain: speed 6 par kitne ghante lagenge? Zyada? To har usse dheemi speed bhi fail. Time par ho gaya? To har usse tez speed bhi chalegi. Ek try aadhi speeds hata deta hai.'),
+    map: [[tr('Speed we try', 'Speed jo try karte hain'), '<b class="ty">mid</b>'], [tr('Hours for one pile', 'Ek pile ke ghante'), '<b class="tb">⌈pile / mid⌉</b>'], [tr('All in time?', 'Sab time par?'), tr('hours <b class="tg">≤ h</b>', 'ghante <b class="tg">≤ h</b>')]],
+    trick: tr('We search on the <b>answers</b>, not on the piles: red speeds are too slow, green ones work, and we look for the border.', 'Hum piles mein nahi, <b>answers</b> mein search karte hain: laal speeds dheemi hain, hari chalti hain, aur hum border dhoondte hain.'),
+    when: [tr('“Smallest … that still works”', '“Sabse chhota … jo phir bhi chale”'), tr('Checking one answer is easy', 'Ek answer check karna aasan'), tr('If k works, k + 1 works', 'k chale to k + 1 bhi')],
+    trap: tr('adding up all bananas and dividing by h. Koko never starts a second pile in the same hour.', 'saare kele jod kar h se divide karna. Koko usi ghante mein doosri pile shuru nahi karti.'),
+  },
+  legend: [['y', tr('Speed we try', 'Speed jo try kar rahe')], ['b', tr('Block = one hour', 'Block = ek ghanta')], ['r', tr('Too slow', 'Dheemi')], ['g', tr('Works', 'Chalti hai')]],
+  badge: (i) => ['HOURS', i.h],
+  ask: tr('Count the blocks. Is Koko done in time?', 'Blocks gino. Kya Koko time par khatam karegi?'),
+  choices: [[tr('In time: try slower', 'Time par: aur dheere'), 'r = mid', 'g'], [tr('Too slow: go faster', 'Dheemi: tez karo'), 'l = mid + 1', 'r']],
+  inputs: [{ key: 'piles', label: tr('Piles (1 to 6)', 'Piles (1 se 6)'), value: '3, 6, 7, 11' }, { key: 'h', label: tr('Hours h', 'Ghante h'), value: '8' }],
+  parse(r) { const a = ints(r.piles, 'Piles', 1, 6, 1, 100); return { a, h: int(r.h, 'h', a.length, 1000) }; },
+  random() { const n = rand(3, 5); return { piles: randList(n, 3, 14).join(', '), h: String(rand(n + 1, n * 3)) }; },
+  cam: { yaw: -.14, pitch: .42 },
+  code: `
+int minEatingSpeed(int[] piles, int h) {
+    int l = 1, r = 0;                      //@init
+    for (int p : piles) r = Math.max(r, p); //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        long hours = 0;
+        for (int p : piles)                //@ok,slow
+            hours += (p + mid - 1) / mid;  //@ok,slow
+        if (hours <= h) r = mid;           //@ok
+        else l = mid + 1;                  //@slow
+    }
+    return l;                              //@done
+}`,
+  run({ a, h }) {
+    const S = [], n = a.length, big = Math.max(...a), U = 3.3 / big, W = Math.min(1.9, 9 / n); let l = 1, r = big;
+    const need = (k) => a.map((p) => Math.ceil(p / k)), sum = (v) => v.reduce((s, x) => s + x, 0);
+    const scene = (m, done) => {
+      const k = done || m, cut = k && Math.max(...need(k)) <= 24;
+      return [
+        ...a.flatMap((p, i) => {
+          const x = X(i, n, W), e = k ? Math.ceil(p / k) : 0;
+          return [...(cut ? Array.from({ length: e }, (_, j) => { const q = Math.min(k, p - j * k); return Box(`p${i}-${j}`, x, j * k * U, -.6, q * U > .3 ? q : null, done ? 'g' : 'b', { w: W * .62, h: q * U - .05, d: .9 }); }) : [Box(`p${i}-0`, x, 0, -.6, p, k ? 'b' : 'n', { w: W * .62, h: p * U - .05, d: .9 })]),
+            Text(`t${i}`, x, 0, .5, k ? `${e} h` : `pile ${p}`, k ? 'b' : 'm', { size: .42 })];
+        }),
+        ...Answers(1, big, l, r, m, { t: 'SPEED (BANANAS PER HOUR)', done, z: 2.7 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, h }, l: 'init', c: 'n', t: tr(`The speed is between 1 and ${big}`, `Speed 1 aur ${big} ke beech hai`), m: tr(`${big} surely works: then every pile takes only one hour. Can Koko eat slower and still finish in ${h} hours?`, `${big} pakka chalti hai: har pile sirf ek ghanta. Kya Koko aur dheere kha kar ${h} ghante mein khatam kar sakti hai?`) });
+    while (l < r) {
+      const m = (l + r) >> 1, e = need(m), t = sum(e), ok = t <= h;
+      S.push({ s: scene(m), v: { l, mid: m, r, h }, e: `${e.join(' + ')} = ${chip(t, 'b')}${op(ok ? '≤' : '&gt;')}${chip(h, 'p')}`, l: ok ? 'ok' : 'slow', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Speed ${m} works: ${t} hours`, `Speed ${m} chalti hai: ${t} ghante`) : tr(`Speed ${m} is too slow: ${t} hours`, `Speed ${m} dheemi hai: ${t} ghante`),
+        m: ok ? tr(`Every speed above ${m} works too. We want the smallest, so keep ${m} and look at the slower ones.`, `${m} se upar har speed bhi chalegi. Hume sabse chhoti chahiye, isliye ${m} rakho aur dheemi wali dekho.`) : tr(`Only ${h} hours are allowed. Any speed below ${m} needs even more blocks, so all of them are out.`, `Sirf ${h} ghante milte hain. ${m} se dheemi har speed ko aur zyada blocks chahiye, isliye sab bahar.`) });
+      if (ok) r = m; else l = m + 1;
+    }
+    const e = need(l);
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', e: `${e.join(' + ')} = ${chip(sum(e), 'g')}${op('≤')}${chip(h, 'p')}`, t: tr(`The slowest good speed is ${l}`, `Sabse dheemi sahi speed ${l} hai`), m: l > 1 ? tr(`At ${l} she needs ${sum(e)} hours. At ${l - 1} it would be ${sum(need(l - 1))}, more than ${h}.`, `${l} par ${sum(e)} ghante lagte hain. ${l - 1} par ${sum(need(l - 1))} lagte, ${h} se zyada.`) : tr(`Even one banana per hour is enough: ${sum(e)} hours.`, `Ek ghante mein ek kela bhi kaafi hai: ${sum(e)} ghante.`) });
+    return S;
+  },
+  unit: tr('speeds tried', 'speeds try ki'),
+  slow: { name: tr('Try 1, 2, 3, …', '1, 2, 3, … try karo'), big: 'O(n · max)', grow: (n) => n * n, count: (_, S) => S.at(-1).v.answer },
+  fast: { name: tr('Halve the speeds', 'Speeds aadhi karo'), big: 'O(n log max)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('With a pile of a billion bananas there are a billion speeds, but only 30 tries.', 'Ek arab kelon ki pile ho to ek arab speeds hain, par sirf 30 try.'),
+});
+</script>
+</body>
+</html>

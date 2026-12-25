@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Peak Element · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Peak Element', time: 'O(log n)', space: 'O(1)',
+  problem: tr('A peak is higher than both neighbours. Find any peak. Outside the list it is infinitely low.', 'Peak apne dono padosiyon se uncha hota hai. Koi bhi peak dhoondo. List ke bahar sab bahut neecha hai.'),
+  idea: {
+    title: tr('A hiker in the fog', 'Dhund mein pahad chadhna'),
+    story: tr('You are dropped on a mountain in thick fog. You only see the ground right next to you. Does it go up to the right? Then walk right. There must be a top on that side, because the path goes up now and drops at the very end. You will not see the whole mountain, and you do not need to.', 'Tum ghani dhund mein pahad par ho. Sirf apne paas ki zameen dikhti hai. Right ki taraf chadhai hai? To right chalo. Us taraf choti zaroor hogi, kyunki raasta abhi upar ja raha hai aur bilkul ant mein neeche girta hai. Poora pahad dekhna zaroori nahi.'),
+    map: [[tr('Where you stand', 'Jahan tum khade ho'), '<b class="ty">nums[mid]</b>'], [tr('One step to the right', 'Right mein ek kadam'), '<b class="tb">nums[mid + 1]</b>'], [tr('Go uphill', 'Chadhai ki taraf jao'), tr('Keep that half', 'Woh half rakho')]],
+    trick: tr('The list is <b>not sorted</b>, and it still works. We only need to know that the half we keep surely has a peak.', 'List <b>sorted nahi hai</b>, phir bhi chalta hai. Bas itna pata ho ki jo half rakha usme peak pakka hai.'),
+    when: [tr('Any local maximum is enough', 'Koi bhi local maximum chalega'), tr('Neighbours are never equal', 'Padosi kabhi barabar nahi'), tr('One look tells the direction', 'Ek look se direction pata chale')],
+    trap: tr('dropping mid when the path goes down. mid may be the peak itself, so <b>r = mid</b>.', 'dhalaan neeche ho to mid ko hata dena. mid khud peak ho sakta hai, isliye <b>r = mid</b>.'),
+  },
+  legend: [['y', tr('You', 'Tum')], ['b', tr('One step right', 'Ek kadam right')], ['n', tr('In the fog', 'Dhund mein')], ['g', tr('Peak', 'Peak')]],
+  badge: (i) => ['n', i.a.length],
+  ask: tr('Where is a peak for sure?', 'Peak pakka kis taraf hai?'),
+  choices: [[tr('← Here or left', '← Yahin ya left'), tr('path goes down', 'raasta neeche'), 'a'], [tr('To the right →', 'Right mein →'), tr('path goes up', 'raasta upar'), 'b']],
+  inputs: [{ key: 'nums', label: tr('Heights, neighbours differ (1 to 12)', 'Unchai, padosi alag hon (1 se 12)'), value: '3, 5, 9, 6, 4, 2, 7, 11, 13, 10, 8' }],
+  parse(r) {
+    const a = ints(r.nums, 'Heights', 1, 12, -10000, 10000);
+    if (a.some((v, i) => i && v === a[i - 1])) throw bad('Two neighbours must not be equal.', 'Do padosi barabar nahi hone chahiye.');
+    return { a };
+  },
+  random() { const a = []; while (a.length < rand(9, 12)) { const v = rand(1, 20); if (v !== a.at(-1)) a.push(v); } return { nums: a.join(', ') }; },
+  cam: { yaw: -.2, pitch: .36 },
+  code: `
+int findPeakElement(int[] nums) {
+    int l = 0, r = nums.length - 1;        //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (nums[mid] < nums[mid + 1])     //@up
+            l = mid + 1;     // uphill     //@up
+        else
+            r = mid;         // keep mid   //@down
+    }
+    return l;                              //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, lo = Math.min(...a), sp = Math.max(1, Math.max(...a) - lo), H = (i) => .6 + ((a[i] - lo) / sp) * 1.9, seen = new Set(); let l = 0, r = n - 1;
+    const scene = (m, done) => [
+      ...a.flatMap((v, i) => { const on = done || seen.has(i); return [Box(`v${i}`, X(i, n), 0, 0, on ? v : '?', done && i === l ? 'g' : i === m ? 'y' : m != null && i === m + 1 ? 'b' : 'n', { h: on ? H(i) : .5, o: done ? (i === l ? 1 : .6) : i < l || i > r ? .22 : on ? 1 : .55 }), Text(`i${i}`, X(i, n), -.1, .8, i)]; }),
+      !done && Tile('part', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.15, 'p'), m != null && Pin('M', X(m, n), H(m), 0, 'YOU', 'y'),
+      m != null && Link('up', [X(m, n), H(m) + .15, .6], [X(m + 1, n), H(m + 1) + .15, .6], a[m] < a[m + 1] ? 'b' : 'a', { flow: true, tell: true }), done && Pin('P', X(l, n), H(l), 0, 'PEAK', 'g'),
+    ];
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr('Everything is in the fog', 'Sab kuch dhund mein hai'), m: tr('Each “?” is a height we have not looked at. The purple area surely has a peak.', 'Har “?” ek unchai hai jo humne nahi dekhi. Purple hisse mein peak pakka hai.') });
+    while (l < r) {
+      const m = (l + r) >> 1, up = a[m] < a[m + 1]; seen.add(m).add(m + 1);
+      S.push({ s: scene(m), v: { l, mid: m, r }, e: `${chip(a[m], 'y')}${op(up ? '&lt;' : '&gt;')}${chip(a[m + 1], 'b')}`, l: up ? 'up' : 'down', c: up ? 'b' : 'a', p: up ? 1 : 0, t: up ? tr(`From ${a[m]} up to ${a[m + 1]}: go right`, `${a[m]} se upar ${a[m + 1]}: right jao`) : tr(`From ${a[m]} down to ${a[m + 1]}: here or left`, `${a[m]} se neeche ${a[m + 1]}: yahin ya left`),
+        m: up ? tr('On the right the path rises now and falls at the end of the list. In between there must be a top.', 'Right mein raasta abhi chadhta hai aur list ke ant mein girta hai. Beech mein choti zaroor hogi.') : tr(`${a[m]} already beats its right neighbour. If the left one is lower too, ${a[m]} is the peak. If not, go uphill there.`, `${a[m]} apne right padosi se uncha hai. Left wala bhi neecha ho to ${a[m]} hi peak hai. Nahi to us taraf chadhai hai.`) });
+      if (up) l = m + 1; else r = m;
+    }
+    S.push({ s: scene(null, true), v: { answer: l }, l: 'done', c: 'g', t: tr(`Peak ${a[l]} at index ${l}`, `Peak ${a[l]}, index ${l} par`), m: tr(`The fog lifts. ${seen.size} of ${n} heights were looked at. If there are other peaks, they would be right too.`, `Dhund hati. ${n} mein se ${seen.size} unchai dekhi. Aur bhi peak hon to woh bhi sahi answer hain.`) });
+    return S;
+  },
+  unit: tr('heights looked at', 'unchai dekhi'),
+  slow: { name: tr('Walk from the left', 'Left se chalte jao'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.findIndex((v, i) => !(a[i + 1] > v)) + 1 },
+  fast: { name: tr('Always uphill', 'Hamesha chadhai'), big: 'O(log n)', grow: (n) => 2 * Math.log2(n), count: (_, S) => 2 * (S.length - 2) },
+  why: tr('This does not find the highest peak. For that every number must be seen.', 'Isse sabse unchi choti nahi milti. Uske liye har number dekhna padega.'),
+});
+</script>
+</body>
+</html>

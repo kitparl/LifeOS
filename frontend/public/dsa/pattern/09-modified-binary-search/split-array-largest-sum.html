@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split Array Largest Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Split Array Largest Sum', time: 'O(n log sum)', space: 'O(1)',
+  problem: tr('Cut the list into k parts without changing the order. How small can the largest part sum be?', 'List ko order badle bina k hisson mein kaato. Sabse bade hisse ka sum kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('The smallest truck that will do', 'Sabse chhota truck jo chal jaye'),
+    story: tr('Parcels come on a belt and must be loaded in this order. You have k trucks of the same size and want to rent the smallest size possible. Pick a size and load: put parcels in until the next one does not fit, then call the next truck. If more than k trucks are needed, the size was too small.', 'Parcel belt par aa rahe hain aur isi order mein load karne hain. Tumhare paas same size ke k truck hain aur sabse chhota size kiraye par lena hai. Ek size chuno aur bharo: jab tak agla parcel fit ho tab tak daalo, phir agla truck bulao. k se zyada truck lage to size chhota tha.'),
+    map: [[tr('Truck size', 'Truck ka size'), tr('Largest allowed sum <b class="ty">mid</b>', 'Sabse bada allowed sum <b class="ty">mid</b>')], [tr('Next truck', 'Agla truck'), tr('A new part starts', 'Naya hissa shuru')], [tr('Trucks needed', 'Kitne truck lage'), tr('parts <b class="tg">≤ k</b>', 'hisse <b class="tg">≤ k</b>')]],
+    trick: tr('Filling each truck as full as possible gives the <b>fewest trucks</b>. If even that needs more than k, nothing can help.', 'Har truck ko poora bharne se <b>sabse kam truck</b> lagte hain. Isse bhi k se zyada lagein to kuch nahi ho sakta.'),
+    when: [tr('Minimise the maximum', 'Maximum ko minimum karo'), tr('Parts stay connected', 'Hisse jude rehte hain'), tr('Loading one size is easy to check', 'Ek size check karna aasan')],
+    trap: tr('starting at 0. The truck must hold the <b>largest single parcel</b>, so that is the smallest size to try.', '0 se shuru karna. Truck mein <b>sabse bada parcel</b> aana hi chahiye, wahi sabse chhota size hai.'),
+  },
+  legend: [['a', tr('Parcel', 'Parcel')], ['n', tr('Truck', 'Truck')], ['y', tr('Size we try', 'Size jo try kar rahe')], ['r', tr('One truck too many', 'Ek truck zyada')]],
+  badge: (i) => ['TRUCKS', i.k],
+  ask: tr('Is this truck size large enough?', 'Kya truck ka yeh size kaafi hai?'),
+  choices: [[tr('Yes: try smaller', 'Haan: chhota try karo'), 'r = mid', 'g'], [tr('No: go larger', 'Nahi: bada karo'), 'l = mid + 1', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '3, 1, 4, 2, 5, 3' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 8, 0, 100); return { a, k: int(r.k, 'k', 1, Math.min(4, a.length)) }; },
+  random() { const n = rand(5, 7); return { nums: randList(n, 1, 7).join(', '), k: String(rand(2, 4)) }; },
+  cam: { yaw: -.1, pitch: .62 },
+  code: `
+int splitArray(int[] nums, int k) {
+    int l = 0, r = 0;
+    for (int x : nums) { l = Math.max(l, x); r += x; } //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (parts(nums, mid) <= k) r = mid; //@ok
+        else l = mid + 1;                  //@no
+    }
+    return l;                              //@done
+}
+// how many parts when no sum may pass max
+int parts(int[] nums, int max) {
+    int count = 1, sum = 0;
+    for (int x : nums) {                   //@ok,no
+        if (sum + x > max) { count++; sum = 0; } //@ok,no
+        sum += x;                          //@ok,no
+    }
+    return count;
+}`,
+  run({ a, k }) {
+    const S = [], total = a.reduce((s, x) => s + x, 0), first = Math.max(...a); let l = first, r = total;
+    const load = (max) => { const t = [[]]; let s = 0; a.forEach((x, i) => { if (s + x > max) { t.push([]); s = 0; } t.at(-1).push(i); s += x; }); return t; }, sum = (t) => t.reduce((s, i) => s + a[i], 0);
+    const scene = (m, done) => {
+      const max = done || m, T = max ? load(max) : [a.map((_, i) => i)], U = 7.6 / Math.max(max || total, first, 1), lanes = Math.max(T.length, max ? k : 1), show = Math.min(lanes, k + 1), z = (j) => (j - show) * 1.02 + .55, box = [];
+      T.forEach((t, j) => { let x = -4.2; t.forEach((i) => { const w = Math.max(.12, a[i] * U), over = j >= k; box.push(Box(`v${i}`, x + w / 2, 0, z(Math.min(j, k)) - (j > k ? (j - k) * .02 : 0), a[i], done ? 'g' : 'a', { w: w - .06, h: .34, d: .7, note: true, ...(over ? { told: 'r' } : {}), o: j > k ? 0 : 1 })); x += w; }); });
+      return [
+        ...(max ? Array.from({ length: show }, (_, j) => [Tile(`t${j}`, -4.2 + (max * U) / 2, z(j), max * U + .08, .92, j >= k ? 'r' : done ? 'g' : 'n', j >= k ? { c: 'n', told: 'r' } : {}), Text(`s${j}`, -4.2 + max * U + .75, 0, z(j), T[j] ? (j === k && T.length > k + 1 ? 'and more' : sum(T[j])) : 'empty', T[j] ? 'b' : 'm', { size: .42 }), Text(`n${j}`, -4.85, 0, z(j), j + 1, 'm', { size: .4 })]).flat() : []),
+        ...box, ...Answers(first, total, l, r, m, { t: 'TRUCK SIZE', done, z: 1.7 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, k }, l: 'init', c: 'n', t: tr(`The size is between ${first} and ${total}`, `Size ${first} aur ${total} ke beech hai`), m: tr(`${first} is the largest parcel, it must fit. ${total} is everything in one truck.`, `${first} sabse bada parcel hai, woh aana hi chahiye. ${total} matlab sab kuch ek truck mein.`) });
+    while (l < r) {
+      const m = (l + r) >> 1, T = load(m), ok = T.length <= k;
+      S.push({ s: scene(m), v: { l, mid: m, r, parts: T.length }, e: `${op('trucks', 'truck')} ${chip(T.length, 'b')}${op(ok ? '≤' : '&gt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Size ${m} works with ${T.length} truck${T.length > 1 ? 's' : ''}`, `Size ${m} chalta hai, ${T.length} truck`) : tr(`Size ${m} needs ${T.length} trucks, but we have ${k}`, `Size ${m} ko ${T.length} truck chahiye, par hain ${k}`),
+        m: ok ? tr(`So every larger size works too. Keep ${m} and see if a smaller truck is enough.`, `To har bada size bhi chalega. ${m} rakho aur dekho ki chhota truck kaafi hai ya nahi.`) : tr(`We already filled each truck as much as possible. So ${m} and everything smaller is out.`, `Humne har truck jitna ho sake bhara. Isliye ${m} aur usse chhote sab bahar.`) });
+      if (ok) r = m; else l = m + 1;
+    }
+    const T = load(l), max = Math.max(...T.map(sum));
+    S.push({ s: scene(null, l || undefined), v: { answer: l }, l: 'done', c: 'g', t: tr(`The smallest largest sum is ${l}`, `Sabse chhota “sabse bada sum” ${l} hai`), m: T.length < k ? tr(`${T.length} part${T.length > 1 ? 's are' : ' is'} enough. Cut one of them again to get exactly ${k}; that makes no sum larger.`, `${T.length} hisse kaafi hain. Poore ${k} karne ke liye kisi ko phir kaato; isse koi sum nahi badhta.`) : tr(`The parts are ${T.map((t) => t.map((i) => a[i]).join('+')).join(' | ')}. The largest is ${max}.`, `Hisse hain ${T.map((t) => t.map((i) => a[i]).join('+')).join(' | ')}. Sabse bada ${max} hai.`) });
+    return S;
+  },
+  unit: tr('list walks', 'list ke chakkar'),
+  slow: { name: tr('Try all ways to cut', 'Kaatne ke sab tareeke'), big: 'O(nᵏ⁻¹)', grow: (n) => (n * n) / 2, count: ({ a, k }) => { let c = 1; for (let i = 1; i < k; i++) c = (c * (a.length - i)) / i; return Math.round(c); } },
+  fast: { name: tr('Search the truck size', 'Truck ka size dhoondo'), big: 'O(n log sum)', grow: (n) => n * 5, count: (_, S) => S.length - 2 },
+  why: tr('The chart uses k = 3. The same code solves “ship packages in D days” and “allocate books”.', 'Chart mein k = 3 hai. Yahi code “ship packages in D days” aur “allocate books” bhi solve karta hai.'),
+});
+</script>
+</body>
+</html>

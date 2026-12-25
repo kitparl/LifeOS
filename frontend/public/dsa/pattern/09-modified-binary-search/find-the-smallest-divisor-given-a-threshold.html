@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Smallest Divisor Given a Threshold · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Smallest Divisor Given a Threshold', time: 'O(n log max)', space: 'O(1)',
+  problem: tr('Divide every number by d and round up. What is the smallest d for which the sum is at most the threshold?', 'Har number ko d se divide karke upar round karo. Sabse chhota d kaunsa hai jisse sum threshold se zyada na ho?'),
+  idea: {
+    title: tr('Boats for school classes', 'School classes ke liye boats'),
+    story: tr('Several classes go across a lake. Classes do not mix, so a boat may be half empty. The harbour has only a certain number of boats. How small can the boats be? Take a size and count the boats. Too many? Then the boats must be larger. Enough? Then maybe smaller ones are enough too.', 'Kai classes jheel paar kar rahi hain. Classes mix nahi hoti, isliye koi boat aadhi khaali ja sakti hai. Kinare par ginti ki boats hain. Boat kitni chhoti ho sakti hai? Ek size lo aur boats gino. Zyada lagi? To boat badi chahiye. Kaafi hain? To shayad chhoti bhi chal jaye.'),
+    map: [[tr('Places in a boat', 'Boat mein jagah'), tr('Divisor <b class="ty">d</b>', 'Divisor <b class="ty">d</b>')], [tr('Boats for one class', 'Ek class ki boats'), '<b class="ta">⌈num / d⌉</b>'], [tr('Boats in the harbour', 'Kinare ki boats'), '<b class="tp">threshold</b>']],
+    trick: tr('A larger boat never needs more trips. So the answers go <b>no, no, yes, yes</b>, and we look for the first yes.', 'Badi boat se boats kabhi nahi badhti. Isliye answers <b>nahi, nahi, haan, haan</b> hote hain, aur hum pehla haan dhoondte hain.'),
+    when: [tr('“Smallest divisor, size, speed”', '“Sabse chhota divisor, size, speed”'), tr('The sum only goes down', 'Sum sirf ghat-ta hai'), tr('Rounded up division', 'Upar round wala division')],
+    trap: tr('rounding the wrong way. Use <b>(num + d − 1) / d</b>. Plain num / d forgets the last half empty boat.', 'galat round karna. <b>(num + d − 1) / d</b> likho. Sirf num / d aakhri aadhi khaali boat bhool jata hai.'),
+  },
+  legend: [['a', tr('Children', 'Bachche')], ['n', tr('Boat', 'Boat')], ['y', tr('Size we try', 'Size jo try kar rahe')], ['g', tr('Works', 'Chalta hai')]],
+  badge: (i) => ['BOATS', i.t],
+  ask: tr('Count the boats. Are there enough?', 'Boats gino. Kya kaafi hain?'),
+  choices: [[tr('Enough: try smaller', 'Kaafi: chhota try karo'), 'r = d', 'g'], [tr('Too many boats: go larger', 'Boats zyada lagi: bada karo'), 'l = d + 1', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '4, 7, 2, 12' }, { key: 'threshold', label: 'threshold', value: '7' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 5, 1, 100); return { a, t: int(r.threshold, 'Threshold', a.length, 1000) }; },
+  random() { const n = rand(3, 5); return { nums: randList(n, 2, 14).join(', '), threshold: String(rand(n, n * 2 + 2)) }; },
+  cam: { yaw: -.1, pitch: .66 },
+  code: `
+int smallestDivisor(int[] nums, int threshold) {
+    int l = 1, r = 0;                      //@init
+    for (int x : nums) r = Math.max(r, x); //@init
+    while (l < r) {
+        int d = l + (r - l) / 2;
+        int sum = 0;
+        for (int x : nums)                 //@ok,no
+            sum += (x + d - 1) / d; // up  //@ok,no
+        if (sum <= threshold) r = d;       //@ok
+        else l = d + 1;                    //@no
+    }
+    return l;                              //@done
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, big = Math.max(...a); let l = 1, r = big;
+    const boats = (d) => a.map((x) => Math.ceil(x / d)), sum = (v) => v.reduce((s, x) => s + x, 0);
+    const scene = (m, done) => {
+      const d = done || m, e = d ? boats(d) : null, long = d ? Math.max(...a.map((x) => Math.ceil(x / d) * d)) : big, U = 8 / Math.max(long, big), z = (i) => (i - n) * .98 + .5, many = e && Math.max(...e) > 14;
+      return [
+        ...a.flatMap((x, i) => [
+          Text(`x${i}`, -5.2, 0, z(i), x, 'm', { size: .46 }), Text(`b${i}`, 4.95, 0, z(i), e ? `${e[i]} boat${e[i] > 1 ? 's' : ''}` : '', 'b', { size: .4 }),
+          ...(!e || many ? [Box(`c${i}-0`, -4.4 + (x * U) / 2, 0, z(i), null, 'a', { w: x * U - .06, h: .3, d: .6 })] : Array.from({ length: e[i] }, (_, j) => {
+            const q = Math.min(d, x - j * d), x0 = -4.4 + j * d * U;
+            return [Tile(`t${i}-${j}`, x0 + (d * U) / 2, z(i), d * U - .08, .84, done ? 'g' : 'n'), Box(`c${i}-${j}`, x0 + (q * U) / 2, 0, z(i), q * U > .35 ? q : null, done ? 'g' : 'a', { w: q * U - .2, h: .3, d: .56 })];
+          }).flat()),
+        ]),
+        ...Answers(1, big, l, r, m, { t: 'PLACES IN A BOAT (d)', done, z: 1.6 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, threshold: t }, l: 'init', c: 'n', t: tr(`The boat size is between 1 and ${big}`, `Boat ka size 1 aur ${big} ke beech hai`), m: tr(`With size ${big} each class needs only one boat. That is ${n} boats, and ${t} are allowed.`, `Size ${big} mein har class ko sirf ek boat chahiye. Yani ${n} boats, aur ${t} allowed hain.`) });
+    while (l < r) {
+      const d = (l + r) >> 1, e = boats(d), q = sum(e), ok = q <= t;
+      S.push({ s: scene(d), v: { l, d, r, sum: q }, e: `${e.join(' + ')} = ${chip(q, 'b')}${op(ok ? '≤' : '&gt;')}${chip(t, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Size ${d} works with ${q} boats`, `Size ${d} chalta hai, ${q} boats`) : tr(`Size ${d} needs ${q} boats, too many`, `Size ${d} ko ${q} boats chahiye, zyada hain`),
+        m: ok ? tr(`Larger boats would work too, so they are settled. Is a size below ${d} also enough?`, `Badi boats bhi chalengi, unka faisla ho gaya. Kya ${d} se chhota size bhi kaafi hai?`) : tr(`Only ${t} boats are there. Smaller boats would need at least as many, so all sizes up to ${d} are out.`, `Sirf ${t} boats hain. Chhoti boats kam se kam itni hi lagengi, isliye ${d} tak ke saare size bahar.`) });
+      if (ok) r = d; else l = d + 1;
+    }
+    const e = boats(l), before = l > 1 ? sum(boats(l - 1)) : 0;
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', e: `${e.join(' + ')} = ${chip(sum(e), 'g')}${op('≤')}${chip(t, 'p')}`, t: tr(`The smallest divisor is ${l}`, `Sabse chhota divisor ${l} hai`), m: l > 1 ? tr(`${l} gives a sum of ${sum(e)}. With ${l - 1} it would be ${before}, more than ${t}.`, `${l} se sum ${sum(e)} aata hai. ${l - 1} se ${before} aata, ${t} se zyada.`) : tr(`Already d = 1 gives ${sum(e)}, and that is allowed.`, `d = 1 se hi ${sum(e)} aata hai, aur yeh allowed hai.`) });
+    return S;
+  },
+  unit: tr('divisors tried', 'divisors try kiye'),
+  slow: { name: tr('Try 1, 2, 3, …', '1, 2, 3, … try karo'), big: 'O(n · max)', grow: (n) => n * n, count: (_, S) => S.at(-1).v.answer },
+  fast: { name: tr('Halve the divisors', 'Divisors aadhe karo'), big: 'O(n log max)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('This is the same problem as Koko and her bananas, only told with other words.', 'Yeh Koko aur uske kelon wala hi problem hai, bas shabd alag hain.'),
+});
+</script>
+</body>
+</html>

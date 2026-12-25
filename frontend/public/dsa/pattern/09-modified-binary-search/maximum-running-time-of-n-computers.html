@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Running Time of N Computers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Running Time of N Computers', time: 'O(m log sum)', space: 'O(1)',
+  problem: tr('n computers share some batteries. You may swap them at any minute. How long can all computers run together?', 'n computers kuch batteries share karte hain. Kisi bhi minute badal sakte ho. Sab computers ek saath kitni der chal sakte hain?'),
+  idea: {
+    title: tr('Fill the time table', 'Time table bharo'),
+    story: tr('Draw one row for each computer and one column for each minute. Every cell needs power. Now lay the batteries into the table one after the other, like a long strip that goes on in the next row. A battery is never longer than one row, so it is never needed twice in the same minute.', 'Har computer ki ek row aur har minute ka ek column banao. Har cell ko power chahiye. Ab batteries ko ek ke baad ek table mein bichhao, lambi patti ki tarah jo agli row mein chalti rahe. Koi battery ek row se lambi nahi, isliye ek hi minute mein do jagah kabhi nahi chahiye.'),
+    map: [[tr('Table to fill', 'Jo table bharni hai'), tr('<b class="tp">n × T</b> cells', '<b class="tp">n × T</b> cells')], [tr('What a battery gives', 'Battery kitna deti hai'), '<b class="ta">min(battery, T)</b>'], [tr('All cells filled?', 'Sab cells bhare?'), tr('sum <b class="tg">≥ n · T</b>', 'sum <b class="tg">≥ n · T</b>')]],
+    trick: tr('A huge battery can only feed <b>one computer at a time</b>. So for time T it is worth at most T.', 'Bahut badi battery bhi ek waqt mein <b>sirf ek computer</b> chala sakti hai. Isliye time T ke liye uski value max T hai.'),
+    when: [tr('Longest time that still works', 'Sabse lamba time jo chale'), tr('Swapping is free', 'Badalna free hai'), tr('Shorter time is always easier', 'Kam time hamesha aasan')],
+    trap: tr('answering sum / n. With batteries 9, 1, 1 and two computers that is 5, but only 2 is possible.', 'sum / n answer dena. Batteries 9, 1, 1 aur do computers ho to 5 aata hai, par sirf 2 possible hai.'),
+  },
+  legend: [['a', tr('Battery', 'Battery')], ['r', tr('No power', 'Power nahi')], ['n', tr('Not usable', 'Kaam nahi aati')], ['y', tr('Time we try', 'Time jo try kar rahe')]],
+  badge: (i) => ['COMPUTERS', i.n],
+  ask: tr('Can the batteries fill the whole table?', 'Kya batteries poori table bhar sakti hain?'),
+  choices: [[tr('Yes: longer time', 'Haan: aur lamba time'), 'l = T', 'g'], [tr('No: shorter time', 'Nahi: kam time'), 'r = T − 1', 'r']],
+  inputs: [{ key: 'n', label: tr('Computers n (1 to 4)', 'Computers n (1 se 4)'), value: '2' }, { key: 'batteries', label: tr('Batteries (n to 6)', 'Batteries (n se 6)'), value: '9, 2, 1, 2, 2' }],
+  parse(r) { const n = int(r.n, 'n', 1, 4); return { n, a: ints(r.batteries, 'Batteries', n, 6, 1, 100) }; },
+  random() { const n = rand(2, 3), m = rand(n + 1, 6); return { n: String(n), batteries: randList(m, 1, 6).map((v) => (rand(0, 4) ? v : v + 5)).join(', ') }; },
+  cam: { yaw: -.1, pitch: .66 },
+  code: `
+long maxRunTime(int n, int[] batteries) {
+    long l = 1, r = 0;
+    for (int b : batteries) r += b;        //@init
+    r /= n;                                //@init
+    while (l < r) {
+        long T = (l + r + 1) / 2;          //@ok,no
+        long sum = 0;
+        for (int b : batteries)            //@ok,no
+            sum += Math.min(b, T);         //@ok,no
+        if (sum >= n * T) l = T;           //@ok
+        else r = T - 1;                    //@no
+    }
+    return l;                              //@done
+}`,
+  run({ n, a }) {
+    const S = [], total = a.reduce((s, x) => s + x, 0), last = Math.floor(total / n), tones = ['a', 'b', 'p', 'g', 'a', 'b']; let l = 1, r = last;
+    const scene = (m, done) => {
+      const T = done || m, big = Math.max(...a, T || 1), z = (i) => (i - n) * 1 + .45, U = Math.min(1.1, 5.4 / (T || last)), x0 = -.6, bu = 3.2 / big, dz = Math.min(.8, 4 / a.length), bz = (i) => (i - a.length) * dz + .5, out = [];
+      a.forEach((b, i) => {
+        const use = T ? Math.min(b, T) : b, rest = b - use, c = tones[i];
+        out.push(Box(`b${i}`, -5.6 + (use * bu) / 2, 0, bz(i), use, c, { w: use * bu, h: .3, d: dz * .78 }), Text(`bt${i}`, -6.1, 0, bz(i), b, 'm', { size: .38 }));
+        if (rest) out.push(Box(`w${i}`, -5.6 + use * bu + (rest * bu) / 2, 0, bz(i), null, 'n', { w: rest * bu, h: .1, d: dz * .78, o: .6 }));
+      });
+      if (!T) return [...out, Text('q', 2.4, 0, z(0) + n / 2, `${n} COMPUTERS`, 'm', { size: .55 }), ...Answers(1, last, l, r, m, { max: true, t: 'MINUTES T', done, z: 1.9 })];
+      let pos = 0; const hide = done ? {} : { tell: true };
+      for (let c = 0; c < n; c++) out.push(Tile(`row${c}`, x0 + (T * U) / 2, z(c), T * U + .06, .92, done ? 'g' : 'n'), Text(`rt${c}`, x0 + T * U + .6, 0, z(c), `PC ${c + 1}`, 'm', { size: .38 }));
+      a.forEach((b, i) => { let use = Math.min(b, T), part = 0; while (use > 0 && pos < n * T) { const c = Math.floor(pos / T), s = pos % T, w = Math.min(use, T - s); out.push(Box(`f${i}-${part++}`, x0 + (s + w / 2) * U, 0, z(c), w * U > .3 ? w : null, tones[i], { w: w * U - .07, h: .34, d: .76, ...hide })); pos += w; use -= w; } });
+      while (pos < n * T) { const c = Math.floor(pos / T), s = pos % T, w = T - s; out.push(Box(`m${c}`, x0 + (s + w / 2) * U, 0, z(c), null, 'r', { w: w * U - .07, h: .05, d: .76, tell: true })); pos += w; }
+      return [...out, ...Answers(1, last, l, r, m, { max: true, t: 'MINUTES T', done, z: 1.9 })];
+    };
+    S.push({ s: scene(null), v: { l, r, n }, l: 'init', c: 'n', t: tr(`At most ${last} minute${last === 1 ? '' : 's'}`, `Zyada se zyada ${last} minute`), m: tr(`All batteries together have ${total}. Shared by ${n} that is at most ${last}. But maybe not everything can be used.`, `Sab batteries milakar ${total}. ${n} mein baanto to max ${last}. Par shayad sab use na ho sake.`) });
+    while (l < r) {
+      const T = Math.floor((l + r + 1) / 2), u = a.map((b) => Math.min(b, T)), q = u.reduce((s, x) => s + x, 0), ok = q >= n * T, cap = a.some((b) => b > T);
+      S.push({ s: scene(T), v: { l, T, r }, e: `${u.join(' + ')} = ${chip(q, 'a')}${op(ok ? '≥' : '&lt;')}${chip(n * T, 'p')} = ${n} · ${T}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${T} minutes are possible`, `${T} minute possible hain`) : tr(`${T} minutes are too long`, `${T} minute zyada hain`),
+        m: ok ? tr(`All ${n * T} cells get power.${cap ? ` The largest battery counts only as ${T}.` : ''} Less time is possible too, so try more.`, `Saare ${n * T} cells ko power mili.${cap ? ` Sabse badi battery sirf ${T} gini jati hai.` : ''} Kam time bhi chalega, isliye zyada try karo.`) : tr(`${n * T - q} of ${n * T} cells stay without power.${cap ? ` The long battery cannot help, it feeds one computer at a time.` : ''}`, `${n * T} mein se ${n * T - q} cells bina power ke hain.${cap ? ` Lambi battery madad nahi kar sakti, ek waqt mein ek hi computer chalati hai.` : ''}`) });
+      if (ok) l = T; else r = T - 1;
+    }
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`All run for ${l} minute${l === 1 ? '' : 's'}`, `Sab ${l} minute chalte hain`), m: n > 1 ? tr('Read the table from left to right: where the colour changes in a row, that computer gets another battery.', 'Table ko left se right padho: row mein jahan rang badalta hai, wahan us computer ki battery badalti hai.') : tr('One computer can simply use the batteries one after the other.', 'Ek computer batteries ko bas ek ke baad ek use kar sakta hai.') });
+    return S;
+  },
+  unit: tr('times tried', 'time try kiye'),
+  slow: { name: tr('Play minute by minute', 'Minute minute chalao'), big: 'O(T · m log m)', grow: (n) => n * n, count: (_, S) => S.at(-1).v.answer },
+  fast: { name: tr('Search the time', 'Time search karo'), big: 'O(m log sum)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('We only ask if a time is possible. We never have to plan who gets which battery.', 'Hum sirf poochte hain ki time possible hai ya nahi. Kisko kaunsi battery, yeh plan nahi karna padta.'),
+});
+</script>
+</body>
+</html>

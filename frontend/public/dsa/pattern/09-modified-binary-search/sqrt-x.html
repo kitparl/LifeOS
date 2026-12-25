@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sqrt(x) · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sqrt(x)', time: 'O(log x)', space: 'O(1)',
+  problem: tr('What is the square root of x, rounded down? The built-in root is not allowed.', 'x ka square root kya hai, neeche round karke? Built-in root use nahi karna.'),
+  idea: {
+    title: tr('A square floor from x tiles', 'x tiles se square farsh'),
+    story: tr('You have x tiles and want to lay the largest full square. Guess a side length and multiply: a side of 7 needs 49 tiles. Do you have that many? Then 7 works, and maybe 8 as well. Not enough? Then 7 is out, and so is everything larger. The tiles left over do not matter.', 'Tumhare paas x tiles hain aur sabse bada poora square banana hai. Side ka andaza lagao aur multiply karo: side 7 ko 49 tiles chahiye. Itni hain? To 7 chalega, shayad 8 bhi. Kam hain? To 7 bahar, aur usse bade sab bhi. Bachi hui tiles se farq nahi padta.'),
+    map: [[tr('Side of the square', 'Square ki side'), '<b class="ty">mid</b>'], [tr('Tiles it needs', 'Kitni tiles chahiye'), '<b class="tb">mid × mid</b>'], [tr('Largest full square', 'Sabse bada poora square'), tr('Rounded down root', 'Neeche round kiya root')]],
+    trick: tr('You cannot calculate the root, but you can easily <b>test</b> a guess: just multiply.', 'Root calculate nahi kar sakte, par guess ko <b>test</b> karna aasan hai: bas multiply karo.'),
+    when: [tr('The opposite direction is easy', 'Ulti direction aasan hai'), tr('Largest value with f(v) ≤ x', 'Sabse badi value jisme f(v) ≤ x'), tr('No built-in function allowed', 'Built-in function mana hai')],
+    trap: tr('mid · mid as int. 46341 · 46341 is already too large, so write <b>(long) mid * mid</b>.', 'mid · mid ko int rakhna. 46341 · 46341 hi int se bada hai, isliye <b>(long) mid * mid</b> likho.'),
+  },
+  legend: [['b', tr('Tile', 'Tile')], ['r', tr('Missing', 'Kam hai')], ['g', tr('Works', 'Chalta hai')], ['y', tr('Side we try', 'Side jo try kar rahe')]],
+  badge: (i) => ['TILES', i.x],
+  ask: tr('Are there enough tiles for this square?', 'Is square ke liye tiles kaafi hain?'),
+  choices: [[tr('Enough: larger side', 'Kaafi: badi side'), 'l = mid', 'g'], [tr('Not enough: smaller side', 'Kam: chhoti side'), 'r = mid − 1', 'r']],
+  inputs: [{ key: 'x', label: tr('x (0 to 2147483647)', 'x (0 se 2147483647)'), value: '30' }],
+  parse: (r) => ({ x: int(r.x, 'x', 0, 2147483647) }),
+  random: () => ({ x: String(rand(0, 3) ? rand(5, 90) : rand(100, 5000)) }),
+  cam: { yaw: -.2, pitch: .78 },
+  code: `
+int mySqrt(int x) {
+    int l = 0;
+    int r = Math.min(x, 46340); // root of max int //@init
+    while (l < r) {
+        int mid = l + (r - l + 1) / 2; // round up //@ok,no
+        if ((long) mid * mid <= x)         //@ok
+            l = mid;                       //@ok
+        else
+            r = mid - 1;                   //@no
+    }
+    return l;                              //@done
+}`,
+  run({ x }) {
+    const S = [], last = Math.min(x, 46340), W = 4.6; let l = 0, r = last;
+    const floor = (m, done) => {
+      if (m === 0) return [Text('zero', 0, 0, -1.2, '0 × 0 = 0', 'm', { size: .6 })];
+      const q = W / m, z0 = -3.9, need = m * m, have = Math.min(need, x), out = [Tile('sq', 0, z0 + W / 2, W + .2, W + .2, done ? 'g' : 'y', { o: .8 }), Text('sz', -W / 2 - 1.5, 0, z0 + W / 2, `side ${m}`, done ? 'g' : 'y', { size: .5 }), Text('need', W / 2 + 1.9, 0, z0 + W / 2 - .4, `needs ${need}`, 'm', { size: .46 }), Text('have', W / 2 + 1.9, 0, z0 + W / 2 + .4, `have ${x}`, 'b', { size: .46 })];
+      if (m <= 10) for (let i = 0; i < need; i++) { const laid = i < have, at = [-W / 2 + (i % m) * q + q / 2, 0, z0 + Math.floor(i / m) * q + q / 2]; out.push(Box(`t${i}`, ...at, null, laid ? (done ? 'g' : 'b') : 'r', { w: q * .9, d: q * .9, h: laid ? .16 : .03, ...(done ? {} : { tell: true }) })); }
+      else { const d = (have / need) * W; out.push(Box('laid', 0, 0, z0 + d / 2, null, done ? 'g' : 'b', { w: W, h: .16, d: Math.max(.05, d - .05), ...(done ? {} : { tell: true }) })); if (have < need && W - d > .1) out.push(Box('miss', 0, 0, z0 + d + (W - d) / 2, null, 'r', { w: W, h: .03, d: W - d - .05, tell: true })); }
+      return out;
+    };
+    const scene = (m, done) => [...(done != null || m != null ? floor(done ?? m, done != null) : [Text('ask', 0, 0, -1.6, `${x} TILES`, 'b', { size: .9 })]), ...Answers(0, last, l, r, m, { max: true, t: 'SIDE LENGTH', done, z: 2 })];
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`The side is between 0 and ${last}`, `Side 0 aur ${last} ke beech hai`), m: x > 46340 ? tr('More than 46340 is never possible for an int. That keeps the search short.', 'int ke liye 46340 se zyada kabhi possible nahi. Isse search chhota rehta hai.') : tr(`${x} tiles in one line would be a side of ${x} with only one row. More is impossible.`, `${x} tiles ek line mein rakho to side ${x} hogi, par sirf ek row. Isse zyada mumkin nahi.`) });
+    while (l < r) {
+      const m = l + ((r - l + 1) >> 1), q = m * m, ok = q <= x;
+      S.push({ s: scene(m), v: { l, mid: m, r }, e: `${chip(m, 'y')} × ${chip(m, 'y')} = ${q}${op(ok ? '≤' : '&gt;')}${chip(x, 'b')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Side ${m} works`, `Side ${m} chalti hai`) : tr(`Side ${m} is too large`, `Side ${m} zyada badi hai`),
+        m: ok ? tr(`${q} tiles are used, ${x - q} left over. Every smaller side works too, so only larger ones are interesting.`, `${q} tiles lagi, ${x - q} bachi. Har chhoti side bhi chalegi, isliye sirf badi dekhni hain.`) : tr(`${q - x} tile${q - x === 1 ? ' is' : 's are'} missing. So ${m} and every larger side is out.`, `${q - x} tiles kam hain. Isliye ${m} aur har badi side bahar.`) });
+      if (ok) l = m; else r = m - 1;
+    }
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`The root of ${x} is ${l}`, `${x} ka root ${l} hai`), m: tr(`${l} × ${l} = ${l * l} fits, ${l + 1} × ${l + 1} = ${(l + 1) * (l + 1)} does not. ${x - l * l} tile${x - l * l === 1 ? ' is' : 's are'} left over.`, `${l} × ${l} = ${l * l} fit hai, ${l + 1} × ${l + 1} = ${(l + 1) * (l + 1)} nahi. ${x - l * l} tiles bachi.`) });
+    return S;
+  },
+  unit: tr('sides tried', 'sides try ki'),
+  slow: { name: tr('Try 1, 2, 3, …', '1, 2, 3, … try karo'), big: 'O(√x)', grow: (n) => Math.sqrt(n), count: (_, S) => S.at(-1).v.answer + 1 },
+  fast: { name: tr('Halve the sides', 'Sides aadhi karo'), big: 'O(log x)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('For small x both are fast. For two billion it is 46340 tries against 16.', 'Chhote x ke liye dono tez hain. Do arab ke liye 46340 try ke mukable sirf 16.'),
+});
+</script>
+</body>
+</html>

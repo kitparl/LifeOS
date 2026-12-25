@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Search in Rotated Sorted Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Search in Rotated Sorted Array', time: 'O(log n)', space: 'O(1)',
+  problem: tr('A sorted list was cut once and the back part moved to the front. At which index is the target?', 'Sorted list ko ek jagah kaat kar peeche wala hissa aage laga diya. Target kis index par hai?'),
+  idea: {
+    title: tr('A train joined the wrong way', 'Galat judi hui train'),
+    story: tr('The coaches of a train are numbered in order. In the yard the back half was joined in front. You stand at the middle coach. One of the two sides is still in perfect order, because there is only one wrong joint. Read the first and last number of that side: your coach is in there, or it is on the other side.', 'Train ke coach number order mein the. Yard mein peeche wala hissa aage jod diya. Tum beech wale coach par ho. Do mein se ek side bilkul order mein hai, kyunki galat jod sirf ek hai. Us side ka pehla aur aakhri number padho: tumhara coach usme hai, warna doosri side mein.'),
+    map: [[tr('Side in order', 'Order wali side'), tr('<b class="tp">nums[l] ≤ nums[mid]</b>: left', '<b class="tp">nums[l] ≤ nums[mid]</b>: left')], [tr('First and last coach', 'Pehla aur aakhri coach'), tr('Is the target between them?', 'Target inke beech hai?')], [tr('Wrong joint', 'Galat jod'), tr('Always in the other side', 'Hamesha doosri side mein')]],
+    trick: tr('The yellow wall is as high as the target. It is inside the ordered side when the wall is <b>between its lowest and highest bar</b>.', 'Peeli deewar target jitni unchi hai. Woh order wali side ke <b>sabse chhote aur sabse bade bar ke beech</b> ho, to target wahin hai.'),
+    when: [tr('Sorted, then rotated', 'Sorted, phir rotated'), tr('No repeated values', 'Koi value repeat nahi'), tr('O(log n) is asked', 'O(log n) maanga hai')],
+    trap: tr('using < instead of <b>≤</b> in nums[l] ≤ nums[mid]. With two numbers left, l and mid are the same place.', 'nums[l] ≤ nums[mid] mein <b>≤</b> ki jagah < likhna. Do number bachein to l aur mid ek hi jagah hote hain.'),
+  },
+  legend: [['y', tr('Middle and target height', 'Beech wala, target ki unchai')], ['p', tr('Side in order', 'Order wali side')]],
+  badge: (i) => ['FIND', i.t],
+  ask: tr('Look at the side in order. Where can the target be?', 'Order wali side dekho. Target kahan ho sakta hai?'),
+  choices: [[tr('← Go left', '← Left jao'), 'r = mid − 1', 'b'], [tr('✓ Found', '✓ Mil gaya'), 'return mid', 'g'], [tr('Go right →', 'Right jao →'), 'l = mid + 1', 'a']],
+  inputs: [{ key: 'nums', label: tr('Rotated sorted numbers, no repeats (1 to 11)', 'Rotated sorted numbers, bina repeat (1 se 11)'), value: '14, 17, 20, 24, 28, 1, 3, 6, 9, 11' }, { key: 'target', label: 'target', value: '6' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 11, -10000, 10000), drops = a.filter((v, i) => i && v < a[i - 1]).length;
+    if (new Set(a).size < a.length || drops > 1 || (drops && a.at(-1) > a[0])) throw bad('Use a sorted list without repeats, cut once. Example: 7, 9, 1, 3.', 'Bina repeat wali sorted list do jo ek baar kati ho. Example: 7, 9, 1, 3.');
+    return { a, t: int(r.target, 'Target', -10000, 10000) };
+  },
+  random() { const s = [...new Set(randList(14, 1, 50))].sort((x, y) => x - y).slice(0, 10), k = rand(1, s.length - 1), a = [...s.slice(k), ...s.slice(0, k)]; return { nums: a.join(', '), target: String(rand(0, 4) ? a[rand(0, a.length - 1)] : rand(1, 50)) }; },
+  cam: { yaw: -.12, pitch: .4 },
+  code: `
+int search(int[] nums, int target) {
+    int l = 0, r = nums.length - 1;        //@init
+    while (l <= r) {
+        int mid = l + (r - l) / 2;
+        if (nums[mid] == target) return mid; //@hit
+        if (nums[l] <= nums[mid]) {        //@lo
+            // left side is in order
+            if (nums[l] <= target && target < nums[mid]) //@lo
+                r = mid - 1;               //@loIn
+            else l = mid + 1;              //@loOut
+        } else {
+            // right side is in order
+            if (nums[mid] < target && target <= nums[r]) //@ro
+                l = mid + 1;               //@roIn
+            else r = mid - 1;              //@roOut
+        }
+    }
+    return -1;                             //@none
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length; let l = 0, r = n - 1;
+    const scene = (m, p, q, done) => [
+      ...Halves('v', a, l, r, m, { bars: true, mt: done ? 'g' : 'y', level: done ? null : [t, t], c: (i) => (p != null && i >= p && i <= q ? 'p' : 'n') }),
+      p != null && Tile('ord', (X(p, n) + X(q, n)) / 2, .1, (q - p + 1) * 1.08, 1.7, 'p'), p != null && Text('rng', (X(p, n) + X(q, n)) / 2, 0, 1.9, `IN ORDER: ${a[p]} … ${a[q]}`, 'p', { size: .4 }),
+    ];
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`Find ${t}`, `${t} dhoondo`), m: a[0] > a[n - 1] ? tr('Two rising ramps with one drop between them. Whatever middle we take, the drop can only be on one side of it.', 'Do chadhti dhalaan aur beech mein ek girawat. Beech kahin bhi lo, girawat sirf ek taraf hi ho sakti hai.') : tr('This list has no drop at all. The same code still works.', 'Is list mein koi girawat nahi hai. Wahi code phir bhi chalta hai.') });
+    while (l <= r) {
+      const m = (l + r) >> 1;
+      if (a[m] === t) {
+        S.push({ s: scene(m), v: { l, mid: m, r }, l: 'hit', c: 'g', p: 1, t: tr('The middle is the target', 'Beech wala hi target hai'), m: tr(`nums[${m}] is ${t}.`, `nums[${m}] = ${t} hai.`) });
+        S.push({ s: scene(m, null, null, true), v: { answer: m }, l: 'hit', c: 'g', t: tr(`Found at index ${m}`, `Index ${m} par mil gaya`), m: tr(`${S.length - 1} looks for ${n} numbers, although the list was cut.`, `${n} numbers ke liye ${S.length - 1} look, jabki list kati hui thi.`) }); return S;
+      }
+      const lo = a[l] <= a[m], [p, q] = lo ? [l, m] : [m, r], inside = t >= a[p] && t <= a[q], left = lo === inside;
+      S.push({ s: scene(m, p, q), v: { l, mid: m, r, 'nums[mid]': a[m] }, e: `${chip(a[p], 'p')}${op('≤')}${chip(t, 'y')}${op('≤')}${chip(a[q], 'p')} ${inside ? '✓' : '✗'}`, l: lo ? ['lo', inside ? 'loIn' : 'loOut'] : ['ro', inside ? 'roIn' : 'roOut'], c: left ? 'b' : 'a', p: left ? 0 : 2, t: left ? tr('Go left', 'Left jao') : tr('Go right', 'Right jao'),
+        m: inside ? tr(`The ${lo ? 'left' : 'right'} side is in order and ${t} fits between ${a[p]} and ${a[q]}. So it can only be there.`, `${lo ? 'Left' : 'Right'} side order mein hai aur ${t}, ${a[p]} aur ${a[q]} ke beech aata hai. Isliye wahin ho sakta hai.`) : tr(`The ${lo ? 'left' : 'right'} side goes from ${a[p]} to ${a[q]}. ${t} is not in there, so drop that whole side.`, `${lo ? 'Left' : 'Right'} side ${a[p]} se ${a[q]} tak hai. ${t} usme nahi, isliye poori side chhodo.`) });
+      if (left) r = m - 1; else l = m + 1;
+    }
+    S.push({ s: scene(null), v: { answer: -1 }, l: 'none', c: 'r', t: tr(`${t} is not in the list`, `${t} list mein nahi hai`), m: tr('l has passed r, nothing is left to look at. Return −1.', 'l, r se aage nikal gaya, dekhne ko kuch nahi bacha. −1 return karo.') });
+    return S;
+  },
+  unit: tr('numbers opened', 'numbers khole'),
+  slow: { name: tr('Look at every number', 'Har number dekho'), big: 'O(n)', grow: (n) => n, count: ({ a, t }) => (a.indexOf(t) + 1 || a.length) },
+  fast: { name: tr('Trust the ordered side', 'Order wali side par bharosa'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('Finding the drop first and then searching one ramp also works, but needs two searches.', 'Pehle girawat dhoondo, phir ek dhalaan mein search karo: yeh bhi chalta hai, par do search lagte hain.'),
+});
+</script>
+</body>
+</html>

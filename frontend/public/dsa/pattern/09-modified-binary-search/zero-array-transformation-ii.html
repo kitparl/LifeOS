@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zero Array Transformation II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Zero Array Transformation II', time: 'O((n + q) log q)', space: 'O(n)',
+  problem: tr('Query i may lower each number in its range by 0 up to val. How many queries, in order, are needed to make all numbers 0?', 'Query i apni range ke har number ko 0 se val tak ghata sakti hai. Sab numbers 0 karne ke liye order mein kitni queries chahiye?'),
+  idea: {
+    title: tr('Workers clear the snow', 'Workers barf hatate hain'),
+    story: tr('Snow lies in front of every house, higher here and lower there. Workers arrive one after the other. Each clears a certain part of the street, up to a certain height. How many must come until everything is clear? Do not wait and watch. Ask: “If the first 3 came, would it be enough?” More workers never make it worse.', 'Har ghar ke saamne barf hai, kahin zyada kahin kam. Workers ek ke baad ek aate hain. Har ek gali ka ek hissa, ek tay unchai tak saaf karta hai. Kitne aane chahiye ki sab saaf ho? Khade hokar mat dekho. Poocho: “Pehle 3 aayein to kaafi hai?” Zyada workers se kaam kabhi bigadta nahi.'),
+    map: [[tr('Snow at house i', 'Ghar i par barf'), '<b class="tp">nums[i]</b>'], [tr('What the first k can clear', 'Pehle k kitna hata sakte hain'), tr('Sum of <b class="tb">val</b> over i', 'i par <b class="tb">val</b> ka sum')], [tr('Enough?', 'Kaafi hai?'), tr('cover <b class="tg">≥ nums[i]</b> everywhere', 'har jagah cover <b class="tg">≥ nums[i]</b>')]],
+    trick: tr('Write +val where a range begins and −val just behind its end. One walk with a <b>running sum</b> gives the cover of every house.', 'Range ke shuru par +val aur ant ke theek baad −val likho. Ek chakkar ka <b>running sum</b> har ghar ka cover de deta hai.'),
+    when: [tr('“Smallest number of first queries”', '“Pehli kitni queries kam se kam”'), tr('More is never worse', 'Zyada se kabhi nuksaan nahi'), tr('Many range updates', 'Bahut range updates')],
+    trap: tr('forgetting the case that all queries are not enough. Test all of them first and return <b>−1</b>.', 'yeh bhoolna ki saari queries bhi kam pad sakti hain. Pehle sab test karo aur <b>−1</b> return karo.'),
+  },
+  legend: [['p', tr('Snow (nums)', 'Barf (nums)')], ['b', tr('Cleared by the first k', 'Pehle k ka kaam')], ['r', tr('Not enough', 'Kam pada')], ['y', tr('k we try', 'k jo try kar rahe')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Is the orange bar at least as high as the purple one everywhere?', 'Kya orange bar har jagah purple jitna uncha hai?'),
+  choices: [[tr('Enough: try fewer', 'Kaafi: kam try karo'), 'r = k', 'g'], [tr('Not enough: more', 'Kam hai: zyada chahiye'), 'l = k + 1', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 7)', 'Numbers (1 se 7)'), value: '3, 1, 4, 2, 2' }, { key: 'queries', label: tr('Queries “l r val” (1 to 6)', 'Queries “l r val” (1 se 6)'), value: '0 2 2, 2 4 2, 0 1 1, 1 3 1, 2 2 1, 0 4 3' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 7, 0, 99), q = r.queries.split(',').map((s) => s.trim().split(/\s+/).map((v) => int(v, 'Queries', 0, 99)));
+    if (q.length > 6) throw bad('Use at most 6 queries.', 'Zyada se zyada 6 queries daalo.');
+    if (q.some((v) => v.length !== 3 || v[0] > v[1] || v[1] >= a.length || !v[2])) throw bad(`Write each query as l r val, for example 0 1 2. l and r go from 0 to ${a.length - 1}, val from 1.`, `Har query l r val likho, jaise 0 1 2. l aur r 0 se ${a.length - 1} tak, val 1 se.`);
+    return { a, q };
+  },
+  random() { const n = rand(3, 6), m = rand(4, 6); return { nums: randList(n, 0, 5).join(', '), queries: Array.from({ length: m }, () => { const l = rand(0, n - 1); return `${l} ${rand(l, n - 1)} ${rand(1, 4)}`; }).join(', ') }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2300,
+  code: `
+int minZeroArray(int[] nums, int[][] queries) {
+    int l = 0, r = queries.length;
+    if (!enough(nums, queries, r)) return -1; //@all
+    while (l < r) {
+        int k = (l + r) / 2;
+        if (enough(nums, queries, k)) r = k; //@ok
+        else l = k + 1;                    //@no
+    }
+    return l;                              //@done
+}
+boolean enough(int[] nums, int[][] queries, int k) {
+    int[] diff = new int[nums.length + 1];
+    for (int i = 0; i < k; i++) {
+        diff[queries[i][0]] += queries[i][2]; //@all,ok,no
+        diff[queries[i][1] + 1] -= queries[i][2]; //@all,ok,no
+    }
+    int cover = 0;
+    for (int i = 0; i < nums.length; i++) {
+        cover += diff[i];                  //@all,ok,no
+        if (cover < nums[i]) return false; //@all,ok,no
+    }
+    return true;
+}`,
+  run({ a, q }) {
+    const S = [], n = a.length, m = q.length, G = 1.7, cover = (k) => a.map((_, i) => q.slice(0, k).reduce((s, [l, r, v]) => s + (i >= l && i <= r ? v : 0), 0)), top = Math.max(1, ...a, ...cover(m)), H = (v) => Math.max(.05, (v / top) * 1.5), z = (i) => (i - m) * .72 - .1; let l = 0, r = m;
+    const scene = (k, c, done) => { const cv = k == null ? null : cover(k); return [
+      ...q.map(([p, e, v], i) => Box(`q${i}`, (X(p, n, G) + X(e, n, G)) / 2, 0, z(i), `${i + 1}.  −${v}`, k != null && i < k ? (done ? 'g' : 'b') : 'n', { w: (e - p + 1) * G - .2, h: .12, d: .58, o: k != null && i >= k ? .25 : 1 })),
+      ...a.map((v, i) => Box(`n${i}`, X(i, n, G) - (cv ? .37 : 0), 0, .9, v, 'p', { w: .7, h: H(v), d: .6 })), ...(cv ? cv.map((v, i) => Box(`c${i}`, X(i, n, G) + .37, 0, .9, v, done ? 'g' : 'b', { w: .7, h: H(v), d: .6, ...(v < a[i] ? { told: 'r' } : {}) })) : []),
+      ...a.map((_, i) => Text(`i${i}`, X(i, n, G), 0, 1.65, i)), ...Answers(0, m, l, r, c, { t: 'FIRST k QUERIES', done, z: 2.9 }),
+    ]; };
+    const low = (cv) => a.findIndex((v, i) => cv[i] < v);
+    S.push({ s: scene(null, null), v: { n, queries: m }, l: 'all', c: 'n', t: tr(`${m} queries, one bar each`, `${m} queries, har ek ki ek patti`), m: tr('Behind the numbers lie the queries, number 1 at the back. Each bar shows its range and how much it can take away.', 'Numbers ke peeche queries hain, number 1 sabse peeche. Har patti apni range aur kitna ghata sakti hai, dikhati hai.') });
+    const step = (k, tag) => {
+      const cv = cover(k), i = low(cv), ok = i < 0;
+      S.push({ s: scene(k, k), v: { l, k, r }, ...(ok ? {} : { e: `${op('place', 'jagah')} ${i}: ${chip(cv[i], 'r')}${op('&lt;')}${chip(a[i], 'p')}` }), l: tag || (ok ? 'ok' : 'no'), c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(k === m ? `All ${m} queries are enough` : `The first ${k} ${k === 1 ? 'is' : 'are'} enough`, k === m ? `Saari ${m} queries kaafi hain` : `Pehli ${k} kaafi hain`) : tr(k === m ? `Even all ${m} are not enough` : `The first ${k} ${k === 1 ? 'is' : 'are'} not enough`, k === m ? `Saari ${m} bhi kaafi nahi` : `Pehli ${k} kaafi nahi`),
+        m: ok ? tr('The cover reaches every number. Each query may take less than val, so too much cover is no problem.', 'Cover har number tak pahunchta hai. Query val se kam bhi ghata sakti hai, isliye zyada cover se dikkat nahi.') : tr(`At place ${i} only ${cv[i]} can be taken away, but the number is ${a[i]}.`, `Jagah ${i} par sirf ${cv[i]} ghat sakta hai, par number ${a[i]} hai.`) });
+      return ok;
+    };
+    if (!step(m, 'all')) { S.push({ s: scene(m, null), v: { answer: -1 }, l: 'all', c: 'r', t: tr('It is impossible', 'Yeh mumkin nahi'), m: tr('There are no more queries, so the numbers can never all be 0. Return −1.', 'Aur queries nahi hain, isliye sab kabhi 0 nahi ho sakte. −1 return karo.') }); return S; }
+    while (l < r) { const k = (l + r) >> 1; if (step(k)) r = k; else l = k + 1; }
+    S.push({ s: scene(l, null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`${l} quer${l === 1 ? 'y is' : 'ies are'} needed`, `${l} queries chahiye`), m: l ? tr(`With the first ${l} every number can become 0. With ${l - 1} it was not possible.`, `Pehli ${l} se har number 0 ho sakta hai. ${l - 1} se mumkin nahi tha.`) : tr('All numbers are already 0, so no query is needed.', 'Saare numbers pehle se 0 hain, koi query nahi chahiye.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Check after every query', 'Har query ke baad check'), big: 'O(n · q)', grow: (n) => n * n, count: (_, S) => { const v = S.at(-1).v.answer; return v < 0 ? S[0].v.queries : v + 1; } },
+  fast: { name: tr('Search k', 'k search karo'), big: 'O((n + q) log q)', grow: (n) => 2 * n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('With 100,000 numbers and queries: 17 checks instead of up to 100,000.', '100,000 numbers aur queries: 100,000 tak ke bajaye sirf 17 checks.'),
+});
+</script>
+</body>
+</html>

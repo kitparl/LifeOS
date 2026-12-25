@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Missing Positive Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Missing Positive Number', time: 'O(log n)', space: 'O(1)',
+  problem: tr('Some positive numbers are missing in a sorted list. Which is the k-th missing one?', 'Sorted list mein kuch positive numbers gayab hain. k-th gayab number kaunsa hai?'),
+  idea: {
+    title: tr('Empty plots in a street', 'Gali mein khaali plot'),
+    story: tr('House numbers go 1, 2, 3 and so on, but some plots are empty. The third house has number 7. If no plot were empty, it would have number 3. So 4 plots before it are empty. You did not count a single plot: house number minus place tells you everything.', 'Gali mein ghar number 1, 2, 3 aise chalte hain, par kuch plot khaali hain. Teesre ghar ka number 7 hai. Koi plot khaali na hota to number 3 hota. Yani usse pehle 4 plot khaali hain. Tumne ek bhi plot nahi gina: ghar ka number minus jagah sab bata deta hai.'),
+    map: [[tr('Number it should have', 'Jo number hona chahiye tha'), 'mid + 1'], [tr('Empty plots before it', 'Usse pehle khaali plot'), '<b class="tp">arr[mid] − (mid + 1)</b>'], [tr('The answer', 'Answer'), tr('<b class="tg">l + k</b>', '<b class="tg">l + k</b>')]],
+    trick: tr('l houses stand before the k-th empty plot. So its number is <b>l houses + k empty plots</b>.', 'k-th khaali plot se pehle l ghar hain. Isliye uska number hai <b>l ghar + k khaali plot</b>.'),
+    when: [tr('What is missing in a sorted list?', 'Sorted list mein kya gayab hai?'), tr('Value and index drift apart', 'Value aur index ka farq badhta hai'), tr('Less than O(n) wanted', 'O(n) se kam chahiye')],
+    trap: tr('returning arr[r] + something. If k plots are missing before the first house, there is no such house. <b>l + k</b> always works.', 'arr[r] + kuch return karna. Agar pehle ghar se pehle hi k gayab hon, to aisa ghar hai hi nahi. <b>l + k</b> hamesha chalta hai.'),
+  },
+  legend: [['y', tr('House we look at', 'Jo ghar dekh rahe')], ['p', tr('Empty plots before it', 'Usse pehle khaali plot')], ['g', tr('Answer', 'Answer')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Are there enough empty plots before this house?', 'Is ghar se pehle kaafi khaali plot hain?'),
+  choices: [[tr('Fewer than k: go right', 'k se kam: right jao'), 'l = mid + 1', 'a'], [tr('k or more: here or left', 'k ya zyada: yahin ya left'), 'r = mid', 'b']],
+  inputs: [{ key: 'arr', label: tr('Rising numbers (1 to 9)', 'Badhte numbers (1 se 9)'), value: '2, 3, 4, 7, 11, 13, 14' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) {
+    const a = sorted(ints(r.arr, 'Numbers', 1, 9, 1, 1000), 'Numbers');
+    if (new Set(a).size < a.length) throw bad('Use every number only once.', 'Har number sirf ek baar daalo.');
+    return { a, k: int(r.k, 'k', 1, 1000) };
+  },
+  random() { const a = [...new Set(randList(9, 1, 16))].sort((x, y) => x - y).slice(0, 8); return { arr: a.join(', '), k: String(rand(1, Math.max(3, a.at(-1) - a.length + 1))) }; },
+  cam: { yaw: -.06, pitch: .62 },
+  code: `
+int findKthPositive(int[] arr, int k) {
+    int l = 0, r = arr.length;             //@init
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        // missing numbers before arr[mid]
+        int gone = arr[mid] - (mid + 1);   //@less,more
+        if (gone < k) l = mid + 1;         //@less
+        else r = mid;                      //@more
+    }
+    return l + k;                          //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, N = Math.max(a[n - 1], n + k), street = N <= 20, G = street ? Math.min(.9, 12 / N) : 1, has = new Map(a.map((v, i) => [v, i])), at = (v) => X(v - 1, N, G); let l = 0, r = n;
+    const scene = (m, done) => {
+      const ans = done ? l + k : null; let e = 0;
+      return [
+        ...(street ? Array.from({ length: N }, (_, i) => i + 1).map((v) => {
+          const h = has.get(v); if (h === undefined) e++;
+          return h !== undefined ? Box(`h${v}`, at(v), 0, -1.3, v, h === m ? 'y' : 'n', { w: G * .86, d: .7, h: .95, o: done || (h >= l && h < r) ? 1 : .4 }) : Box(`h${v}`, at(v), 0, -1.3, v, v === ans ? 'g' : (m != null && v < a[m]) || (done && v < ans) ? 'p' : 'n', { w: G * .86, d: .7, h: v === ans ? .5 : .1, o: v <= ans || (m != null && v < a[m]) ? 1 : .45, ...((m != null && v < a[m]) || (done && v <= ans) ? { sub: `#${e}` } : {}) });
+        }) : [Text('far', 0, 0, -1.3, done ? `${l} HOUSES + ${k} EMPTY PLOTS = ${l + k}` : `NUMBERS 1 … ${N}`, done ? 'g' : 'm', { size: .5 })]),
+        ...a.map((v, i) => Box(`v${i}`, X(i, n + 1), 0, 1.5, v, i === m ? 'y' : 'n', { h: .7, o: done || (i >= l && i < r) ? 1 : .25, ...(i === m ? { sub: `${v - i - 1} empty` } : { sub: `#${i + 1}` }) })),
+        ...(done ? [street && Pin('ans', at(ans), .95, -1.3, 'ANSWER', 'g')] : [[l, 'L', 'a'], [r, 'R', 'b'], [m, 'MID', 'y']].filter(([i]) => i != null).map(([i, s, c]) => Pin(`p${s}`, X(i, n + 1), i < n ? .7 : .1, 1.5, s, c))),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, k }, l: 'init', c: 'n', t: tr(`Find empty plot number ${k}`, `Khaali plot number ${k} dhoondo`), m: tr(`In front are the ${n} houses with their place. If nothing were missing, number and place would be equal.`, `Aage ${n} ghar hain, apni jagah ke saath. Kuch gayab na hota to number aur jagah barabar hote.`) });
+    while (l < r) {
+      const m = (l + r) >> 1, gone = a[m] - m - 1, less = gone < k;
+      S.push({ s: scene(m), v: { l, mid: m, r, gone }, e: `${chip(a[m], 'y')} − ${m + 1} = ${chip(gone, 'p')}${op(less ? '&lt;' : '≥')}${chip(k, 'g')}`, l: less ? 'less' : 'more', c: less ? 'a' : 'b', p: less ? 0 : 1, t: less ? tr(`Only ${gone} empty before ${a[m]}: go right`, `${a[m]} se pehle sirf ${gone} khaali: right jao`) : tr(`${gone} empty before ${a[m]}: here or left`, `${a[m]} se pehle ${gone} khaali: yahin ya left`),
+        m: less ? tr(`House ${a[m]} is on place ${m + 1}, so ${gone} plots before it are empty. Number ${k} must come after this house.`, `Ghar ${a[m]} jagah ${m + 1} par hai, yani usse pehle ${gone} plot khaali. Number ${k} is ghar ke baad aayega.`) : tr(`House ${a[m]} is on place ${m + 1}, so ${gone} plots before it are empty. Number ${k} is one of them.`, `Ghar ${a[m]} jagah ${m + 1} par hai, yani usse pehle ${gone} plot khaali. Number ${k} unhi mein se ek hai.`) });
+      if (less) l = m + 1; else r = m;
+    }
+    S.push({ s: scene(null, true), v: { answer: l + k }, l: 'done', c: 'g', e: `${l} + ${k} = ${chip(l + k, 'g')}`, t: tr(`The answer is ${l + k}`, `Answer ${l + k} hai`), m: tr(`Before it stand ${l} house${l === 1 ? '' : 's'}, and it is empty plot number ${k}. Together that is number ${l + k}.`, `Usse pehle ${l} ghar hain, aur yeh khaali plot number ${k} hai. Milakar number ${l + k}.`) });
+    return S;
+  },
+  unit: tr('numbers opened', 'numbers khole'),
+  slow: { name: tr('Count the gaps from 1', '1 se gaps gino'), big: 'O(n + k)', grow: (n) => 2 * n, count: ({ a, k }) => { let v = 0, c = 0; while (c < k) if (!a.includes(++v)) c++; return v; } },
+  fast: { name: tr('Number minus place', 'Number minus jagah'), big: 'O(log n)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('The number of empty plots never goes down along the street. That is why binary search works here.', 'Gali mein aage badho to khaali plot ki ginti kabhi kam nahi hoti. Isliye yahan binary search chalta hai.'),
+});
+</script>
+</body>
+</html>

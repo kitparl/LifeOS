@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Robber IV · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'House Robber IV', time: 'O(n log max)', space: 'O(1)',
+  problem: tr('Rob at least k houses, never two neighbours. Make the most expensive robbed house as cheap as possible.', 'Kam se kam k ghar looto, do padosi kabhi nahi. Loota hua sabse mehnga ghar jitna ho sake sasta rakho.'),
+  idea: {
+    title: tr('How long must the ladder be?', 'Seedhi kitni lambi chahiye?'),
+    story: tr('A thief brings one ladder. With a ladder of height 5 he can climb into every house up to 5. He carries it past the street, takes the first house he can reach, skips its neighbour and goes on. Did he get k houses? Then a shorter ladder may do as well. If not, he needs a longer one.', 'Chor ek hi seedhi laata hai. 5 unchi seedhi se 5 tak ke har ghar mein ghus sakta hai. Gali mein chalte hue pehla ghar jo pahunch mein ho woh leta hai, uska padosi chhodta hai aur aage badhta hai. k ghar mil gaye? To chhoti seedhi bhi chal sakti hai. Nahi mile? To lambi chahiye.'),
+    map: [[tr('Ladder height', 'Seedhi ki unchai'), tr('Capability <b class="ty">mid</b>', 'Capability <b class="ty">mid</b>')], [tr('House in reach', 'Pahunch wala ghar'), '<b class="tg">nums[i] ≤ mid</b>'], [tr('Skip the neighbour', 'Padosi chhodo'), 'i += 2']],
+    trick: tr('Always take the <b>first house you can reach</b>. Waiting for a later one never gives more houses.', 'Hamesha <b>pehla ghar jo pahunch mein ho</b> woh lo. Baad wale ka intezaar karne se kabhi zyada ghar nahi milte.'),
+    when: [tr('Minimise the largest one taken', 'Sabse bade liye hue ko minimum karo'), tr('Never two neighbours', 'Do padosi kabhi nahi'), tr('“At least k”', '“Kam se kam k”')],
+    trap: tr('sorting the houses and taking the k cheapest. They may be neighbours.', 'gharon ko sort karke k sabse saste lena. Woh padosi ho sakte hain.'),
+  },
+  legend: [['y', tr('Ladder height', 'Seedhi ki unchai')], ['g', tr('Robbed', 'Loota')], ['n', tr('Too high or a neighbour', 'Zyada uncha ya padosi')]],
+  badge: (i) => ['HOUSES', i.k],
+  ask: tr('Walk from the left. Can he get k houses?', 'Left se chalo. Kya k ghar mil sakte hain?'),
+  choices: [[tr('Yes: shorter ladder', 'Haan: chhoti seedhi'), 'r = mid', 'g'], [tr('No: longer ladder', 'Nahi: lambi seedhi'), 'l = mid + 1', 'r']],
+  inputs: [{ key: 'nums', label: tr('Houses (1 to 10)', 'Ghar (1 se 10)'), value: '4, 9, 3, 2, 8, 6, 5, 7' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Houses', 1, 10, 1, 1000); return { a, k: int(r.k, 'k', 1, (a.length + 1) >> 1) }; },
+  random() { const n = rand(6, 9); return { nums: randList(n, 1, 12).join(', '), k: String(rand(2, (n + 1) >> 1)) }; },
+  cam: { yaw: -.14, pitch: .42 },
+  code: `
+int minCapability(int[] nums, int k) {
+    int l = Integer.MAX_VALUE, r = 0;
+    for (int x : nums) {                   //@init
+        l = Math.min(l, x);                //@init
+        r = Math.max(r, x);                //@init
+    }
+    while (l < r) {
+        int mid = l + (r - l) / 2, taken = 0;
+        for (int i = 0; i < nums.length; i++)
+            if (nums[i] <= mid) {          //@ok,no
+                taken++;                   //@ok,no
+                i++;   // skip neighbour   //@ok,no
+            }
+        if (taken >= k) r = mid;           //@ok
+        else l = mid + 1;                  //@no
+    }
+    return l;                              //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, lo = Math.min(...a), hi = Math.max(...a), H = (v) => .6 + ((v - lo) / Math.max(1, hi - lo)) * 1.5; let l = lo, r = hi;
+    const rob = (max) => { const t = []; for (let i = 0; i < n; i++) if (a[i] <= max) { t.push(i); i++; } return t; };
+    const scene = (m, done) => {
+      const max = done || m, t = max ? rob(max) : [];
+      return [
+        ...a.map((v, i) => Box(`h${i}`, X(i, n, 1.15), 0, -.6, v, done && t.includes(i) ? 'g' : 'n', { w: .92, h: H(v), ...(t.includes(i) ? { told: 'g' } : {}), o: !max || t.includes(i) || v > max ? 1 : .55 })),
+        ...a.map((v, i) => max && t.includes(i) && Pin(`p${i}`, X(i, n, 1.15), H(v), -.6, t.indexOf(i) + 1, 'g', done ? {} : { tell: true })), ...a.map((v, i) => max && !t.includes(i) && Text(`w${i}`, X(i, n, 1.15), 0, .3, v > max ? 'high' : 'skip', 'm', { size: .32, ...(done ? {} : { tell: true }) })),
+        max && Box('ladder', 0, H(max), -1.25, null, done ? 'g' : 'y', { w: n * 1.15 + .4, h: .07, d: .07 }), max && Text('lt', (n * 1.15) / 2 + .75, H(max) - .05, -1.25, `≤ ${max}`, done ? 'g' : 'y', { size: .42 }),
+        ...Answers(lo, hi, l, r, m, { t: 'LADDER HEIGHT', done, z: 2.6 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, k }, l: 'init', c: 'n', t: tr(`The answer is between ${lo} and ${hi}`, `Answer ${lo} aur ${hi} ke beech hai`), m: tr(`With height ${hi} every house is in reach. How low can we go and still get ${k} house${k > 1 ? 's' : ''}?`, `Unchai ${hi} se har ghar pahunch mein hai. Kitna neeche ja sakte hain ki phir bhi ${k} ghar milein?`) });
+    while (l < r) {
+      const m = (l + r) >> 1, t = rob(m), ok = t.length >= k;
+      S.push({ s: scene(m), v: { l, mid: m, r, taken: t.length }, e: `${op('houses', 'ghar')} ${chip(t.length, 'g')}${op(ok ? '≥' : '&lt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Height ${m} works: ${t.length} houses`, `Unchai ${m} chalti hai: ${t.length} ghar`) : tr(`Height ${m} is too short: ${t.length} house${t.length === 1 ? '' : 's'}`, `Unchai ${m} kam hai: ${t.length} ghar`),
+        m: ok ? tr(`${t.map((i) => a[i]).join(', ')} are robbed. A longer ladder works too, so only shorter ones are interesting now.`, `${t.map((i) => a[i]).join(', ')} loote. Lambi seedhi bhi chalegi, isliye ab sirf chhoti dekhni hain.`) : tr(`Even the greedy walk finds only ${t.length}, and we need ${k}. So ${m} and everything below is out.`, `Greedy tareeke se bhi sirf ${t.length} mile, chahiye ${k}. Isliye ${m} aur usse neeche sab bahar.`) });
+      if (ok) r = m; else l = m + 1;
+    }
+    const t = rob(l);
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`The smallest capability is ${l}`, `Sabse chhoti capability ${l} hai`), m: tr(`Rob ${t.map((i) => a[i]).join(', ')}. The answer is always the price of a real house, because only there the count changes.`, `${t.map((i) => a[i]).join(', ')} looto. Answer hamesha kisi asli ghar ki value hoti hai, kyunki ginti wahin badalti hai.`) });
+    return S;
+  },
+  unit: tr('walks along the street', 'gali ke chakkar'),
+  slow: { name: tr('Try every group of houses', 'Gharon ka har group'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Search the ladder', 'Seedhi search karo'), big: 'O(n log max)', grow: (n) => n * 5, count: (_, S) => S.length - 2 },
+  why: tr('In the first House Robber problems we collect the most money. Here we only care about the most expensive house.', 'Pehle wale House Robber mein sabse zyada paisa chahiye. Yahan sirf sabse mehnge ghar ki fikar hai.'),
+});
+</script>
+</body>
+</html>

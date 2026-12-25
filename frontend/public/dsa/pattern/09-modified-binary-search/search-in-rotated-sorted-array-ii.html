@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Search in Rotated Sorted Array II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Search in Rotated Sorted Array II', time: 'O(log n), worst O(n)', space: 'O(1)',
+  problem: tr('A sorted list with repeated values was cut and rotated. Is the target in it?', 'Repeat values wali sorted list ko kaat kar ghuma diya. Kya target usme hai?'),
+  idea: {
+    title: tr('Three signs with the same height', 'Teen board, ek hi unchai'),
+    story: tr('You drive over a mountain road with height signs and want to know which side of you only climbs. Normally the sign at the start and the sign here tell you. But today the start, your place and the end all show the same height. Now you know nothing. The safe move: drop one sign at each end and look again.', 'Tum pahadi raaste par ho jahan unchai ke board lage hain. Jaanna hai ki kaunsi side sirf chadhti hai. Aam taur par shuru ka board aur yahan ka board bata dete hain. Par aaj shuru, tumhari jagah aur ant, teeno par ek hi unchai hai. Kuch pata nahi chalta. Safe tareeka: dono ends se ek-ek board hatao aur phir dekho.'),
+    map: [[tr('Side that only climbs', 'Side jo sirf chadhti hai'), tr('Same test as without repeats', 'Bina repeat wala hi test')], [tr('Three equal signs', 'Teen barabar board'), '<b class="tr">nums[l] == nums[mid] == nums[r]</b>'], [tr('Drop both ends', 'Dono ends hatao'), '<b class="tr">l++, r--</b>']],
+    trick: tr('Dropping both ends is safe: they have the same value as mid, and <b>mid is not the target</b>.', 'Dono ends hatana safe hai: unki value mid jaisi hai, aur <b>mid target nahi hai</b>.'),
+    when: [tr('Rotated and with repeats', 'Rotated aur repeat values'), tr('Only yes or no is asked', 'Sirf haan ya nahi poocha hai'), tr('The middle sometimes tells nothing', 'Beech wala kabhi kuch nahi batata')],
+    trap: tr('trusting nums[l] ≤ nums[mid] when both are equal. In [1, 0, 1, 1, 1] the left side looks fine, and the 0 in it is missed.', 'nums[l] ≤ nums[mid] par bharosa jab dono barabar hon. [1, 0, 1, 1, 1] mein left theek lagta hai, aur usme chhupa 0 chhoot jata hai.'),
+  },
+  legend: [['y', tr('Middle and target height', 'Beech wala, target ki unchai')], ['p', tr('Side in order', 'Order wali side')], ['r', tr('All equal: no idea', 'Sab barabar: pata nahi')]],
+  badge: (i) => ['FIND', i.t],
+  ask: tr('Look at L, MID and R. What now?', 'L, MID aur R dekho. Ab kya?'),
+  choices: [[tr('← Left', '← Left'), 'r = mid − 1', 'b'], [tr('✓ Found', '✓ Mila'), 'return true', 'g'], [tr('Right →', 'Right →'), 'l = mid + 1', 'a'], [tr('Drop both ends', 'Dono ends hatao'), 'l++, r--', 'r']],
+  inputs: [{ key: 'nums', label: tr('Rotated sorted numbers (1 to 12)', 'Rotated sorted numbers (1 se 12)'), value: '4, 4, 4, 4, 4, 4, 6, 9, 1, 3, 4, 4' }, { key: 'target', label: 'target', value: '3' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 12, -10000, 10000), drops = a.filter((v, i) => i && v < a[i - 1]).length;
+    if (drops > 1 || (drops && a.at(-1) > a[0])) throw bad('Use a sorted list that was cut once. Example: 4, 4, 6, 1, 4.', 'Sorted list do jo ek baar kati ho. Example: 4, 4, 6, 1, 4.');
+    return { a, t: int(r.target, 'Target', -10000, 10000) };
+  },
+  random() { const few = rand(0, 1), s = randList(rand(8, 12), 1, few ? 4 : 9).sort((x, y) => x - y), k = rand(0, s.length - 1), a = [...s.slice(k), ...s.slice(0, k)]; return { nums: a.join(', '), target: String(rand(0, 2) ? a[rand(0, a.length - 1)] : rand(1, 9)) }; },
+  cam: { yaw: -.12, pitch: .4 },
+  code: `
+boolean search(int[] nums, int target) {
+    int l = 0, r = nums.length - 1;        //@init
+    while (l <= r) {
+        int m = l + (r - l) / 2;
+        if (nums[m] == target) return true; //@hit
+        if (nums[l] == nums[m] && nums[m] == nums[r]) {//@eq
+            l++; r--;                      //@eq
+        } else if (nums[l] <= nums[m]) {   //@lo
+            if (nums[l] <= target && target < nums[m]) //@lo
+                r = m - 1;                 //@loIn
+            else l = m + 1;                //@loOut
+        } else {
+            if (nums[m] < target && target <= nums[r]) //@ro
+                l = m + 1;                 //@roIn
+            else r = m - 1;                //@roOut
+        }
+    }
+    return false;                          //@none
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length; let l = 0, r = n - 1;
+    const scene = (m, p, q, eq, done) => [
+      ...Halves('v', a, l, r, m, { bars: true, mt: done ? 'g' : 'y', level: done ? null : [t, t], c: (i) => (p != null && i >= p && i <= q ? 'p' : 'n') }).map((b) => (eq && b.k === 'box' && [`v${l}`, `v${r}`].includes(b.id) ? { ...b, told: 'r' } : b)),
+      p != null && Tile('ord', (X(p, n) + X(q, n)) / 2, .1, (q - p + 1) * 1.08, 1.7, 'p', { tell: true }), p != null && Text('rng', (X(p, n) + X(q, n)) / 2, 0, 1.9, `IN ORDER: ${a[p]} … ${a[q]}`, 'p', { size: .4, tell: true }),
+    ].map((b) => (b && b.c === 'p' && b.k === 'box' ? { ...b, c: 'n', told: 'p' } : b));
+    S.push({ s: scene(null), v: { l, r }, l: 'init', c: 'n', t: tr(`Is ${t} in the list?`, `Kya ${t} list mein hai?`), m: tr('The bars show the heights. The yellow wall is as high as the target.', 'Bars unchai dikhate hain. Peeli deewar target jitni unchi hai.') });
+    while (l <= r) {
+      const m = (l + r) >> 1;
+      if (a[m] === t) {
+        S.push({ s: scene(m), v: { l, m, r }, l: 'hit', c: 'g', p: 1, t: tr('The middle is the target', 'Beech wala hi target hai'), m: tr(`nums[${m}] is ${t}.`, `nums[${m}] = ${t} hai.`) });
+        S.push({ s: scene(m, null, null, false, true), v: { answer: true }, l: 'hit', c: 'g', t: tr(`Yes, ${t} is in the list`, `Haan, ${t} list mein hai`), m: tr(`${S.length - 1} look${S.length === 2 ? '' : 's'} for ${n} numbers.`, `${n} numbers ke liye ${S.length - 1} look.`) }); return S;
+      }
+      if (a[l] === a[m] && a[m] === a[r]) {
+        S.push({ s: scene(m, null, null, true), v: { l, m, r }, e: `${chip(a[l], 'r')} = ${chip(a[m], 'y')} = ${chip(a[r], 'r')}`, l: 'eq', c: 'r', p: 3, t: tr(`Three times ${a[m]}: drop both ends`, `Teen baar ${a[m]}: dono ends hatao`), m: tr(`We cannot tell which side is in order. But ${a[m]} is not ${t}, so both ends can go.`, `Pata nahi kaunsi side order mein hai. Par ${a[m]}, ${t} nahi hai, isliye dono ends ja sakte hain.`) });
+        l++; r--; continue;
+      }
+      const lo = a[l] <= a[m], [p, q] = lo ? [l, m] : [m, r], inside = t >= a[p] && t <= a[q], left = lo === inside;
+      S.push({ s: scene(m, p, q), v: { l, m, r }, e: `${chip(a[p], 'p')}${op('≤')}${chip(t, 'y')}${op('≤')}${chip(a[q], 'p')} ${inside ? '✓' : '✗'}`, l: lo ? ['lo', inside ? 'loIn' : 'loOut'] : ['ro', inside ? 'roIn' : 'roOut'], c: left ? 'b' : 'a', p: left ? 0 : 2, t: left ? tr('Go left', 'Left jao') : tr('Go right', 'Right jao'),
+        m: inside ? tr(`The ${lo ? 'left' : 'right'} side climbs from ${a[p]} to ${a[q]}, and ${t} fits in there.`, `${lo ? 'Left' : 'Right'} side ${a[p]} se ${a[q]} tak chadhti hai, aur ${t} usme aata hai.`) : tr(`The ${lo ? 'left' : 'right'} side climbs from ${a[p]} to ${a[q]}. ${t} is not in there, so look on the other side.`, `${lo ? 'Left' : 'Right'} side ${a[p]} se ${a[q]} tak chadhti hai. ${t} usme nahi, isliye doosri side dekho.`) });
+      if (left) r = m - 1; else l = m + 1;
+    }
+    S.push({ s: scene(null), v: { answer: false }, l: 'none', c: 'r', t: tr(`No, ${t} is not in the list`, `Nahi, ${t} list mein nahi hai`), m: tr('l has passed r, nothing is left to look at.', 'l, r se aage nikal gaya, dekhne ko kuch nahi bacha.') });
+    return S;
+  },
+  unit: tr('numbers opened', 'numbers khole'),
+  slow: { name: tr('Look at every number', 'Har number dekho'), big: 'O(n)', grow: (n) => n, count: ({ a, t }) => (a.indexOf(t) + 1 || a.length) },
+  fast: { name: tr('Halve when possible', 'Ho sake to aadha karo'), big: 'O(log n) … O(n)', grow: (n) => Math.log2(n), count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('With almost all numbers equal, like [1, 1, 1, 2, 1], no method can be faster than O(n).', 'Jab lagbhag sab numbers same hon, jaise [1, 1, 1, 2, 1], koi tareeka O(n) se tez nahi ho sakta.'),
+});
+</script>
+</body>
+</html>

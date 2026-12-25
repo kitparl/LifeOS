@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Smallest Product of Two Sorted Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Smallest Product of Two Sorted Arrays', time: 'O(n log m · log range)', space: 'O(1)',
+  problem: tr('Multiply every number of list 1 with every number of list 2. Which product is the k-th smallest?', 'List 1 ke har number ko list 2 ke har number se multiply karo. k-th smallest product kaunsa hai?'),
+  idea: {
+    title: tr('The water level', 'Paani ka level'),
+    story: tr('Think of the table of products as a landscape. We let water rise to a level v and count the cells under water. Fewer than k? The water must rise. At least k? Maybe a lower level is enough. The lowest level that covers k cells is exactly the k-th smallest product.', 'Products ki table ko zameen samjho. Paani level v tak chadhao aur dekho kitne cells doob gaye. k se kam? Paani aur upar jaye. Kam se kam k? Shayad neecha level bhi kaafi hai. Sabse neecha level jo k cells dubaye, wahi theek k-th smallest product hai.'),
+    map: [[tr('Water level', 'Paani ka level'), tr('A guess <b class="ty">v</b>', 'Ek guess <b class="ty">v</b>')], [tr('Cells under water', 'Doobe hue cells'), tr('products <b class="tb">≤ v</b>', 'products <b class="tb">≤ v</b>')], [tr('Count one row', 'Ek row ginna'), tr('Binary search inside the row', 'Row ke andar binary search')]],
+    trick: tr('A row with a <b>negative</b> number runs the other way: its products get smaller to the right. So its covered cells are on the right.', '<b>Negative</b> number wali row ulti chalti hai: right jaate hue products chhote hote hain. Isliye doobe hue cells right mein hote hain.'),
+    when: [tr('k-th smallest of n · m values', 'n · m values mein k-th smallest'), tr('Values can be counted, not listed', 'Values gin sakte hain, likh nahi sakte'), tr('Every row is sorted', 'Har row sorted hai')],
+    trap: tr('rounding with / for negative numbers. (−3) / 2 is −1 in Java, not −2. Use <b>Math.floorDiv</b>, or the loop may never end.', 'negative numbers mein / se round karna. Java mein (−3) / 2 = −1 hai, −2 nahi. <b>Math.floorDiv</b> lo, warna loop kabhi khatam nahi hoga.'),
+  },
+  legend: [['b', tr('Under water', 'Doob gaya')], ['n', tr('Dry', 'Sookha')], ['y', tr('Level v', 'Level v')], ['g', tr('Answer', 'Answer')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Count the products ≤ v. Is the level high enough?', 'Products ≤ v gino. Kya level kaafi uncha hai?'),
+  choices: [[tr('k or more: try lower', 'k ya zyada: neeche try karo'), 'r = v', 'g'], [tr('Fewer than k: go higher', 'k se kam: upar jao'), 'l = v + 1', 'r']],
+  inputs: [{ key: 'nums1', label: tr('List 1, sorted (1 to 4)', 'List 1, sorted (1 se 4)'), value: '-2, 0, 1, 3' }, { key: 'nums2', label: tr('List 2, sorted (1 to 6)', 'List 2, sorted (1 se 6)'), value: '-3, -1, 2, 4, 5' }, { key: 'k', label: 'k', value: '8' }],
+  parse(r) { const a = sorted(ints(r.nums1, 'List 1', 1, 5, -99, 99), 'List 1'), b = sorted(ints(r.nums2, 'List 2', 1, 6, -99, 99), 'List 2'); return { a, b, k: int(r.k, 'k', 1, a.length * b.length) }; },
+  random() { const l = (n) => randList(n, -6, 8).sort((x, y) => x - y), n = rand(2, 4), m = rand(3, 5); return { nums1: l(n).join(', '), nums2: l(m).join(', '), k: String(rand(1, n * m)) }; },
+  cam: { yaw: -.1, pitch: .66 }, pace: 2300,
+  code: `
+long kthSmallestProduct(int[] nums1, int[] nums2,
+                        long k) {
+    long l = -10_000_000_000L, r = -l;     //@init
+    while (l < r) {
+        long v = Math.floorDiv(l + r, 2L); //@ok,no
+        if (count(nums1, nums2, v) >= k) r = v; //@ok
+        else l = v + 1;                    //@no
+    }
+    return l;                              //@done
+}
+// for x < 0 the small products are at the end
+long count(int[] nums1, int[] nums2, long v) {
+    long n = 0;
+    for (long x : nums1) {                 //@ok,no
+        int lo = 0, hi = nums2.length;     //@ok,no
+        while (lo < hi) {                  //@ok,no
+            int m = (lo + hi) / 2;         //@ok,no
+            boolean wet = x * nums2[m] <= v; //@ok,no
+            if (wet == x >= 0) lo = m + 1; //@ok,no
+            else hi = m;                   //@ok,no
+        }
+        n += x >= 0 ? lo : nums2.length - lo; //@ok,no
+    }
+    return n;
+}`,
+  run({ a, b, k }) {
+    const S = [], all = a.flatMap((x) => b.map((y) => x * y || 0)), first = Math.min(...all), last = Math.max(...all), n = a.length, m = b.length, z = (i) => (i - n) * .92 + .35, G = 1.4; let l = first, r = last;
+    const wet = (x, v) => b.filter((y) => x * y <= v).length;
+    const scene = (v, done) => [
+      ...b.map((y, j) => Text(`h${j}`, X(j, m, G), .4, z(0) - .9, y, 'p', { size: .46 })), ...a.map((x, i) => Text(`x${i}`, X(0, m, G) - 1.35, .4, z(i), x, 'p', { size: .46 })), Text('mul', X(0, m, G) - 1.35, .4, z(0) - .9, '×', 'm', { size: .46 }),
+      ...a.flatMap((x, i) => b.map((y, j) => { const q = x * y || 0, on = v != null && q <= v; return Box(`c${i}-${j}`, X(j, m, G), 0, z(i), q, done && q === v ? 'g' : 'n', { w: G - .1, d: .8, h: .34, ...(on && !(done && q === v) ? (done ? { c: 'b' } : { told: 'b' }) : {}) }); })),
+      ...a.map((x, i) => Text(`w${i}`, X(m - 1, m, G) + 1.7, .4, z(i), v == null ? (x < 0 ? '← smaller' : x ? 'bigger →' : 'all 0') : `${wet(x, v)} ${x < 0 ? '←' : x ? '→' : ''}`, v == null ? 'm' : 'b', { size: v == null ? .32 : .46, ...(v == null || done ? {} : { tell: true }) })),
+      ...Answers(first, last, l, r, done ? null : v, { t: 'LEVEL v', done: done ? v : null, z: 2 }),
+    ];
+    S.push({ s: scene(null), v: { l, r, k }, l: 'init', c: 'n', t: tr(`${n * m} products from ${first} to ${last}`, `${n * m} products, ${first} se ${last} tak`), m: tr('A positive row grows to the right, a negative row grows to the left. In code we simply start with a huge range.', 'Positive row right ko badhti hai, negative row left ko. Code mein hum bas bahut badi range se shuru karte hain.') });
+    while (l < r) {
+      const v = Math.floor((l + r) / 2), c = a.map((x) => wet(x, v)), q = c.reduce((s, x) => s + x, 0), ok = q >= k;
+      S.push({ s: scene(v), v: { l, v, r }, e: `${c.join(' + ')} = ${chip(q, 'b')}${op(ok ? '≥' : '&lt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${q} products are ≤ ${v}: try lower`, `${q} products ≤ ${v} hain: neeche try karo`) : tr(`Only ${q} products are ≤ ${v}: go higher`, `Sirf ${q} products ≤ ${v} hain: upar jao`),
+        m: ok ? tr(`We need ${k}. So the answer is ${v} or smaller, and every higher level is settled.`, `Hume ${k} chahiye. Isliye answer ${v} ya usse chhota hai, aur har uncha level tay ho gaya.`) : tr(`We need ${k}. So number ${k} is still dry, and it is larger than ${v}.`, `Hume ${k} chahiye. Yani number ${k} abhi sookha hai, aur ${v} se bada hai.`) });
+      if (ok) r = v; else l = v + 1;
+    }
+    const q = all.filter((x) => x <= l).length, less = all.filter((x) => x < l).length;
+    S.push({ s: scene(l, true), v: { answer: l }, l: 'done', c: 'g', t: tr(`Product number ${k} is ${l}`, `Product number ${k} hai ${l}`), m: tr(`${q} products are ≤ ${l}, but only ${less} are smaller. So ${l} is number ${k}, and it is a real cell of the table.`, `${q} products ≤ ${l} hain, par sirf ${less} usse chhote. Isliye ${l} number ${k} hai, aur table ka asli cell hai.`) });
+    return S;
+  },
+  unit: tr('products looked at', 'products dekhe'),
+  slow: { name: tr('List and sort all products', 'Saare products likho aur sort karo'), big: 'O(n · m log(n · m))', grow: (n) => n * n * 2 * Math.log2(n), count: ({ a, b }) => { const c = a.length * b.length; return Math.ceil(c * Math.log2(c + 1)); } },
+  fast: { name: tr('Search the level', 'Level search karo'), big: 'O(n log m · log range)', grow: (n) => 34 * n * Math.log2(n), count: ({ a, b }, S) => (S.length - 2) * a.length * Math.ceil(Math.log2(b.length + 1)) },
+  why: tr('For tiny lists sorting wins. With 50,000 numbers in each list there would be 2.5 billion products to store.', 'Chhoti lists mein sorting jeetti hai. 50,000 numbers ki do lists mein 2.5 billion (2.5 arab) products store karne padte.'),
+});
+</script>
+</body>
+</html>

@@ -86,6 +86,33 @@ function Shelf(id, title, items, opts = {}) {
     ...items.map(([key, t, c = tone, s], i) => Box(key, x + dir * i * w, 0, z, t, c, { w: w - .14, h: i ? .45 : .9, ...(s != null ? { sub: s } : {}) })),
   ];
 }
+/**
+ * A Row for a binary search: boxes outside l..r fade, pins mark L, R and MID (null: no pin, n: just behind the last box). opts as in Row, plus
+ * mt: tone of MID, level: [value, label] drawn as a wall behind the bars, as high as a bar with that value.
+ */
+function Halves(id, arr, l, r, m, opts = {}) {
+  const { c = () => 'n', mt = 'y', y = 0, z = 0, gap = 1.08, level } = opts, n = arr.length, lo = Math.min(...arr), span = Math.max(1, Math.max(...arr) - lo);
+  const row = Row(id, arr, { ...opts, c: (i, v) => (i === m ? mt : c(i, v)) }).map((b) => { const i = +b.id.slice(id.length); return b.k !== 'box' || (i >= l && i <= r) ? b : { ...b, o: .18 }; });
+  const top = (i) => y + (row.find((b) => b.id === `${id}${i}`)?.h ?? .1), wall = level && .7 + Math.min(1.15, Math.max(-.08, (level[0] - lo) / span)) * 1.1;
+  return [
+    ...row, ...[[l, 'L', 'a'], [r, 'R', 'b'], [m, 'MID', mt]].filter(([i]) => i != null && i >= 0 && i <= n).map(([i, t, tone]) => Pin(`${id}${t}`, X(i, n, gap), top(i), z, t, tone)),
+    ...(level ? [Box(`${id}wall`, 0, y, z - .62, null, 'y', { w: n * gap + .5, h: wall, d: .06, o: .24 }), Text(`${id}wt`, (n * gap) / 2 + .9, y + wall - .1, z - .62, level[1], 'y', { size: .36 })] : []),
+  ];
+}
+/**
+ * The line of possible answers first..last when we search for the answer itself. Settled ones are red (fail) or green (work), m is being tried.
+ * opts: max (the largest that works is wanted, so green is on the left), t: title, done: the final answer. A long line shows only its open part.
+ */
+function Answers(first, last, l, r, m, opts = {}) {
+  const { max, t, done, z = 2.6, width = 10.5 } = opts, all = last - first < 14, [a, b] = all ? [first, last] : [l, r], side = max ? ['g', 'r'] : ['r', 'g'], parts = [];
+  const tone = (v) => (v === done ? 'g' : v === m ? 'y' : v < l || (max && v === l && l > first) ? side[0] : v > r || (!max && v === r && r < last) ? side[1] : 'n');
+  const add = (id, text, c, w, o) => parts.push([id, text, c, w, o]), one = (v) => add(`A${v}`, v, tone(v), .84, { h: v === m || v === done ? .85 : .42, o: v < l || v > r ? .5 : 1 }), some = (id, p, q) => p <= q && add(id, p === q ? p : `${p} … ${q}`, 'n', 2.6);
+  if (a > first) add('Aless', `≤ ${a - 1}`, side[0], 1.8, { o: .5 });
+  if (b - a < 9 || all) for (let v = a; v <= b; v++) one(v); else if (m == null) some('Aopen', a, b); else { some('Alow', a, m - 1); one(m); some('Ahigh', m + 1, b); }
+  if (b < last) add('Amore', `≥ ${b + 1}`, side[1], 1.8, { o: .5 });
+  const sum = parts.reduce((s, p) => s + p[3], 0), k = Math.min(1, width / sum); let x = (-sum * k) / 2;
+  return [Tile('Atile', 0, z, sum * k + .2, .95, 'n', { t }), ...parts.map(([id, text, c, w, o]) => { x += w * k; return Box(id, x - (w * k) / 2, 0, z, text, c, { w: w * k - .12, h: .42, d: .6, ...o }); })];
+}
 /** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
 function TimeLine(points, width = 10) {
   const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;

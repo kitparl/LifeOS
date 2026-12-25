@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Pairs Whose Sum is Less than Target · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Pairs Whose Sum is Less than Target', time: 'O(n log n)', space: 'O(log n)',
+  problem: tr('How many pairs of numbers have a sum smaller than the target?', 'Kitne pairs ka sum target se chhota hai?'),
+  idea: {
+    title: tr('A table with stairs', 'Seedhi wali table'),
+    story: tr('Write all pairs into a table, sorted by size. A cell is green when the pair is cheap enough. In every row the green cells stand together on the left, then it is over. So do not test each cell. In each row just look for the place where green ends. That gives you all pairs of the row at once.', 'Saare pairs ek sorted table mein likho. Pair sasta ho to cell hara. Har row mein hare cells left mein saath hote hain, phir khatam. Isliye har cell test mat karo. Har row mein bas woh jagah dhoondo jahan hara khatam hota hai. Isse us row ke saare pairs ek saath mil jate hain.'),
+    map: [[tr('Row of the table', 'Table ki row'), tr('First number <b class="ty">nums[i]</b>', 'Pehla number <b class="ty">nums[i]</b>')], [tr('What is left to spend', 'Kitna bacha'), '<b class="tp">target − nums[i]</b>'], [tr('Where green ends', 'Hara kahan khatam'), tr('Binary search after i', 'i ke baad binary search')]],
+    trick: tr('Sorting changes the places, but <b>not the pairs</b>. Every pair of two numbers still exists exactly once.', 'Sorting jagah badalti hai, <b>pairs nahi</b>. Do numbers ka har pair ab bhi theek ek baar hai.'),
+    when: [tr('Count, do not list', 'Sirf ginna hai, likhna nahi'), tr('Pairs with a sum limit', 'Sum ki limit wale pairs'), tr('The order does not matter', 'Order se farq nahi')],
+    trap: tr('counting pairs twice. Search only <b>behind i</b>, so each pair is counted from its smaller side.', 'pairs do baar ginna. Sirf <b>i ke baad</b> search karo, tab har pair ek hi baar gina jata hai.'),
+  },
+  legend: [['y', tr('First number', 'Pehla number')], ['g', tr('Good partners', 'Sahi partners')], ['n', tr('Too large', 'Zyada bada')]],
+  badge: (i) => ['LIMIT', i.t],
+  ask: tr('How many partners does the yellow number have?', 'Peele number ke kitne partner hain?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '6, -1, 3, 1, 8, 2, 4' }, { key: 'target', label: 'target', value: '7' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 8, -50, 50), t: int(r.target, 'Target', -50, 50) }),
+  random: () => ({ nums: randList(rand(5, 8), -4, 12).join(', '), target: String(rand(3, 14)) }),
+  cam: { yaw: -.1, pitch: .7 },
+  code: `
+int countPairs(int[] nums, int target) {
+    Arrays.sort(nums);                     //@sort
+    int pairs = 0;
+    for (int i = 0; i < nums.length; i++) {
+        int l = i + 1, r = nums.length;    //@row
+        while (l < r) {                    //@row
+            int mid = (l + r) / 2;         //@row
+            if (nums[i] + nums[mid] < target) //@row
+                l = mid + 1;               //@row
+            else r = mid;                  //@row
+        }
+        pairs += l - i - 1;                //@row
+    }
+    return pairs;                          //@done
+}`,
+  run({ a: raw, t }) {
+    const S = [], a = [...raw].sort((x, y) => x - y), n = a.length, G = 1.2, D = .66, z = (i) => (i - n) * D + 1.1, first = (i) => { let j = i + 1; while (j < n && a[i] + a[j] < t) j++; return j; }; let pairs = 0;
+    const scene = (cur, done) => [
+      ...a.map((v, j) => { const end = cur == null ? 0 : first(cur), good = cur != null && j > cur && j < end; return Box(`v${j}`, X(j, n, G), 0, 1.7, v, j === cur ? 'y' : 'n', { w: 1.05, h: .6, ...(good ? { told: 'g' } : {}), o: cur != null && j < cur ? .3 : 1 }); }), ...a.map((_, j) => Text(`i${j}`, X(j, n, G), 0, 2.5, j)),
+      ...a.slice(0, -1).flatMap((v, i) => [Text(`r${i}`, X(i, n, G) + .15, .05, z(i), v, i === cur ? 'y' : 'm', { size: .4 }), ...a.map((w, j) => j > i && Box(`c${i}-${j}`, X(j, n, G), 0, z(i), v + w, 'n', { w: 1.1, h: .1, d: .56, ...(v + w < t && (done || (cur != null && i < cur)) ? { c: 'g' } : v + w < t && i === cur ? { told: 'g' } : {}), o: done || (cur != null && i <= cur) ? 1 : .35 }))]),
+      n < 2 && Text('one', 0, 0, 0, 'NO PAIRS', 'm', { size: .5 }),
+    ];
+    S.push({ s: scene(), v: { target: t, n }, l: 'sort', c: 'n', t: tr('Sort the numbers', 'Numbers ko sort karo'), m: tr(`Behind them is a table with the sum of every pair. We want to know how many sums are below ${t}.`, `Peeche har pair ke sum ki table hai. Kitne sums ${t} se chhote hain, yahi jaanna hai.`) });
+    a.slice(0, -1).forEach((v, i) => {
+      const end = first(i), c = end - i - 1, room = n - i - 1, opts = [...new Set([c, c ? c - 1 : 1, Math.min(room, c + 1), room, 0])].filter((q) => q >= 0 && q <= room).slice(0, 3).sort((x, y) => x - y);
+      S.push({ s: scene(i), v: { i, 'nums[i]': v, pairs }, ch: opts.map((q, j) => [String(q), q === 1 ? tr('partner', 'partner') : tr('partners', 'partners'), ['a', 'b', 'p'][j]]), p: opts.indexOf(c), e: `${t} − ${chip(v, 'y')} = ${chip(t - v, 'p')}`, l: 'row', c: c ? 'g' : 'r', t: c ? tr(`${v} has ${c} partner${c > 1 ? 's' : ''}`, `${v} ke ${c} partner hain`) : tr(`${v} has no partner`, `${v} ka koi partner nahi`),
+        m: c === room ? tr(`The partner must be below ${t - v}. Even the largest number ${a[n - 1]} fits, so all ${c} count.`, `Partner ${t - v} se chhota hona chahiye. Sabse bada ${a[n - 1]} bhi chalta hai, isliye sab ${c} gine.`) : tr(`The partner must be below ${t - v}. The first one that is too large is ${a[end]}, at index ${end}. So ${end} − ${i} − 1 = ${c}.`, `Partner ${t - v} se chhota hona chahiye. Pehla zyada bada ${a[end]} hai, index ${end} par. To ${end} − ${i} − 1 = ${c}.`) });
+      pairs += c;
+    });
+    S.push({ s: scene(null, true), v: { answer: pairs }, l: 'done', c: 'g', t: tr(`${pairs} pair${pairs === 1 ? '' : 's'}`, `${pairs} pairs`), m: tr('The green cells look like stairs: the larger the first number, the fewer partners it has.', 'Hare cells seedhi jaise dikhte hain: pehla number jitna bada, partner utne kam.') });
+    return S;
+  },
+  unit: tr('sums tested', 'sums test kiye'),
+  slow: { name: tr('Test every pair', 'Har pair test karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('One search per row', 'Har row mein ek search'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.reduce((s, _, i) => s + Math.ceil(Math.log2(a.length - i)), 0) },
+  why: tr('The stairs only go left. So two pointers, one from each end, also find the answer in one walk after sorting.', 'Seedhi sirf left jati hai. Isliye sorting ke baad do pointers, dono ends se, ek hi chakkar mein answer dete hain.'),
+});
+</script>
+</body>
+</html>

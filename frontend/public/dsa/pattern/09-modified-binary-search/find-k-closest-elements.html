@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find K Closest Elements · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find K Closest Elements', time: 'O(log(n − k) + k)', space: 'O(1)',
+  problem: tr('The numbers are sorted. Which k of them are closest to x? On a tie the smaller number wins.', 'Numbers sorted hain. Kaunse k numbers x ke sabse paas hain? Barabar ho to chhota number jeetega.'),
+  idea: {
+    title: tr('Move the picture frame', 'Photo frame khiskao'),
+    story: tr('All houses of a street stand in a row and you live at x. Your photo frame fits exactly k houses. Compare only two of them: the first house inside the frame and the first one outside on the right. If the one outside is closer to you, the frame must move right.', 'Gali ke saare ghar ek line mein hain aur tum x par rehte ho. Tumhare photo frame mein theek k ghar aate hain. Sirf do ghar compare karo: frame ka pehla ghar aur frame ke right bahar wala pehla ghar. Bahar wala zyada paas hai to frame right khiskao.'),
+    map: [[tr('Start of the frame', 'Frame ki shuruaat'), tr('<b class="ty">mid</b>, from 0 to n − k', '<b class="ty">mid</b>, 0 se n − k tak')], [tr('First inside', 'Andar ka pehla'), '<b class="ta">arr[mid]</b>'], [tr('First outside', 'Bahar ka pehla'), '<b class="tb">arr[mid + k]</b>']],
+    trick: tr('We do not search for x. We search for the <b>start of the frame</b>. Then k numbers come for free.', 'Hum x nahi dhoondte. Hum <b>frame ki shuruaat</b> dhoondte hain. Phir k numbers khud mil jate hain.'),
+    when: [tr('The k closest in a sorted list', 'Sorted list mein k sabse paas'), tr('The answer is one connected block', 'Answer ek juda hua hissa hai'), tr('Two ends to compare', 'Do ends compare karne hain')],
+    trap: tr('comparing |a − x| with |b − x|. With repeated numbers use <b>x − arr[mid] &gt; arr[mid+k] − x</b> without | |.', '|a − x| aur |b − x| compare karna. Repeat numbers mein bina | | ke <b>x − arr[mid] &gt; arr[mid+k] − x</b> likho.'),
+  },
+  legend: [['a', tr('First inside', 'Andar ka pehla')], ['b', tr('First outside', 'Bahar ka pehla')], ['p', tr('Frame', 'Frame')], ['y', 'x']],
+  badge: (i) => ['x', i.x],
+  ask: tr('Which of the two is farther from x?', 'Dono mein se x se door kaun hai?'),
+  choices: [[tr('First inside: move right', 'Andar wala: right khiskao'), 'l = mid + 1', 'a'], [tr('First outside, or a tie: stay', 'Bahar wala, ya barabar: ruko'), 'r = mid', 'b']],
+  inputs: [{ key: 'arr', label: tr('Sorted numbers (1 to 11)', 'Sorted numbers (1 se 11)'), value: '1, 2, 4, 5, 7, 8, 10, 13, 15, 18' }, { key: 'k', label: 'k', value: '4' }, { key: 'x', label: 'x', value: '9' }],
+  parse(r) { const a = sorted(ints(r.arr, 'Numbers', 1, 11, -10000, 10000), 'Numbers'); return { a, k: int(r.k, 'k', 1, a.length), x: int(r.x, 'x', -10000, 10000) }; },
+  random() { const n = rand(7, 10); return { arr: randList(n, 1, 25).sort((p, q) => p - q).join(', '), k: String(rand(2, 4)), x: String(rand(1, 25)) }; },
+  cam: { yaw: -.06, pitch: .62 },
+  code: `
+int[] findClosestElements(int[] arr, int k, int x) {
+    // l..r: where the frame can start
+    int l = 0, r = arr.length - k;         //@init
+    while (l < r) {
+        int mid = (l + r) / 2;
+        if (x - arr[mid] > arr[mid + k] - x) //@right,stay
+            l = mid + 1;                   //@right
+        else
+            r = mid;                       //@stay
+    }
+    return Arrays.copyOfRange(arr, l, l + k); //@done
+}`,
+  run({ a, k, x }) {
+    const S = [], n = a.length, lo = Math.min(a[0], x), hi = Math.max(a[n - 1], x), U = Math.max(n * 1.08, 7) / Math.max(1, hi - lo), at = (v) => (v - (lo + hi) / 2) * U; let l = 0, r = n - k;
+    const ray = (id, v, z, c) => { const w = Math.abs(v - x) * U, mx = (at(v) + at(x)) / 2; return [Box(`d${id}`, mx, 0, z, w > .7 ? Math.abs(v - x) : null, c, { w: Math.max(.08, w), h: .42, d: .5, ...(w > .7 ? {} : { sub: Math.abs(v - x) }) }), Ball(`e${id}`, at(v), 0, z, v, c, { w: .7, h: .7, d: .7 })]; };
+    const scene = (m, done) => {
+      const s = done ? l : m;
+      return [
+        ...Row('v', a, { z: 1.8, c: (i) => (done ? (i >= s && i < s + k ? 'g' : 'n') : m == null ? 'n' : i === m ? 'a' : i === m + k ? 'b' : i > m && i < m + k ? 'p' : 'n') }).map((b) => (b.k === 'box' && s != null && (+b.id.slice(1) < s || +b.id.slice(1) > s + (done ? k - 1 : k)) ? { ...b, o: .3 } : b)),
+        s != null && Tile('frame', (X(s, n) + X(s + k - 1, n)) / 2, 1.8, k * 1.08 + .1, 1.35, done ? 'g' : 'p'),
+        Box('line', 0, -.06, -1.2, null, 'n', { w: (hi - lo) * U + .6, h: .04, d: 2.4, o: .35 }), Box('xs', at(x), 0, -1.2, null, 'y', { w: .1, h: .9, d: 2.4, o: .75 }), Pin('xp', at(x), .8, -2.1, `x = ${x}`, 'y'),
+        ...(m == null ? (done ? a.slice(l, l + k).map((v, i, w) => Ball(`g${i}`, at(v), 0, -1.6 + (i - w.indexOf(v)) * .6, v, 'g', { w: .56, h: .56, d: .56 })) : []) : [...ray('a', a[m], -1.9, 'a'), ...ray('b', a[m + k], -.7, 'b')]),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, k }, l: 'init', c: 'n', t: tr(`The frame can start at ${n - k + 1} place${n > k ? 's' : ''}`, `Frame ${n - k + 1} jagah se shuru ho sakta hai`), m: tr(`${n} numbers, a frame of ${k}: it starts at index 0 to ${n - k}. In the back is the street with x on it.`, `${n} numbers, ${k} ka frame: yeh index 0 se ${n - k} tak shuru hota hai. Peeche gali hai jisme x bana hai.`) });
+    while (l < r) {
+      const m = (l + r) >> 1, p = x - a[m], q = a[m + k] - x, right = p > q;
+      S.push({ s: scene(m), v: { l, mid: m, r }, e: `${x} − ${a[m] < 0 ? `(${a[m]})` : a[m]} = ${chip(p, 'a')}${op(right ? '&gt;' : '≤')}${chip(q, 'b')} = ${a[m + k]} − ${x < 0 ? `(${x})` : x}`, l: right ? 'right' : 'stay', c: right ? 'a' : 'b', p: right ? 0 : 1, t: right ? tr(`${a[m]} is farther away: the frame moves right`, `${a[m]} zyada door hai: frame right khiskega`) : p === q ? tr(`A tie: ${a[m]} is the smaller number and stays`, `Barabar: ${a[m]} chhota number hai, rahega`) : tr(`${a[m + k]} is farther away: do not move right`, `${a[m + k]} zyada door hai: right mat khiskao`),
+        m: right ? tr(`${a[m + k]} beats ${a[m]}. So no frame that starts at index ${m} or before can be the best.`, `${a[m + k]} ne ${a[m]} ko haraya. Isliye index ${m} ya usse pehle shuru hone wala frame best nahi.`) : tr(`A frame that starts after index ${m} would lose ${a[m]} and get ${a[m + k]}, which is no better.`, `Index ${m} ke baad shuru hua frame ${a[m]} khoyega aur ${a[m + k]} layega, jo behtar nahi.`) });
+      if (right) l = m + 1; else r = m;
+    }
+    const res = a.slice(l, l + k);
+    S.push({ s: scene(null, true), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`The ${k} closest: ${res.join(', ')}`, `${k} sabse paas: ${res.join(', ')}`), m: tr(`Only one start is left: index ${l}. The numbers are already sorted.`, `Sirf ek shuruaat bachi: index ${l}. Numbers pehle se sorted hain.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Sort by distance', 'Doori se sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.ceil(a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Search the frame start', 'Frame ki shuruaat dhoondo'), big: 'O(log(n − k) + k)', grow: (n) => Math.log2(n) + 4, count: (_, S) => S.length - 2 },
+  why: tr('The chart uses k = 4. Shrinking from both ends also works, but takes n − k steps.', 'Chart mein k = 4 hai. Dono ends se ghatana bhi chalta hai, par n − k steps lagte hain.'),
+});
+</script>
+</body>
+</html>

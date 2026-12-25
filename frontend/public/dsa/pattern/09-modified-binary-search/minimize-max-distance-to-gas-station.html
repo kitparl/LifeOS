@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimize Max Distance to Gas Station · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimize Max Distance to Gas Station', time: 'O(n log(max / ε))', space: 'O(1)',
+  problem: tr('Add k new gas stations anywhere on the road. How small can the longest distance between neighbours be?', 'Sadak par kahin bhi k naye petrol pump lagao. Padosi pumps ke beech sabse lambi doori kitni chhoti ho sakti hai?'),
+  idea: {
+    title: tr('Ropes that are too long', 'Rassi jo zyada lambi hai'),
+    story: tr('Between every two stations hangs a rope. The rule: no piece may be longer than d. A rope of 10 with d = 4 must be cut into 3 pieces, so it needs 2 new stations. Count the cuts for the whole road. More than k? Then d was too strict. At most k? Then try to be stricter.', 'Har do pumps ke beech ek rassi hai. Niyam: koi tukda d se lamba na ho. 10 ki rassi ko d = 4 ke liye 3 tukdon mein kaatna hoga, yani 2 naye pump. Poori sadak ke cuts gino. k se zyada? To d zyada sakht tha. k ya kam? To aur sakht karke dekho.'),
+    map: [[tr('Longest piece allowed', 'Sabse lamba tukda'), '<b class="ty">d</b>'], [tr('New stations in one gap', 'Ek gap mein naye pump'), '<b class="tb">⌈gap / d⌉ − 1</b>'], [tr('Can we pay for it?', 'Kya itne pump hain?'), tr('sum <b class="tg">≤ k</b>', 'sum <b class="tg">≤ k</b>')]],
+    trick: tr('The answer is not a whole number, so there is no last step. Just halve until the open part is <b>tiny enough</b>.', 'Answer poora number nahi hai, isliye koi aakhri step nahi. Bas aadha karte jao jab tak khula hissa <b>bahut chhota</b> na ho.'),
+    when: [tr('Minimise the maximum', 'Maximum ko minimum karo'), tr('The answer is a decimal number', 'Answer decimal number hai'), tr('“Within 10⁻⁵ is accepted”', '“10⁻⁵ tak ka farq chalega”')],
+    trap: tr('l = mid + 1 or r = mid − 1. With decimals write <b>l = d</b> and <b>r = d</b>, and stop when r − l is small.', 'l = mid + 1 ya r = mid − 1 likhna. Decimal mein <b>l = d</b> aur <b>r = d</b> likho, aur r − l chhota hone par ruko.'),
+  },
+  legend: [['n', tr('Old station', 'Purana pump')], ['b', tr('New station', 'Naya pump')], ['r', tr('Too strict', 'Zyada sakht')], ['g', tr('Works', 'Chalta hai')]],
+  badge: (i) => ['NEW', i.k],
+  ask: tr('Count the new stations. Do we have that many?', 'Naye pump gino. Kya itne hain?'),
+  choices: [[tr('Yes: smaller distance', 'Haan: chhoti doori'), 'r = d', 'g'], [tr('No: allow more', 'Nahi: doori badhao'), 'l = d', 'r']],
+  inputs: [{ key: 'stations', label: tr('Stations, rising (2 to 8)', 'Pumps, badhte order (2 se 8)'), value: '0, 3, 13, 17, 24' }, { key: 'k', label: 'k', value: '4' }],
+  parse(r) {
+    const a = sorted(ints(r.stations, 'Stations', 2, 8, 0, 1000), 'Stations');
+    if (new Set(a).size < a.length) throw bad('Two stations cannot be at the same place.', 'Do pump ek hi jagah nahi ho sakte.');
+    return { a, k: int(r.k, 'k', 1, 20) };
+  },
+  random() { const a = [...new Set(randList(rand(4, 6), 0, 40))].sort((x, y) => x - y); return { stations: (a.length > 1 ? a : [0, 9]).join(', '), k: String(rand(2, 7)) }; },
+  cam: { yaw: -.1, pitch: .55 }, pace: 2300,
+  code: `
+double minmaxGasDist(int[] stations, int k) {
+    double l = 0, r = 0;
+    for (int i = 1; i < stations.length; i++) //@init
+        r = Math.max(r, stations[i] - stations[i - 1]); //@init
+    while (r - l > 1e-6) {                 //@more
+        double d = (l + r) / 2;            //@ok,no
+        long need = 0;
+        for (int i = 1; i < stations.length; i++) { //@ok,no
+            int gap = stations[i] - stations[i - 1]; //@ok,no
+            need += (long) Math.ceil(gap / d) - 1; //@ok,no
+        }
+        if (need <= k) r = d;              //@ok
+        else l = d;                        //@no
+    }
+    return r;                              //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, W = 11, U = W / (a[n - 1] - a[0]), at = (p) => (p - (a[0] + a[n - 1]) / 2) * U, gaps = a.slice(1).map((v, i) => v - a[i]), big = Math.max(...gaps), f = (x) => String(+x.toFixed(2)); let l = 0, r = big;
+    const cuts = (d) => gaps.map((g) => Math.ceil(g / d) - 1), sum = (v) => v.reduce((s, x) => s + x, 0), B = (v) => (v / big - .5) * W;
+    const part = (id, p, q, c, o) => q - p > big / 300 && Box(id, (B(p) + B(q)) / 2, 0, 2.3, null, c, { w: B(q) - B(p), h: .3, d: .6, ...o });
+    const scene = (d, done) => {
+      const c = d ? cuts(d) : gaps.map(() => 0), R = Math.min(.8, d ? d * U * .85 : .8);
+      return [
+        Tile('road', 0, -.8, W + .9, 1.3, 'n'), ...a.map((v, i) => Box(`s${i}`, at(v), 0, -.8, null, 'n', { w: .24, h: 1.1, d: .5 })), ...a.map((v, i) => Text(`st${i}`, at(v), 1.5, -.8, v, 'm', { size: .36 })),
+        ...gaps.flatMap((g, i) => Array.from({ length: Math.min(c[i], 24) }, (_, j) => Ball(`n${i}-${j}`, at(a[i] + (g * (j + 1)) / (c[i] + 1)), 0, -.8, null, done ? 'g' : 'b', { w: Math.max(.2, Math.min(.42, R)), h: Math.max(.2, Math.min(.42, R)), d: .3, note: true }))),
+        ...gaps.map((g, i) => Text(`g${i}`, at(a[i] + g / 2), 0, .35, d ? `${g}: +${c[i]}` : g, d && c[i] ? 'b' : 'm', { size: .4 })),
+        Tile('bar', 0, 2.3, W + .3, .95, 'n', { t: 'LONGEST DISTANCE d' }), part('bl', 0, l, 'r', { o: .7 }), part('bo', l, r, 'n'), part('bh', r, big, 'g', { o: .7 }),
+        Text('b0', B(0) - .5, 0, 2.3, 0, 'm', { size: .4 }), Text('b1', B(big) + .6, 0, 2.3, big, 'm', { size: .4 }), d && Pin('d', B(d), .3, 2.3, done ? `≈ ${f(d)}` : `d = ${f(d)}`, done ? 'g' : 'y'),
+      ];
+    };
+    S.push({ s: scene(null), v: { l: 0, r: big, k }, l: 'init', c: 'n', t: tr(`d is between 0 and ${big}`, `d 0 aur ${big} ke beech hai`), m: tr(`Without new stations the longest gap is ${big}. The numbers under the road are the gaps.`, `Naye pump ke bina sabse lamba gap ${big} hai. Sadak ke neeche gaps likhe hain.`) });
+    let tries = 0;
+    while (r - l > 1e-6) {
+      const d = (l + r) / 2, c = cuts(d), q = sum(c), ok = q <= k;
+      if (tries < 7) S.push({ s: scene(d), v: { l: f(l), d: f(d), r: f(r) }, e: `${c.join(' + ')} = ${chip(q, 'b')}${op(ok ? '≤' : '&gt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`d = ${f(d)} works with ${q} new`, `d = ${f(d)} chalta hai, ${q} naye`) : tr(`d = ${f(d)} needs ${q} new, too many`, `d = ${f(d)} ko ${q} naye chahiye, zyada hain`),
+        m: ok ? tr(`Every larger distance works too. The green part grows from the right down to ${f(d)}.`, `Har badi doori bhi chalegi. Hara hissa right se ${f(d)} tak aata hai.`) : tr(`We have only ${k}. Every smaller distance needs even more, so everything up to ${f(d)} is red.`, `Hamare paas sirf ${k} hain. Har chhoti doori ko aur zyada chahiye, isliye ${f(d)} tak sab laal.`) });
+      if (ok) r = d; else l = d; tries++;
+      if (tries === 7) S.push({ s: scene(null), v: { l: f(l), r: f(r) }, l: 'more', c: 'p', t: tr('Keep halving', 'Aadha karte raho'), m: tr(`Only ${f(l)} to ${f(r)} is open. It halves every time, so soon the border is exact enough.`, `Sirf ${f(l)} se ${f(r)} khula hai. Har baar aadha hota hai, jaldi hi border kaafi sahi ho jata hai.`) });
+    }
+    const ans = +r.toFixed(5), c = cuts(r);
+    S.push({ s: scene(r, true), v: { answer: ans }, l: 'done', c: 'g', t: tr(`The smallest longest distance is ${ans}`, `Sabse chhoti “sabse lambi doori” ${ans} hai`), m: tr(`${sum(c)} of ${k} new stations are needed. ${tries} rounds made the answer exact to 6 decimals.`, `${k} mein se ${sum(c)} naye pump lage. ${tries} rounds mein answer 6 decimals tak sahi ho gaya.`) });
+    return S;
+  },
+  unit: tr('gap checks', 'gap checks'),
+  slow: { name: tr('Always split the longest piece', 'Hamesha sabse lamba tukda kaato'), big: 'O(n · k)', grow: (n) => n * n, count: ({ a, k }) => a.length * k },
+  fast: { name: tr('Search the distance', 'Doori search karo'), big: 'O(n log(max / ε))', grow: (n) => 30 * n, count: ({ a }) => (a.length - 1) * 24 },
+  why: tr('For a few stations the simple way is cheaper. With a million new stations the search still takes about 47 rounds.', 'Thode pumps ke liye seedha tareeka sasta hai. Dus lakh naye pumps mein bhi search ko lagbhag 47 rounds hi lagte hain.'),
+});
+</script>
+</body>
+</html>

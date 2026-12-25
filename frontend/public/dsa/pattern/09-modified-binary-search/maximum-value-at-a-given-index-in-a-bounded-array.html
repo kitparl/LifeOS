@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Value at a Given Index · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Value at a Given Index', time: 'O(log maxSum)', space: 'O(1)',
+  problem: tr('Fill n places with numbers from 1 up. Neighbours differ by at most 1, the sum is at most maxSum. How high can place “index” be?', 'n jagah 1 ya usse bade numbers se bharo. Padosi mein farq max 1, sum max maxSum. “index” wali jagah kitni unchi ho sakti hai?'),
+  idea: {
+    title: tr('A tent of blocks', 'Blocks ka tambu'),
+    story: tr('You have a fixed number of blocks and want the highest possible tent pole at one place. The roof may only go down one block per step, and every place needs at least one block. To save blocks, let the roof fall as fast as allowed. Now try a pole height, count the blocks, and see if you have enough.', 'Tumhare paas ginti ke blocks hain aur ek jagah par sabse uncha khamba chahiye. Chhat har kadam par sirf ek block neeche ja sakti hai, aur har jagah kam se kam ek block chahiye. Blocks bachane ke liye chhat ko jitna ho sake tezi se girao. Ab ek unchai try karo, blocks gino, dekho kaafi hain ya nahi.'),
+    map: [[tr('Pole height', 'Khambe ki unchai'), '<b class="ty">mid</b>'], [tr('Roof goes down', 'Chhat girti hai'), 'mid − 1, mid − 2, …, 1, 1'], [tr('Blocks you have', 'Tumhare blocks'), '<b class="tp">maxSum</b>']],
+    trick: tr('Do not build the array. The two slopes are sums like 1 + 2 + … + h, and there is a <b>formula</b> for that.', 'Array banao mat. Dono dhalaan 1 + 2 + … + h jaise sum hain, aur uska <b>formula</b> hai.'),
+    when: [tr('Largest value that still fits', 'Sabse badi value jo fit ho'), tr('A higher pole costs more', 'Uncha khamba mehnga hai'), tr('n up to a billion', 'n ek arab tak')],
+    trap: tr('int overflow. h · h can be larger than an int, so use <b>long</b> for the sum.', 'int overflow. h · h int se bada ho sakta hai, isliye sum ke liye <b>long</b> lo.'),
+  },
+  legend: [['y', tr('Pole', 'Khamba')], ['a', tr('Roof', 'Chhat')], ['g', tr('Works', 'Chalta hai')], ['r', tr('Too many blocks', 'Blocks zyada')]],
+  badge: (i) => ['BLOCKS', i.max],
+  ask: tr('Count the blocks of this tent. Do we have enough?', 'Is tambu ke blocks gino. Kya kaafi hain?'),
+  choices: [[tr('Enough: go higher', 'Kaafi: aur uncha'), 'l = mid', 'g'], [tr('Too many: go lower', 'Zyada lage: neeche'), 'r = mid − 1', 'r']],
+  inputs: [{ key: 'n', label: tr('Places n (1 to 10)', 'Jagah n (1 se 10)'), value: '7' }, { key: 'index', label: 'index', value: '2' }, { key: 'maxSum', label: 'maxSum', value: '24' }],
+  parse(r) { const n = int(r.n, 'n', 1, 10); return { n, at: int(r.index, 'index', 0, n - 1), max: int(r.maxSum, 'maxSum', n, 200) }; },
+  random() { const n = rand(4, 9); return { n: String(n), index: String(rand(0, n - 1)), maxSum: String(rand(n + 3, n + 28)) }; },
+  cam: { yaw: -.18, pitch: .42 },
+  code: `
+int maxValue(int n, int index, int maxSum) {
+    int l = 1, r = maxSum - n + 1;         //@init
+    while (l < r) {
+        int mid = l + (r - l + 1) / 2;     //@ok,no
+        long sum = mid                     //@ok,no
+            + side(mid - 1, index)         //@ok,no
+            + side(mid - 1, n - index - 1); //@ok,no
+        if (sum <= maxSum) l = mid;        //@ok
+        else r = mid - 1;                  //@no
+    }
+    return l;                              //@done
+}
+// h, h-1, h-2, ... then only 1s, len places
+long side(long h, int len) {
+    if (h >= len)                          //@ok,no
+        return (h + h - len + 1) * len / 2; //@ok,no
+    return h * (h + 1) / 2 + (len - h);    //@ok,no
+}`,
+  run({ n, at, max }) {
+    const S = [], last = max - n + 1; let l = 1, r = last;
+    const tent = (h) => Array.from({ length: n }, (_, i) => Math.max(1, h - Math.abs(i - at))), sum = (v) => v.reduce((s, x) => s + x, 0);
+    const scene = (m, done) => {
+      const h = done || m || 1, v = tent(h), G = 1.35, u = Math.min(.42, 3 / h), whole = sum(v) <= 60;
+      return [
+        ...v.flatMap((x, i) => { const c = i === at ? (done ? 'g' : 'y') : done ? 'g' : 'a', w = { w: 1.2, d: .8 }; return whole ? Array.from({ length: x }, (_, j) => Box(`b${i}-${j}`, X(i, n, G), j * u, -.6, j === x - 1 && u > .3 ? x : null, c, { ...w, h: u - .04 })) : [Box(`b${i}-0`, X(i, n, G), 0, -.6, x, c, { ...w, h: x * u })]; }),
+        ...v.map((x, i) => Text(`i${i}`, X(i, n, G), 0, .3, u > .3 ? i : `${i}: ${x}`, i === at ? 'y' : 'm', { size: .34 })), Pin('pole', X(at, n, G), h * u, -.6, `HEIGHT ${h}`, done ? 'g' : 'y'),
+        ...Answers(1, last, l, r, m, { max: true, t: 'POLE HEIGHT', done, z: 2.2 }),
+      ];
+    };
+    S.push({ s: scene(null), v: { l, r, maxSum: max }, l: 'init', c: 'n', t: tr(`Every place gets one block: ${n} used`, `Har jagah ek block: ${n} lage`), m: tr(`${max - n} block${max - n === 1 ? ' is' : 's are'} left. If all went to the pole, it would be ${last} high. That is the upper limit.`, `${max - n} block bache. Sab khambe par lagein to woh ${last} uncha hoga. Yahi upar ki limit hai.`) });
+    while (l < r) {
+      const m = l + ((r - l + 1) >> 1), v = tent(m), q = sum(v), ok = q <= max;
+      S.push({ s: scene(m), v: { l, mid: m, r, sum: q }, e: `${n < 9 ? `${v.map((x, i) => (i === at ? chip(x, 'y') : x)).join('+')} = ` : ''}${chip(q, 'a')}${op(ok ? '≤' : '&gt;')}${chip(max, 'p')}`, l: ok ? 'ok' : 'no', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Height ${m} works with ${q} blocks`, `Unchai ${m} chalti hai, ${q} blocks`) : tr(`Height ${m} needs ${q} blocks, too many`, `Unchai ${m} ko ${q} blocks chahiye, zyada hain`),
+        m: ok ? tr(`We have ${max}, so ${max - q} would be left. Every lower pole works too. Try a higher one.`, `Hamare paas ${max} hain, yani ${max - q} bachenge. Har neecha khamba bhi chalega. Uncha try karo.`) : tr(`We have only ${max}. The roof already falls as fast as allowed, so nothing can be saved.`, `Hamare paas sirf ${max} hain. Chhat pehle hi sabse tezi se gir rahi hai, kuch bach nahi sakta.`) });
+      if (ok) l = m; else r = m - 1;
+    }
+    const q = sum(tent(l));
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`Place ${at} can be ${l} high`, `Jagah ${at} ki unchai ${l} ho sakti hai`), m: tr(`This tent uses ${q} of ${max} blocks. The next higher one would need ${sum(tent(l + 1))}.`, `Is tambu mein ${max} mein se ${q} blocks lage. Ek aur uncha ho to ${sum(tent(l + 1))} chahiye.`) });
+    return S;
+  },
+  unit: tr('heights tried', 'unchai try ki'),
+  slow: { name: tr('Raise the pole by 1', 'Khamba 1-1 badhao'), big: 'O(maxSum)', grow: (n) => n, count: (_, S) => S.at(-1).v.answer },
+  fast: { name: tr('Halve the heights', 'Unchai aadhi karo'), big: 'O(log maxSum)', grow: (n) => Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('With the formula one try costs the same for 7 places and for a billion places.', 'Formula se ek try 7 jagah ke liye bhi utna hi sasta hai jitna ek arab jagah ke liye.'),
+});
+</script>
+</body>
+</html>

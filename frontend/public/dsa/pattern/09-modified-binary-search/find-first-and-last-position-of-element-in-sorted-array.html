@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find First and Last Position · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find First and Last Position', time: 'O(log n)', space: 'O(1)',
+  problem: tr('A sorted list can hold the target many times. Where does it start and where does it end?', 'Sorted list mein target kai baar ho sakta hai. Woh kahan shuru hota hai aur kahan khatam?'),
+  idea: {
+    title: tr('The two ends of the red books', 'Laal kitabon ke do kinare'),
+    story: tr('A shelf is sorted by colour and somewhere is a block of red books. Finding one red book is not enough, you want both ends of the block. So go twice. First ask: where does red begin? Then ask: where does the colour after red begin? One step before that is the last red book.', 'Shelf rang ke hisaab se sorted hai aur kahin laal kitabon ka block hai. Ek laal kitab milna kaafi nahi, dono kinare chahiye. Isliye do baar jao. Pehle: laal kahan shuru hota hai? Phir: laal ke baad wala rang kahan shuru hota hai? Usse ek pehle aakhri laal kitab hai.'),
+    map: [[tr('Where red begins', 'Laal kahan shuru'), tr('First value <b class="ta">≥ target</b>', 'Pehli value <b class="ta">≥ target</b>')], [tr('Where the next colour begins', 'Agla rang kahan shuru'), tr('First value <b class="tb">≥ target + 1</b>', 'Pehli value <b class="tb">≥ target + 1</b>')], [tr('Last red book', 'Aakhri laal kitab'), tr('One place before', 'Usse ek pehle')]],
+    trick: tr('One small function “first place with value ≥ x” does both jobs. <b>Call it twice</b>, with target and target + 1.', 'Ek chhota function “pehli jagah jahan value ≥ x” dono kaam karta hai. <b>Do baar call karo</b>, target aur target + 1 ke saath.'),
+    when: [tr('Sorted with repeated values', 'Sorted, repeat values ke saath'), tr('First or last one of a kind', 'Kisi value ka pehla ya aakhri'), tr('How often is x there?', 'x kitni baar hai?')],
+    trap: tr('finding one target and then walking left and right. If all numbers are equal, that is O(n) again.', 'ek target dhoond kar left aur right chalna. Sab numbers same ho to yeh phir O(n) ho jata hai.'),
+  },
+  legend: [['a', tr('Smaller than x', 'x se chhota')], ['b', tr('x or bigger', 'x ya bada')], ['y', tr('Middle', 'Beech wala')], ['g', tr('Block', 'Block')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('We want the first number ≥ x. Which way?', 'Hume pehla number ≥ x chahiye. Kis taraf?'),
+  choices: [[tr('← Here or left', '← Yahin ya left'), 'r = mid', 'b'], [tr('Only right →', 'Sirf right →'), 'l = mid + 1', 'a']],
+  inputs: [{ key: 'nums', label: tr('Sorted numbers (0 to 11)', 'Sorted numbers (0 se 11)'), value: '2, 4, 5, 7, 7, 7, 7, 9, 12, 15' }, { key: 'target', label: 'target', value: '7' }],
+  parse(r) { return { a: sorted(ints(r.nums, 'Numbers', 0, 11, -10000, 10000), 'Numbers'), t: int(r.target, 'Target', -10000, 10000) }; },
+  random() { const a = randList(rand(8, 11), 1, 7).sort((p, q) => p - q); return { nums: a.join(', '), target: String(rand(0, 4) ? a[rand(0, a.length - 1)] : rand(1, 8)) }; },
+  cam: { yaw: -.08, pitch: .5 },
+  code: `
+int[] searchRange(int[] nums, int target) {
+    int a = first(nums, target);           //@one
+    int b = first(nums, target + 1);       //@two
+    if (a == b)                            //@none
+        return new int[] {-1, -1};         //@none
+    return new int[] {a, b - 1};           //@done
+}
+// first index with nums[index] >= x
+int first(int[] nums, int x) {
+    int l = 0, r = nums.length;
+    while (l < r) {
+        int mid = l + (r - l) / 2;
+        if (nums[mid] < x) l = mid + 1;    //@more
+        else r = mid;                      //@less
+    }
+    return l;
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, at = (i) => X(i, n + 1), done = [];
+    const wall = (id, i, text, c, z = 0) => [Box(id, at(i) - .54, 0, z, null, c, { w: .09, h: 1.5, d: 1.3, o: .8 }), Text(`${id}t`, at(i) - .54, 0, 1.6, text, c, { size: .36 })];
+    const scene = (l, r, m, x, end) => [
+      ...a.map((v, i) => Box(`v${i}`, at(i), 0, 0, v, end ? (v === t ? 'g' : 'n') : i === m ? 'y' : x == null ? 'n' : i < l ? 'a' : i >= r ? 'b' : 'n', { o: end || x == null || (i >= l && i < r) ? 1 : .4 })), ...Array.from({ length: n + 1 }, (_, i) => Text(`i${i}`, at(i), -.1, .85, i)),
+      !n && Text('empty', 0, 0, 0, 'EMPTY LIST', 'm', { size: .5 }),
+      ...(done[0] != null ? wall('wa', done[0], `≥ ${t}`, 'a') : []), ...(done[1] != null ? wall('wb', done[1], done[0] === done[1] ? `≥ ${t}, ≥ ${t + 1}` : `≥ ${t + 1}`, 'b') : []),
+      ...(x == null || end ? [] : [[l, 'L', 'a'], [r, 'R', 'b'], [m, 'MID', 'y']].filter(([i]) => i != null).map(([i, s, c]) => Pin(`p${s}`, at(i), i < n ? .8 : .1, 0, s, c))),
+    ];
+    const first = (x, tag) => {
+      let l = 0, r = n;
+      S.push({ s: scene(l, r, null, x), v: { x, l, r }, l: tag, c: 'p', t: tag === 'one' ? tr(`Search 1: the first number ≥ ${x}`, `Search 1: pehla number ≥ ${x}`) : tr(`Search 2: the first number ≥ ${x}`, `Search 2: pehla number ≥ ${x}`), m: tag === 'one' ? tr(`That is where the block of ${t} would begin.`, `Wahin se ${t} ka block shuru hoga.`) : tr(`That is the place just behind the last ${t}. The whole list is open again.`, `Yeh jagah aakhri ${t} ke theek baad hai. Poori list phir se khuli hai.`) });
+      while (l < r) {
+        const m = (l + r) >> 1, more = a[m] < x;
+        S.push({ s: scene(l, r, m, x), v: { x, l, mid: m, r }, e: `${chip(a[m], 'y')}${op(more ? '&lt;' : '≥')}${chip(x, 'p')}`, l: more ? 'more' : 'less', c: more ? 'a' : 'b', p: more ? 1 : 0, t: more ? tr(`${a[m]} is smaller than ${x}: only right`, `${a[m]}, ${x} se chhota hai: sirf right`) : tr(`${a[m]} is ≥ ${x}: here or left`, `${a[m]} ≥ ${x} hai: yahin ya left`),
+          m: more ? tr(`Everything up to index ${m} is smaller than ${x}.`, `Index ${m} tak sab ${x} se chhota hai.`) : a[m] === t && x === t ? tr(`We found a ${t}, but there may be another one before it. Do not stop.`, `Ek ${t} mil gaya, par usse pehle aur bhi ho sakta hai. Ruko mat.`) : tr(`Index ${m} is a possible answer. Is there an earlier one?`, `Index ${m} answer ho sakta hai. Kya usse pehle bhi koi hai?`) });
+        if (more) l = m + 1; else r = m;
+      }
+      done.push(l); return l;
+    };
+    const p = first(t, 'one'), q = first(t + 1, 'two');
+    if (p === q) S.push({ s: scene(0, n, null, null, true), v: { answer: '[-1, -1]' }, l: 'none', c: 'r', t: tr(`${t} is not in the list`, `${t} list mein nahi hai`), m: tr(`Both searches ended at place ${p}. So there is nothing between them.`, `Dono search jagah ${p} par khatam hue. Yani beech mein kuch nahi hai.`) });
+    else S.push({ s: scene(0, n, null, null, true), v: { answer: `[${p}, ${q - 1}]` }, l: 'done', c: 'g', t: tr(`From index ${p} to index ${q - 1}`, `Index ${p} se index ${q - 1} tak`), m: tr(`The block of ${t} stands between the two walls. It has ${q} − ${p} = ${q - p} number${q - p > 1 ? 's' : ''}.`, `${t} ka block dono deewaron ke beech hai. Usme ${q} − ${p} = ${q - p} number hai.`) });
+    return S;
+  },
+  unit: tr('numbers opened', 'numbers khole'),
+  slow: { name: tr('Walk over the list', 'Poori list dekho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Two binary searches', 'Do binary search'), big: 'O(log n)', grow: (n) => 2 * Math.log2(n), count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('The difference of the two places is also how often the target is in the list.', 'Dono jagah ka farq yeh bhi batata hai ki target list mein kitni baar hai.'),
+});
+</script>
+</body>
+</html>
