@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Words in a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Words in a String', time: 'O(n)', space: 'O(n)',
+  problem: tr('Write the words in reverse order with one space between them.', 'Words ko ulte order mein likho, beech mein sirf ek space.'),
+  idea: {
+    title: tr('Reading a train from the back', 'Train ko peeche se padhna'),
+    story: tr('Coaches of a train stand on a track with random gaps. Walk from the last coach to the first. Whenever you reach the front of a coach, copy that whole coach to a new track. The new train has the coaches in reverse order, but each coach is still the right way round.', 'Track par train ke dibbe khade hain, beech mein ulte-seedhe gap. Last dibbe se pehle ki taraf chalo. Jab bhi ek dibbe ka front aaye, poora dibba nayi track par rakh do. Nayi train mein dibbe ulte order mein hain, par har dibba seedha hai.'),
+    map: [[tr('Back of a coach', 'Dibbe ka pichhla hissa'), tr('<b class="tb">end</b>: last letter of the word', '<b class="tb">end</b>: word ka last letter')], [tr('Front of a coach', 'Dibbe ka front'), tr('<b class="ta">i</b> stops at the space before it', '<b class="ta">i</b> usse pehle wale space par rukta hai')], [tr('Gaps on the track', 'Track ke gaps'), tr('Extra spaces, skipped', 'Extra spaces, skip')]],
+    trick: tr('Scan from the <b>right</b>. The first word you complete is the first word of the answer, so nothing has to be reversed.', '<b>Right</b> se scan karo. Jo word pehle poora hota hai wahi answer ka pehla word hai, kuch reverse nahi karna padta.'),
+    when: [tr('Work on words, not single letters', 'Letters nahi, words par kaam karna ho'), tr('Messy spaces must be cleaned up', 'Bikhre spaces saaf karne hon'), tr('The answer starts from the end', 'Answer end se shuru hota ho')],
+    trap: tr('adding a space after every word. The result then ends with an extra space.', 'har word ke baad space lagana. Phir result ke end mein ek extra space reh jata hai.'),
+  },
+  legend: [['a', 'i'], ['b', 'end'], ['g', tr('Answer', 'Jawab')]],
+  ask: tr('i is moving left. What happens now?', 'i left ja raha hai. Ab kya hoga?'),
+  choices: [[tr('Skip spaces', 'Spaces skip'), 'i−−', 'n'], [tr('Walk the word', 'Word par chalo'), tr('until a space', 'space aane tak'), 'a'], [tr('Copy the word', 'Word copy karo'), 'i+1 … end', 'g']],
+  inputs: [{ key: 's', label: tr('Letters, digits, spaces (up to 16)', 'Letters, digits, spaces (16 tak)'), value: 'the sky is blue' }],
+  parse(r) {
+    if (r.s.length > 16 || !/^[A-Za-z0-9 ]*[A-Za-z0-9][A-Za-z0-9 ]*$/.test(r.s)) throw bad('Use up to 16 letters, digits or spaces, with at least one word.', '16 tak letters, digits ya spaces likho, kam se kam ek word ho.');
+    return { s: r.s };
+  },
+  random: () => ({ s: [' '.repeat(rand(0, 1)), ...shuffle(['we', 'do', 'it', 'big', 'fun', 'go', 'code', 'now']).slice(0, 3).flatMap((w, i) => [i ? ' '.repeat(rand(1, 2)) : '', w])].join('') }),
+  code: `
+String reverseWords(String s) {
+    StringBuilder out = new StringBuilder();
+    int i = s.length() - 1;
+    while (i >= 0) {
+        while (i >= 0 && s.charAt(i) == ' ')
+            i--;                         //@skip
+        int end = i;                     //@walk
+        while (i >= 0 && s.charAt(i) != ' ')
+            i--;                         //@walk
+        if (end < 0) break;
+        if (out.length() > 0) out.append(' '); //@copy
+        out.append(s, i + 1, end + 1);   //@copy
+    }
+    return out.toString();               //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, c = [...s], out = [];
+    let i = n - 1, end = -1, len = 0;
+    const scene = (done) => [
+      ...c.flatMap((ch, k) => (ch === ' ' ? [Box(`c${k}`, X(k, n), 1.4, -.8, '', 'n', { h: .12, o: .5 })] : [Box(`c${k}`, X(k, n), 1.4, -.8, ch, end >= 0 && k > i && k <= end ? 'b' : 'n', out.some((q) => q.k === k) ? { o: .2 } : {})])),
+      ...out.map((q) => Box(`o${q.k}`, X(q.at, n), 0, 1.2, c[q.k], 'g')),
+      !done && Pin('I', X(i, n), i < 0 || c[i] === ' ' ? 1.6 : 2.2, -.8, 'I', 'a'), !done && end >= 0 && Pin('E', X(end, n), 2.2, -.8, 'END', 'b'),
+      Text('ls', X(0, n) - .1, 1.15, .1, 's', 'm', { size: .36 }), Text('lo', X(0, n) - .1, -.35, 1.9, 'out', 'm', { size: .36 }),
+    ];
+    const said = () => out.map((q, k) => (k && q.at > out[k - 1].at + 1 ? ' ' : '') + c[q.k]).join('');
+    const v = () => ({ i, end: end < 0 ? '–' : end, out: `"${said()}"` });
+    while (i >= 0) {
+      if (c[i] === ' ') {
+        let k = i; while (k >= 0 && c[k] === ' ') k--;
+        S.push({ s: scene(), v: v(), l: 'skip', c: 'n', p: 0, t: tr('A gap. Skip it', 'Gap hai. Skip karo'), m: tr(`${i - k} space${i - k > 1 ? 's' : ''} here. Spaces are never copied, however many there are.`, `Yahan ${i - k} space ${i - k > 1 ? 'hain' : 'hai'}. Spaces kabhi copy nahi hote, chahe kitne bhi hon.`) });
+        i = k; if (i < 0) break;
+      }
+      let k = i; while (k >= 0 && c[k] !== ' ') k--;
+      const w = s.slice(k + 1, i + 1);
+      S.push({ s: scene(), v: v(), l: 'walk', c: 'a', p: 1, t: tr(`Found the last letter of a word: ${c[i]}`, `Ek word ka last letter mila: ${c[i]}`), m: tr(`Remember this place as <b>end</b>. Now walk left until a space or the start of the text.`, `Is jagah ko <b>end</b> yaad rakho. Ab space ya text ke start tak left chalo.`) });
+      end = i; i = k;
+      S.push({ s: scene(), v: v(), l: 'copy', c: 'g', p: 2, t: tr(`The word is "${w}". Copy it`, `Word hai "${w}". Copy karo`), m: len ? tr(`Add one space, then <b>${w}</b>. Its letters keep their normal order.`, `Ek space lagao, phir <b>${w}</b>. Letters ka order wahi rehta hai.`) : tr(`This is the first word of the answer, so <b>no space</b> before it. Its letters keep their order.`, `Yeh answer ka pehla word hai, isliye iske pehle <b>space nahi</b>. Letters ka order wahi rehta hai.`) });
+      if (len) len++;
+      for (let q = k + 1; q <= end; q++) out.push({ k: q, at: len++ });
+      end = -1;
+    }
+    S.push({ s: scene(true), v: { answer: said() }, l: 'done', c: 'g', t: tr('All words are reversed', 'Saare words ulte ho gaye'), m: tr(`Answer: <b>"${said()}"</b>. Each letter was visited once.`, `Answer: <b>"${said()}"</b>. Har letter sirf ek baar dekha.`) });
+    return S;
+  },
+  unit: tr('letters touched', 'letters chhue'),
+  slow: { name: tr('Add each word in front', 'Har word ko aage jodo'), big: 'O(n²)', grow: (n) => n * n / 10, count({ s }) { let len = 0, c = 0; for (const w of s.trim().split(/ +/)) { len += w.length + (len ? 1 : 0); c += len; } return c + s.length; } },
+  fast: { name: tr('Scan from the right', 'Right se scan'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s }) => s.length + s.replaceAll(' ', '').length },
+  why: tr('Putting a word in front copies the whole text again. Scanning from the right only ever adds at the end.', 'Word ko aage lagane se poora text dobara copy hota hai. Right se scan karne par hamesha end mein hi judta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Strobogrammatic Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Strobo\u00adgrammatic Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('Turn the number upside down. Does it still read the same?', 'Number ko ulta (180°) ghumao. Kya ab bhi same dikhta hai?'),
+  idea: {
+    title: tr('Reading a jersey upside down', 'Jersey ko ulta padhna'),
+    story: tr('Hang a player\'s jersey upside down. The first digit is now last, and each digit is also flipped: 6 looks like 9, while 0, 1 and 8 look the same. A number like 69 still reads 69. A 2 just becomes a scribble.', 'Player ki jersey ulti latka do. Pehla digit ab last mein hai, aur har digit khud bhi palat gaya: 6 ab 9 dikhta hai, 0, 1 aur 8 same dikhte hain. 69 phir bhi 69 hi padhta hai. 2 to bas ek scribble ban jata hai.'),
+    map: [[tr('First digit goes to the end', 'Pehla digit end par jata hai'), tr('Compare <b class="ta">lo</b> with <b class="tb">hi</b>', '<b class="ta">lo</b> ko <b class="tb">hi</b> se compare karo')], [tr('6 looks like 9', '6 ab 9 dikhta hai'), tr('A small <b>flip table</b>', 'Chhota sa <b>flip table</b>')], [tr('Digits that become unreadable', 'Jo digits padhne layak nahi rehte'), tr('2, 3, 4, 5, 7: <b class="tr">false</b>', '2, 3, 4, 5, 7: <b class="tr">false</b>')]],
+    trick: tr('It is a palindrome check with one change: instead of "same digit", ask "is the left digit <b>flipped</b> equal to the right digit?"', 'Yeh palindrome check hi hai, bas ek badlav: "same digit" ki jagah poochho "left digit <b>ghumane par</b> right digit banta hai?"'),
+    when: [tr('Mirror or rotation questions', 'Mirror ya rotation wale sawal'), tr('Pairs from both ends must fit a rule', 'Dono ends ke pairs ko ek rule follow karna ho'), tr('A palindrome with special matching', 'Special matching wala palindrome')],
+    trap: tr('stopping before the middle digit. In 6 or 121 the middle digit must also look the same when turned.', 'beech wale digit se pehle ruk jana. Beech ka digit bhi ghumane par same dikhna chahiye, jaise 6 fail hota hai.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['g', tr('Fits', 'Fit hai')], ['r', tr('Broken', 'Toota')]],
+  badge: () => ['FLIP', '0·1·8 6↔9'],
+  ask: tr('Flip the left digit. Does it equal the right one?', 'Left digit ghumao. Kya woh right wala banta hai?'),
+  choices: [[tr('✓ It fits', '✓ Fit hai'), tr('move both in', 'dono andar'), 'g'], [tr('✗ It breaks', '✗ Toot gaya'), 'return false', 'r']],
+  inputs: [{ key: 'num', label: tr('Number (1 to 11 digits)', 'Number (1 se 11 digits)'), value: '16891' }],
+  parse(r) { const num = letters(r.num, 'Number', 1, 11, /^(0|[1-9]\d*)$/); return { num }; },
+  random() { const f = { 0: 0, 1: 1, 8: 8, 6: 9, 9: 6 }, h = Array.from({ length: rand(1, 4) }, (_, i) => [1, 6, 8, 9, 0][rand(0, i ? 4 : 3)]); const s = [...h, ...(rand(0, 1) ? [[0, 1, 8][rand(0, 2)]] : []), ...[...h].reverse().map((x) => f[x])]; if (Math.random() < .4) s[rand(1, s.length - 1)] = rand(0, 9); return { num: s.join('') }; },
+  code: `
+boolean isStrobogrammatic(String num) {
+    Map<Character, Character> flip = Map.of(
+        '0', '0', '1', '1', '8', '8',
+        '6', '9', '9', '6');
+    int lo = 0, hi = num.length() - 1;
+    while (lo <= hi) {
+        char left = num.charAt(lo);
+        char right = num.charAt(hi);
+        if (!flip.containsKey(left)
+            || flip.get(left) != right)
+            return false;               //@no
+        lo++;                           //@ok
+        hi--;                           //@ok
+    }
+    return true;                        //@yes
+}`,
+  run({ num }) {
+    const S = [], n = num.length, F = { 0: '0', 1: '1', 8: '8', 6: '9', 9: '6' }, turned = {}, hit = new Set(); let lo = 0, hi = n - 1;
+    const scene = (end) => [
+      ...Row('v', [...num], { y: 1.4, z: -.8, idx: false, c: (i) => (end === 'r' && (i === lo || i === hi) ? 'r' : hit.has(i) ? 'g' : end ? 'n' : i === lo ? 'a' : i === hi ? 'b' : 'n') }),
+      ...[...num].map((_, i) => Box(`t${i}`, X(i, n), 0, 1.3, turned[i] ?? '?', turned[i] == null ? 'n' : turned[i] === num[i] ? 'g' : 'r', turned[i] == null ? { o: .35 } : {})),
+      Text('l1', X(0, n), 1.2, .1, 'number', 'm', { size: .3 }), Text('l2', X(0, n), -.3, 2.1, 'upside down', 'm', { size: .3 }),
+      ...(end === 'g' ? [] : [Pin('L', X(lo, n), 2.2, -.8, 'LO', 'a'), Pin('H', X(hi, n), 2.2, -.8, 'HI', 'b')]),
+    ];
+    const v = () => ({ lo, hi, left: num[lo], flipped: F[num[lo]] ?? '✗', right: num[hi] });
+    while (lo <= hi) {
+      const a = num[lo], b = num[hi], f = F[a], e = `${chip(a, 'a')}${op('turned', 'ghumao')}${chip(f ?? '✗', f ? 'p' : 'r')}${op(f === b ? '=' : '≠')}${chip(b, 'b')}`;
+      if (f !== b) {
+        S.push({ s: scene(), v: v(), e, l: 'no', c: 'r', p: 1, t: f == null ? tr(`${a} is unreadable upside down`, `${a} ulta karne par padha nahi jata`) : tr(`${a} turns into ${f}, not ${b}`, `${a} ghoom kar ${f} banta hai, ${b} nahi`), m: f == null ? tr('Only 0, 1, 6, 8 and 9 survive a half turn. One bad digit ends the check.', 'Sirf 0, 1, 6, 8 aur 9 ghumane par bachte hain. Ek galat digit se check khatam.') : tr(`After the turn, the end would show <b>${f}</b>, but the number has <b>${b}</b> there.`, `Ghumane ke baad end par <b>${f}</b> dikhega, par number mein wahan <b>${b}</b> hai.`) });
+        turned[hi] = f ?? '✗'; turned[lo] = F[b] ?? '✗';
+        S.push({ s: scene('r'), v: { answer: false }, e, l: 'no', c: 'r', t: tr('It reads differently', 'Alag padhta hai'), m: tr(`${num} does not look the same upside down. Answer: <b>false</b>.`, `${num} ulta karne par same nahi dikhta. Answer: <b>false</b>.`) }); return S;
+      }
+      S.push({ s: scene(), v: v(), e, l: 'ok', c: 'g', p: 0, t: lo === hi ? tr(`Middle digit ${a} stays ${a}`, `Beech ka ${a}, ${a} hi rehta hai`) : tr(`${a} turns into ${f}. It fits`, `${a} ghoom kar ${f} bana. Fit hai`), m: lo === hi ? tr('The middle digit lands on itself, so it must look the same when turned. It does.', 'Beech ka digit khud par hi aata hai, isliye use same dikhna chahiye. Aur dikhta hai.') : tr(`The left digit lands on the right end and shows <b>${b}</b>, exactly what is there.`, `Left digit right end par jata hai aur <b>${b}</b> dikhta hai, wahi jo wahan hai.`) });
+      hit.add(lo).add(hi); turned[hi] = f; turned[lo] = F[b]; lo++; hi--;
+    }
+    S.push({ s: scene('g'), v: { answer: true }, l: 'yes', c: 'g', t: tr('Same number upside down!', 'Ulta karne par bhi same!'), m: tr(`Every pair fits, so ${num} still reads <b>${num}</b>. Answer: <b>true</b>.`, `Har pair fit hai, isliye ${num} ab bhi <b>${num}</b> padhta hai. Answer: <b>true</b>.`) });
+    return S;
+  },
+  unit: tr('digits handled', 'digits handle kiye'),
+  slow: { name: tr('Build the turned number', 'Ghuma hua number banao'), big: 'O(n) memory', grow: (n) => 2 * n, count: ({ num }) => 2 * num.length },
+  fast: { name: 'Two pointers', big: 'O(1) memory', grow: (n) => n / 2, count: (_, s) => s.filter((x) => x.p != null).length },
+  why: tr('Each check settles two digits at once, no second copy is needed, and we stop at the first broken pair.', 'Har check do digits nipta deta hai, doosri copy nahi chahiye, aur pehle toote pair par ruk jate hain.'),
+});
+</script>
+</body>
+</html>

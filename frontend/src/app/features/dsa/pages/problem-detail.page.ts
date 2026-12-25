@@ -15,6 +15,7 @@ import { DsaStateComponent } from '../components/dsa-state.component';
 import { DsaNoteEditorComponent } from '../components/dsa-note-editor.component';
 import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { DoneElsewhereComponent } from '../components/done-elsewhere.component';
+import { PatternExplainerComponent } from '../components/pattern-explainer.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { RunResultsComponent } from '../components/run-results.component';
 import { SubmissionHistoryComponent } from '../components/submission-history.component';
@@ -41,7 +42,9 @@ import {
   parseJson,
   splitInput,
 } from '../models/dsa.models';
+import { problemExplainerPage } from '../models/explainer-pages';
 import { DsaDraftStore } from '../services/dsa-draft.store';
+import { DsaExplainerPreferencesService } from '../services/dsa-explainer-preferences.service';
 import { DsaPollTimeoutError, DsaService } from '../services/dsa.service';
 
 type Tab = 'description' | 'submissions' | 'note';
@@ -77,6 +80,7 @@ export function actionErrorMessage(err: unknown): string {
     DsaNoteEditorComponent,
     LeetCodeLinkComponent,
     DoneElsewhereComponent,
+    PatternExplainerComponent,
     ProgressIconComponent,
     RunResultsComponent,
     SubmissionHistoryComponent,
@@ -99,13 +103,25 @@ export function actionErrorMessage(err: unknown): string {
             <svg class="h-3.5 w-3.5" lucideIcon="chevron-left" aria-hidden="true"></svg>
             {{ p.pattern_name }}
           </a>
-          @if (dsa.canEdit()) {
-            <a class="btn-ghost !min-h-8 !px-2 text-xs ml-auto" [routerLink]="['../../admin/problems', p.slug]" data-testid="dsa-detail-edit-link">
-              <svg class="h-3.5 w-3.5" lucideIcon="pencil" aria-hidden="true"></svg>
-              Edit
-            </a>
-          }
+          <div class="ml-auto flex items-center gap-2">
+            @if (explainerPage()) {
+              <button type="button" class="btn-secondary !min-h-8 !px-3 text-xs" data-testid="dsa-problem-explain-button"
+                aria-haspopup="dialog" (click)="explainOpen.set(true)">
+                <svg class="h-3.5 w-3.5" lucideIcon="graduation-cap" aria-hidden="true"></svg>
+                Explain
+              </button>
+            }
+            @if (dsa.canEdit()) {
+              <a class="btn-ghost !min-h-8 !px-2 text-xs" [routerLink]="['../../admin/problems', p.slug]" data-testid="dsa-detail-edit-link">
+                <svg class="h-3.5 w-3.5" lucideIcon="pencil" aria-hidden="true"></svg>
+                Edit
+              </a>
+            }
+          </div>
         </div>
+        @if (explainOpen() && explainerPage(); as page) {
+          <app-dsa-pattern-explainer [page]="page" [name]="p.title" (closed)="explainOpen.set(false)" />
+        }
 
         <div class="grid gap-3 lg:gap-0 lg:[grid-template-columns:var(--dsa-cols)] lg:[grid-template-rows:var(--dsa-rows)]"
           [class.dsa-stacked]="stacked()" [style.--dsa-cols]="stacked() ? null : splitTemplate()"
@@ -309,6 +325,7 @@ export class ProblemDetailPageComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmService);
   private readonly themeService = inject(ThemeService);
+  private readonly explainerPreferences = inject(DsaExplainerPreferencesService);
 
   @ViewChild('editor') editor?: MarkdownEditorComponent;
   @ViewChild('splitGrid') splitGrid?: ElementRef<HTMLElement>;
@@ -319,6 +336,8 @@ export class ProblemDetailPageComponent implements OnInit, OnDestroy {
   readonly theme = this.themeService.resolved;
 
   readonly problem = signal<ProblemDetail | null>(null);
+  readonly explainerPage = computed(() => problemExplainerPage(this.problem()?.slug ?? ''));
+  readonly explainOpen = signal(false);
   readonly loading = signal(true);
   readonly loadError = signal(false);
   readonly notFound = signal(false);
@@ -394,6 +413,7 @@ export class ProblemDetailPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.dsa.me().subscribe({ error: () => undefined });
+    if (problemExplainerPage(this.slug)) this.explainerPreferences.init();
     this.load();
   }
 

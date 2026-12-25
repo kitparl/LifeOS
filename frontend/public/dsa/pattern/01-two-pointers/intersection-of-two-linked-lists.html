@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Intersection of Two Linked Lists · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Intersection of Two Lists', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('Two lists may join and share a tail. Find the first shared node.', 'Do lists aage jaakar jud sakti hain. Pehla shared node dhoondo.'),
+  idea: {
+    title: tr('Two friends, two roads, one meeting point', 'Do dost, do raaste, ek milne ki jagah'),
+    story: tr('Two roads of different length join into one. Two friends walk at the same speed, one on each road. Whoever reaches the end goes to the start of the other road. Now both have walked the same total distance, so they reach the junction at the same moment.', 'Alag lambai ki do sadkein ek mein mil jati hain. Do dost same speed se chalte hain, ek-ek sadak par. Jo end par pahunche, woh doosri sadak ke start par chala jaye. Ab dono ne barabar doori chali, isliye junction par ek saath pahunchte hain.'),
+    map: [[tr('Friend on road A', 'Sadak A wala dost'), tr('<b class="ta">a</b>: walks A, then B', '<b class="ta">a</b>: pehle A, phir B')], [tr('Friend on road B', 'Sadak B wala dost'), tr('<b class="tb">b</b>: walks B, then A', '<b class="tb">b</b>: pehle B, phir A')], [tr('The junction', 'Junction'), tr('<b class="tg">First shared node</b>', '<b class="tg">Pehla shared node</b>')]],
+    trick: tr('A + B is as long as B + A. Switching lists <b>cancels the length difference</b> without ever counting it.', 'A + B ki lambai B + A ke barabar hai. List badalne se <b>length ka farak khatam</b> ho jata hai, bina gine.'),
+    when: [tr('Two chains of unknown length may meet', 'Do chains, length pata nahi, mil sakti hain'), tr('No extra memory allowed', 'Extra memory allowed nahi'), tr('Find a common ancestor with parent links', 'Parent links se common ancestor dhoondna ho')],
+    trap: tr('comparing values. Two different nodes can hold the same value. Compare the <b>nodes</b> themselves.', 'values compare karna. Do alag nodes ki value same ho sakti hai. <b>Nodes</b> ko compare karo.'),
+  },
+  legend: [['a', 'a'], ['b', 'b'], ['g', tr('Shared', 'Shared')]],
+  ask: tr('Look at a and b. What next?', 'a aur b dekho. Ab kya?'),
+  choices: [[tr('Both step', 'Dono aage'), '.next', 'n'], [tr('Switch list', 'List badlo'), tr('someone is at null', 'koi null par hai'), 'p'], [tr('✓ Same place', '✓ Same jagah'), 'a == b', 'g']],
+  inputs: [{ key: 'headA', label: tr('Only in A (0 to 4)', 'Sirf A mein (0 se 4)'), value: '4, 1' }, { key: 'headB', label: tr('Only in B (0 to 4)', 'Sirf B mein (0 se 4)'), value: '5, 6, 1' }, { key: 'shared', label: tr('Shared tail (0 to 4, may be empty)', 'Shared tail (0 se 4, khaali bhi)'), value: '8, 4, 5' }],
+  parse(r) { const f = (k) => (r[k].trim() ? ints(r[k], k, 1, 4, 1, 999) : []); return { A: f('headA'), B: f('headB'), T: f('shared') }; },
+  random() { const p = shuffle(Array.from({ length: 20 }, (_, i) => i + 1)), a = rand(1, 3), b = rand(1, 3), c = Math.random() < .2 ? 0 : rand(1, 3); return { headA: p.slice(0, a).join(', '), headB: p.slice(4, 4 + b).join(', '), shared: p.slice(8, 8 + c).join(', ') }; },
+  cam: { yaw: -.2, pitch: .42 },
+  code: `
+ListNode getIntersectionNode(ListNode headA,
+                             ListNode headB) {
+    ListNode a = headA, b = headB;
+    while (a != b) {
+        a = a == null ? headB : a.next;  //@step,jump
+        b = b == null ? headA : b.next;  //@step,jump
+    }
+    return a;                            //@done
+}`,
+  run({ A, B, T }) {
+    const S = [], own = Math.max(A.length, B.length), N = own + T.length + 1, x = (k) => X(k, N, 1.5), LA = [...A.map((v, i) => `a${i}`), ...T.map((v, i) => `t${i}`), 'null'], LB = [...B.map((v, i) => `b${i}`), ...T.map((v, i) => `t${i}`), 'null'];
+    const z = T.length ? 1.5 : 1.3, pos = { null: [x(N - 1), 1.2, 0] }, val = { null: 'null' };
+    A.forEach((v, i) => { pos[`a${i}`] = [x(own - A.length + i), 1.6, -z]; val[`a${i}`] = v; }); B.forEach((v, i) => { pos[`b${i}`] = [x(own - B.length + i), 0, z]; val[`b${i}`] = v; }); T.forEach((v, i) => { pos[`t${i}`] = [x(own + i), .8, 0]; val[`t${i}`] = v; });
+    let a = LA[0], b = LB[0], ja = false, jb = false; 
+    const next = (n, L) => (L.includes(n) ? L[L.indexOf(n) + 1] : null);
+    const scene = (end) => [
+      ...Object.keys(pos).filter((k) => k !== 'null').map((k) => Box(k, ...pos[k], val[k], end && k[0] === 't' ? 'g' : k === a && k === b ? 'g' : k === a ? 'a' : k === b ? 'b' : 'n')),
+      ...[LA, LB].flatMap((L, q) => L.slice(0, -1).map((k, i) => (q && k[0] === 't' ? null : Link(`l${k}`, k, L[i + 1] === 'null' ? [pos.null[0] - .4, 1.2, 0] : L[i + 1], end && k[0] === 't' ? 'g' : 'm')))),
+      Text('null', ...pos.null, 'null'), Text('hA', x(own - A.length) - (A.length ? 1 : .2), 2, -z, 'A', 'a', { size: .42 }), Text('hB', x(own - B.length) - (B.length ? 1 : .2), .4, z, 'B', 'b', { size: .42 }),
+      Pin('A', pos[a][0], pos[a][1] + (a === 'null' ? .2 : .8), pos[a][2], ja ? 'a (on B)' : 'a', 'a'), Pin('B', pos[b][0], pos[b][1] + (b === 'null' ? .2 : .8), pos[b][2], jb ? 'b (on A)' : 'b', 'b'),
+    ];
+    const v = () => ({ a: val[a], b: val[b] });
+    let steps = 0;
+    while (a !== b) {
+      const na = a === 'null', nb = b === 'null';
+      if (na || nb) S.push({ s: scene(), v: v(), l: 'jump', c: 'p', p: 1, t: na ? tr('a reached the end. Send it to list B', 'a end par pahuncha. Use list B par bhejo') : tr('b reached the end. Send it to list A', 'b end par pahuncha. Use list A par bhejo'), m: tr(`The other pointer takes its normal step. After both have switched, they are the <b>same distance</b> from the end.`, `Doosra pointer apna normal kadam leta hai. Dono ke switch hone ke baad dono end se <b>same doori</b> par hain.`) });
+      else S.push({ s: scene(), v: v(), l: 'step', c: 'n', p: 0, t: tr('Different nodes. Both take one step', 'Alag nodes. Dono ek kadam'), m: val[a] === val[b] ? tr(`Both hold ${val[a]}, but they are <b>two different nodes</b>. Equal values do not count.`, `Dono mein ${val[a]} hai, par yeh <b>do alag nodes</b> hain. Same value se kuch nahi hota.`) : tr(`a is on ${val[a]} and b is on ${val[b]}. Same speed, one node at a time.`, `a ${val[a]} par hai aur b ${val[b]} par. Same speed, ek baar mein ek node.`) });
+      if (na) { a = LB[0]; ja = true; } else a = next(a, LA) ?? next(a, LB);
+      if (nb) { b = LA[0]; jb = true; } else b = next(b, LB) ?? next(b, LA);
+      steps++;
+    }
+    const hit = a !== 'null';
+    S.push({ s: scene(), v: v(), l: 'done', c: 'g', p: 2, t: hit ? tr(`Both are on the same node: ${val[a]}`, `Dono same node par hain: ${val[a]}`) : tr('Both are at null together', 'Dono ek saath null par hain'), m: hit ? tr('It is one node in memory, reached from both sides. The loop stops.', 'Yeh memory mein ek hi node hai, jahan dono taraf se pahunche. Loop ruk jata hai.') : tr('They walked the same distance and never met on a node. The loop stops.', 'Dono ne barabar doori chali aur kisi node par nahi mile. Loop ruk jata hai.') });
+    const ans = hit ? T.slice(+a.slice(1)) : [];
+    S.push({ s: scene(true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: hit ? 'g' : 'r', t: hit ? tr(`The lists join at ${val[a]}`, `Lists ${val[a]} par judti hain`) : tr('The lists never join', 'Lists kabhi nahi judti'), m: hit ? tr(`Shared part: <b>${ans.join(' → ')}</b>. Found in ${steps} step${steps === 1 ? '' : 's'}, with two pointers only.`, `Shared hissa: <b>${ans.join(' → ')}</b>. ${steps} step mein mila, sirf do pointers se.`) : tr('There is no shared node, so the answer is <b>null</b>.', 'Koi shared node nahi hai, isliye answer <b>null</b> hai.') });
+    return S;
+  },
+  unit: tr('node compares', 'node compares'),
+  slow: { name: tr('Compare every pair of nodes', 'Nodes ka har pair compare'), big: 'O(m·n)', grow: (n) => n * n, count({ A, B, T }) { let c = 0; const L = [...A.map((_, i) => `a${i}`), ...T.map((_, i) => `t${i}`)], M = [...B.map((_, i) => `b${i}`), ...T.map((_, i) => `t${i}`)]; for (const p of L) for (const q of M) { c++; if (p === q) return c; } return c; } },
+  fast: { name: tr('Switch lists at the end', 'End par list badlo'), big: 'O(m + n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('Each pointer walks at most both lists once. No counting and no set of visited nodes.', 'Har pointer zyada se zyada dono lists par ek baar chalta hai. Na ginna, na visited nodes ka set.'),
+});
+</script>
+</body>
+</html>

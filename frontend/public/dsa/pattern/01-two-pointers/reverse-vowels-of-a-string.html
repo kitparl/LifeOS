@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Vowels of a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Vowels of a String', time: 'O(n)', space: 'O(n)',
+  problem: tr('Reverse only the vowels. All other letters stay in place.', 'Sirf vowels ko ulta karo. Baaki letters apni jagah rahein.'),
+  idea: {
+    title: tr('Only the red caps swap seats', 'Sirf laal topi wale seat badlein'),
+    story: tr('People sit in a row and some wear a red cap. Only red caps must change to the opposite order. One helper walks from the left, one from the right. Each stops at the next red cap. When both have found one, those two swap seats.', 'Log row mein baithe hain, kuch ne laal topi pehni hai. Sirf laal topi walon ka order ulta karna hai. Ek helper left se, ek right se chalta hai. Dono agli laal topi par rukte hain. Dono ko mil jaye to woh do seat badal lete hain.'),
+    map: [[tr('A red cap', 'Laal topi'), tr('A vowel: a, e, i, o, u', 'Vowel: a, e, i, o, u')], [tr('Helper from the left', 'Left wala helper'), '<b class="ta">lo</b>'], [tr('Helper from the right', 'Right wala helper'), '<b class="tb">hi</b>']],
+    trick: tr('It is "reverse a string" with one extra rule: a pointer on a consonant <b>walks on by itself</b>. Swap only when both stand on vowels.', 'Yeh "reverse string" hi hai, bas ek extra rule: consonant par khada pointer <b>khud aage badh jata hai</b>. Swap tabhi jab dono vowel par hon.'),
+    when: [tr('Reverse only some of the items', 'Sirf kuch items reverse karne hon'), tr('Certain characters must stay fixed', 'Kuch characters fixed rehne chahiye'), tr('Pairs come from both ends', 'Pairs dono ends se bante hon')],
+    trap: tr('forgetting the capital vowels A, E, I, O, U.', 'capital vowels A, E, I, O, U ko bhool jana.'),
+  },
+  legend: [['y', 'Vowel'], ['a', 'lo'], ['b', 'hi'], ['g', tr('Done', 'Ho gaya')]],
+  ask: tr('Look at both letters. What now?', 'Dono letters dekho. Ab kya?'),
+  choices: [['Lo →', tr('lo is no vowel', 'lo vowel nahi'), 'a'], ['Swap', tr('both are vowels', 'dono vowel'), 'g'], ['← Hi', tr('hi is no vowel', 'hi vowel nahi'), 'b']],
+  inputs: [{ key: 's', label: tr('Text (1 to 12 letters)', 'Text (1 se 12 letters)'), value: 'IceCreAm' }],
+  parse(r) {
+    if (!/^[A-Za-z0-9 ,.!?]{1,12}$/.test(r.s)) throw bad('Use 1 to 12 letters, digits, spaces or , . ! ?', '1 se 12 letters, digits, spaces ya , . ! ? likho.');
+    return { s: r.s };
+  },
+  random: () => ({ s: ['leetcode', 'education', 'umbrella', 'AeroPlane', 'computer', 'holiday', 'rhythm', 'banana', 'Elephant'][rand(0, 8)] }),
+  code: `
+String reverseVowels(String s) {
+    char[] c = s.toCharArray();
+    int lo = 0, hi = c.length - 1;
+    while (lo < hi) {
+        if (!isVowel(c[lo])) {
+            lo++;                  //@L
+        } else if (!isVowel(c[hi])) {
+            hi--;                  //@R
+        } else {
+            swap(c, lo, hi);       //@swap
+            lo++; hi--;            //@swap
+        }
+    }
+    return new String(c);          //@done
+}
+boolean isVowel(char ch) {
+    return "aeiouAEIOU".indexOf(ch) >= 0;
+}`,
+  run({ s }) {
+    const S = [], n = s.length, a = [...s], ord = a.map((_, i) => i), V = (c) => 'aeiouAEIOU'.includes(c), done = new Set(), show = (c) => (c === ' ' ? '␣' : c); let lo = 0, hi = n - 1;
+    const scene = (end) => [...Row('v', a.map(show), { key: (i) => ord[i], c: (i) => (done.has(i) || (end && V(a[i])) ? 'g' : !end && i === lo ? 'a' : !end && i === hi ? 'b' : V(a[i]) ? 'y' : 'n') }), !end && Pin('L', X(lo, n), .8, 0, 'LO', 'a'), !end && Pin('H', X(hi, n), .8, 0, 'HI', 'b')];
+    while (lo < hi) {
+      const x = a[lo], y = a[hi], v = { lo, hi, 'c[lo]': show(x), 'c[hi]': show(y) };
+      if (!V(x)) { S.push({ s: scene(), v, l: 'L', c: 'a', p: 0, t: tr(`${show(x)} is not a vowel. Move LO`, `${show(x)} vowel nahi hai. LO badhao`), m: tr(`<b>${show(x)}</b> must stay where it is. lo looks for the next vowel.`, `<b>${show(x)}</b> ko apni jagah rehna hai. lo agla vowel dhoondta hai.`) }); lo++; }
+      else if (!V(y)) { S.push({ s: scene(), v, l: 'R', c: 'b', p: 2, t: tr(`${show(y)} is not a vowel. Move HI`, `${show(y)} vowel nahi hai. HI badhao`), m: tr(`lo already holds the vowel <b>${x}</b> and waits. hi looks for a partner.`, `lo ke paas vowel <b>${x}</b> hai aur woh ruka hai. hi uska partner dhoondta hai.`) }); hi--; }
+      else { S.push({ s: scene(), v, e: `${chip(x, 'a')}${op('↔')}${chip(y, 'b')}`, l: 'swap', c: 'g', p: 1, t: tr(`Two vowels: swap ${x} and ${y}`, `Do vowels: ${x} aur ${y} swap`), m: tr('The first remaining vowel changes place with the last one. Then both move in.', 'Bacha hua pehla vowel aakhri vowel se jagah badalta hai. Phir dono andar.') }); [a[lo], a[hi]] = [y, x]; [ord[lo], ord[hi]] = [ord[hi], ord[lo]]; done.add(lo).add(hi); lo++; hi--; }
+    }
+    const r = a.join('');
+    S.push({ s: scene(true), v: { answer: r }, l: 'done', c: 'g', t: tr('Vowels are reversed', 'Vowels ulte ho gaye'), m: tr(`"${s}" became <b>"${r}"</b>. Every other letter kept its place.`, `"${s}" ab <b>"${r}"</b> hai. Baaki har letter apni jagah par hai.`) });
+    return S;
+  },
+  unit: tr('passes', 'passes'),
+  slow: { name: tr('Collect vowels, then refill', 'Vowels nikalo, phir bharo'), big: '2 passes', grow: (n) => 2 * n, unit: tr('letters read', 'letters padhe'), count: ({ s }) => 2 * s.length },
+  fast: { name: 'Two pointers', big: '1 pass', grow: (n) => n, unit: tr('letters read', 'letters padhe'), count: ({ s }) => s.length },
+  why: tr('Both are O(n), but two pointers finish in one pass and need no separate list of vowels.', 'Dono O(n) hain, par two pointers ek hi pass mein kaam karte hain aur vowels ki alag list nahi chahiye.'),
+});
+</script>
+</body>
+</html>

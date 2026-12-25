@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backspace String Compare · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Backspace String Compare', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('# means backspace. Do both keyboards end with the same text?', '# matlab backspace. Kya dono keyboards par end mein same text hai?'),
+  idea: {
+    title: tr('Watching a video backwards', 'Video ko ulta dekhna'),
+    story: tr('Someone types and sometimes presses backspace. Watching forwards, you never know if a letter will survive. Watch it backwards instead: when you see a backspace, you already know the next letter you meet will be erased. So every letter can be judged at once.', 'Koi type karta hai aur kabhi backspace dabata hai. Seedha dekho to pata nahi letter bachega ya nahi. Ulta dekho: backspace dikhte hi pata chal jata hai ki agla letter mit jayega. Isliye har letter ka faisla turant ho jata hai.'),
+    map: [[tr('Playing backwards', 'Ulta chalana'), tr('<b class="ta">i</b> and <b class="tb">j</b> start at the end', '<b class="ta">i</b> aur <b class="tb">j</b> end se shuru')], [tr('Backspaces still waiting', 'Baaki backspaces'), '<b class="tr">skip</b>'], [tr('A letter that survives', 'Jo letter bach gaya'), tr('Compare it with the other side', 'Doosri side se compare karo')]],
+    trick: tr('A backspace only affects letters <b>before</b> it. Read from the right and the future is already known.', 'Backspace sirf apne se <b>pehle</b> wale letter par asar karta hai. Right se padho to aage ka sab pehle se pata hai.'),
+    when: [tr('Later characters change earlier ones', 'Baad ke characters pehle walon ko badalte hon'), tr('Compare two texts without building them', 'Do texts ko banaye bina compare karna ho'), tr('O(1) space is asked', 'O(1) space maanga ho')],
+    trap: tr('skipping just one letter for "##". Count the backspaces: two of them erase two letters.', '"##" par sirf ek letter hatana. Backspaces gino: do backspace do letters mitate hain.'),
+  },
+  legend: [['a', 'i (s)'], ['b', 'j (t)'], ['r', tr('Erased', 'Mita hua')], ['g', tr('Same', 'Same')]],
+  ask: tr('What happens at this pointer?', 'Is pointer par kya hoga?'),
+  choices: [['# skip++', tr('one more to erase', 'ek aur mitana hai'), 'y'], [tr('Erased', 'Mita hua'), 'skip &gt; 0', 'r'], [tr('✓ Same', '✓ Same'), tr('both move left', 'dono left'), 'g'], [tr('✗ Different', '✗ Alag'), 'false', 'p']],
+  inputs: [{ key: 's', label: tr('s: a-z and # (1 to 8)', 's: a-z aur # (1 se 8)'), value: 'ab##xc' }, { key: 't', label: tr('t: a-z and # (1 to 8)', 't: a-z aur # (1 se 8)'), value: 'xd#c' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 8, /^[a-z#]+$/), t: letters(r.t, 't', 1, 8, /^[a-z#]+$/) }),
+  random: () => { const p = [['ab#c', 'ad#c'], ['ab##', 'c#d#'], ['a#c', 'b'], ['bxj##tw', 'bxo#j##tw'.slice(1)], ['xy#z', 'xzz#'], ['a##c', '#a#c'], ['bbbx#', 'bbb'], ['nzp#o#g', 'nzwpo#g'], ['gtc#uz#', 'gtcm##u']][rand(0, 8)]; return { s: p[0], t: p[1] }; },
+  code: `
+boolean backspaceCompare(String s, String t) {
+    int i = s.length() - 1, j = t.length() - 1;
+    while (true) {
+        i = next(s, i);
+        j = next(t, j);
+        if (i < 0 || j < 0)
+            return i < 0 && j < 0;        //@end
+        if (s.charAt(i) != t.charAt(j))
+            return false;                 //@diff
+        i--; j--;                         //@same
+    }
+}
+int next(String x, int i) {
+    int skip = 0;
+    while (i >= 0) {
+        if (x.charAt(i) == '#') skip++;   //@hash
+        else if (skip > 0) skip--;        //@erase
+        else return i;
+        i--;
+    }
+    return -1;
+}`,
+  run({ s, t }) {
+    const S = [], W = Math.max(s.length, t.length), T = [s, t], p = [s.length - 1, t.length - 1], gone = [new Set(), new Set()], good = [new Set(), new Set()], at = (q, k) => X(k + W - T[q].length, W);
+    let skip = 0, side = 0;
+    const scene = (o) => T.flatMap((x, q) => [
+      ...[...x].map((c, k) => Box(`${'st'[q]}${k}`, at(q, k), q ? 0 : 1.5, q ? 1.2 : -1, c, gone[q].has(k) ? 'r' : good[q].has(k) ? 'g' : k === p[q] ? (o === 'x' ? 'p' : 'ab'[q]) : 'n', { ...(gone[q].has(k) ? { o: .28, h: .4 } : {}) })),
+      Text(`l${q}`, X(0, W) - 1.1, q ? .4 : 1.9, q ? 1.2 : -1, 'st'[q], 'ab'[q], { size: .4 }), o !== 'end' && Pin(q ? 'J' : 'I', p[q] >= 0 ? at(q, p[q]) : at(q, 0) - 1, (q ? 0 : 1.5) + (p[q] >= 0 ? .8 : .1), q ? 1.2 : -1, q ? 'J' : 'I', 'ab'[q]),
+    ]);
+    const v = () => ({ i: p[0], j: p[1], skip }), typed = (x) => { const r = []; for (const c of x) c === '#' ? r.pop() : r.push(c); return r.join(''); };
+    for (;;) {
+      for (side = 0; side < 2; side++) {
+        skip = 0;
+        while (p[side] >= 0) {
+          const k = p[side], c = T[side][k], n = 'st'[side];
+          if (c === '#') { S.push({ s: scene(), v: v(), e: `${op('skip =')}${chip(skip + 1, 'y')}`, l: 'hash', c: 'y', p: 0, t: tr(`Backspace in ${n}`, `${n} mein backspace`), m: tr(`Remember it: <b>${skip + 1}</b> letter${skip ? 's' : ''} to the left must be erased.`, `Yaad rakho: left ke <b>${skip + 1}</b> letter mitane hain.`) }); skip++; gone[side].add(k); }
+          else if (skip) { S.push({ s: scene(), v: v(), e: `${op('skip =')}${chip(skip - 1, 'y')}`, l: 'erase', c: 'r', p: 1, t: tr(`${c} in ${n} was erased`, `${n} ka ${c} mit gaya tha`), m: tr('A backspace is waiting, so this letter is not part of the final text. Walk past it.', 'Ek backspace wait kar raha hai, isliye yeh letter final text mein nahi hai. Aage badho.') }); skip--; gone[side].add(k); }
+          else break;
+          p[side]--;
+        }
+      }
+      skip = 0;
+      const [i, j] = p;
+      if (i < 0 || j < 0) {
+        const ok = i < 0 && j < 0;
+        S.push({ s: scene('end'), v: { answer: ok }, l: 'end', c: ok ? 'g' : 'r', t: ok ? tr('Same final text', 'Final text same hai') : tr('One text is longer', 'Ek text lamba hai'), m: ok ? tr(`Both end as <b>"${typed(s)}"</b>. Answer: <b>true</b>.`, `Dono end mein <b>"${typed(s)}"</b> hain. Answer: <b>true</b>.`) : tr(`${i < 0 ? 's' : 't'} is used up, but ${i < 0 ? 't' : 's'} still has a real letter <b>${i < 0 ? t[j] : s[i]}</b>. Answer: <b>false</b>.`, `${i < 0 ? 's' : 't'} khatam, par ${i < 0 ? 't' : 's'} mein abhi asli letter <b>${i < 0 ? t[j] : s[i]}</b> hai. Answer: <b>false</b>.`) }); return S;
+      }
+      const e = `${chip(s[i], 'a')}${op(s[i] === t[j] ? '=' : '≠')}${chip(t[j], 'b')}`;
+      if (s[i] !== t[j]) {
+        S.push({ s: scene(), v: v(), e, l: 'diff', c: 'p', p: 3, t: tr(`${s[i]} and ${t[j]} both survive, but differ`, `${s[i]} aur ${t[j]} dono bache, par alag hain`), m: tr('No backspace is waiting for them, so these letters are really in the two texts.', 'Inke liye koi backspace nahi hai, yaani yeh letters sach mein dono texts mein hain.') });
+        S.push({ s: scene('x'), v: { answer: false }, e, l: 'diff', c: 'r', t: tr('Different text', 'Text alag hai'), m: tr(`s becomes "${typed(s)}" and t becomes "${typed(t)}". Answer: <b>false</b>.`, `s banta hai "${typed(s)}" aur t banta hai "${typed(t)}". Answer: <b>false</b>.`) }); return S;
+      }
+      S.push({ s: scene(), v: v(), e, l: 'same', c: 'g', p: 2, t: tr(`Both really have ${s[i]}`, `Dono mein sach mein ${s[i]} hai`), m: tr('No backspace is waiting on either side, so the letters count, and they match. Both move left.', 'Kisi side backspace baaki nahi, isliye letters count hote hain, aur match bhi. Dono left.') });
+      good[0].add(i); good[1].add(j); p[0]--; p[1]--;
+    }
+  },
+  unit: tr('extra letters stored', 'extra letters store'),
+  slow: { name: tr('Type both into stacks', 'Dono ko stack mein type karo'), big: 'O(n) memory', grow: (n) => 2 * n, count({ s, t }) { let c = 0; for (const x of [s, t]) { let d = 0, m = 0; for (const q of x) { d = q === '#' ? Math.max(0, d - 1) : d + 1; m = Math.max(m, d); } c += m; } return c; } },
+  fast: { name: tr('Two pointers from the end', 'End se two pointers'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both read each character once. Going backwards needs just two positions and a counter, no copy of the text.', 'Dono har character ek baar padhte hain. Ulta chalne mein bas do positions aur ek counter chahiye, text ki copy nahi.'),
+});
+</script>
+</body>
+</html>

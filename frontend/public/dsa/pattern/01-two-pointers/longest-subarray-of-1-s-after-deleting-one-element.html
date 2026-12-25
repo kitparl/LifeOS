@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest 1s After One Delete · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest 1s After One Delete', time: 'O(n)', space: 'O(1)',
+  problem: tr('Delete exactly one element. How long can a run of 1s become?', 'Theek ek element hatao. 1s ki line kitni lambi ho sakti hai?'),
+  idea: {
+    title: tr('A road with potholes', 'Gaddhon wali sadak'),
+    story: tr('1 is good road and 0 is a pothole. You have material to repair only one pothole. Which stretch gives the longest smooth drive? Slide a window along the road. It may contain one pothole. If a second one comes in, pull the back of the window forward until only one is left.', '1 achhi sadak hai, 0 gaddha. Tumhare paas sirf ek gaddha bharne ka saaman hai. Kaunsa hissa sabse lambi smooth drive dega? Sadak par ek window chalao. Usme ek gaddha chalega. Doosra aa jaye to window ka peechla hissa aage kheencho jab tak ek hi bache.'),
+    map: [[tr('The stretch you drive', 'Jis hisse par chalna hai'), tr('Window <b class="ta">lo</b> … <b class="tb">hi</b>', 'Window <b class="ta">lo</b> … <b class="tb">hi</b>')], [tr('Potholes in the stretch', 'Hisse ke gaddhe'), tr('<b>zeros</b>, at most 1', '<b>zeros</b>, zyada se zyada 1')], [tr('Smooth length', 'Smooth lambai'), tr('<b class="tg">hi − lo</b> (one element is deleted)', '<b class="tg">hi − lo</b> (ek element hat gaya)')]],
+    trick: tr('Turn "delete one element" into "a window with <b>at most one 0</b>". One item of the window is always deleted, so its value is hi − lo.', '"Ek element hatao" ko "window jisme <b>zyada se zyada ek 0</b>" mein badlo. Window ka ek item hamesha hatega, isliye value hi − lo hai.'),
+    when: [tr('Longest part with at most k bad items', 'Sabse lamba hissa jisme max k kharab items'), tr('The part must be connected', 'Hissa juda hua hona chahiye'), tr('Adding on the right and removing on the left is cheap', 'Right se jodna, left se hatana sasta ho')],
+    trap: tr('answering n for an array of only 1s. You <b>must</b> delete one, so it is n − 1.', 'sirf 1s wale array par n answer dena. Ek hatana <b>zaroori</b> hai, isliye n − 1.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['r', '0'], ['g', tr('Best window', 'Best window')]],
+  ask: tr('Is the window still allowed?', 'Kya window abhi bhi sahi hai?'),
+  choices: [[tr('✓ Measure it', '✓ Naapo'), tr('at most one 0', 'max ek 0'), 'g'], [tr('Shrink: lo →', 'Chhota karo: lo →'), tr('two 0s inside', 'andar do 0'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Only 0 and 1 (1 to 11)', 'Sirf 0 aur 1 (1 se 11)'), value: '0, 1, 1, 1, 0, 1, 1, 0, 1' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 11, 0, 1) }),
+  random: () => ({ nums: Array.from({ length: rand(6, 9) }, () => (Math.random() < .35 ? 0 : 1)).join(', ') }),
+  pace: 1700,
+  code: `
+int longestSubarray(int[] nums) {
+    int lo = 0, zeros = 0, best = 0;
+    for (int hi = 0; hi < nums.length; hi++) {
+        if (nums[hi] == 0) zeros++;    //@add
+        while (zeros > 1) {
+            if (nums[lo] == 0) zeros--; //@shrink
+            lo++;                      //@shrink
+        }
+        best = Math.max(best, hi - lo); //@best
+    }
+    return best;                       //@done
+}`,
+  run({ nums }) {
+    const S = [], n = nums.length; let lo = 0, hi = 0, zeros = 0, best = 0, bw = [0, 0];
+    const scene = (end) => { const [l, r] = end ? bw : [lo, hi]; return [
+      ...Row('v', nums, { c: (i) => (i < l || i > r ? 'n' : nums[i] ? (end ? 'g' : 'a') : 'r') }).map((b) => { const i = +b.id.slice(1); return b.k === 'box' ? { ...b, h: nums[i] ? .8 : .5, ...(i < l || i > r ? { o: .3 } : {}), ...(end && !nums[i] && i >= l && i <= r ? { y: 1.2, o: .6 } : {}) } : b; }),
+      Tile('w', (X(l, n) + X(r, n)) / 2, 0, (r - l + 1) * 1.08, 1.3, end ? 'g' : zeros > 1 ? 'r' : 'a'), !end && Pin('L', X(lo, n), nums[lo] ? .8 : .5, 0, 'LO', 'a'), !end && Pin('H', X(hi, n), nums[hi] ? .8 : .5, 0, 'HI', 'b'),
+    ]; };
+    for (; hi < n; hi++) {
+      zeros += nums[hi] ? 0 : 1;
+      while (zeros > 1) { S.push({ s: scene(), v: { lo, hi, zeros, best }, e: `${op('zeros =')}${chip(zeros, 'r')}`, l: nums[hi] ? 'shrink' : ['add', 'shrink'], c: 'r', p: 1, t: tr('Two zeros inside. Shrink from the left', 'Andar do zero. Left se chhota karo'), m: nums[lo] ? tr('lo drops a 1, but both zeros are still inside. Keep shrinking.', 'lo ek 1 chhodta hai, par dono zero abhi andar hain. Chhota karte raho.') : tr('lo drops a 0. Now only one zero is left, so the window is fine again.', 'lo ek 0 chhodta hai. Ab ek hi zero bacha, window phir se sahi.') }); if (!nums[lo]) zeros--; lo++; }
+      const len = hi - lo, up = len > best;
+      S.push({ s: scene(), v: { lo, hi, zeros, best: Math.max(best, len) }, e: `${chip(hi, 'b')}${op('−')}${chip(lo, 'a')}${op('=')}${chip(len, up ? 'g' : 'n')}`, l: nums[hi] ? 'best' : ['add', 'best'], c: up ? 'g' : 'n', p: 0, t: up ? tr(`New best: ${len}`, `Naya best: ${len}`) : tr(`Length ${len}. Best stays ${best}`, `Length ${len}. Best ${best} hi hai`), m: zeros ? tr(`The window has one 0. Delete it and <b>${len}</b> ones stand side by side.`, `Window mein ek 0 hai. Use hatao to <b>${len}</b> ones saath khade hain.`) : tr(`No 0 inside, but one element must still go. That leaves <b>${len}</b>.`, `Andar koi 0 nahi, par ek element phir bhi hatana hai. Bachte hain <b>${len}</b>.`) });
+      if (up) { best = len; bw = [lo, hi]; }
+    }
+    hi = n - 1;
+    S.push({ s: scene(true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`Longest run: ${best}`, `Sabse lambi line: ${best}`), m: best ? tr(`Best window: index ${bw[0]} to ${bw[1]}. After deleting one element, <b>${best}</b> ones stay together.`, `Best window: index ${bw[0]} se ${bw[1]}. Ek element hatane ke baad <b>${best}</b> ones saath rehte hain.`) : tr('No 1 can be left after the deletion. Answer: <b>0</b>.', 'Delete ke baad koi 1 nahi bachta. Answer: <b>0</b>.') });
+    return S;
+  },
+  unit: tr('values checked', 'values check ki'),
+  slow: { name: tr('Delete each one and count', 'Har ek hatakar gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ nums: { length: n } }) => n * (n - 1) },
+  fast: { name: tr('Sliding window', 'Sliding window'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length - 1 },
+  why: tr('lo and hi only move forward, so each value enters and leaves the window at most once.', 'lo aur hi sirf aage jate hain, isliye har value window mein ek baar aati aur ek baar jati hai.'),
+});
+</script>
+</body>
+</html>

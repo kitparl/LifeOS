@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove nth Node from End · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove nth Node from End', time: 'O(n)', space: 'O(1)',
+  problem: tr('Remove the n-th node counted from the end, in one pass.', 'End se n-th node ko ek hi pass mein hatao.'),
+  idea: {
+    title: tr('Two people tied with a rope', 'Rassi se bandhe do log'),
+    story: tr('You must stop a few steps before the end of a dark tunnel, but nobody knows its length. Tie two people with a rope of exactly that length. The front one walks until the wall. The back one is now standing at the right place.', 'Andheri surang ke end se kuch kadam pehle rukna hai, par lambai kisi ko nahi pata. Do logon ko utni hi lambi rassi se baandh do. Aage wala deewar tak chale. Peeche wala apne aap sahi jagah khada hoga.'),
+    map: [[tr('The rope', 'Rassi'), tr('A gap of <b>n</b> nodes', '<b>n</b> nodes ka gap')], [tr('Person in front', 'Aage wala'), '<b class="tb">fast</b>'], [tr('Person behind', 'Peeche wala'), tr('<b class="ta">slow</b>, just before the node to remove', '<b class="ta">slow</b>, hatane wale node se theek pehle')]],
+    trick: tr('Keep a fixed gap of n. When fast is on the last node, slow is exactly <b>one node before</b> the one to delete.', 'n ka gap fix rakho. Jab fast last node par ho, tab slow delete hone wale node se <b>theek ek pehle</b> hota hai.'),
+    when: [tr('Something is counted from the end of a list', 'List ke end se kuch ginna ho'), tr('You may walk the list only once', 'List par sirf ek baar chal sakte ho'), tr('Find the middle or a fixed distance', 'Middle ya fixed distance dhoondna ho')],
+    trap: tr('no dummy node. Removing the very first node then needs special code or crashes.', 'dummy node na rakhna. Phir pehla node hatane ke liye alag code chahiye, ya crash hota hai.'),
+  },
+  legend: [['a', 'slow'], ['b', 'fast'], ['r', tr('To remove', 'Hatana hai')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('Who moves now?', 'Ab kaun chalega?'),
+  choices: [[tr('Only fast →', 'Sirf fast →'), tr('build the gap', 'gap banao'), 'b'], [tr('Both →', 'Dono →'), tr('keep the gap', 'gap wahi rakho'), 'a'], ['✂ Unlink', 'slow.next = …', 'r']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 7)', 'List ki values (1 se 7)'), value: '1, 2, 3, 4, 5' }, { key: 'n', label: 'n', value: '2' }],
+  parse(r) { const a = ints(r.head, 'Values', 1, 7, -99, 99); return { a, n: int(r.n, 'n', 1, a.length) }; },
+  random() { const k = rand(4, 7); return { head: randList(k, 1, 30).join(', '), n: String(rand(1, k)) }; },
+  cam: { yaw: -.2, pitch: .3 },
+  code: `
+ListNode removeNthFromEnd(ListNode head, int n) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode fast = dummy, slow = dummy;  //@start
+    for (int i = 0; i < n; i++)
+        fast = fast.next;                 //@gap
+    while (fast.next != null) {
+        fast = fast.next;                 //@both
+        slow = slow.next;                 //@both
+    }
+    slow.next = slow.next.next;           //@cut
+    return dummy.next;                    //@done
+}`,
+  run({ a, n }) {
+    const S = [], N = a.length, G = 1.5, x = (i) => X(i, N + 2, G), name = (i) => (i ? a[i - 1] : 'dummy'), kill = N - n + 1;
+    let f = 0, s = 0, cut = false;
+    const scene = (mark) => [
+      Box('n0', x(0), 0, 0, 'dummy', 'm', { h: .6 }), ...a.map((v, i) => Box(`n${i + 1}`, x(i + 1), cut && i + 1 === kill ? -1.1 : 0, 0, v, i + 1 === kill && (mark || cut) ? 'r' : i + 1 === s ? 'a' : i + 1 === f ? 'b' : cut ? 'g' : 'n', cut && i + 1 === kill ? { o: .35 } : {})),
+      Text('null', x(N + 1), .35, 0, 'null'),
+      ...[...a, 0].map((_, i) => (cut && i === kill ? null : cut && i === kill - 1 ? Link(`l${i}`, `n${i}`, i + 2 > N ? [x(N + 1) - .4, .4, 0] : `n${i + 2}`, 'g', { flow: true }) : Link(`l${i}`, `n${i}`, i === N ? [x(N + 1) - .4, .4, 0] : `n${i + 1}`, 'm'))),
+      Pin('S', x(s), s ? .8 : .6, 0, 'SLOW', 'a'), Pin('F', x(f), f ? .8 : .6, 0, 'FAST', 'b'),
+      !cut && f > s && Text('gap', (x(f) + x(s)) / 2, -.35, 1, `gap = ${f - s}`, 'p', { size: .34 }),
+    ];
+    const v = () => ({ slow: name(s), fast: name(f), gap: f - s });
+    for (let i = 0; i < n; i++) { S.push({ s: scene(), v: v(), l: i ? 'gap' : ['start', 'gap'], c: 'b', p: 0, t: tr(`Send fast ahead: ${i + 1} of ${n}`, `Fast ko aage bhejo: ${i + 1} / ${n}`), m: tr(`slow waits on <b>${name(s)}</b>. We need a gap of <b>${n}</b> between them, like a rope.`, `slow <b>${name(s)}</b> par ruka hai. Dono ke beech <b>${n}</b> ka gap chahiye, rassi ki tarah.`) }); f++; }
+    while (f < N) { S.push({ s: scene(), v: v(), l: 'both', c: 'a', p: 1, t: tr('The gap is ready. Move both', 'Gap taiyaar hai. Dono chalo'), m: tr(`fast is on <b>${name(f)}</b>, not on the last node yet. Both take one step and the gap stays ${n}.`, `fast <b>${name(f)}</b> par hai, abhi last node nahi aaya. Dono ek kadam chalenge, gap ${n} hi rahega.`) }); f++; s++; }
+    S.push({ s: scene(true), v: v(), l: 'cut', c: 'r', p: 2, t: tr(`fast is on the last node. Remove ${a[kill - 1]}`, `fast last node par hai. ${a[kill - 1]} ko hatao`), m: tr(`slow stands just before <b>${a[kill - 1]}</b>, which is number ${n} from the end. Point slow's arrow past it.`, `slow <b>${a[kill - 1]}</b> se theek pehle hai, jo end se number ${n} hai. slow ka arrow uske aage wale par laga do.`) });
+    cut = true; const out = a.filter((_, i) => i + 1 !== kill);
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${a[kill - 1]} is out of the list`, `${a[kill - 1]} list se bahar`), m: tr(`Nothing points to it any more. The list is <b>${out.join(' → ') || 'empty'}</b>, after a single walk.`, `Ab koi arrow us par nahi jata. List hai: <b>${out.join(' → ') || 'khaali'}</b>, sirf ek walk mein.`) });
+    return S;
+  },
+  unit: tr('node visits', 'node visits'),
+  slow: { name: tr('Count, then walk again', 'Pehle gino, phir dobara chalo'), big: '2 passes', grow: (n) => 2 * n, count: ({ a, n }) => a.length + a.length - n },
+  fast: { name: tr('Two pointers, one walk', 'Two pointers, ek walk'), big: '1 pass', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Both are O(n), but two pointers never need the length. That is what "in one pass" asks for.', 'Dono O(n) hain, par two pointers ko length jaanne ki zaroorat hi nahi. "One pass" ka matlab yahi hai.'),
+});
+</script>
+</body>
+</html>

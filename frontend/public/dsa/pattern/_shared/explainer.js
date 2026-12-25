@@ -76,7 +76,7 @@ function Explainer(L) {
   /* ----- page skeleton ----- */
   body.classList.toggle('framed', framed);
   body.innerHTML = `<div id="app">
-<header class="head"><h1><small>${String(L.n).padStart(2, '0')}</small>${esc(L.name)}</h1>
+<header class="head"><h1>${L.n ? `<small>${String(L.n).padStart(2, '0')}</small>` : ''}${esc(L.name)}</h1>
 <div class="lang" role="group" aria-label="Language">${LANGS.map(([k, t]) => `<button data-lang-to="${k}">${t}</button>`).join('')}</div>
 <p>${st(L.problem)}</p>
 <div class="tools">${framed ? '' : '<button id="theme" aria-label="Switch light or dark">◐</button>'}
@@ -112,6 +112,7 @@ function Explainer(L) {
     const [text, tags = ''] = raw.split('//@');
     return { text: text.trimEnd(), tags: tags.trim().split(',') };
   });
+  body.classList.toggle('long', code.length > 19);
   const paint = (s) => esc(s).replace(/(\/\/.*)|('[^']*'|"[^"]*"|\b\d+\b)|\b(int|long|char|boolean|void|class|while|for|if|else|return|new|continue|break|null|true|false|private|static|this)\b/g,
     (m, c, v, k) => `<span class="${c ? 'c' : v ? 'v' : 'k'}">${m}</span>`);
 
@@ -280,9 +281,10 @@ function Explainer(L) {
     if (tab === 'idea' || tab === 'compare') shrink($(tab), body.classList.contains('port') ? 17 : 15, 8.5);
     if (tab === 'code') {
       const box = $('lines'), longest = Math.max(...code.map((c) => c.text.length)) + 4;
-      const size = Math.min(14, (box.clientWidth - 14) / (longest * .605), (box.clientHeight - 8) / (code.length * 1.32));
+      const cols = body.classList.contains('land') && body.classList.contains('long') ? 2 : 1, rows = Math.ceil(code.length / cols);
+      const size = Math.min(14, (box.clientWidth / cols - 14) / (longest * .605), (box.clientHeight - 8) / (rows * 1.32));
       box.style.fontSize = `${size}px`;
-      box.style.lineHeight = `${Math.min(size * 1.85, (box.clientHeight - 6) / code.length)}px`;
+      box.style.lineHeight = `${Math.min(size * 1.85, (box.clientHeight - 6) / rows)}px`;
     }
   }
 

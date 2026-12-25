@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Subarrays With Fixed Bounds · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarrays With Fixed Bounds', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count the subarrays whose minimum is minK and maximum is maxK.', 'Aise subarrays gino jinka minimum minK aur maximum maxK ho.'),
+  idea: {
+    title: tr('Booking seats on a train row', 'Train ki seats book karna'),
+    story: tr('You want a block of seats side by side. It must include a window seat (minK) and an aisle seat (maxK), and must not cross a broken seat (any value outside the range). Fix where the block ends. Then just count how many places it can start.', 'Tumhe paas-paas ki seats ka block chahiye. Usme window seat (minK) aur aisle seat (maxK) dono hon, aur beech mein tooti seat (range ke bahar ki value) na aaye. Block kahan khatam hoga woh fix karo. Phir bas gino ki woh kitni jagah se shuru ho sakta hai.'),
+    map: [[tr('Last broken seat', 'Last tooti seat'), '<b class="tr">bad</b>'], [tr('Last window seat, last aisle seat', 'Last window aur last aisle seat'), '<b class="ta">lastMin</b>, <b class="tb">lastMax</b>'], [tr('Possible starting seats', 'Shuru karne ki seats'), '<b class="tg">min(lastMin, lastMax) − bad</b>']],
+    trick: tr('Do not list the subarrays. For each end i, the good starts are all places after <b>bad</b> up to the <b>older</b> of lastMin and lastMax.', 'Subarrays ki list mat banao. Har end i ke liye sahi starts <b>bad</b> ke baad se lekar lastMin aur lastMax mein jo <b>pehle</b> aaya wahan tak hain.'),
+    when: [tr('"Count subarrays such that…"', '"Count subarrays such that…"'), tr('Each end position can be answered from a few remembered indexes', 'Har end ka answer kuch yaad rakhe indexes se mil jaye'), tr('Some values split the array into parts', 'Kuch values array ko tukdon mein todti hon')],
+    trap: tr('forgetting that one value can be both: when minK == maxK, update both indexes.', 'bhoolna ki ek value dono ho sakti hai: minK == maxK ho to dono indexes update karo.'),
+  },
+  legend: [['r', 'bad'], ['a', 'lastMin'], ['b', 'lastMax'], ['g', tr('Good starts', 'Sahi starts')]],
+  badge: (i) => ['MIN · MAX', `${i.minK} · ${i.maxK}`],
+  ask: tr('The subarray ends at i. How many starts work?', 'Subarray i par khatam hota hai. Kitne starts chalenge?'),
+  choices: [[tr('Broken seat', 'Tooti seat'), tr('outside range: 0', 'range ke bahar: 0'), 'r'], [tr('Add 0', '0 jodo'), tr('min or max missing', 'min ya max nahi'), 'n'], [tr('Add starts', 'Starts jodo'), tr('older one − bad', 'pehle wala − bad'), 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers (2 to 9)', 'Numbers (2 se 9)'), value: '1, 3, 5, 2, 7, 5, 1, 5' }, { key: 'minK', label: 'minK', value: '1' }, { key: 'maxK', label: 'maxK', value: '5' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 2, 9, 1, 99), minK = int(r.minK, 'minK', 1, 99), maxK = int(r.maxK, 'maxK', 1, 99); if (minK > maxK) throw bad('minK must not be bigger than maxK.', 'minK, maxK se bada nahi hona chahiye.'); return { nums, minK, maxK }; },
+  random: () => ({ nums: Array.from({ length: rand(6, 9) }, () => [1, 5, 1, 5, 2, 3, 4, 7][rand(0, 7)]).join(', '), minK: '1', maxK: '5' }),
+  code: `
+long countSubarrays(int[] nums,
+                    int minK, int maxK) {
+    long total = 0;
+    int bad = -1, lastMin = -1, lastMax = -1;
+    for (int i = 0; i < nums.length; i++) {
+        if (nums[i] < minK || nums[i] > maxK)
+            bad = i;                      //@bad
+        if (nums[i] == minK) lastMin = i; //@min
+        if (nums[i] == maxK) lastMax = i; //@max
+        int older = Math.min(lastMin, lastMax); //@add
+        total += Math.max(0, older - bad); //@add
+    }
+    return total;                         //@done
+}`,
+  run({ nums, minK, maxK }) {
+    const S = [], n = nums.length; let bd = -1, mn = -1, mx = -1, total = 0, older = -1, i = 0;
+    const scene = (end) => [
+      ...Row('v', nums, { c: (k) => (nums[k] < minK || nums[k] > maxK ? (k <= i ? 'r' : 'n') : k === mn && k === mx ? 'p' : k === mn ? 'a' : k === mx ? 'b' : 'n') }).map((b) => (b.k === 'box' && !end && +b.id.slice(1) > i ? { ...b, o: .35 } : b)),
+      !end && older > bd && Tile('st', (X(bd + 1, n) + X(older, n)) / 2, 0, (older - bd) * 1.08, 1.4, 'g'),
+      !end && older > bd && Text('stt', (X(bd + 1, n) + X(older, n)) / 2, -.1, 1.45, `${older - bd} start${older - bd > 1 ? 's' : ''}`, 'g', { size: .32 }),
+      !end && Pin('I', X(i, n), .8, 0, 'I', 'y'), bd >= 0 && Pin('B', X(bd, n), .8, 0, 'BAD', 'r'), mn >= 0 && Pin('Mn', X(mn, n), .8, 0, 'MIN', 'a'), mx >= 0 && Pin('Mx', X(mx, n), .8, 0, 'MAX', 'b'),
+    ];
+    for (; i < n; i++) {
+      const x = nums[i], out = x < minK || x > maxK; if (out) bd = i; if (x === minK) mn = i; if (x === maxK) mx = i;
+      older = Math.min(mn, mx); const add = Math.max(0, older - bd);
+      const v = { i, bad: bd, lastMin: mn, lastMax: mx, total: total + add }, l = [out && 'bad', x === minK && 'min', x === maxK && 'max', 'add'].filter(Boolean), s = scene();
+      if (out) S.push({ s, v, l, c: 'r', p: 0, t: tr(`${x} is outside ${minK} to ${maxK}`, `${x} range ${minK} se ${maxK} ke bahar hai`), m: tr(`No good subarray may contain it. Everything has to start after index <b>${i}</b> now.`, `Koi sahi subarray ise nahi rakh sakta. Ab sab kuch index <b>${i}</b> ke baad shuru hoga.`) });
+      else if (!add) S.push({ s, v, l, c: 'n', p: 1, t: tr('Nothing to add yet', 'Abhi kuch jodna nahi'), m: tr(`After the last broken place we have not seen ${mn <= bd ? `the minimum <b>${minK}</b>` : ''}${mn <= bd && mx <= bd ? ' or ' : ''}${mx <= bd ? `the maximum <b>${maxK}</b>` : ''} yet.`, `Last tooti jagah ke baad abhi ${mn <= bd ? `minimum <b>${minK}</b>` : ''}${mn <= bd && mx <= bd ? ' ya ' : ''}${mx <= bd ? `maximum <b>${maxK}</b>` : ''} nahi dikha.`) });
+      else S.push({ s, v, l, c: 'g', p: 2, e: `${chip(older, 'p')}${op('−')}${chip(bd, 'r')}${op('=')}${chip(`+${add}`, 'g')}`, t: tr(`${add} subarray${add > 1 ? 's' : ''} end${add > 1 ? '' : 's'} here`, `${add} subarray yahan khatam hote hain`), m: tr(`Start anywhere from index ${bd + 1} to ${older}: both <b>${minK}</b> and <b>${maxK}</b> are inside. Total is now <b>${total + add}</b>.`, `Index ${bd + 1} se ${older} tak kahin se bhi shuru karo: <b>${minK}</b> aur <b>${maxK}</b> dono andar hain. Total ab <b>${total + add}</b>.`) });
+      total += add;
+    }
+    i = n - 1;
+    S.push({ s: scene(true), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} subarray${total === 1 ? '' : 's'} in total`, `Total ${total} subarray`), m: tr(`Each index was used once as the end, and the starts were counted with one subtraction. Answer: <b>${total}</b>.`, `Har index ek baar end bana, aur starts ek subtraction se gin liye. Answer: <b>${total}</b>.`) });
+    return S;
+  },
+  unit: tr('values looked at', 'values dekhi'),
+  slow: { name: tr('Check every subarray', 'Har subarray check karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ nums: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Remember three indexes', 'Teen indexes yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('Three remembered indexes tell how many starts work, so a whole inner loop becomes one subtraction.', 'Teen yaad rakhe indexes bata dete hain ki kitne starts sahi hain, to poora inner loop ek subtraction ban jata hai.'),
+});
+</script>
+</body>
+</html>

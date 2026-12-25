@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse String', time: 'O(n)', space: 'O(1)',
+  problem: tr('Reverse the letters in place, without a second array.', 'Letters ko in place ulta karo, doosra array banaye bina.'),
+  idea: {
+    title: tr('Swapping seats from both ends', 'Dono ends se seat badalna'),
+    story: tr('A row of friends wants to sit in the opposite order. The first and the last swap seats. Then the second and the second last. When the two sides meet in the middle, everybody is in the right seat. No extra chairs were needed.', 'Doston ki row ulte order mein baithna chahti hai. Pehla aur aakhri seat badalte hain. Phir doosra aur second last. Beech mein milte hi sab sahi seat par hain. Koi extra kursi nahi lagi.'),
+    map: [[tr('First friend in the row', 'Row ka pehla dost'), '<b class="ta">lo</b>'], [tr('Last friend in the row', 'Row ka aakhri dost'), '<b class="tb">hi</b>'], [tr('They change seats', 'Seat badalna'), tr('Swap <b>s[lo]</b> and <b>s[hi]</b>', '<b>s[lo]</b> aur <b>s[hi]</b> swap')]],
+    trick: tr('One swap puts <b>two</b> letters in their final place. So half as many swaps as letters is enough.', 'Ek swap <b>do</b> letters ko final jagah par rakh deta hai. Isliye letters se aadhe swaps kaafi hain.'),
+    when: [tr('Reverse an array or part of it', 'Array ya uska hissa reverse karna ho'), tr('In place, O(1) memory', 'In place, O(1) memory'), tr('A building block: rotate array, next permutation', 'Doosri problems ka hissa: rotate array, next permutation')],
+    trap: tr('looping over the whole array. After the middle, every swap undoes an earlier one.', 'poore array par loop chalana. Beech ke baad har swap pehle wale ko wapas ulta kar deta hai.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['g', tr('Final place', 'Final jagah')]],
+  ask: tr('What now?', 'Ab kya?'),
+  choices: [[tr('Swap', 'Swap'), 's[lo] ↔ s[hi]', 'p'], [tr('Move in', 'Andar aao'), 'lo++, hi−−', 'a'], [tr('Stop', 'Ruko'), tr('they have met', 'dono mil gaye'), 'g']],
+  inputs: [{ key: 's', label: tr('Text (1 to 12 letters or digits)', 'Text (1 se 12 letters ya digits)'), value: 'hello' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 12, /^[A-Za-z0-9]+$/) }),
+  random: () => ({ s: ['planet', 'coding', 'stream', 'tiger', 'window', 'Hannah', 'java25', 'reverse'][rand(0, 7)] }),
+  code: `
+void reverseString(char[] s) {
+    int lo = 0, hi = s.length - 1;
+    while (lo < hi) {             //@stop
+        char tmp = s[lo];         //@swap
+        s[lo] = s[hi];            //@swap
+        s[hi] = tmp;              //@swap
+        lo++;                     //@move
+        hi--;                     //@move
+    }
+}`,
+  run({ s }) {
+    const S = [], n = s.length, a = [...s], ord = a.map((_, i) => i); let lo = 0, hi = n - 1, sw = false;
+    const scene = (end) => [...Row('v', a, { key: (i) => ord[i], c: (i) => (end || i < lo || i > hi || (sw && (i === lo || i === hi)) ? 'g' : lo < hi && i === lo ? 'a' : lo < hi && i === hi ? 'b' : 'n') }), !end && Pin('L', X(lo, n), .8, 0, 'LO', 'a'), !end && Pin('H', X(hi, n), .8, 0, 'HI', 'b')];
+    const v = () => ({ lo, hi, 's[lo]': a[lo] ?? '–', 's[hi]': a[hi] ?? '–' });
+    while (lo < hi) {
+      S.push({ s: scene(), v: v(), e: `${chip(a[lo], 'a')}${op('↔')}${chip(a[hi], 'b')}`, l: 'swap', c: 'p', p: 0, t: tr(`Swap ${a[lo]} and ${a[hi]}`, `${a[lo]} aur ${a[hi]} ko swap karo`), m: tr('Keep one letter in a temporary variable, otherwise it is overwritten and lost.', 'Ek letter ko temporary variable mein rakho, warna woh overwrite ho kar kho jayega.') });
+      [a[lo], a[hi]] = [a[hi], a[lo]]; [ord[lo], ord[hi]] = [ord[hi], ord[lo]]; sw = true;
+      S.push({ s: scene(), v: v(), l: 'move', c: 'a', p: 1, t: tr('Both letters are home. Move in', 'Dono letters sahi jagah. Andar aao'), m: tr(`<b>${a[lo]}</b> and <b>${a[hi]}</b> will not move again. lo goes right and hi goes left.`, `<b>${a[lo]}</b> aur <b>${a[hi]}</b> ab nahi hilenge. lo right jaye, hi left jaye.`) });
+      sw = false; lo++; hi--;
+    }
+    S.push({ s: scene(), v: v(), l: 'stop', c: 'g', p: 2, t: lo === hi ? tr('Both stand on the middle letter', 'Dono beech wale letter par hain') : tr('The pointers have crossed', 'Pointers cross ho gaye'), m: lo === hi ? tr(`The middle letter <b>${a[lo]}</b> stays where it is. The loop ends.`, `Beech ka letter <b>${a[lo]}</b> wahin rehta hai. Loop khatam.`) : tr('No pair is left to swap. The loop ends.', 'Swap karne ko koi pair nahi bacha. Loop khatam.') });
+    S.push({ s: scene(true), v: { answer: a.join('') }, l: 'stop', c: 'g', t: tr('Reversed in place', 'In place ulta ho gaya'), m: tr(`"${s}" became <b>"${a.join('')}"</b> with ${n >> 1} swap${n >> 1 === 1 ? '' : 's'} and one spare variable.`, `"${s}" ab <b>"${a.join('')}"</b> hai, ${n >> 1} swap aur ek extra variable se.`) });
+    return S;
+  },
+  unit: tr('extra letters stored', 'extra letters store'),
+  slow: { name: tr('Build a second array', 'Doosra array banao'), big: 'O(n) memory', grow: (n) => n, count: ({ s }) => s.length },
+  fast: { name: tr('Swap from both ends', 'Dono ends se swap'), big: 'O(1) memory', grow: () => 1, count: () => 1 },
+  why: tr('Both take O(n) time. Swapping needs just <b>one</b> temporary letter, however long the text is.', 'Dono O(n) time lete hain. Swap mein sirf <b>ek</b> temporary letter lagta hai, text kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

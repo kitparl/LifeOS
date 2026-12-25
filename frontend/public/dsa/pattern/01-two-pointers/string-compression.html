@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>String Compression · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'String Compression', time: 'O(n)', space: 'O(1)',
+  problem: tr('Turn runs of equal letters into letter + count, inside the same array.', 'Same letters ki line ko letter + count mein badlo, usi array ke andar.'),
+  idea: {
+    title: tr('A shopkeeper counting stock', 'Dukaandaar ka stock ginna'),
+    story: tr('Boxes stand in a long row: apple, apple, apple, mango. The shopkeeper walks along one kind until it changes, then writes "apple 3" at the front of his notebook. A single item needs no number. The notes are never longer than the row, so there is always space.', 'Dabbe lambi line mein hain: apple, apple, apple, mango. Dukaandaar ek kism ke dabbon par chalta hai jab tak kism na badle, phir notebook mein "apple 3" likhta hai. Ek hi item ho to number nahi. Notes line se lambe kabhi nahi hote, isliye jagah hamesha hai.'),
+    map: [[tr('Walking along one kind', 'Ek kism par chalna'), tr('<b class="ta">read</b> finds the end of the run', '<b class="ta">read</b> run ka end dhoondta hai')], [tr('Next line in the notebook', 'Notebook ki agli line'), '<b class="tb">write</b>'], [tr('"apple 3"', '"apple 3"'), tr('Letter, then the digits of the count', 'Letter, phir count ke digits')]],
+    trick: tr('A run of length L needs at most L places when compressed. So <b>write never overtakes read</b> and nothing unread is lost.', 'L lambai ki run compress hokar zyada se zyada L jagah leti hai. Isliye <b>write kabhi read se aage nahi jata</b>.'),
+    when: [tr('Rewrite data in place into a shorter form', 'Data ko in place chhota karna ho'), tr('Group equal neighbours', 'Same padosiyon ko group karna ho'), tr('One pointer reads, one writes', 'Ek pointer padhe, ek likhe')],
+    trap: tr('writing 12 as one character. Each digit takes its own place: "1", then "2".', '12 ko ek character ki tarah likhna. Har digit ki apni jagah hai: "1", phir "2".'),
+  },
+  legend: [['a', tr('Current run', 'Abhi wali run')], ['b', 'write'], ['g', tr('Written', 'Likha hua')]],
+  ask: tr('What is the next job?', 'Agla kaam kya hai?'),
+  choices: [[tr('Count the run', 'Run gino'), tr('read moves on', 'read aage'), 'a'], [tr('Write letter', 'Letter likho'), 'write++', 'g'], [tr('Write count', 'Count likho'), tr('only if above 1', 'sirf 1 se zyada'), 'p']],
+  inputs: [{ key: 'chars', label: tr('Characters (1 to 14, no spaces)', 'Characters (1 se 14, bina space)'), value: 'aabbccc' }],
+  parse: (r) => ({ s: letters(r.chars, 'Characters', 1, 14, /^[A-Za-z0-9]+$/) }),
+  random() { let s = ''; const p = shuffle([...'abcdef']); while (s.length < 7 && p.length) s += p.pop().repeat([1, 2, 3, 4, 10][rand(0, s ? 3 : 4)]); return { chars: s.slice(0, 14) }; },
+  code: `
+int compress(char[] chars) {
+    int write = 0, read = 0;
+    while (read < chars.length) {
+        char c = chars[read];
+        int start = read;                 //@count
+        while (read < chars.length
+                && chars[read] == c)
+            read++;                       //@count
+        chars[write++] = c;               //@letter
+        int len = read - start;
+        if (len > 1) {
+            for (char d : String.valueOf(len)
+                                .toCharArray())
+                chars[write++] = d;       //@digits
+        }
+    }
+    return write;                         //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, a = [...s]; let w = 0, r = 0, st = -1;
+    const scene = (o) => [
+      ...Row('v', a, { c: (i) => (i < w ? 'g' : o === 'end' ? 'n' : st >= 0 && i >= st && i < r ? 'a' : i === r ? 'y' : 'n') }).map((b) => (b.k === 'box' && +b.id.slice(1) >= w && (o === 'end' || +b.id.slice(1) < (st >= 0 ? st : r)) ? { ...b, o: .25 } : b)),
+      w && Tile('t', (X(0, n) + X(w - 1, n)) / 2, 0, w * 1.08, 1.25, 'g'), w && Text('tl', (X(0, n) + X(w - 1, n)) / 2, -.1, 1.5, 'written', 'g', { size: .3 }), o !== 'end' && Pin('R', X(r, n), r < n ? .8 : 0, 0, 'READ', 'a'), Pin('W', X(w, n), w < n ? .8 : 0, 0, 'WRITE', 'b'),
+    ];
+    while (r < n) {
+      const c = s[r]; let e = r; while (e < n && s[e] === c) e++;
+      const len = e - r;
+      S.push({ s: scene(), v: { read: r, write: w, len: 0 }, l: 'count', c: 'a', p: 0, t: tr(`A new run of ${c} starts`, `${c} ki nayi run shuru`), m: tr(`Move read while the letter stays <b>${c}</b>. It stops at ${e < n ? `index ${e}` : 'the end'}.`, `Jab tak letter <b>${c}</b> hai, read ko badhao. Yeh ${e < n ? `index ${e}` : 'end'} par rukega.`) });
+      st = r; r = e;
+      S.push({ s: scene(), v: { read: r, write: w, len }, e: `${chip(`${c} × ${len}`, 'a')}`, l: 'letter', c: 'g', p: 1, t: tr(`Write the letter ${c} at place ${w}`, `Letter ${c} ko place ${w} par likho`), m: len > 1 ? tr(`The run has ${len} letters. First comes the letter itself.`, `Run mein ${len} letters hain. Pehle letter khud aata hai.`) : tr('The run has a single letter, so there will be <b>no number</b> after it.', 'Run mein ek hi letter hai, isliye iske baad <b>number nahi</b> aayega.') });
+      a[w++] = c;
+      if (len > 1) { S.push({ s: scene(), v: { read: r, write: w, len }, e: chip(len, 'p'), l: 'digits', c: 'p', p: 2, t: tr(`Write the count ${len}`, `Count ${len} likho`), m: len > 9 ? tr(`${len} has two digits, so it takes <b>two places</b>.`, `${len} mein do digits hain, isliye <b>do jagah</b> lagti hain.`) : tr('One digit, one place. These places were already read, so nothing is lost.', 'Ek digit, ek jagah. Yeh jagah pehle hi padhi ja chuki hai, kuch nahi khota.') }); for (const d of String(len)) a[w++] = d; }
+      st = -1;
+    }
+    const f = a.slice(0, w).join('');
+    S.push({ s: scene('end'), v: { answer: w, front: f }, l: 'done', c: 'g', t: tr(`New length: ${w}`, `Nayi length: ${w}`), m: tr(`The first ${w} place${w > 1 ? 's hold' : ' holds'} <b>${f}</b>. Everything after that is ignored.`, `Pehli ${w} jagah mein <b>${f}</b> hai. Uske baad sab ignore.`) });
+    return S;
+  },
+  unit: tr('extra characters stored', 'extra characters store'),
+  slow: { name: tr('Build a new string', 'Nayi string banao'), big: 'O(n) memory', grow: (n) => n, count: (_, s) => s[s.length - 1].v.answer },
+  fast: { name: tr('Read and write in place', 'In place read aur write'), big: 'O(1) memory', grow: () => 2, count: () => 1 },
+  why: tr('Both read every letter once. Writing into the part we already read means no second string is needed.', 'Dono har letter ek baar padhte hain. Padhe hue hisse mein likhne se doosri string ki zaroorat nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Squares of a Sorted Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Squares of a Sorted Array', time: 'O(n)', space: 'O(n)',
+  problem: tr('Square every number of a sorted array and return them sorted.', 'Sorted array ke har number ka square lo, result bhi sorted ho.'),
+  idea: {
+    title: tr('A valley between two hills', 'Do pahadon ke beech ghaati'),
+    story: tr('Big negative numbers and big positive numbers both give big squares, so the squares look like a valley: high at both ends, low in the middle. The highest point is always at one of the two ends. Take the higher end, put it at the back of the answer, repeat.', 'Bade negative aur bade positive dono ke squares bade hote hain, isliye squares ek ghaati jaise dikhte hain: dono ends unche, beech neecha. Sabse uncha point hamesha kisi ek end par hai. Uncha end uthao, answer ke peeche rakho, repeat.'),
+    map: [[tr('Left hill', 'Left pahad'), '<b class="ta">lo</b>'], [tr('Right hill', 'Right pahad'), '<b class="tb">hi</b>'], [tr('Shelf filled from the back', 'Peeche se bharti shelf'), tr('<b class="tg">pos</b> in the answer', 'answer mein <b class="tg">pos</b>')]],
+    trick: tr('We do not know the smallest square, but we <b>always know the biggest</b>: it is at one of the ends. So fill the answer from the back.', 'Sabse chhota square kahan hai pata nahi, par <b>sabse bada hamesha pata hai</b>: kisi ek end par. Isliye answer peeche se bharo.'),
+    when: [tr('Sorted input with negative numbers', 'Sorted input jisme negative numbers hon'), tr('The biggest values are at both ends', 'Sabse badi values dono ends par hon'), tr('Better than sorting again is wanted', 'Dobara sort karne se behtar chahiye')],
+    trap: tr('filling from the front. The smallest square is somewhere in the middle, not at an end.', 'aage se bharna. Sabse chhota square beech mein kahin hota hai, end par nahi.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['g', tr('Answer', 'Jawab')]],
+  ask: tr('Which end has the bigger square?', 'Kis end ka square bada hai?'),
+  choices: [[tr('Take left', 'Left lo'), tr('its square is bigger', 'uska square bada'), 'a'], [tr('Take right', 'Right lo'), tr('bigger or equal', 'bada ya barabar'), 'b']],
+  inputs: [{ key: 'nums', label: tr('Sorted numbers (1 to 9)', 'Sorted numbers (1 se 9)'), value: '-4, -1, 0, 3, 10' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 9, -99, 99); if (nums.some((v, i) => i && v < nums[i - 1])) throw bad('The numbers must go from small to big.', 'Numbers chhote se bade order mein hone chahiye.'); return { nums }; },
+  random: () => ({ nums: randList(rand(5, 8), -12, 12).sort((x, y) => x - y).join(', ') }),
+  code: `
+int[] sortedSquares(int[] nums) {
+    int[] out = new int[nums.length];
+    int lo = 0, hi = nums.length - 1;
+    for (int pos = hi; pos >= 0; pos--) {
+        int left = nums[lo] * nums[lo];
+        int right = nums[hi] * nums[hi];
+        if (left > right) {
+            out[pos] = left;       //@L
+            lo++;                  //@L
+        } else {
+            out[pos] = right;      //@R
+            hi--;                  //@R
+        }
+    }
+    return out;                    //@done
+}`,
+  run({ nums: a }) {
+    const S = [], n = a.length, sq = a.map((v) => v * v), top = Math.max(1, ...a.map(Math.abs)), h = (i) => .7 + (Math.abs(a[i]) / top) * 1.2, out = {}, b2 = (v) => (v < 0 ? `(${v})²` : `${v}²`); let lo = 0, hi = n - 1, pos = n - 1;
+    const scene = (end) => [
+      ...a.map((v, i) => Box(`v${i}`, X(i, n), 1.35, -1, v, i === lo && lo <= hi ? 'a' : i === hi && lo <= hi ? 'b' : 'n', { h: h(i), ...(i < lo || i > hi ? { o: .18 } : {}) })),
+      ...a.map((_, p) => (out[p] == null ? Box(`e${p}`, X(p, n), 0, 1.3, '', 'n', { h: .1, o: .5 }) : Box(`o${out[p]}`, X(p, n), 0, 1.3, sq[out[p]], 'g'))),
+      ...a.map((_, p) => Text(`ix${p}`, X(p, n), -.1, 2.08, p)),
+      !end && Pin('L', X(lo, n), 1.35 + h(lo), -1, 'LO', 'a'), !end && Pin('H', X(hi, n), 1.35 + h(hi), -1, 'HI', 'b'), !end && Pin('P', X(pos, n), .1, 1.3, 'POS', 'g'),
+    ];
+    for (; pos >= 0; pos--) {
+      const L = sq[lo], R = sq[hi], left = L > R, e = `${chip(`${b2(a[lo])} = ${L}`, 'a')}${op(L > R ? '&gt;' : L < R ? '&lt;' : '=')}${chip(`${b2(a[hi])} = ${R}`, 'b')}`;
+      S.push({ s: scene(), v: { lo, hi, pos, left: L, right: R }, e, l: left ? 'L' : 'R', c: left ? 'a' : 'b', p: left ? 0 : 1, t: tr(`${left ? L : R} is the biggest left. Put it at ${pos}`, `Bache hue mein ${left ? L : R} sabse bada. ${pos} par rakho`), m: lo === hi ? tr('One number remains. Its square takes the last free place.', 'Ek hi number bacha hai. Uska square last khaali jagah lega.') : tr(`Everything between lo and hi is closer to zero, so no square there is bigger. Then <b>${left ? 'lo moves right' : 'hi moves left'}</b>.`, `lo aur hi ke beech sab zero ke zyada paas hain, wahan koi square bada nahi. Phir <b>${left ? 'lo right jaye' : 'hi left jaye'}</b>.`) });
+      out[pos] = left ? lo++ : hi--;
+    }
+    const r = a.map((_, p) => sq[out[p]]);
+    S.push({ s: scene(true), v: { answer: `[${r.join(', ')}]` }, l: 'done', c: 'g', t: tr('All squares are in order', 'Saare squares order mein'), m: tr(`Answer: <b>${r.join(', ')}</b>. One look at the two ends per number, and no sorting.`, `Answer: <b>${r.join(', ')}</b>. Har number ke liye bas dono ends dekhe, sorting nahi ki.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Square, then sort', 'Square karo, phir sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ nums: { length: n } }) => Math.ceil(n * Math.log2(Math.max(2, n))) },
+  fast: { name: 'Two pointers', big: 'O(n)', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('Sorting ignores that the input is already sorted. Two pointers use it: one comparison per number.', 'Sorting yeh ignore karti hai ki input pehle se sorted hai. Two pointers iska fayda uthate hain: har number ke liye ek comparison.'),
+});
+</script>
+</body>
+</html>

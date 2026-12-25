@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Duplicates (Sorted Array) · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Duplicates (Sorted)', time: 'O(n)', space: 'O(1)',
+  problem: tr('Keep each value of a sorted array once, in place.', 'Sorted array mein har value sirf ek baar rakho, in place.'),
+  idea: {
+    title: tr('Stamps in an album', 'Album mein stamps'),
+    story: tr('Your stamps are sorted, so equal ones lie side by side. Go through them one by one. Compare each stamp only with the last one you glued into the album. If it is the same, skip it. If it is new, glue it into the next place.', 'Tumhare stamps sorted hain, isliye same wale paas-paas hain. Ek-ek karke dekho. Har stamp ko sirf album mein lage last stamp se compare karo. Same hai to chhodo. Naya hai to agli jagah chipka do.'),
+    map: [[tr('Stamp in your hand', 'Haath wala stamp'), '<b class="ta">read</b>'], [tr('Next free place in the album', 'Album ki agli khaali jagah'), '<b class="tb">k</b>'], [tr('Last glued stamp', 'Last chipka stamp'), '<b class="tg">nums[k − 1]</b>']],
+    trick: tr('Because the array is sorted, one look at the <b>last kept value</b> tells whether a number is new. No set is needed.', 'Array sorted hai, isliye <b>last rakhi value</b> ko ek baar dekhna kaafi hai ki number naya hai ya nahi. Set ki zaroorat nahi.'),
+    when: [tr('Sorted input with repeats', 'Sorted input jisme repeats hon'), tr('In place, answer in the first k places', 'In place, answer pehli k jagah mein'), tr('"At most twice" versions: compare with k − 2', '"At most twice" wale sawal: k − 2 se compare')],
+    trap: tr('using this on an unsorted array. Equal values are then not neighbours.', 'unsorted array par use karna. Wahan same values paas-paas nahi hoti.'),
+  },
+  legend: [['a', 'read'], ['b', 'k'], ['g', tr('Kept', 'Rakha')], ['r', tr('Repeat', 'Repeat')]],
+  ask: tr('Compare with the last kept number. New or repeat?', 'Last rakhe number se compare karo. Naya ya repeat?'),
+  choices: [[tr('New: keep', 'Naya: rakho'), tr('copy to k, k++', 'k par copy, k++'), 'g'], [tr('Repeat: skip', 'Repeat: chhodo'), tr('same as last', 'last jaisa'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Sorted numbers (1 to 10)', 'Sorted numbers (1 se 10)'), value: '0, 0, 1, 1, 1, 2, 2, 3, 3, 4' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 10, -100, 100); if (nums.some((v, i) => i && v < nums[i - 1])) throw bad('The numbers must go from small to big.', 'Numbers chhote se bade order mein hone chahiye.'); return { nums }; },
+  random: () => ({ nums: randList(rand(6, 9), 1, 6).sort((x, y) => x - y).join(', ') }),
+  code: `
+int removeDuplicates(int[] nums) {
+    int k = 0;
+    for (int read = 0; read < nums.length; read++) {
+        if (k == 0 || nums[read] != nums[k - 1]) {
+            nums[k] = nums[read];  //@keep
+            k++;                   //@keep
+        }                          //@skip
+    }
+    return k;                      //@done
+}`,
+  run({ nums }) {
+    const S = [], n = nums.length, a = [...nums]; let k = 0, read = 0;
+    const scene = (o) => [
+      ...Row('v', a, { c: (i) => (i < k ? 'g' : o === 'end' ? 'n' : i === read ? (o === 'dup' ? 'r' : 'a') : 'n') }).map((b) => { const i = +b.id.slice(1); return b.k === 'box' && i >= k && (o === 'end' || i < read) ? { ...b, o: .25 } : b; }),
+      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), o === 'new' && k !== read && Link('cp', `v${read}`, `v${k}`, 'g', { bend: .45, flow: true, fade: 3 }), o !== 'end' && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
+    ];
+    for (; read < n; read++) {
+      const x = a[read], p = a[k - 1], v = { read, k, 'nums[read]': x, 'last kept': k ? p : '–' }, e = k ? `${chip(p, 'g')}${op(x === p ? '=' : '≠')}${chip(x, 'a')}` : undefined;
+      if (k && x === p) S.push({ s: scene('dup'), v, e, l: 'skip', c: 'r', p: 1, t: tr(`${x} is already kept. Skip it`, `${x} pehle se rakha hai. Chhodo`), m: tr('Only <b>read</b> moves. k keeps waiting for the next new number.', 'Sirf <b>read</b> aage jata hai. k agle naye number ka wait karta hai.') });
+      else { S.push({ s: scene('new'), v, e, l: 'keep', c: 'g', p: 0, t: tr(`${x} is new. Keep it`, `${x} naya hai. Rakho`), m: k === read ? tr(k ? 'It is already in the right place. Both pointers move on.' : 'The first number is always new. Both pointers move on.', k ? 'Yeh pehle se sahi jagah par hai. Dono pointers aage.' : 'Pehla number hamesha naya hota hai. Dono pointers aage.') : tr(`Copy it to place <b>${k}</b>, right after the last kept number.`, `Ise place <b>${k}</b> par copy karo, last rakhe number ke theek baad.`) }); a[k++] = x; }
+    }
+    S.push({ s: scene('end'), v: { answer: k, front: `[${a.slice(0, k).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${k} different number${k > 1 ? 's' : ''}`, `${k} alag number`), m: tr(`The first ${k} place${k > 1 ? 's hold' : ' holds'} <b>${a.slice(0, k).join(', ')}</b>. The faded rest is ignored.`, `Pehli ${k} jagah mein <b>${a.slice(0, k).join(', ')}</b> hai. Baaki faded hissa ignore.`) });
+    return S;
+  },
+  unit: tr('array moves', 'array moves'),
+  slow: { name: tr('Delete and shift each repeat', 'Har repeat hatao aur shift'), big: 'O(n²)', grow: (n) => n * n / 4, count({ nums }) { let c = 0; const a = [...nums]; for (let i = 0; i < a.length;) { c++; if (i && a[i] === a[i - 1]) { c += a.length - i - 1; a.splice(i, 1); } else i++; } return c; } },
+  fast: { name: tr('Read and write pointers', 'Read aur write pointers'), big: 'O(n)', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('One comparison per number and nothing is ever shifted.', 'Har number par ek comparison, aur kabhi kuch shift nahi hota.'),
+});
+</script>
+</body>
+</html>

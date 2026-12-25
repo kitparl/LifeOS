@@ -12,6 +12,7 @@ import { LeetCodeLinkComponent } from '../components/leetcode-link.component';
 import { PatternExplainerComponent } from '../components/pattern-explainer.component';
 import { ProgressIconComponent } from '../components/progress-icon.component';
 import { PatternDetail, ProblemRow } from '../models/dsa.models';
+import { patternExplainerPage } from '../models/explainer-pages';
 import { DsaExplainerPreferencesService } from '../services/dsa-explainer-preferences.service';
 import { DsaService } from '../services/dsa.service';
 
@@ -80,7 +81,7 @@ const STATUS_FILTERS: ChipOption[] = [
         </header>
 
         @if (explainOpen()) {
-          <app-dsa-pattern-explainer [pattern]="p" (closed)="explainOpen.set(false)" />
+          <app-dsa-pattern-explainer [page]="explainerPage(p)" [name]="p.name" (closed)="explainOpen.set(false)" />
         }
 
         @if (noteOpen()) {
@@ -181,6 +182,7 @@ export class PatternProblemsPageComponent implements OnInit {
   readonly notFound = signal(false);
   readonly noteOpen = signal(false);
   readonly explainOpen = signal(false);
+  readonly explainerPage = patternExplainerPage;
 
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   readonly difficulty = computed(() => this.query().get('difficulty') ?? '');

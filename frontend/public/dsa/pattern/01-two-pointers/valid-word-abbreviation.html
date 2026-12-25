@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Word Abbreviation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Word Abbreviation', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Is this short form (letters + skip counts) valid for the word?', 'Kya yeh short form (letters + skip counts) is word ka sahi hai?'),
+  idea: {
+    title: tr('A treasure map with "walk 3 steps"', 'Treasure map: "3 kadam chalo"'),
+    story: tr('The word is a road and the short form is a map. A letter on the map means "you should see this sign now". A number means "walk this many steps without looking". If the map ends exactly when the road ends, the map is right.', 'Word ek raasta hai aur short form ek map. Map par letter ka matlab: "abhi yeh sign dikhna chahiye". Number ka matlab: "bina dekhe itne kadam chalo". Map aur raasta ek saath khatam hon to map sahi hai.'),
+    map: [[tr('You on the road', 'Raaste par tum'), tr('<b class="ta">i</b> in word', 'word mein <b class="ta">i</b>')], [tr('Finger on the map', 'Map par ungli'), tr('<b class="tb">j</b> in abbr', 'abbr mein <b class="tb">j</b>')], [tr('"Walk 3 steps"', '"3 kadam chalo"'), '<b class="tp">i += 3</b>']],
+    trick: tr('Two pointers at <b>different speeds</b>: a letter moves both by one, a number moves i by that amount.', 'Do pointers, <b>alag speed</b>: letter par dono ek kadam, number par i utne kadam.'),
+    when: [tr('Compare a text with its compressed form', 'Text ko uske compressed form se compare karna ho'), tr('One step in A equals many steps in B', 'A ka ek step B ke kai steps ke barabar ho'), tr('Decode or check without building the full text', 'Poora text banaye bina check karna ho')],
+    trap: tr('accepting a leading zero ("a01") or forgetting that a number can have many digits ("12").', 'leading zero ("a01") ko sahi maan lena, ya bhoolna ki number mein kai digits ho sakte hain ("12").'),
+  },
+  legend: [['a', 'i (word)'], ['b', 'j (abbr)'], ['p', tr('Jumped', 'Jump kiya')], ['g', 'Match']],
+  ask: tr('Look at abbr[j]. What next?', 'abbr[j] dekho. Ab kya?'),
+  choices: [[tr('Match letter', 'Letter match'), tr('i and j +1', 'i aur j +1'), 'g'], [tr('Read number', 'Number padho'), tr('i jumps', 'i jump karega'), 'p'], [tr('✗ Invalid', '✗ Galat'), 'false', 'r']],
+  inputs: [{ key: 'word', label: tr('Word (a-z, up to 12)', 'Word (a-z, 12 tak)'), value: 'calendar' }, { key: 'abbr', label: tr('Short form', 'Short form'), value: 'c2e3r' }],
+  parse: (r) => ({ word: letters(r.word, 'Word', 1, 12), abbr: letters(r.abbr, 'Short form', 1, 12, /^[a-z0-9]+$/) }),
+  random() {
+    const word = ['calendar', 'substitution', 'developer', 'keyboard', 'mountain'][rand(0, 4)]; let abbr = '', i = 0, was = false;
+    while (i < word.length) { if (!was && Math.random() < .5) { const k = rand(1, Math.min(4, word.length - i)); abbr += k; i += k; was = true; } else { abbr += word[i++]; was = false; } }
+    const z = Math.random();
+    return { word, abbr: (z < .15 ? abbr.replace(/\d/, '0$&') : z < .3 ? abbr.replace(/[a-z]/, 'z') : z < .4 ? `${abbr.slice(0, 11)}1` : abbr).slice(0, 12) };
+  },
+  code: `
+boolean validWordAbbreviation(String word,
+                              String abbr) {
+    int i = 0, j = 0;
+    while (i < word.length() && j < abbr.length()) {
+        char c = abbr.charAt(j);
+        if (c == '0') return false;         //@zero
+        if (Character.isDigit(c)) {
+            int num = 0;                    //@num
+            while (j < abbr.length()
+                && Character.isDigit(abbr.charAt(j)))
+                num = num * 10
+                    + abbr.charAt(j++) - '0'; //@num
+            i += num;                       //@num
+        } else {
+            if (word.charAt(i) != c)
+                return false;               //@diff
+            i++; j++;                       //@same
+        }
+    }
+    return i == word.length()
+        && j == abbr.length();              //@end
+}`,
+  run({ word, abbr }) {
+    const S = [], n = word.length, m = abbr.length, N = Math.max(n, m) + 1, at = (i) => X(i, N), got = {}, used = new Set();
+    let i = 0, j = 0;
+    const scene = (red) => [
+      ...[...word].flatMap((c, k) => [Box(`w${k}`, at(k), 1.6, -1, c, got[k] || (k === i ? (red ? 'r' : 'a') : 'n'))]),
+      ...[...abbr].map((c, k) => Box(`a${k}`, at(k), 0, 1.2, c, used.has(k) ? (/\d/.test(c) ? 'p' : 'g') : k === j ? (red ? 'r' : 'b') : 'n')),
+      Text('lw', at(0) - .1, 1.3, -.1, 'word', 'm', { size: .34 }), Text('la', at(0) - .1, -.3, 2, 'abbr', 'm', { size: .34 }),
+      Pin('I', at(Math.min(i, n)), i < n ? 2.4 : 1.7, -1, i > n ? `I = ${i}` : 'I', 'a'), Pin('J', at(j), j < m ? .8 : .1, 1.2, 'J', 'b'),
+    ];
+    const v = () => ({ i, j, 'word[i]': word[i] ?? 'end', 'abbr[j]': abbr[j] ?? 'end' });
+    const no = (t, m1, l, e) => { S.push({ s: scene(true), v: { answer: false }, e, l, c: 'r', t, m: m1 }); return S; };
+    while (i < n && j < m) {
+      const c = abbr[j];
+      if (/\d/.test(c)) {
+        if (c === '0') { S.push({ s: scene(), v: v(), l: 'zero', c: 'r', p: 2, t: tr('A number starts with 0', 'Number 0 se shuru ho raha hai'), m: tr('Counts like 0 or 01 are not allowed in a short form.', 'Short form mein 0 ya 01 jaise counts allowed nahi hain.') }); return no(tr('Not valid', 'Valid nahi hai'), tr('A leading zero breaks the rule. Answer: <b>false</b>.', 'Leading zero rule todta hai. Answer: <b>false</b>.'), 'zero'); }
+        let k = j; while (k < m && /\d/.test(abbr[k])) k++;
+        const num = +abbr.slice(j, k);
+        S.push({ s: scene(), v: v(), e: `${chip('i')}${op('+')}${chip(num, 'p')}${op('=')}${chip(i + num, 'a')}`, l: 'num', c: 'p', p: 1, t: tr(`Number ${num}: jump ${num} letters`, `Number ${num}: ${num} letters jump karo`), m: tr(`Read all its digits, then move <b>i</b> from ${i} to ${i + num}. We do not check the skipped letters.`, `Saare digits padho, phir <b>i</b> ko ${i} se ${i + num} par le jao. Skip kiye letters check nahi hote.`) });
+        for (let q = i; q < Math.min(n, i + num); q++) got[q] = 'p';
+        for (let q = j; q < k; q++) used.add(q);
+        i += num; j = k; continue;
+      }
+      const e = `${chip(word[i], 'a')}${op(word[i] === c ? '=' : '≠')}${chip(c, 'b')}`;
+      if (word[i] !== c) { S.push({ s: scene(), v: v(), e, l: 'diff', c: 'r', p: 2, t: tr(`${word[i]} is not ${c}`, `${word[i]} aur ${c} alag hain`), m: tr(`The short form promises <b>${c}</b> here, but the word has <b>${word[i]}</b>.`, `Short form ke hisaab se yahan <b>${c}</b> hona chahiye, par word mein <b>${word[i]}</b> hai.`) }); return no(tr('Not valid', 'Valid nahi hai'), tr('One wrong letter is enough. Answer: <b>false</b>.', 'Ek galat letter hi kaafi hai. Answer: <b>false</b>.'), 'diff', e); }
+      S.push({ s: scene(), v: v(), e, l: 'same', c: 'g', p: 0, t: tr(`Letter ${c} matches`, `Letter ${c} match hua`), m: tr('Both show the same letter, so both pointers move one step.', 'Dono par same letter hai, isliye dono pointers ek kadam aage.') });
+      got[i] = 'g'; used.add(j); i++; j++;
+    }
+    const ok = i === n && j === m;
+    if (!ok) return no(tr('They do not end together', 'Dono saath khatam nahi hue'), i > n ? tr(`The last jump went past the word: i = ${i}, but the length is ${n}. Answer: <b>false</b>.`, `Last jump word se bahar chala gaya: i = ${i}, par length ${n} hai. Answer: <b>false</b>.`) : i < n ? tr(`The short form is over, but ${n - i} letter${n - i > 1 ? 's are' : ' is'} left in the word. Answer: <b>false</b>.`, `Short form khatam, par word mein ${n - i} letter baaki hai. Answer: <b>false</b>.`) : tr('The word is over, but the short form still has characters. Answer: <b>false</b>.', 'Word khatam, par short form mein abhi characters baaki hain. Answer: <b>false</b>.'), 'end');
+    S.push({ s: scene(), v: { answer: true }, l: 'end', c: 'g', t: tr('Valid short form!', 'Short form sahi hai!'), m: tr('Both pointers reached the end at the same moment. Answer: <b>true</b>.', 'Dono pointers ek saath end par pahunche. Answer: <b>true</b>.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Expand to full pattern first', 'Pehle poora pattern banao'), big: 'O(n) memory', grow: (n) => 2 * n, count: ({ word, abbr }) => word.length * 2 + abbr.length },
+  fast: { name: 'Two pointers', big: 'O(1) memory', grow: (n) => n / 2, count: (_, s) => s.length },
+  why: tr('A number like 500 is one jump. We never create 500 placeholder letters just to skip them.', '500 jaisa number bas ek jump hai. Skip karne ke liye 500 nakli letters banane nahi padte.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Square Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Square Numbers', time: 'O(√c)', space: 'O(1)',
+  problem: tr('Can c be written as a² + b²?', 'Kya c ko a² + b² likh sakte hain?'),
+  idea: {
+    title: tr('Two square carpets', 'Do square carpet'),
+    story: tr('You have exactly c tiles and want to lay two square carpets with none left over. Start with the smallest carpet (side 0) and the biggest one that fits. Too many tiles needed? Make the big one smaller. Tiles left over? Make the small one bigger.', 'Tumhare paas theek c tiles hain aur do square carpet banane hain, ek bhi tile na bache. Sabse chhote carpet (side 0) aur sabse bade fit hone wale se shuru karo. Tiles kam pad gaye? Bada wala chhota karo. Tiles bach gaye? Chhota wala bada karo.'),
+    map: [[tr('Side of the small carpet', 'Chhote carpet ki side'), tr('<b class="ta">a</b>, starts at 0', '<b class="ta">a</b>, 0 se shuru')], [tr('Side of the big carpet', 'Bade carpet ki side'), tr('<b class="tb">b</b>, starts at √c', '<b class="tb">b</b>, √c se shuru')], [tr('Tiles you have', 'Tumhare tiles'), '<b class="tp">c</b>']],
+    trick: tr('There is no array in the question, but 0, 1, 2 … √c <b>is a sorted array</b>. So this is Two Sum on squares.', 'Sawal mein array nahi hai, par 0, 1, 2 … √c <b>ek sorted array hi hai</b>. Yaani squares par Two Sum.'),
+    when: [tr('Find two numbers that build a target', 'Do numbers dhoondne hon jo target banayein'), tr('The candidates are a sorted range', 'Candidates ek sorted range hon'), tr('Both grow in a predictable way', 'Dono ek hi tarah badhte hon')],
+    trap: tr('int overflow. a² + b² can pass 2 billion, so use long. Also allow a = b, as in 2 = 1 + 1.', 'int overflow. a² + b² 2 billion paar kar sakta hai, long lo. Aur a = b bhi allowed hai, jaise 2 = 1 + 1.'),
+  },
+  legend: [['a', 'a'], ['b', 'b'], ['g', tr('Found', 'Mila')]],
+  badge: (i) => ['C', i.c],
+  ask: tr('Compare a² + b² with c. What now?', 'a² + b² ko c se compare karo. Ab kya?'),
+  choices: [['a →', tr('sum too small', 'sum kam'), 'a'], [tr('✓ Found', '✓ Mil gaya'), 'sum == c', 'g'], ['← b', tr('sum too big', 'sum zyada'), 'b']],
+  inputs: [{ key: 'c', label: 'c (0 – 120)', value: '52' }],
+  parse: (r) => ({ c: int(r.c, 'c', 0, 120) }),
+  random: () => ({ c: String([5, 3, 25, 50, 52, 65, 85, 100, 21, 90, 97, 74, 33, 45][rand(0, 13)]) }),
+  code: `
+boolean judgeSquareSum(int c) {
+    long a = 0;
+    long b = (long) Math.sqrt(c);  //@start
+    while (a <= b) {
+        long sum = a * a + b * b;
+        if (sum == c)
+            return true;           //@F
+        if (sum < c)
+            a++;                   //@L
+        else
+            b--;                   //@R
+    }
+    return false;                  //@none
+}`,
+  run({ c }) {
+    const S = [], m = Math.floor(Math.sqrt(c)), n = m + 1; let a = 0, b = m;
+    const top = 2.05, side = (v) => .25 + (v / Math.max(1, m)) * 1.9;
+    const scene = (end) => [
+      ...Array.from({ length: n }, (_, i) => Box(`v${i}`, X(i, n, 1), top, -1.3, i, end === 'g' && (i === a || i === b) ? 'g' : i === a && a <= b ? 'a' : i === b && a <= b ? 'b' : 'n', { w: .8, d: .8, ...(i < a || i > b ? { o: .18 } : {}) })),
+      a <= b && Pin('A', X(a, n, 1), top + .8, -1.3, 'A', end === 'g' ? 'g' : 'a'), a <= b && Pin('B', X(b, n, 1), top + .8, -1.3, 'B', end === 'g' ? 'g' : 'b'),
+      a <= b && Box('sa', -1.6, 0, 1, `${a * a}`, end === 'g' ? 'g' : 'a', { w: Math.max(.5, side(a)), d: Math.max(.5, side(a)), h: .25 }), a <= b && Box('sb', 1.6, 0, 1, `${b * b}`, end === 'g' ? 'g' : 'b', { w: Math.max(.5, side(b)), d: Math.max(.5, side(b)), h: .25 }), a <= b && Text('pl', 0, .2, 1, '+', 'm', { size: .5 }),
+      a <= b && Text('ta', -1.6, -.1, 2.5, `a² = ${a * a}`, 'a', { size: .32 }), a <= b && Text('tb', 1.6, -.1, 2.5, `b² = ${b * b}`, 'b', { size: .32 }),
+    ];
+    while (a <= b) {
+      const x = a * a, y = b * b, sum = x + y, v = { a, b, sum }, e = `${chip(`${a}² = ${x}`, 'a')}${op('+')}${chip(`${b}² = ${y}`, 'b')}${op('=')}${chip(sum)}${chip(`${sum < c ? '&lt;' : sum > c ? '&gt;' : '='} ${c}`, 'p')}`;
+      if (sum === c) {
+        S.push({ s: scene(), v, e, l: S.length ? 'F' : ['start', 'F'], c: 'g', p: 1, t: tr('Exact match!', 'Exact match!'), m: tr(`${x} + ${y} uses all ${c} tiles, with none left over.`, `${x} + ${y} mein poore ${c} tiles lag gaye, ek bhi nahi bacha.`) });
+        S.push({ s: scene('g'), v: { answer: true }, e, l: 'F', c: 'g', t: tr(`Yes: ${c} = ${a}² + ${b}²`, `Haan: ${c} = ${a}² + ${b}²`), m: tr(`Found after ${S.length} check${S.length > 1 ? 's' : ''}. Answer: <b>true</b>.`, `${S.length} check mein mil gaya. Answer: <b>true</b>.`) }); return S;
+      }
+      const l0 = S.length ? [] : ['start'];
+      if (sum < c) { S.push({ s: scene(), v, e, l: [...l0, 'L'], c: 'a', p: 0, t: tr('Tiles left over. Make a bigger', 'Tiles bach gaye. a ko bada karo'), m: tr(`Even with ${b}, the biggest side left, side <b>${a}</b> is too small. It can never work, so drop it.`, `Sabse badi bachi side ${b} ke saath bhi side <b>${a}</b> chhoti hai. Yeh kabhi kaam nahi karegi, hata do.`) }); a++; }
+      else { S.push({ s: scene(), v, e, l: [...l0, 'R'], c: 'b', p: 2, t: tr('Too many tiles. Make b smaller', 'Tiles kam pad gaye. b ko chhota karo'), m: tr(`Even with ${a}, the smallest side left, side <b>${b}</b> is too big. It can never work, so drop it.`, `Sabse chhoti bachi side ${a} ke saath bhi side <b>${b}</b> badi hai. Yeh kabhi kaam nahi karegi, hata do.`) }); b--; }
+    }
+    S.push({ s: scene(), v: { answer: false }, l: 'none', c: 'r', t: tr(`No, ${c} is not a sum of two squares`, `Nahi, ${c} do squares ka sum nahi`), m: tr('a and b have crossed, so every side was ruled out. Answer: <b>false</b>.', 'a aur b cross ho gaye, yaani har side hat chuki hai. Answer: <b>false</b>.') });
+    return S;
+  },
+  sizes: [100, 1e4, 1e6, 1e8, 1e9, 2147483647],
+  unit: tr('pairs checked', 'pairs check kiye'),
+  slow: { name: tr('Try all pairs a, b', 'Saare pairs a, b try'), big: 'O(c)', grow: (n) => n / 2, count({ c }) { const m = Math.floor(Math.sqrt(c)); let k = 0; for (let a = 0; a <= m; a++) for (let b = a; b <= m; b++) { k++; if (a * a + b * b === c) return k; } return k; } },
+  fast: { name: 'Two pointers', big: 'O(√c)', grow: (n) => Math.sqrt(n), count: (_, s) => s.filter((x) => x.p != null).length },
+  why: tr('Here n is c itself. Only √c sides exist and every check removes one of them. For 2 billion that is about 46,000 checks.', 'Yahan n khud c hai. Sirf √c sides hain aur har check ek hata deta hai. 2 billion ke liye lagbhag 46,000 checks.'),
+});
+</script>
+</body>
+</html>

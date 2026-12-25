@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Partition Labels · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Partition Labels', time: 'O(n)', space: 'O(1)',
+  problem: tr('Cut the text into as many pieces as possible. Each letter may live in only one piece.', 'Text ko zyada se zyada tukdon mein kaato. Har letter sirf ek tukde mein ho.'),
+  idea: {
+    title: tr('Waiting for everyone on the bus', 'Bus mein sabka intezaar'),
+    story: tr('A guide puts people in buses in the order they stand. Families must travel together. When a person gets in, the guide asks: "Where is the last member of your family?" The bus cannot leave before that point. When nobody inside waits for anyone, the bus leaves.', 'Guide logon ko line ke order mein bus mein bithata hai. Family saath jayegi. Jo chadhta hai usse poochha jata hai: "Tumhari family ka last member kahan hai?" Us jagah se pehle bus nahi ja sakti. Jab andar koi kisi ka wait nahi kar raha, bus nikal jati hai.'),
+    map: [[tr('Last family member', 'Family ka last member'), tr('<b class="tp">last[c]</b>: last index of a letter', '<b class="tp">last[c]</b>: letter ka last index')], [tr('Earliest place to leave', 'Kam se kam yahan tak rukna'), '<b class="tb">end</b>'], [tr('Bus leaves', 'Bus nikli'), tr('<b class="tg">i == end</b>: cut here', '<b class="tg">i == end</b>: yahan kaato')]],
+    trick: tr('Every letter <b>pushes end</b> to its own last position. The moment i catches up with end, the piece is safe to close.', 'Har letter <b>end ko</b> apni last position tak <b>dhakelta</b> hai. Jaise hi i end tak pahunche, tukda band karna safe hai.'),
+    when: [tr('Split into the most possible parts', 'Zyada se zyada tukde karne hon'), tr('Equal items must stay together', 'Same items saath rehne chahiye'), tr('First and last positions matter', 'Pehli aur last position matter kare')],
+    trap: tr('cutting when a letter ends, without checking the other letters in the piece.', 'ek letter khatam hote hi kaat dena, tukde ke baaki letters dekhe bina.'),
+  },
+  legend: [['a', 'i'], ['b', 'end'], ['g', tr('Closed piece', 'Band tukda')]],
+  ask: tr('Look at the last place of this letter. What now?', 'Is letter ki last jagah dekho. Ab kya?'),
+  choices: [[tr('Stretch end', 'End badhao'), tr('letter appears later', 'letter aage bhi hai'), 'b'], [tr('Go on', 'Aage chalo'), tr('end stays', 'end wahi'), 'n'], [tr('✂ Cut here', '✂ Yahan kaato'), 'i == end', 'g']],
+  inputs: [{ key: 's', label: tr('Text a-z (1 to 13)', 'Text a-z (1 se 13)'), value: 'ababcdefed' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 13) }),
+  random() { let s = ''; const pool = shuffle([...'abcdefghi']); while (s.length < 7) { const k = pool.splice(0, rand(1, 2)); s += shuffle(k.flatMap((c) => Array(rand(1, 3)).fill(c))).join(''); } return { s: s.slice(0, 13) }; },
+  code: `
+List<Integer> partitionLabels(String s) {
+    int[] last = new int[26];
+    for (int i = 0; i < s.length(); i++)
+        last[s.charAt(i) - 'a'] = i;      //@last
+    List<Integer> sizes = new ArrayList<>();
+    int start = 0, end = 0;
+    for (int i = 0; i < s.length(); i++) {
+        end = Math.max(end,
+            last[s.charAt(i) - 'a']);     //@end
+        if (i == end) {                   //@cut
+            sizes.add(end - start + 1);   //@cut
+            start = i + 1;                //@cut
+        }
+    }
+    return sizes;                         //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, last = {}, cuts = [], tone = ['g', 'p', 'y', 'a']; [...s].forEach((c, i) => { last[c] = i; }); let st = 0, end = 0, i = 0;
+    const gap = (k) => cuts.filter(([, b]) => b < k).length * .45, all = (() => { let e = 0, c = 0; [...s].forEach((ch, k) => { e = Math.max(e, last[ch]); if (k === e) c++; }); return c - 1; })();
+    const x = (k) => X(k, n) + gap(k) - (all * .45) / 2;
+    const scene = (o) => [
+      ...[...s].map((c, k) => { const q = cuts.findIndex(([a, b]) => k >= a && k <= b); return Box(`v${k}`, x(k), 0, 0, c, q >= 0 ? tone[q % 4] : o === 'last' ? (last[c] === k ? 'p' : 'n') : o === 'end' ? 'n' : k === i ? 'a' : k > i && k <= end ? 'b' : 'n'); }),
+      ...[...s].map((_, k) => Text(`ix${k}`, x(k), -.1, .78, k)), ...cuts.map(([a, b], q) => Tile(`t${q}`, (x(a) + x(b)) / 2, 0, (b - a + 1) * 1.08, 1.2, tone[q % 4])), ...cuts.map(([a, b], q) => Text(`z${q}`, (x(a) + x(b)) / 2, -.1, 1.5, `size ${b - a + 1}`, tone[q % 4], { size: .32 })),
+      !o && last[s[i]] > i && Link('to', `v${i}`, `v${last[s[i]]}`, 'p', { bend: .5, flow: true }), !o && Pin('I', x(i), .8, 0, 'I', 'a'), !o && Pin('E', x(end), .8, 0, 'END', 'b'),
+    ];
+    S.push({ s: scene('last'), v: { i: '–', start: 0, end: 0 }, l: 'last', c: 'p', p: 0, q: tr('What do we need to know before cutting?', 'Kaatne se pehle kya pata hona chahiye?'), ch: [[tr('Last place of each letter', 'Har letter ki last jagah'), tr('one quick pass', 'ek chhota pass'), 'p'], [tr('How often each appears', 'Har letter kitni baar'), tr('count letters', 'letters gino'), 'n']], t: tr('Note where each letter appears last', 'Har letter ki last jagah note karo'), m: tr('The purple boxes are last places. A piece that contains a letter must reach at least that far.', 'Purple boxes last jagah hain. Jis tukde mein woh letter hai, use kam se kam wahan tak jana hoga.') });
+    for (; i < n; i++) {
+      const c = s[i], old = end, isNew = i === st; end = Math.max(end, last[c]);
+      const v = { i, start: st, end, [`last[${c}]`]: last[c] }, sc = scene();
+      if (i === end) { S.push({ s: sc, v, l: ['end', 'cut'], c: 'g', p: 2, t: tr(`i caught up with end. Cut!`, `i end tak pahunch gaya. Kaato!`), m: tr(`No letter of "${s.slice(st, i + 1)}" appears later, so this piece is closed. Size: <b>${i - st + 1}</b>.`, `"${s.slice(st, i + 1)}" ka koi letter aage nahi aata, isliye yeh tukda band. Size: <b>${i - st + 1}</b>.`) }); cuts.push([st, i]); st = i + 1; }
+      else if (end > old || isNew) S.push({ s: sc, v, l: 'end', c: 'b', p: 0, t: tr(`${c} appears again at ${last[c]}. Stretch end`, `${c} phir ${last[c]} par aata hai. End badhao`), m: tr(`The piece cannot close before index <b>${last[c]}</b>, or ${c} would be in two pieces.`, `Index <b>${last[c]}</b> se pehle tukda band nahi ho sakta, warna ${c} do tukdon mein aa jayega.`) });
+      else S.push({ s: sc, v, l: 'end', c: 'n', p: 1, t: tr(`${c} is already covered`, `${c} pehle se covered hai`), m: tr(`Its last place is ${last[c]}, not beyond end = ${end}. Just keep walking.`, `Iski last jagah ${last[c]} hai, end = ${end} ke aage nahi. Bas chalte raho.`) });
+    }
+    const r = cuts.map(([a, b]) => b - a + 1);
+    S.push({ s: scene('end'), v: { answer: `[${r.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${r.length} piece${r.length > 1 ? 's' : ''}`, `${r.length} tukde`), m: tr(`Sizes: <b>[${r.join(', ')}]</b>. Each cut was made as early as possible, so there cannot be more pieces.`, `Sizes: <b>[${r.join(', ')}]</b>. Har cut jitna jaldi ho sake utna jaldi kiya, isliye isse zyada tukde ho hi nahi sakte.`) });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Search ahead for each letter', 'Har letter ke liye aage search'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ s: { length: n } }) => n * (n + 1) / 2 },
+  fast: { name: tr('Remember last places', 'Last jagah yaad rakho'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s }) => 2 * s.length },
+  why: tr('One pass stores the last places, a second pass makes the cuts. No letter is searched again.', 'Ek pass last jagah store karta hai, doosra pass kaatta hai. Koi letter dobara search nahi hota.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Palindrome · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Palindrome', time: 'O(n)', space: 'O(1)',
+  problem: tr('Ignore symbols and case. Does it read the same both ways?', 'Symbols aur case ignore karo. Kya dono taraf se same padhta hai?'),
+  idea: {
+    title: tr('Two readers, one sentence', 'Do padhne wale, ek sentence'),
+    story: tr('One person reads a sentence from the front, another from the back. Both skip commas and spaces. They say each letter aloud at the same time. If they ever say different letters, it is not a palindrome. If they meet in the middle, it is.', 'Ek insaan sentence ko aage se padhta hai, doosra peeche se. Dono comma aur space chhod dete hain. Dono ek saath letter bolte hain. Kabhi alag letter bola to palindrome nahi. Beech mein mil gaye to palindrome hai.'),
+    map: [[tr('Reader from the front', 'Aage se padhne wala'), '<b class="ta">lo</b> pointer'], [tr('Reader from the back', 'Peeche se padhne wala'), '<b class="tb">hi</b> pointer'], [tr('Skipping a comma', 'Comma chhodna'), tr('Move that pointer only', 'Sirf wahi pointer move')]],
+    trick: tr('No need to build a cleaned copy. Each pointer <b>skips junk by itself</b>, so we only compare real letters.', 'Saaf copy banane ki zaroorat nahi. Har pointer <b>khud faltu cheezein skip</b> karta hai, compare sirf asli letters hote hain.'),
+    when: [tr('Compare the start of something with its end', 'Kisi cheez ke start ko end se compare karna ho'), tr('Some characters must be ignored', 'Kuch characters ignore karne hon'), tr('O(1) extra space is wanted', 'O(1) extra space chahiye')],
+    trap: tr('forgetting to change to lowercase: "A" and "a" must count as equal.', 'lowercase karna bhool jana: "A" aur "a" ko same maanna hai.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['g', tr('Matched', 'Match hua')]],
+  ask: tr('Look at both characters. What next?', 'Dono characters dekho. Ab kya?'),
+  choices: [['Lo →', tr('lo is a symbol', 'lo par symbol'), 'a'], ['← Hi', tr('hi is a symbol', 'hi par symbol'), 'b'], [tr('✓ Same', '✓ Same'), tr('both move in', 'dono andar'), 'g'], [tr('✗ Different', '✗ Alag'), 'false', 'r']],
+  inputs: [{ key: 's', label: tr('Text (1 to 15 characters)', 'Text (1 se 15 characters)'), value: 'Dad, a dad!' }],
+  parse(r) {
+    if (!/^[A-Za-z0-9 .,:;!?'-]{1,15}$/.test(r.s)) throw bad("Use 1 to 15 letters, digits, spaces or . , : ; ! ? ' -", "1 se 15 letters, digits, spaces ya . , : ; ! ? ' - likho.");
+    return { s: r.s };
+  },
+  random: () => ({ s: ['No, son!', "Ma'am", 'Step on no pets', 'Hi, Lisa', 'Not a ton', 'Top spot!', 'Race car', 'Was it saw?', '1a2, 2A1', 'Never odd'][rand(0, 9)] }),
+  code: `
+boolean isPalindrome(String s) {
+    int lo = 0, hi = s.length() - 1;
+    while (lo < hi) {
+        char a = s.charAt(lo), b = s.charAt(hi);
+        if (!Character.isLetterOrDigit(a)) {
+            lo++;                      //@L
+        } else if (!Character.isLetterOrDigit(b)) {
+            hi--;                      //@R
+        } else if (Character.toLowerCase(a)
+                != Character.toLowerCase(b)) {
+            return false;              //@no
+        } else {
+            lo++;                      //@same
+            hi--;                      //@same
+        }
+    }
+    return true;                       //@yes
+}`,
+  run({ s }) {
+    const S = [], c = [...s], n = c.length, ok = (x) => /[a-z0-9]/i.test(x), show = (x) => (x === ' ' ? '␣' : x), hit = new Set();
+    let lo = 0, hi = n - 1;
+    const scene = (end) => [
+      ...Row('v', c.map(show), { idx: n < 12, c: (i) => (end === 'r' && (i === lo || i === hi) ? 'r' : hit.has(i) ? 'g' : i === lo && lo < hi ? 'a' : i === hi && lo < hi ? 'b' : 'n') }).map((b) => (b.k === 'box' && !ok(c[+b.id.slice(1)]) ? { ...b, h: .5, o: .55 } : b)),
+      ...(end === 'g' ? [] : [Pin('L', X(lo, n), .8, 0, 'LO', 'a'), Pin('H', X(hi, n), .8, 0, 'HI', 'b')]),
+    ];
+    const v = () => ({ lo, hi, a: show(c[lo]), b: show(c[hi]) });
+    while (lo < hi) {
+      const a = c[lo], b = c[hi];
+      if (!ok(a)) { S.push({ s: scene(), v: v(), l: 'L', c: 'a', p: 0, t: tr(`"${show(a)}" is not a letter. Move LO`, `"${show(a)}" letter nahi hai. LO badhao`), m: tr('Only letters and digits count. <b>lo</b> skips it and hi waits.', 'Sirf letters aur digits count hote hain. <b>lo</b> ise skip karega, hi rukega.') }); lo++; continue; }
+      if (!ok(b)) { S.push({ s: scene(), v: v(), l: 'R', c: 'b', p: 1, t: tr(`"${show(b)}" is not a letter. Move HI`, `"${show(b)}" letter nahi hai. HI badhao`), m: tr(`lo already holds a real character, <b>${a}</b>. hi skips the symbol.`, `lo ke paas asli character <b>${a}</b> hai. hi symbol ko skip karega.`) }); hi--; continue; }
+      const x = a.toLowerCase(), y = b.toLowerCase(), e = `${chip(x, 'a')}${op(x === y ? '=' : '≠')}${chip(y, 'b')}`;
+      if (x !== y) {
+        S.push({ s: scene(), v: v(), e, l: 'no', c: 'r', p: 3, t: tr(`${a} and ${b} are different`, `${a} aur ${b} alag hain`), m: tr('One mismatch is enough. No need to look at the rest.', 'Ek mismatch hi kaafi hai. Baaki dekhne ki zaroorat nahi.') });
+        S.push({ s: scene('r'), v: { answer: false }, e, l: 'no', c: 'r', t: tr('Not a palindrome', 'Palindrome nahi hai'), m: tr(`The front says <b>${x}</b> while the back says <b>${y}</b>. Answer: <b>false</b>.`, `Aage se <b>${x}</b> aata hai aur peeche se <b>${y}</b>. Answer: <b>false</b>.`) });
+        return S;
+      }
+      S.push({ s: scene(), v: v(), e, l: 'same', c: 'g', p: 2, t: tr(`${a} and ${b} match`, `${a} aur ${b} match karte hain`), m: a !== b ? tr('Upper or lower case does not matter. Both pointers move one step in.', 'Capital ya small se farak nahi padta. Dono pointers ek kadam andar.') : tr('Same character on both sides. Both pointers move one step in.', 'Dono taraf same character. Dono pointers ek kadam andar.') });
+      hit.add(lo).add(hi); lo++; hi--;
+    }
+    S.push({ s: scene('g'), v: { answer: true }, l: 'yes', c: 'g', t: tr('It is a palindrome!', 'Yeh palindrome hai!'), m: tr('The pointers met and every pair matched. Answer: <b>true</b>.', 'Pointers mil gaye aur har pair match hua. Answer: <b>true</b>.') });
+    return S;
+  },
+  unit: tr('extra letters stored', 'extra letters store'),
+  slow: { name: tr('Clean copy + reversed copy', 'Saaf copy + ulti copy'), big: 'O(n) memory', grow: (n) => 2 * n, count: ({ s }) => 2 * s.replace(/[^a-z0-9]/gi, '').length },
+  fast: { name: tr('Two pointers in place', 'Two pointers, in place'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both read the text once. Two pointers keep just <b>two positions</b> in memory, and can stop at the first mismatch.', 'Dono text ek baar padhte hain. Two pointers memory mein bas <b>do positions</b> rakhte hain aur pehle mismatch par ruk jate hain.'),
+});
+</script>
+</body>
+</html>

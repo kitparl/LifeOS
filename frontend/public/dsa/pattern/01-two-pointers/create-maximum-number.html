@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Create Maximum Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Create Maximum Number', time: 'O(k·(n + m + k))', space: 'O(n + m)',
+  problem: tr('Pick k digits from two rows, keeping each row\'s order. Make the largest number.', 'Do rows se k digits chuno, har row ka order wahi rahe. Sabse bada number banao.'),
+  idea: {
+    title: tr('One team from two schools', 'Do schools se ek team'),
+    story: tr('You need a team of k players from two schools. First decide how many come from each school. Each school sends its best line-up without changing its order. Then the two line-ups merge into one queue, always letting the stronger front go first. Try every split and keep the best team.', 'Do schools se k players ki team chahiye. Pehle tay karo kis school se kitne. Har school apna order badle bina best line-up bhejta hai. Phir dono line-ups ek queue mein milte hain, hamesha strong front wala pehle. Har split try karo aur best team rakho.'),
+    map: [[tr('How many from each school', 'Kis school se kitne'), tr('Split: <b>i</b> and <b>k − i</b>', 'Split: <b>i</b> aur <b>k − i</b>')], [tr('Best line-up of one school', 'Ek school ka best line-up'), tr('<b class="tp">Pick</b>: drop a digit if a bigger one follows', '<b class="tp">Pick</b>: bada digit aaye to chhota hatao')], [tr('Two queues into one', 'Do queue se ek'), tr('<b class="tg">Merge</b>: bigger front first', '<b class="tg">Merge</b>: bada front pehle')]],
+    trick: tr('One hard problem becomes three easy ones: <b>split, pick, merge</b>. Each part is greedy.', 'Ek mushkil problem teen aasaan mein toot jati hai: <b>split, pick, merge</b>. Har hissa greedy hai.'),
+    when: [tr('Largest result while keeping order', 'Order rakhte hue sabse bada result'), tr('Data comes from two independent sources', 'Data do alag jagah se aata ho'), tr('A fixed number of items must be chosen', 'Fixed number of items chunne hon')],
+    trap: tr('merging by the front digit only. On a tie, compare the <b>whole rest</b>: from 6,7 and 6,0 take the first 6.', 'merge mein sirf pehla digit dekhna. Tie ho to <b>poora bacha hissa</b> compare karo: 6,7 aur 6,0 mein pehla 6 lo.'),
+  },
+  legend: [['a', 'nums1'], ['b', 'nums2'], ['y', tr('Candidate', 'Candidate')], ['g', 'Best']],
+  badge: (i) => ['K', i.k],
+  ask: tr('What happens next?', 'Ab kya hoga?'),
+  choices: [[tr('Pick digits', 'Digits chuno'), tr('for this split', 'is split ke liye'), 'p'], [tr('Drop smaller', 'Chhota hatao'), tr('a bigger one came', 'bada aa gaya'), 'r'], [tr('Merge', 'Merge'), tr('bigger front first', 'bada front pehle'), 'y'], [tr('Compare', 'Compare'), tr('keep the best', 'best rakho'), 'g']],
+  inputs: [{ key: 'nums1', label: tr('nums1 digits (1 to 6)', 'nums1 digits (1 se 6)'), value: '3, 4, 6, 5' }, { key: 'nums2', label: tr('nums2 digits (1 to 6)', 'nums2 digits (1 se 6)'), value: '9, 1, 2, 5, 8, 3' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) { const a = ints(r.nums1, 'nums1', 1, 6, 0, 9), b = ints(r.nums2, 'nums2', 1, 6, 0, 9); return { a, b, k: int(r.k, 'k', 1, a.length + b.length) }; },
+  random() { const a = randList(rand(3, 4), 0, 9), b = randList(rand(3, 5), 0, 9); return { nums1: a.join(', '), nums2: b.join(', '), k: String(rand(3, 5)) }; },
+  code: `
+int[] maxNumber(int[] nums1, int[] nums2, int k) {
+    int[] best = new int[k];
+    int from = Math.max(0, k - nums2.length);
+    int to = Math.min(k, nums1.length);
+    for (int i = from; i <= to; i++) {
+        int[] c = merge(pick(nums1, i),   //@pick,merge
+                        pick(nums2, k - i)); //@pick,merge
+        if (Arrays.compare(c, best) > 0)  //@best
+            best = c;                     //@best
+    }
+    return best;                          //@done
+}
+int[] pick(int[] nums, int size) {
+    int drop = nums.length - size, top = 0;
+    int[] st = new int[nums.length];
+    for (int x : nums) {
+        for (; drop > 0 && top > 0
+               && st[top - 1] < x; drop--)
+            top--;                        //@drop
+        st[top++] = x;
+    }
+    return Arrays.copyOf(st, size);
+}
+int[] merge(int[] a, int[] b) {
+    int[] out = new int[a.length + b.length];
+    for (int i = 0, j = 0; i + j < out.length;)
+        out[i + j] = Arrays.compare(a, i, a.length,
+            b, j, b.length) > 0 ? a[i++] : b[j++]; //@take
+    return out;
+}`,
+  run({ a, b, k }) {
+    const S = [], NA = a.length, NB = b.length, W = Math.max(NA, NB, k), xa = (i) => X(i, W), cmp = (p, q) => { for (let i = 0; i < Math.max(p.length, q.length); i++) { const d = (p[i] ?? -1) - (q[i] ?? -1); if (d) return d; } return 0; };
+    let best = null, cand = [], pa = null, pb = null, fresh = false;
+    const pick = (r, m, log) => { let drop = r.length - m; const st = []; r.forEach((v, i) => { while (drop && st.length && r[st[st.length - 1]] < v) { const out = st.pop(); drop--; if (log) log(i, out, [...st]); } st.push(i); }); return st.slice(0, m); };
+    const scene = (hot, end) => [
+      ...a.map((v, i) => Box(`a${i}`, xa(i), 2.6, -1.8, v, hot === `a${i}` ? 'r' : pa?.includes(i) ? 'a' : 'n', pa && !pa.includes(i) ? { o: .28 } : {})), ...b.map((v, i) => Box(`b${i}`, xa(i), 1.35, -.6, v, hot === `b${i}` ? 'r' : pb?.includes(i) ? 'b' : 'n', pb && !pb.includes(i) ? { o: .28 } : {})),
+      ...cand.map((c, i) => Box(`c${i}`, xa(i), 0, .9, c.v, end ? 'g' : 'y')), !end && best && best.map((v, i) => Box(`z${i}`, xa(i), -.7, 2.3, v, 'g', { h: .3 })),
+      Text('ta', xa(0) - 1.3, 3, -1.8, 'nums1', 'a', { size: .32 }), Text('tb', xa(0) - 1.3, 1.75, -.6, 'nums2', 'b', { size: .32 }), cand.length && Text('tc', xa(0) - 1.3, .4, .9, end ? 'answer' : 'made', end ? 'g' : 'y', { size: .32 }), !end && best && Text('tz', xa(0) - 1.3, -.55, 2.3, 'best', 'g', { size: .32 }),
+    ].flat();
+    const lo = Math.max(0, k - NB), hi = Math.min(k, NA); let i = lo, taught = false, merged = false;
+    const v = () => ({ i, 'k − i': k - i, best: best ? best.join('') : '–' });
+    for (; i <= hi; i++) {
+      pa = pb = null; cand = [];
+      S.push({ s: scene(), v: v(), e: `${chip(i, 'a')}${op('+')}${chip(k - i, 'b')}${op('=')}${chip(k, 'p')}`, l: 'pick', c: 'p', p: 0, t: tr(`Split: ${i} from nums1, ${k - i} from nums2`, `Split: nums1 se ${i}, nums2 se ${k - i}`), m: tr('Pick the biggest line of digits from each row. The order inside a row must not change.', 'Har row se sabse badi digits ki line chuno. Row ke andar ka order nahi badalna chahiye.') });
+      const qa = pick(a, i), qb = pick(b, k - i);
+      if (!taught) {
+        const row = i && i < NA ? ['a', a, i] : k - i && k - i < NB ? ['b', b, k - i] : null;
+        if (row) pick(row[1], row[2], (at, out, st) => { taught = true; const keep = [...st, out, ...row[1].map((_, q) => q).filter((q) => q >= at)]; if (row[0] === 'a') pa = keep; else pb = keep; S.push({ s: scene(`${row[0]}${out}`), v: v(), e: `${chip(row[1][out], 'r')}${op('&lt;')}${chip(row[1][at], 'g')}`, l: 'drop', c: 'r', p: 1, t: tr(`Drop ${row[1][out]}, a bigger ${row[1][at]} follows`, `${row[1][out]} hatao, aage bada ${row[1][at]} hai`), m: tr(`We may still drop digits here. Without ${row[1][out]}, the <b>${row[1][at]}</b> moves to an earlier and more valuable place.`, `Abhi digits hatane ki chhoot hai. ${row[1][out]} hatne se <b>${row[1][at]}</b> pehle wali, zyada keemti jagah par aata hai.`) }); });
+      }
+      pa = qa; pb = qb;
+      const A = qa.map((q) => a[q]), B = qb.map((q) => b[q]), detail = !merged && A.length && B.length;
+      const made = []; let x = [...A], y = [...B];
+      const from = [];
+      while (x.length || y.length) {
+        const useA = cmp(x, y) > 0;
+        if (detail) { const p = useA ? x[0] : y[0]; cand = made.map((q) => ({ v: q })); pa = qa.slice(A.length - x.length); pb = qb.slice(B.length - y.length); S.push({ s: scene(), v: v(), e: `${chip(x.join('') || '–', 'a')}${op(useA ? '&gt;' : x.length && !cmp(x, y) ? '=' : '&lt;')}${chip(y.join('') || '–', 'b')}`, l: 'take', c: 'y', p: 2, t: tr(`Merge: take ${p} from nums${useA ? 1 : 2}`, `Merge: nums${useA ? 1 : 2} se ${p} lo`), m: tr('Compare what is left of both lines, digit by digit, and take the first digit of the bigger one.', 'Dono lines ka bacha hissa digit by digit compare karo, aur bade wale ka pehla digit lo.') }); }
+        from.push(useA); made.push((useA ? x : y).shift());
+      }
+      if (detail) merged = true;
+      pa = qa; pb = qb; cand = made.map((q) => ({ v: q }));
+      fresh = !best || cmp(made, best) > 0;
+      S.push({ s: scene(), v: v(), e: best ? `${chip(made.join(''), 'y')}${op(fresh ? '&gt;' : cmp(made, best) ? '&lt;' : '=')}${chip(best.join(''), 'g')}` : chip(made.join(''), 'y'), l: ['merge', 'best'], c: fresh ? 'g' : 'n', p: 3, t: fresh ? tr(`${made.join('')} is the best so far`, `${made.join('')} ab tak ka best`) : tr(`${made.join('')} is not better`, `${made.join('')} behtar nahi hai`), m: best ? tr(`This split makes <b>${made.join('')}</b>. The old best was <b>${best.join('')}</b>. ${fresh ? 'Replace it.' : 'Keep the old one.'}`, `Is split se <b>${made.join('')}</b> bana. Purana best <b>${best.join('')}</b> tha. ${fresh ? 'Use badal do.' : 'Purana hi rakho.'}`) : tr(`This split makes <b>${made.join('')}</b>. It is the first one, so it becomes the best.`, `Is split se <b>${made.join('')}</b> bana. Yeh pehla hai, isliye yahi best hai.`) });
+      if (fresh) best = made;
+    }
+    i = hi; pa = pb = null; cand = best.map((q) => ({ v: q }));
+    S.push({ s: scene(null, true), v: { answer: `[${best.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Largest number: ${best.join('')}`, `Sabse bada number: ${best.join('')}`), m: tr(`All ${hi - lo + 1} splits are done and the best one wins: <b>[${best.join(', ')}]</b>.`, `Saare ${hi - lo + 1} splits ho gaye aur best jeeta: <b>[${best.join(', ')}]</b>.`) });
+    return S;
+  },
+  sizes: [6, 10, 20, 40, 100, 200],
+  unit: tr('numbers built', 'numbers banaye'),
+  slow: { name: tr('Try every choice of digits', 'Digits ke saare choices'), big: 'exponential', grow: (n) => 4 ** (n / 2), count({ a, b, k }) { const C = (n, r) => { let c = 1; for (let i = 0; i < r; i++) c = c * (n - i) / (i + 1); return c; }; let c = 0; for (let i = Math.max(0, k - b.length); i <= Math.min(k, a.length); i++) c += C(a.length, i) * C(b.length, k - i) * C(k, i); return Math.round(c); } },
+  fast: { name: tr('Split, pick, merge', 'Split, pick, merge'), big: 'k splits', grow: (n) => n / 2 + 1, count: ({ a, b, k }) => Math.min(k, a.length) - Math.max(0, k - b.length) + 1 },
+  why: tr('Greedy builds only the single best number for each split, so there are at most k + 1 numbers to compare.', 'Greedy har split ke liye sirf ek best number banata hai, isliye zyada se zyada k + 1 numbers compare hote hain.'),
+});
+</script>
+</body>
+</html>

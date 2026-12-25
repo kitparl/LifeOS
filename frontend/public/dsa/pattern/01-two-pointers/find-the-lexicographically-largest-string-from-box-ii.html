@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Largest String From Box II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Largest String From Box II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Split the word into numFriends pieces, in every way. Which piece is largest in dictionary order?', 'Word ko har tarah se numFriends tukdon mein baanto. Dictionary order mein sabse bada tukda kaunsa?'),
+  idea: {
+    title: tr('A singing contest on one stage', 'Ek stage par gaane ka muqabla'),
+    story: tr('Every letter in the word is a possible start, a singer. The current champion stands at i and a challenger at j. They sing letter by letter until one is better. If the champion loses, the challenger takes over. If the challenger loses, everyone inside its part is out too.', 'Word ka har letter ek possible start hai, ek singer. Champion i par hai aur challenger j par. Dono letter-by-letter gaate hain jab tak ek behtar na nikle. Champion haara to challenger champion. Challenger haara to uske hisse ke saare log bhi bahar.'),
+    map: [[tr('Champion', 'Champion'), tr('Best start so far, <b class="tg">i</b>', 'Ab tak ka best start, <b class="tg">i</b>')], [tr('Challenger', 'Challenger'), tr('New start, <b class="tb">j</b>', 'Naya start, <b class="tb">j</b>')], [tr('Notes sung equally well', 'Barabar gaaye notes'), tr('<b class="tp">k</b> equal letters', '<b class="tp">k</b> same letters')]],
+    trick: tr('The other friends need at least one letter each, so a piece has at most <b>n − friends + 1</b> letters. Find the best start, then take as many letters as allowed.', 'Baaki friends ko kam se kam ek-ek letter chahiye, isliye tukda zyada se zyada <b>n − friends + 1</b> letters ka hoga. Best start dhoondo, phir jitne allowed hain utne letters lo.'),
+    when: [tr('The largest suffix or substring is asked', 'Sabse bada suffix ya substring poochha ho'), tr('Many starts must be compared quickly', 'Bahut saare starts jaldi compare karne hon'), tr('O(n) is needed and sorting suffixes is too slow', 'O(n) chahiye aur suffix sort slow hai')],
+    trap: tr('forgetting the special case of 1 friend. There is no cut then, so the answer is the whole word.', '1 friend wala case bhoolna. Tab koi cut nahi hota, answer poora word hai.'),
+  },
+  legend: [['g', tr('i: champion', 'i: champion')], ['b', tr('j: challenger', 'j: challenger')], ['p', tr('Equal so far', 'Ab tak same')]],
+  badge: (i) => ['FRIENDS', i.numFriends],
+  ask: tr('Compare the two letters at +k. Who wins?', '+k wale dono letters compare karo. Kaun jeeta?'),
+  choices: [[tr('Tie, k++', 'Barabar, k++'), tr('same letter', 'same letter'), 'p'], [tr('Champion wins', 'Champion jeeta'), tr('j jumps ahead', 'j aage jump'), 'g'], [tr('Challenger wins', 'Challenger jeeta'), tr('i moves up', 'i aage aaye'), 'b']],
+  inputs: [{ key: 'word', label: tr('Word (a-z, up to 10)', 'Word (a-z, 10 tak)'), value: 'cacbcacd' }, { key: 'numFriends', label: tr('Friends', 'Friends'), value: '3' }],
+  parse(r) { const word = letters(r.word, 'Word', 1, 10); return { word, numFriends: int(r.numFriends, 'Friends', 1, word.length) }; },
+  random() { const word = Array.from({ length: rand(5, 9) }, () => 'abcc'[rand(0, 3)]).join(''); return { word, numFriends: String(rand(2, 4)) }; },
+  code: `
+String answerString(String word, int numFriends) {
+    if (numFriends == 1) return word;     //@one
+    int n = word.length();
+    int max = n - numFriends + 1;         //@max
+    int i = 0, j = 1, k = 0;
+    while (j + k < n) {
+        char a = word.charAt(i + k);
+        char b = word.charAt(j + k);
+        if (a == b) {
+            k++;                          //@tie
+        } else if (a > b) {
+            j = j + k + 1; k = 0;         //@win
+        } else {
+            i = Math.max(i + k + 1, j);   //@lose
+            j = i + 1; k = 0;             //@lose
+        }
+    }
+    return word.substring(i,
+            Math.min(n, i + max));        //@done
+}`,
+  run({ word, numFriends: f }) {
+    const S = [], n = word.length, w = [...word], max = f === 1 ? n : n - f + 1, out = new Set(); let i = 0, j = 1, k = 0;
+    const scene = (end) => [
+      ...Row('v', w, { c: (q) => (end ? (q >= i && q < i + max ? 'g' : 'n') : j < n && k && q >= i && q < i + k ? 'p' : j < n && k && q >= j && q < j + k ? 'p' : q === i || q === i + k ? 'g' : q === j || q === j + k ? 'b' : 'n') }).map((b) => (b.k === 'box' && out.has(+b.id.slice(1)) && !(end && +b.id.slice(1) >= i && +b.id.slice(1) < i + max) && b.c === 'n' ? { ...b, o: .3 } : b)),
+      Pin('I', X(i, n), .8, 0, 'I', 'g'), !end && j < n && Pin('J', X(j, n), .8, 0, 'J', 'b'), !end && j + k < n && k > 0 && Pin('A', X(i + k, n), .8, 0, 'I+K', 'g'), !end && j + k < n && k > 0 && Pin('B', X(j + k, n), .8, 0, 'J+K', 'b'),
+      end && Tile('tk', (X(i, n) + X(Math.min(n, i + max) - 1, n)) / 2, 0, Math.min(max, n - i) * 1.08, 1.35, 'g'),
+    ];
+    const v = () => ({ i, j, k, max }), q0 = tr('How long can one piece be?', 'Ek tukda kitna lamba ho sakta hai?'), c0 = [[tr('Whole word', 'Poora word'), tr('1 friend: no cut', '1 friend: cut nahi'), 'g'], ['n − friends + 1', tr('leave 1 letter each', 'baaki ko 1-1 letter'), 'p']];
+    if (f === 1) { S.push({ s: scene(), v: v(), l: 'one', c: 'g', p: 0, ch: c0, q: q0, t: tr('One friend takes everything', 'Ek friend sab kuch le jata hai'), m: tr('With a single friend the word is never cut. The only piece in the box is the word itself.', 'Ek hi friend ho to word kabhi nahi katta. Box mein sirf poora word hi hai.') }); S.push({ s: scene(true), v: { answer: word }, l: 'one', c: 'g', t: tr(`Answer: ${word}`, `Answer: ${word}`), m: tr('No comparing needed in this case.', 'Is case mein compare karne ki zaroorat nahi.') }); return S; }
+    S.push({ s: scene(), v: v(), e: `${chip(n)}${op('−')}${chip(f, 'p')}${op('+ 1 =')}${chip(max, 'g')}`, l: 'max', c: 'p', p: 1, ch: c0, q: q0, t: tr(`A piece has at most ${max} letters`, `Tukda zyada se zyada ${max} letters ka`), m: tr(`The other ${f - 1} friend${f > 2 ? 's' : ''} need at least one letter each. Now we only have to find the best place to <b>start</b>.`, `Baaki ${f - 1} friend ko kam se kam ek-ek letter chahiye. Ab bas sabse achha <b>start</b> dhoondna hai.`) });
+    while (j + k < n) {
+      const a = w[i + k], b = w[j + k], e = `${chip(a, 'g')}${op(a === b ? '=' : a > b ? '&gt;' : '&lt;')}${chip(b, 'b')}`, s = scene(), vv = v();
+      if (a === b) { S.push({ s, v: vv, e, l: 'tie', c: 'p', p: 0, t: tr(`${a} = ${b}. Still a tie`, `${a} = ${b}. Abhi barabar`), m: tr(`Both starts have shown ${k + 1} equal letter${k ? 's' : ''}. Look at the next letter of each.`, `Dono starts ke ${k + 1} letter same nikle. Dono ka agla letter dekho.`) }); k++; }
+      else if (a > b) { const to = j + k + 1; S.push({ s, v: vv, e, l: 'win', c: 'g', p: 1, t: tr(`${a} beats ${b}. The champion stays`, `${a} ne ${b} ko haraya. Champion wahi`), m: tr(`Starts ${j}${k ? ` to ${j + k}` : ''} can never win, so j jumps to <b>${to}</b>.`, `Start ${j}${k ? ` se ${j + k}` : ''} kabhi nahi jeet sakte, isliye j seedha <b>${to}</b> par.`) }); for (let q = j; q <= j + k; q++) out.add(q); j = to; k = 0; }
+      else { const to = Math.max(i + k + 1, j); S.push({ s, v: vv, e, l: 'lose', c: 'b', p: 2, t: tr(`${b} beats ${a}. New champion!`, `${b} ne ${a} ko haraya. Naya champion!`), m: tr(`Every start before ${to} is beaten. The champion moves to index <b>${to}</b>.`, `${to} se pehle ke saare starts haar gaye. Champion ab index <b>${to}</b> par.`) }); for (let q = 0; q < to; q++) out.add(q); i = to; j = i + 1; k = 0; }
+    }
+    const ans = word.slice(i, i + max);
+    S.push({ s: scene(true), v: { answer: ans }, l: 'done', c: 'g', t: tr(`Largest piece: ${ans}`, `Sabse bada tukda: ${ans}`), m: tr(`No challenger is left. Start at ${i} and take up to ${max} letters: <b>${ans}</b>. A longer piece always beats its own beginning.`, `Koi challenger nahi bacha. ${i} se shuru karke ${max} letters tak lo: <b>${ans}</b>. Lamba tukda apne chhote version se bada hota hai.`) });
+    return S;
+  },
+  unit: tr('letter compares', 'letter compares'),
+  slow: { name: tr('Compare every start fully', 'Har start ko poora compare'), big: 'O(n²)', grow: (n) => n * n / 2, count({ word: w }) { let c = 0, b = 0; for (let j = 1; j < w.length; j++) { let k = 0; while (j + k < w.length) { c++; if (w[b + k] !== w[j + k]) break; k++; } if (w[j + k] > w[b + k]) b = j; } return c + w.length - 1; } },
+  fast: { name: tr('Champion vs challenger', 'Champion vs challenger'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => Math.max(1, s.filter((x) => x.e).length - 1) },
+  why: tr('After a tie of k letters the loser jumps past all of them. Without that jump, a word like "aaaaaa" costs n².', 'k letters barabar hone ke baad haarne wala sabko jump kar jata hai. Is jump ke bina "aaaaaa" jaisa word n² leta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Palindrome II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Palindrome II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can it become a palindrome by deleting at most one letter?', 'Kya zyada se zyada ek letter hatakar palindrome ban sakta hai?'),
+  idea: {
+    title: tr('One free pass', 'Ek free pass'),
+    story: tr('Two guards check a line of people from both ends. Each pair must wear the same shirt. You have a single free pass: when a pair does not match, you may send one of the two home. Then every remaining pair must match.', 'Do guards line ko dono ends se check karte hain. Har pair ki shirt same honi chahiye. Tumhare paas sirf ek free pass hai: jab pair match na ho, dono mein se ek ko ghar bhej sakte ho. Uske baad har pair match hona chahiye.'),
+    map: [[tr('Checking a pair', 'Pair check karna'), tr('Compare <b class="ta">s[lo]</b> and <b class="tb">s[hi]</b>', '<b class="ta">s[lo]</b> aur <b class="tb">s[hi]</b> compare karo')], [tr('Send the left one home', 'Left wale ko ghar bhejo'), tr('Check <b>lo+1 … hi</b>', '<b>lo+1 … hi</b> check karo')], [tr('Send the right one home', 'Right wale ko ghar bhejo'), tr('Check <b>lo … hi−1</b>', '<b>lo … hi−1</b> check karo')]],
+    trick: tr('Pairs that already match never need the pass. So only the <b>first mismatch</b> matters, and it leaves just two things to try.', 'Jo pairs match ho gaye unhe pass nahi chahiye. Isliye sirf <b>pehla mismatch</b> matter karta hai, aur wahan bas do cheezein try karni hain.'),
+    when: [tr('"At most one" change or deletion is allowed', '"At most one" change ya delete allowed ho'), tr('A normal two pointer check almost works', 'Normal two pointer check lagbhag kaam karta ho'), tr('Few choices at the point where it breaks', 'Jahan toote wahan bas thode options hon')],
+    trap: tr('trying only one side. Sometimes deleting the left letter fails but the right one works.', 'sirf ek side try karna. Kabhi left hatane se nahi banta par right hatane se ban jata hai.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['r', tr('Deleted', 'Hataya')], ['g', 'Match']],
+  ask: tr('Compare the two letters. What next?', 'Dono letters compare karo. Ab kya?'),
+  choices: [['→ ←', tr('same: move in', 'same: andar'), 'g'], [tr('Delete left', 'Left hatao'), tr('first try', 'pehla try'), 'a'], [tr('Delete right', 'Right hatao'), tr('second try', 'doosra try'), 'b'], ['✗ Stop', tr('both failed', 'dono fail'), 'r']],
+  inputs: [{ key: 's', label: tr('Letters a-z (1 to 12)', 'Letters a-z (1 se 12)'), value: 'abccdba' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 12) }),
+  random() { const h = Array.from({ length: rand(2, 4) }, () => 'abc'[rand(0, 2)]).join(''); let s = h + ['', 'd'][rand(0, 1)] + [...h].reverse().join(''); for (let k = rand(0, 2); k--;) { const i = rand(0, s.length); s = s.slice(0, i) + 'abc'[rand(0, 2)] + s.slice(i); } return { s }; },
+  code: `
+boolean validPalindrome(String s) {
+    int lo = 0, hi = s.length() - 1;
+    while (lo < hi) {
+        if (s.charAt(lo) != s.charAt(hi))
+            return isPal(s, lo + 1, hi)    //@left
+                || isPal(s, lo, hi - 1);   //@right
+        lo++; hi--;                        //@same
+    }
+    return true;                           //@yes
+}
+boolean isPal(String s, int lo, int hi) {
+    while (lo < hi) {
+        if (s.charAt(lo) != s.charAt(hi))
+            return false;                  //@no
+        lo++; hi--;                        //@in
+    }
+    return true;                           //@yes2
+}`,
+  run({ s }) {
+    const S = [], n = s.length, hit = new Set(); let lo = 0, hi = n - 1, gone = -1;
+    const scene = (end) => [
+      ...Row('v', [...s], { c: (i) => (i === gone ? 'r' : hit.has(i) || end === 'g' ? 'g' : lo < hi && i === lo ? (end ? 'r' : 'a') : lo < hi && i === hi ? (end ? 'r' : 'b') : 'n') }).map((b) => (b.id === `v${gone}` ? { ...b, y: 1.5, o: .7 } : b)),
+      gone >= 0 && Text('del', X(gone, n), 1.15, 0, 'deleted', 'r', { size: .26 }),
+      ...(end === 'g' ? [] : [Pin('L', X(lo, n), .8, 0, 'LO', 'a'), Pin('H', X(hi, n), .8, 0, 'HI', 'b')]),
+    ];
+    const v = () => ({ lo, hi, deleted: gone < 0 ? '–' : s[gone] }), e = () => `${chip(s[lo], 'a')}${op(s[lo] === s[hi] ? '=' : '≠')}${chip(s[hi], 'b')}`;
+    const walk = (tag) => { while (lo < hi && s[lo] === s[hi]) { S.push({ s: scene(), v: v(), e: e(), l: tag, c: 'g', p: 0, t: tr(`${s[lo]} and ${s[hi]} match`, `${s[lo]} aur ${s[hi]} match`), m: gone < 0 ? tr('A matching pair never needs the free pass. Both pointers move in.', 'Match hone wale pair ko free pass ki zaroorat nahi. Dono pointers andar.') : tr(`Still fine without the letter <b>${s[gone]}</b>. Both pointers move in.`, `<b>${s[gone]}</b> ke bina ab tak sab theek. Dono pointers andar.`) }); hit.add(lo).add(hi); lo++; hi--; } return lo >= hi; };
+    const yes = (l) => { S.push({ s: scene('g'), v: { answer: true }, l, c: 'g', t: tr('Yes, it works!', 'Haan, ban gaya!'), m: gone < 0 ? tr('Every pair matched with no deletion. Answer: <b>true</b>.', 'Bina kuch hataye har pair match hua. Answer: <b>true</b>.') : tr(`Delete <b>${s[gone]}</b> and "${s.slice(0, gone) + s.slice(gone + 1)}" is a palindrome. Answer: <b>true</b>.`, `<b>${s[gone]}</b> hatao to "${s.slice(0, gone) + s.slice(gone + 1)}" palindrome hai. Answer: <b>true</b>.`) }); return S; };
+    if (walk('same')) return yes('yes');
+    const L = lo, R = hi, keep = [...hit];
+    S.push({ s: scene(), v: v(), e: e(), l: 'left', c: 'a', p: 1, t: tr(`${s[lo]} and ${s[hi]} differ. Use the free pass`, `${s[lo]} aur ${s[hi]} alag hain. Free pass use karo`), m: tr(`One of these two must go. First try: delete the left letter <b>${s[lo]}</b>.`, `Dono mein se ek ko jana hoga. Pehla try: left letter <b>${s[lo]}</b> hatao.`) });
+    gone = L; lo = L + 1; if (walk('in')) return yes(['left', 'yes2']);
+    S.push({ s: scene(), v: v(), e: e(), l: ['no', 'right'], c: 'b', p: 2, t: tr('That failed. Delete the right one instead', 'Yeh fail hua. Ab right wala hatao'), m: tr(`Without the left ${s[L]} we still get a mismatch. Put it back and delete <b>${s[R]}</b>.`, `Left ${s[L]} hatane ke baad bhi mismatch hai. Use wapas rakho aur <b>${s[R]}</b> hatao.`) });
+    gone = R; lo = L; hi = R - 1; hit.clear(); keep.forEach((x) => hit.add(x)); if (walk('in')) return yes(['right', 'yes2']);
+    S.push({ s: scene(), v: v(), e: e(), l: 'no', c: 'r', p: 3, t: tr('Mismatch again, and no pass left', 'Phir mismatch, aur pass khatam'), m: tr('Both choices at the first mismatch have failed. There is nothing else to try.', 'Pehle mismatch ke dono options fail ho gaye. Ab aur kuch try karne ko nahi.') });
+    S.push({ s: scene('r'), v: { answer: false }, l: 'no', c: 'r', t: tr('One deletion is not enough', 'Ek delete kaafi nahi'), m: tr('Deleting either letter still leaves a mismatch. Answer: <b>false</b>.', 'Koi bhi letter hatao, mismatch rehta hai. Answer: <b>false</b>.') });
+    return S;
+  },
+  unit: tr('letter checks', 'letter checks'),
+  slow: { name: tr('Delete each letter and test', 'Har letter hatakar test'), big: 'O(n²)', grow: (n) => n * n / 2, count({ s }) { let c = 0; for (let g = -1; g < s.length; g++) { const t = g < 0 ? s : s.slice(0, g) + s.slice(g + 1); let i = 0, j = t.length - 1, ok = true; while (i < j) { c++; if (t[i++] !== t[j--]) { ok = false; break; } } if (ok) return c; } return c; } },
+  fast: { name: tr('Two tries at the mismatch', 'Mismatch par do try'), big: 'O(n)', grow: (n) => n, count: (_, s) => s.filter((x) => x.e).length },
+  why: tr('We branch only once, at the first mismatch. Each branch walks the middle one time.', 'Hum sirf ek baar branch karte hain, pehle mismatch par. Har branch beech wale hisse par ek baar chalti hai.'),
+});
+</script>
+</body>
+</html>

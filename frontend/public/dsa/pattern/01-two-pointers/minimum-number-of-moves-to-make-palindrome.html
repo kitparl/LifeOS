@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Min Moves to Make Palindrome · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Min Moves to Make Palindrome', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Swap neighbours until the word is a palindrome. Use the fewest swaps.', 'Padosi letters swap karke palindrome banao, sabse kam swaps mein.'),
+  idea: {
+    title: tr('Seating twins at opposite ends', 'Twins ko dono ends par bithana'),
+    story: tr('People stand in a line and each has a twin. Twins must stand at mirror places. Take the first person: they stay, and their twin walks to the last place, one swap at a time. Then forget these two and repeat with the people inside.', 'Log line mein khade hain aur har ek ka twin hai. Twins ko mirror jagah par hona chahiye. Pehla insaan wahin rehta hai, uska twin ek-ek swap karke last jagah par jata hai. Phir in dono ko bhool jao aur andar wale logon ke saath repeat karo.'),
+    map: [[tr('First person stays', 'Pehla insaan ruka'), '<b class="ta">l</b>'], [tr('Their closest twin to the end', 'End ke sabse paas wala twin'), tr('<b class="tp">k</b>, searched from the right', '<b class="tp">k</b>, right se search')], [tr('Someone with no twin', 'Jiska twin nahi'), tr('Belongs in the <b>middle</b>', 'Uski jagah <b>beech</b> mein')]],
+    trick: tr('Greedy works: fix the outer pair first with the <b>closest</b> twin. A swap inside never disturbs a locked pair.', 'Greedy chalta hai: pehle bahar wala pair <b>sabse paas</b> wale twin se fix karo. Andar ke swaps locked pair ko kabhi nahi chhedte.'),
+    when: [tr('Fewest swaps of neighbours', 'Padosi swaps kam se kam karne hon'), tr('Build a palindrome from the outside in', 'Palindrome bahar se andar banana ho'), tr('Input is small enough for O(n²)', 'Input O(n²) ke layak chhota ho')],
+    trap: tr('moving the letter without a twin to the middle at once. Push it one step and carry on.', 'bina twin wale letter ko turant beech mein le jana. Use bas ek kadam andar karo aur aage badho.'),
+  },
+  legend: [['a', 'l'], ['b', 'r'], ['p', tr('Twin (k)', 'Twin (k)')], ['g', 'Locked']],
+  ask: tr('What is the next move?', 'Agla move kya hai?'),
+  choices: [[tr('Slide twin →', 'Twin → khiskao'), tr('one swap', 'ek swap'), 'p'], [tr('Lock the pair', 'Pair lock'), tr('twin is at r', 'twin r par hai'), 'g'], [tr('Push single →', 'Single → khiskao'), tr('no twin found', 'twin nahi mila'), 'y']],
+  inputs: [{ key: 's', label: tr('Letters that can form a palindrome (max 9)', 'Letters jinse palindrome ban sake (max 9)'), value: 'letelt' }],
+  parse(r) {
+    const s = letters(r.s, 'Word', 1, 9), odd = [...new Set(s)].filter((c) => (s.split(c).length - 1) % 2);
+    if (odd.length > 1) throw bad('These letters cannot form a palindrome. At most one letter may appear an odd number of times.', 'In letters se palindrome nahi ban sakta. Sirf ek letter odd baar aa sakta hai.');
+    return { s };
+  },
+  random() { const h = Array.from({ length: rand(2, 3) }, () => 'abcd'[rand(0, 3)]); return { s: shuffle([...h, ...h, ...(rand(0, 1) ? ['e'] : [])]).join('') }; },
+  pace: 1700,
+  code: `
+int minMovesToMakePalindrome(String s) {
+    char[] c = s.toCharArray();
+    int l = 0, r = c.length - 1, moves = 0;
+    while (l < r) {
+        int k = r;
+        while (c[k] != c[l]) k--;
+        if (k == l) {
+            swap(c, l, l + 1);       //@single
+            moves++;                 //@single
+        } else {
+            while (k < r) {
+                swap(c, k, k + 1);   //@slide
+                k++; moves++;        //@slide
+            }
+            l++; r--;                //@lock
+        }
+    }
+    return moves;                    //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, c = [...s], ord = c.map((_, i) => i); let l = 0, r = n - 1, k = -1, moves = 0;
+    const swap = (i, j) => { [c[i], c[j]] = [c[j], c[i]]; [ord[i], ord[j]] = [ord[j], ord[i]]; };
+    const scene = (end) => [
+      ...Row('v', c, { key: (i) => ord[i], c: (i) => (end || i < l || i > r ? 'g' : i === k ? (k === l ? 'y' : 'p') : i === l ? 'a' : i === r ? 'b' : 'n') }),
+      ...(end ? [] : [Pin('L', X(l, n), .8, 0, 'L', 'a'), Pin('R', X(r, n), .8, 0, 'R', 'b'), Pin('K', X(k, n), .8, 0, 'K', 'p')]),
+    ];
+    const v = () => ({ l, r, k, moves });
+    while (l < r) {
+      k = r; while (c[k] !== c[l]) k--;
+      if (k === l) { S.push({ s: scene(), v: v(), l: 'single', c: 'y', p: 2, t: tr(`${c[l]} has no twin. Push it inside`, `${c[l]} ka twin nahi hai. Andar khiskao`), m: tr(`It belongs in the middle. Swap it with <b>${c[l + 1]}</b> (1 move) and look at the new first letter.`, `Iski jagah beech mein hai. <b>${c[l + 1]}</b> se swap karo (1 move) aur naya pehla letter dekho.`) }); swap(l, l + 1); moves++; continue; }
+      while (k < r) { S.push({ s: scene(), v: v(), l: 'slide', c: 'p', p: 0, t: tr(`Slide the twin ${c[k]} to the right`, `Twin ${c[k]} ko right khiskao`), m: tr(`The first letter is <b>${c[l]}</b>. Its closest twin must reach place ${r}: ${r - k} swap${r - k > 1 ? 's' : ''} to go. Swap with <b>${c[k + 1]}</b>.`, `Pehla letter <b>${c[l]}</b> hai. Uske twin ko place ${r} par pahunchna hai: ${r - k} swap baaki. <b>${c[k + 1]}</b> se swap karo.`) }); swap(k, k + 1); k++; moves++; }
+      S.push({ s: scene(), v: v(), l: 'lock', c: 'g', p: 1, t: tr(`Both ends are ${c[l]}. Lock them`, `Dono ends par ${c[l]}. Lock karo`), m: tr('This outer pair is final. Later swaps happen only between l and r.', 'Yeh bahar wala pair final hai. Aage ke swaps sirf l aur r ke beech honge.') }); l++; r--;
+    }
+    S.push({ s: scene(true), v: { answer: moves }, l: 'done', c: 'g', t: tr(`Palindrome in ${moves} move${moves === 1 ? '' : 's'}`, `${moves} moves mein palindrome`), m: tr(`"${s}" became <b>"${c.join('')}"</b>. Fewest swaps needed: <b>${moves}</b>.`, `"${s}" ab <b>"${c.join('')}"</b> hai. Kam se kam swaps: <b>${moves}</b>.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 14],
+  unit: tr('arrangements / steps', 'arrangements / steps'),
+  slow: { name: tr('Try all arrangements', 'Saare arrangements try'), big: 'O(n!)', grow(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count({ s }) { let f = 1; for (let i = 2; i <= s.length; i++) f *= i; for (const c of new Set(s)) for (let i = 2; i < s.split(c).length; i++) f /= i; return Math.round(f); } },
+  fast: { name: tr('Greedy with two pointers', 'Greedy, two pointers'), big: 'O(n²)', grow: (n) => n * n / 2, count: (_, s) => s.length - 1 },
+  why: tr('For each letter on the left we make at most n swaps. There is never a reason to try all orders.', 'Har left letter ke liye zyada se zyada n swaps lagte hain. Saare orders try karne ki zaroorat hi nahi.'),
+});
+</script>
+</body>
+</html>

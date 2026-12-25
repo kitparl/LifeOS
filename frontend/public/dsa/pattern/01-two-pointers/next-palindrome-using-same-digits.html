@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Next Palindrome, Same Digits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Next Palindrome, Same Digits', time: 'O(n)', space: 'O(n)',
+  problem: tr('Rearrange the digits into the next bigger palindrome.', 'Digits ko rearrange karke agla bada palindrome banao.'),
+  idea: {
+    title: tr('Half a face and a mirror', 'Aadha chehra aur aaina'),
+    story: tr('A palindrome is half a face with a mirror beside it. You never paint the mirror side: change the left half, and the mirror copies it. So for the next bigger palindrome, find the next bigger left half and hold up the mirror.', 'Palindrome matlab aadha chehra aur bagal mein aaina. Aaine wali side par kuch nahi banana padta: left half badlo, aaina copy kar leta hai. To agla bada palindrome chahiye? Left half ka agla bada number dhoondo aur aaina laga do.'),
+    map: [[tr('Half of the face', 'Aadha chehra'), tr('Left half of the digits', 'Digits ka left half')], [tr('Smallest change that looks bigger', 'Sabse chhota badlav jo bada dikhe'), tr('<b class="tp">Next permutation</b> of the half', 'Half ka <b class="tp">next permutation</b>')], [tr('The mirror', 'Aaina'), tr('Copy the half backwards', 'Half ko ulta copy karo')]],
+    trick: tr('To grow a number by the least amount, change it as far <b>right</b> as possible: find the pivot, swap with the next bigger digit, sort the tail.', 'Number ko sabse kam badhane ke liye jitna ho sake <b>right</b> mein badlo: pivot dhoondo, agle bade digit se swap karo, tail ko chhote se bada karo.'),
+    when: [tr('The next bigger arrangement is asked', 'Agla bada arrangement poochha ho'), tr('The result must be a palindrome', 'Result palindrome hona chahiye'), tr('Only half of the data is free to choose', 'Sirf aadha data chunne ke liye free ho')],
+    trap: tr('working on all digits. Changing the right half by itself breaks the palindrome.', 'saare digits par kaam karna. Right half ko alag se badla to palindrome toot jata hai.'),
+  },
+  legend: [['p', 'Pivot'], ['b', tr('Next bigger', 'Agla bada')], ['a', tr('Scanning', 'Scan')], ['g', 'Mirror']],
+  ask: tr('What is the next move on the left half?', 'Left half par agla move kya hai?'),
+  choices: [[tr('← Keep looking', '← Dhoondte raho'), '', 'a'], ['Swap', tr('pivot ↔ next bigger', 'pivot ↔ agla bada'), 'p'], [tr('Reverse tail', 'Tail palto'), tr('make it smallest', 'sabse chhota banao'), 'b'], ['Mirror', tr('copy to the right', 'right mein copy'), 'g']],
+  inputs: [{ key: 'num', label: tr('A palindrome (up to 12 digits)', 'Palindrome number (12 digits tak)'), value: '45544554' }],
+  parse(r) { const num = letters(r.num, 'Number', 1, 12, /^[1-9]\d*$/); if ([...num].reverse().join('') !== num) throw bad('The number must read the same both ways, like 1221.', 'Number dono taraf se same hona chahiye, jaise 1221.'); return { num }; },
+  random() { const h = Array.from({ length: rand(3, 5) }, () => rand(1, 5)).join(''); return { num: h + (rand(0, 1) ? rand(0, 9) : '') + [...h].reverse().join('') }; },
+  code: `
+String nextPalindrome(String num) {
+    char[] a = num.toCharArray();
+    int half = a.length / 2, i = half - 2;
+    while (i >= 0 && a[i] >= a[i + 1])
+        i--;                             //@i
+    if (i < 0) return "";                //@none
+    int j = half - 1;                    //@pivot
+    while (a[j] <= a[i]) j--;            //@j
+    swap(a, i, j);                       //@swap
+    int l = i + 1, r = half - 1;
+    while (l < r) swap(a, l++, r--);     //@rev
+    for (int k = 0; k < half; k++)
+        a[a.length - 1 - k] = a[k];      //@mirror
+    return new String(a);                //@done
+}`,
+  run({ num }) {
+    const S = [], n = num.length, h = n >> 1, a = [...num], ord = a.map((_, i) => i), G = 1.08; let i = h - 2, j = -1, piv = -1, stale = false, look = -1;
+    const x = (k) => X(k, n, G) + (k >= n - h ? .35 : k < h ? -.35 : 0);
+    const scene = (end) => [
+      h && Tile('half', (x(0) + x(h - 1)) / 2, 0, h * G + .1, 1.3, 'a', { t: 'left half' }), h && Tile('mir', (x(n - h) + x(n - 1)) / 2, 0, h * G + .1, 1.3, 'g', { t: 'mirror' }),
+      ...a.map((d, k) => Box(`v${ord[k]}`, x(k), 0, 0, d, end ? 'g' : k === piv ? 'p' : k === j ? 'b' : k === look || (look >= 0 && k === look + 1) ? 'a' : 'n', stale && k >= n - h ? { o: .25 } : {})),
+      !end && piv < 0 && look >= 0 && Pin('I', x(look), .8, 0, 'I', 'a'), !end && piv >= 0 && Pin('I', x(piv), .8, 0, 'I', 'p'), !end && j >= 0 && Pin('J', x(j), .8, 0, 'J', 'b'),
+    ];
+    const v = () => ({ i: piv >= 0 ? piv : i, j: j < 0 ? '–' : j, half: a.slice(0, h).join('') || '–' });
+    const swap = (p, q) => { [a[p], a[q]] = [a[q], a[p]]; [ord[p], ord[q]] = [ord[q], ord[p]]; };
+    const pick = [[tr('← Keep looking', '← Dhoondte raho'), tr('not falling here', 'yahan chhota nahi'), 'a'], [tr('Pivot found', 'Pivot mil gaya'), 'a[i] &lt; a[i+1]', 'p']], q1 = tr('Is the digit at i smaller than the one after it?', 'Kya i wala digit apne agle se chhota hai?');
+    for (; i >= 0 && a[i] >= a[i + 1]; i--) { look = i; S.push({ s: scene(), v: v(), e: `${chip(a[i], 'a')}${op('≥')}${chip(a[i + 1], 'a')}`, l: 'i', c: 'a', p: 0, ch: pick, q: q1, t: tr(`${a[i]} is not smaller than ${a[i + 1]}`, `${a[i]}, ${a[i + 1]} se chhota nahi hai`), m: tr('The part from here to the right is already as big as it can be. Look one place further left.', 'Yahan se right tak ka hissa pehle hi sabse bada hai. Ek jagah aur left dekho.') }); }
+    if (i < 0) { look = -1; S.push({ s: scene(), v: { answer: '""', half: v().half }, l: 'none', c: 'r', t: tr('No bigger palindrome exists', 'Isse bada palindrome nahi hai'), m: h < 2 ? tr('The left half has fewer than two digits, so there is nothing to rearrange. Answer: <b>""</b>.', 'Left half mein do digits bhi nahi hain, badalne ko kuch nahi. Answer: <b>""</b>.') : tr('The left half never rises, so it is already the biggest order. Answer: <b>""</b>.', 'Left half kahin badhta nahi, yaani yeh pehle se sabse bada order hai. Answer: <b>""</b>.') }); return S; }
+    look = i; S.push({ s: scene(), v: v(), e: `${chip(a[i], 'p')}${op('&lt;')}${chip(a[i + 1], 'a')}`, l: 'pivot', c: 'p', p: 1, ch: pick, q: q1, t: tr(`${a[i]} is smaller than ${a[i + 1]}. This is the pivot`, `${a[i]}, ${a[i + 1]} se chhota hai. Yahi pivot hai`), m: tr('This is the place furthest right where a bigger digit can still move forward.', 'Yeh sabse right wali jagah hai jahan bada digit aage aa sakta hai.') });
+    piv = i; look = -1; j = h - 1;
+    for (; a[j] <= a[piv]; j--) S.push({ s: scene(), v: v(), e: `${chip(a[j], 'b')}${op('≤')}${chip(a[piv], 'p')}`, l: 'j', c: 'a', p: 0, t: tr(`${a[j]} is not bigger than ${a[piv]}`, `${a[j]}, ${a[piv]} se bada nahi hai`), m: tr('Start from the right and look for the smallest digit that is still bigger than the pivot.', 'Right se shuru karo aur sabse chhota digit dhoondo jo pivot se bada ho.') });
+    S.push({ s: scene(), v: v(), e: `${chip(a[j], 'b')}${op('&gt;')}${chip(a[piv], 'p')}`, l: 'swap', c: 'p', p: 1, t: tr(`Swap ${a[piv]} with ${a[j]}`, `${a[piv]} ko ${a[j]} se swap karo`), m: tr(`<b>${a[j]}</b> is the smallest digit bigger than the pivot, so the number grows as little as possible.`, `<b>${a[j]}</b> pivot se bada sabse chhota digit hai, isliye number kam se kam badhta hai.`) });
+    stale = true; swap(piv, j); const tail = a.slice(piv + 1, h).join(''); j = -1;
+    S.push({ s: scene(), v: v(), l: 'rev', c: 'b', p: 2, t: tr('Make the tail as small as possible', 'Tail ko sabse chhota banao'), m: tr(`After the pivot we have <b>${tail}</b>, big to small. Reverse it to get <b>${[...tail].reverse().join('')}</b>.`, `Pivot ke baad <b>${tail}</b> hai, bade se chhota. Ise palto: <b>${[...tail].reverse().join('')}</b>.`) });
+    for (let l = piv + 1, r = h - 1; l < r;) swap(l++, r--);
+    piv = -1;
+    S.push({ s: scene(), v: v(), l: 'mirror', c: 'g', p: 3, t: tr('Hold up the mirror', 'Aaina lagao'), m: tr(`The new left half is <b>${a.slice(0, h).join('')}</b>. Copy it backwards to the right side.${n % 2 ? ' The middle digit stays.' : ''}`, `Naya left half <b>${a.slice(0, h).join('')}</b> hai. Ise ulta karke right side mein copy karo.${n % 2 ? ' Beech ka digit wahi rahega.' : ''}`) });
+    stale = false; for (let k = 0; k < h; k++) a[n - 1 - k] = a[k];
+    S.push({ s: scene(true), v: { answer: a.join('') }, l: 'done', c: 'g', t: tr(`Next palindrome: ${a.join('')}`, `Agla palindrome: ${a.join('')}`), m: tr(`It is bigger than ${num}, uses the same digits, and nothing smaller fits between them.`, `Yeh ${num} se bada hai, same digits hain, aur dono ke beech koi aur nahi aata.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 14],
+  unit: tr('arrangements / steps', 'arrangements / steps'),
+  slow: { name: tr('Try every arrangement', 'Har arrangement try karo'), big: 'O(n!)', grow(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count({ num }) { let f = 1; for (let i = 2; i <= num.length; i++) f *= i; return f; } },
+  fast: { name: tr('Next permutation of half', 'Half ka next permutation'), big: 'O(n)', grow: (n) => 1.5 * n, count: (_, s) => s.length },
+  why: tr('The mirror decides half of the digits, and one short scan finds the best change in the other half.', 'Aaina aadhe digits tay kar deta hai, aur ek chhota scan baaki half mein sahi badlav dhoond leta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LCA of a Binary Tree III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'LCA of a Binary Tree III', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find the lowest node that has both p and q below it (or is one of them).', 'Sabse neeche wala node dhoondo jiske neeche p aur q dono hon (ya khud unme se ek ho).'),
+  idea: {
+    title: tr('Finding your common boss', 'Common boss dhoondna'),
+    story: tr('Two employees want to know their closest shared boss. The first one walks up the company, boss by boss, and leaves a sticky note on every desk. The second one also walks up. The first desk with a sticky note is the closest boss they share.', 'Do employees apna sabse paas wala common boss jaanna chahte hain. Pehla boss-by-boss upar jata hai aur har desk par sticky note lagata hai. Doosra bhi upar chalta hai. Jis desk par pehla note mile, wahi unka sabse paas wala common boss hai.'),
+    map: [[tr('Who is my boss?', 'Mera boss kaun?'), tr('The <b>parent</b> map', '<b>parent</b> map')], [tr('Sticky notes', 'Sticky notes'), tr('<b class="ta">seen</b> set of p\'s ancestors', 'p ke ancestors ka <b class="ta">seen</b> set')], [tr('First desk with a note', 'Pehli note wali desk'), tr('<b class="tg">The answer</b>', '<b class="tg">Answer</b>')]],
+    trick: tr('A tree normally only goes down. Once each node knows its <b>parent</b>, the path up is just a simple list.', 'Tree mein normally sirf neeche ja sakte hain. Har node ko apna <b>parent</b> pata ho to upar ka raasta bas ek simple list hai.'),
+    when: [tr('Parent pointers are given or easy to record', 'Parent pointers diye hon ya aasani se ban jayein'), tr('Two paths join at some point', 'Do raaste kahin ja kar milte hon'), tr('Like two linked lists that meet', 'Jaise do linked lists jo mil jati hain')],
+    trap: tr('forgetting that a node is its own ancestor. If q is below p, the answer is p itself.', 'bhoolna ki node khud apna bhi ancestor hai. q agar p ke neeche hai to answer p hi hai.'),
+  },
+  legend: [['a', tr("p's path", 'p ka raasta')], ['b', tr("q's path", 'q ka raasta')], ['g', 'LCA']],
+  badge: (i) => ['P · Q', `${i.p} · ${i.q}`],
+  ask: tr('Who walks up now?', 'Ab kaun upar chalega?'),
+  choices: [[tr('↑ p walks', '↑ p chale'), tr('leave a mark', 'nishan lagao'), 'a'], [tr('↑ q walks', '↑ q chale'), tr('no mark here', 'yahan nishan nahi'), 'b'], [tr('✓ Meeting node', '✓ Yahin mile'), tr('already marked', 'nishan pehle se'), 'g']],
+  inputs: [{ key: 'root', label: tr('Tree by levels (null = empty)', 'Tree level by level (null = khaali)'), value: '3, 5, 1, 6, 2, 0, 8, null, null, 7, 4' }, { key: 'p', label: 'p', value: '7' }, { key: 'q', label: 'q', value: '6' }],
+  parse(r) {
+    const a = r.root.split(',').map((x) => (/^\s*(null|-)\s*$/i.test(x) ? null : int(x, 'Tree', -999, 999))), par = [], dep = [], kids = [];
+    if (a[0] == null) throw bad('The first value is the root, so it cannot be null.', 'Pehli value root hai, woh null nahi ho sakti.');
+    const q = [0]; let i = 1;
+    dep[0] = 0; par[0] = -1; kids[0] = [-1, -1];
+    while (q.length && i < a.length) { const u = q.shift(); for (const side of [0, 1]) { if (i < a.length && a[i] != null) { par[i] = u; dep[i] = dep[u] + 1; kids[u][side] = i; kids[i] = [-1, -1]; q.push(i); } i++; } }
+    const ids = a.map((_, k) => k).filter((k) => a[k] != null);
+    if (ids.length < 2 || ids.length > 12 || ids.some((k) => dep[k] == null || dep[k] > 4) || new Set(ids.map((k) => a[k])).size < ids.length) throw bad('Use 2 to 12 different values, at most 5 levels, each below a real node.', '2 se 12 alag values, zyada se zyada 5 levels, har ek asli node ke neeche.');
+    const find = (s, n) => { const v = int(s, n, -999, 999), k = a.indexOf(v); if (k < 0) throw bad(`${n} must be a value in the tree.`, `${n} tree mein hona chahiye.`); return v; };
+    return { a, par, dep, kids, ids, p: find(r.p, 'p'), q: find(r.q, 'q') };
+  },
+  random() {
+    const v = shuffle(Array.from({ length: 20 }, (_, i) => i + 1)), out = [v[0]], used = [v[0]]; let row = [1], k = 1;
+    for (let d = 0; d < 3 && k < 10; d++) { const next = []; for (let u = 0; u < row.length * 2; u++) { if (k < 10 && (u === 0 || Math.random() < .75)) { out.push(v[k]); used.push(v[k++]); next.push(1); } else out.push('null'); } row = next; }
+    while (out[out.length - 1] === 'null') out.pop();
+    const [p, q] = shuffle(used).slice(0, 2);
+    return { root: out.join(', '), p: String(p), q: String(q) };
+  },
+  cam: { yaw: -.18, pitch: .16 },
+  code: `
+int lowestCommonAncestor(TreeNode root,
+                         int p, int q) {
+    Map<Integer, Integer> parent = new HashMap<>();
+    link(root, null, parent);           //@link
+    Set<Integer> seen = new HashSet<>();
+    Integer x = p;
+    while (x != null) {
+        seen.add(x);                    //@p
+        x = parent.get(x);              //@p
+    }
+    int y = q;
+    while (!seen.contains(y))
+        y = parent.get(y);              //@q
+    return y;                           //@meet
+}
+void link(TreeNode n, Integer up,
+          Map<Integer, Integer> parent) {
+    if (n == null) return;
+    parent.put(n.val, up);              //@link
+    link(n.left, n.val, parent);
+    link(n.right, n.val, parent);
+}`,
+  run({ a, par, dep, kids, ids, p, q }) {
+    const S = [], order = [], max = Math.max(...ids.map((k) => dep[k])), P = a.indexOf(p), Q = a.indexOf(q), seen = [], past = [];
+    (function walk(u) { if (u < 0) return; walk(kids[u][0]); order.push(u); walk(kids[u][1]); })(0);
+    const x = (k) => X(order.indexOf(k), order.length, .92), y = (k) => (max - dep[k]) * 1.45 + .45;
+    let at = -1, who = '', linked = false, end = -1;
+    const scene = () => [
+      ...ids.map((k) => Ball(`n${k}`, x(k), y(k), 0, a[k], k === end ? 'g' : past.includes(k) || (who === 'q' && k === at) ? 'b' : seen.includes(k) || (who === 'p' && k === at) ? 'a' : 'n')),
+      ...ids.filter((k) => k).map((k) => Link(`e${k}`, linked ? `n${k}` : `n${par[k]}`, linked ? `n${par[k]}` : `n${k}`, past.includes(k) ? 'b' : seen.includes(k) ? 'a' : 'm', { line: !linked })),
+      Pin('P', x(who === 'p' && at >= 0 ? at : P), y(who === 'p' && at >= 0 ? at : P) + .42, 0, 'P', 'a'), Pin('Q', x(who === 'q' ? at : Q), y(who === 'q' ? at : Q) + .42, 0, 'Q', 'b'),
+    ];
+    const v = () => ({ at: at < 0 ? '–' : a[at], seen: seen.map((k) => a[k]).join(' ') || '–' });
+    S.push({ s: scene(), v: v(), l: 'link', c: 'p', p: 0, q: tr('We must walk up, but a tree points down. What first?', 'Upar jana hai, par tree neeche point karta hai. Pehle kya?'), ch: [[tr('Note every parent', 'Har parent note karo'), tr('child → parent', 'child → parent'), 'p'], [tr('Search from root', 'Root se search'), tr('for every node', 'har node ke liye'), 'n']], t: tr('Give every node an arrow up', 'Har node ko upar ka arrow do'), m: tr('Walk the tree once and write down <b>child → parent</b>. Now anyone can climb.', 'Tree par ek baar ghoomo aur <b>child → parent</b> likh lo. Ab koi bhi upar chadh sakta hai.') });
+    linked = true; who = 'p';
+    for (at = P; at >= 0; at = par[at]) { S.push({ s: scene(), v: v(), l: 'p', c: 'a', p: 0, t: tr(`p marks ${a[at]} and goes up`, `p ${a[at]} par nishan lagata hai`), m: at === P ? tr(`p starts at <b>${p}</b>. A node counts as its own ancestor, so mark it too.`, `p <b>${p}</b> se shuru karta hai. Node khud apna ancestor bhi hai, isliye ise bhi mark karo.`) : par[at] < 0 ? tr(`<b>${a[at]}</b> is the root. It has no parent, so p's walk ends here.`, `<b>${a[at]}</b> root hai. Iska parent nahi, isliye p ki walk yahan khatam.`) : tr(`<b>${a[at]}</b> is above p. Leave a mark and climb to its parent.`, `<b>${a[at]}</b> p ke upar hai. Nishan lagao aur parent par chadho.`) }); seen.push(at); }
+    who = 'q';
+    for (at = Q; !seen.includes(at); at = par[at]) { S.push({ s: scene(), v: v(), l: 'q', c: 'b', p: 1, t: tr(`${a[at]} has no mark. q goes up`, `${a[at]} par nishan nahi. q upar jaye`), m: tr(`p never passed <b>${a[at]}</b>, so it cannot be shared. Climb to <b>${a[par[at]]}</b>.`, `p kabhi <b>${a[at]}</b> se nahi guzra, isliye yeh common nahi ho sakta. <b>${a[par[at]]}</b> par chadho.`) }); past.push(at); }
+    S.push({ s: scene(), v: v(), l: 'meet', c: 'g', p: 2, t: tr(`${a[at]} already has a mark!`, `${a[at]} par nishan pehle se hai!`), m: tr(`p was here too. It is the <b>first</b> marked node on q's way up, so nothing lower is shared.`, `p bhi yahan aaya tha. q ke raaste ka yeh <b>pehla</b> marked node hai, isse neeche kuch common nahi.`) });
+    end = at;
+    S.push({ s: scene(), v: { answer: a[at] }, l: 'meet', c: 'g', t: tr(`Lowest common ancestor: ${a[at]}`, `Lowest common ancestor: ${a[at]}`), m: tr(`Both ${p} and ${q} sit at or below <b>${a[at]}</b>, and no lower node has both.`, `${p} aur ${q} dono <b>${a[at]}</b> par ya uske neeche hain, aur isse neeche kisi node ke paas dono nahi.`) });
+    return S;
+  },
+  unit: tr('nodes looked at', 'nodes dekhe'),
+  slow: { name: tr('Search below every ancestor', 'Har ancestor ke neeche search'), big: 'O(n²)', grow: (n) => n * n / 2, count({ kids, par, a, p, q }) { const size = (u) => (u < 0 ? 0 : 1 + size(kids[u][0]) + size(kids[u][1])), has = (u, v) => u >= 0 && (a[u] === v || has(kids[u][0], v) || has(kids[u][1], v)); let c = 0; for (let u = a.indexOf(p); u >= 0; u = par[u]) { c += size(u); if (has(u, q)) break; } return c + par.filter((x) => x != null).length; } },
+  fast: { name: tr('Parent map + two walks', 'Parent map + do walks'), big: 'O(n)', grow: (n) => 1.2 * n, count: ({ ids }, s) => ids.length + s.filter((x) => x.c !== 'p').length - 1 },
+  why: tr('Building the map visits each node once. After that, each walk is only as long as the tree is tall.', 'Map banane mein har node ek baar aata hai. Uske baad har walk sirf tree ki height jitni lambi hai.'),
+});
+</script>
+</body>
+</html>

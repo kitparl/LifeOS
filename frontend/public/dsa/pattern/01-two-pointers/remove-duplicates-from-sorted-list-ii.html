@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Duplicates, Sorted List II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sorted List: Drop Repeats II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Delete every value that appears more than once. Keep only the unique ones.', 'Jo value ek se zyada baar aaye use poora hatao. Sirf unique rakho.'),
+  idea: {
+    title: tr('Twins are not allowed on this bus', 'Is bus mein twins allowed nahi'),
+    story: tr('People stand in a line sorted by surname, holding hands. If two or more share a surname, the whole family must leave. The last accepted person waits until it is clear who comes next, and only then takes that person\'s hand.', 'Log surname ke hisaab se line mein haath pakde khade hain. Do ya zyada ka surname same ho to poori family bahar. Last accept hua insaan ruk kar dekhta hai ki aage kaun sahi hai, tabhi uska haath pakadta hai.'),
+    map: [[tr('Last accepted person', 'Last accept hua insaan'), '<b class="ta">prev</b>'], [tr('Person being checked', 'Jisko check kar rahe hain'), '<b class="tb">cur</b>'], [tr('Family leaves', 'Family bahar'), tr('<b class="tr">prev.next = cur.next</b>', '<b class="tr">prev.next = cur.next</b>')]],
+    trick: tr('prev moves <b>only</b> when cur is proven unique. After a group is cut, prev waits, because the next node may be a duplicate too.', 'prev <b>tabhi</b> aage badhta hai jab cur unique saabit ho. Group kaatne ke baad prev rukta hai, kyunki agla node bhi duplicate ho sakta hai.'),
+    when: [tr('Delete whole groups from a sorted list', 'Sorted list se poore groups hatane hon'), tr('The head itself may be deleted', 'Head khud delete ho sakta ho'), tr('One pointer stays, one runs ahead', 'Ek pointer ruke, ek aage daude')],
+    trap: tr('no dummy node. In 1 → 1 → 2 the head itself disappears.', 'dummy node na rakhna. 1 → 1 → 2 mein head khud gayab ho jata hai.'),
+  },
+  legend: [['a', 'prev'], ['b', 'cur'], ['r', tr('Repeat', 'Repeat')], ['g', tr('Kept', 'Rakha')]],
+  ask: tr('Compare cur with the next node. What now?', 'cur ko agle node se compare karo. Ab kya?'),
+  choices: [[tr('Slide cur →', 'cur → khiskao'), tr('next is the same', 'agla same hai'), 'r'], [tr('✂ Cut the group', '✂ Group kaato'), tr('group has ended', 'group khatam'), 'p'], [tr('Keep it', 'Rakho'), tr('value is unique', 'value unique hai'), 'g']],
+  inputs: [{ key: 'head', label: tr('Sorted values (1 to 8)', 'Sorted values (1 se 8)'), value: '1, 2, 3, 3, 4, 4, 5' }],
+  parse(r) { const a = ints(r.head, 'Values', 1, 8, -100, 100); if (a.some((v, i) => i && v < a[i - 1])) throw bad('The values must go from small to big.', 'Values chhote se bade order mein honi chahiye.'); return { a }; },
+  random: () => ({ head: randList(rand(5, 7), 1, 7).sort((x, y) => x - y).join(', ') }),
+  cam: { yaw: -.2, pitch: .3 },
+  code: `
+ListNode deleteDuplicates(ListNode head) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode prev = dummy, cur = head;
+    while (cur != null) {
+        if (cur.next != null
+                && cur.val == cur.next.val) {
+            while (cur.next != null
+                    && cur.val == cur.next.val)
+                cur = cur.next;       //@slide
+            prev.next = cur.next;     //@cut
+        } else {
+            prev = prev.next;         //@keep
+        }
+        cur = cur.next;               //@keep,cut
+    }
+    return dummy.next;                //@done
+}`,
+  run({ a }) {
+    const S = [], N = a.length, G = 1.4, x = (i) => X(i, N + 2, G), out = new Set(), kept = new Set(), nx = Array.from({ length: N + 1 }, (_, i) => i + 1); let prev = 0, cur = 1, from = 0;
+    const V = (i) => a[i - 1];
+    const scene = (end) => [
+      Box('n0', x(0), 0, 0, 'dummy', 'm', { h: .6 }), ...a.map((v, k) => { const i = k + 1; return Box(`n${i}`, x(i), out.has(i) ? -1.1 : 0, 0, v, out.has(i) || (from && i >= from && i <= cur) ? 'r' : kept.has(i) ? 'g' : !end && i === cur ? 'b' : 'n', out.has(i) ? { o: .3 } : {}); }),
+      Text('null', x(N + 1), .35, 0, 'null'),
+      ...nx.map((t, i) => (out.has(i) ? null : Link(`l${i}`, `n${i}`, t > N ? [x(N + 1) - .4, .4, 0] : `n${t}`, kept.has(t) ? 'g' : 'm', { flow: t > i + 1 && t <= N }))),
+      !end && Pin('P', x(prev), prev ? .8 : .6, 0, 'PREV', 'a'), !end && Pin('C', x(cur), cur > N ? .5 : .8, 0, 'CUR', 'b'),
+    ];
+    const name = (i) => (i === 0 ? 'dummy' : i > N ? 'null' : V(i)), v = () => ({ prev: name(prev), cur: name(cur), next: name(Math.min(N + 1, cur + 1)) });
+    while (cur <= N) {
+      if (cur < N && V(cur) === V(cur + 1)) {
+        from = cur;
+        while (cur < N && V(cur) === V(cur + 1)) { S.push({ s: scene(), v: v(), e: `${chip(V(cur), 'b')}${op('=')}${chip(V(cur + 1), 'r')}`, l: 'slide', c: 'r', p: 0, t: tr(`Another ${V(cur)} follows. Slide cur`, `Aage phir ${V(cur)} hai. cur khiskao`), m: tr(`So <b>${V(cur)}</b> is not unique and every copy must go. prev waits on ${name(prev)}.`, `Yaani <b>${V(cur)}</b> unique nahi, har copy jayegi. prev ${name(prev)} par ruka hai.`) }); cur++; }
+        S.push({ s: scene(), v: v(), l: 'cut', c: 'p', p: 1, t: tr(`The ${V(cur)} group has ended. Cut it out`, `${V(cur)} wala group khatam. Kaat do`), m: tr(`Point ${name(prev)} straight to <b>${name(cur + 1)}</b>. prev does not move: the next value is not checked yet.`, `${name(prev)} ka arrow seedha <b>${name(cur + 1)}</b> par lagao. prev nahi hilega: agli value abhi check nahi hui.`) });
+        for (let i = from; i <= cur; i++) out.add(i); from = 0; nx[prev] = cur + 1; cur++;
+      } else { S.push({ s: scene(), v: v(), e: `${chip(V(cur), 'b')}${op('≠')}${chip(name(cur + 1))}`, l: 'keep', c: 'g', p: 2, t: tr(`${V(cur)} is unique. Keep it`, `${V(cur)} unique hai. Rakho`), m: cur === N ? tr('Nothing follows it, so it has no twin. prev moves onto it.', 'Iske baad kuch nahi, yaani twin nahi hai. prev is par aa jata hai.') : tr(`The next value is ${V(cur + 1)}, so there is no twin. prev moves onto ${V(cur)}.`, `Agli value ${V(cur + 1)} hai, yaani twin nahi. prev ab ${V(cur)} par.`) }); kept.add(cur); prev = cur; cur++; }
+    }
+    const r = a.filter((_, k) => kept.has(k + 1));
+    S.push({ s: scene(true), v: { answer: `[${r.join(', ')}]` }, l: 'done', c: r.length ? 'g' : 'r', t: r.length ? tr('Only unique values remain', 'Sirf unique values bachi') : tr('The list is empty now', 'List ab khaali hai'), m: r.length ? tr(`List: <b>${r.join(' → ')}</b>. One walk, and only arrows were changed.`, `List: <b>${r.join(' → ')}</b>. Ek walk, aur sirf arrows badle.`) : tr('Every value had a twin, so dummy points to null. Answer: <b>[]</b>.', 'Har value ka twin tha, isliye dummy null par point karta hai. Answer: <b>[]</b>.') });
+    return S;
+  },
+  unit: tr('extra values stored', 'extra values store'),
+  slow: { name: tr('Count values in a map', 'Map mein values gino'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => new Set(a).size },
+  fast: { name: tr('prev and cur, in place', 'prev aur cur, in place'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('The list is sorted, so twins stand next to each other. Looking at the next node replaces the whole map.', 'List sorted hai, isliye twins paas-paas hain. Agla node dekhna hi poore map ka kaam kar deta hai.'),
+});
+</script>
+</body>
+</html>

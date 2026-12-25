@@ -19,6 +19,7 @@ import {
   provideLucideIcons,
 } from '@lucide/angular';
 import { BehaviorSubject } from 'rxjs';
+import { accountStorageKey } from '../../../core/services/preferences-sync';
 import { environment } from '../../../../environments/environment';
 import { AdminProblemDetail, PatternDetail, PatternSummary, ProblemDetail } from '../models/dsa.models';
 import { DsaDraftStore } from '../services/dsa-draft.store';
@@ -89,6 +90,8 @@ const PROBLEM: ProblemDetail = {
 };
 
 function setup(params: Record<string, string> = {}, query$ = new BehaviorSubject(convertToParamMap({}))) {
+  // The explainer language is cached here, and the next test must not start with it.
+  localStorage.removeItem(accountStorageKey('lifeos-dsa-explainer-prefs', null));
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -302,6 +305,32 @@ describe('ProblemDetailPageComponent', () => {
     expect(leetcode?.href).toBe(TWO_SUM_LEETCODE_URL);
     expect(leetcode?.target).toBe('_blank');
     expect(leetcode?.rel).toBe('noopener noreferrer');
+    http.verify();
+  });
+
+  it('opens the lesson page of a problem that has one', () => {
+    http = setup({ slug: '3sum' });
+    fixture = TestBed.createComponent(ProblemDetailPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/me`).flush({ can_edit: true });
+    http
+      .expectOne(`${environment.apiUrl}/preferences/dsa-explainer`)
+      .flush({ key: 'dsa-explainer', value: { language: 'hi' }, updated_at: null });
+    http.expectOne(`${api}/problems/3sum`).flush({ ...PROBLEM, slug: '3sum', title: '3Sum' });
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="dsa-detail-edit-link"]')).toBeTruthy();
+    expect(el().querySelector('dialog')).toBeNull();
+    click('dsa-problem-explain-button');
+    fixture.detectChanges();
+    const frame = el().querySelector('app-dsa-pattern-explainer iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toMatch(/^\/dsa\/pattern\/01-two-pointers\/3sum\.html\?theme=(light|dark)&lang=hi$/);
+    expect(frame.title).toBe('3Sum explained');
+    http.verify();
+  });
+
+  it('offers no lesson for a problem without a page', () => {
+    create();
+    expect(el().querySelector('[data-testid="dsa-problem-explain-button"]')).toBeNull();
     http.verify();
   });
 

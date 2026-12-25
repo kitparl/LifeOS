@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Is Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Is Subsequence', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can you get s from t just by deleting letters?', 'Kya t se kuch letters hatakar s ban sakta hai?'),
+  idea: {
+    title: tr('Listening for a secret message', 'Secret message sunna'),
+    story: tr('A long speech t may hide a short message s. You wait for the first word of the message. When you hear it, you wait for the next one. Everything else is noise. If you have heard all the words in order before the speech ends, the message was there.', 'Lambi speech t mein chhota message s chhupa ho sakta hai. Tum message ke pehle word ka wait karte ho. Sunte hi agle ka wait. Baaki sab shor hai. Speech khatam hone se pehle saare words order mein sun liye, to message wahan tha.'),
+    map: [[tr('The speech', 'Speech'), tr('<b class="tb">t</b>, pointer j always moves', '<b class="tb">t</b>, pointer j hamesha chalta hai')], [tr('The word you wait for', 'Jis word ka wait hai'), '<b class="ta">s[i]</b>'], [tr('All words heard', 'Saare words sun liye'), '<b class="tg">i == s.length</b>']],
+    trick: tr('Take the <b>first</b> match you see. Waiting for a later one can only leave less text for the rest.', 'Jo <b>pehla</b> match dikhe wahi lo. Baad wale ka wait karoge to baaki letters ke liye kam text bachega.'),
+    when: [tr('Check order, with gaps allowed', 'Order check karna ho, gaps allowed hon'), tr('Match a short text inside a long one', 'Lambe text mein chhota text match karna ho'), tr('Both inputs are read left to right', 'Dono inputs left se right padhe jayein')],
+    trap: tr('moving i when the letters differ. Only j may skip letters.', 'letters alag hone par i badha dena. Sirf j letters skip kar sakta hai.'),
+  },
+  legend: [['a', 'i (s)'], ['b', 'j (t)'], ['g', tr('Found', 'Mila')]],
+  ask: tr('Does t[j] match the letter we wait for?', 'Kya t[j] wahi letter hai jiska wait hai?'),
+  choices: [[tr('Match', 'Match'), tr('i and j move', 'i aur j dono aage'), 'g'], [tr('Skip', 'Skip'), tr('only j moves', 'sirf j aage'), 'b']],
+  inputs: [{ key: 's', label: tr('s: short text (1 to 8)', 's: chhota text (1 se 8)'), value: 'abc' }, { key: 't', label: tr('t: long text (1 to 12)', 't: lamba text (1 se 12)'), value: 'ahbgdc' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 8), t: letters(r.t, 't', 1, 12) }),
+  random: () => { const p = [['ace', 'abcde'], ['axc', 'ahbgdc'], ['code', 'chocolade'], ['race', 'fragrance'], ['tea', 'theatre'], ['aec', 'abcde'], ['sun', 'sausage'], ['pin', 'penguin'], ['fan', 'fantastic']][rand(0, 8)]; return { s: p[0], t: p[1] }; },
+  code: `
+boolean isSubsequence(String s, String t) {
+    int i = 0, j = 0;
+    while (i < s.length() && j < t.length()) {
+        if (s.charAt(i) == t.charAt(j))
+            i++;                  //@hit
+        j++;                      //@hit,skip
+    }
+    return i == s.length();       //@done
+}`,
+  run({ s, t }) {
+    const S = [], n = s.length, m = t.length, got = {}; let i = 0, j = 0;
+    const W = Math.max(n, m), at = (k) => X(k, W), off = Math.floor((W - n) / 2);
+    const scene = (end) => [
+      ...[...t].map((c, k) => Box(`t${k}`, at(k), 1.5, -1, c, got[k] != null ? 'g' : !end && k === j ? 'b' : 'n', k < j && got[k] == null ? { o: .28 } : {})),
+      ...[...s].map((c, k) => Box(`s${k}`, at(k + off), 0, 1.2, c, k < i ? 'g' : k === i ? (end ? 'r' : 'a') : 'n')),
+      ...Object.entries(got).map(([a, b]) => Link(`l${a}`, `s${b}`, `t${a}`, 'g', { line: true, fade: .65 })), Text('lt', at(0) - 1, 1.9, -1, 't', 'b', { size: .4 }), Text('ls', at(off) - 1, .4, 1.2, 's', 'a', { size: .4 }),
+      !end && i < n && Pin('I', at(i + off), .8, 1.2, 'I', 'a'), !end && j < m && Pin('J', at(j), 2.3, -1, 'J', 'b'),
+    ];
+    while (i < n && j < m) {
+      const v = { i, j, 's[i]': s[i], 't[j]': t[j] }, ok = s[i] === t[j], e = `${chip(s[i], 'a')}${op(ok ? '=' : '≠')}${chip(t[j], 'b')}`;
+      if (ok) { S.push({ s: scene(), v, e, l: 'hit', c: 'g', p: 0, t: tr(`Heard ${s[i]}!`, `${s[i]} mil gaya!`), m: i + 1 < n ? tr(`${i + 1} of ${n} letters found. Now we wait for <b>${s[i + 1]}</b>.`, `${n} mein se ${i + 1} letter mile. Ab <b>${s[i + 1]}</b> ka wait hai.`) : tr('That was the last letter of s. We can stop at once.', 'Yeh s ka aakhri letter tha. Abhi ruk sakte hain.') }); got[j] = i; i++; }
+      else S.push({ s: scene(), v, e, l: 'skip', c: 'b', p: 1, t: tr(`${t[j]} is noise. Skip it`, `${t[j]} shor hai. Skip karo`), m: tr(`We are still waiting for <b>${s[i]}</b>, so only the pointer in t moves.`, `Abhi bhi <b>${s[i]}</b> ka wait hai, isliye sirf t wala pointer aage.`) });
+      j++;
+    }
+    const ok = i === n;
+    S.push({ s: scene(true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Yes, s hides inside t', 'Haan, s chhupa hai t ke andar') : tr(`No. ${s[i]} never came`, `Nahi. ${s[i]} aaya hi nahi`), m: ok ? tr('All letters were found in order. Answer: <b>true</b>.', 'Saare letters order mein mil gaye. Answer: <b>true</b>.') : tr(`t is over, but "${s.slice(i)}" is still missing. Answer: <b>false</b>.`, `t khatam, par "${s.slice(i)}" abhi baaki hai. Answer: <b>false</b>.`) });
+    return S;
+  },
+  sizes: [6, 10, 20, 40, 100, 200],
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try every way to delete', 'Hatane ka har tareeka try'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ t }) => 2 ** t.length },
+  fast: { name: 'Two pointers', big: 'O(n)', grow: (n) => n, count: (_, s) => s.length - 1 },
+  why: tr('Each letter of t is looked at once. Taking the first match is always safe, so nothing is tried twice.', 't ka har letter ek baar dekha jata hai. Pehla match lena hamesha safe hai, isliye dobara try nahi karna padta.'),
+});
+</script>
+</body>
+</html>

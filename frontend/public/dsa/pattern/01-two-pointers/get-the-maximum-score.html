@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Get the Maximum Score · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Get the Maximum Score', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Walk along two sorted rows, switching at shared values. Collect the biggest sum.', 'Do sorted rows par chalo, same value par row badal sakte ho. Sabse bada sum banao.'),
+  idea: {
+    title: tr('Two roads joined by bridges', 'Do sadkein, beech mein pul'),
+    story: tr('Two roads run side by side, with coins on them. At some places a bridge joins them. Between two bridges you simply take the road with more coins. So keep a running sum for each road, and at every bridge keep only the better one.', 'Do sadkein saath-saath chalti hain, dono par coins hain. Kuch jagah pul unhe jodta hai. Do pulon ke beech bas woh sadak lo jisme zyada coins hain. Har sadak ka sum rakho, aur har pul par sirf behtar wala rakho.'),
+    map: [[tr('Coins on the upper road', 'Upar wali sadak ke coins'), '<b class="ta">s1</b>'], [tr('Coins on the lower road', 'Neeche wali sadak ke coins'), '<b class="tb">s2</b>'], [tr('A bridge', 'Pul'), tr('Same value: <b class="tg">max(s1, s2) + value</b>', 'Same value: <b class="tg">max(s1, s2) + value</b>')]],
+    trick: tr('Always move the pointer on the <b>smaller</b> value. Then both pointers arrive at a shared value together.', 'Hamesha <b>chhoti</b> value wala pointer badhao. Phir shared value par dono pointers saath pahunchte hain.'),
+    when: [tr('Two sorted lists with common values', 'Do sorted lists jinme common values hon'), tr('A choice is possible only at meeting points', 'Choice sirf milne wali jagah par ho'), tr('Merge-like walk with running totals', 'Merge jaisi walk, saath mein running total')],
+    trap: tr('taking the modulo too early. Compare the real sums first and only reduce the final answer.', 'modulo jaldi lagana. Pehle asli sums compare karo, modulo sirf final answer par.'),
+  },
+  legend: [['a', 'nums1'], ['b', 'nums2'], ['g', tr('Bridge', 'Pul')]],
+  ask: tr('Compare the two values. What next?', 'Dono values compare karo. Ab kya?'),
+  choices: [[tr('Take top', 'Upar se lo'), tr('nums1 is smaller', 'nums1 chhota'), 'a'], [tr('Cross the bridge', 'Pul par'), tr('same value', 'same value'), 'g'], [tr('Take bottom', 'Neeche se lo'), tr('nums2 is smaller', 'nums2 chhota'), 'b']],
+  inputs: [{ key: 'nums1', label: tr('nums1: rising (1 to 6)', 'nums1: badhte hue (1 se 6)'), value: '2, 4, 5, 8, 10' }, { key: 'nums2', label: tr('nums2: rising (1 to 6)', 'nums2: badhte hue (1 se 6)'), value: '4, 6, 8, 9' }],
+  parse(r) { const f = (k) => { const a = ints(r[k], k, 1, 6, 1, 999); if (a.some((x, i) => i && x <= a[i - 1])) throw bad(`${k} must go up, with no repeats.`, `${k} badhte order mein ho, koi number repeat na ho.`); return a; }; return { a: f('nums1'), b: f('nums2') }; },
+  random() { const p = shuffle(Array.from({ length: 14 }, (_, i) => i + 1)), s = (x) => x.sort((q, w) => q - w).join(', '), c = p.slice(0, 2); return { nums1: s([...c, ...p.slice(2, 2 + rand(2, 3))]), nums2: s([...c, ...p.slice(6, 6 + rand(2, 3))]) }; },
+  code: `
+int maxSum(int[] nums1, int[] nums2) {
+    int i = 0, j = 0;
+    long s1 = 0, s2 = 0;
+    while (i < nums1.length || j < nums2.length) {
+        if (j == nums2.length || (i < nums1.length
+                && nums1[i] < nums2[j])) {
+            s1 += nums1[i++];             //@top
+        } else if (i == nums1.length
+                || nums1[i] > nums2[j]) {
+            s2 += nums2[j++];             //@low
+        } else {
+            s1 = Math.max(s1, s2) + nums1[i]; //@both
+            s2 = s1;                      //@both
+            i++; j++;                     //@both
+        }
+    }
+    long best = Math.max(s1, s2);         //@done
+    return (int) (best % 1_000_000_007);  //@done
+}`,
+  run({ a, b }) {
+    const S = [], all = [...new Set([...a, ...b])].sort((x, y) => x - y), N = all.length + 1, x = (v) => X(all.indexOf(v), N, 1.15), ex = X(N - 1, N, 1.15); let i = 0, j = 0, s1 = 0, s2 = 0;
+    const A = { y: 1.5, z: -1 }, B = { y: 0, z: 1.2 };
+    const scene = (end) => [
+      ...a.map((v, k) => Box(`a${k}`, x(v), A.y, A.z, v, b.includes(v) ? 'g' : k === i ? 'a' : 'n', k < i ? { o: .45 } : {})), ...b.map((v, k) => Box(`b${k}`, x(v), B.y, B.z, v, a.includes(v) ? 'g' : k === j ? 'b' : 'n', k < j ? { o: .45 } : {})),
+      ...a.slice(1).map((_, k) => Link(`la${k}`, `a${k}`, `a${k + 1}`, 'm', { line: true })), ...b.slice(1).map((_, k) => Link(`lb${k}`, `b${k}`, `b${k + 1}`, 'm', { line: true })),
+      ...a.filter((v) => b.includes(v)).map((v) => Link(`br${v}`, `a${a.indexOf(v)}`, `b${b.indexOf(v)}`, 'g', { line: true, dash: true })),
+      !end && Pin('I', i < a.length ? x(a[i]) : ex, i < a.length ? A.y + .8 : A.y, A.z, 'I', 'a'), !end && Pin('J', j < b.length ? x(b[j]) : ex, j < b.length ? B.y + .8 : B.y, B.z, 'J', 'b'),
+      Box('s1', ex + 1.7, A.y, A.z, s1, end && s1 >= s2 ? 'g' : 'a', { w: 1.5 }), Box('s2', ex + 1.7, B.y, B.z, s2, end && s2 >= s1 ? 'g' : 'b', { w: 1.5 }), Text('t1', ex + 1.7, A.y - .1, A.z + .8, 's1'), Text('t2', ex + 1.7, B.y - .1, B.z + .8, 's2'),
+    ];
+    const v = () => ({ i, j, s1, s2 });
+    while (i < a.length || j < b.length) {
+      const p = a[i], q = b[j];
+      if (q == null || p < q) { S.push({ s: scene(), v: v(), e: `${chip(s1, 'a')}${op('+')}${chip(p, 'a')}${op('=')}${chip(s1 + p, 'a')}`, l: 'top', c: 'a', p: 0, t: tr(`Collect ${p} on the top road`, `Upar wali sadak se ${p} lo`), m: q == null ? tr('The lower road is finished, so only the top one goes on.', 'Neeche wali sadak khatam, ab sirf upar wali bachi hai.') : tr(`${p} is smaller than ${q}. Move the smaller side so that we never run past a bridge.`, `${p}, ${q} se chhota hai. Chhoti side badhao taaki koi pul miss na ho.`) }); s1 += p; i++; }
+      else if (p == null || p > q) { S.push({ s: scene(), v: v(), e: `${chip(s2, 'b')}${op('+')}${chip(q, 'b')}${op('=')}${chip(s2 + q, 'b')}`, l: 'low', c: 'b', p: 2, t: tr(`Collect ${q} on the lower road`, `Neeche wali sadak se ${q} lo`), m: p == null ? tr('The top road is finished, so only the lower one goes on.', 'Upar wali sadak khatam, ab sirf neeche wali bachi hai.') : tr(`${q} is smaller than ${p}. Move the smaller side so that we never run past a bridge.`, `${q}, ${p} se chhota hai. Chhoti side badhao taaki koi pul miss na ho.`) }); s2 += q; j++; }
+      else { const m = Math.max(s1, s2); S.push({ s: scene(), v: v(), e: `${op('max(')}${chip(s1, 'a')}${chip(s2, 'b')}${op(') +')}${chip(p)}${op('=')}${chip(m + p, 'g')}`, l: 'both', c: 'g', p: 1, t: tr(`Bridge at ${p}! Keep the better sum`, `${p} par pul! Behtar sum rakho`), m: s1 === s2 ? tr(`Both roads have ${s1}. Add ${p} once, and both continue with <b>${m + p}</b>.`, `Dono sadkon par ${s1} hai. ${p} ek baar jodo, dono <b>${m + p}</b> se aage badhenge.`) : tr(`${m} beats ${Math.min(s1, s2)}, so the best way here is the ${s1 > s2 ? 'top' : 'lower'} road. Both continue with <b>${m + p}</b>.`, `${m}, ${Math.min(s1, s2)} se behtar hai, yaani yahan tak ${s1 > s2 ? 'upar' : 'neeche'} wali sadak sahi thi. Dono <b>${m + p}</b> se aage.`) }); s1 = s2 = m + p; i++; j++; }
+    }
+    const best = Math.max(s1, s2);
+    S.push({ s: scene(true), v: { answer: best }, e: `${op('max(')}${chip(s1, 'a')}${chip(s2, 'b')}${op(') =')}${chip(best, 'g')}`, l: 'done', c: 'g', t: tr(`Best score: ${best}`, `Best score: ${best}`), m: tr('Both roads have ended. Take the bigger sum. (For huge sums the code returns it modulo 1,000,000,007.)', 'Dono sadkein khatam. Bada sum lo. (Bahut bade sum ke liye code ise modulo 1,000,000,007 return karta hai.)') });
+    return S;
+  },
+  sizes: [10, 20, 40, 60, 80, 100],
+  unit: tr('values added', 'values jodi'),
+  slow: { name: tr('Try every path', 'Har raasta try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** (n / 2), count({ a, b }) { const go = (s, k) => { const r = s ? b : a, o = s ? a : b; if (k === r.length) return 0; const t = o.indexOf(r[k]); return 1 + go(s, k + 1) + (t >= 0 ? go(1 - s, t + 1) : 0); }; return go(0, 0) + go(1, 0); } },
+  fast: { name: tr('Two sums, two pointers', 'Do sums, two pointers'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('Every bridge doubles the number of paths, but keeping only the better sum throws half of them away at once.', 'Har pul raaste double kar deta hai, par sirf behtar sum rakhne se aadhe turant hat jate hain.'),
+});
+</script>
+</body>
+</html>

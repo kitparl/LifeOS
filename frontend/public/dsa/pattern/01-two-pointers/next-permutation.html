@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Next Permutation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Next Permutation', time: 'O(n)', space: 'O(1)',
+  problem: tr('Rearrange the numbers into the very next order in dictionary order.', 'Numbers ko dictionary order mein theek agle arrangement mein lagao.'),
+  idea: {
+    title: tr('A car\'s kilometre counter', 'Gaadi ka kilometre meter'),
+    story: tr('When a counter goes up by one, the digits on the right change first. The left ones stay as long as they can. Here we have the same goal: change the order as far to the right as possible, and by as little as possible.', 'Meter jab ek badhta hai to right wale digits pehle badalte hain. Left wale jitna ho sake wahi rehte hain. Yahan bhi yahi goal hai: jitna ho sake right mein badlo, aur jitna kam ho sake utna badlo.'),
+    map: [[tr('Digits on the right that are "full"', 'Right ke "full" digits'), tr('Falling tail: already the biggest order', 'Ghatti tail: pehle se sabse bada order')], [tr('First digit that can go up', 'Pehla digit jo badh sakta hai'), tr('<b class="tp">Pivot</b>: smaller than its right neighbour', '<b class="tp">Pivot</b>: apne right wale se chhota')], [tr('Right side restarts from low', 'Right side phir se low se'), tr('<b class="tb">Reverse</b> the tail', 'Tail ko <b class="tb">reverse</b> karo')]],
+    trick: tr('Three moves: find the <b>pivot</b>, swap it with the <b>next bigger</b> number on its right, then <b>reverse</b> the tail so it is as small as possible.', 'Teen kaam: <b>pivot</b> dhoondo, use right mein <b>agle bade</b> number se swap karo, phir tail ko <b>reverse</b> karke sabse chhota banao.'),
+    when: [tr('"Next bigger with the same digits"', '"Same digits se agla bada"'), tr('Go through all orders one by one', 'Saare orders ek-ek karke chahiye'), tr('In place, without listing all orders', 'In place, saare orders banaye bina')],
+    trap: tr('sorting the tail again. It is already falling, so a simple reverse is enough.', 'tail ko dobara sort karna. Woh pehle se ghat rahi hai, bas reverse kaafi hai.'),
+  },
+  legend: [['a', tr('Scanning', 'Scan')], ['p', 'Pivot'], ['b', tr('Next bigger', 'Agla bada')], ['g', tr('Final', 'Final')]],
+  ask: tr('What is the next move?', 'Agla move kya hai?'),
+  choices: [[tr('← Step left', '← Left jao'), tr('not yet', 'abhi nahi'), 'a'], [tr('Pivot!', 'Pivot!'), 'a[i] &lt; a[i+1]', 'p'], ['Swap', tr('with next bigger', 'agle bade se'), 'b'], [tr('Reverse tail', 'Tail palto'), tr('make it smallest', 'sabse chhota'), 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '1, 5, 8, 4, 7, 6, 5, 3, 1' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 0, 100) }),
+  random: () => ({ nums: randList(rand(4, 7), 1, 9).join(', ') }),
+  code: `
+void nextPermutation(int[] nums) {
+    int n = nums.length, i = n - 2;
+    while (i >= 0 && nums[i] >= nums[i + 1])
+        i--;                          //@i
+    if (i >= 0) {                     //@pivot
+        int j = n - 1;
+        while (nums[j] <= nums[i])
+            j--;                      //@j
+        swap(nums, i, j);             //@swap
+    }
+    int lo = i + 1, hi = n - 1;
+    while (lo < hi)
+        swap(nums, lo++, hi--);       //@rev
+}                                     //@done`,
+  run({ nums }) {
+    const S = [], n = nums.length, a = [...nums], ord = a.map((_, i) => i), mn = Math.min(...a), sp = Math.max(1, Math.max(...a) - mn), h = (i) => .7 + ((a[i] - mn) / sp) * 1.1; let i = n - 2, j = -1, piv = -1, tail = false;
+    const swap = (p, q) => { [a[p], a[q]] = [a[q], a[p]]; [ord[p], ord[q]] = [ord[q], ord[p]]; };
+    const scene = (end) => [
+      ...Row('v', a, { bars: true, key: (k) => ord[k], c: (k) => (end ? 'g' : k === piv ? 'p' : k === j ? 'b' : tail && k > i ? 'b' : piv < 0 && !tail && i >= 0 && (k === i || k === i + 1) ? 'a' : 'n') }),
+      !end && !tail && piv < 0 && i >= 0 && Pin('I', X(i, n), h(i), 0, 'I', 'a'), !end && piv >= 0 && Pin('I', X(piv, n), h(piv), 0, 'PIVOT', 'p'), !end && j >= 0 && Pin('J', X(j, n), h(j), 0, 'J', 'b'),
+    ];
+    const v = () => ({ i, j: j < 0 ? '–' : j, 'nums[i]': i >= 0 ? a[i] : '–' });
+    for (; i >= 0 && a[i] >= a[i + 1]; i--) S.push({ s: scene(), v: v(), e: `${chip(a[i], 'a')}${op('≥')}${chip(a[i + 1], 'a')}`, l: 'i', c: 'a', p: 0, t: tr(`${a[i]} is not smaller than ${a[i + 1]}`, `${a[i]}, ${a[i + 1]} se chhota nahi`), m: tr('From here to the right the numbers only fall. That part is already in its biggest order.', 'Yahan se right tak numbers ghat rahe hain. Woh hissa pehle se sabse bade order mein hai.') });
+    if (i >= 0) {
+      S.push({ s: scene(), v: v(), e: `${chip(a[i], 'p')}${op('&lt;')}${chip(a[i + 1], 'a')}`, l: 'pivot', c: 'p', p: 1, t: tr(`${a[i]} is smaller than ${a[i + 1]}. Pivot found`, `${a[i]}, ${a[i + 1]} se chhota. Pivot mila`), m: tr('A bigger number stands on its right, so this place can go up. Everything on the left stays.', 'Iske right mein bada number hai, isliye yeh jagah badh sakti hai. Left ka sab wahi rahega.') });
+      piv = i;
+      for (j = n - 1; a[j] <= a[i]; j--) S.push({ s: scene(), v: v(), e: `${chip(a[j], 'b')}${op('≤')}${chip(a[i], 'p')}`, l: 'j', c: 'a', p: 0, t: tr(`${a[j]} is not bigger than ${a[i]}`, `${a[j]}, ${a[i]} se bada nahi`), m: tr('Scan from the right. The first number bigger than the pivot is also the smallest such number.', 'Right se scan karo. Pivot se bada jo pehla number mile, wahi sabse chhota bada number hai.') });
+      S.push({ s: scene(), v: v(), e: `${chip(a[i], 'p')}${op('↔')}${chip(a[j], 'b')}`, l: 'swap', c: 'b', p: 2, t: tr(`Swap ${a[i]} with ${a[j]}`, `${a[i]} ko ${a[j]} se swap karo`), m: tr(`<b>${a[j]}</b> is the smallest number that is still bigger than ${a[i]}. The increase is as small as possible.`, `<b>${a[j]}</b>, ${a[i]} se bada sabse chhota number hai. Badhat kam se kam hai.`) });
+      swap(i, j); j = -1; piv = -1;
+    }
+    tail = true; const t0 = a.slice(i + 1);
+    if (t0.length) S.push({ s: scene(), v: v(), l: 'rev', c: 'g', p: 3, t: i < 0 ? tr('No pivot. Reverse everything', 'Pivot nahi mila. Sab palto') : tr('Reverse the tail', 'Tail ko palto'), m: i < 0 ? tr('This is the biggest order of all. The next one starts again from the <b>smallest</b>.', 'Yeh sabse bada order hai. Agla phir <b>sabse chhote</b> se shuru hota hai.') : tr(`The tail <b>${t0.join(', ')}</b> falls. Reversed, it becomes the smallest tail: ${[...t0].reverse().join(', ')}.`, `Tail <b>${t0.join(', ')}</b> ghatti hai. Palatne par sabse chhoti ban jati hai: ${[...t0].reverse().join(', ')}.`) });
+    for (let l = i + 1, r = n - 1; l < r;) swap(l++, r--);
+    S.push({ s: scene(true), v: { answer: `[${a.join(', ')}]` }, l: 'done', c: 'g', t: tr('This is the next order', 'Yahi agla order hai'), m: tr(`Result: <b>${a.join(', ')}</b>. ${i < 0 ? 'We wrapped around to the smallest order.' : 'No other order lies between the old one and this one.'}`, `Result: <b>${a.join(', ')}</b>. ${i < 0 ? 'Hum ghoom kar sabse chhote order par aa gaye.' : 'Purane aur is order ke beech koi aur order nahi hai.'}`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 14],
+  unit: tr('orders / steps', 'orders / steps'),
+  slow: { name: tr('List all orders', 'Saare orders banao'), big: 'O(n!)', grow(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count({ nums }) { let f = 1; for (let i = 2; i <= nums.length; i++) f *= i; return f; } },
+  fast: { name: tr('Pivot, swap, reverse', 'Pivot, swap, reverse'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => s.length },
+  why: tr('Nine numbers have 362,880 orders. Two short scans jump straight to the next one.', 'Nau numbers ke 362,880 orders hote hain. Do chhote scan seedha agle par pahunch jate hain.'),
+});
+</script>
+</body>
+</html>

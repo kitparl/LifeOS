@@ -130,6 +130,10 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 .land :is(#idea,#compare):not([hidden]){display:block;columns:2;column-gap:18px;column-fill:auto}
 .land :is(#idea,#compare)>*{break-inside:avoid;margin-bottom:.6em}
 @media(max-height:700px){.port[data-tab=code] .scene{display:none}.port[data-tab=code] #app{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "tabs" "pane" "ctl"}}
+/* Long code on a phone held sideways: two columns over the full width. */
+.land.long[data-tab=code] .scene{display:none}
+.land.long[data-tab=code] #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head" "tabs" "pane" "ctl"}
+.land.long .code{display:block;columns:2;column-gap:0;column-fill:auto}
 .port .pane,.land .pane{padding:9px 10px}
 .port .head h1,.land .head h1{font-size:17px}
 .port .head{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name lang" "prob tools";row-gap:6px}

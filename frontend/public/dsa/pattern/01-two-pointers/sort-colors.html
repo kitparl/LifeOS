@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort Colors · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort Colors', time: 'O(n)', space: 'O(1)',
+  problem: tr('Arrange all 0s, then 1s, then 2s in place, in one pass.', 'Pehle saare 0, phir 1, phir 2: in place, ek hi pass mein.'),
+  idea: {
+    title: tr('Sorting laundry into three piles', 'Kapdon ke teen dher'),
+    story: tr('You pick clothes one by one from the middle of a long table. White goes to the left end, black to the right end, and grey just stays where it is. When nothing unchecked is left, the table is sorted.', 'Lambi table ke beech se ek-ek kapda uthate ho. White left end par, black right end par, aur grey wahin rehta hai. Jab check karne ko kuch na bache, table sorted hai.'),
+    map: [[tr('Edge of the left pile', 'Left dher ka kinara'), tr('<b class="ta">low</b>: next place for a 0', '<b class="ta">low</b>: agle 0 ki jagah')], [tr('The cloth in your hand', 'Haath wala kapda'), tr('<b class="ty">mid</b>: value being checked', '<b class="ty">mid</b>: jisko check kar rahe hain')], [tr('Edge of the right pile', 'Right dher ka kinara'), tr('<b class="tb">high</b>: next place for a 2', '<b class="tb">high</b>: agle 2 ki jagah')]],
+    trick: tr('Only three values exist, so each one <b>already knows its side</b>. One look at a value is enough to place it.', 'Sirf teen values hain, isliye har value ko <b>apni side pehle se pata hai</b>. Ek baar dekhna kaafi hai.'),
+    when: [tr('Very few different values to group', 'Bahut kam alag values ko group karna ho'), tr('Split an array around a pivot, as in quicksort', 'Array ko pivot ke around todna ho, jaise quicksort'), tr('One pass and O(1) space are required', 'One pass aur O(1) space chahiye')],
+    trap: tr('moving mid after a swap with high. The value that just arrived has not been checked yet.', 'high ke saath swap ke baad mid ko aage badhana. Jo value abhi aayi hai woh check hi nahi hui.'),
+  },
+  legend: [['r', '0'], ['n', '1'], ['p', '2']],
+  ask: tr('Look at the value under MID. What do we do?', 'MID wali value dekho. Kya karein?'),
+  choices: [[tr('Swap with low', 'Low se swap'), 'value 0', 'r'], [tr('Leave it, mid →', 'Rehne do, mid →'), 'value 1', 'n'], [tr('Swap with high', 'High se swap'), 'value 2', 'p']],
+  inputs: [{ key: 'nums', label: tr('Only 0, 1, 2 (1 to 10 values)', 'Sirf 0, 1, 2 (1 se 10 values)'), value: '2, 0, 2, 1, 1, 0' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 10, 0, 2) }),
+  random: () => ({ nums: randList(rand(6, 9), 0, 2).join(', ') }),
+  code: `
+void sortColors(int[] nums) {
+    int low = 0, mid = 0;
+    int high = nums.length - 1;
+    while (mid <= high) {
+        if (nums[mid] == 0) {
+            swap(nums, low, mid);  //@zero
+            low++;                 //@zero
+            mid++;                 //@zero
+        } else if (nums[mid] == 1) {
+            mid++;                 //@one
+        } else {
+            swap(nums, mid, high); //@two
+            high--;                //@two
+        }
+    }                              //@done
+}`,
+  run({ nums }) {
+    const S = [], n = nums.length, a = [...nums], ord = a.map((_, i) => i), tone = ['r', 'n', 'p'];
+    let low = 0, mid = 0, high = n - 1;
+    const swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; [ord[i], ord[j]] = [ord[j], ord[i]]; };
+    const zone = (id, i, j, c, t) => j >= i && Tile(id, (X(i, n) + X(j, n)) / 2, 0, (j - i + 1) * 1.08, 1.25, c, { t });
+    const scene = (done) => [
+      zone('z0', 0, low - 1, 'r', '0s'), zone('z1', low, mid - 1, 'n', '1s'), zone('z2', high + 1, n - 1, 'p', '2s'), !done && zone('zu', mid, high, 'y', 'unchecked'),
+      ...Row('v', a, { idx: false, key: (i) => ord[i], c: (i) => tone[a[i]] }),
+      !done && Pin('L', X(low, n), .8, 0, 'LOW', 'a'), !done && Pin('M', X(mid, n), .8, 0, 'MID', 'y'), !done && Pin('H', X(high, n), .8, 0, 'HIGH', 'b'),
+    ];
+    while (mid <= high) {
+      const x = a[mid], v = { low, mid, high, 'nums[mid]': x }, s = scene();
+      if (x === 0) { S.push({ s, v, l: 'zero', c: 'r', p: 0, t: tr('A 0 belongs on the left', '0 ki jagah left mein hai'), m: low === mid ? tr('It is already at the edge of the 0 pile, so it swaps with itself. Both <b>low and mid</b> move on.', 'Yeh pehle se 0 ke dher ke kinare par hai, isliye khud se swap hoga. <b>low aur mid</b> dono aage.') : tr('Swap it with low. What comes back is a <b>1 we already checked</b>, so low and mid both move.', 'Low se swap karo. Badle mein <b>pehle se checked 1</b> aata hai, isliye low aur mid dono aage.') }); swap(low, mid); low++; mid++; }
+      else if (x === 1) { S.push({ s, v, l: 'one', c: 'n', p: 1, t: tr('A 1 belongs in the middle', '1 ki jagah beech mein hai'), m: tr('It is already in the right place. Leave it and only move <b>mid</b>.', 'Yeh pehle se sahi jagah hai. Rehne do, sirf <b>mid</b> aage badhao.') }); mid++; }
+      else { S.push({ s, v, l: 'two', c: 'p', p: 2, t: tr('A 2 belongs on the right', '2 ki jagah right mein hai'), m: mid === high ? tr('This is the last unchecked value and it is in place. Move <b>high</b> back and we are done.', 'Yeh aakhri unchecked value hai aur sahi jagah par hai. <b>high</b> ko peeche karo, kaam khatam.') : tr(`Swap it with high. A new value <b>${a[high]}</b> arrives, so <b>mid stays</b> to check it.`, `High se swap karo. Nayi value <b>${a[high]}</b> aati hai, isliye <b>mid wahin rukta hai</b> use check karne ko.`) }); swap(mid, high); high--; }
+    }
+    S.push({ s: scene(true), v: { answer: `[${a.join(', ')}]` }, l: 'done', c: 'g', t: tr('Sorted in one pass', 'Ek hi pass mein sorted'), m: tr(`mid crossed high, so nothing is unchecked. Result: <b>${a.join(', ')}</b>.`, `mid high ko paar kar gaya, yaani sab check ho gaya. Result: <b>${a.join(', ')}</b>.`) });
+    return S;
+  },
+  unit: 'visits',
+  slow: { name: tr('Count, then rewrite', 'Gino, phir dobara likho'), big: '2 passes', grow: (n) => 2 * n, count: ({ nums }) => 2 * nums.length },
+  fast: { name: tr('Three pointers', 'Teen pointers'), big: '1 pass', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('Every step either moves mid forward or high back, so the unchecked part shrinks by one each time.', 'Har step mein ya mid aage jata hai ya high peeche, isliye unchecked hissa har baar ek kam hota hai.'),
+});
+</script>
+</body>
+</html>

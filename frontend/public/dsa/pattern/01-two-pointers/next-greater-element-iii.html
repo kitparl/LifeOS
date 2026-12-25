@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Next Greater Element III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Next Greater Element III', time: 'O(d)', space: 'O(d)',
+  problem: tr('Use exactly the same digits to make the next bigger number.', 'Theek wahi digits use karke agla bada number banao.'),
+  idea: {
+    title: tr('The smallest possible raise', 'Sabse chhota increment'),
+    story: tr('Your salary is written on number cards. You may only rearrange the cards, and you want the smallest possible raise. Changing a card on the left changes thousands. So change a card as far right as possible, and keep the cards after it as small as possible.', 'Tumhari salary number cards par likhi hai. Sirf cards ki jagah badal sakte ho, aur sabse chhota increment chahiye. Left ka card badloge to hazaaron ka farak. Isliye jitna ho sake right wala card badlo, aur uske baad ke cards sabse chhote order mein rakho.'),
+    map: [[tr('Card that can still go up', 'Card jo badh sakta hai'), tr('<b class="tp">Pivot</b>: smaller than the digit after it', '<b class="tp">Pivot</b>: apne agle digit se chhota')], [tr('Smallest bigger card', 'Sabse chhota bada card'), tr('First bigger digit from the <b class="tb">right</b>', '<b class="tb">Right</b> se pehla bada digit')], [tr('Cards after it, low to high', 'Baad ke cards, chhote se bade'), tr('<b class="tg">Reverse</b> the tail', 'Tail ko <b class="tg">reverse</b>')]],
+    trick: tr('This is <b>Next Permutation</b> on the digits, plus one extra check: the result must fit in a 32-bit int.', 'Yeh digits par <b>Next Permutation</b> hi hai, bas ek extra check: result 32-bit int mein aana chahiye.'),
+    when: [tr('"Same digits, next bigger"', '"Same digits, agla bada"'), tr('A number is really a list of digits', 'Number asal mein digits ki list ho'), tr('Smallest increase is wanted', 'Sabse chhoti badhat chahiye')],
+    trap: tr('forgetting overflow. 1999999999 becomes 9199999999, which is too big for an int, so the answer is −1.', 'overflow bhoolna. 1999999999 se 9199999999 banta hai, jo int mein nahi aata, isliye answer −1.'),
+  },
+  legend: [['a', tr('Scanning', 'Scan')], ['p', 'Pivot'], ['b', tr('Next bigger', 'Agla bada')], ['g', tr('Result', 'Result')]],
+  ask: tr('What is the next move?', 'Agla move kya hai?'),
+  choices: [[tr('← Step left', '← Left jao'), tr('not yet', 'abhi nahi'), 'a'], ['Pivot!', 'd[i] &lt; d[i+1]', 'p'], ['Swap', tr('with next bigger', 'agle bade se'), 'b'], [tr('Reverse tail', 'Tail palto'), tr('make it smallest', 'sabse chhota'), 'g']],
+  inputs: [{ key: 'n', label: tr('n (1 to 2147483647)', 'n (1 se 2147483647)'), value: '230241' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 2147483647) }),
+  random: () => ({ n: String([rand(100, 9999), rand(10000, 999999), rand(100000, 9999999), 1999999999, 54321][rand(0, 4)]) }),
+  code: `
+int nextGreaterElement(int n) {
+    char[] d = String.valueOf(n).toCharArray();
+    int i = d.length - 2;
+    while (i >= 0 && d[i] >= d[i + 1])
+        i--;                          //@i
+    if (i < 0) return -1;             //@none
+    int j = d.length - 1;             //@pivot
+    while (d[j] <= d[i])
+        j--;                          //@j
+    swap(d, i, j);                    //@swap
+    int lo = i + 1, hi = d.length - 1;
+    while (lo < hi)
+        swap(d, lo++, hi--);          //@rev
+    long ans = Long.parseLong(new String(d)); //@fit
+    return ans <= Integer.MAX_VALUE
+            ? (int) ans : -1;         //@fit
+}`,
+  run({ n: num }) {
+    const S = [], a = [...String(num)], n = a.length, ord = a.map((_, i) => i), mn = Math.min(...a.map(Number)), sp = Math.max(1, Math.max(...a.map(Number)) - mn), h = (i) => .7 + ((a[i] - mn) / sp) * 1.1; let i = n - 2, j = -1, piv = -1, tail = false;
+    const swap = (p, q) => { [a[p], a[q]] = [a[q], a[p]]; [ord[p], ord[q]] = [ord[q], ord[p]]; };
+    const scene = (end) => [
+      ...Row('v', a, { bars: true, idx: false, key: (k) => ord[k], c: (k) => (end ? end : k === piv ? 'p' : k === j ? 'b' : tail && k > i ? 'b' : piv < 0 && !tail && i >= 0 && (k === i || k === i + 1) ? 'a' : 'n') }),
+      !end && !tail && piv < 0 && i >= 0 && Pin('I', X(i, n), h(i), 0, 'I', 'a'), !end && piv >= 0 && Pin('I', X(piv, n), h(piv), 0, 'PIVOT', 'p'), !end && j >= 0 && Pin('J', X(j, n), h(j), 0, 'J', 'b'),
+    ];
+    const v = () => ({ i, j: j < 0 ? '–' : j, digits: a.join('') });
+    for (; i >= 0 && a[i] >= a[i + 1]; i--) S.push({ s: scene(), v: v(), e: `${chip(a[i], 'a')}${op('≥')}${chip(a[i + 1], 'a')}`, l: 'i', c: 'a', p: 0, t: tr(`${a[i]} is not smaller than ${a[i + 1]}`, `${a[i]}, ${a[i + 1]} se chhota nahi`), m: tr('The digits from here to the right only fall, so they already form the biggest number they can.', 'Yahan se right tak digits ghat rahe hain, yaani woh pehle se apna sabse bada number bana rahe hain.') });
+    if (i < 0) { S.push({ s: scene('r'), v: { answer: -1 }, l: 'none', c: 'r', t: tr('No bigger number is possible', 'Bada number ban hi nahi sakta'), m: tr(`${n > 1 ? 'The digits never rise from left to right' : 'There is only one digit'}, so ${num} is already the biggest arrangement. Answer: <b>-1</b>.`, `${n > 1 ? 'Digits left se right kahin badhte nahi' : 'Sirf ek digit hai'}, isliye ${num} pehle se sabse bada arrangement hai. Answer: <b>-1</b>.`) }); return S; }
+    S.push({ s: scene(), v: v(), e: `${chip(a[i], 'p')}${op('&lt;')}${chip(a[i + 1], 'a')}`, l: 'pivot', c: 'p', p: 1, t: tr(`${a[i]} is smaller than ${a[i + 1]}. Pivot found`, `${a[i]}, ${a[i + 1]} se chhota. Pivot mila`), m: tr('This digit can go up. All digits on its left stay the same, so the raise is small.', 'Yeh digit badh sakta hai. Left ke saare digits wahi rahenge, isliye badhat chhoti hai.') });
+    piv = i;
+    for (j = n - 1; a[j] <= a[i]; j--) S.push({ s: scene(), v: v(), e: `${chip(a[j], 'b')}${op('≤')}${chip(a[i], 'p')}`, l: 'j', c: 'a', p: 0, t: tr(`${a[j]} is not bigger than ${a[i]}`, `${a[j]}, ${a[i]} se bada nahi`), m: tr('Scan from the right. The first digit bigger than the pivot is the smallest one that works.', 'Right se scan karo. Pivot se bada jo pehla digit mile, wahi sabse chhota sahi digit hai.') });
+    S.push({ s: scene(), v: v(), e: `${chip(a[i], 'p')}${op('↔')}${chip(a[j], 'b')}`, l: 'swap', c: 'b', p: 2, t: tr(`Swap ${a[i]} with ${a[j]}`, `${a[i]} ko ${a[j]} se swap karo`), m: tr(`<b>${a[j]}</b> is the smallest digit bigger than ${a[i]}. The number is now bigger, but not yet by the least amount.`, `<b>${a[j]}</b>, ${a[i]} se bada sabse chhota digit hai. Number bada ho gaya, par abhi sabse kam badhat nahi.`) });
+    swap(i, j); j = -1; piv = -1; tail = true; const t0 = a.slice(i + 1).join('');
+    S.push({ s: scene(), v: v(), l: 'rev', c: 'g', p: 3, t: tr('Reverse the tail', 'Tail ko palto'), m: tr(`After the changed digit we have <b>${t0}</b>, high to low. Reversed: <b>${[...t0].reverse().join('')}</b>, the smallest order.`, `Badle digit ke baad <b>${t0}</b> hai, bade se chhota. Palatne par: <b>${[...t0].reverse().join('')}</b>, sabse chhota order.`) });
+    for (let l = i + 1, r = n - 1; l < r;) swap(l++, r--);
+    const r = +a.join(''), fits = r <= 2147483647;
+    S.push({ s: scene(fits ? 'g' : 'r'), v: { answer: fits ? r : -1 }, l: 'fit', c: fits ? 'g' : 'r', t: fits ? tr(`Next bigger number: ${r}`, `Agla bada number: ${r}`) : tr('Too big for a 32-bit int', '32-bit int ke liye bahut bada'), m: fits ? tr(`Same digits as ${num}, and no other arrangement lies between the two.`, `${num} jaise hi digits, aur dono ke beech koi aur arrangement nahi.`) : tr(`${r} is above 2147483647, so the answer is <b>-1</b>.`, `${r}, 2147483647 se bada hai, isliye answer <b>-1</b> hai.`) });
+    return S;
+  },
+  sizes: [4, 5, 6, 7, 8, 10],
+  unit: tr('numbers / steps', 'numbers / steps'),
+  slow: { name: tr('Try all arrangements', 'Saare arrangements try'), big: 'O(d!)', grow(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count({ n }) { let f = 1; for (let i = 2; i <= String(n).length; i++) f *= i; return f; } },
+  fast: { name: tr('Pivot, swap, reverse', 'Pivot, swap, reverse'), big: 'O(d)', grow: (n) => 2 * n, count: (_, s) => s.length },
+  why: tr('d is the number of digits. Two scans over the digits replace a search through all arrangements.', 'd digits ki ginti hai. Digits par do scan, saare arrangements dhoondne ki jagah.'),
+});
+</script>
+</body>
+</html>

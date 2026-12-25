@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count the Number of Fair Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Fair Pairs', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Count the pairs whose sum lies between lower and upper.', 'Aise pairs gino jinka sum lower aur upper ke beech ho.'),
+  idea: {
+    title: tr('Counting people by height', 'Height se log ginna'),
+    story: tr('How many people are between 150 and 170 cm? Easy way: count everyone up to 170, then subtract everyone below 150. Here we do the same with pairs: count pairs with sum up to "upper", subtract pairs with sum below "lower".', '150 se 170 cm ke beech kitne log hain? Aasaan tareeka: 170 tak ke sab gino, phir 150 se kam wale ghata do. Yahan pairs ke saath wahi: "upper" tak ke pairs gino, "lower" se kam wale ghatao.'),
+    map: [[tr('Everyone up to 170', '170 tak ke sab'), tr('Pairs with sum ≤ <b class="ta">upper</b>', 'Pairs jinka sum ≤ <b class="ta">upper</b>')], [tr('Everyone below 150', '150 se kam wale'), tr('Pairs with sum ≤ <b class="tb">lower − 1</b>', 'Pairs jinka sum ≤ <b class="tb">lower − 1</b>')], [tr('Subtract', 'Ghatao'), tr('<b class="tg">Fair pairs</b>', '<b class="tg">Fair pairs</b>')]],
+    trick: tr('After sorting, if lo + hi fits the limit, then lo with <b>everything up to hi</b> fits too. That is hi − lo pairs in one step.', 'Sorting ke baad agar lo + hi limit mein hai, to lo ke saath <b>hi tak ke saare</b> bhi limit mein hain. Ek step mein hi − lo pairs.'),
+    when: [tr('Count pairs, do not list them', 'Pairs ginne hon, list nahi'), tr('The sum must be in a range', 'Sum ek range mein ho'), tr('Order of the indexes does not matter', 'Indexes ka order matter na kare')],
+    trap: tr('using an int for the count. 100,000 numbers can give 5 billion pairs, so use long.', 'count ke liye int use karna. 100,000 numbers se 5 billion pairs ban sakte hain, long lo.'),
+  },
+  legend: [['a', 'lo'], ['b', 'hi'], ['g', tr('Partners that fit', 'Fit hone wale partners')]],
+  badge: (i) => ['RANGE', `${i.lower} … ${i.upper}`],
+  ask: tr('Compare the sum with the limit. What now?', 'Sum ko limit se compare karo. Ab kya?'),
+  choices: [[tr('Count, lo →', 'Gino, lo →'), 'sum ≤ limit', 'g'], ['← hi', 'sum > limit', 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '0, 1, 7, 4, 4, 5' }, { key: 'lower', label: 'lower', value: '3' }, { key: 'upper', label: 'upper', value: '6' }],
+  parse(r) { const nums = ints(r.nums, 'Numbers', 1, 8, -99, 99), lower = int(r.lower, 'lower', -200, 200), upper = int(r.upper, 'upper', -200, 200); if (lower > upper) throw bad('lower must not be bigger than upper.', 'lower, upper se bada nahi hona chahiye.'); return { nums, lower, upper }; },
+  random() { const l = rand(4, 9); return { nums: randList(rand(5, 7), 0, 9).join(', '), lower: String(l), upper: String(l + rand(1, 5)) }; },
+  code: `
+long countFairPairs(int[] nums,
+                    int lower, int upper) {
+    Arrays.sort(nums);                    //@sort
+    return atMost(nums, upper)            //@done
+         - atMost(nums, lower - 1);       //@second,done
+}
+long atMost(int[] nums, int limit) {
+    long count = 0;
+    int lo = 0, hi = nums.length - 1;
+    while (lo < hi) {
+        if (nums[lo] + nums[hi] <= limit) {
+            count += hi - lo;             //@add
+            lo++;                         //@add
+        } else {
+            hi--;                         //@hi
+        }
+    }
+    return count;                         //@second,done
+}`,
+  run({ nums, lower, upper }) {
+    const S = [], n = nums.length, ord = nums.map((_, i) => i); let a = [...nums], lo = -1, hi = -1, count = 0, limit = upper, first = null;
+    const mn = Math.min(...nums), sp = Math.max(1, Math.max(...nums) - mn), h = (i) => .7 + ((a[i] - mn) / sp) * 1.1;
+    const scene = (fit) => [
+      ...Row('v', a, { bars: true, key: (i) => ord[i], c: (i) => (lo < 0 ? 'n' : i === lo ? 'a' : fit && i > lo && i <= hi ? 'g' : i === hi ? 'b' : 'n') }).map((b, q) => (b.k === 'box' && lo >= 0 && ((q >> 1) < lo || (q >> 1) > hi) ? { ...b, o: .16 } : b)),
+      lo >= 0 && Pin('L', X(lo, n), h(lo), 0, 'LO', 'a'), lo >= 0 && Pin('H', X(hi, n), h(hi), 0, 'HI', 'b'),
+      Box('c1', -1.5, -1.6, 1.4, first ?? (limit === upper && lo >= 0 ? count : '?'), first != null ? 'a' : 'n', { w: 1.6, h: .7 }), Box('c2', 1.5, -1.6, 1.4, first != null ? count : '?', first != null ? 'b' : 'n', { w: 1.6, h: .7 }), Text('t1', -1.5, -1.75, 2.2, `sum ≤ ${upper}`, 'a', { size: .3 }), Text('t2', 1.5, -1.75, 2.2, `sum ≤ ${lower - 1}`, 'b', { size: .3 }), Text('mi', 0, -1.25, 1.4, '−', 'm', { size: .5 }),
+    ];
+    S.push({ s: scene(), v: { limit: '–', lo: '–', hi: '–', count: 0 }, l: 'sort', c: 'n', p: 0, q: tr('How do we make counting easy?', 'Ginna aasaan kaise banayein?'), ch: [[tr('Sort, then count twice', 'Sort karo, phir do baar gino'), '≤ upper, ≤ lower − 1', 'g'], [tr('Check every pair', 'Har pair check karo'), 'O(n²)', 'n']], t: tr('Sort first. Then answer two easier questions', 'Pehle sort. Phir do aasaan sawal'), m: tr(`Pairs with sum ≤ <b>${upper}</b>, minus pairs with sum ≤ <b>${lower - 1}</b>. What remains lies in the range.`, `Sum ≤ <b>${upper}</b> wale pairs, minus sum ≤ <b>${lower - 1}</b> wale. Jo bacha woh range mein hai.`) });
+    ord.sort((x, y) => nums[x] - nums[y] || x - y); a = ord.map((i) => nums[i]);
+    const pass = () => {
+      count = 0; lo = 0; hi = n - 1;
+      while (lo < hi) {
+        const sum = a[lo] + a[hi], ok = sum <= limit, e = `${chip(a[lo], 'a')}${op('+')}${chip(a[hi], 'b')}${op('=')}${chip(sum)}${chip(`${ok ? '≤' : '&gt;'} ${limit}`, 'p')}`, v = { limit, lo, hi, count };
+        if (ok) { S.push({ s: scene(true), v, e, l: 'add', c: 'g', p: 0, t: tr(`Fits. Add ${hi - lo} pair${hi - lo > 1 ? 's' : ''} at once`, `Fit hai. Ek saath ${hi - lo} pair jodo`), m: tr(`All green numbers are ≤ ${a[hi]}, so each of them also fits with <b>${a[lo]}</b>. Count: <b>${count + hi - lo}</b>.`, `Saare green numbers ≤ ${a[hi]} hain, isliye har ek <b>${a[lo]}</b> ke saath fit hai. Count: <b>${count + hi - lo}</b>.`) }); count += hi - lo; lo++; }
+        else { S.push({ s: scene(), v, e, l: 'hi', c: 'b', p: 1, t: tr(`Too big. Drop ${a[hi]}`, `Zyada hai. ${a[hi]} hatao`), m: tr(`Even with ${a[lo]}, the smallest left, ${a[hi]} breaks the limit ${limit}. It fits with nobody.`, `Sabse chhote bache ${a[lo]} ke saath bhi ${a[hi]} limit ${limit} todta hai. Yeh kisi ke saath fit nahi.`) }); hi--; }
+      }
+    };
+    pass(); const A = count; lo = hi = -1; first = A; count = 0; limit = lower - 1;
+    S.push({ s: scene(), v: { limit, lo: 0, hi: n - 1, count: 0 }, l: 'second', c: 'p', p: 0, q: tr('First count is ready. What now?', 'Pehla count taiyaar hai. Ab kya?'), ch: [[tr('Count again', 'Phir se gino'), `limit ${lower - 1}`, 'b'], [tr('Return it', 'Return karo'), tr('finished', 'ho gaya'), 'n']], t: tr(`${A} pair${A === 1 ? '' : 's'} up to ${upper}. Now count the small ones`, `${upper} tak ${A} pair. Ab chhote wale gino`), m: tr(`Some of these are below ${lower}. Run the same walk with the limit <b>${lower - 1}</b> to find how many.`, `Inme se kuch ${lower} se kam hain. Kitne, yeh jaanne ke liye limit <b>${lower - 1}</b> ke saath wahi walk karo.`) });
+    pass(); const B = count; lo = hi = -1;
+    S.push({ s: scene(), v: { answer: A - B }, e: `${chip(A, 'a')}${op('−')}${chip(B, 'b')}${op('=')}${chip(A - B, 'g')}`, l: 'done', c: A - B ? 'g' : 'r', t: tr(`${A - B} fair pair${A - B === 1 ? '' : 's'}`, `${A - B} fair pair`), m: tr(`${A} pair${A === 1 ? '' : 's'} up to ${upper}, minus ${B} below ${lower}. Exactly <b>${A - B}</b> lie in the range.`, `${upper} tak ${A} pair, minus ${lower} se kam wale ${B}. Range mein theek <b>${A - B}</b> hain.`) });
+    return S;
+  },
+  unit: tr('sums checked', 'sums check kiye'),
+  slow: { name: tr('Check every pair', 'Har pair check karo'), big: 'O(n²)', grow: (n) => n * (n - 1) / 2, count: ({ nums: { length: n } }) => n * (n - 1) / 2 },
+  fast: { name: tr('Sort + two walks', 'Sort + do walks'), big: 'O(n log n)', grow: (n) => 2 * n + n * Math.log2(n), count: (_, s) => s.filter((x) => x.e).length - 1 },
+  why: tr('One comparison counts a whole group of pairs. For tiny inputs both are similar, but at 100,000 numbers the gap is huge.', 'Ek comparison pairs ka poora group gin leta hai. Chhote input mein dono same lagte hain, par 100,000 numbers par bahut bada farak hai.'),
+});
+</script>
+</body>
+</html>

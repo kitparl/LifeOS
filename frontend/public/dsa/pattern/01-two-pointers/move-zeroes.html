@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Move Zeroes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Move Zeroes', time: 'O(n)', space: 'O(1)',
+  problem: tr('Push all zeros to the end. The other numbers keep their order.', 'Saare zero end mein bhejo. Baaki numbers ka order wahi rahe.'),
+  idea: {
+    title: tr('Empty seats in a cinema row', 'Cinema row ki khaali seats'),
+    story: tr('People sit in a row with empty seats between them. You want everyone at the front, in the same order. One helper stands at the first empty seat. Another walks along the row, and every time they meet a person, that person moves to the helper\'s seat. The empty seats drift to the back by themselves.', 'Log row mein baithe hain, beech mein khaali seats hain. Sabko aage lana hai, order wahi. Ek helper pehli khaali seat par khada hai. Doosra row mein chalta hai, aur jab bhi koi insaan mile, use helper wali seat par bhej deta hai. Khaali seats apne aap peeche chali jati hain.'),
+    map: [[tr('First empty seat', 'Pehli khaali seat'), '<b class="tb">k</b>'], [tr('Helper who walks', 'Chalne wala helper'), '<b class="ta">i</b>'], [tr('A person moves up', 'Insaan aage aaya'), tr('Swap <b>nums[k]</b> and <b>nums[i]</b>', '<b>nums[k]</b> aur <b>nums[i]</b> swap')]],
+    trick: tr('Do not chase the zeros. Move the <b>non-zeros forward</b> and the zeros end up at the back for free.', 'Zeros ke peeche mat bhaago. <b>Non-zeros ko aage</b> lao, zeros khud peeche pahunch jayenge.'),
+    when: [tr('Move one kind of item to one side', 'Ek kism ke items ek side karne hon'), tr('The order of the others must stay', 'Baaki ka order wahi rehna chahiye'), tr('In place with few writes', 'In place, kam writes mein')],
+    trap: tr('swapping zeros with the last element. That breaks the order of the other numbers.', 'zero ko last element se swap karna. Isse baaki numbers ka order toot jata hai.'),
+  },
+  legend: [['a', 'i'], ['b', 'k'], ['g', tr('Settled', 'Set ho gaya')], ['m', tr('Zero', 'Zero')]],
+  ask: tr('Look at nums[i]. What now?', 'nums[i] dekho. Ab kya?'),
+  choices: [[tr('Swap to k', 'k par swap'), tr('not zero, k++', 'zero nahi, k++'), 'g'], [tr('Just walk on', 'Bas aage chalo'), tr('it is a zero', 'yeh zero hai'), 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '0, 1, 0, 3, 12' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, -999, 999) }),
+  random: () => ({ nums: Array.from({ length: rand(6, 9) }, () => (Math.random() < .4 ? 0 : rand(1, 20))).join(', ') }),
+  code: `
+void moveZeroes(int[] nums) {
+    int k = 0;
+    for (int i = 0; i < nums.length; i++) {
+        if (nums[i] != 0) {
+            int tmp = nums[k];    //@swap
+            nums[k] = nums[i];    //@swap
+            nums[i] = tmp;        //@swap
+            k++;                  //@swap
+        }                         //@zero
+    }
+}                                 //@done`,
+  run({ nums }) {
+    const S = [], n = nums.length, a = [...nums], ord = a.map((_, i) => i); let k = 0, i = 0;
+    const scene = (end) => [...Row('v', a, { key: (q) => ord[q], c: (q) => (q < k ? 'g' : !end && q === i ? 'a' : 'n') }).map((b) => (b.k === 'box' && +b.t === 0 ? { ...b, h: .5 } : b)), k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), !end && Pin('I', X(i, n), a[i] ? .8 : .5, 0, 'I', 'a'), !end && Pin('K', X(k, n), a[k] ? .8 : .5, 0, 'K', 'b')];
+    for (; i < n; i++) {
+      const v = { i, k, 'nums[i]': a[i], 'nums[k]': a[k] };
+      if (!a[i]) S.push({ s: scene(), v, l: 'zero', c: 'n', p: 1, t: tr('A zero. Leave it', 'Zero hai. Rehne do'), m: k === i ? tr('k stays here too: this is now the first place that a number can take.', 'k bhi yahin rukta hai: yeh ab pehli jagah hai jahan koi number aa sakta hai.') : tr('Only i walks on. k still marks the first zero.', 'Sirf i aage chalta hai. k abhi bhi pehle zero par hai.') });
+      else { S.push({ s: scene(), v, e: k === i ? undefined : `${chip(a[k])}${op('↔')}${chip(a[i], 'a')}`, l: 'swap', c: 'g', p: 0, t: k === i ? tr(`${a[i]} is already in place`, `${a[i]} pehle se sahi jagah`) : tr(`Bring ${a[i]} to place ${k}`, `${a[i]} ko place ${k} par lao`), m: k === i ? tr('No zero is in front of it, so it swaps with itself. Both pointers move on.', 'Iske aage koi zero nahi, isliye khud se swap hota hai. Dono pointers aage.') : tr('It swaps with the first zero. The number goes forward and the zero goes back.', 'Yeh pehle zero se swap hota hai. Number aage, zero peeche.') }); [a[k], a[i]] = [a[i], a[k]]; [ord[k], ord[i]] = [ord[i], ord[k]]; k++; }
+    }
+    S.push({ s: scene(true), v: { answer: `[${a.join(', ')}]` }, l: 'done', c: 'g', t: tr('All zeros are at the end', 'Saare zero end mein'), m: tr(`Result: <b>${a.join(', ')}</b>. ${k} number${k === 1 ? '' : 's'} came forward in the original order.`, `Result: <b>${a.join(', ')}</b>. ${k} numbers purane order mein hi aage aaye.`) });
+    return S;
+  },
+  unit: tr('moves', 'moves'),
+  slow: { name: tr('Remove each zero and shift', 'Har zero hatao aur shift'), big: 'O(n²)', grow: (n) => n * n / 4, count({ nums }) { let c = nums.length; nums.forEach((v, i) => { if (!v) c += nums.length - i - 1; }); return c; } },
+  fast: { name: 'Two pointers', big: 'O(n)', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('Each number makes at most one jump, straight to its final place.', 'Har number zyada se zyada ek jump leta hai, seedha apni final jagah par.'),
+});
+</script>
+</body>
+</html>

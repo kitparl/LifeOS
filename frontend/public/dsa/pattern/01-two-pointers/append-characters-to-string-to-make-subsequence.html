@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Append to Make Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Append to Make Subsequence', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('How few letters must be added at the end of s so that t is hidden inside it?', 's ke end mein kam se kam kitne letters jodein ki t uske andar chhupa mile?'),
+  idea: {
+    title: tr('Shopping list in a one-way market', 'One-way market mein shopping list'),
+    story: tr('You walk through a one-way market with a shopping list t. You must buy things in list order and cannot walk back. Buy the next item as soon as you see it. When the market ends, whatever is still on the list has to be ordered separately.', 'Tum shopping list t lekar one-way market mein chal rahe ho. Cheezein list ke order mein hi leni hain aur wapas nahi ja sakte. Agla item dikhte hi le lo. Market khatam hone par list mein jo bacha, woh alag se mangana padega.'),
+    map: [[tr('Stalls you pass', 'Raaste ki dukaanein'), tr('Letters of <b class="ta">s</b>, pointer i', '<b class="ta">s</b> ke letters, pointer i')], [tr('Next item on the list', 'List ka agla item'), tr('<b class="tb">t[j]</b>', '<b class="tb">t[j]</b>')], [tr('Items still missing', 'Jo items bach gaye'), tr('<b class="tg">t.length − j</b>, the answer', '<b class="tg">t.length − j</b>, yahi answer')]],
+    trick: tr('Taking a match <b>as early as possible</b> is never worse: it leaves more of s for the rest of t.', 'Match <b>jitna jaldi ho sake</b> lena kabhi nuksaan nahi deta: t ke baaki letters ke liye zyada s bachta hai.'),
+    when: [tr('One text must appear inside another, in order', 'Ek text doosre ke andar order mein chahiye'), tr('Letters may be skipped but not reordered', 'Letters skip ho sakte hain, order nahi badalta'), tr('You add only at the end', 'Sirf end mein jodna ho')],
+    trap: tr('looking for t as one connected piece. A subsequence may have gaps.', 't ko ek jude hue tukde ki tarah dhoondna. Subsequence mein gaps ho sakte hain.'),
+  },
+  legend: [['a', 'i (s)'], ['b', 'j (t)'], ['g', 'Match'], ['p', tr('Added', 'Joda')]],
+  ask: tr('Does s[i] match t[j]?', 'Kya s[i], t[j] se match karta hai?'),
+  choices: [[tr('Match', 'Match'), tr('i and j move', 'i aur j dono aage'), 'g'], [tr('Skip it', 'Skip karo'), tr('only i moves', 'sirf i aage'), 'a'], [tr('Append the rest', 'Baaki jodo'), tr('s is finished', 's khatam'), 'p']],
+  inputs: [{ key: 's', label: tr('s (a-z, up to 9)', 's (a-z, 9 tak)'), value: 'coaching' }, { key: 't', label: tr('t (a-z, up to 7)', 't (a-z, 7 tak)'), value: 'coding' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 9), t: letters(r.t, 't', 1, 7) }),
+  random: () => { const p = [['coaching', 'coding'], ['travel', 'tale'], ['keyboard', 'kebab'], ['planet', 'plenty'], ['winter', 'write'], ['orange', 'range'], ['abcde', 'a'], ['z', 'abcde'], ['garden', 'grade']][rand(0, 8)]; return { s: p[0], t: p[1] }; },
+  code: `
+int appendCharacters(String s, String t) {
+    int i = 0, j = 0;
+    while (i < s.length() && j < t.length()) {
+        if (s.charAt(i) == t.charAt(j))
+            j++;                  //@hit
+        i++;                      //@hit,skip
+    }
+    return t.length() - j;        //@done
+}`,
+  run({ s, t }) {
+    const S = [], n = s.length, m = t.length, N = n + m, got = {}; let i = 0, j = 0;
+    { let q = 0; for (const c of s) if (c === t[q]) q++; }
+    let q = 0; for (const c of s) if (q < m && c === t[q]) q++;
+    const extra = m - q, W = Math.max(n + extra, m), at = (k) => X(k, W);
+    const scene = (end) => [
+      ...[...s].map((c, k) => Box(`s${k}`, at(k), 1.5, -1, c, got[k] != null ? 'g' : k === i ? 'a' : 'n', k < i && got[k] == null ? { o: .3 } : {})),
+      ...[...t].map((c, k) => (end && k >= j ? Box(`t${k}`, at(n + k - j), 1.5, -1, c, 'p') : Box(`t${k}`, at(k), 0, 1.2, c, k < j ? 'g' : k === j ? 'b' : 'n'))),
+      ...Object.entries(got).filter(([, k]) => !end || k < j).map(([a, b]) => Link(`l${a}`, `s${a}`, `t${b}`, 'g', { line: true, fade: .6 })),
+      Text('ls', at(0) - 1, 1.9, -1, 's', 'a', { size: .4 }), Text('lt', at(0) - 1, .4, 1.2, 't', 'b', { size: .4 }), !end && i < n && Pin('I', at(i), 2.3, -1, 'I', 'a'), !end && j < m && Pin('J', at(j), .8, 1.2, 'J', 'b'),
+    ];
+    const v = () => ({ i, j, 's[i]': s[i] ?? 'end', 't[j]': t[j] ?? 'end' });
+    while (i < n && j < m) {
+      const e = `${chip(s[i], 'a')}${op(s[i] === t[j] ? '=' : '≠')}${chip(t[j], 'b')}`;
+      if (s[i] === t[j]) { S.push({ s: scene(), v: v(), e, l: 'hit', c: 'g', p: 0, t: tr(`Found ${t[j]}. Take it`, `${t[j]} mil gaya. Le lo`), m: tr(`${j + 1} of ${m} letters of t are now covered. Both pointers move on.`, `t ke ${m} mein se ${j + 1} letter mil gaye. Dono pointers aage.`) }); got[i] = j; i++; j++; }
+      else { S.push({ s: scene(), v: v(), e, l: 'skip', c: 'a', p: 1, t: tr(`${s[i]} is not ${t[j]}. Skip it`, `${s[i]}, ${t[j]} nahi hai. Skip karo`), m: tr(`We still wait for <b>${t[j]}</b>. Only the pointer in s moves.`, `Hum abhi bhi <b>${t[j]}</b> ka wait kar rahe hain. Sirf s wala pointer aage.`) }); i++; }
+    }
+    const left = t.slice(j);
+    if (left) S.push({ s: scene(), v: v(), e: `${chip(m)}${op('−')}${chip(j, 'b')}${op('=')}${chip(m - j, 'p')}`, l: 'done', c: 'p', p: 2, t: tr('s is over. Append what is missing', 's khatam. Jo bacha woh jodo'), m: tr(`t still needs <b>"${left}"</b>. These letters go to the end of s.`, `t ko abhi <b>"${left}"</b> chahiye. Yeh letters s ke end mein lagenge.`) });
+    S.push({ s: scene(true), v: { answer: m - j }, l: 'done', c: 'g', t: left ? tr(`Append ${m - j} letter${m - j > 1 ? 's' : ''}`, `${m - j} letter jodne honge`) : tr('Nothing to append', 'Kuch jodna nahi'), m: left ? tr(`"${s}<b>${left}</b>" now contains "${t}" in order. Answer: <b>${m - j}</b>.`, `"${s}<b>${left}</b>" ke andar ab "${t}" order mein hai. Answer: <b>${m - j}</b>.`) : tr(`"${t}" is already inside "${s}". Answer: <b>0</b>.`, `"${t}" pehle se "${s}" ke andar hai. Answer: <b>0</b>.`) });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Restart for every ending', 'Har ending ke liye dobara'), big: 'O(n·m)', grow: (n) => n * n / 2, count({ s, t }) { let c = 0; for (let x = 0; x <= t.length; x++) { const p = t.slice(0, t.length - x); let j = 0; for (const ch of s) { if (j === p.length) break; c++; if (ch === p[j]) j++; } if (j === p.length) break; } return c; } },
+  fast: { name: tr('One walk, two pointers', 'Ek walk, two pointers'), big: 'O(n + m)', grow: (n) => n, count: (_, s) => s.filter((x) => x.p < 2).length },
+  why: tr('A single walk already tells how much of t fits, so there is no need to test shorter endings one by one.', 'Ek hi walk bata deti hai ki t ka kitna hissa fit hota hai, chhote endings ek-ek karke test nahi karne padte.'),
+});
+</script>
+</body>
+</html>

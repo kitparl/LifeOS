@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Element · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Element', time: 'O(n)', space: 'O(1)',
+  problem: tr('Remove every copy of val in place and return how many numbers stay.', 'val ki har copy in place hatao aur batao kitne numbers bache.'),
+  idea: {
+    title: tr('Tidying a bookshelf', 'Bookshelf saaf karna'),
+    story: tr('You check a shelf book by book. Your right hand picks up each book. If it is a keeper, it goes to the next free place on the left, held by your left hand. If not, you ignore it. In the end the left part of the shelf holds only keepers, with no gaps.', 'Shelf ki kitaabein ek-ek karke dekhte ho. Right haath kitaab uthata hai. Rakhni ho to left mein agli khaali jagah par, jahan left haath hai. Nahi rakhni to chhod do. End mein shelf ke left hisse mein sirf kaam ki kitaabein hain, bina gap ke.'),
+    map: [[tr('Hand that checks', 'Check karne wala haath'), tr('<b class="ta">read</b> moves every time', '<b class="ta">read</b> har baar chalta hai')], [tr('Next free place', 'Agli khaali jagah'), tr('<b class="tb">k</b> moves only for keepers', '<b class="tb">k</b> sirf rakhne par chalta hai')], [tr('Tidy part of the shelf', 'Saaf hissa'), tr('<b class="tg">nums[0 … k−1]</b>', '<b class="tg">nums[0 … k−1]</b>')]],
+    trick: tr('Do not delete anything. Just <b>overwrite the front</b> with the numbers you keep. What is left behind k does not matter.', 'Kuch delete mat karo. Rakhne wale numbers se <b>aage ka hissa overwrite</b> karo. k ke baad jo bacha uska matlab nahi.'),
+    when: [tr('Filter an array in place', 'Array ko in place filter karna ho'), tr('The answer is the first k places', 'Answer pehli k jagah mein chahiye'), tr('Remove duplicates, move zeroes and similar', 'Duplicates hatao, zero khiskao, aise sawal')],
+    trap: tr('shifting the whole array for every removal. That costs O(n²).', 'har baar hatane par poora array shift karna. Isme O(n²) lagta hai.'),
+  },
+  legend: [['a', 'read'], ['b', 'k'], ['g', tr('Kept', 'Rakha')], ['r', 'val']],
+  badge: (i) => ['VAL', i.val],
+  ask: tr('Look at the number under READ. Keep it?', 'READ wala number dekho. Rakhna hai?'),
+  choices: [[tr('Keep it', 'Rakho'), tr('copy to k, k++', 'k par copy, k++'), 'g'], [tr('Skip it', 'Chhodo'), tr('it equals val', 'yeh val hai'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '0, 1, 2, 2, 3, 0, 4, 2' }, { key: 'val', label: 'val', value: '2' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, 0, 50), val: int(r.val, 'val', 0, 100) }),
+  random: () => ({ nums: randList(rand(5, 8), 1, 5).join(', '), val: String(rand(1, 5)) }),
+  code: `
+int removeElement(int[] nums, int val) {
+    int k = 0;
+    for (int read = 0; read < nums.length; read++) {
+        if (nums[read] != val) {
+            nums[k] = nums[read];  //@keep
+            k++;                   //@keep
+        }                          //@skip
+    }
+    return k;                      //@done
+}`,
+  run({ nums, val }) {
+    const S = [], n = nums.length, a = [...nums]; let k = 0, read = 0;
+    const scene = (copy, end) => [
+      ...Row('v', a, { c: (i) => (i < k ? 'g' : end ? 'n' : i === read ? (a[i] === val ? 'r' : 'a') : 'n') }).map((b) => (b.k === 'box' && ((end && +b.id.slice(1) >= k) || (!end && +b.id.slice(1) >= k && +b.id.slice(1) < read)) ? { ...b, o: .25 } : b)),
+      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), copy && k !== read && Link('cp', `v${read}`, `v${k}`, 'g', { bend: .45, flow: true, fade: 3 }), !end && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
+    ];
+    for (; read < n; read++) {
+      const x = a[read], v = { read, k, 'nums[read]': x };
+      if (x === val) S.push({ s: scene(), v, l: 'skip', c: 'r', p: 1, t: tr(`${x} is val. Skip it`, `${x} hi val hai. Chhodo`), m: tr('Only <b>read</b> moves on. k stays, so a later keeper will take this free place.', 'Sirf <b>read</b> aage jata hai. k wahin rehta hai, baad mein koi rakhne wala number yeh jagah lega.') });
+      else { S.push({ s: scene(true), v, l: 'keep', c: 'g', p: 0, t: tr(`Keep ${x}`, `${x} ko rakho`), m: k === read ? tr(`It is already at place ${k}. Both pointers move on.`, `Yeh pehle se place ${k} par hai. Dono pointers aage.`) : tr(`Copy it to place <b>${k}</b>, the next free place in front. Then k moves on.`, `Ise place <b>${k}</b> par copy karo, aage ki agli khaali jagah. Phir k aage.`) }); a[k++] = x; }
+    }
+    S.push({ s: scene(false, true), v: { answer: k, front: `[${a.slice(0, k).join(', ')}]` }, l: 'done', c: 'g', t: tr(`k = ${k} number${k === 1 ? '' : 's'} stay`, `k = ${k} numbers bache`), m: k ? tr(`The first ${k} place${k > 1 ? 's are' : ' is'} <b>${a.slice(0, k).join(', ')}</b>. The faded rest is ignored.`, `Pehli ${k} jagah: <b>${a.slice(0, k).join(', ')}</b>. Baaki faded hissa ignore hota hai.`) : tr('Every number was equal to val, so nothing stays.', 'Har number val ke barabar tha, isliye kuch nahi bacha.') });
+    return S;
+  },
+  unit: tr('array writes / reads', 'array writes / reads'),
+  slow: { name: tr('Shift the rest each time', 'Har baar baaki shift karo'), big: 'O(n²)', grow: (n) => n * n / 4, count({ nums, val }) { let c = 0; const a = [...nums]; for (let i = 0; i < a.length;) { c++; if (a[i] === val) { c += a.length - i - 1; a.splice(i, 1); } else i++; } return c; } },
+  fast: { name: tr('Read and write pointers', 'Read aur write pointers'), big: 'O(n)', grow: (n) => n, count: ({ nums }) => nums.length },
+  why: tr('Each number is read once and written at most once, however many copies of val there are.', 'Har number ek baar padha aur zyada se zyada ek baar likha jata hai, val ki kitni bhi copies hon.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotate Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rotate Array', time: 'O(n)', space: 'O(1)',
+  problem: tr('Move the last k numbers to the front, in place.', 'Aakhri k numbers ko aage lao, in place.'),
+  idea: {
+    title: tr('Turning a train around', 'Train ko palatna'),
+    story: tr('The last k coaches must come to the front. Flip the whole train: now they are in front, but every coach order is backwards. So flip the front part, then flip the back part. Both groups read correctly again, and nobody needed a second track.', 'Aakhri k dibbe aage aane chahiye. Poori train palto: ab woh aage hain, par order ulta hai. To aage wala hissa palto, phir peeche wala hissa palto. Dono group phir se seedhe, aur doosri track nahi lagi.'),
+    map: [[tr('Flip the whole train', 'Poori train palto'), 'reverse <b class="tp">0 … n−1</b>'], [tr('Fix the front group', 'Aage wala group theek karo'), 'reverse <b class="ta">0 … k−1</b>'], [tr('Fix the back group', 'Peeche wala group theek karo'), 'reverse <b class="tb">k … n−1</b>']],
+    trick: tr('Two flips cancel out. The first flip moves the groups to the right side, the second one <b>repairs the order</b> inside each group.', 'Do baar palatna matlab seedha. Pehla flip groups ko sahi side le jata hai, doosra har group ka <b>order theek</b> karta hai.'),
+    when: [tr('Rotate an array or string', 'Array ya string rotate karni ho'), tr('Swap two neighbouring blocks', 'Do paas-paas ke blocks badalne hon'), tr('O(1) extra space is asked', 'O(1) extra space maanga ho')],
+    trap: tr('forgetting <b>k % n</b>. Rotating 7 numbers by 10 is the same as rotating by 3.', '<b>k % n</b> bhoolna. 7 numbers ko 10 baar rotate karna 3 baar rotate karne jaisa hai.'),
+  },
+  legend: [['a', tr('Last k numbers', 'Aakhri k numbers')], ['b', tr('The others', 'Baaki')], ['g', tr('In place', 'Sahi jagah')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Which part gets flipped now?', 'Ab kaunsa hissa palatna hai?'),
+  choices: [['1 Flip all', '0 … n−1', 'p'], ['2 Flip front', '0 … k−1', 'a'], ['3 Flip back', 'k … n−1', 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '1, 2, 3, 4, 5, 6, 7' }, { key: 'k', label: 'k', value: '3' }],
+  parse: (r) => ({ nums: ints(r.nums, 'Numbers', 1, 9, -999, 999), k: int(r.k, 'k', 0, 100000) }),
+  random() { const n = rand(5, 8); return { nums: randList(n, 1, 30).join(', '), k: String(rand(1, n + 3)) }; },
+  code: `
+void rotate(int[] nums, int k) {
+    int n = nums.length;
+    k %= n;                       //@mod
+    reverse(nums, 0, n - 1);      //@all
+    reverse(nums, 0, k - 1);      //@front
+    reverse(nums, k, n - 1);      //@back
+}
+void reverse(int[] nums, int lo, int hi) {
+    while (lo < hi) {
+        int tmp = nums[lo];       //@swap
+        nums[lo++] = nums[hi];    //@swap
+        nums[hi--] = tmp;         //@swap
+    }
+}`,
+  run({ nums, k: K }) {
+    const S = [], n = nums.length, k = K % n, a = [...nums], ord = a.map((_, i) => i), fin = new Set(); let lo = -1, hi = -1;
+    const scene = (end) => [
+      ...Row('v', a, { key: (i) => ord[i], c: (i) => (end || fin.has(i) ? 'g' : ord[i] >= n - k ? 'a' : 'b') }), lo >= 0 && Tile('t', (X(lo, n) + X(hi, n)) / 2, 0, (hi - lo + 1) * 1.08, 1.25, 'p'),
+      lo >= 0 && Pin('L', X(lo, n), .8, 0, 'LO', 'p'), lo >= 0 && Pin('H', X(hi, n), .8, 0, 'HI', 'p'),
+    ];
+    const v = () => ({ k, lo: lo < 0 ? '–' : lo, hi: hi < 0 ? '–' : hi });
+    S.push({ s: scene(), v: v(), e: `${chip(K, 'p')}${op('%')}${chip(n)}${op('=')}${chip(k, 'a')}`, l: 'mod', c: 'p', p: k ? 0 : 1, q: tr('Is there anything to rotate?', 'Kya kuch rotate karna hai?'), ch: [[tr(`Yes, by k % n`, `Haan, k % n se`), tr('real shift', 'asli shift'), 'a'], [tr('No, full circle', 'Nahi, poora chakkar'), 'k % n = 0', 'n']], t: k === K ? tr(`${k} number${k === 1 ? '' : 's'} must come to the front`, `${k} number aage aane chahiye`) : tr(`k = ${K} is the same as ${k}`, `k = ${K} matlab ${k} hi`), m: k ? tr(`After ${n} steps the array is back where it started, so only the remainder <b>${k}</b> counts.`, `${n} steps ke baad array wapas wahi ho jata hai, isliye sirf remainder <b>${k}</b> count hota hai.`) : tr('A full circle changes nothing. The flips below just cancel each other out.', 'Poore chakkar se kuch nahi badalta. Neeche ke flips ek doosre ko cancel kar dete hain.') });
+    const names = [[tr('Flip everything', 'Sab palto'), tr('The wanted numbers travel to the front. Their order is backwards for now.', 'Jo numbers chahiye woh aage aa rahe hain. Order abhi ulta hai.')], [tr('Flip the front group back', 'Aage wale group ko seedha karo'), tr(`The first ${k} place${k === 1 ? ' holds' : 's hold'} the right numbers, only backwards. Flip repairs them.`, `Pehli ${k} jagah par sahi numbers hain, bas ulte. Flip unhe theek karta hai.`)], [tr('Flip the back group back', 'Peeche wale group ko seedha karo'), tr('The other numbers are backwards too. One last flip.', 'Baaki numbers bhi ulte hain. Ek aakhri flip.')]];
+    [[0, n - 1, 'all'], [0, k - 1, 'front'], [k, n - 1, 'back']].forEach(([x, y, tag], ph) => {
+      for (lo = x, hi = y; lo < hi; lo++, hi--) { S.push({ s: scene(), v: v(), e: `${chip(a[lo])}${op('↔')}${chip(a[hi])}`, l: [tag, 'swap'], c: 'pab'[ph], p: ph, t: names[ph][0], m: names[ph][1] }); [a[lo], a[hi]] = [a[hi], a[lo]]; [ord[lo], ord[hi]] = [ord[hi], ord[lo]]; if (ph) fin.add(lo).add(hi); }
+      if (ph) for (let q = x; q <= y; q++) fin.add(q);
+    });
+    lo = hi = -1;
+    S.push({ s: scene(true), v: { answer: `[${a.join(', ')}]` }, l: 'back', c: 'g', t: tr('Rotated!', 'Rotate ho gaya!'), m: tr(`Result: <b>${a.join(', ')}</b>. Three flips and no second array.`, `Result: <b>${a.join(', ')}</b>. Teen flips, doosra array nahi laga.`) });
+    return S;
+  },
+  unit: tr('moves', 'moves'),
+  slow: { name: tr('Shift by one, k times', 'Ek-ek karke k baar shift'), big: 'O(n·k)', grow: (n) => n * n / 2, count: ({ nums: { length: n }, k }) => n * (k % n) },
+  fast: { name: tr('Three flips', 'Teen flips'), big: 'O(n)', grow: (n) => n, count: (_, s) => s.length - 2 },
+  why: tr('Every number is swapped at most twice, no matter how large k is.', 'Har number zyada se zyada do baar swap hota hai, k kitna bhi bada ho.'),
+});
+</script>
+</body>
+</html>

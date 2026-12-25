@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Compare Version Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Compare Version Numbers', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Which app version is newer? Compare part by part.', 'Kaunsa app version naya hai? Part by part compare karo.'),
+  idea: {
+    title: tr('Comparing two addresses', 'Do address compare karna'),
+    story: tr('Version 1.10 means "house 1, floor 10". You compare house with house first. Only if they are equal do you look at the floor. Floor 10 is above floor 2, even though the text "10" starts with a smaller digit. And if no floor is written, it is the ground floor, 0.', 'Version 1.10 matlab "ghar 1, floor 10". Pehle ghar ko ghar se compare karo. Same ho tabhi floor dekho. Floor 10, floor 2 se upar hai, chahe "10" ka pehla digit chhota ho. Aur floor likha hi na ho to ground floor, yaani 0.'),
+    map: [[tr('House, floor, room', 'Ghar, floor, room'), tr('Parts between the dots', 'Dots ke beech ke parts')], [tr('Floor 10 is above floor 2', 'Floor 10, floor 2 se upar'), tr('Compare as <b>numbers</b>, not text', '<b>Number</b> ki tarah compare, text nahi')], [tr('No floor written', 'Floor likha nahi'), tr('Missing part = <b>0</b>', 'Missing part = <b>0</b>')]],
+    trick: tr('Build each number while walking: <b>x = x·10 + digit</b>. Leading zeros vanish by themselves, and a finished version keeps giving 0.', 'Chalte-chalte number banao: <b>x = x·10 + digit</b>. Aage ke zero apne aap gayab, aur jo version khatam ho gaya woh 0 deta rehta hai.'),
+    when: [tr('Two texts with parts of different length', 'Do texts jinke parts ki length alag ho'), tr('Read numbers directly from a string', 'String se seedha numbers padhne hon'), tr('Stop at the first difference', 'Pehle farak par rukna ho')],
+    trap: tr('comparing as text. Then "1.10" looks smaller than "1.2", which is wrong.', 'text ki tarah compare karna. Phir "1.10", "1.2" se chhota lagta hai, jo galat hai.'),
+  },
+  legend: [['a', 'version1'], ['b', 'version2'], ['g', tr('Equal', 'Barabar')]],
+  ask: tr('What do we do now?', 'Ab kya karein?'),
+  choices: [[tr('Read next part', 'Agla part padho'), tr('up to the dot', 'dot tak'), 'p'], [tr('Equal: go on', 'Barabar: aage'), 'x == y', 'g'], [tr('Decide now', 'Faisla karo'), 'x != y', 'r']],
+  inputs: [{ key: 'version1', label: tr('version1 (up to 9 characters)', 'version1 (9 characters tak)'), value: '1.02.3' }, { key: 'version2', label: tr('version2 (up to 9 characters)', 'version2 (9 characters tak)'), value: '1.2.10' }],
+  parse: (r) => ({ a: letters(r.version1, 'version1', 1, 9, /^\d+(\.\d+)*$/), b: letters(r.version2, 'version2', 1, 9, /^\d+(\.\d+)*$/) }),
+  random: () => { const p = [['1.2', '1.10'], ['1.01', '1.001'], ['1.0', '1.0.0.0'], ['7.5.2', '7.5.3'], ['2.1', '2.1.0.1'], ['10.4', '9.12'], ['3.0.0', '3'], ['0.9.12', '0.10'], ['1.2.3', '1.02.3']][rand(0, 8)]; return { version1: p[0], version2: p[1] }; },
+  code: `
+int compareVersion(String version1,
+                   String version2) {
+    int i = 0, j = 0;
+    int n = version1.length();
+    int m = version2.length();
+    while (i < n || j < m) {
+        int x = 0, y = 0;
+        while (i < n && version1.charAt(i) != '.')
+            x = x * 10
+                + version1.charAt(i++) - '0'; //@read
+        while (j < m && version2.charAt(j) != '.')
+            y = y * 10
+                + version2.charAt(j++) - '0'; //@read
+        if (x != y)
+            return x < y ? -1 : 1;  //@diff
+        i++;                        //@same
+        j++;                        //@same
+    }
+    return 0;                       //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length, m = b.length, W = Math.max(n, m), at = (k) => X(k, W + 1), okA = new Set(), okB = new Set(); let i = 0, j = 0, part = 1;
+    const line = (id, s, y, z, from, to, ok, c, hot) => [...s].map((ch, k) => Box(`${id}${k}`, at(k), y, z, ch, ok.has(k) ? 'g' : k >= from && k < to ? hot || c : 'n', ch === '.' ? { h: .3, o: .8 } : {}));
+    const scene = (ti, tj, hot) => [
+      ...line('a', a, 1.5, -1, i, ti, okA, 'a', hot), ...line('b', b, 0, 1.2, j, tj, okB, 'b', hot), Text('l1', at(0) - 1.3, 1.9, -1, 'v1', 'a', { size: .4 }), Text('l2', at(0) - 1.3, .4, 1.2, 'v2', 'b', { size: .4 }),
+      Pin('I', at(Math.min(i, n)), i < n ? 2.3 : 1.5, -1, i < n ? 'I' : 'I: end', 'a'), Pin('J', at(Math.min(j, m)), j < m ? .8 : 0, 1.2, j < m ? 'J' : 'J: end', 'b'),
+    ];
+    while (i < n || j < m) {
+      let ti = i, tj = j; while (ti < n && a[ti] !== '.') ti++; while (tj < m && b[tj] !== '.') tj++;
+      const ra = a.slice(i, ti), rb = b.slice(j, tj), x = +ra, y = +rb;
+      S.push({ s: scene(ti, tj), v: { i, j, x: '–', y: '–' }, l: 'read', c: 'p', p: 0, t: tr(`Read part ${part} of both`, `Dono ka part ${part} padho`), m: !ra || !rb ? tr(`${ra ? 'version2' : 'version1'} has no part ${part}. A missing part counts as <b>0</b>.`, `${ra ? 'version2' : 'version1'} mein part ${part} hai hi nahi. Missing part ka matlab <b>0</b>.`) : (ra !== String(x) || rb !== String(y)) ? tr(`Build the numbers digit by digit: "${ra}" gives <b>${x}</b> and "${rb}" gives <b>${y}</b>. Leading zeros disappear.`, `Digit by digit number banao: "${ra}" se <b>${x}</b> aur "${rb}" se <b>${y}</b>. Aage ke zero gayab.`) : tr(`Walk to the next dot and build the numbers digit by digit: <b>${x}</b> and <b>${y}</b>.`, `Agle dot tak chalo aur digit by digit number banao: <b>${x}</b> aur <b>${y}</b>.`) });
+      const e = `${chip(x, 'a')}${op(x === y ? '=' : x < y ? '&lt;' : '&gt;')}${chip(y, 'b')}`, v = { i: ti, j: tj, x, y };
+      if (x !== y) {
+        S.push({ s: scene(ti, tj), v, e, l: 'diff', c: 'r', p: 2, t: tr(`${x} and ${y} are different`, `${x} aur ${y} alag hain`), m: tr('The first difference decides. Later parts cannot change the result.', 'Pehla farak faisla kar deta hai. Aage ke parts result nahi badal sakte.') });
+        S.push({ s: scene(ti, tj, x > y ? 'a' : 'b'), v: { answer: x < y ? -1 : 1 }, e, l: 'diff', c: 'g', t: tr(`version${x > y ? 1 : 2} is newer`, `version${x > y ? 1 : 2} naya hai`), m: tr(`${x} ${x < y ? '&lt;' : '&gt;'} ${y} in part ${part}, so ${a} is ${x < y ? 'older' : 'newer'} than ${b}. Answer: <b>${x < y ? -1 : 1}</b>.`, `Part ${part} mein ${x} ${x < y ? '&lt;' : '&gt;'} ${y}, isliye ${a}, ${b} se ${x < y ? 'purana' : 'naya'} hai. Answer: <b>${x < y ? -1 : 1}</b>.`) }); return S;
+      }
+      S.push({ s: scene(ti, tj, 'g'), v, e, l: 'same', c: 'g', p: 1, t: tr('Equal. Jump over the dot', 'Barabar. Dot ke paar jao'), m: tr('Nothing is decided yet. Both pointers step past the dot to the next part.', 'Abhi kuch tay nahi hua. Dono pointers dot ke paar agle part par.') });
+      for (let k = i; k < ti; k++) okA.add(k); for (let k = j; k < tj; k++) okB.add(k); i = ti + 1; j = tj + 1; part++;
+    }
+    S.push({ s: scene(0, 0), v: { answer: 0 }, l: 'done', c: 'g', t: tr('Same version', 'Same version'), m: tr(`Every part is equal, so ${a} and ${b} mean the same version. Answer: <b>0</b>.`, `Har part barabar hai, isliye ${a} aur ${b} same version hain. Answer: <b>0</b>.`) });
+    return S;
+  },
+  unit: tr('extra parts stored', 'extra parts store'),
+  slow: { name: tr('Split into lists first', 'Pehle split karke lists'), big: 'O(n) memory', grow: (n) => n, count: ({ a, b }) => a.split('.').length + b.split('.').length },
+  fast: { name: tr('Read with two pointers', 'Two pointers se padho'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Two pointers hold just the two current numbers, and can stop at the first difference without reading the rest.', 'Two pointers sirf do current numbers rakhte hain, aur pehle farak par ruk jate hain, baaki padhe bina.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotating the Box · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rotating the Box', time: 'O(m·n)', space: 'O(m·n)',
+  problem: tr('Turn the box 90° to the right. Where do the stones land?', 'Box ko 90° right ghumao. Patthar kahan girenge?'),
+  idea: {
+    title: tr('Tilting a shelf of marbles', 'Kanchon wali shelf ko jhukana'),
+    story: tr('Marbles lie on a shelf with some fixed nails. Tilt the shelf to the right: every marble rolls right until it hits the wall, a nail or another marble. Letting them roll first and turning the box afterwards gives the same picture as turning first and letting them fall.', 'Shelf par kanche hain aur kuch fixed keelein. Shelf ko right jhukao: har kancha right mein ludhakta hai jab tak deewar, keel ya doosra kancha na aaye. Pehle ludhakne do, phir box ghumao: result wahi hai jo pehle ghumakar girane se aata.'),
+    map: [[tr('Marble', 'Kancha'), tr('Stone <b class="ta">#</b>', 'Patthar <b class="ta">#</b>')], [tr('Nail that never moves', 'Keel jo hilti nahi'), tr('Obstacle <b class="tr">*</b>', 'Rukawat <b class="tr">*</b>')], [tr('Where the next marble stops', 'Agla kancha kahan rukega'), tr('<b class="tg">free</b> pointer', '<b class="tg">free</b> pointer')]],
+    trick: tr('"Falling down after the turn" is the same as "<b>sliding right before the turn</b>". Then each row is a simple two pointer problem.', '"Ghumane ke baad neeche girna" aur "<b>ghumane se pehle right khisakna</b>" ek hi baat hai. Phir har row ek simple two pointer problem hai.'),
+    when: [tr('Items slide to one side of a row', 'Items row ke ek side khisakte hon'), tr('A matrix is turned by 90°', 'Matrix 90° ghoomti ho'), tr('Walls split a row into parts', 'Deewarein row ko tukdon mein baantti hon')],
+    trap: tr('scanning from the left. Go from the <b>right</b>, so the stones nearest the wall settle first.', 'left se scan karna. <b>Right</b> se chalo, taaki deewar ke paas wale patthar pehle settle hon.'),
+  },
+  legend: [['a', tr('Stone', 'Patthar')], ['r', tr('Obstacle', 'Rukawat')], ['g', 'free']],
+  ask: tr('What is in this cell, and what happens?', 'Is cell mein kya hai, aur kya hoga?'),
+  choices: [[tr('Slide stone', 'Patthar khiskao'), tr('to the free cell', 'free cell tak'), 'a'], [tr('Obstacle', 'Rukawat'), 'free = c − 1', 'r'], [tr('Empty', 'Khaali'), tr('just walk on', 'bas aage chalo'), 'n'], [tr('Turn the box', 'Box ghumao'), tr('all rows done', 'saari rows ho gayi'), 'g']],
+  inputs: [{ key: 'box', label: tr('Rows of # * . split by / (max 3 × 6)', 'Rows: # * . , beech mein / (max 3 × 6)'), value: '#.*. / ##..' }],
+  parse(r) {
+    const g = r.box.split('/').map((x) => [...x.trim()]), w = g[0].length;
+    if (g.length > 3 || !w || w > 6 || g.some((x) => x.length !== w || x.some((c) => !'#*.'.includes(c)))) throw bad('Use 1 to 3 rows of equal length (1 to 6) with only # * . and / between rows.', '1 se 3 rows, sab ek length ki (1 se 6), sirf # * . aur rows ke beech / likho.');
+    return { g };
+  },
+  random() { const w = rand(3, 5); return { box: Array.from({ length: rand(2, 3) }, () => Array.from({ length: w }, () => '##.*..'[rand(0, 5)]).join('')).join(' / ') }; },
+  cam: { yaw: -.22, pitch: .14 },
+  pace: 1500,
+  code: `
+char[][] rotateTheBox(char[][] box) {
+    int m = box.length, n = box[0].length;
+    char[][] out = new char[n][m];
+    for (int r = 0; r < m; r++) {
+        int free = n - 1;
+        for (int c = n - 1; c >= 0; c--) {
+            if (box[r][c] == '*') {
+                free = c - 1;           //@wall
+            } else if (box[r][c] == '#') {
+                box[r][c] = '.';        //@stone
+                box[r][free] = '#';     //@stone
+                free--;                 //@stone
+            }                           //@empty
+        }
+    }
+    for (int r = 0; r < m; r++)
+        for (int c = 0; c < n; c++)
+            out[c][m - 1 - r] = box[r][c]; //@turn
+    return out;                         //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, items = []; let r = 0, c = n - 1, free = n - 1, turned = false;
+    g.forEach((row, y) => row.forEach((v, x) => { if (v !== '.') items.push({ id: `${v === '#' ? 's' : 'w'}${y}_${x}`, v, y, x }); }));
+    const G = 1.05, L = Math.max(m, n), pos = (y, x) => (turned ? [(m - 1 - y - (m - 1) / 2) * G, (n - 1 - x) * G] : [(x - (n - 1) / 2) * G, (m - 1 - y) * G + (n - m > 0 ? (n - m) * G / 2 : 0)]);
+    const scene = () => {
+      const w = (turned ? m : n) * G, base = turned ? 0 : (n - m > 0 ? (n - m) * G / 2 : 0), H = (turned ? n : m) * G;
+      return [
+        Box('floor', 0, base - .2, 0, '', 'm', { w: w + .2, h: .12, d: .95 }), Box('wl', -w / 2 - .12, base - .2, 0, '', 'm', { w: .1, h: H + .2, d: .95, o: .5 }), Box('wr', w / 2 + .12, base - .2, 0, '', 'm', { w: .1, h: H + .2, d: .95, o: .5 }),
+        ...items.map((i) => { const [px, py] = pos(i.y, i.x), hot = !turned && i.y === r && i.x === c; return i.v === '#' ? Ball(i.id, px, py + .38, 0, '', hot ? 'y' : 'a', { w: .78, h: .78 }) : Box(i.id, px, py, 0, '✕', 'r', { w: .8, h: .76, d: .7 }); }),
+        ...g.flatMap((row, y) => row.map((_, x) => { const [px, py] = pos(y, x); return items.some((i) => i.y === y && i.x === x) ? null : Text(`d${y}_${x}`, px, py + .38, 0, '·', 'm', { size: .5 }); })),
+        !turned && r < m && Pin('C', pos(r, c)[0], pos(r, c)[1] + .8, 0, 'C', 'y'), !turned && r < m && free >= 0 && Pin('F', pos(r, free)[0], pos(r, free)[1] + .8, 0, 'FREE', 'g'),
+      ];
+    };
+    const v = () => ({ row: r, c, free });
+    for (r = 0; r < m; r++) for (c = n - 1, free = n - 1; c >= 0; c--) {
+      const it = items.find((i) => i.y === r && i.x === c);
+      if (!it) S.push({ s: scene(), v: v(), l: 'empty', c: 'n', p: 2, t: tr('Empty cell', 'Khaali cell'), m: tr(`Nothing to move. <b>free</b> stays at ${free}, waiting for the next stone.`, `Kuch hilana nahi. <b>free</b> ${free} par hi agle patthar ka wait karta hai.`) });
+      else if (it.v === '*') { S.push({ s: scene(), v: v(), l: 'wall', c: 'r', p: 1, t: tr('An obstacle. It never moves', 'Rukawat. Yeh kabhi nahi hilti'), m: c ? tr(`Stones on its left must stop before it, so <b>free</b> becomes ${c - 1}.`, `Iske left ke patthar isse pehle rukenge, isliye <b>free</b> = ${c - 1}.`) : tr('It stands at the left edge, so this row is finished.', 'Yeh left kinare par hai, isliye yeh row khatam.') }); free = c - 1; }
+      else { S.push({ s: scene(), v: v(), l: 'stone', c: 'a', p: 0, t: free === c ? tr('A stone, already at rest', 'Patthar, pehle se ruka hua') : tr(`The stone slides from ${c} to ${free}`, `Patthar ${c} se ${free} tak khisakta hai`), m: free === c ? tr('Something blocks it right away, so it stays. free moves one place to the left.', 'Iske theek aage rukawat hai, isliye yahin rehta hai. free ek jagah left.') : tr('It rolls to the last free cell. Then free moves one place to the left for the next stone.', 'Yeh aakhri free cell tak ludhakta hai. Phir free ek jagah left, agle patthar ke liye.') }); it.x = free; free--; }
+    }
+    r = m;
+    S.push({ s: scene(), v: { row: m, c: '–', free: '–' }, l: 'turn', c: 'g', p: 3, t: tr('All stones have settled. Turn the box', 'Saare patthar ruk gaye. Box ghumao'), m: tr('The right side becomes the floor. Row r becomes column m − 1 − r, so nothing falls any more.', 'Right side ab floor banegi. Row r ban jati hai column m − 1 − r, isliye ab kuch nahi girega.') });
+    turned = true;
+    const out = Array.from({ length: n }, () => Array(m).fill('.')); items.forEach((i) => { out[i.x][m - 1 - i.y] = i.v; });
+    S.push({ s: scene(), v: { answer: out.map((x) => x.join('')).join(' / ') }, l: 'done', c: 'g', t: tr('Every stone rests on something', 'Har patthar kisi cheez par tika hai'), m: tr(`A ${m} × ${n} box became ${n} × ${m}. Stones lie on the floor, on an obstacle or on another stone.`, `${m} × ${n} ka box ab ${n} × ${m} hai. Patthar floor, rukawat ya doosre patthar par tike hain.`) });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 300, 500],
+  unit: tr('cell visits', 'cell visits'),
+  slow: { name: tr('Drop stones one cell at a time', 'Patthar ek-ek cell girao'), big: 'O(m·n²)', grow: (n) => n * n * n / 4, count({ g }) { let c = 0; for (const row of g) { let f = row.length - 1; for (let x = f; x >= 0; x--) { c++; if (row[x] === '*') f = x - 1; else if (row[x] === '#') { for (let y = x; y < f; y++) c += row.length - x; f--; } } } return c; } },
+  fast: { name: tr('free pointer per row', 'Har row mein free pointer'), big: 'O(m·n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('free always knows the landing place, so a stone gets there in one jump, not cell by cell.', 'free ko hamesha landing jagah pata hoti hai, isliye patthar ek jump mein pahunchta hai, cell by cell nahi.'),
+});
+</script>
+</body>
+</html>
