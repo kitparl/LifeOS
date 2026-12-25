@@ -157,6 +157,32 @@ No new Python dependency was needed (the repo already sniffs file types with the
 
 Known limitations: TIFF previews are unsupported (download-only) rather than converted to PNG, to avoid a new Pillow dependency for one rare format; wide spreadsheets paginate across pages the way LibreOffice's PDF export naturally does (no custom table view was built); the conversion single-flight lock is per-worker-process only, so with multiple uvicorn workers two workers could each convert the same document once concurrently — wasteful but not corrupting, since the cache write is atomic (temp file + rename, same pattern as local file storage).
 
+## DSA portal
+
+`frontend/public/dsa/` is a standalone set of static, interactive DSA visualisations. It needs no Angular, API or login, and the build copies it as-is to `backend/static/dsa/`. Its home page, `dsa/index.html`, lists every lesson grouped by topic, with search.
+
+```text
+frontend/public/dsa/
+  index.html                         GENERATED home page: do not edit by hand
+  pattern/
+    _shared/explainer.js, .css       shared engine and theme (folders starting with "_" or "." are not listed)
+    01-two-pointers/index.html       topic overview: its <title> names the group
+    01-two-pointers/3sum.html        one lesson: its <title> (text before " · ") is the link text
+frontend/scripts/generate-dsa-index.mjs   generator that scans dsa/ recursively and rewrites index.html
+```
+
+**Rule:** whenever you add, rename or remove a DSA folder or HTML visualisation, regenerate the index, verify it, and commit `index.html` along with the change:
+
+```bash
+cd frontend
+npm run dsa:index              # regenerate public/dsa/index.html
+npm run dsa:index -- --check   # verify: exits 1 if index.html is stale
+```
+
+`npm run build` and `npm start` also regenerate the index (via `prebuild` / `prestart`), so a build never ships a stale portal. The output is deterministic, so regenerating an up-to-date index changes nothing. To check the result, open `frontend/public/dsa/index.html` in a browser, or open `/dsa/index.html` on a running build.
+
+For lesson authoring (format, languages, the in-app Explain button), see [frontend/public/dsa/pattern/README.md](frontend/public/dsa/pattern/README.md).
+
 ## Project layout
 
 ```text

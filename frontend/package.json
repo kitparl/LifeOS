@@ -2,8 +2,9 @@
   "name": "frontend",
   "version": "0.0.0",
   "scripts": {
-    "prestart": "node scripts/fetch-drawio.mjs",
-    "prebuild": "node scripts/fetch-drawio.mjs",
+    "prestart": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs",
+    "prebuild": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs",
+    "dsa:index": "node scripts/generate-dsa-index.mjs",
     "ng": "ng",
     "start": "node scripts/start-dev.mjs",
     "start:prod": "npx ng serve --configuration=production",
