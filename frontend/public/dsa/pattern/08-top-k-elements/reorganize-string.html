@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reorganize String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reorganize String', time: 'O(n log k)', space: 'O(k)',
+  problem: tr('Rearrange the letters so that no two equal letters stand side by side.', 'Letters ko aise lagao ki do same letters saath-saath na hon.'),
+  idea: {
+    title: tr('Seating in the exam hall', 'Exam hall mein seating'),
+    story: tr('Students of several schools sit in one row. Two from the same school must not sit side by side. Always call someone from the school with the most students left. After that the school has to wait for one turn, then it is back in the draw.', 'Kai schools ke students ek row mein baithte hain. Ek hi school ke do saath nahi baith sakte. Hamesha us school se bulao jiske sabse zyada bache hain. Uske baad woh school ek baari ruke, phir wapas aa jaye.'),
+    map: [[tr('School with most left', 'Sabse zyada bache wala school'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')], [tr('School that waits', 'Jo school ruka hai'), '<b class="tr">hold</b>'], [tr('Somebody has no seat', 'Kisi ko seat nahi mili'), tr('return <b>""</b>', '<b>""</b> return')]],
+    trick: tr('The last letter is <b>not in the heap</b> for one round. So it cannot be chosen twice in a row.', 'Pichla letter ek round ke liye <b>heap mein hota hi nahi</b>. Isliye lagataar do baar chun hi nahi sakte.'),
+    when: [tr('Equal things need distance', 'Same cheezon mein doori'), tr('The most frequent is the problem', 'Sabse zyada wala hi problem hai'), tr('Tasks with a cooldown', 'Cooldown wale tasks')],
+    trap: tr('writing out all of one letter first. Then nothing is left to separate the others.', 'ek letter pehle poora likh dena. Phir baaki ko alag karne ko kuch nahi bachta.'),
+  },
+  legend: [['r', tr('Has to wait', 'Rukna hai')], ['g', tr('Seated', 'Baith gaya')]],
+  ask: tr('The last one has to wait. Who sits next?', 'Pichle ko rukna hai. Agla kaun baithega?'),
+  choices: [],
+  inputs: [{ key: 's', label: tr('Letters (1 to 12, at most 4 kinds)', 'Letters (1 se 12, 4 kism tak)'), value: 'aaabbca' }],
+  parse(r) { const s = letters(r.s, 'Letters', 1, 12); if (new Set(s).size > 4) throw bad('Use at most 4 different letters.', 'Zyada se zyada 4 alag letters lo.'); return { s }; },
+  random() { const c = shuffle([rand(2, 4), rand(1, 3), rand(1, 2)]); return { s: shuffle([...'abc'].flatMap((x, i) => Array(c[i]).fill(x))).join('') }; },
+  cam: { yaw: -.18, pitch: .48 },
+  code: `
+String reorganizeString(String s) {
+    int[] count = new int[128];
+    for (char c : s.toCharArray()) count[c]++; //@count
+    var heap = new PriorityQueue<Character>(
+            (a, b) -> count[b] - count[a]);
+    for (char c = 'a'; c <= 'z'; c++)
+        if (count[c] > 0) heap.add(c);     //@count
+
+    var out = new StringBuilder();
+    char hold = 0;
+    while (!heap.isEmpty()) {
+        char top = heap.poll();            //@take
+        out.append(top);                   //@take
+        count[top]--;                      //@take
+        if (count[hold] > 0) heap.add(hold); //@back
+        hold = top;                        //@take
+    }
+    return out.length() == s.length()      //@done
+            ? out.toString() : "";         //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, keys = [...new Set(s)].sort(), left = Object.fromEntries(keys.map((c) => [c, [...s].filter((x) => x === c).length])), tone = (c) => ['a', 'b', 'p', 'y'][keys.indexOf(c)], G = Math.min(1.05, 11 / n); let out = '', hold = '';
+    const scene = (end) => [
+      ...keys.flatMap((c, i) => (left[c] ? [Box(`p${c}`, X(i, keys.length, 1.9), 0, -1.4, c, tone(c), { w: 1.2, h: .5 + left[c] * .32, o: c === hold ? .45 : 1 }), Text(`n${c}`, X(i, keys.length, 1.9), 0, -.4, `${left[c]} left`, tone(c), { size: .36 })] : [])), hold && left[hold] > 0 && Pin('w', X(keys.indexOf(hold), keys.length, 1.9), .5 + left[hold] * .32, -1.4, 'WAITS', 'r'),
+      ...[...s].map((_, i) => Tile(`t${i}`, X(i, n, G), 1.9, G - .08, 1, 'n')), ...[...out].map((c, i) => Ball(`o${i}`, X(i, n, G), 0, 1.9, c, end === true ? 'g' : tone(c), { w: G * .85, h: G * .85, d: G * .85 })),
+    ];
+    const V = () => Object.fromEntries(keys.map((c) => [c, left[c]]));
+    S.push({ s: scene(), v: V(), l: 'count', c: 'n', t: tr('Count each letter', 'Har letter gino'), m: tr(`${n} letter${n > 1 ? 's' : ''} for ${n} seat${n > 1 ? 's' : ''}. The letter with the largest count is the hardest to place.`, `${n} letters, ${n} seats. Jiski ginti sabse badi hai use bithana sabse mushkil hai.`) });
+    for (;;) {
+      const heap = keys.filter((c) => left[c] && c !== hold); if (!heap.length) break;
+      const top = Math.max(...heap.map((c) => left[c])), best = heap.filter((c) => left[c] === top), c = best[0], back = hold && left[hold] > 0;
+      S.push({ s: [...scene(), Go(`go${out.length}`, `p${c}`, [X(out.length, n, G), .4, 1.9], tone(c))], ch: keys.map((x) => [x, x === hold ? tr('waits', 'ruka hai') : tr(`${left[x]} left`, `${left[x]} bache`), tone(x)]), v: V(), ...(best.length < 2 && keys.length > 1 ? { p: keys.indexOf(c) } : {}), l: back ? ['take', 'back'] : 'take', c: tone(c), t: tr(`${c} sits down`, `${c} baithta hai`), m: tr(`${best.length > 1 ? `${best.join(', ')} are equal, any may go` : `${c} has the most left among those allowed`}.${back ? ` Then ${hold} may come back, and ${c} waits.` : ` Now ${c} has to wait for one turn.`}`, `${best.length > 1 ? `${best.join(', ')} barabar hain, koi bhi chalega` : `Allowed walon mein ${c} ke sabse zyada bache hain`}.${back ? ` Phir ${hold} wapas aata hai, aur ${c} rukta hai.` : ` Ab ${c} ek baari rukega.`}`) });
+      out += c; left[c]--; hold = c;
+    }
+    const ok = out.length === n;
+    S.push({ s: scene(ok), v: { answer: ok ? out : '""' }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Everybody is seated', 'Sab baith gaye') : tr('It is impossible', 'Yeh ho nahi sakta'), m: ok ? tr(`<b>${out}</b>. No two equal letters are neighbours.`, `<b>${out}</b>. Koi do same letters padosi nahi.`) : tr(`Only ${hold} is left, and it has to wait. ${left[hold]} without a seat, so return an empty string.`, `Sirf ${hold} bacha, aur use rukna hai. ${left[hold]} bina seat ke, isliye khaali string return.`) });
+    return S;
+  },
+  unit: tr('orders tried', 'orders aazmaye'),
+  slow: { name: tr('Try all orders', 'Saare orders aazmao'), big: 'O(n!)', grow: (n) => 2 ** Math.min(n, 60), count: ({ s }) => { let f = 1; for (let i = 2; i <= s.length; i++) f *= i; return f; } },
+  fast: { name: tr('Heap with a waiting place', 'Heap aur ek waiting jagah'), big: 'O(n log k)', grow: (n) => 2 * n, count: ({ s }) => s.length },
+  why: tr('k is the number of different letters, at most 26. So each step costs almost nothing.', 'k alag letters ki ginti hai, zyada se zyada 26. Isliye har step lagbhag muft hai.'),
+});
+</script>
+</body>
+</html>

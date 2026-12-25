@@ -41,7 +41,7 @@ int removeDuplicates(int[] nums) {
     const S = [], n = nums.length, a = [...nums]; let k = 0, read = 0;
     const scene = (o) => [
       ...Row('v', a, { c: (i) => (i < k ? 'g' : o === 'end' ? 'n' : i === read ? (o === 'dup' ? 'r' : 'a') : 'n') }).map((b) => { const i = +b.id.slice(1); return b.k === 'box' && i >= k && (o === 'end' || i < read) ? { ...b, o: .25 } : b; }),
-      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), o === 'new' && k !== read && Link('cp', `v${read}`, `v${k}`, 'g', { bend: .45, flow: true, fade: 3 }), o !== 'end' && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
+      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), o === 'new' && k !== read && Go('cp', `v${read}`, `v${k}`, 'g', { fade: 3 }), o !== 'end' && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
     ];
     for (; read < n; read++) {
       const x = a[read], p = a[k - 1], v = { read, k, 'nums[read]': x, 'last kept': k ? p : '–' }, e = k ? `${chip(p, 'g')}${op(x === p ? '=' : '≠')}${chip(x, 'a')}` : undefined;

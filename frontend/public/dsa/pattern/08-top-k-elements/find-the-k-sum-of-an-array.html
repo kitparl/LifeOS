@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the K-Sum of an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the K-Sum of an Array', time: 'O(n log n + k log k)', space: 'O(n + k)',
+  problem: tr('Look at the sums of all subsequences. What is the k-th largest sum?', 'Saari subsequences ke sums dekho. k-th largest sum kya hai?'),
+  idea: {
+    title: tr('The best bag and its small mistakes', 'Best bag aur uski chhoti galtiyan'),
+    story: tr('Pack a bag with all things that are worth something and leave out everything bad. That is the best bag. Every other bag contains mistakes: a good thing left out or a bad one packed. Each mistake costs exactly the size of the number. The k-th best bag has the k-th smallest mistake.', 'Bag mein saari achhi cheezein daalo aur buri sab chhod do. Yahi best bag hai. Baaki har bag mein galti hai: achhi cheez chhoot gayi ya buri aa gayi. Har galti ka nuksaan theek us number jitna hai. k-th best bag mein k-th sabse chhoti galti hai.'),
+    map: [[tr('Best bag', 'Best bag'), tr('<b class="tg">top</b> = sum of all positive', '<b class="tg">top</b> = saare positive ka sum')], [tr('Price of a mistake', 'Galti ka nuksaan'), tr('<b class="tb">|x|</b>, sorted', '<b class="tb">|x|</b>, sorted')], [tr('Smallest mistakes first', 'Chhoti galti pehle'), tr('<b class="ta">min-heap</b> of losses', 'Loss ka <b class="ta">min-heap</b>')]],
+    trick: tr('From a group of mistakes ending at i make two new ones: <b>add</b> the next item, or <b>swap</b> the last one for it. So every group appears exactly once.', 'i par khatam hone wale group se do naye banao: agla item <b>jodo</b>, ya aakhri ki jagah use <b>badlo</b>. Isse har group theek ek baar aata hai.'),
+    when: [tr('k-th best of 2ⁿ choices', '2ⁿ options mein k-th best'), tr('The best one is easy to find', 'Best wala dhoondna aasan'), tr('Small steps away from the best', 'Best se chhote kadam')],
+    trap: tr('sorting the numbers with their signs. Leaving out 5 costs the same as taking in −5, so use <b>|x|</b>.', 'numbers ko sign ke saath sort karna. 5 chhodna aur −5 lena barabar mehnga hai, isliye <b>|x|</b> lo.'),
+  },
+  legend: [['a', tr('Loss, in the heap', 'Loss, heap mein')], ['g', tr('Taken', 'Liya')], ['y', tr('Add', 'Jodo')], ['p', tr('Swap', 'Badlo')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which group of mistakes is the cheapest now?', 'Ab kaunsi galtiyan sabse sasti hain?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '4, -2, 7, 3' }, { key: 'k', label: 'k', value: '6' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 5, -1000000000, 1000000000); return { a, k: int(r.k, 'k', 1, Math.min(9, 2 ** a.length)) }; },
+  random: () => ({ nums: Array.from({ length: rand(3, 5) }, () => rand(1, 12) * (rand(0, 2) ? 1 : -1)).join(', '), k: String(rand(4, 8)) }),
+  cam: { yaw: -.08, pitch: .8 }, pace: 2600,
+  code: `
+long kSum(int[] nums, int k) {
+    long top = 0;
+    for (int i = 0; i < nums.length; i++)
+        if (nums[i] > 0) top += nums[i];   //@best
+        else nums[i] = -nums[i];           //@best
+    Arrays.sort(nums);                     //@best
+
+    // heap entry: {loss, last index}
+    var heap = new PriorityQueue<long[]>(
+            (a, b) -> Long.compare(a[0], b[0]));
+    heap.add(new long[] {nums[0], 0});     //@best
+    long loss = 0;
+    while (--k > 0) {
+        long[] t = heap.poll();            //@take
+        loss = t[0];                       //@take
+        int i = (int) t[1] + 1;
+        if (i == nums.length) continue;    //@end
+        heap.add(new long[] {loss + nums[i], i}); //@add
+        heap.add(new long[] {              //@swap
+            loss + nums[i] - nums[i - 1], i}); //@swap
+    }
+    return top - loss;                     //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, top = a.reduce((s, x) => s + Math.max(0, x), 0), items = a.map((x) => ({ x, c: Math.abs(x) })).sort((p, q) => p.c - q.c), c = items.map((p) => p.c), out = [], long = Math.max(...c, top) > 999, W = long ? 2.2 : 1.5;
+    const loss = (g) => g.set.reduce((s, i) => s + c[i], 0), name = (g) => g.set.map((i) => c[i]).join('+'), order = (h) => h.sort((p, q) => loss(p) - loss(q) || p.id - q.id);
+    // all groups that will ever be built, as a tree: the row is the last item, the two children are swap (left) and add (right)
+    const root = { set: [0], id: 0 }, all = [root], grown = [root];
+    for (let q = 2; q <= k; q++) {
+      const g = order(grown).shift(), i = g.set.at(-1) + 1; if (i === n) continue;
+      const kid = (set, way) => { const h = { set, id: all.length, from: g, way }; all.push(h); grown.push(h); return h; };
+      g.add = kid([...g.set, i], `+${c[i]}`); g.swap = kid([...g.set.slice(0, -1), i], `${c[i - 1]}→${c[i]}`);
+    }
+    let leaves = 0; const place = (g) => { if (!g.add) return void (g.x = leaves++); place(g.swap); place(g.add); g.x = (g.swap.x + g.add.x) / 2; }; place(root);
+    const wide = Math.max(leaves, 3), deep = Math.max(...all.map((g) => g.set.at(-1))) + 1, half = (wide * W) / 2, x = (g) => (g.x - (leaves - 1) / 2) * W, z = (r) => r * 1.5 - 2.5, left = -half - .9, w = long ? 1.6 : 1.1, cols = k > 4 ? 3 : 2, slot = (q) => [half + 1.3 + (q % cols) * w, z(0) + .2 + Math.floor(q / cols) * 1.1];
+    let heap = [root], last = null; const taken = new Set();
+    const scene = (end) => [
+      ...items.slice(0, deep).flatMap((p, i) => [Tile(`r${i}`, 0, z(i), wide * W + .2, 1.05, 'n', { o: .55 }), Box(`i${i}`, left, 0, z(i), p.c, 'b', { w: long ? 1.6 : 1, h: .42 }), Text(`w${i}`, left - (long ? 2 : 1), .1, z(i), p.x > 0 ? `+${p.x}` : `−${p.c}`, 'm', { size: .34 })]),
+      ...all.filter((g) => taken.has(g) || heap.includes(g)).flatMap((g) => { const fresh = g.from && g.from === last && !end, way = g.from?.add === g ? 'y' : 'p'; return [Box(`g${g.id}`, x(g), 0, z(g.set.at(-1)), loss(g), taken.has(g) ? 'g' : 'a', { w: long ? 1.8 : 1.15, h: .42, ...(long ? {} : { sub: name(g) }), o: taken.has(g) ? .75 : 1 }), g.from && Link(`l${g.id}`, `g${g.from.id}`, `g${g.id}`, way, { flow: fresh, fade: fresh ? 1 : .75, t: long || !fresh ? '' : g.way })]; }),
+      ...Array.from({ length: k }, (_, q) => Tile(`p${q}`, ...slot(q), w - .1, 1, q === k - 1 ? 'g' : 'n')), ...out.map((v, q) => Box(`o${q}`, slot(q)[0], 0, slot(q)[1], v, end && q === k - 1 ? 'g' : 'n', { w: w - .18, h: .42 })), Text('so', slot(0)[0] + ((cols - 1) * w) / 2, .1, z(0) - .8, 'SUMS', 'g', { size: .32 }),
+      last && !end && Link('drop', [x(last) + .5, .42, z(last.set.at(-1)) - .3], `o${out.length - 1}`, 'g', { bend: .9, flow: true }),
+    ];
+    S.push({ s: scene(), v: { top, k }, l: 'best', c: 'n', t: tr(`The best sum is ${top}`, `Best sum ${top} hai`), m: tr(`It has all positive numbers and no mistake. This is number 1. The cheapest mistake is to ${items[0].x > 0 ? 'leave out' : 'take in'} ${String(items[0].x).replace('-', '−')}, it costs ${c[0]}.`, `Isme saare positive hain aur koi galti nahi. Yeh number 1 hai. Sabse sasti galti: ${String(items[0].x).replace('-', '−')} ${items[0].x > 0 ? 'chhodna' : 'le lena'}, nuksaan ${c[0]}.`) });
+    out.push(top);
+    while (out.length < k) {
+      order(heap); const g = heap[0], L = loss(g), tie = heap.length > 1 && loss(heap[1]) === L, i = g.set.at(-1) + 1, show = heap.slice(0, 4).sort((p, q) => p.id - q.id), more = i < n;
+      S.push({ s: scene(), ch: show.map((h, q) => [name(h), tr(`loss ${loss(h)}`, `loss ${loss(h)}`), ['a', 'b', 'p', 'y'][q]]), v: { top, loss: L, 'heap size': heap.length }, ...(tie || show.length < 2 ? {} : { p: show.indexOf(g) }), e: `${chip(top, 'g')} − ${chip(L, 'a')} = ${chip(top - L, 'g')}`, l: more ? ['take', 'add', 'swap'] : ['take', 'end'], c: 'a', t: tr(`Number ${out.length + 1}: loss ${L}, sum ${top - L}`, `Number ${out.length + 1}: loss ${L}, sum ${top - L}`), m: more ? tr(`From ${name(g)} make two new groups: add ${c[i]} (loss ${L + c[i]}), or swap ${c[i - 1]} for ${c[i]} (loss ${L + c[i] - c[i - 1]}).`, `${name(g)} se do naye group: ${c[i]} jodo (loss ${L + c[i]}), ya ${c[i - 1]} ki jagah ${c[i]} (loss ${L + c[i] - c[i - 1]}).`) : tr(`This group already ends with the last item. No new group comes from it.`, `Yeh group aakhri item par khatam hai. Isse koi naya group nahi banta.`) });
+      heap = heap.slice(1); if (g.add) heap.push(g.add, g.swap); taken.add(g); last = g; out.push(top - L);
+    }
+    S.push({ s: scene(true), v: { answer: out[k - 1] }, l: 'done', c: 'g', t: tr(`Number ${k} is ${out[k - 1]}`, `Number ${k} hai ${out[k - 1]}`), m: tr(`Of ${2 ** n} possible sums only ${k} were taken from the heap, largest first.`, `${2 ** n} possible sums mein se heap se sirf ${k} nikale, bade pehle.`) });
+    return S;
+  },
+  unit: tr('sums built', 'sums banaye'),
+  slow: { name: tr('Build all subsequences', 'Saari subsequences banao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Smallest mistakes first', 'Chhoti galti pehle'), big: 'O(n log n + k log k)', grow: (n) => 4 * n * Math.log2(n), count: ({ k }) => k },
+  why: tr('With 100 numbers there are more subsequences than atoms in a glass of water. We need only k of them.', '100 numbers mein subsequences ek glass paani ke atoms se zyada hain. Hume sirf k chahiye.'),
+});
+</script>
+</body>
+</html>

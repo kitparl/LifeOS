@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Performance of a Team · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Performance of a Team', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Choose at most k engineers. Performance = sum of speeds · lowest efficiency. Make it largest.', 'Zyada se zyada k engineers chuno. Performance = speeds ka sum · sabse kam efficiency. Ise max karo.'),
+  idea: {
+    title: tr('The largest flag', 'Sabse bada jhanda'),
+    story: tr('Every engineer brings a strip of cloth: speed is its width, efficiency its height. Sew strips together to a flag. But the flag is only as high as its lowest strip. You look for the largest area. So lower the height step by step and always keep the k widest strips.', 'Har engineer kapde ki ek patti laata hai: speed chaudai hai, efficiency unchai. Pattiyon ko jod kar jhanda banao. Par jhanda utna hi uncha hai jitni sabse neechi patti. Sabse bada area chahiye. Isliye unchai dheere-dheere kam karo aur hamesha k sabse chaudi pattiyan rakho.'),
+    map: [[tr('Height of the flag', 'Jhande ki unchai'), tr('Lowest <b class="ty">efficiency</b>', 'Sabse kam <b class="ty">efficiency</b>')], [tr('Width of the flag', 'Jhande ki chaudai'), tr('<b class="tb">sum</b> of speeds', 'speeds ka <b class="tb">sum</b>')], [tr('Narrowest strip', 'Sabse patli patti'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')]],
+    trick: tr('Sort by efficiency, highest first. Then the newcomer always has the <b>lowest</b> one, so the height is known.', 'Efficiency se sort karo, bada pehle. Tab naya member hamesha <b>sabse kam</b> wala hai, yaani unchai pata hai.'),
+    when: [tr('Sum · minimum', 'Sum · minimum'), tr('One value limits all', 'Ek value sabko rokti hai'), tr('Same idea as hiring k workers', 'k workers rakhne wala idea')],
+    trap: tr('taking the remainder 10⁹ + 7 too early. Compare the real products (long), and use % only at the end.', '10⁹ + 7 ka remainder pehle le lena. Asli products (long) compare karo, % sirf ant mein.'),
+  },
+  legend: [['y', tr('New, sets the height', 'Naya, unchai tay karta hai')], ['a', tr('In the team', 'Team mein')], ['r', tr('Slowest', 'Sabse dheema')], ['g', tr('Record', 'Record')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('This engineer joins. Is the flag larger than ever?', 'Yeh engineer aata hai. Kya jhanda ab tak ka sabse bada hai?'),
+  choices: [[tr('New record', 'Naya record'), 'sum · eff > best', 'g'], [tr('No record', 'Record nahi'), 'sum · eff ≤ best', 'r']],
+  inputs: [{ key: 'n', label: tr('n (1 to 6)', 'n (1 se 6)'), value: '5' }, { key: 'speed', label: 'speed', value: '2, 6, 3, 5, 8' }, { key: 'efficiency', label: 'efficiency', value: '9, 7, 4, 6, 2' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const n = int(r.n, 'n', 1, 6); return { n, sp: ints(r.speed, 'speed', n, n, 1, 100000), ef: ints(r.efficiency, 'efficiency', n, n, 1, 100000000), k: int(r.k, 'k', 1, n) }; },
+  random() { const n = rand(4, 6); return { n: String(n), speed: randList(n, 1, 12).join(', '), efficiency: randList(n, 1, 12).join(', '), k: String(rand(2, 3)) }; },
+  cam: { yaw: -.14, pitch: .5 }, pace: 2500,
+  code: `
+int maxPerformance(int n, int[] speed,
+                   int[] efficiency, int k) {
+    var order = new Integer[n];
+    Arrays.setAll(order, i -> i);          //@sort
+    Arrays.sort(order, (a, b) ->           //@sort
+            efficiency[b] - efficiency[a]); //@sort
+
+    Queue<Integer> team = new PriorityQueue<>();
+    long sum = 0, best = 0;
+    for (int i : order) {
+        team.add(speed[i]);                //@join
+        sum += speed[i];                   //@join
+        if (team.size() > k)               //@fire
+            sum -= team.poll();            //@fire
+        best = Math.max(best,              //@score
+                sum * efficiency[i]);      //@score
+    }
+    return (int) (best % 1_000_000_007);   //@done
+}`,
+  run({ n, sp, ef, k }) {
+    const S = [], order = sp.map((_, i) => i).sort((a, b) => ef[b] - ef[a] || a - b), wide = [...sp].sort((a, b) => b - a).slice(0, k).reduce((s, x) => s + x, 0), hi = Math.max(...ef), G = 1.6; let team = [], sum = 0, best = 0, bestTeam = [], bestE = 0, lastE = hi;
+    const U = 7 / wide, L0 = -3.3, H = (e) => .55 + (e / hi) * 1.9, sumOf = (T) => T.reduce((s, i) => s + sp[i], 0);
+    const scene = (cur, end) => {
+      const T = end ? bestTeam : team, h = H(end ? bestE : lastE), old = sumOf(bestTeam) * U; let x = L0;
+      return [
+        !end && bestTeam.length > 0 && Box('old', L0 + old / 2, 0, -2.1, null, 'g', { w: old, h: H(bestE), d: .12, o: .4 }),
+        ...T.map((i) => { const w = sp[i] * U, b = Box(`s${i}`, x + w / 2, 0, -1.5, sp[i], end ? 'g' : i === team[0] ? 'r' : 'a', { w: Math.max(.12, w - .05), h, d: .35 }); x += w; return b; }),
+        T.length > 0 && Text('hh', L0 - .7, h / 2, -1.5, `eff ${end ? bestE : lastE}`, 'y', { size: .38 }), T.length > 0 && Text('ww', L0 + (sumOf(T) * U) / 2, 0, -.8, `sum ${sumOf(T)}`, 'a', { size: .38 }),
+        Text('best', L0 + 7.8, 1.5, -1.8, `best ${best}`, 'g', { size: .42 }),
+        ...order.flatMap((i, q) => { const on = T.includes(i), t = q === cur ? 'y' : on ? (end ? 'g' : i === team[0] ? 'r' : 'a') : 'n'; return [Box(`e${i}`, X(q, n, G), 0, 1, sp[i], t, { w: 1.2, h: .45, o: on || q === cur || (!end && (cur === undefined || q > cur)) ? 1 : .35 }), Text(`f${i}`, X(q, n, G), 0, 1.95, `eff ${ef[i]}`, q === cur ? 'y' : 'm', { size: .34 })]; }),
+        cur !== undefined && Link('join', [X(cur, n, G), .45, .5], [T.length ? x + .25 : L0 + .4, .5, -1.4], 'y', { bend: .7, flow: true }),
+      ];
+    };
+    S.push({ s: scene(), v: { n, k }, l: 'sort', c: 'n', t: tr('Sort by efficiency, highest first', 'Efficiency se sort, bada pehle'), m: tr('The number in a box is the speed. Behind it we build the flag: width = speeds, height = lowest efficiency.', 'Box mein speed likhi hai. Peeche jhanda banega: chaudai = speeds, unchai = sabse kam efficiency.') });
+    order.forEach((i, q) => {
+      const next = [...team, i].sort((a, b) => sp[a] - sp[b] || a - b), out = next.length > k ? next[0] : null, stay = out === null ? next : next.slice(1), s2 = stay.reduce((s, x) => s + sp[x], 0), P = s2 * ef[i], win = P > best;
+      S.push({ s: scene(q), v: { speed: sp[i], eff: ef[i], sum, best }, e: `${chip(s2, 'a')} · ${chip(ef[i], 'y')} = ${chip(P, win ? 'g' : 'r')}`, l: ['join', ...(out === null ? [] : ['fire']), 'score'], c: win ? 'g' : 'r', p: win ? 0 : 1, t: win ? tr(`New record: ${P}`, `Naya record: ${P}`) : tr(`${P} is no record`, `${P} record nahi`), m: out === null ? tr(`Speed ${sp[i]} makes the flag wider. Its height is now ${ef[i]}.`, `Speed ${sp[i]} se jhanda chauda hota hai. Unchai ab ${ef[i]} hai.`) : out === i ? tr(`With ${k + 1} people the slowest leaves, and that is the newcomer with speed ${sp[i]}.`, `${k + 1} log ho gaye to sabse dheema jata hai, aur woh naya hi hai, speed ${sp[i]}.`) : tr(`Speed ${sp[i]} joins, the slowest with speed ${sp[out]} leaves. The height is now ${ef[i]}.`, `Speed ${sp[i]} aata hai, sabse dheema (speed ${sp[out]}) jata hai. Unchai ab ${ef[i]} hai.`) });
+      team = stay; sum = s2; lastE = ef[i]; if (win) { best = P; bestTeam = stay; bestE = ef[i]; }
+    });
+    S.push({ s: scene(undefined, true), v: { answer: best % 1000000007 }, l: 'done', c: 'g', t: tr(`Best performance: ${best % 1000000007}`, `Best performance: ${best % 1000000007}`), m: tr(`Speeds ${bestTeam.map((i) => sp[i]).join(' + ')} at height ${bestE}. For each height we had the widest flag possible.`, `Speeds ${bestTeam.map((i) => sp[i]).join(' + ')}, unchai ${bestE}. Har unchai par hamare paas sabse chauda jhanda tha.`) });
+    return S;
+  },
+  unit: tr('teams checked', 'teams check ki'),
+  slow: { name: tr('Try every team', 'Har team aazmao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ n, k }) => { let c = 1, s = 0; for (let i = 1; i <= k; i++) { c = (c * (n - i + 1)) / i; s += c; } return Math.round(s); } },
+  fast: { name: tr('Sort and min-heap', 'Sort aur min-heap'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ n }) => n },
+  why: tr('For each lowest efficiency only the team with the k highest speeds matters.', 'Har sabse kam efficiency ke liye sirf k sabse tez logon ki team matter karti hai.'),
+});
+</script>
+</body>
+</html>

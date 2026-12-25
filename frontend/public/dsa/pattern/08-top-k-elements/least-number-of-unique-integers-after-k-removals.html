@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Least Number of Unique Integers after K Removals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Least Unique Integers after K Removals', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Remove exactly k numbers. How few different numbers can be left?', 'Theek k numbers hatao. Kam se kam kitne alag numbers bach sakte hain?'),
+  idea: {
+    title: tr('Tidying the sock drawer', 'Mojon ki drawer saaf karna'),
+    story: tr('You may throw away k socks and want as few kinds as possible in the drawer. A kind is only gone when its last sock is gone. So start with the kind that has the fewest socks. Half a kind thrown away does not help at all.', 'Tum k moje phenk sakte ho aur drawer mein kam se kam kism chahte ho. Ek kism tabhi khatam hai jab uska aakhri moja jaye. Isliye sabse kam moje wali kism se shuru karo. Aadhi kism phenkne se koi fayda nahi.'),
+    map: [[tr('Socks of each kind', 'Har kism ke moje'), tr('<b class="tp">HashMap</b> value → count', '<b class="tp">HashMap</b> value → count')], [tr('Kind with the fewest', 'Sabse kam wali kism'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')], [tr('Throw the kind away', 'Kism phenk do'), 'k −= poll()']],
+    trick: tr('The values do not matter at all. Only the <b>counts</b> go into the heap.', 'Values se koi matlab nahi. Heap mein sirf <b>counts</b> jate hain.'),
+    when: [tr('Remove whole groups', 'Poore groups hatana'), tr('A budget of k', 'k ka budget'), tr('Cheapest first', 'Sabse sasta pehle')],
+    trap: tr('counting a kind as gone when k is too small for it. The rest of k is spent, but the kind stays.', 'kism ko gaya hua maan lena jab k kam pad jaye. Bacha k kharch hota hai, par kism rehti hai.'),
+  },
+  legend: [['y', tr('Fewest', 'Sabse kam')], ['a', tr('Still there', 'Abhi hai')], ['r', tr('Thrown away', 'Phenk diya')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Look at the smallest pile and k.', 'Sabse chhoti dheri aur k dekho.'),
+  choices: [[tr('The kind is gone', 'Kism khatam'), 'count ≤ k', 'g'], [tr('Not enough', 'Kaafi nahi'), 'count > k', 'r']],
+  inputs: [{ key: 'arr', label: tr('Numbers (1 to 14)', 'Numbers (1 se 14)'), value: '4, 3, 1, 1, 3, 3, 2, 1, 3' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.arr, 'Numbers', 1, 14, 1, 1000000000); if (new Set(a).size > 7) throw bad('Use at most 7 different numbers.', 'Zyada se zyada 7 alag numbers lo.'); return { a, k: int(r.k, 'k', 0, a.length) }; },
+  random() { const v = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5), a = shuffle(v.flatMap((x) => Array(rand(1, 4)).fill(x))).slice(0, 14); return { arr: a.join(', '), k: String(rand(2, Math.min(6, a.length))) }; },
+  cam: { yaw: -.2, pitch: .42 },
+  code: `
+int findLeastNumOfUniqueInts(int[] arr, int k) {
+    var count = new HashMap<Integer, Integer>();
+    for (int x : arr)                      //@count
+        count.merge(x, 1, Integer::sum);   //@count
+
+    var heap = new PriorityQueue<Integer>(
+            count.values());               //@count
+    while (!heap.isEmpty()                 //@gone,stop
+            && heap.peek() <= k)           //@gone,stop
+        k -= heap.poll();                  //@gone
+    return heap.size();                    //@done
+}`,
+  run({ a, k: K }) {
+    const S = [], keys = [...new Set(a)], cnt = Object.fromEntries(keys.map((x) => [x, a.filter((y) => y === x).length])), order = keys.sort((x, y) => cnt[x] - cnt[y] || x - y), n = order.length, G = Math.min(1.6, 10 / n); let k = K, gone = 0;
+    const scene = (cur, end) => [
+      ...order.flatMap((x, i) => { const off = i < gone; return [...Array.from({ length: cnt[x] }, (_, q) => Box(`s${i}-${q}`, X(i, n, G), off ? 0 : q * .42, off ? 1.9 + q * .001 : -.8, q === cnt[x] - 1 && String(x).length < 5 ? x : null, off ? 'r' : i === cur ? 'y' : end ? 'g' : 'a', { w: Math.min(1.1, G - .15), h: .4, o: off ? .35 : 1 })), Text(`c${i}`, X(i, n, G), 0, off ? 2.8 : .15, `${cnt[x]}×`, off ? 'r' : i === cur ? 'y' : 'm', { size: .42 })]; }),
+      Text('k', X(-1, n, G) - .8, .5, -.8, `k = ${k}`, 'b', { size: .5 }), gone > 0 && Text('bin', X(-1, n, G) - .8, .1, 1.9, 'BIN', 'r', { size: .38 }),
+    ];
+    S.push({ s: scene(), v: { k, kinds: n }, l: 'count', c: 'n', t: tr(`${n} kind${n > 1 ? 's' : ''} in the drawer`, `Drawer mein ${n} kism`), m: tr(`Count each number. The piles are shown from the smallest to the largest, as the heap gives them out.`, `Har number gino. Dheriyan chhoti se badi dikhayi hain, jaise heap unhe deta hai.`) });
+    while (gone < n) {
+      const x = order[gone], c = cnt[x], ok = c <= k;
+      S.push({ s: scene(gone), v: { k, count: c, 'kinds left': n - gone }, e: `${op('count')}${chip(c, 'y')}${op(ok ? '≤' : '&gt;')}${chip(k, 'b')}${op('k')}`, l: ok ? 'gone' : 'stop', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`All ${x} can go`, `Saare ${x} ja sakte hain`) : tr(`${x} has to stay`, `${x} ko rehna padega`), m: ok ? tr(`It takes ${c} of our ${k} removals. Then ${k - c} are left, and one kind less.`, `Isme ${k} mein se ${c} removal lagte hain. Phir ${k - c} bachte hain, aur ek kism kam.`) : tr(`${k} removal${k === 1 ? ' is' : 's are'} too few for ${c} socks. All further piles are at least as high.`, `${k} removal ${c} mojon ke liye kam hain. Aage ki saari dheriyan kam se kam itni unchi hain.`) });
+      if (!ok) break; k -= c; gone++;
+    }
+    S.push({ s: scene(undefined, true), v: { answer: n - gone }, l: 'done', c: 'g', t: tr(`${n - gone} kind${n - gone === 1 ? '' : 's'} left`, `${n - gone} kism bachi`), m: k ? tr(`The last ${k} removal${k > 1 ? 's' : ''} must still be used, but no further kind disappears.`, `Aakhri ${k} removal bhi karne padenge, par koi aur kism khatam nahi hoti.`) : tr('All removals were used for whole kinds. Nothing was wasted.', 'Saare removal poori kismon par lage. Kuch barbaad nahi hua.') });
+    return S;
+  },
+  unit: tr('choices tried', 'options aazmaye'),
+  slow: { name: tr('Try all groups of kinds', 'Kismon ke saare groups aazmao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a }) => 2 ** new Set(a).size },
+  fast: { name: tr('Smallest pile first', 'Chhoti dheri pehle'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: (_, s) => Math.max(1, s.length - 2) },
+  why: tr('Small piles cost the least for the same gain, one kind less. So no other choice can be better.', 'Chhoti dheri sabse kam kharch mein wahi fayda deti hai, ek kism kam. Isliye koi aur chunaav behtar nahi.'),
+});
+</script>
+</body>
+</html>

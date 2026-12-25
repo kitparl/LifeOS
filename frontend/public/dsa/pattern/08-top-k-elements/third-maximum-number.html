@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Third Maximum Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Third Maximum Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the third largest different number. If there is none, return the largest.', 'Teesra sabse bada alag number dhoondo. Na ho to sabse bada return karo.'),
+  idea: {
+    title: tr('Gold, silver, bronze', 'Gold, silver, bronze'),
+    story: tr('There are three medals for three different results. Two athletes with the same result share one medal. When a better result comes, the others move down one step, and the old bronze goes home without a medal.', 'Teen alag results ke liye teen medal hain. Same result wale do khiladi ek hi medal baantte hain. Behtar result aaye to baaki ek step neeche jate hain, aur purana bronze bina medal ke ghar jata hai.'),
+    map: [[tr('Three medals', 'Teen medal'), tr('<b class="ta">TreeSet</b> with at most 3', 'Zyada se zyada 3 ka <b class="ta">TreeSet</b>')], [tr('Bronze', 'Bronze'), '<b class="tr">top.first()</b>'], [tr('Same result again', 'Same result phir'), tr('A set ignores duplicates', 'Set duplicate chhod deta hai')]],
+    trick: tr('A <b>set</b> solves both problems at once: it keeps the order and never stores a number twice.', 'Ek <b>set</b> dono kaam karta hai: order rakhta hai aur number do baar nahi rakhta.'),
+    when: [tr('Top 3 of different values', 'Alag values ke top 3'), tr('k is fixed and tiny', 'k fixed aur chhota'), tr('One pass, no sorting', 'Ek baar padho, sort nahi')],
+    trap: tr('marking an empty medal with Integer.MIN_VALUE. That number may really be in the input.', 'khaali medal ko Integer.MIN_VALUE se dikhana. Woh number sach mein input mein ho sakta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Has a medal', 'Medal mila')], ['r', 'Bronze']],
+  ask: tr('What does this result bring?', 'Is result se kya milega?'),
+  choices: [[tr('Same as before', 'Pehle se hai'), tr('duplicate', 'duplicate'), 'n'], [tr('A medal', 'Medal'), tr('free or better', 'khaali ya behtar'), 'g'], [tr('No medal', 'Medal nahi'), '< bronze', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '4, 7, 7, 2, 9, 1, 8' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 9, -2147483648, 2147483647) }),
+  random: () => ({ nums: randList(rand(6, 8), 1, 12).join(', ') }),
+  cam: { yaw: -.18, pitch: .62 },
+  code: `
+int thirdMax(int[] nums) {
+    var top = new TreeSet<Integer>();      //@init
+    for (int x : nums) {
+        top.add(x);                        //@add,same
+        if (top.size() > 3)                //@poll
+            top.pollFirst();               //@poll
+    }
+    return top.size() == 3                 //@done
+            ? top.first()                  //@done
+            : top.last();                  //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, digits = Math.max(...a.map((x) => String(x).length)), G = Math.max(1.05, digits * .2 + .15), P = Math.max(1.5, digits * .24), H = [1.5, 1.05, .65], names = ['GOLD', 'SILVER', 'BRONZE']; let top = [];
+    const px = (q) => [0, -P, P][q];
+    const scene = (cur, end) => [
+      ...a.map((x, i) => i).filter((i) => !top.includes(i)).map((i) => Box(`v${i}`, X(i, n, G), 0, -2.7, a[i], i === cur ? 'y' : 'n', { w: G - .13, h: .45, o: end || (cur !== undefined && i < cur) ? .35 : 1 })),
+      ...H.map((h, q) => Box(`p${q}`, px(q), 0, .9, null, 'n', { w: P - .1, d: 1.2, h })), ...H.map((h, q) => Text(`l${q}`, px(q), 0, 1.9, names[q], q === 2 ? 'r' : 'm', { size: .32 })), ...top.map((i, q) => Box(`v${i}`, px(q), H[q], .9, a[i], end && (top.length === 3 ? q === 2 : q === 0) ? 'g' : q === 2 ? 'r' : 'a', { w: Math.min(P - .3, G - .05), h: .55, d: .7 })),
+    ];
+    S.push({ s: scene(), v: { medals: 3 }, l: 'init', c: 'n', t: tr('Three empty steps', 'Teen khaali step'), m: tr('Only different numbers may stand there. The set never keeps more than 3, so it is tiny.', 'Yahan sirf alag numbers khade ho sakte hain. Set mein 3 se zyada nahi rehte, isliye bahut chhota.') });
+    a.forEach((x, i) => {
+      const dup = top.some((q) => a[q] === x), free = top.length < 3, low = a[top[2]], win = !dup && (free || x > low), place = win ? top.filter((q) => a[q] > x).length : 0;
+      S.push({ s: scene(i), v: { x, bronze: low ?? '–' }, e: dup || free ? '' : `${chip(x, 'y')}${op(win ? '&gt;' : '&lt;')}${chip(low, 'r')}`, l: dup ? 'same' : free ? 'add' : ['add', 'poll'], c: dup ? 'n' : win ? 'g' : 'r', p: dup ? 0 : win ? 1 : 2, t: dup ? tr(`${x} is already there`, `${x} pehle se hai`) : win ? tr(`${x} gets ${names[place].toLowerCase()}`, `${x} ko ${names[place].toLowerCase()}`) : tr(`${x} gets no medal`, `${x} ko medal nahi`), m: dup ? tr('Equal results share a medal. The set does not change.', 'Same results ek medal baantte hain. Set nahi badalta.') : win ? (free ? tr(`A medal is still free. Everybody below ${x} moves down one step.`, `Ek medal abhi khaali hai. ${x} se neeche wale ek step neeche jate hain.`) : tr(`Now four are in the set, so the smallest, ${low}, has to leave.`, `Ab set mein char hain, isliye sabse chhota ${low} jata hai.`)) : tr(`It is smaller than bronze (${low}). It is added and removed again at once.`, `Yeh bronze (${low}) se chhota hai. Aata hai aur turant hat jata hai.`) });
+      if (win) { top.push(i); top.sort((p, q) => a[q] - a[p]); top = top.slice(0, 3); }
+    });
+    const ans = top.length === 3 ? a[top[2]] : a[top[0]];
+    S.push({ s: scene(undefined, true), v: { answer: ans }, l: 'done', c: 'g', t: tr(`The answer is ${ans}`, `Answer ${ans} hai`), m: top.length === 3 ? tr('Bronze is the third largest different number.', 'Bronze hi teesra sabse bada alag number hai.') : tr(`There ${top.length === 1 ? 'is only 1 different number' : 'are only 2 different numbers'}. Then the rule says: return the largest.`, `Sirf ${top.length} alag number hai. Tab rule kehta hai: sabse bada return karo.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Sort, then skip duplicates', 'Sort karo, phir duplicate chhodo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.ceil(a.length * Math.log2(a.length + 1)) + a.length },
+  fast: { name: tr('Set of size 3', 'Size 3 ka set'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('The set never holds more than 4 numbers. So every step costs the same small amount.', 'Set mein kabhi 4 se zyada numbers nahi. Isliye har step ka kharcha same aur chhota hai.'),
+});
+</script>
+</body>
+</html>

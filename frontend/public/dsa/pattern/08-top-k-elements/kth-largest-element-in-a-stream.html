@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Largest Element in a Stream · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Largest in a Stream', time: 'O(log k)', space: 'O(k)',
+  problem: tr('New numbers keep coming. After each one tell the k-th largest so far.', 'Naye numbers aate rehte hain. Har ek ke baad ab tak ka k-th largest batao.'),
+  idea: {
+    title: tr('The college cut-off', 'College ka cut-off'),
+    story: tr('A college has k seats. The marks of the last admitted student are the cut-off. New results arrive all day. Whoever is above the cut-off gets in, and the weakest one has to leave. Then the cut-off rises. It never falls.', 'College mein k seats hain. Aakhri admit hue student ke marks hi cut-off hain. Din bhar naye results aate hain. Jo cut-off se upar hai woh andar, aur sabse kamzor bahar. Phir cut-off badhta hai. Kabhi girta nahi.'),
+    map: [[tr('k seats', 'k seats'), tr('<b class="ta">min-heap</b> with at most k', 'zyada se zyada k ka <b class="ta">min-heap</b>')], [tr('Cut-off', 'Cut-off'), '<b class="tr">heap.peek()</b>'], [tr('New result', 'Naya result'), '<b class="ty">add(val)</b>']],
+    trick: tr('A number below the cut-off can <b>never</b> become the k-th largest later. So forget it at once.', 'Cut-off se neeche wala number baad mein <b>kabhi</b> k-th largest nahi banega. Isliye turant bhool jao.'),
+    when: [tr('Data comes one by one', 'Data ek-ek karke aata hai'), tr('Ask after every step', 'Har step ke baad sawaal'), tr('Live rankings', 'Live ranking')],
+    trap: tr('storing all numbers. Then the heap grows forever, although only k are needed.', 'saare numbers rakhna. Phir heap badhta hi jayega, jabki sirf k chahiye.'),
+  },
+  legend: [['y', tr('New result', 'Naya result')], ['a', tr('Has a seat', 'Seat mili')], ['r', 'Cut-off']],
+  badge: (i) => ['k', i.k],
+  ask: tr('What happens to the new result?', 'Naye result ka kya hoga?'),
+  choices: [[tr('A seat is free', 'Seat khaali hai'), 'size < k', 'a'], [tr('Gets in', 'Andar aata hai'), 'val > cut-off', 'g'], [tr('Goes away', 'Wapas jata hai'), 'val ≤ cut-off', 'r']],
+  inputs: [{ key: 'k', label: tr('k seats (1 to 5)', 'k seats (1 se 5)'), value: '3' }, { key: 'nums', label: tr('Results at the start (0 to 7)', 'Shuru ke results (0 se 7)'), value: '4, 5, 8, 2' }, { key: 'values', label: tr('New results (1 to 7)', 'Naye results (1 se 7)'), value: '3, 5, 10, 9, 4' }],
+  parse(r) { const k = int(r.k, 'k', 1, 5), a = ints(r.nums, 'Results', 0, 7, -10000, 10000); if (a.length < k - 1) throw bad(`Give at least k − 1 = ${k - 1} results at the start.`, `Shuru mein kam se kam k − 1 = ${k - 1} results do.`); return { k, a, q: ints(r.values, 'New results', 1, 7, -10000, 10000) }; },
+  random() { const k = rand(2, 4); return { k: String(k), nums: randList(rand(k - 1, 5), 1, 40).join(', '), values: randList(rand(4, 6), 5, 60).join(', ') }; },
+  cam: { yaw: -.18, pitch: .5 },
+  code: `
+class KthLargest {
+    Queue<Integer> heap = new PriorityQueue<>();
+    int k;
+
+    KthLargest(int k, int[] nums) {
+        this.k = k;                        //@init
+        for (int x : nums) add(x);         //@init
+    }
+    int add(int val) {
+        heap.add(val);                     //@add
+        if (heap.size() > k)               //@poll
+            heap.poll();                   //@poll
+        return heap.peek();                //@add,poll,done
+    }
+}`,
+  run({ k, a, q }) {
+    const S = [], out = [], n = q.length; let heap = a.map((x, i) => ({ x, id: `a${i}` })).sort((p, r) => p.x - r.x).slice(-k);
+    const scene = (i, end) => [
+      ...q.map((x, j) => ({ x, j })).filter(({ j }) => j >= i).map(({ x, j }) => Ball(`q${j}`, X(j, n, 1.15), 0, -2, x, j === i ? 'y' : 'n', { o: j === i ? 1 : .55 })), i < n && Text('nw', X(-1, n, 1.15) - .1, .1, -2, 'NEW', 'y', { size: .34 }),
+      ...Shelf('H', `${k} SEATS`, heap.map((h, j) => [h.id, h.x, !j && heap.length === k ? 'r' : 'a']), { x: X(0, k, 1.15), z: .3, cols: k, w: 1.15 }), heap.length === k && Text('cut', X(0, k, 1.15) - 1.5, .1, .3, 'cut-off', 'r', { size: .32 }),
+      ...out.map((x, j) => Box(`o${j}`, X(j, n, 1.15), 0, 2.9, x, end ? 'g' : 'n', { w: 1, h: .42 })), ...q.map((_, j) => Tile(`t${j}`, X(j, n, 1.15), 2.9, 1.05, 1, 'g')), Text('ot', X(-1, n, 1.15) - .1, .1, 2.9, 'OUT', 'g', { size: .34 }),
+    ];
+    const V = () => ({ seated: heap.length, 'cut-off': heap.length === k ? heap[0].x : '–' });
+    S.push({ s: scene(0), v: V(), l: 'init', c: 'n', t: tr('Seat the first results', 'Pehle results ko seat do'), m: a.length > k ? tr(`${a.length} results, but only ${k} seat${k > 1 ? 's' : ''}. The best stay, the lowest of them is the cut-off.`, `${a.length} results, par sirf ${k} seat. Sabse achhe rehte hain, unme sabse kam hi cut-off hai.`) : tr(`There are ${k} seats and ${a.length} result${a.length === 1 ? '' : 's'}. ${a.length === k ? 'All fit in exactly.' : 'One seat is still free.'}`, `${k} seats hain aur ${a.length} results. ${a.length === k ? 'Sab theek fit hue.' : 'Ek seat abhi khaali hai.'}`) });
+    q.forEach((x, i) => {
+      const free = heap.length < k, top = heap[0]?.x, win = free || x > top;
+      const next = [...heap, { x, id: `q${i}` }].sort((p, r) => p.x - r.x || (p.id === `q${i}` ? -1 : r.id === `q${i}` ? 1 : 0)).slice(-k), cut = next[0].x;
+      S.push({ s: scene(i), v: { val: x, ...V() }, e: free ? '' : `${chip(x, 'y')}${op(win ? '&gt;' : '≤')}${chip(top, 'r')}`, l: free ? 'add' : ['add', 'poll'], c: free ? 'a' : win ? 'g' : 'r', p: free ? 0 : win ? 1 : 2, t: free ? tr(`${x} takes the free seat`, `${x} ko khaali seat mili`) : win ? tr(`${x} gets in, ${top} leaves`, `${x} andar, ${top} bahar`) : tr(`${x} is not above the cut-off`, `${x} cut-off se upar nahi`), m: free ? tr(`Now all ${k} seats are taken. The cut-off is <b>${cut}</b>.`, `Ab saari ${k} seats bhar gayi. Cut-off <b>${cut}</b> hai.`) : win ? tr(`The new lowest in the heap is <b>${cut}</b>. That is the answer after this step.`, `Heap mein ab sabse kam <b>${cut}</b> hai. Yahi is step ka answer hai.`) : tr(`It enters the heap and leaves again right away. The answer stays <b>${cut}</b>.`, `Woh heap mein aata hai aur turant nikal jata hai. Answer <b>${cut}</b> hi rehta hai.`) });
+      heap = next; out.push(cut);
+    });
+    S.push({ s: scene(n, true), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('The cut-off after each result', 'Har result ke baad ka cut-off'), m: tr(`<b>${out.join(', ')}</b>. It only goes up or stays, never down.`, `<b>${out.join(', ')}</b>. Sirf badhta hai ya wahi rehta hai, girta kabhi nahi.`) });
+    return S;
+  },
+  unit: tr('numbers handled', 'numbers dekhe'),
+  slow: { name: tr('Sort everything after each one', 'Har ek ke baad sab sort karo'), big: 'O(n) per add', grow: (n) => n * n / 2, count: ({ a, q }) => q.reduce((s, _, i) => s + a.length + i + 1, 0) },
+  fast: { name: tr('Heap of size k', 'Size k ka heap'), big: 'O(log k) per add', grow: (n) => 2 * n, count: ({ a, q }) => a.length + q.length },
+  why: tr('The work per number depends only on k, not on how many have come before.', 'Har number ka kaam sirf k par depend karta hai, pehle kitne aaye is par nahi.'),
+});
+</script>
+</body>
+</html>

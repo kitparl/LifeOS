@@ -139,6 +139,26 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'k-th-smallest-prime-fraction',
     'super-ugly-number',
   ],
+  '08-top-k-elements': [
+    'top-k-frequent-elements',
+    'kth-largest-element-in-a-stream',
+    'reorganize-string',
+    'k-closest-points-to-origin',
+    'kth-largest-element-in-an-array',
+    'maximal-score-after-applying-k-operations',
+    'find-the-kth-largest-integer-in-the-array',
+    'third-maximum-number',
+    'find-subsequence-of-length-k-with-the-largest-sum',
+    'minimum-cost-to-hire-k-workers',
+    'smallest-range-covering-elements-from-k-lists',
+    'maximum-performance-of-a-team',
+    'k-maximum-sum-combinations-from-two-arrays',
+    'k-empty-slots',
+    'find-the-k-sum-of-an-array',
+    'maximum-product-after-k-increments',
+    'least-number-of-unique-integers-after-k-removals',
+    'final-array-state-after-k-multiplication-operations-i',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

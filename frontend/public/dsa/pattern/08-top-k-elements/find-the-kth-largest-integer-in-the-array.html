@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Kth Largest Integer in the Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Largest Integer (as Strings)', time: 'O(n · d · log k)', space: 'O(k)',
+  problem: tr('The numbers are strings with up to 100 digits. Which one is the k-th largest?', 'Numbers strings hain, 100 digits tak. k-th largest kaunsa hai?'),
+  idea: {
+    title: tr('Prize cheques', 'Inaam ke cheque'),
+    story: tr('On the table lie cheques with very long amounts. Which is worth more? You do not have to calculate. The longer number is larger. Only if both are equally long, read from the left until the first digit that differs. With this rule keep the k best cheques.', 'Table par bahut lambi rakam wale cheque hain. Kaunsa zyada ka hai? Hisaab ki zaroorat nahi. Lamba number bada hai. Barabar lambe hon tabhi left se padho, jab tak pehla alag digit na mile. Is rule se k sabse achhe cheque rakho.'),
+    map: [[tr('First rule: length', 'Pehla rule: length'), 'a.length() − b.length()'], [tr('Second rule: digit by digit', 'Doosra rule: digit by digit'), 'a.compareTo(b)'], [tr('The k best cheques', 'k sabse achhe cheque'), tr('<b class="ta">min-heap</b> of size k', 'Size k ka <b class="ta">min-heap</b>')]],
+    trick: tr('Never turn the strings into numbers. 100 digits fit neither into int nor long, but <b>length + compareTo</b> is enough.', 'Strings ko number mat banao. 100 digits na int mein aate hain na long mein, par <b>length + compareTo</b> kaafi hai.'),
+    when: [tr('Numbers larger than long', 'long se bade numbers'), tr('Your own order is needed', 'Apna order chahiye'), tr('Version or phone numbers', 'Version ya phone numbers')],
+    trap: tr('using compareTo alone. As text, "9" comes after "10", because 9 &gt; 1.', 'sirf compareTo use karna. Text mein "9", "10" ke baad aata hai, kyunki 9 &gt; 1.'),
+  },
+  legend: [['y', tr('New', 'Naya')], ['a', tr('In the heap', 'Heap mein')], ['r', tr('Smallest in it', 'Usme sabse chhota')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Compare the new cheque with the smallest in the heap.', 'Naye cheque ko heap ke sabse chhote se compare karo.'),
+  choices: [[tr('Room is left', 'Jagah hai'), 'size < k', 'a'], [tr('It is larger', 'Yeh bada hai'), tr('smallest leaves', 'sabse chhota jata hai'), 'g'], [tr('Not larger', 'Bada nahi'), tr('it leaves itself', 'yeh khud jata hai'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 7, up to 12 digits)', 'Numbers (1 se 7, 12 digits tak)'), value: '9, 10452, 387, 10500, 392, 71' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = r.nums.split(',').map((s) => s.trim()); if (a.length > 7 || a.some((s) => !/^(0|[1-9]\d{0,11})$/.test(s))) throw bad('Numbers: 1 to 7 whole numbers with up to 12 digits, no zeros in front.', 'Numbers: 1 se 7 poore numbers, 12 digits tak, aage zero nahi.'); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random: () => ({ nums: Array.from({ length: rand(5, 6) }, () => String(rand(1, 10 ** rand(1, 6)))).join(', '), k: String(rand(2, 3)) }),
+  cam: { yaw: -.05, pitch: .68 },
+  code: `
+String kthLargestNumber(String[] nums, int k) {
+    var heap = new PriorityQueue<String>((a, b) ->
+            a.length() != b.length()       //@rule
+            ? a.length() - b.length()      //@rule
+            : a.compareTo(b));             //@rule
+    for (String s : nums) {
+        heap.add(s);                       //@add
+        if (heap.size() > k)               //@poll
+            heap.poll();                   //@poll
+    }
+    return heap.peek();                    //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, len = Math.max(...a.map((s) => s.length)), cmp = (p, q) => p.length - q.length || (p < q ? -1 : p > q ? 1 : 0), w = (s) => .62 + s.length * .4, R = (len * .4 + .62) / 2 + .6; let heap = [];
+    const scene = (cur, end) => a.flatMap((s, i) => { const on = heap.includes(i), low = i === heap[0], z = X(i, n, 1.02), t = i === cur ? 'y' : on ? (low && end ? 'g' : low && heap.length === k ? 'r' : 'a') : 'n', gone = !on && (end || (cur !== undefined && i < cur)); return [Tile(`l${i}`, 0, z, R * 2 + 2.4, .92, t, { o: gone ? .3 : .8 }), Box(`b${i}`, R - w(s) / 2, 0, z, s, t, { w: w(s), h: .4, d: .72, o: gone ? .35 : 1 }), Text(`d${i}`, -R - .5, .1, z, `${s.length} digit${s.length > 1 ? 's' : ''}`, t === 'n' ? 'm' : t, { size: .34 }), Text(`h${i}`, R + .75, .1, z, on ? 'heap' : gone ? 'out' : '', on ? t : 'm', { size: .32 })]; }).filter((q) => q.k !== 'text' || q.t);
+    S.push({ s: scene(), v: { numbers: n, k }, l: 'rule', c: 'n', t: tr('Two rules replace all arithmetic', 'Do rules, hisaab ki zaroorat nahi'), m: tr('The longer string is larger. With equal length the text order is also the number order.', 'Lambi string badi hai. Barabar length mein text ka order hi number ka order hai.') });
+    a.forEach((s, i) => {
+      const free = heap.length < k, top = a[heap[0]], win = free || cmp(s, top) > 0, L = !free && s.length !== top.length, at = free || L ? 0 : [...s].findIndex((c, q) => c !== top[q]);
+      S.push({ s: scene(i), v: { digits: s.length, 'size of heap': heap.length }, e: free ? '' : L ? `${op('length', 'length')}${chip(s.length, 'y')}${op(win ? '&gt;' : '&lt;')}${chip(top.length, 'r')}` : `${chip(s, 'y')}${op(win ? '&gt;' : at < 0 ? '=' : '&lt;')}${chip(top, 'r')}`, l: free ? 'add' : ['add', 'poll'], c: free ? 'a' : win ? 'g' : 'r', p: free ? 0 : win ? 1 : 2, t: free ? tr(`${s} comes into the heap`, `${s} heap mein aata hai`) : win ? tr(`${s} is larger than ${top}`, `${s} bada hai ${top} se`) : tr(`${s} is not larger than ${top}`, `${s} bada nahi hai ${top} se`), m: free ? tr(`Only ${heap.length} of ${k} places are taken.`, `${k} mein se sirf ${heap.length} jagah bhari hain.`) : L ? tr(`${s.length} against ${top.length} digits: the length decides. ${win ? top : s} leaves the heap.`, `${s.length} aur ${top.length} digits: length se faisla. ${win ? top : s} heap se jata hai.`) : at < 0 ? tr('Both are the same number. One of them leaves, it does not matter which.', 'Dono same number hain. Ek jata hai, kaunsa isse fark nahi.') : tr(`Equally long. Digit ${at + 1} decides: ${s[at]} against ${top[at]}. ${win ? top : s} leaves the heap.`, `Barabar lambe. Digit ${at + 1} se faisla: ${s[at]} aur ${top[at]}. ${win ? top : s} heap se jata hai.`) });
+      if (win) { if (!free) heap = heap.slice(1); heap.push(i); heap.sort((p, q) => cmp(a[p], a[q]) || p - q); }
+    });
+    S.push({ s: scene(undefined, true), v: { answer: a[heap[0]] }, l: 'done', c: 'g', t: tr(`The answer is ${a[heap[0]]}`, `Answer ${a[heap[0]]} hai`), m: tr(`The heap holds the ${k} largest. Its smallest is number ${k}.`, `Heap mein ${k} sabse bade hain. Unme sabse chhota number ${k} hai.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Sort all strings', 'Saari strings sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.ceil(a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Heap of size k', 'Size k ka heap'), big: 'O(n log k)', grow: (n) => 2 * n, count: ({ a }) => a.length },
+  why: tr('The chart uses k = 4 and counts comparisons. Each one reads at most d digits.', 'Chart mein k = 4 hai aur comparisons gine hain. Har ek mein zyada se zyada d digits padhte hain.'),
+});
+</script>
+</body>
+</html>

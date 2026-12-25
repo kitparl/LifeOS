@@ -42,7 +42,7 @@ int removeElement(int[] nums, int val) {
     const S = [], n = nums.length, a = [...nums]; let k = 0, read = 0;
     const scene = (copy, end) => [
       ...Row('v', a, { c: (i) => (i < k ? 'g' : end ? 'n' : i === read ? (a[i] === val ? 'r' : 'a') : 'n') }).map((b) => (b.k === 'box' && ((end && +b.id.slice(1) >= k) || (!end && +b.id.slice(1) >= k && +b.id.slice(1) < read)) ? { ...b, o: .25 } : b)),
-      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), copy && k !== read && Link('cp', `v${read}`, `v${k}`, 'g', { bend: .45, flow: true, fade: 3 }), !end && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
+      k && Tile('t', (X(0, n) + X(k - 1, n)) / 2, 0, k * 1.08, 1.25, 'g'), k && Text('tl', (X(0, n) + X(k - 1, n)) / 2, -.1, 1.5, 'kept', 'g', { size: .3 }), copy && k !== read && Go('cp', `v${read}`, `v${k}`, 'g', { fade: 3 }), !end && Pin('R', X(read, n), .8, 0, 'READ', 'a'), Pin('K', X(k, n), k < n ? .8 : 0, 0, 'K', 'b'),
     ];
     for (; read < n; read++) {
       const x = a[read], v = { read, k, 'nums[read]': x };

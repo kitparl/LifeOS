@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>K Maximum Sum Combinations From Two Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'K Maximum Sum Combinations', time: 'O(n log n + k log k)', space: 'O(n + k)',
+  problem: tr('Take one number from A and one from B. Give the k largest sums.', 'Ek number A se, ek B se. Sabse bade k sums do.'),
+  idea: {
+    title: tr('Walking down from the summit', 'Choti se neeche utarna'),
+    story: tr('Lay all sums out as a mountain. In one corner stands the summit: the largest of A plus the largest of B. From there it only goes down, along both sides. Whenever you leave a peak, its two lower neighbours become visible. The next highest point is always among the visible ones.', 'Saare sums ko pahaad ki tarah bichhao. Ek kone mein choti hai: A ka sabse bada plus B ka sabse bada. Wahan se dono taraf sirf neeche jata hai. Jab bhi tum ek choti chhodte ho, uske do neeche wale padosi dikhte hain. Agli sabse unchi jagah hamesha dikhne walon mein hi hai.'),
+    map: [[tr('Summit', 'Choti'), tr('Largest of A + largest of B', 'A ka sabse bada + B ka sabse bada')], [tr('Visible points', 'Dikhne wali jagah'), tr('<b class="ty">max-heap</b> of sums', 'Sums ka <b class="ty">max-heap</b>')], [tr('Already discovered', 'Pehle dekha hua'), '<b class="tp">seen</b>']],
+    trick: tr('A cell can be reached from above and from the side. The set <b>seen</b> makes sure it is added only once.', 'Ek cell tak upar se bhi aur side se bhi pahunch sakte ho. <b>seen</b> set use sirf ek baar daalne deta hai.'),
+    when: [tr('k best pairs of two arrays', 'Do arrays ki k best jodiyan'), tr('A grid that falls to two sides', 'Grid jo do taraf girti hai'), tr('Search outwards from the best', 'Best se bahar ki taraf')],
+    trap: tr('forgetting seen. Then the same pair is counted twice, and the sum appears too often.', 'seen bhool jana. Phir ek hi jodi do baar ginti hai, aur sum zyada baar aata hai.'),
+  },
+  legend: [['y', tr('Visible (heap)', 'Dikh raha (heap)')], ['p', tr('You are here', 'Tum yahan ho')], ['g', tr('Taken', 'Liya')], ['n', tr('Unknown', 'Pata nahi')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which visible point is the highest?', 'Kaunsi dikhne wali jagah sabse unchi hai?'),
+  choices: [],
+  inputs: [{ key: 'A', label: tr('A (1 to 4)', 'A (1 se 4)'), value: '7, 1, 5' }, { key: 'B', label: tr('B (same length)', 'B (same length)'), value: '8, 2, 7' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) { const a = ints(r.A, 'A', 1, 4, 0, 10000), b = ints(r.B, 'B', a.length, a.length, 0, 10000), up = (x, y) => y - x; return { a: a.sort(up), b: b.sort(up), k: int(r.k, 'k', 1, Math.min(9, a.length ** 2)) }; },
+  random() { const n = rand(3, 4); return { A: randList(n, 1, 20).join(', '), B: randList(n, 1, 20).join(', '), k: String(rand(4, 6)) }; },
+  cam: { yaw: -.35, pitch: .62 },
+  code: `
+int[] maxCombinations(int[] A, int[] B, int k) {
+    Arrays.sort(A);                        //@init
+    Arrays.sort(B);                        //@init
+    int n = A.length;
+    // heap entry: {sum, i, j}
+    var heap = new PriorityQueue<int[]>(
+            (x, y) -> y[0] - x[0]);
+    heap.add(new int[] {A[n-1] + B[n-1], n-1, n-1}); //@init
+    var seen = new HashSet<Long>();
+    int[] out = new int[k];
+    for (int q = 0; q < k; q++) {
+        int[] t = heap.poll();             //@take
+        out[q] = t[0];                     //@take
+        int i = t[1], j = t[2];
+        if (i > 0 && seen.add((i - 1L) * n + j)) //@a
+            heap.add(new int[] {A[i-1] + B[j], i-1, j}); //@a
+        if (j > 0 && seen.add((long) i * n + j - 1)) //@b
+            heap.add(new int[] {A[i] + B[j-1], i, j-1}); //@b
+    }
+    return out;                            //@done
+}`,
+  run({ a, b, k }) {
+    const S = [], n = a.length, sum = (c) => a[c[0]] + b[c[1]], key = (c) => c.join('-'), hi = a[0] + b[0], lo = a[n - 1] + b[n - 1], H = (v) => .15 + ((v - lo) / Math.max(1, hi - lo)) * 1.7, G = 1.25, out = []; let heap = [[0, 0]], fresh = []; const seen = new Set(['0-0']);
+    const scene = (end) => [
+      ...a.flatMap((_, i) => b.flatMap((_, j) => { const c = [i, j], id = key(c), v = sum(c), got = out.some((o) => key(o) === id), live = heap.some((o) => key(o) === id), t = !end && out.length && key(out.at(-1)) === id ? 'p' : got ? 'g' : live ? 'y' : 'n', x = X(j, n, G) + .3, z = X(i, n, G) - .5; return [Box(`b${id}`, x, 0, z, null, t, { w: 1.12, d: 1.12, h: H(v), o: got || live ? 1 : .3 }), Box(`t${id}`, x, H(v), z, got || live ? v : null, t, { w: 1.12, d: 1.12, h: .1, o: got || live ? 1 : .3 })]; })),
+      ...(end || !out.length ? [] : [...fresh.map((c) => { const p = out.at(-1), dx = c[1] - p[1], dz = c[0] - p[0], spot = (q, s) => [X(q[1], n, G) + .3 + dx * s, H(sum(q)) + .1, X(q[0], n, G) - .5 + dz * s]; return Link(`f${key(c)}`, spot(p, .35), spot(c, -.3), 'y', { bend: .4, flow: true }); })]),
+      ...a.map((x, i) => Text(`a${i}`, X(-1, n, G) + .1, .1, X(i, n, G) - .5, `${x}`, 'a', { size: .42 })), ...b.map((x, j) => Text(`c${j}`, X(j, n, G) + .3, .1, X(n, n, G) - .6, `${x}`, 'b', { size: .42 })), Text('la', X(-1, n, G) - .6, .1, X(0, n, G) - .5, 'A', 'a', { size: .5 }), Text('lb', X(n, n, G) + .1, .1, X(n, n, G) - .6, 'B', 'b', { size: .5 }),
+      Text('out', 0, .1, X(n, n, G) + .5, out.length ? out.map(sum).join('  ') : '–', end ? 'g' : 'm', { size: .46 }),
+    ];
+    S.push({ s: scene(), v: { 'heap size': 1, found: 0 }, l: 'init', c: 'n', t: tr('Only the summit is visible', 'Sirf choti dikhti hai'), m: tr(`${a[0]} + ${b[0]} = ${hi} is the largest sum of all. Nothing else can be first.`, `${a[0]} + ${b[0]} = ${hi} sabse bada sum hai. Pehla koi aur ho hi nahi sakta.`) });
+    while (out.length < k) {
+      heap.sort((p, q) => sum(q) - sum(p) || p[0] - q[0]);
+      const t = heap[0], v = sum(t), tie = heap.filter((c) => sum(c) === v).length > 1, [i, j] = t, nb = [[i + 1, j], [i, j + 1]].filter(([x, y]) => x < n && y < n), add = nb.filter((c) => !seen.has(key(c))), show = heap.slice(0, 4).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      S.push({ s: scene(), ch: show.map((c, q) => [`${a[c[0]]} + ${b[c[1]]}`, `= ${sum(c)}`, ['a', 'b', 'p', 'y'][q]]), v: { 'heap size': heap.length, found: out.length }, ...(tie || show.length < 2 ? {} : { p: show.indexOf(t) }), l: ['take', ...(i + 1 < n ? ['a'] : []), ...(j + 1 < n ? ['b'] : [])], c: 'g', t: tr(`Take ${a[i]} + ${b[j]} = ${v}`, `${a[i]} + ${b[j]} = ${v} lo`), m: !nb.length ? tr('This is the lowest corner. It has no lower neighbour.', 'Yeh sabse neecha kona hai. Iska koi neeche wala padosi nahi.') : !add.length ? tr('Its lower neighbours are in seen already. Nothing is added twice.', 'Iske neeche wale padosi pehle se seen mein hain. Kuch do baar nahi aata.') : tr(`Now visible: ${add.map((c) => `${a[c[0]]} + ${b[c[1]]} = ${sum(c)}`).join(' and ')}.${add.length < nb.length ? ' The other neighbour was seen before.' : ''}`, `Ab dikhte hain: ${add.map((c) => `${a[c[0]]} + ${b[c[1]]} = ${sum(c)}`).join(' aur ')}.${add.length < nb.length ? ' Doosra padosi pehle dekha hua hai.' : ''}`) });
+      heap.shift(); out.push(t); fresh = add; add.forEach((c) => { seen.add(key(c)); heap.push(c); });
+    }
+    S.push({ s: scene(true), v: { answer: `[${out.map(sum).join(', ')}]` }, l: 'done', c: 'g', t: tr(`The ${k} largest sum${k > 1 ? 's' : ''}`, `${k} sabse bade sums`), m: tr(`Only ${seen.size} of ${n * n} sums were computed.`, `${n * n} mein se sirf ${seen.size} sums nikale.`) });
+    return S;
+  },
+  unit: tr('sums computed', 'sums nikale'),
+  slow: { name: tr('All sums, then sort', 'Saare sums, phir sort'), big: 'O(n² log n)', grow: (n) => n * n * 2 * Math.log2(n), count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('From the summit downwards', 'Choti se neeche'), big: 'O(n log n + k log k)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, k }) => Math.min(a.length ** 2, 2 * k) },
+  why: tr('The chart uses k = n. With 100,000 numbers in each array the grid has ten billion cells.', 'Chart mein k = n hai. Har array mein 100,000 numbers hon to grid mein das arab cells hain.'),
+});
+</script>
+</body>
+</html>

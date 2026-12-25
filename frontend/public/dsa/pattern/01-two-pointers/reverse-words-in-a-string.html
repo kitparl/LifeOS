@@ -66,7 +66,7 @@ String reverseWords(String s) {
       const w = s.slice(k + 1, i + 1);
       S.push({ s: scene(), v: v(), l: 'walk', c: 'a', p: 1, t: tr(`Found the last letter of a word: ${c[i]}`, `Ek word ka last letter mila: ${c[i]}`), m: tr(`Remember this place as <b>end</b>. Now walk left until a space or the start of the text.`, `Is jagah ko <b>end</b> yaad rakho. Ab space ya text ke start tak left chalo.`) });
       end = i; i = k;
-      S.push({ s: scene(), v: v(), l: 'copy', c: 'g', p: 2, t: tr(`The word is "${w}". Copy it`, `Word hai "${w}". Copy karo`), m: len ? tr(`Add one space, then <b>${w}</b>. Its letters keep their normal order.`, `Ek space lagao, phir <b>${w}</b>. Letters ka order wahi rehta hai.`) : tr(`This is the first word of the answer, so <b>no space</b> before it. Its letters keep their order.`, `Yeh answer ka pehla word hai, isliye iske pehle <b>space nahi</b>. Letters ka order wahi rehta hai.`) });
+      S.push({ s: [...scene(), Go(`go${k}`, [(X(k + 1, n) + X(end, n)) / 2, 2.3, -.8], [X((len ? len + 1 : 0) + (end - k - 1) / 2, n), .8, 1.2], 'g')], v: v(), l: 'copy', c: 'g', p: 2, t: tr(`The word is "${w}". Copy it`, `Word hai "${w}". Copy karo`), m: len ? tr(`Add one space, then <b>${w}</b>. Its letters keep their normal order.`, `Ek space lagao, phir <b>${w}</b>. Letters ka order wahi rehta hai.`) : tr(`This is the first word of the answer, so <b>no space</b> before it. Its letters keep their order.`, `Yeh answer ka pehla word hai, isliye iske pehle <b>space nahi</b>. Letters ka order wahi rehta hai.`) });
       if (len) len++;
       for (let q = k + 1; q <= end; q++) out.push({ k: q, at: len++ });
       end = -1;

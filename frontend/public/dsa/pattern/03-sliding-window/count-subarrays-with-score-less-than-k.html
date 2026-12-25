@@ -42,17 +42,18 @@ long countSubarrays(int[] nums, long k) {
     return total;                        //@done
 }`,
   run({ nums: a, k }) {
-    const S = [], n = a.length; let l = 0, sum = 0, total = 0;
+    const S = [], n = a.length; let l = 0, sum = 0, total = 0; const peak = Math.min(a.reduce((x, y) => x + y, 0), k + Math.max(...a)), H = (x) => .55 + (x / peak) * 2, side = X(n - 1, n) + 1.5;
     const scene = (r, tone, end) => [
       ...Slide('v', a, end ? 0 : l, end ? -1 : r, { tone, pins: !end && l <= r }).map((b) => (end && b.k === 'box' ? { ...b, o: 1 } : b)), !end && l > r && Pin('R', X(r, n), .8, 0, 'RIGHT', 'b'),
       ...(tone === 'g' && !end ? Array.from({ length: r - l + 1 }, (_, i) => Tile(`g${i}`, (X(l + i, n) + X(r, n)) / 2, 1.5 + i * .34, (r - l - i + 1) * 1.08 - .2, .2, 'g')) : []),
+      ...(end ? [] : [r >= l && Box('area', side + (r - l + 1) * .4, 0, .4, `${sum}×${r - l + 1}`, tone, { w: (r - l + 1) * .8, h: H(sum), d: .25 }), Text('al', side + Math.min(n, 4) * .4, 0, 1.2, 'sum × length', 'm', { size: .36 })]),
       ...Notes('t', [['t', `total ${total}`, 'g']], { w: 2.6, z: 5 }),
     ];
     const e = (r, c) => `${chip(sum, 'a')}${op('×')}${chip(r - l + 1, 'b')}${op('=')}${chip(sum * (r - l + 1), c)}${op(c === 'r' ? '≥' : '<')}${chip(k, 'p')}`;
     for (let r = 0; r < n; r++) {
       sum += a[r]; let first = true;
       while (sum * (r - l + 1) >= k) {
-        S.push({ s: scene(r, 'r'), v: { left: l, right: r, sum, score: sum * (r - l + 1), total }, e: e(r, 'r'), l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`Score ${sum * (r - l + 1)} is too high`, `Score ${sum * (r - l + 1)} zyada hai`), m: l === r ? tr(`Even ${a[r]} alone is too much. Remove it, and the window is empty.`, `Akela ${a[r]} bhi zyada hai. Use hatao, window khaali ho jayegi.`) : tr(`Remove ${a[l]} from the left. The sum gets smaller and so does the length, so the score drops twice.`, `Left se ${a[l]} hatao. Sum bhi ghatega aur length bhi, isliye score dono taraf se girega.`) });
+        S.push({ s: scene(r, 'r'), v: { left: l, right: r, sum, score: sum * (r - l + 1), total }, e: e(r, 'r'), l: first ? ['take', 'drop'] : 'drop', c: 'r', p: 1, t: tr(`Score ${sum * (r - l + 1)} is too high`, `Score ${sum * (r - l + 1)} zyada hai`), m: l === r ? tr(`Even ${a[r]} alone is too much. Remove it, and the window is empty.`, `Akela ${a[r]} bhi zyada hai. Use hatao, window khaali ho jayegi.`) : tr(`Remove ${a[l]} from the left. The rectangle gets lower and narrower, so the score drops twice.`, `Left se ${a[l]} hatao. Rectangle neecha bhi hoga aur patla bhi, isliye score dono taraf se girega.`) });
         sum -= a[l]; l++; first = false;
       }
       const len = r - l + 1; total += len;

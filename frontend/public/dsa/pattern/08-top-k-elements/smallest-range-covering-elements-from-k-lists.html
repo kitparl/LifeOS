@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smallest Range Covering Elements from K Lists · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Smallest Range from K Lists', time: 'O(N log k)', space: 'O(k)',
+  problem: tr('Find the narrowest range that contains at least one number of every list.', 'Sabse patli range dhoondo jisme har list ka kam se kam ek number ho.'),
+  idea: {
+    title: tr('A photo with one from each family', 'Har parivaar se ek, ek photo'),
+    story: tr('From each family one person comes into the photo, and all should be about equally tall. The families stand sorted by height. Start with the smallest of each. The photo can only get better if the shortest one is replaced by the next taller relative.', 'Har parivaar se ek insaan photo mein aata hai, aur sab lagbhag barabar lambe hon. Parivaar height se sorted hain. Har ek ke sabse chhote se shuru karo. Photo tabhi behtar ho sakti hai jab sabse chhote ki jagah uska agla lamba rishtedaar aaye.'),
+    map: [[tr('People in the photo', 'Photo mein log'), tr('One per list in the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> mein har list ka ek')], [tr('Shortest and tallest', 'Sabse chhota aur lamba'), tr('<b class="tr">low</b> = top, <b class="tb">high</b> = max', '<b class="tr">low</b> = top, <b class="tb">high</b> = max')], [tr('A family has nobody left', 'Ek parivaar khatam'), tr('Stop', 'Ruko')]],
+    trick: tr('Moving any other person would only make <b>high</b> larger while <b>low</b> stays. So only the shortest may change.', 'Kisi aur ko badalne se sirf <b>high</b> badhega aur <b>low</b> wahi rahega. Isliye sirf sabse chhota badlo.'),
+    when: [tr('One item from each list', 'Har list se ek item'), tr('Make the spread small', 'Farq chhota karna'), tr('Sorted lists', 'Sorted lists')],
+    trap: tr('forgetting to update high. The heap knows only the smallest one, the largest needs its own variable.', 'high update karna bhool jana. Heap ko sirf sabse chhota pata hai, sabse bade ke liye alag variable chahiye.'),
+  },
+  legend: [['r', 'low'], ['b', 'high'], ['a', tr('In the photo', 'Photo mein')], ['g', tr('Best range', 'Best range')]],
+  ask: tr('Is the marked range better than the best one?', 'Kya marked range best se behtar hai?'),
+  choices: [[tr('Yes, remember it', 'Haan, yaad rakho'), tr('narrower', 'patli hai'), 'g'], [tr('No, go on', 'Nahi, aage'), tr('not narrower', 'patli nahi'), 'n']],
+  inputs: [{ key: 'nums', label: tr('Lists, comma between (up to 4)', 'Lists, beech mein comma (4 tak)'), value: '4 10 15, 0 9 12 14, 5 13 22' }],
+  parse(r) { const L = rows(r.nums, 'Lists', 4, 5, -100000, 100000); if (L.some((l) => !l.length) || L.flat().length > 14) throw bad('Each list needs a number, at most 14 in total.', 'Har list mein ek number ho, total zyada se zyada 14.'); return { L }; },
+  random: () => ({ nums: Array.from({ length: 3 }, () => randList(rand(3, 4), 0, 30).sort((a, b) => a - b).join(' ')).join(', ') }),
+  cam: { yaw: -.14, pitch: .65 },
+  code: `
+int[] smallestRange(int[][] nums) {
+    // heap entry: {list, index}
+    var heap = new PriorityQueue<int[]>((a, b) ->
+            nums[a[0]][a[1]] - nums[b[0]][b[1]]);
+    int high = Integer.MIN_VALUE;
+    for (int i = 0; i < nums.length; i++) {
+        heap.add(new int[] {i, 0});        //@init
+        high = Math.max(high, nums[i][0]); //@init
+    }
+    int[] best = null;
+    while (true) {
+        int[] t = heap.poll();             //@low
+        int low = nums[t[0]][t[1]];        //@low
+        if (best == null                   //@best,same
+                || high - low < best[1] - best[0]) //@best,same
+            best = new int[] {low, high};  //@best
+        if (++t[1] == nums[t[0]].length)   //@stop
+            return best;                   //@stop
+        high = Math.max(high, nums[t[0]][t[1]]); //@next
+        heap.add(t);                       //@next
+    }
+}`,
+  run({ L }) {
+    const S = [], k = L.length, vals = [...new Set(L.flat())].sort((a, b) => a - b), n = vals.length, G = Math.max(.98, String(vals.at(-1)).length * .2), x = (v) => X(vals.indexOf(v), n, G), z = (r) => X(r, k, 1.25) - .4, at = L.map(() => 0), span = Math.max(1, vals.at(-1) - vals[0]), ruler = (id, w, row, t, c) => Box(id, x(vals[0]) - G / 2 + Math.max(.3, (w / span) * n * G) / 2, 0, z(k) + row, t, c, { w: Math.max(.3, (w / span) * n * G), h: .25, d: .6 }); let best = null;
+    const scene = (end) => {
+      const now = L.map((l, r) => l[at[r]]), lo = end ? best[0] : Math.min(...now), hi = end ? best[1] : Math.max(...now), s = now.indexOf(lo);
+      return [
+        ...L.map((_, r) => Tile(`l${r}`, 0, z(r), n * G + .2, .95, 'n')), ...L.map((_, r) => Text(`n${r}`, X(-1, n, G) - .4, .1, z(r), `L${r + 1}`, 'm', { size: .42 })), Tile('band', (x(lo) + x(hi)) / 2, -.4, x(hi) - x(lo) + G, k * 1.25 + .5, end ? 'g' : 'y', { o: .8 }),
+        ...L.flatMap((l, r) => l.map((v, c) => { const on = end ? v >= lo && v <= hi : c === at[r], dup = l.slice(0, c).filter((q) => q === v).length; return Ball(`b${r}-${c}`, x(v), dup * .45, z(r), v, on ? (end ? 'g' : v === lo ? 'r' : v === hi ? 'b' : 'a') : 'n', { w: .82, h: .82, d: .82, o: on ? 1 : c < at[r] && !end ? .25 : .6 }); })),
+        !end && L[s][at[s] + 1] !== undefined && Link('next', `b${s}-${at[s]}`, `b${s}-${at[s] + 1}`, 'r', { flow: true }),
+        !end && ruler('now', hi - lo, .1, null, 'y'), !end && Text('nt', X(-1, n, G) - .4, .1, z(k) + .1, `now ${hi - lo}`, 'y', { size: .36 }),
+        best && ruler('best', best[1] - best[0], .95, null, 'g'), Text('bt', X(-1, n, G) - .4, .1, z(k) + .95, best ? `best ${best[1] - best[0]}` : 'best –', 'g', { size: .36 }),
+      ];
+    };
+    S.push({ s: scene(), v: { lists: k }, l: 'init', c: 'n', t: tr('One person from each list', 'Har list se ek insaan'), m: tr('Begin with the first of every list. All numbers stand in one common order from left to right.', 'Har list ke pehle se shuru. Saare numbers left se right ek hi order mein khade hain.') });
+    for (;;) {
+      const now = L.map((l, r) => l[at[r]]), lo = Math.min(...now), hi = Math.max(...now), r = now.indexOf(lo), win = !best || hi - lo < best[1] - best[0], nx = L[r][at[r] + 1], stop = nx === undefined;
+      S.push({ s: scene(), v: { low: lo, high: hi, width: hi - lo, best: best ? best[1] - best[0] : '–' }, e: `${chip(hi, 'b')} − ${chip(lo, 'r')} = ${chip(hi - lo, win ? 'g' : 'n')}`, l: ['low', win ? 'best' : 'same', stop ? 'stop' : 'next'], c: win ? 'g' : 'n', p: win ? 0 : 1, t: win ? tr(`${lo} to ${hi} is the new best`, `${lo} se ${hi} naya best`) : tr(`${lo} to ${hi} is not narrower`, `${lo} se ${hi} patli nahi`), m: stop ? tr(`List L${r + 1} has no larger number. Without it no range is complete, so we stop.`, `List L${r + 1} mein aur bada number nahi. Uske bina koi range poori nahi, isliye ruko.`) : tr(`The smallest is ${lo} in L${r + 1}. Replace it by the next one there, ${nx}.${nx > hi ? ' That is also the new high.' : ''}`, `Sabse chhota L${r + 1} ka ${lo} hai. Uski jagah wahan ka agla, ${nx}.${nx > hi ? ' Wahi naya high bhi hai.' : ''}`) });
+      if (win) best = [lo, hi]; if (stop) break; at[r]++;
+    }
+    S.push({ s: scene(true), v: { answer: `[${best.join(', ')}]` }, l: 'stop', c: 'g', t: tr(`The range is ${best[0]} to ${best[1]}`, `Range ${best[0]} se ${best[1]} hai`), m: tr('It contains a number of every list. In a tie the first one found has the smaller start.', 'Isme har list ka number hai. Barabari mein pehle mila wala chhote start ka hota hai.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try every start and end', 'Har start aur end aazmao'), big: 'O(N² · k)', grow: (n) => n * n * 10, count: ({ L }) => { const n = new Set(L.flat()).size; return ((n * (n + 1)) / 2) * L.length; } },
+  fast: { name: tr('Heap of one per list', 'Har list ke ek ka heap'), big: 'O(N log k)', grow: (n) => n * Math.log2(10), count: ({ L }, s) => L.length + s.length - 2 },
+  why: tr('The chart uses 10 lists. Each number enters the heap at most once.', 'Chart mein 10 lists hain. Har number heap mein zyada se zyada ek baar aata hai.'),
+});
+</script>
+</body>
+</html>

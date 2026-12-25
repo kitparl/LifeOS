@@ -12,7 +12,10 @@ const Ball = (id, x, y, z, t, c = 'n', o) => ({ k: 'ball', id, x, y, z, w: .84, 
 const Pin = (id, x, y, z, t, c = 'a', o) => ({ k: 'pin', id, x, y, z, w: 0, h: 0, d: 0, t, c, ...o });
 const Text = (id, x, y, z, t, c = 'm', o) => ({ k: 'text', id, x, y, z, w: 0, h: 0, d: 0, t, c, size: .3, ...o });
 const Tile = (id, x, z, w, d, c = 'n', o) => ({ k: 'tile', id, x, y: -.04, z, w, h: 0, d, c, ...o });
-/** Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head. */
+/**
+ * Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head,
+ * Any item: `tell` hides it while a quiz question is open, because it shows the answer. `told` is a tone used only after that.
+ */
 const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, ...o });
 /** A row of boxes. opts: c(i,v) colour, bars (height by value), idx (index labels), key(i,v) stable ids, y, z, gap. */
 function Row(id, arr, opts = {}) {
@@ -33,7 +36,7 @@ function Slide(id, arr, lo, hi, opts = {}) {
   ];
 }
 /** A flat row of notes in front of the scene, such as counts. entries: [key, text, tone]. */
-const Notes = (id, entries, opts = {}) => { const { z = 2.75, w = 1.5 } = opts; return entries.map(([k, t, c = 'n'], i) => Box(`${id}${k}`, X(i, entries.length, w + .18), 0, z, t, c, { w, h: .52, d: .5 })); };
+const Notes = (id, entries, opts = {}) => { const { z = 2.75, w = 1.5 } = opts; return entries.map(([k, t, c = 'n'], i) => Box(`${id}${k}`, X(i, entries.length, w + .18), 0, z, t, c, { w, h: .52, d: .5, note: true })); };
 /** Floor positions [x, z] of a linked list of n nodes. The last one points back to node c, or c = -1: the list ends. */
 function LoopAt(n, c) {
   const gap = 1.35, size = n - c, r = Math.max(1.1, size * .3);
@@ -140,6 +143,28 @@ function letters(s, name, min, max, re = /^[a-z]+$/) {
   return s;
 }
 
+/** The arrow for what this step does: the thing at a goes to b, an item's id or a place [x, y, z]. */
+const Go = (id, a, b, c = 'm', o) => Link(id, a, b, c, { bend: .55, flow: true, tell: true, ...o });
+
+/**
+ * Arrows for what is about to move: boxes that change their row, one that jumps over others, or two that swap places, between a step and the next.
+ * A box whose text changes stands for something else afterwards, so it gets none.
+ * Scenes with links of their own are left alone, and so are steps that sort a row or move nearly everything.
+ */
+function Moves(now, next, n) {
+  if (!next || now.some((i) => i.k === 'link')) return [];
+  const solid = (i) => (i.k === 'box' || i.k === 'ball') && !i.tell && !i.note, to = new Map(next.filter(solid).map((i) => [i.id, i]));
+  const near = (a, b) => Math.abs(a.x - b.x) < .05 && Math.abs(a.y - b.y) < .05 && Math.abs(a.z - b.z) < .05;
+  const going = now.filter((i) => solid(i) && to.get(i.id)?.t === i.t && !near(i, to.get(i.id))).map((i) => ({ i, j: to.get(i.id) }));
+  const swapped = ({ i, j }) => going.some((o) => o.i !== i && near(o.i, j) && near(o.j, i)), row = ({ i, j }) => Math.abs(i.z - j.z) > .6 || Math.abs(i.y - j.y) > .8;
+  const slid = going.filter((g) => !row(g) && !swapped(g)), jump = slid.filter(({ i, j }) => Math.abs(i.x - j.x) >= 1.5), sorting = slid.length > 0;
+  const rows = going.filter(row), mixed = rows.length > 2 && rows.every((g) => rows.some((o) => o !== g && Math.abs(o.i.z - g.j.z) < .05));
+  const jumps = (g) => slid.length > 1 && jump.length === 1 && g === jump[0] && slid.every((o) => o === g || Math.abs(o.i.x - o.j.x) < 1.25);
+  const spots = new Set(), moves = going.filter((g) => (row(g) && !mixed) || jumps(g) || (swapped(g) && !sorting)).filter(({ j }) => { const k = `${j.x.toFixed(1)}|${j.z.toFixed(1)}`; return !spots.has(k) && spots.add(k); });
+  if (moves.length > 5) return [];
+  return moves.map((g, m) => Go(`go${n}-${m}`, g.i, g.j, g.i.c === 'n' ? 'm' : g.i.c, { bend: swapped(g) && g.j.x < g.i.x ? .95 : .55 }));
+}
+
 function Explainer(L) {
   const root = document.documentElement, body = document.body;
   const framed = window.parent !== window;
@@ -210,11 +235,12 @@ function Explainer(L) {
   /* ----- state ----- */
   let input, steps = [], pos = 0, tab = 'idea', quiz = false, shown = true, note = null, noteTimer, playing = false, timer, raceTimer, score = [0, 0], shake = 0, raced = false;
   const step = () => steps[pos];
+  const asking = () => quiz && !shown && step().p != null;
   const choicesOf = (s) => s.ch || L.choices || [];
 
   function start(raw) {
     input = L.parse(raw);
-    steps = L.run(input).map((s) => ({ ...s, s: stackPins(s.s.filter(Boolean)) }));
+    steps = L.run(input).map((s) => ({ ...s, s: stackPins(s.s.filter(Boolean)) })).map((s, i, all) => ({ ...s, s: [...s.s, ...Moves(s.s, all[i + 1]?.s, i)] }));
     stop(); stopRace(); pos = 0; score = [0, 0]; note = null; shown = !quiz;
     $('seek').max = steps.length - 1;
     const cut = 100 / steps.length;
@@ -225,7 +251,7 @@ function Explainer(L) {
   }
 
   function update() {
-    const s = step(), hide = quiz && !shown && s.p != null, last = pos === steps.length - 1;
+    const s = step(), hide = asking(), last = pos === steps.length - 1;
     const right = note === 'right', wrong = Number.isInteger(note), tone = right ? 'g' : wrong ? 'r' : hide ? 'p' : s.c || 'n';
     const [bl, bv, bc = 'p'] = s.b || (L.badge && L.badge(input)) || [];
     $('badge').hidden = bl == null; $('badge').className = `badge c${bc}`; $('badge').innerHTML = `<small>${bl}</small>${bv}`;
@@ -462,10 +488,11 @@ function Explainer(L) {
     ctx.restore();
   }
   function end(ref, arc) {
-    const i = Array.isArray(ref) ? { x: ref[0], y: ref[1], z: ref[2], w: 0, h: 0, k: 'at', o: 1 } : live.get(ref);
+    const i = Array.isArray(ref) ? { x: ref[0], y: ref[1], z: ref[2], w: 0, h: 0, k: 'at', o: 1 } : ref.id ? { ...ref, o: 1 } : live.get(ref);
     if (!i) return null;
     const y = i.k === 'box' ? i.y + (arc ? i.h : i.h / 2) : i.y;
-    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? .05 : (i.w / 2) * 1.12, o: i.o };
+    // An arc touches the top of a box. A flat box has its label there, so the arc stays at the edge.
+    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o };
   }
   function drawLink(i, time) {
     const a = end(i.a, i.bend > 0), b = end(i.b, i.bend > 0); if (!a || !b) return;
@@ -501,7 +528,10 @@ function Explainer(L) {
   const MOVING = ['x', 'y', 'z', 'w', 'h', 'd'];
   function animate(dt) {
     const k = calm.matches ? 1 : 1 - Math.exp(-dt / 130), here = new Set();
-    for (const t of step().s) {
+    const hide = asking();
+    for (const item of step().s) {
+      if (item.tell && hide) continue;
+      const t = item.told && !hide ? { ...item, c: item.told } : item;
       here.add(t.id);
       let c = live.get(t.id); const rgb = tones[t.c] || tones.n;
       if (!c || c.k !== t.k) { c = { ...t, o: 0, rgb: [...rgb], upNow: t.up || 0, y: t.y + (t.k === 'box' || t.k === 'ball' ? .7 : 0), hop: 0 }; live.set(t.id, c); }

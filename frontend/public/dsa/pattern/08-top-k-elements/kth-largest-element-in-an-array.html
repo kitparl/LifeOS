@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Largest Element in an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Largest Element in an Array', time: 'O(n log k)', space: 'O(k)',
+  problem: tr('Which number is the k-th largest? Equal numbers count separately.', 'k-th largest number kaunsa hai? Same numbers alag-alag gine jate hain.'),
+  idea: {
+    title: tr('A bucket for k fish', 'k machhliyon ki balti'),
+    story: tr('A fisherman has a bucket for only k fish and wants to keep the largest. While there is room, every fish goes in. Later he looks at the smallest fish in the bucket. If the new one is larger, the small one swims away. At the end the smallest in the bucket is the k-th largest of all.', 'Machhuare ki balti mein sirf k machhliyan aati hain aur use sabse badi rakhni hain. Jagah hai to har machhli andar. Baad mein woh balti ki sabse chhoti dekhta hai. Nayi badi hai to chhoti wapas paani mein. Ant mein balti ki sabse chhoti hi sabme k-th largest hai.'),
+    map: [[tr('Bucket', 'Balti'), tr('<b class="ta">min-heap</b> of size k', 'Size k ka <b class="ta">min-heap</b>')], [tr('Smallest in the bucket', 'Balti ki sabse chhoti'), '<b class="tr">heap.peek()</b>'], [tr('At the end', 'Ant mein'), tr('peek() is the answer', 'peek() hi answer hai')]],
+    trick: tr('In the end exactly <b>k − 1</b> numbers in the bucket are at least as large as the top. So the top is number k.', 'Ant mein balti ke theek <b>k − 1</b> numbers top se bade ya barabar hain. Isliye top hi number k hai.'),
+    when: [tr('“k-th largest”', '“k-th largest”'), tr('k is much smaller than n', 'k, n se bahut chhota'), tr('Sorting would be too much', 'Sort karna zyada kaam')],
+    trap: tr('removing equal numbers. In [5, 5, 4] the 2nd largest is 5, not 4.', 'same numbers hata dena. [5, 5, 4] mein 2nd largest 5 hai, 4 nahi.'),
+  },
+  legend: [['y', tr('Just caught', 'Abhi pakdi')], ['a', tr('In the bucket', 'Balti mein')], ['r', tr('Smallest in it', 'Usme sabse chhoti')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('What does the fisherman do?', 'Machhuara kya karega?'),
+  choices: [[tr('Into the bucket', 'Balti mein'), 'size < k', 'a'], [tr('Swap', 'Badlo'), 'x > top', 'g'], [tr('Back into the lake', 'Wapas paani mein'), 'x ≤ top', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '3, 2, 7, 1, 5, 6, 4' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 9, -10000, 10000); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const n = rand(6, 8); return { nums: randList(n, 1, 30).join(', '), k: String(rand(2, 4)) }; },
+  cam: { yaw: -.18, pitch: .5 },
+  code: `
+int findKthLargest(int[] nums, int k) {
+    // smallest on top
+    Queue<Integer> heap = new PriorityQueue<>(); //@init
+    for (int x : nums) {
+        if (heap.size() < k) {             //@add
+            heap.add(x);                   //@add
+        } else if (x > heap.peek()) {      //@swap,out
+            heap.poll();                   //@swap
+            heap.add(x);                   //@swap
+        }
+    }
+    return heap.peek();                    //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, lo = Math.min(...a), hi = Math.max(...a), R = (x) => .62 + ((x - lo) / Math.max(1, hi - lo)) * .4; let heap = [];
+    const fish = (i, x, z, t, o = 1) => Ball(`f${i}`, x, 0, z, a[i], t, { w: R(a[i]) * 1.15, h: R(a[i]) * .85, d: R(a[i]) * .85, o });
+    const scene = (cur, end) => [
+      Tile('lake', 0, -1.9, n * 1.2 + .3, 1.6, 'p', { t: 'LAKE' }), ...a.map((_, i) => i).filter((i) => !heap.includes(i)).map((i) => fish(i, X(i, n, 1.2), i === cur ? -1.5 : -1.9, i === cur ? 'y' : 'n', cur !== undefined && i < cur || end ? .35 : 1)),
+      Tile('bk', 0, 1.3, k * 1.25 + .3, 1.6, 'a', { t: `BUCKET FOR ${k}` }), ...heap.map((i, q) => fish(i, X(q, k, 1.25), 1.3, !q && end ? 'g' : !q && heap.length === k ? 'r' : 'a')), end && Pin('ans', X(0, k, 1.25), .9, 1.3, `${k}. LARGEST`, 'g'),
+    ];
+    S.push({ s: scene(), v: { n, k }, l: 'init', c: 'n', t: tr(`Room for ${k} fish`, `${k} machhliyon ki jagah`), m: tr(`Look at all ${n} numbers once. The smallest one in the bucket will always be on top.`, `Saare ${n} numbers ek baar dekho. Balti ka sabse chhota hamesha top par rahega.`) });
+    a.forEach((x, i) => {
+      const free = heap.length < k, top = a[heap[0]], win = free || x > top;
+      S.push({ s: scene(i), v: { x, 'top of heap': top ?? '–', size: heap.length }, e: free ? '' : `${chip(x, 'y')}${op(win ? '&gt;' : '≤')}${chip(top, 'r')}`, l: free ? 'add' : win ? 'swap' : 'out', c: free ? 'a' : win ? 'g' : 'r', p: free ? 0 : win ? 1 : 2, t: free ? tr(`${x} goes into the bucket`, `${x} balti mein`) : win ? tr(`${x} replaces ${top}`, `${x} ne ${top} ki jagah li`) : tr(`${x} goes back into the lake`, `${x} wapas paani mein`), m: free ? tr(`There is still room: ${heap.length} of ${k} places are taken.`, `Abhi jagah hai: ${k} mein se ${heap.length} bhari hain.`) : win ? tr(`${top} was the smallest in the bucket. It can no longer be among the ${k} largest.`, `${top} balti mein sabse chhota tha. Ab woh ${k} sabse bade mein nahi aa sakta.`) : tr(`The ${k} in the bucket are all at least ${top}. So ${x} is not needed.`, `Balti ke saare ${k} kam se kam ${top} hain. Isliye ${x} ki zaroorat nahi.`) });
+      if (win) { if (!free) heap = heap.slice(1); heap.push(i); heap.sort((p, q) => a[p] - a[q] || p - q); }
+    });
+    S.push({ s: scene(undefined, true), v: { answer: a[heap[0]] }, l: 'done', c: 'g', t: tr(`The answer is ${a[heap[0]]}`, `Answer ${a[heap[0]]} hai`), m: tr(`The bucket holds the ${k} largest. The smallest of them is number ${k}.`, `Balti mein ${k} sabse bade hain. Unme sabse chhota hi number ${k} hai.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Sort everything', 'Sab sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.ceil(a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Bucket of size k', 'Size k ki balti'), big: 'O(n log k)', grow: (n) => 2 * n, count: ({ a }) => a.length },
+  why: tr('The chart uses k = 4. Quickselect is another way, O(n) on average, but it needs all numbers in memory.', 'Chart mein k = 4 hai. Quickselect ek aur tareeka hai, average O(n), par use saare numbers memory mein chahiye.'),
+});
+</script>
+</body>
+</html>

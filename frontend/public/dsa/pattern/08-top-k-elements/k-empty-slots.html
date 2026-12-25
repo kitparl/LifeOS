@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>K Empty Slots · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'K Empty Slots', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('One bulb is turned on each day. On which day are there first two lit bulbs with exactly k dark ones between them?', 'Roz ek bulb jalta hai. Pehli baar kis din do jale bulbs ke beech theek k bujhe honge?'),
+  idea: {
+    title: tr('Lighting diyas in a row', 'Line mein diye jalana'),
+    story: tr('A row of diyas, and each evening you light one. You wait for a gap of exactly k dark diyas between two burning ones. Only the diya of today can create a new gap. So look from it to the nearest burning one on the left and on the right. All other gaps are as before.', 'Diyon ki ek line hai, roz shaam ek jalate ho. Tum do jalte diyon ke beech theek k bujhe diyon ka gap dhoond rahe ho. Naya gap sirf aaj ka diya bana sakta hai. Isliye usse left aur right ka sabse paas jalta diya dekho. Baaki saare gap pehle jaise hain.'),
+    map: [[tr('Burning diyas, in order', 'Jalte diye, order mein'), '<b class="ta">TreeSet</b> lit'], [tr('Nearest on each side', 'Dono taraf sabse paas'), 'lower(x), higher(x)'], [tr('Dark ones between', 'Beech ke bujhe'), 'x − left − 1']],
+    trick: tr('A sorted set finds both neighbours in O(log n). There is no need to look at the whole row.', 'Sorted set dono padosi O(log n) mein deta hai. Poori line dekhne ki zaroorat nahi.'),
+    when: [tr('Things appear one by one', 'Cheezein ek-ek karke aati hain'), tr('Nearest neighbour is needed', 'Sabse paas ka padosi chahiye'), tr('First time something is true', 'Pehli baar kab sach hua')],
+    trap: tr('confusing day and place. <b>bulbs[i]</b> is the place of the bulb that is lit on day i + 1.', 'din aur jagah mila dena. <b>bulbs[i]</b> woh jagah hai jo din i + 1 par jalti hai.'),
+  },
+  legend: [['b', tr('Lit today', 'Aaj jala')], ['y', tr('Burning', 'Jal raha')], ['n', tr('Dark', 'Bujha')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Does today’s light create a gap of exactly k?', 'Kya aaj ka diya theek k ka gap banata hai?'),
+  choices: [[tr('Yes, this day', 'Haan, yahi din'), tr('exactly k dark', 'theek k bujhe'), 'g'], [tr('No, go on', 'Nahi, aage'), tr('more, less or none', 'zyada, kam ya koi nahi'), 'n']],
+  inputs: [{ key: 'bulbs', label: tr('Place lit on each day (1 to 9)', 'Har din jali jagah (1 se 9)'), value: '6, 1, 8, 5, 3, 7, 2, 4' }, { key: 'k', label: 'k', value: '1' }],
+  parse(r) { const b = ints(r.bulbs, 'bulbs', 1, 9, 1, 9); if (new Set(b).size < b.length || Math.max(...b) > b.length) throw bad(`Use each place from 1 to ${b.length} exactly once.`, `1 se ${b.length} tak har jagah theek ek baar lo.`); return { b, k: int(r.k, 'k', 0, 20000) }; },
+  random() { const n = rand(6, 9); return { bulbs: shuffle(Array.from({ length: n }, (_, i) => i + 1)).join(', '), k: String(rand(1, 3)) }; },
+  cam: { yaw: -.18, pitch: .5 },
+  code: `
+int kEmptySlots(int[] bulbs, int k) {
+    var lit = new TreeSet<Integer>();      //@init
+    for (int day = 1; day <= bulbs.length; day++) {
+        int x = bulbs[day - 1];            //@look
+        Integer left = lit.lower(x);       //@look
+        Integer right = lit.higher(x);     //@look
+        if (left != null && x - left - 1 == k)
+            return day;                    //@left
+        if (right != null && right - x - 1 == k)
+            return day;                    //@right
+        lit.add(x);                        //@add
+    }
+    return -1;                             //@none
+}`,
+  run({ b, k }) {
+    const S = [], n = b.length, G = 1.2, lit = []; const x = (p) => X(p - 1, n, G);
+    const gap = (p, q, id, t) => (q - p > 1 ? Tile(id, (x(p) + x(q)) / 2, 0, (q - p - 1) * G, 1.7, t) : null);
+    const scene = (cur, l, r, hit) => [
+      ...b.map((_, i) => { const p = i + 1, on = lit.includes(p); return Ball(`d${p}`, x(p), 0, 0, p, p === cur ? (hit ? 'g' : 'b') : on ? 'y' : 'n', { o: on || p === cur ? 1 : .55 }); }), ...lit.map((p) => Text(`t${p}`, x(p), 0, 1.15, `day ${b.indexOf(p) + 1}`, 'm', { size: .3 })),
+      l && gap(l, cur, 'gl', cur - l - 1 === k ? 'g' : 'n'), r && gap(cur, r, 'gr', r - cur - 1 === k ? 'g' : 'n'), l && Text('nl', (x(l) + x(cur)) / 2, .1, -1.35, `${cur - l - 1} dark`, 'a', { size: .4 }), r && Text('nr', (x(cur) + x(r)) / 2, .1, -1.35, `${r - cur - 1} dark`, 'p', { size: .4 }),
+    ];
+    S.push({ s: scene(), v: { n, k }, l: 'init', c: 'n', t: tr('Everything is dark', 'Sab bujha hai'), m: tr(`Each day one of the ${n} lights up. We wait for exactly ${k} dark between two neighbours that burn.`, `Roz ${n} mein se ek jalta hai. Hum do jalte padosiyon ke beech theek ${k} bujhe ka wait karte hain.`) });
+    for (let day = 1; day <= n; day++) {
+      const c = b[day - 1], s = [...lit].sort((p, q) => p - q), l = s.filter((p) => p < c).at(-1), r = s.find((p) => p > c), dl = l ? c - l - 1 : null, dr = r ? r - c - 1 : null, hit = dl === k || dr === k;
+      const what = [l && `${dl}`, r && `${dr}`].filter(Boolean);
+      S.push({ s: scene(c, l, r), v: { day, place: c, left: l ?? '–', right: r ?? '–' }, l: hit ? ['look', dl === k ? 'left' : 'right'] : ['look', 'add'], c: hit ? 'g' : 'n', p: hit ? 0 : 1, t: hit ? tr(`Day ${day}: a gap of exactly ${k}`, `Din ${day}: theek ${k} ka gap`) : tr(`Day ${day}: place ${c}, no match`, `Din ${day}: jagah ${c}, match nahi`), m: hit ? tr(`Between ${dl === k ? `${l} and ${c}` : `${c} and ${r}`} there are ${k} dark ones, and nothing burns in between.`, `${dl === k ? `${l} aur ${c}` : `${c} aur ${r}`} ke beech ${k} bujhe hain, aur beech mein kuch nahi jal raha.`) : what.length ? tr(`Dark ones to the nearest light: ${what.join(' and ')}. We need ${k}.`, `Sabse paas ke diye tak bujhe: ${what.join(' aur ')}. Hume ${k} chahiye.`) : tr('Nothing else burns yet, so there is no gap.', 'Abhi aur kuch nahi jal raha, isliye gap nahi.') });
+      if (hit) { S.push({ s: scene(c, l, r, true), v: { answer: day }, l: dl === k ? 'left' : 'right', c: 'g', t: tr(`Answer: day ${day}`, `Answer: din ${day}`), m: tr('It is the first such day, because we checked the days in order.', 'Yeh pehla aisa din hai, kyunki humne din order mein dekhe.') }); return S; }
+      lit.push(c);
+    }
+    S.push({ s: scene(), v: { answer: -1 }, l: 'none', c: 'r', t: tr('No such day: −1', 'Aisa koi din nahi: −1'), m: tr(`All are burning now, and a gap of ${k} never appeared.`, `Ab sab jal rahe hain, aur ${k} ka gap kabhi nahi bana.`) });
+    return S;
+  },
+  unit: tr('places looked at', 'jagah dekhi'),
+  slow: { name: tr('Scan the row every day', 'Roz poori line dekho'), big: 'O(n²)', grow: (n) => n * n, count: ({ b }, s) => b.length * Math.max(1, s.length - 2) },
+  fast: { name: tr('Sorted set of lights', 'Jalte diyon ka sorted set'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: (_, s) => 2 * Math.max(1, s.length - 2) },
+  why: tr('Each day only two neighbours count. A sliding window over the days can even do it in O(n), but it is harder to see.', 'Har din sirf do padosi matter karte hain. Dino par sliding window se O(n) bhi hota hai, par woh samajhna mushkil hai.'),
+});
+</script>
+</body>
+</html>

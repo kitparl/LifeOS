@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Subsequence of Length K With the Largest Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subsequence With the Largest Sum', time: 'O(n log k)', space: 'O(k)',
+  problem: tr('Choose k numbers with the largest sum. Keep them in their original order.', 'Sabse bade sum wale k numbers chuno. Unka original order rakho.'),
+  idea: {
+    title: tr('A choir from a queue', 'Line se choir banao'),
+    story: tr('Singers stand in a queue. You choose the k best voices, but on stage they must stand in the same order as in the queue. So write down two things for each one: how good the voice is and the place in the queue. First choose by voice, then line up by place.', 'Singers line mein khade hain. Tum k sabse achhi awaazein chunte ho, par stage par woh line wale order mein khade honge. Isliye har ek ke liye do cheezein likho: awaaz kitni achhi aur line mein jagah. Pehle awaaz se chuno, phir jagah se lagao.'),
+    map: [[tr('Voice', 'Awaaz'), 'nums[i]'], [tr('Place in the queue', 'Line mein jagah'), 'i'], [tr('The k best so far', 'Ab tak ke k best'), tr('<b class="ta">min-heap</b> of indexes', 'Indexes ka <b class="ta">min-heap</b>')]],
+    trick: tr('Put the <b>index</b> into the heap, not the value. The value can always be looked up, the place cannot.', 'Heap mein <b>index</b> daalo, value nahi. Value to kabhi bhi dekh sakte ho, jagah nahi.'),
+    when: [tr('Top k, but keep the order', 'Top k, par order rakho'), tr('Subsequence, not subarray', 'Subsequence, subarray nahi'), tr('Choose first, order later', 'Pehle chuno, order baad mein')],
+    trap: tr('returning the numbers in heap order. The sum is right, but it is no subsequence.', 'numbers ko heap ke order mein return karna. Sum sahi hai, par woh subsequence nahi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Chosen', 'Chuna')], ['r', tr('Weakest chosen', 'Chune hue mein kamzor')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Is this one chosen?', 'Kya yeh chuna jayega?'),
+  choices: [[tr('Yes, room is left', 'Haan, jagah hai'), 'size < k', 'a'], [tr('Yes, swap', 'Haan, badlo'), tr('better than the weakest', 'kamzor se behtar'), 'g'], [tr('No', 'Nahi'), tr('not better', 'behtar nahi'), 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '5, 2, 8, -1, 7, 3, 6' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 9, -100000, 100000); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random: () => ({ nums: randList(rand(6, 8), -5, 20).join(', '), k: String(rand(2, 4)) }),
+  cam: { yaw: -.18, pitch: .52 },
+  code: `
+int[] maxSubsequence(int[] nums, int k) {
+    // indexes, smallest number on top
+    var heap = new PriorityQueue<Integer>(
+            (a, b) -> nums[a] - nums[b]);  //@init
+    for (int i = 0; i < nums.length; i++) {
+        heap.add(i);                       //@add
+        if (heap.size() > k)               //@poll
+            heap.poll();                   //@poll
+    }
+    return heap.stream()
+            .sorted()                      //@order
+            .mapToInt(i -> nums[i])        //@order
+            .toArray();                    //@order
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, G = Math.max(1.12, Math.max(...a.map((x) => String(x).length)) * .22); let heap = [];
+    const scene = (cur, end) => { const seq = [...heap].sort((p, q) => p - q); return [
+      ...a.map((x, i) => { const on = heap.includes(i), t = i === cur ? 'y' : on ? (end ? 'g' : i === heap[0] && heap.length === k ? 'r' : 'a') : 'n'; return Box(`v${i}`, X(i, n, G), 0, -1.7, x, t, { w: G - .15, h: on ? .95 : .45, o: !on && (end || (cur !== undefined && i < cur)) ? .4 : 1 }); }), ...a.map((_, i) => Text(`i${i}`, X(i, n, G), 0, -.75, i, 'm', { size: .3 })),
+      ...(end ? [Tile('o', 0, 1.5, k * G + .2, 1.2, 'g', { t: 'ON STAGE' }), ...seq.map((i, q) => Box(`h${i}`, X(q, k, G), 0, 1.5, a[i], 'g', { w: G - .15, h: .45, sub: `#${i}` }))] : Shelf('H', 'HEAP', heap.map((i, q) => [`h${i}`, a[i], !q && heap.length === k ? 'r' : 'a', `#${i}`]), { x: X(0, k, G), z: 1.5, cols: k, w: G })),
+    ]; };
+    S.push({ s: scene(), v: { n, k }, l: 'init', c: 'n', t: tr('Choose by value, remember the place', 'Value se chuno, jagah yaad rakho'), m: tr(`${n} number${n > 1 ? 's' : ''}, ${k} may stay. The small number below is the index.`, `${n} numbers, ${k} reh sakte hain. Neeche ka chhota number index hai.`) });
+    a.forEach((x, i) => {
+      const free = heap.length < k, w = heap[0], win = free || x > a[w];
+      S.push({ s: scene(i), v: { i, x, weakest: w === undefined ? '–' : a[w] }, e: free ? '' : `${chip(x, 'y')}${op(win ? '&gt;' : '≤')}${chip(a[w], 'r')}`, l: free ? 'add' : ['add', 'poll'], c: free ? 'a' : win ? 'g' : 'r', p: free ? 0 : win ? 1 : 2, t: free ? tr(`${x} is chosen for now`, `${x} abhi ke liye chuna`) : win ? tr(`${x} replaces ${a[w]}`, `${x} ne ${a[w]} ki jagah li`) : tr(`${x} is not chosen`, `${x} nahi chuna`), m: free ? tr(`Index ${i} goes into the heap. ${heap.length + 1} of ${k} places are taken then.`, `Index ${i} heap mein jata hai. Tab ${k} mein se ${heap.length + 1} jagah bhari.`) : win ? tr(`Index ${w} leaves, index ${i} comes in. The sum grows by ${x - a[w]}.`, `Index ${w} jata hai, index ${i} aata hai. Sum ${x - a[w]} badhta hai.`) : tr(`The weakest chosen number is ${a[w]}. A swap would not make the sum larger.`, `Chune hue mein sabse kamzor ${a[w]} hai. Badalne se sum bada nahi hoga.`) });
+      if (win) { if (!free) heap = heap.slice(1); heap.push(i); heap.sort((p, q) => a[p] - a[q] || p - q); }
+    });
+    const seq = [...heap].sort((p, q) => p - q), sum = seq.reduce((s, i) => s + a[i], 0);
+    S.push({ s: scene(undefined, true), v: { answer: `[${seq.map((i) => a[i]).join(', ')}]`, sum }, l: 'order', c: 'g', t: tr('Now sort by index', 'Ab index se sort karo'), m: tr(`Index ${seq.join(', ')} gives <b>${seq.map((i) => a[i]).join(', ')}</b> with the sum ${sum}.`, `Index ${seq.join(', ')} se <b>${seq.map((i) => a[i]).join(', ')}</b> milta hai, sum ${sum}.`) });
+    return S;
+  },
+  unit: tr('groups checked', 'groups check kiye'),
+  slow: { name: tr('Try every choice of k', 'k ka har chunaav aazmao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a, k }) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (a.length - k + i)) / i; return Math.round(c); } },
+  fast: { name: tr('Heap of indexes', 'Indexes ka heap'), big: 'O(n log k)', grow: (n) => 2 * n, count: ({ a }) => a.length },
+  why: tr('The largest sum always consists of the k largest numbers. So there is nothing to try out.', 'Sabse bada sum hamesha k sabse bade numbers se banta hai. Isliye aazmane ko kuch nahi.'),
+});
+</script>
+</body>
+</html>

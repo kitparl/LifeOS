@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Top K Frequent Elements · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Top K Frequent Elements', time: 'O(n log k)', space: 'O(n)',
+  problem: tr('Which k numbers appear most often?', 'Kaunse k numbers sabse zyada baar aate hain?'),
+  idea: {
+    title: tr('The song charts', 'Gaano ka chart'),
+    story: tr('A radio station wants the k songs that were played most. First count how often each song was on. Then fill a chart with k places. The song with the fewest plays stands at the exit. A new song only has to beat that one.', 'Radio station ko sabse zyada baje k gaane chahiye. Pehle gino kaunsa gaana kitni baar baja. Phir k jagah wala chart bharo. Sabse kam baja gaana exit par khada hai. Naye gaane ko sirf usi ko harana hai.'),
+    map: [[tr('Plays of each song', 'Har gaana kitni baar'), tr('<b class="tp">HashMap</b> value → count', '<b class="tp">HashMap</b> value → count')], [tr('Chart with k places', 'k jagah ka chart'), tr('<b class="ta">min-heap</b> by count', 'count ka <b class="ta">min-heap</b>')], [tr('Song at the exit', 'Exit wala gaana'), '<b class="tr">heap.peek()</b>']],
+    trick: tr('The heap compares the <b>counts</b>, but stores the numbers. It only ever holds k of them.', 'Heap <b>counts</b> compare karta hai, par numbers rakhta hai. Usme kabhi k se zyada nahi hote.'),
+    when: [tr('“k most frequent”', '“k sabse zyada baar”'), tr('Count first, then choose', 'Pehle gino, phir chuno'), tr('Trending words, songs, products', 'Trending words, gaane, products')],
+    trap: tr('comparing the numbers themselves. 9 that appears once loses against 1 that appears three times.', 'numbers ko hi compare karna. Ek baar aaya 9 teen baar aaye 1 se haarta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('In the chart', 'Chart mein')], ['r', tr('Fewest plays', 'Sabse kam baja')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Does this number get into the chart?', 'Kya yeh number chart mein aayega?'),
+  choices: [[tr('Place is free', 'Jagah khaali hai'), 'size < k', 'a'], [tr('Swap', 'Badlo'), 'count > top', 'g'], [tr('Stays out', 'Bahar rahega'), 'count ≤ top', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 14)', 'Numbers (1 se 14)'), value: '4, 7, 7, 1, 9, 9, 9, 1, 1, 1, 5' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 14, -10000, 10000), d = new Set(a).size; if (d > 6) throw bad('Use at most 6 different numbers.', 'Zyada se zyada 6 alag numbers lo.'); return { a, k: int(r.k, 'k', 1, d) }; },
+  random() { const v = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5); return { nums: shuffle(v.flatMap((x) => Array(rand(1, 3)).fill(x))).slice(0, 14).join(', '), k: '2' }; },
+  cam: { yaw: -.18, pitch: .5 },
+  code: `
+int[] topKFrequent(int[] nums, int k) {
+    var count = new HashMap<Integer, Integer>();
+    for (int x : nums)                     //@count
+        count.merge(x, 1, Integer::sum);   //@count
+
+    var heap = new PriorityQueue<Integer>(
+            (a, b) -> count.get(a) - count.get(b));
+    for (int x : count.keySet()) {
+        if (heap.size() < k) {             //@add
+            heap.add(x);                   //@add
+        } else if (count.get(x)            //@swap,out
+                > count.get(heap.peek())) { //@swap,out
+            heap.poll();                   //@swap
+            heap.add(x);                   //@swap
+        }
+    }
+    return heap.stream().mapToInt(x -> x) //@done
+            .toArray();                    //@done
+}`,
+  run({ a, k }) {
+    const S = [], keys = [...new Set(a)], n = keys.length, cnt = Object.fromEntries(keys.map((x) => [x, a.filter((y) => y === x).length])), most = Math.max(...keys.map((x) => cnt[x])), G = Math.min(1.7, 9 / n), heap = [];
+    const scene = (cur, end) => [
+      ...keys.map((x, i) => Box(`s${i}`, X(i, n, G), 0, -1.5, x, i === cur ? 'y' : cur !== undefined && i > cur ? 'p' : heap.includes(x) ? 'a' : cur === undefined && !end ? 'p' : 'n', { w: 1.05, h: .5 + (cnt[x] / most) * 1.5, o: i < cur || end ? (heap.includes(x) ? 1 : .5) : 1 })), ...keys.map((x, i) => Text(`c${i}`, X(i, n, G), 0, -.5, `${cnt[x]}×`, i === cur ? 'y' : 'm', { size: .42 })),
+      ...Shelf('H', 'CHART', heap.map((x, i) => [`h${x}`, x, end ? 'g' : !i && heap.length === k ? 'r' : 'a', `${cnt[x]}×`]), { x: X(0, k, 1.2), z: 2, cols: k, w: 1.2 }),
+    ];
+    S.push({ s: [...a.map((x, i) => Box(`n${i}`, X(i, a.length, .95), 0, 0, x, 'p', { w: .82, h: .45 }))], v: { numbers: a.length }, l: 'count', c: 'n', t: tr('Count every number', 'Har number gino'), m: tr(`${a.length} numbers, but only ${n} different one${n > 1 ? 's' : ''}. Only those compete for the ${k} place${k > 1 ? 's' : ''}.`, `${a.length} numbers, par sirf ${n} alag. Sirf yahi ${k} jagah ke liye ladte hain.`) });
+    keys.forEach((x, i) => {
+      const top = heap[0], free = heap.length < k, win = free || cnt[x] > cnt[top];
+      S.push({ s: scene(i), v: { number: x, count: cnt[x], 'heap size': heap.length }, e: free ? '' : `${chip(`${cnt[x]}×`, 'y')}${op(win ? '&gt;' : '≤')}${chip(`${cnt[top]}×`, 'r')}`, l: free ? 'add' : win ? 'swap' : 'out', c: free ? 'a' : win ? 'g' : 'r', p: free ? 0 : win ? 1 : 2, t: free ? tr(`${x} takes a free place`, `${x} khaali jagah leta hai`) : win ? tr(`${x} throws out ${top}`, `${x} ne ${top} ko nikaala`) : tr(`${x} does not get in`, `${x} andar nahi aata`), m: free ? tr(`It was counted ${cnt[x]} time${cnt[x] > 1 ? 's' : ''}. The chart is not full yet.`, `Yeh ${cnt[x]} baar gina gaya. Chart abhi bhara nahi hai.`) : win ? tr(`${top} was the weakest with ${cnt[top]}. All others in the chart have at least as many.`, `${top} sabse kamzor tha, ${cnt[top]} ke saath. Chart mein baaki sab ke kam se kam itne hain.`) : tr(`Even the weakest, ${top}, has ${cnt[top]}. So nobody has to leave.`, `Sabse kamzor ${top} ke bhi ${cnt[top]} hain. Isliye kisi ko jana nahi padta.`) });
+      if (win) { if (!free) heap.shift(); heap.push(x); heap.sort((p, q) => cnt[p] - cnt[q]); }
+    });
+    S.push({ s: scene(undefined, true), v: { answer: `[${heap.join(', ')}]` }, l: 'done', c: 'g', t: tr(`The ${k} most frequent`, `${k} sabse zyada baar wale`), m: tr(`<b>${heap.join(', ')}</b>. Any order is allowed here.`, `<b>${heap.join(', ')}</b>. Yahan koi bhi order chalega.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort all by count', 'Sabko count se sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => a.length + Math.ceil(a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Heap of size k', 'Size k ka heap'), big: 'O(n log k)', grow: (n) => 2 * n, count: ({ a }) => a.length + new Set(a).size },
+  why: tr('The chart uses k = 4. The heap stays that small, no matter how many numbers come.', 'Chart mein k = 4 hai. Kitne bhi numbers aayein, heap utna hi chhota rehta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximal Score After Applying K Operations · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximal Score After K Operations', time: 'O((n + k) log n)', space: 'O(n)',
+  problem: tr('Take a number, score it, and put a third of it back, rounded up. Do this k times.', 'Ek number lo, utna score, aur uska ek tihai (upar round) wapas rakho. Yeh k baar karo.'),
+  idea: {
+    title: tr('Sugar cane juice', 'Ganne ka ras'),
+    story: tr('A press squeezes sugar cane. Each time you get as much juice as the cane still holds, and after that only a third remains in it. You may press k times. So always take the cane with the most juice. A pressed one can still be the best again later.', 'Machine ganna nichodti hai. Har baar utna ras milta hai jitna ganne mein hai, aur phir sirf ek tihai bachta hai. k baar nichod sakte ho. Isliye hamesha sabse zyada ras wala ganna lo. Nichoda hua ganna baad mein phir sabse achha ho sakta hai.'),
+    map: [[tr('Cane with the most juice', 'Sabse zyada ras wala ganna'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')], [tr('Juice in the glass', 'Glass mein ras'), '<b class="tg">score += x</b>'], [tr('What stays in the cane', 'Ganne mein jo bacha'), '<b class="tp">(x + 2) / 3</b>']],
+    trick: tr('<b>(x + 2) / 3</b> with whole numbers is x / 3 rounded up. No decimals, no Math.ceil.', 'Poore numbers mein <b>(x + 2) / 3</b> hi x / 3 upar round hai. Na decimal, na Math.ceil.'),
+    when: [tr('Take the best, it shrinks', 'Best lo, woh ghat jata hai'), tr('A fixed number of turns', 'Fixed baari'), tr('Changed values come back', 'Badli values wapas aati hain')],
+    trap: tr('storing the score in an int. k · 10⁹ needs a <b>long</b>.', 'score ko int mein rakhna. k · 10⁹ ke liye <b>long</b> chahiye.'),
+  },
+  legend: [['a', tr('Cane', 'Ganna')], ['y', tr('Pressed now', 'Abhi nichoda')], ['g', 'Score']],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which one do we press next?', 'Agla kaunsa nichodein?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '10, 4, 20, 7' }, { key: 'k', label: tr('k (1 to 9)', 'k (1 se 9)'), value: '5' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 5, 1, 1000000000), k: int(r.k, 'k', 1, 9) }),
+  random: () => ({ nums: randList(rand(3, 5), 3, 40).join(', '), k: String(rand(4, 6)) }),
+  cam: { yaw: -.18, pitch: .42 },
+  code: `
+long maxKelements(int[] nums, int k) {
+    var heap = new PriorityQueue<Integer>(
+            Collections.reverseOrder());
+    for (int x : nums) heap.add(x);        //@init
+
+    long score = 0;
+    while (k-- > 0) {
+        int x = heap.poll();               //@take
+        score += x;                        //@take
+        heap.add((x + 2) / 3);             //@back
+    }
+    return score;                          //@done
+}`,
+  run({ a: start, k }) {
+    const S = [], a = [...start], n = a.length, top = Math.max(...a), digits = String(top).length, W = Math.max(1.7, digits * .24), got = []; let score = 0;
+    const scene = (cur, end) => [
+      ...a.flatMap((x, i) => [Box(`f${i}`, X(i, n, W), 0, -.8, null, 'n', { w: 1.2, h: .5 + (start[i] / top) * 2.1, o: .2 }), Box(`c${i}`, X(i, n, W), 0, -.78, x, 'a', { ...(i === cur ? { told: 'y' } : {}), w: 1.16, h: .5 + (x / top) * 2.08 }), Text(`i${i}`, X(i, n, W), 0, .2, `#${i + 1}`, 'm', { size: .32 })]),
+      Box('sc', X(0, k + 2, 1.1) + .2, 0, 2, `${score}`, end ? 'g' : 'b', { w: Math.max(1.6, String(score).length * .3), h: .75 }), Text('st', X(0, k + 2, 1.1) + .2, 0, 2.8, 'SCORE', 'm', { size: .3 }), ...got.map((x, q) => Box(`g${q}`, X(q + 2, k + 2, 1.1) + (digits > 4 ? .7 : 0), 0, 2, digits > 4 ? null : `+${x}`, 'g', { w: .95, h: .42 })),
+    ];
+    S.push({ s: scene(), v: { score: 0, 'turns left': k }, l: 'init', c: 'n', t: tr('All go into a max-heap', 'Sab max-heap mein'), m: tr(`We may press ${k} time${k > 1 ? 's' : ''}. The largest number is always on top.`, `${k} baar nichod sakte hain. Sabse bada number hamesha top par.`) });
+    for (let q = 0; q < k; q++) {
+      const x = Math.max(...a), i = a.indexOf(x), tie = a.filter((y) => y === x).length > 1, r = Math.floor((x + 2) / 3);
+      S.push({ s: [...scene(i), Go(`go${q}`, `c${i}`, [X(q + 2, k + 2, 1.1) + (digits > 4 ? .7 : 0), .42, 2], 'g')], ch: a.map((y, j) => [`#${j + 1}`, `${y}`, ['a', 'b', 'p', 'y', 'g'][j]]), v: { x, score, 'turns left': k - q }, ...(tie || n < 2 ? {} : { p: i }), e: `${chip(score, 'b')} + ${chip(x, 'a')} = ${chip(score + x, 'g')}`, l: ['take', 'back'], c: 'y', t: tr(`Press #${i + 1}: +${x}`, `#${i + 1} nichodo: +${x}`), m: tr(`${tie ? 'Several are equally large, any will do. ' : ''}A third of ${x}, rounded up, is <b>${r}</b>. That goes back into the heap.`, `${tie ? 'Kai barabar bade hain, koi bhi chalega. ' : ''}${x} ka ek tihai, upar round, <b>${r}</b> hai. Woh heap mein wapas jata hai.`) });
+      score += x; got.push(x); a[i] = r;
+    }
+    S.push({ s: scene(undefined, true), v: { answer: score }, l: 'done', c: 'g', t: tr(`Score ${score}`, `Score ${score}`), m: tr(`<b>${got.join(' + ')}</b>. Each turn gave the most that was possible at that moment.`, `<b>${got.join(' + ')}</b>. Har baari mein us pal ka sabse zyada mila.`) });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Search the largest each time', 'Har baar sabse bada dhoondo'), big: 'O(n · k)', grow: (n) => n * n, count: ({ a, k }) => a.length * k },
+  fast: { name: tr('Max-heap', 'Max-heap'), big: 'O((n + k) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, k }) => a.length + k },
+  why: tr('The chart uses k = n. With 100,000 numbers and turns that is ten billion looks against about three million.', 'Chart mein k = n hai. 100,000 numbers aur baari mein das arab ke muqable lagbhag tees lakh.'),
+});
+</script>
+</body>
+</html>

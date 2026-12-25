@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Final Array State After K Multiplication Operations I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Final State After K Multiplications', time: 'O((n + k) log n)', space: 'O(n)',
+  problem: tr('k times: multiply the smallest number (the first one if equal). Show the array at the end.', 'k baar: sabse chhote number ko multiply karo (barabar ho to pehla). Ant ka array dikhao.'),
+  idea: {
+    title: tr('Blowing up balloons', 'Gubbare phulana'),
+    story: tr('A row of balloons. Each time you blow up the smallest one, and it becomes several times as big. If two are equally small, take the one further left. The balloons never change their place in the row, only their size.', 'Gubbaron ki ek line hai. Har baar sabse chhota phulate ho, aur woh kai guna bada ho jata hai. Do barabar chhote hon to left wala lo. Gubbare line mein apni jagah nahi badalte, sirf size.'),
+    map: [[tr('Smallest balloon', 'Sabse chhota gubbara'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')], [tr('Further left', 'Zyada left'), tr('Smaller <b class="tp">index</b> wins', 'Chhota <b class="tp">index</b> jeetta hai')], [tr('Blow it up', 'Phulao'), 'nums[i] *= multiplier']],
+    trick: tr('The heap stores <b>indexes</b>. So the array keeps its order, and a tie is decided by comparing the indexes.', 'Heap <b>index</b> rakhta hai. Isliye array ka order wahi rehta hai, aur barabari mein index compare hota hai.'),
+    when: [tr('Change the smallest repeatedly', 'Baar-baar sabse chhota badalna'), tr('The original places matter', 'Original jagah matter karti hai'), tr('A rule for ties is given', 'Barabari ka rule diya ho')],
+    trap: tr('changing nums[i] while i is still in the heap. The heap does not notice. First poll, then change, then add.', 'i heap mein hote hue nums[i] badal dena. Heap ko pata nahi chalta. Pehle poll, phir badlo, phir add.'),
+  },
+  legend: [['a', tr('Balloon', 'Gubbara')], ['y', tr('Blown up now', 'Abhi phulega')], ['g', tr('Final', 'Final')]],
+  badge: (i) => ['×', i.f],
+  ask: tr('Which index is multiplied next?', 'Agla kaunsa index multiply hoga?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '2, 1, 3, 5, 6' }, { key: 'k', label: tr('k (1 to 10)', 'k (1 se 10)'), value: '5' }, { key: 'multiplier', label: tr('multiplier (1 to 5)', 'multiplier (1 se 5)'), value: '2' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 5, 1, 100), k: int(r.k, 'k', 1, 10), f: int(r.multiplier, 'multiplier', 1, 5) }),
+  random: () => ({ nums: randList(rand(3, 5), 1, 12).join(', '), k: String(rand(4, 7)), multiplier: String(rand(2, 3)) }),
+  cam: { yaw: -.16, pitch: .4 },
+  code: `
+int[] getFinalState(int[] nums, int k,
+                    int multiplier) {
+    var heap = new PriorityQueue<Integer>((a, b) ->
+            nums[a] != nums[b]
+            ? nums[a] - nums[b] : a - b);
+    for (int i = 0; i < nums.length; i++)
+        heap.add(i);                       //@init
+
+    while (k-- > 0) {
+        int i = heap.poll();               //@take
+        nums[i] *= multiplier;             //@take
+        heap.add(i);                       //@back
+    }
+    return nums;                           //@done
+}`,
+  run({ a: start, k, f }) {
+    const S = [], a = [...start], n = a.length, G = 1.95, R = (x) => .62 + Math.min(1, Math.log(x + 1) / 6) * 1.15;
+    const scene = (cur, end) => a.flatMap((x, i) => [Ball(`b${i}`, X(i, n, G), .5, 0, `${i}`, end ? 'g' : 'a', { ...(i === cur ? { told: 'y' } : {}), w: R(x), h: R(x), d: R(x) }), Link(`s${i}`, [X(i, n, G), 0, 0], `b${i}`, 'm', { line: true }), Text(`v${i}`, X(i, n, G), 0, .9, `${x}`, end ? 'g' : 'n', { ...(i === cur ? { told: 'y' } : {}), size: x > 99999 ? .42 : .58 })]);
+    S.push({ s: scene(), v: { k, multiplier: f }, l: 'init', c: 'n', t: tr('All indexes go into the heap', 'Saare index heap mein'), m: tr('In the balloon stands the index, below it the number. The smallest number is on top, in a tie the smaller index.', 'Gubbare mein index hai, neeche number. Sabse chhota number top par, barabari mein chhota index.') });
+    for (let q = 0; q < k; q++) {
+      const x = Math.min(...a), i = a.indexOf(x), tie = a.filter((y) => y === x).length > 1;
+      S.push({ s: scene(i), ch: a.map((y, j) => [`index ${j}`, `${y}`, ['a', 'b', 'p', 'y', 'g'][j]]), v: { 'turns left': k - q, i, 'nums[i]': x }, ...(n > 1 ? { p: i } : {}), e: `${chip(x, 'y')} · ${chip(f, 'p')} = ${chip(x * f, 'g')}`, l: ['take', 'back'], c: 'y', t: tr(`Index ${i}: ${x} → ${x * f}`, `Index ${i}: ${x} → ${x * f}`), m: tie ? tr(`${x} is there more than once. Index ${i} is further left, so it comes first.`, `${x} ek se zyada baar hai. Index ${i} zyada left hai, isliye pehle wahi.`) : tr(`${x} is the smallest. Take it out, multiply by ${f}, and put it back into the heap.`, `${x} sabse chhota hai. Nikaalo, ${f} se multiply karo, aur heap mein wapas daalo.`) });
+      a[i] = x * f;
+    }
+    S.push({ s: scene(undefined, true), v: { answer: `[${a.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Done after ${k} turn${k > 1 ? 's' : ''}`, `${k} baari ke baad khatam`), m: tr(`The array is <b>${a.join(', ')}</b>. Each number still stands at its old place.`, `Array hai <b>${a.join(', ')}</b>. Har number ab bhi apni purani jagah par hai.`) });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Search the smallest each time', 'Har baar sabse chhota dhoondo'), big: 'O(n · k)', grow: (n) => n * n, count: ({ a, k }) => a.length * k },
+  fast: { name: tr('Min-heap', 'Min-heap'), big: 'O((n + k) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ a, k }) => a.length + k },
+  why: tr('With at most 100 numbers and 10 turns searching is fine too. The heap pays off when both get large.', '100 numbers aur 10 baari tak dhoondna bhi theek hai. Heap tab kaam aata hai jab dono bade hon.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Product After K Increments · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Product After K Increments', time: 'O((n + k) log n)', space: 'O(n)',
+  problem: tr('Add 1 to some number, k times in total. Make the product as large as possible.', 'Kisi number mein 1 jodo, total k baar. Product jitna bada ho sake karo.'),
+  idea: {
+    title: tr('Watering the smallest plant', 'Sabse chhote paudhe ko paani'),
+    story: tr('Each can of water makes one plant grow by 1. The garden counts as beautiful when the product of all heights is large. One tiny plant spoils everything. So always water the smallest one, until the cans are empty.', 'Paani ka har dabba ek paudhe ko 1 badhata hai. Bagicha tab sundar hai jab saari unchaiyon ka product bada ho. Ek chhota paudha sab bigaad deta hai. Isliye hamesha sabse chhote ko paani do, jab tak dabbe khatam na hon.'),
+    map: [[tr('Smallest plant', 'Sabse chhota paudha'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')], [tr('One can of water', 'Ek dabba paani'), 'poll() + 1 → add'], [tr('Beauty of the garden', 'Bagiche ki sundarta'), tr('Product, modulo 10⁹ + 7', 'Product, modulo 10⁹ + 7')]],
+    trick: tr('+1 on x multiplies the product by <b>(x + 1) / x</b>. That is the largest for the smallest x: 2 → 3 gives half more, 9 → 10 almost nothing.', 'x par +1 product ko <b>(x + 1) / x</b> guna karta hai. Sabse chhote x par sabse zyada: 2 → 3 se aadha aur, 9 → 10 se lagbhag kuch nahi.'),
+    when: [tr('Product with a fixed sum of steps', 'Fixed steps, product max'), tr('Always help the weakest', 'Hamesha kamzor ki madad'), tr('The smallest changes each time', 'Sabse chhota har baar badle')],
+    trap: tr('applying % during the choice. Take the remainder only while multiplying at the end, with <b>long</b>.', 'chunte waqt % lagana. Remainder sirf ant mein multiply karte waqt lo, <b>long</b> ke saath.'),
+  },
+  legend: [['a', tr('Plant', 'Paudha')], ['y', tr('Gets water', 'Paani milega')], ['b', tr('Has grown', 'Badh gaya')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which one gets the next +1?', 'Agla +1 kise milega?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5)', 'Numbers (1 se 5)'), value: '6, 2, 4, 9' }, { key: 'k', label: tr('k (1 to 9)', 'k (1 se 9)'), value: '5' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 5, 0, 1000000), k: int(r.k, 'k', 1, 9) }),
+  random: () => ({ nums: randList(rand(3, 5), 0, 9).join(', '), k: String(rand(4, 8)) }),
+  cam: { yaw: -.18, pitch: .42 },
+  code: `
+int maximumProduct(int[] nums, int k) {
+    Queue<Integer> heap = new PriorityQueue<>();
+    for (int x : nums) heap.add(x);        //@init
+
+    while (k-- > 0)                        //@grow
+        heap.add(heap.poll() + 1);         //@grow
+
+    long product = 1;
+    for (int x : heap)                     //@done
+        product = product * x % 1_000_000_007; //@done
+    return (int) product;                  //@done
+}`,
+  run({ a: start, k }) {
+    const S = [], a = [...start], n = a.length, top = Math.max(...a) + 1, tones = ['a', 'b', 'p', 'y', 'g'], G = Math.max(1.7, String(top).length * .26), prod = () => a.reduce((p, x) => (p * x) % 1000000007, 1);
+    const scene = (cur, left, end) => [
+      ...a.flatMap((x, i) => [Box(`c${i}`, X(i, n, G), 0, -.5, x, end ? 'g' : 'a', { ...(i === cur ? { told: 'y' } : {}), w: 1.25, h: .5 + (start[i] / top) * 2 }), x > start[i] && Box(`g${i}`, X(i, n, G), .5 + (start[i] / top) * 2, -.5, null, 'b', { w: 1.25, h: Math.max(.05, ((x - start[i]) / top) * 2) }), Text(`i${i}`, X(i, n, G), 0, .6, x > start[i] ? `+${x - start[i]}` : `#${i + 1}`, x > start[i] ? 'b' : 'm', { size: .38 })]),
+      ...Array.from({ length: left }, (_, q) => Ball(`w${q}`, X(q, Math.max(k, 5), .8), 0, 2.2, '+1', 'p', { w: .7, h: .7, d: .7 })),
+    ];
+    S.push({ s: scene(undefined, k), v: { product: prod(), left: k }, l: 'init', c: 'n', t: tr(`${k} can${k > 1 ? 's' : ''} of water`, `${k} dabbe paani`), m: tr(`The product is ${prod()} now. The smallest number is on top of the heap.`, `Product abhi ${prod()} hai. Sabse chhota number heap ke top par hai.`) });
+    for (let q = k; q > 0; q--) {
+      const x = Math.min(...a), i = a.indexOf(x), tie = a.filter((y) => y === x).length > 1;
+      S.push({ s: [...scene(i, q), Go(`go${q}`, `w${q - 1}`, x > start[i] ? `g${i}` : `c${i}`, 'p')], ch: a.map((y, j) => [`#${j + 1}`, `${y} → ${y + 1}`, tones[j]]), v: { product: prod(), left: q }, ...(tie || n < 2 ? {} : { p: i }), e: `${chip(x, 'y')} + 1 = ${chip(x + 1, 'g')}`, l: 'grow', c: 'y', t: tr(`Water #${i + 1}: ${x} → ${x + 1}`, `#${i + 1} ko paani: ${x} → ${x + 1}`), m: x ? tr(`${tie ? 'Several are equally small, any will do. ' : ''}The product becomes ${x + 1}/${x} times as large. No other choice gives more.`, `${tie ? 'Kai barabar chhote hain, koi bhi chalega. ' : ''}Product ${x + 1}/${x} guna ho jata hai. Koi aur chunaav isse zyada nahi deta.`) : tr('As long as there is a 0, the whole product is 0. So it comes first.', 'Jab tak ek bhi 0 hai, poora product 0 hai. Isliye pehle wahi.') });
+      a[i]++;
+    }
+    S.push({ s: scene(undefined, 0, true), v: { answer: prod() }, l: 'done', c: 'g', t: tr(`Product: ${prod()}`, `Product: ${prod()}`), m: tr(`<b>${a.join(' · ')}</b>. The small ones have caught up, that is what makes a product large.`, `<b>${a.join(' · ')}</b>. Chhote barabari par aa gaye, isi se product bada hota hai.`) });
+    return S;
+  },
+  unit: tr('ways tried', 'tareeke aazmaye'),
+  slow: { name: tr('Try every way to share k', 'k baantne ka har tareeka'), big: 'O(kⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ a, k }) => { let c = 1; for (let i = 1; i < a.length; i++) c = (c * (k + i)) / i; return Math.round(c); } },
+  fast: { name: tr('Always the smallest', 'Hamesha sabse chhota'), big: 'O((n + k) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ k }) => k },
+  why: tr('The greedy choice is always right here, so each +1 needs only one heap step.', 'Greedy chunaav yahan hamesha sahi hai, isliye har +1 ko sirf ek heap step chahiye.'),
+});
+</script>
+</body>
+</html>

@@ -53,7 +53,7 @@ int[] sortedSquares(int[] nums) {
     ];
     for (; pos >= 0; pos--) {
       const L = sq[lo], R = sq[hi], left = L > R, e = `${chip(`${b2(a[lo])} = ${L}`, 'a')}${op(L > R ? '&gt;' : L < R ? '&lt;' : '=')}${chip(`${b2(a[hi])} = ${R}`, 'b')}`;
-      S.push({ s: scene(), v: { lo, hi, pos, left: L, right: R }, e, l: left ? 'L' : 'R', c: left ? 'a' : 'b', p: left ? 0 : 1, t: tr(`${left ? L : R} is the biggest left. Put it at ${pos}`, `Bache hue mein ${left ? L : R} sabse bada. ${pos} par rakho`), m: lo === hi ? tr('One number remains. Its square takes the last free place.', 'Ek hi number bacha hai. Uska square last khaali jagah lega.') : tr(`Everything between lo and hi is closer to zero, so no square there is bigger. Then <b>${left ? 'lo moves right' : 'hi moves left'}</b>.`, `lo aur hi ke beech sab zero ke zyada paas hain, wahan koi square bada nahi. Phir <b>${left ? 'lo right jaye' : 'hi left jaye'}</b>.`) });
+      S.push({ s: [...scene(), Go(`go${pos}`, `v${left ? lo : hi}`, `e${pos}`, left ? 'a' : 'b')], v: { lo, hi, pos, left: L, right: R }, e, l: left ? 'L' : 'R', c: left ? 'a' : 'b', p: left ? 0 : 1, t: tr(`${left ? L : R} is the biggest left. Put it at ${pos}`, `Bache hue mein ${left ? L : R} sabse bada. ${pos} par rakho`), m: lo === hi ? tr('One number remains. Its square takes the last free place.', 'Ek hi number bacha hai. Uska square last khaali jagah lega.') : tr(`Everything between lo and hi is closer to zero, so no square there is bigger. Then <b>${left ? 'lo moves right' : 'hi moves left'}</b>.`, `lo aur hi ke beech sab zero ke zyada paas hain, wahan koi square bada nahi. Phir <b>${left ? 'lo right jaye' : 'hi left jaye'}</b>.`) });
       out[pos] = left ? lo++ : hi--;
     }
     const r = a.map((_, p) => sq[out[p]]);

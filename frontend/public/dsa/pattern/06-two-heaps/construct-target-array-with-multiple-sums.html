@@ -20,13 +20,13 @@ Explainer({
     when: [tr('Forwards has too many choices', 'Aage bahut options hain'), tr('The last move can be recognised', 'Aakhri move pehchaan mein aata hai'), tr('Similar to Euclid’s gcd', 'Euclid ke gcd jaisa')],
     trap: tr('dividing by zero with a single number, and subtracting one by one for [1, 1000000000].', 'ek hi number par zero se divide karna, aur [1, 1000000000] mein ek-ek karke ghatana.'),
   },
-  legend: [['y', 'big'], ['b', 'rest'], ['g', tr('Done', 'Ho gaya')]],
+  legend: [['y', 'big'], ['b', 'rest'], ['g', tr('Left over', 'Jo bacha')]],
   ask: tr('Look at big and rest. What follows?', 'big aur rest dekho. Kya hoga?'),
   choices: [[tr('Rewind', 'Ulta chalo'), 'big % rest', 'a'], [tr('Reachable', 'Ban sakta hai'), tr('all ones, or rest is 1', 'sab 1, ya rest 1'), 'g'], [tr('Impossible', 'Nahi ban sakta'), tr('no valid number before', 'pehle ka number galat'), 'r']],
   inputs: [{ key: 'target', label: tr('Target (1 to 5 numbers)', 'Target (1 se 5 numbers)'), value: '9, 3, 5' }],
   parse: (r) => ({ a: ints(r.target, 'Target', 1, 5, 1, 100000) }),
   random() { const n = rand(2, 4), a = Array(n).fill(1); for (let k = rand(2, 6); k--;) a[rand(0, n - 1)] = a.reduce((x, y) => x + y); if (rand(0, 2) === 0) a[rand(0, n - 1)] += 1; return { target: a.join(', ') }; },
-  cam: { yaw: -.18, pitch: .42 }, pace: 2400,
+  cam: { yaw: -.14, pitch: .5 }, pace: 2400,
   code: `
 boolean isPossible(int[] target) {
     var heap = new PriorityQueue<Long>(
@@ -51,7 +51,15 @@ boolean isPossible(int[] target) {
 }`,
   run({ a: start }) {
     const S = [], a = [...start], n = a.length, top = Math.log2(Math.max(...a) + 1), W = 1.7;
-    const scene = (b, end) => [...a.map((x, i) => Box(`v${i}`, X(i, n, W), 0, 0, x, end === true ? 'g' : end === false ? 'r' : i === b ? 'y' : 'b', { w: 1.35, h: .55 + (Math.log2(x + 1) / top) * 2.1 })), ...a.map((_, i) => Text(`i${i}`, X(i, n, W), 0, 1.1, i === b ? 'big' : b === undefined ? `${i}` : 'rest', i === b ? 'y' : 'm', { size: .36 }))];
+    // Under the numbers: a bar as long as big, and how often the rest fits into it. What is left over is the number before.
+    const U = 7.5 / Math.max(...a), cut = (b) => {
+      const big = a[b], rest = sum - big, times = Math.max(1, Math.floor(big / rest)), left = big > rest ? big % rest : 0; if (!rest) return [];
+      const parts = times > 5 ? [[times * rest, `${times} × ${rest}`, 'b']] : Array.from({ length: times }, () => [rest, rest, 'b']); if (left) parts.push([left, left, 'g']);
+      let x = -3.4; const bar = (id, len, t, c, z, o) => { const w = Math.max(.12, len * U - .06), q = Box(id, x + w / 2, 0, z, t, c, { w, h: .42, d: .8, ...o }); x += len * U; return q; };
+      const top = bar('big', big, big, 'y', 2.7); x = -3.4;
+      return [top, Text('tb', -4.2, .1, 2.7, 'big', 'y', { size: .36 }), Text('tr', -4.2, .1, 3.7, 'rest', 'b', { size: .36 }), ...parts.map(([len, t, c], k) => bar(c === 'g' ? 'left' : `p${k}`, len, t, c, 3.7, { tell: true }))];
+    };
+    const scene = (b, end) => [...(b === undefined ? [] : cut(b)), ...a.map((x, i) => Box(`v${i}`, X(i, n, W), 0, 0, x, end === true ? 'g' : end === false ? 'r' : i === b ? 'y' : 'b', { w: 1.35, h: .55 + (Math.log2(x + 1) / top) * 2.1 })), ...a.map((_, i) => Text(`i${i}`, X(i, n, W), 0, 1.1, i === b ? 'big' : b === undefined ? `${i}` : 'rest', i === b ? 'y' : 'm', { size: .36 }))];
     let sum = a.reduce((x, y) => x + y, 0), ok = null, i = a.indexOf(Math.max(...a));
     S.push({ s: scene(), v: { sum }, l: 'init', c: 'n', t: tr('Start at the end of the film', 'Film ke ant se shuru'), m: tr(`All numbers go into a max-heap. The sum is ${sum}. We want to get back to all ones.`, `Saare numbers max-heap mein. Sum ${sum} hai. Hume wapas sab 1 par pahunchna hai.`) });
     while (a[i] > 1) {

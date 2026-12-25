@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Cost to Hire K Workers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Cost to Hire K Workers', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Hire k workers. Pay by quality at one common rate, and nobody below the wage they ask.', 'k workers rakho. Sabko ek hi rate par quality ke hisaab se do, aur kisi ko uski maang se kam nahi.'),
+  idea: {
+    title: tr('Painters with one price per metre', 'Painters, ek metre ka ek daam'),
+    story: tr('You need k painters. Each one paints some metres and wants a minimum wage. That gives everybody a price per metre. In a team all get the same price per metre, so the most expensive member sets it for all. Raise the price step by step, and always send home the one who paints the most metres.', 'Tumhe k painters chahiye. Har ek kuch metre paint karta hai aur kam se kam itna paisa maangta hai. Isse har ek ka daam per metre nikalta hai. Team mein sabko same daam milta hai, isliye sabse mehnga member sabka daam tay karta hai. Daam dheere-dheere badhao, aur hamesha sabse zyada metre wale ko ghar bhejo.'),
+    map: [[tr('Price per metre', 'Daam per metre'), '<b class="ty">rate = wage / quality</b>'], [tr('Metres of the team', 'Team ke metre'), '<b class="tb">sum</b> of quality'], [tr('Who costs the most metres', 'Kiske metre sabse zyada'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')]],
+    trick: tr('Sort by rate. Then the newcomer is always the <b>most expensive</b> one, and the cost is simply rate · sum.', 'Rate se sort karo. Tab naya member hamesha <b>sabse mehnga</b> hai, aur kharcha bas rate · sum hai.'),
+    when: [tr('Two values pull in opposite directions', 'Do values ulti disha mein kheenchein'), tr('One member sets the price for all', 'Ek member sabka daam tay kare'), tr('Fix one, optimise the other', 'Ek fix karo, doosra optimise')],
+    trap: tr('hiring the k workers with the lowest wages. A cheap one with little quality can have a terrible rate.', 'sabse kam wage wale k workers lena. Kam quality wala sasta worker bahut mehnga rate rakh sakta hai.'),
+  },
+  legend: [['y', tr('Sets the price', 'Daam tay karta hai')], ['a', tr('In the team', 'Team mein')], ['r', tr('Most quality', 'Sabse zyada quality')], ['g', tr('Best bill', 'Best bill')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('This worker joins. What does the team cost now?', 'Yeh worker aata hai. Ab team ka kharcha?'),
+  choices: [[tr('Team too small', 'Team chhoti hai'), 'size < k', 'n'], [tr('Cheaper than before', 'Pehle se sasta'), tr('new best', 'naya best'), 'g'], [tr('Not cheaper', 'Sasta nahi'), tr('best stays', 'best wahi'), 'r']],
+  inputs: [{ key: 'quality', label: tr('Quality (1 to 6)', 'Quality (1 se 6)'), value: '10, 20, 15, 4, 8' }, { key: 'wage', label: tr('Wage they ask', 'Maangi hui wage'), value: '40, 90, 90, 28, 80' }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const q = ints(r.quality, 'Quality', 1, 6, 1, 10000); return { q, w: ints(r.wage, 'Wage', q.length, q.length, 1, 10000), k: int(r.k, 'k', 1, q.length) }; },
+  random() { const n = rand(4, 6); return { quality: randList(n, 2, 20).join(', '), wage: randList(n, 10, 90).join(', '), k: String(rand(2, 3)) }; },
+  cam: { yaw: -.14, pitch: .5 }, pace: 2500,
+  code: `
+double mincostToHireWorkers(int[] quality,
+                            int[] wage, int k) {
+    int n = quality.length;
+    var workers = new double[n][];
+    for (int i = 0; i < n; i++)            //@rate
+        workers[i] = new double[] {        //@rate
+            (double) wage[i] / quality[i], quality[i]}; //@rate
+    Arrays.sort(workers, (a, b) ->         //@rate
+            Double.compare(a[0], b[0]));   //@rate
+    var team = new PriorityQueue<Double>(
+            Collections.reverseOrder());
+    double sum = 0, best = Double.MAX_VALUE;
+    for (double[] w : workers) {
+        team.add(w[1]);                    //@join
+        sum += w[1];                       //@join
+        if (team.size() > k)               //@fire
+            sum -= team.poll();            //@fire
+        if (team.size() == k)              //@price
+            best = Math.min(best, sum * w[0]); //@price
+    }
+    return best;                           //@done
+}`,
+  run({ q, w, k }) {
+    const S = [], n = q.length, list = q.map((x, i) => ({ q: x, w: w[i], r: w[i] / x, i })).sort((a, b) => a.r - b.r || a.q - b.q), f = (x) => String(+x.toFixed(2)); let team = [], sum = 0, best = Infinity, hire = [];
+    const wide = [...q].sort((a, b) => b - a).slice(0, k).reduce((s, x) => s + x, 0), U = 7 / wide, L0 = -3.2, H = (r) => .55 + (r / list.at(-1).r) * 1.9; let rate = 0, bestR = 0;
+    const scene = (cur, end) => {
+      const T = end ? hire : team, h = H(end ? bestR : rate), total = T.reduce((s, p) => s + p.q, 0), old = hire.reduce((s, p) => s + p.q, 0); let x = L0;
+      return [
+        !end && hire.length > 0 && Box('old', L0 + (old * U) / 2, 0, -2.1, null, 'g', { w: old * U, h: H(bestR), d: .12, o: .4 }),
+        ...T.map((p) => { const w = p.q * U, b = Box(`s${p.i}`, x + w / 2, 0, -1.5, p.q, end ? 'g' : p === team[0] ? 'r' : 'a', { w: Math.max(.12, w - .05), h, d: .35 }); x += w; return b; }),
+        T.length > 0 && Text('hh', L0 - .8, h / 2, -1.5, `rate ${f(end ? bestR : rate)}`, 'y', { size: .36 }), T.length > 0 && Text('ww', L0 + (total * U) / 2, 0, -.8, `sum ${total}`, 'b', { size: .38 }),
+        Text('best', L0 + 7.9, 1.5, -1.8, best === Infinity ? 'best –' : `best ${f(best)}`, 'g', { size: .42 }),
+        ...list.flatMap((p, i) => { const on = T.includes(p), t = i === cur ? 'y' : on ? (end ? 'g' : p === team[0] ? 'r' : 'a') : 'n', G2 = 1.75; return [Box(`b${p.i}`, X(i, n, G2) + .3, 0, 1, p.q, t, { w: 1.2, h: .45, o: on || i === cur || (!end && (cur === undefined || i > cur)) ? 1 : .3 }), Text(`r${p.i}`, X(i, n, G2) + .3, 0, 1.95, `rate ${f(p.r)}`, i === cur ? 'y' : 'm', { size: .33 }), Text(`w${p.i}`, X(i, n, G2) + .3, 0, 2.55, `wage ${p.w}`, 'm', { size: .28 })]; }),
+        cur !== undefined && Link('join', [X(cur, n, 1.75) + .3, .45, .5], [T.length ? x + .25 : L0 + .4, .5, -1.4], 'y', { bend: .7, flow: true }),
+      ];
+    };
+    S.push({ s: scene(), v: { workers: n, k }, l: 'rate', c: 'n', t: tr('Sort by rate = wage / quality', 'Rate = wage / quality se sort'), m: tr('The box shows the quality. Behind it we build the bill as a wall: width = quality, height = common rate. Its area is the cost.', 'Box mein quality likhi hai. Peeche bill ki deewar banegi: chaudai = quality, unchai = common rate. Uska area hi kharcha hai.') });
+    list.forEach((p, i) => {
+      const next = [...team, p].sort((a, b) => b.q - a.q || a.i - b.i), out = next.length > k ? next[0] : null, stay = out ? next.slice(1) : next, s2 = stay.reduce((s, x) => s + x.q, 0), cost = s2 * p.r, full = stay.length === k, win = full && cost < best;
+      S.push({ s: scene(i), v: { rate: f(p.r), sum, best: best === Infinity ? '–' : f(best) }, e: full ? `${chip(s2, 'b')} · ${chip(f(p.r), 'y')} = ${chip(f(cost), win ? 'g' : 'r')}` : '', l: ['join', ...(out ? ['fire'] : []), ...(full ? ['price'] : [])], c: full ? (win ? 'g' : 'r') : 'n', p: full ? (win ? 1 : 2) : 0, t: full ? (win ? tr(`New best: ${f(cost)}`, `Naya best: ${f(cost)}`) : tr(`${f(cost)} is not cheaper`, `${f(cost)} sasta nahi`)) : tr(`Only ${stay.length} of ${k} so far`, `Abhi ${k} mein se ${stay.length}`), m: out ? tr(`Quality ${p.q} joins, that is one too many. The largest quality, ${out.q}, has to go. The sum is ${s2}.`, `Quality ${p.q} aata hai, ek zyada ho gaya. Sabse badi quality ${out.q} jati hai. Sum ${s2} hai.`) : full ? tr(`Quality ${p.q} joins and the team is complete. All get rate ${f(p.r)}.`, `Quality ${p.q} aata hai aur team poori. Sabko rate ${f(p.r)} milta hai.`) : tr(`Quality ${p.q} joins. No price yet, because the team is not complete.`, `Quality ${p.q} aata hai. Abhi kharcha nahi, kyunki team poori nahi.`) });
+      team = stay; sum = s2; rate = p.r; if (win) { best = cost; hire = stay; bestR = p.r; }
+    });
+    S.push({ s: scene(undefined, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Lowest cost: ${f(best)}`, `Sabse kam kharcha: ${f(best)}`), m: tr(`Hire quality ${hire.map((p) => p.q).join(', ')}. For each possible price we knew the smallest sum of quality.`, `Quality ${hire.map((p) => p.q).join(', ')} rakho. Har sambhav daam par hume quality ka sabse chhota sum pata tha.`) });
+    return S;
+  },
+  unit: tr('teams checked', 'teams check ki'),
+  slow: { name: tr('Try every team', 'Har team aazmao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ q, k }) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (q.length - k + i)) / i; return Math.round(c); } },
+  fast: { name: tr('Sort by rate, max-heap', 'Rate se sort, max-heap'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ q, k }) => q.length - k + 1 },
+  why: tr('For each rate only one team is worth looking at: the k smallest qualities so far.', 'Har rate ke liye sirf ek team dekhne layak hai: ab tak ki k sabse chhoti quality.'),
+});
+</script>
+</body>
+</html>

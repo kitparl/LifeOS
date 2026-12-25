@@ -76,8 +76,9 @@ int trapRainWater(int[][] heightMap) {
       for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
         const r = w.r + dr, c = w.c + dc, k = `${r}-${c}`; if (r < 0 || c < 0 || r >= m || c >= n || seen[k]) continue;
         const h = g[r][c], add = Math.max(0, w.h - h), V = { wall: w.h, height: h, water: total };
-        S.push(add ? { s: scene(w.k, k), v: V, e: `${chip(w.h, 'y')} − ${chip(h, 'p')} = ${chip(`+${add}`, 'a')}`, l: ['low', 'fill'], c: 'a', p: 0, t: tr(`Water up to ${w.h}: +${add}`, `Paani ${w.h} tak: +${add}`), m: tr(`${w.h} is the lowest wall of the rim. All other ways out are at least as high. The cell joins the rim with level ${w.h}.`, `${w.h} kinare ki sabse neechi deewar hai. Baaki raaste kam se kam itne unche hain. Cell level ${w.h} ke saath kinara banta hai.`) }
-          : { s: scene(w.k, k), v: V, e: `${op('height')}${chip(h, 'p')}${op('≥')}${chip(w.h, 'y')}${op('wall')}`, l: ['low', 'dry'], c: 'n', p: 1, t: tr(`Ground ${h} holds nothing`, `Zameen ${h} par kuch nahi rukta`), m: tr(`Water would run off over the wall ${w.h}. The cell joins the rim with its own height ${h}.`, `Paani deewar ${w.h} se beh jayega. Cell apni height ${h} ke saath kinara banta hai.`) });
+        const go = Go(`go${k}`, `t${w.k}`, `t${k}`, add ? 'a' : 'm', { bend: 1.1 });
+        S.push(add ? { s: [...scene(w.k, k), go], v: V, e: `${chip(w.h, 'y')} − ${chip(h, 'p')} = ${chip(`+${add}`, 'a')}`, l: ['low', 'fill'], c: 'a', p: 0, t: tr(`Water up to ${w.h}: +${add}`, `Paani ${w.h} tak: +${add}`), m: tr(`${w.h} is the lowest wall of the rim. All other ways out are at least as high. The cell joins the rim with level ${w.h}.`, `${w.h} kinare ki sabse neechi deewar hai. Baaki raaste kam se kam itne unche hain. Cell level ${w.h} ke saath kinara banta hai.`) }
+          : { s: [...scene(w.k, k), go], v: V, e: `${op('height')}${chip(h, 'p')}${op('≥')}${chip(w.h, 'y')}${op('wall')}`, l: ['low', 'dry'], c: 'n', p: 1, t: tr(`Ground ${h} holds nothing`, `Zameen ${h} par kuch nahi rukta`), m: tr(`Water would run off over the wall ${w.h}. The cell joins the rim with its own height ${h}.`, `Paani deewar ${w.h} se beh jayega. Cell apni height ${h} ke saath kinara banta hai.`) });
         seen[k] = 1; if (add) water[k] = add; total += add; rim.push({ k, h: Math.max(w.h, h), r, c }); used = true;
       }
       rim = rim.filter((p) => p !== w);
