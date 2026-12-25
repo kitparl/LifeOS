@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort Array By Parity II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort Array By Parity II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Half of the numbers are even. Put even numbers on even places and odd numbers on odd places.', 'Aadhe numbers even hain. Even numbers even jagah par aur odd numbers odd jagah par rakho.'),
+  idea: {
+    title: tr('Fridge and shelf', 'Fridge aur shelf'),
+    story: tr('Milk belongs in the fridge, rice on the shelf, but somebody mixed things up. One person walks along the fridge and stops at the first thing that is wrong there. Another person walks along the shelf and does the same. What the one has too much is exactly what the other one needs, so they swap. Both things are right with one move. Because both halves are equally big, they always find a partner.', 'Doodh fridge mein, chawal shelf par, par kisi ne mix kar diya. Ek banda fridge ke saath chalta hai aur pehli galat cheez par rukta hai. Doosra shelf par yahi karta hai. Jo ek ke paas galat hai wahi doosre ko chahiye, to swap karo. Ek hi move mein dono sahi. Dono hisse barabar hain, isliye partner hamesha milta hai.'),
+    map: [[tr('Person at the fridge', 'Fridge wala banda'), '<b class="ta">even = 0, 2, 4, …</b>'], [tr('Person at the shelf', 'Shelf wala banda'), '<b class="tp">odd = 1, 3, 5, …</b>'], [tr('Both hold something wrong', 'Dono ke paas galat cheez'), '<b class="ty">swap</b>']],
+    trick: tr('Jump by <b>2</b>. Then each person only sees places of their own kind.', '<b>2</b> ka jump lo. Phir har banda sirf apni jagahein dekhta hai.'),
+    when: [tr('Two kinds, two kinds of places', 'Do tarah ki cheezein, do tarah ki jagah'), tr('Any valid order is fine', 'Koi bhi sahi order chalega'), tr('In place, O(1) space', 'Wahin par, O(1) space')],
+    trap: tr('really sorting the numbers. That costs O(n log n), and <b>nobody asked</b> for it.', 'numbers ko sach mein sort karna. O(n log n) lagta hai, aur <b>kisi ne maanga nahi</b>.'),
+  },
+  legend: [['a', tr('Even number', 'Even number')], ['p', tr('Odd number', 'Odd number')], ['y', tr('Places we look at', 'Jin jagahon ko dekh rahe')], ['g', tr('Checked', 'Check ho gaya')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What happens next?', 'Ab kya hoga?'),
+  choices: [[tr('Even place is fine', 'Even jagah theek'), 'even += 2', 'a'], [tr('Odd place is fine', 'Odd jagah theek'), 'odd += 2', 'p'], [tr('Both wrong: swap', 'Dono galat: swap'), '', 'y']],
+  inputs: [{ key: 'nums', label: tr('Half even, half odd (2 to 12 numbers)', 'Aadhe even, aadhe odd (2 se 12 numbers)'), value: '4, 2, 7, 5, 8, 6, 1, 3' }],
+  parse(r) { const a = ints(r.nums, 'nums', 2, 12, 0, 1000); if (a.length % 2 || a.filter((v) => v % 2 === 0).length * 2 !== a.length) throw bad('Exactly half of the numbers must be even.', 'Theek aadhe numbers even hone chahiye.'); return { a }; },
+  random() { const h = rand(4, 5); return { nums: shuffle([...times(h, () => rand(0, 9) * 2), ...times(h, () => rand(0, 9) * 2 + 1)]).join(', ') }; },
+  cam: { yaw: -.12, pitch: .54 }, pace: 2200,
+  code: `
+int[] sortArrayByParityII(int[] nums) {
+    int even = 0, odd = 1;                 //@init
+    while (even < nums.length) {           //@even,odd,swap
+        if (nums[even] % 2 == 0) {         //@even
+            even += 2;                     //@even
+        } else if (nums[odd] % 2 == 1) {   //@odd
+            odd += 2;                      //@odd
+        } else {
+            int t = nums[even];            //@swap
+            nums[even] = nums[odd];        //@swap
+            nums[odd] = t;                 //@swap
+        }
+    }
+    return nums;                           //@done
+}`,
+  run({ a }) {
+    const { S, add, skip } = Story(24), n = a.length, h = n / 2, c = a.map((v, id) => ({ v, id })), g = Math.min(1.6, 9.5 / h), px = (k) => .7 + X(k >> 1, h, g), pz = (k) => (k % 2 ? 2 : -1.2); let e = 0, o = 1, swaps = 0, looks = 0;
+    const scene = (E, O, swap, end) => [
+      Tile('T0', .7, pz(0), h * g + .25, 1.35, 'a'), Tile('T1', .7, pz(1), h * g + .25, 1.35, 'p'), Text('t0', px(0) - g / 2 - 1.25, .1, pz(0), 'EVEN PLACES', 'a', { size: .38, w: 2.2 }), Text('t1', px(1) - g / 2 - 1.25, .1, pz(1), 'ODD PLACES', 'p', { size: .38, w: 2.2 }),
+      ...c.map((q, k) => { const done = end || (E != null && (k % 2 ? k < O : k < E)); return Box(`v${q.id}`, px(k), 0, pz(k), q.v, done ? 'g' : k === E || k === O ? 'y' : q.v % 2 ? 'p' : 'a', { w: Math.min(1, g - .15) }); }), ...c.map((_, k) => Text(`i${k}`, px(k), .05, pz(k) + .78, k, 'm', { size: .32 })),
+      E != null && E < n && Pin('even', px(E), .8, pz(E), 'even', 'a'), O != null && O < n && Pin('odd', px(O), .8, pz(O), 'odd', 'p'), swap && Link('sw', `v${c[E].id}`, `v${c[O].id}`, 'y', { bend: .7, flow: true, tell: true }), swap && Link('sw2', `v${c[O].id}`, `v${c[E].id}`, 'y', { bend: .25, flow: true, tell: true }),
+    ];
+    S.push({ s: scene(null, null), v: { n }, l: 'init', c: 'n', t: tr('Two rows of places', 'Jagahon ki do rows'), m: tr('The even places 0, 2, 4 … stand at the back, the odd places 1, 3, 5 … in front. In the list they alternate.', 'Even jagah 0, 2, 4 … peeche hain, odd jagah 1, 3, 5 … aage. List mein yeh ek ek karke aati hain.') });
+    while (e < n) {
+      const p = c[e].v % 2 === 0 ? 0 : c[o].v % 2 ? 1 : 2, E = e, O = o, x = c[e].v, y = c[o]?.v; looks++;
+      add(() => ({ s: scene(E, O, p === 2), v: { even: E, odd: O, 'nums[even]': x, 'nums[odd]': y ?? '–', swaps }, l: ['even', 'odd', 'swap'][p], c: 'apy'[p], p, t: [tr(`${x} is even: fine on place ${E}`, `${x} even hai: jagah ${E} par theek`), tr(`${y} is odd: fine on place ${O}`, `${y} odd hai: jagah ${O} par theek`), tr(`Swap ${x} and ${y}`, `${x} aur ${y} swap karo`)][p],
+        m: [tr('The person at the even places goes on by 2.', 'Even wala banda 2 aage jata hai.'), tr(`${x} on place ${E} is wrong and waits. The person at the odd places searches on.`, `Jagah ${E} par ${x} galat hai aur ruka hai. Odd wala banda aage dhoondta hai.`), tr(`The odd ${x} stands on an even place, the even ${y} on an odd one. One swap repairs both.`, `Odd ${x} even jagah par hai, even ${y} odd jagah par. Ek swap dono theek karta hai.`)][p] }));
+      if (!p) e += 2; else if (p === 1) o += 2; else { [c[e], c[o]] = [c[o], c[e]]; swaps++; }
+    }
+    skip(scene(n, n, false, true), 'even');
+    S.push({ s: scene(null, null, false, true), v: { answer: JSON.stringify(c.map((q) => q.v)) }, l: 'done', c: 'g', t: tr(`Done with ${swaps} swap${swaps === 1 ? '' : 's'}`, `${swaps} swaps mein ho gaya`), m: tr('When all even places are right, the odd ones must be right too: only odd numbers are left for them.', 'Jab saari even jagah sahi hain, to odd bhi sahi hain: unke liye sirf odd numbers bache.') });
+    S.looks = looks; return S;
+  },
+  sizes: [4, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Search a partner from the start', 'Har baar shuru se partner dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 8, count: ({ a }) => { const c = a.slice(); let s = 0; for (let i = 0; i < c.length; i++) { s++; if (c[i] % 2 === i % 2) continue; for (let j = i + 1; j < c.length; j++) { s++; if (c[j] % 2 === i % 2) { [c[i], c[j]] = [c[j], c[i]]; break; } } } return s; } },
+  fast: { name: tr('Two people, steps of 2', 'Do bande, 2 ke kadam'), big: 'O(n)', grow: (n) => 1.5 * n, count: (_, S) => S.looks },
+  why: tr('Both pointers only move forward, so each place is checked once.', 'Dono pointers sirf aage jate hain, isliye har jagah ek baar check hoti hai.'),
+});
+</script>
+</body>
+</html>

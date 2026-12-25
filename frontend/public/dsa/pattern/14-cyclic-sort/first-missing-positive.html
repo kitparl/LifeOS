@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>First Missing Positive · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'First Missing Positive', time: 'O(n)', space: 'O(1)',
+  problem: tr('Any numbers, in any order. Which is the smallest number from 1, 2, 3, … that is not in the list?', 'Koi bhi numbers, kisi bhi order mein. 1, 2, 3, … mein sabse chhota kaunsa list mein nahi?'),
+  idea: {
+    title: tr('Guests in a small theatre', 'Chhote theatre ke mehmaan'),
+    story: tr('A theatre has n seats and n guests are inside. Some tickets are nonsense: minus 4, 0 or 900. There is no such seat, so ignore these guests. Everybody with a real ticket goes to their own seat. Then walk along the seats from 1. The first seat with a wrong guest is the answer. And if all seats are right, the answer is n + 1, because n guests can not cover more.', 'Theatre mein n seats aur n mehmaan hain. Kuch tickets bekaar hain: minus 4, 0 ya 900. Aisi seat hai hi nahi, to unhe chhodo. Asli ticket wala apni seat par jata hai. Phir seat 1 se chalo. Pehli seat jispar galat mehmaan hai, wahi jawab. Aur agar sab sahi hain to jawab n + 1, kyunki n mehmaan isse zyada cover nahi kar sakte.'),
+    map: [[tr('Real ticket', 'Asli ticket'), '<b class="tb">1 &lt;= v &lt;= n</b>'], [tr('No such seat', 'Aisi seat nahi'), '<b class="tr">v &lt;= 0, v &gt; n</b>'], [tr('First wrong seat', 'Pehli galat seat'), '<b class="tg">answer</b>']],
+    trick: tr('The answer is always between <b>1 and n + 1</b>. So all other numbers can be ignored.', 'Jawab hamesha <b>1 aur n + 1</b> ke beech hai. Isliye baaki sab numbers chhod sakte hain.'),
+    when: [tr('Smallest missing number', 'Sabse chhota missing number'), tr('Unsorted, with useless values', 'Unsorted, bekaar values ke saath'), tr('O(n) time and O(1) space', 'O(n) time aur O(1) space')],
+    trap: tr('swapping while <b>nums[i] != i + 1</b>. With two equal numbers this never ends. Compare with the guest in the target seat.', '<b>nums[i] != i + 1</b> tak swap karna. Do same numbers par yeh kabhi nahi rukta. Target seat ke mehmaan se compare karo.'),
+  },
+  legend: [['y', tr('Guest now', 'Abhi ka mehmaan')], ['b', tr('Own seat', 'Apni seat')], ['g', tr('Sits right', 'Sahi baitha')], ['r', tr('No such seat', 'Aisi seat nahi')]],
+  badge: (i) => ['SEATS', i.a.length],
+  ask: tr('What about the yellow guest?', 'Peele mehmaan ka kya?'),
+  choices: [[tr('Swap to own seat', 'Apni seat par swap'), '', 'b'], [tr('Right, or a twin sits there', 'Sahi, ya wahan twin hai'), '', 'g'], [tr('No such seat', 'Aisi seat nahi'), '', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '3, 4, -1, 1, 9, 2, 3' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, -2147483648, 2147483647) }),
+  random() { const n = rand(6, 8); return { nums: shuffle([...times(n - 2, (i) => i + 1).filter((v) => v !== rand(3, 5)), rand(-9, 0), rand(n + 1, 40), rand(1, 4)]).slice(0, n).join(', ') }; },
+  cam: { yaw: -.16, pitch: .46 }, pace: 2200,
+  code: `
+int firstMissingPositive(int[] nums) {
+    int n = nums.length, i = 0;            //@init
+    while (i < n) {
+        int v = nums[i];                   //@swap,next,none
+        boolean seat = v >= 1 && v <= n;   //@swap,next,none
+        if (seat && nums[v - 1] != v) {    //@swap,next
+            nums[i] = nums[v - 1];         //@swap
+            nums[v - 1] = v;               //@swap
+        } else {
+            i++;                           //@next,none
+        }
+    }
+    for (int k = 0; k < n; k++)            //@scan
+        if (nums[k] != k + 1)              //@scan,found
+            return k + 1;                  //@found
+    return n + 1;                          //@full
+}`,
+  run({ a }) {
+    const S = [], n = a.length, c = a.map((v, id) => ({ v, id })), ok = (v) => v >= 1 && v <= n; let i = 0, swaps = 0;
+    const g = Math.min(1.25, 11.5 / n), scene = (now, miss) => [
+      ...Seats(c, 1, { now, home: now != null && ok(c[now].v) ? c[now].v - 1 : null, tone: (q, k) => (miss != null ? (k + 1 < miss ? 'g' : k + 1 === miss ? 'r' : 'n') : ok(q.v) ? null : 'r'), o: (q, k) => (miss != null ? { o: k + 1 > miss ? .4 : 1 } : !ok(q.v) && k !== now ? { o: .45, h: .5 } : {}) }),
+      miss != null && Text('miss', miss > n ? X(n, n, g) + .1 : X(miss - 1, n, g), miss > n ? .7 : 1.3, 0, `${miss} is free`, 'r', { size: .5, tell: true }), miss > n && Tile('sx', X(n, n, g) + .1, 0, g - .08, 1.1, 'r', { t: `seat ${n + 1}` }),
+    ];
+    S.push({ s: scene(null), v: { n }, l: 'init', c: 'n', t: tr(`${n} guests, so the answer is 1 to ${n + 1}`, `${n} mehmaan, jawab 1 se ${n + 1} mein`), m: a.some((v) => !ok(v)) ? tr('Low red boxes have a ticket for a seat that does not exist here.', 'Chhote red boxes ka ticket aisi seat ka hai jo yahan nahi hai.') : tr('All tickets are for real seats here.', 'Yahan saare tickets asli seats ke hain.') });
+    while (i < n) {
+      const v = c[i].v, p = !ok(v) ? 2 : c[v - 1].v === v ? 1 : 0, twin = p === 1 && v !== i + 1, back = p ? 0 : c[v - 1].v;
+      S.push({ s: scene(i), e: p === 2 ? `${chip(v, 'y')} ${v < 1 ? '&lt; 1' : `&gt; ${n}`}` : v === i + 1 ? null : `${chip(v, 'y')} ${op('has seat', 'ki seat')} ${chip(v, 'b')}, ${op('there sits', 'wahan hai')} ${chip(c[v - 1].v)}`, v: { i, v, swaps }, l: ['swap', 'next', 'none'][p], c: 'bgr'[p], p, t: [tr(`Send ${v} to seat ${v}`, `${v} ko seat ${v} par bhejo`), twin ? tr(`A twin already sits on seat ${v}`, `Seat ${v} par twin pehle se hai`) : tr(`${v} sits right`, `${v} sahi baitha hai`), tr(`There is no seat ${v}`, `Seat ${v} hai hi nahi`)][p],
+        m: [tr(`${back} comes back to seat ${i + 1}. Stay here and look at ${back} next.`, `${back} seat ${i + 1} par aata hai. Yahin ruk kar ab ${back} dekho.`), twin ? tr('Swapping two equal numbers would change nothing, forever. Move on.', 'Do same numbers swap karne se kabhi kuch nahi badlega. Aage badho.') : tr('Next seat.', 'Agli seat.'), tr('It can not be the answer and does not need a place. Move on.', 'Yeh jawab ho hi nahi sakta aur ise jagah nahi chahiye. Aage badho.')][p] });
+      if (p) i++; else { [c[i], c[v - 1]] = [c[v - 1], c[i]]; swaps++; }
+    }
+    const k = c.findIndex((q, j) => q.v !== j + 1), v = k < 0 ? n + 1 : k + 1;
+    S.push({ s: scene(null, v).map((q) => (q && q.k === 'box' ? { ...q, c: 'n', o: 1, told: q.c } : q)), v: { swaps }, l: 'scan', c: 'a', q: tr('Walk from seat 1. Which number is missing first?', 'Seat 1 se chalo. Pehla missing number kaunsa?'), ...Guess(v, v - 1 || 3, v + 1), t: tr(`${v} is missing first`, `Sabse pehle ${v} missing`), m: k < 0 ? tr(`All ${n} seats are right, so it is the next number.`, `Saari ${n} seats sahi hain, isliye agla number.`) : tr(`Seat ${v} holds ${c[k].v}. If ${v} were in the list, it would sit here.`, `Seat ${v} par ${c[k].v} hai. ${v} list mein hota to yahan baitha hota.`) });
+    S.push({ s: scene(null, v), v: { answer: v }, l: k < 0 ? 'full' : 'found', c: 'g', t: tr(`Answer: ${v}`, `Jawab: ${v}`), m: tr(`The list itself was our notebook, no extra memory. ${swaps} swap${swaps === 1 ? '' : 's'}.`, `List hi hamari notebook thi, extra memory nahi. ${swaps} swaps.`) });
+    S.steps = swaps + n + (k < 0 ? n : k + 1); return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Search for 1, then 2, then 3 …', '1 dhoondo, phir 2, phir 3 …'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => { for (let v = 1, s = 0; ; v++) { const k = a.indexOf(v); if (k < 0) return s + a.length; s += k + 1; } } },
+  fast: { name: tr('Everyone to their own seat', 'Sab apni seat par'), big: 'O(n)', grow: (n) => 3 * n, count: (_, S) => S.steps },
+  why: tr('Each swap seats one guest for good, so there are at most n swaps. If 1 is missing, the simple search is lucky and faster.', 'Har swap ek mehmaan ko pakka bitha deta hai, isliye n se zyada swaps nahi. 1 missing ho to simple search kismat se tez hai.'),
+});
+</script>
+</body>
+</html>

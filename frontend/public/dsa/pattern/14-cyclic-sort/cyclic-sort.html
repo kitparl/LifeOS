@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cyclic Sort · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Cyclic Sort', time: 'O(n)', space: 'O(1)',
+  problem: tr('The numbers 1 to n are mixed up. Sort them in place, without comparing them with each other.', '1 se n tak ke numbers mix hain. Aapas mein compare kiye bina wahin par sort karo.'),
+  idea: {
+    title: tr('Cars in the wrong parking lots', 'Galat parking mein cars'),
+    story: tr('Every car has a number, and so has every parking lot. Stand at lot 1 with the wrong car. Drive it to its own lot, and bring back the car that was standing there. Now that one is in front of you, so drive it home too. Sooner or later the right car for your lot comes back. The wrong cars form closed loops, and each trip makes a loop one car shorter.', 'Har car ka number hai, aur har parking lot ka bhi. Lot 1 par galat car ke saath khade ho. Use uske lot mein le jao, aur jo car wahan thi use wapas lao. Ab woh saamne hai, use bhi ghar pahunchao. Kabhi na kabhi tumhare lot ki sahi car aa hi jati hai. Galat cars band loops banati hain, aur har trip loop ko ek car chhota karti hai.'),
+    map: [[tr('Number of the car', 'Car ka number'), '<b class="ty">nums[i]</b>'], [tr('Its own lot', 'Uska apna lot'), '<b class="tb">nums[i] - 1</b>'], [tr('Right car is here', 'Sahi car yahan hai'), '<b class="tg">i++</b>']],
+    trick: tr('The value <b>is</b> the address. So no comparing and no searching is needed.', 'Value <b>hi</b> address hai. Isliye na compare karna, na dhoondna.'),
+    when: [tr('Values are exactly 1 to n', 'Values theek 1 se n hain'), tr('No extra array allowed', 'Extra array allowed nahi'), tr('Sort in O(n)', 'O(n) mein sort')],
+    trap: tr('doing i++ after every swap. The car that <b>came back</b> may be wrong here as well.', 'har swap ke baad i++ karna. Jo car <b>wapas aayi</b> woh bhi yahan galat ho sakti hai.'),
+  },
+  legend: [['y', tr('Car now', 'Abhi ki car')], ['b', tr('Its lot', 'Uska lot')], ['g', tr('At home', 'Ghar par')], ['a', tr('Arrows: loops of wrong cars', 'Arrows: galat cars ke loops')]],
+  badge: (i) => ['CARS', i.a.length],
+  ask: tr('What do we do with the yellow car?', 'Peeli car ka kya karein?'),
+  choices: [[tr('Swap it home', 'Swap karke ghar bhejo'), tr('and stay here', 'aur yahin ruko'), 'b'], [tr('Move on', 'Aage badho'), tr('it is at home', 'woh ghar par hai'), 'g']],
+  inputs: [{ key: 'nums', label: tr('1 to n mixed up (1 to 9 numbers)', '1 se n mix (1 se 9 numbers)'), value: '3, 1, 5, 4, 2, 7, 6' }],
+  parse(r) { const a = ints(r.nums, 'nums', 1, 9, 1, 9), n = a.length; if (a.some((v) => v > n) || new Set(a).size < n) throw bad(`Use each number from 1 to ${n} exactly once.`, `1 se ${n} tak har number ek baar likho.`); return { a }; },
+  random: () => ({ nums: shuffle(times(rand(6, 8), (i) => i + 1)).join(', ') }),
+  cam: { yaw: -.16, pitch: .46 }, pace: 2100,
+  code: `
+void cyclicSort(int[] nums) {
+    int i = 0;                             //@init
+    while (i < nums.length) {
+        int home = nums[i] - 1;            //@swap,next
+        if (i != home) {                   //@swap,next
+            int t = nums[home];            //@swap
+            nums[home] = nums[i];          //@swap
+            nums[i] = t;    // stay here   //@swap
+        } else {
+            i++;                           //@next,done
+        }
+    }
+}`,
+  run({ a }) {
+    const S = [], n = a.length, c = a.map((v, id) => ({ v, id })), loop = {}; let i = 0, swaps = 0, loops = 0;
+    a.forEach((v, k) => { if (loop[k] != null || v === k + 1) return; for (let q = k; loop[q] == null; q = a[q] - 1) loop[q] = loops; loops++; });
+    const size = (k) => { let s = 0, q = k; do { s++; q = c[q].v - 1; } while (q !== k); return s; };
+    const scene = (now) => [
+      ...Seats(c, 1, { now, home: now != null ? c[now].v - 1 : null, word: 'lot' }),
+      ...c.map((q, k) => k !== now && q.v !== k + 1 && Link(`w${q.id}`, `v${q.id}`, `v${c[q.v - 1].id}`, 'apr'[loop[q.id] % 3], { bend: .35 + .14 * Math.abs(q.v - 1 - k), fade: .75 })),
+    ];
+    S.push({ s: scene(null), v: { n, loops }, l: 'init', c: 'n', t: loops ? tr(`${loops} loop${loops > 1 ? 's' : ''} of wrong cars`, `Galat cars ke ${loops} loops`) : tr('Every car is right', 'Har car sahi hai'), m: loops ? tr('Each arrow points to the lot where the car belongs. Follow the arrows and you come back to the start.', 'Har arrow us lot ko dikhata hai jahan car ko hona chahiye. Arrows ke peeche chalo to wapas shuru par aate ho.') : tr('We still look at each one once.', 'Phir bhi har ek ko ek baar dekhte hain.') });
+    while (i < n) {
+      const v = c[i].v, h = v - 1, p = h === i ? 1 : 0, L = size(i), back = c[h].v;
+      S.push({ s: scene(i), e: p ? null : `${chip(v, 'y')} ${op('goes to lot', 'jayegi lot')} ${chip(v, 'b')}`, v: { i, 'nums[i]': v, home: h, swaps }, l: p ? 'next' : 'swap', c: p ? 'g' : 'b', p, t: p ? tr(`Car ${v} is at home. Move on`, `Car ${v} ghar par hai. Aage badho`) : tr(`Drive car ${v} to lot ${v}`, `Car ${v} ko lot ${v} mein le jao`), m: p ? tr(`Lot ${v} is finished and is never touched again.`, `Lot ${v} khatam, ise ab kabhi nahi chhuenge.`) : L > 2 ? tr(`Car ${back} comes back to us. The loop shrinks from ${L} to ${L - 1} cars.`, `Car ${back} hamare paas aati hai. Loop ${L} se ${L - 1} cars ka ho gaya.`) : tr(`Car ${back} comes back, and it belongs right here. The loop is solved.`, `Car ${back} wapas aati hai, aur woh yahin ki hai. Loop khatam.`) });
+      if (p) i++; else { [c[i], c[h]] = [c[h], c[i]]; swaps++; }
+    }
+    S.push({ s: scene(null), v: { answer: JSON.stringify(c.map((q) => q.v)) }, l: 'done', c: 'g', t: tr(`Sorted with ${swaps} swap${swaps === 1 ? '' : 's'}`, `${swaps} swaps mein sort`), m: tr(`Each swap brought at least one car home for good, so there are at most ${n - 1}.`, `Har swap ne kam se kam ek car ghar pahunchayi, isliye zyada se zyada ${n - 1}.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Search the smallest again and again', 'Baar baar sabse chhota dhoondo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Drive each car home', 'Har car ghar pahunchao'), big: 'O(n)', grow: (n) => 2 * n, count: (_, S) => S.length - 2 },
+  why: tr('i moves n times and there are fewer than n swaps, so fewer than 2n steps in total.', 'i n baar badhta hai aur swaps n se kam hain, isliye kul 2n se kam steps.'),
+});
+</script>
+</body>
+</html>

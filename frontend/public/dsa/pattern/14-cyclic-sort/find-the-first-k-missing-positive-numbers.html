@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the First K Missing Positive Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the First K Missing Positive Numbers', time: 'O(n + k)', space: 'O(k)',
+  problem: tr('Which are the k smallest numbers from 1, 2, 3, … that are not in the list?', '1, 2, 3, … mein se k sabse chhote kaunse list mein nahi hain?'),
+  idea: {
+    title: tr('Free house numbers', 'Khaali ghar numbers'),
+    story: tr('A street has n plots, and some houses already have numbers. New houses need the first k free ones. First put each number on its own plot. Every plot with a wrong number is free, so write it down. If that is not enough, continue counting behind the street: n + 1, n + 2 and so on. But careful, a wrong number on a plot may be one of these. So remember them and skip them.', 'Gali mein n plots hain, aur kuch gharon ke number pehle se hain. Naye gharon ko pehle k khaali number chahiye. Pehle har number apne plot par rakho. Jis plot par galat number hai woh khaali hai, likh lo. Kam pade to gali ke aage gino: n + 1, n + 2 … Par dhyan se, plot par pada galat number inme se ho sakta hai. Isliye unhe yaad rakho aur chhodo.'),
+    map: [[tr('Plot with a wrong number', 'Galat number wala plot'), '<b class="tg">k + 1</b> ' + tr('is free', 'khaali hai')], [tr('The wrong number itself', 'Woh galat number'), '<b class="tp">extra.add(v)</b>'], [tr('Behind the street', 'Gali ke aage'), '<b class="ta">n + 1, n + 2, …</b>']],
+    trick: tr('Only numbers larger than n can disturb us later, and there are <b>at most as many as wrong plots</b>.', 'Baad mein sirf n se bade numbers dikkat dete hain, aur woh <b>galat plots se zyada nahi</b> ho sakte.'),
+    when: [tr('Several missing numbers', 'Kai missing numbers'), tr('Unsorted, with useless values', 'Unsorted, bekaar values ke saath'), tr('The answer may be beyond n', 'Jawab n ke aage bhi')],
+    trap: tr('stopping at n, or taking n + 1 <b>without checking</b>. In [2, 3, 4] the numbers are 1, 5, 6: the 4 is taken.', 'n par rukna, ya n + 1 <b>bina check</b> lena. [2, 3, 4] mein jawab 1, 5, 6 hai: 4 bhara hai.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['b', tr('Its plot', 'Uska plot')], ['g', tr('At home, or found', 'Ghar par, ya mila')], ['p', tr('Remember: larger than n', 'Yaad rakho: n se bada')]],
+  badge: (i) => ['WANTED', i.k],
+  ask: tr('What about the yellow number?', 'Peele number ka kya?'),
+  choices: [[tr('Swap to its plot', 'Apne plot par swap'), '', 'b'], [tr('Right, or a twin is there', 'Sahi, ya wahan twin hai'), '', 'g'], [tr('No plot for it', 'Iska plot nahi'), '', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '3, -1, 6, 5, 5' }, { key: 'k', label: tr('How many (1 to 6)', 'Kitne (1 se 6)'), value: '4' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 8, -10000, 10000), k: int(r.k, 'k', 1, 6) }),
+  random() { const n = rand(5, 6); return { nums: shuffle([rand(-5, 0), n + rand(1, 2), ...times(n - 2, () => rand(1, n))]).join(', '), k: String(rand(3, 4)) }; },
+  cam: { yaw: -.14, pitch: .54 }, pace: 2200,
+  code: `
+int[] findFirstKMissing(int[] nums, int k) {
+    int n = nums.length, i = 0, c = 0;     //@init
+    while (i < n) {
+        int v = nums[i];                   //@swap,next,none
+        if (v >= 1 && v <= n && nums[v - 1] != v) { //@swap,next,none
+            nums[i] = nums[v - 1];         //@swap
+            nums[v - 1] = v;               //@swap
+        } else {
+            i++;                           //@next,none
+        }
+    }
+    int[] res = new int[k];
+    Set<Integer> extra = new HashSet<>();
+    for (i = 0; i < n && c < k; i++)
+        if (nums[i] != i + 1) {            //@free
+            res[c++] = i + 1;              //@free
+            extra.add(nums[i]);            //@free
+        }
+    for (int x = n + 1; c < k; x++)        //@more,skip
+        if (!extra.contains(x)) res[c++] = x; //@more,skip
+    return res;                            //@done
+}`,
+  run({ a, k }) {
+    const { S, add, skip } = Story(23), n = a.length, c = a.map((v, id) => ({ v, id })), ok = (v) => v >= 1 && v <= n, res = [], extra = new Set(); let i = 0, swaps = 0, beyond = 0;
+    const g = Math.min(1.25, 11.5 / n), scene = (now, o = {}) => [
+      ...Seats(c, 1, { now, word: 'plot', home: now != null && ok(c[now].v) ? c[now].v - 1 : null, tone: (q, j) => (j === o.free ? 'y' : ok(q.v) ? (q.v !== j + 1 && o.scan > j ? 'r' : null) : o.x != null && q.v === o.x ? 'y' : q.v > n ? 'p' : 'r'), o: (q, j) => (now !== j && !ok(q.v) && !(q.v > n) ? { o: .4, h: .5 } : j !== now && o.x != null && q.v !== o.x ? { o: .5 } : {}) }),
+      ...(o.x != null ? [Box('x', X(n, n, g) + .4, 0, 0, o.x, 'a', { told: o.taken ? 'r' : 'g', note: true, h: .5 }), Text('xt', X(n, n, g) + .4, 0, 1, 'behind', 'm', { size: .34 })] : []),
+      ...times(k, (j) => Box(`r${j}`, X(j, k, 1.15), 0, 2.6, res[j] ?? null, res[j] != null ? 'g' : 'n', { w: 1.02, h: .42, d: .72, note: true, o: res[j] != null ? 1 : .5, ...(j === o.fresh ? { tell: true } : {}) })), Text('rt', X(0, k, 1.15) - 1.15, .1, 2.6, 'FREE', 'm', { size: .4 }),
+    ];
+    S.push({ s: scene(null), v: { n, k }, l: 'init', c: 'n', t: tr(`Wanted: the first ${k} free number${k > 1 ? 's' : ''}`, `Chahiye: pehle ${k} khaali numbers`), m: tr('First we put each number on its own plot. The row in front collects the answer.', 'Pehle har number apne plot par rakhte hain. Aage ki row jawab jama karti hai.') });
+    while (i < n) {
+      const v = c[i].v, p = !ok(v) ? 2 : c[v - 1].v === v ? 1 : 0, at = i, back = p ? 0 : c[v - 1].v, twin = p === 1 && v !== i + 1;
+      add(() => ({ s: scene(at), v: { i: at, v, swaps }, e: p === 2 ? `${chip(v, 'y')} ${v < 1 ? '&lt; 1' : `&gt; ${n}`}` : null, l: ['swap', 'next', 'none'][p], c: 'bgr'[p], p, t: [tr(`Put ${v} on plot ${v}`, `${v} ko plot ${v} par rakho`), twin ? tr(`Plot ${v} already has a ${v}`, `Plot ${v} par pehle se ${v} hai`) : tr(`${v} is right`, `${v} sahi hai`), tr(`There is no plot ${v}`, `Plot ${v} nahi hai`)][p],
+        m: [tr(`${back} comes back to plot ${at + 1}. Look at it next.`, `${back} plot ${at + 1} par aata hai. Ab use dekho.`), twin ? tr('A second copy has no place. Leave it here.', 'Doosri copy ki jagah nahi. Yahin chhodo.') : tr('Next plot.', 'Agla plot.'), v > n ? tr('But it may be needed when we count further than n. It stays purple.', 'Par n se aage ginne par kaam aa sakta hai. Yeh purple rehta hai.') : tr('0 and negative numbers are never a house number.', '0 aur negative kabhi ghar number nahi hote.')][p] }));
+      if (p) i++; else { [c[i], c[v - 1]] = [c[v - 1], c[i]]; swaps++; }
+    }
+    for (let j = 0; j < n && res.length < k; j++) if (c[j].v !== j + 1) { res.push(j + 1); extra.add(c[j].v); const f = res.length - 1; add(() => ({ s: scene(null, { free: j, scan: j, fresh: f }), v: { i: j, found: res.slice(0, f + 1).join(' ') }, l: 'free', c: 'g', q: tr('Which free number comes next?', 'Agla khaali number kaunsa?'), ...Guess(j + 1, c[j].v > 0 ? c[j].v : j + 2, j + 3), t: tr(`Plot ${j + 1} is free`, `Plot ${j + 1} khaali hai`), m: c[j].v > n ? tr(`${c[j].v} lies here, not ${j + 1}. Write down ${j + 1} and remember ${c[j].v} as taken.`, `Yahan ${c[j].v} hai, ${j + 1} nahi. ${j + 1} likho aur ${c[j].v} ko bhara yaad rakho.`) : tr(`${c[j].v} lies here, so ${j + 1} was never in the list.`, `Yahan ${c[j].v} hai, matlab ${j + 1} list mein tha hi nahi.`) })); }
+    for (let x = n + 1; res.length < k; x++) { beyond++; const taken = extra.has(x), f = res.length; if (!taken) res.push(x); add(() => ({ s: scene(null, { x, taken, scan: n, fresh: taken ? -1 : f }), v: { x, found: res.join(' ') }, l: taken ? 'skip' : 'more', c: taken ? 'r' : 'g', q: tr(`Is ${x} free?`, `Kya ${x} khaali hai?`), ch: [[tr('Free', 'Khaali'), '', 'g'], [tr('Taken', 'Bhara'), '', 'r']], p: taken ? 1 : 0, t: taken ? tr(`${x} is taken`, `${x} bhara hai`) : tr(`${x} is free`, `${x} khaali hai`), m: taken ? tr(`${x} was in the list, it only had no plot. Skip it.`, `${x} list mein tha, bas uska plot nahi tha. Chhodo.`) : tr(`Behind the street, and nobody has the number ${x}.`, `Gali ke aage, aur ${x} kisi ke paas nahi.`) })); }
+    skip(scene(null, { scan: n }), 'more');
+    S.push({ s: scene(null, { scan: n }), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`Free: ${res.join(', ')}`, `Khaali: ${res.join(', ')}`), m: tr(`Found in order, the smallest first. Only ${swaps} swap${swaps === 1 ? '' : 's'} to prepare.`, `Order mein mile, sabse chhota pehle. Tayyari mein sirf ${swaps} swaps.`) });
+    S.steps = swaps + 2 * n + beyond; return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps (k = n)', 'steps (k = n)'),
+  slow: { name: tr('Search the list for 1, 2, 3 …', 'List mein 1, 2, 3 … dhoondo'), big: 'O((n + k) · n)', grow: (n) => 2 * n * n, count: ({ a, k }) => { let s = 0; for (let v = 1, f = 0; f < k; v++) { const j = a.indexOf(v); s += j < 0 ? a.length : j + 1; if (j < 0) f++; } return s; } },
+  fast: { name: tr('Plots first, then count on', 'Pehle plots, phir aage gino'), big: 'O(n + k)', grow: (n) => 5 * n, count: (_, S) => S.steps },
+  why: tr('Each number is moved home at most once, and each candidate is checked once.', 'Har number zyada se zyada ek baar ghar jata hai, aur har candidate ek baar check hota hai.'),
+});
+</script>
+</body>
+</html>

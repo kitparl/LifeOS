@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Corrupt Pair · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Corrupt Pair', time: 'O(n)', space: 'O(1)',
+  problem: tr('1 to n should all be there once. But one number was replaced by a copy of another. Return [duplicate, missing].', '1 se n sab ek baar hone chahiye. Par ek number ki jagah doosre ki copy aa gayi. [duplicate, missing] do.'),
+  idea: {
+    title: tr('Football shirts and lockers', 'Football shirts aur lockers'),
+    story: tr('A team ordered the shirts 1 to n, but the printer made one shirt twice and forgot another. Put each shirt into the locker with its number. The first copy fits. The second copy finds its locker already taken, so it can not go anywhere. At the end it lies in the only locker that is still free, and that is exactly the locker of the forgotten shirt. One look shows both answers.', 'Team ne 1 se n number ki shirts mangwayi, par printer ne ek shirt do baar banayi aur ek bhool gaya. Har shirt apne number ke locker mein rakho. Pehli copy fit ho jati hai. Doosri ka locker bhara hai, to woh kahin nahi ja sakti. Ant mein woh us akele khaali locker mein hoti hai, jo bhooli hui shirt ka hai. Ek nazar mein dono jawab.'),
+    map: [[tr('Shirt in the wrong locker', 'Galat locker ki shirt'), '<b class="tr">duplicate = nums[k]</b>'], [tr('Number of that locker', 'Us locker ka number'), '<b class="tp">missing = k + 1</b>'], [tr('Locker already right', 'Locker pehle se sahi'), '<b class="tg">nums[v - 1] == v</b>']],
+    trick: tr('After sorting there is only <b>one wrong place</b>. Its content and its number are the two answers.', 'Sort ke baad sirf <b>ek galat jagah</b> hai. Uska content aur uska number hi dono jawab hain.'),
+    when: [tr('Range 1 to n with one error', '1 se n, ek galti ke saath'), tr('One duplicate and one missing', 'Ek duplicate aur ek missing'), tr('O(1) extra space', 'O(1) extra space')],
+    trap: tr('mixing up the order. The <b>duplicate</b> comes first, then the missing number.', 'order ulta karna. Pehle <b>duplicate</b>, phir missing.'),
+  },
+  legend: [['y', tr('Shirt now', 'Abhi ki shirt')], ['b', tr('Its locker', 'Uska locker')], ['g', tr('Right locker', 'Sahi locker')], ['r', tr('The copy', 'Copy')]],
+  badge: (i) => ['SHIRTS', i.a.length],
+  ask: tr('What do we do with the yellow shirt?', 'Peeli shirt ka kya karein?'),
+  choices: [[tr('Swap to its locker', 'Apne locker mein swap'), '', 'b'], [tr('It lies right', 'Sahi jagah hai'), '', 'g'], [tr('Locker is taken by its twin', 'Locker mein twin hai'), '', 'r']],
+  inputs: [{ key: 'nums', label: tr('1 to n, one number replaced by a copy (2 to 9)', '1 se n, ek number copy se badla (2 se 9)'), value: '3, 1, 2, 5, 7, 2, 6' }],
+  parse(r) { const a = ints(r.nums, 'nums', 2, 9, 1, 9), n = a.length; if (a.some((v) => v > n) || new Set(a).size !== n - 1) throw bad(`Use 1 to ${n}, with exactly one number twice and one missing.`, `1 se ${n} likho, theek ek number do baar aur ek missing.`); return { a }; },
+  random() { const a = shuffle(times(rand(6, 8), (i) => i + 1)); a[0] = a[rand(1, a.length - 1)]; return { nums: shuffle(a).join(', ') }; },
+  cam: { yaw: -.16, pitch: .46 }, pace: 2200,
+  code: `
+int[] findCorruptPair(int[] nums) {
+    int i = 0;                             //@init
+    while (i < nums.length) {
+        int v = nums[i];                   //@swap,next,twin
+        if (nums[v - 1] != v) {            //@swap,next,twin
+            nums[i] = nums[v - 1];         //@swap
+            nums[v - 1] = v;               //@swap
+        } else {
+            i++;                           //@next,twin
+        }
+    }
+    for (int k = 0; k < nums.length; k++)  //@scan
+        if (nums[k] != k + 1)              //@scan,found
+            return new int[]{nums[k], k + 1}; //@found
+    return new int[0];
+}`,
+  run({ a }) {
+    const S = [], n = a.length, c = a.map((v, id) => ({ v, id })), g = Math.min(1.25, 11.5 / n); let i = 0, swaps = 0;
+    const scene = (now, bad) => { const twin = bad != null ? c.findIndex((q, k) => q.v === c[bad].v && k !== bad) : -1; return [
+      ...Seats(c, 1, { now, home: now != null ? c[now].v - 1 : null, word: 'locker', tone: (_, k) => (k === bad ? 'r' : null), o: (_, k) => (bad != null && k !== bad && k !== twin ? { o: .45 } : {}) }),
+      ...(bad != null ? [Link('tw', `v${c[bad].id}`, `v${c[twin].id}`, 'r', { bend: 1, line: true, t: 'same shirt' }), Text('mi', X(bad, n, g), .1, 2.05, `${bad + 1} is missing`, 'p', { size: .5, tell: true })] : []),
+    ]; };
+    S.push({ s: scene(null), v: { n }, l: 'init', c: 'n', t: tr(`${n} shirts for ${n} lockers`, `${n} lockers ke liye ${n} shirts`), m: tr('Two shirts have the same number, so one locker will stay without its own shirt.', 'Do shirts ka number same hai, isliye ek locker bina apni shirt ke rahega.') });
+    while (i < n) {
+      const v = c[i].v, p = c[v - 1].v !== v ? 0 : v === i + 1 ? 1 : 2, back = c[v - 1].v;
+      S.push({ s: scene(i), e: p === 1 ? null : `${chip(v, 'y')} ${op('belongs to locker', 'ka locker')} ${chip(v, 'b')}, ${op('there lies', 'wahan hai')} ${chip(back)}`, v: { i, v, swaps }, l: ['swap', 'next', 'twin'][p], c: 'bgr'[p], p, t: [tr(`Shirt ${v} into locker ${v}`, `Shirt ${v} locker ${v} mein`), tr(`Shirt ${v} lies right`, `Shirt ${v} sahi jagah hai`), tr(`Locker ${v} already has a ${v}`, `Locker ${v} mein pehle se ${v} hai`)][p],
+        m: [tr(`Shirt ${back} comes back to locker ${i + 1}. Stay and look at it next.`, `Shirt ${back} locker ${i + 1} mein aati hai. Yahin ruk kar ab use dekho.`), tr('Next locker.', 'Agla locker.'), tr(`This is the copy! We already know the duplicate: ${v}. Leave it and move on.`, `Yahi copy hai! Duplicate pata chal gaya: ${v}. Chhodo aur aage badho.`)][p] });
+      if (p) i++; else { [c[i], c[v - 1]] = [c[v - 1], c[i]]; swaps++; }
+    }
+    const k = c.findIndex((q, j) => q.v !== j + 1);
+    S.push({ s: scene(null, k), v: { swaps, duplicate: c[k].v }, l: 'scan', c: 'a', q: tr('The copy lies in the wrong locker. Which number is missing?', 'Copy galat locker mein hai. Kaunsa number missing hai?'), ...Guess(k + 1, c[k].v, k || k + 3), t: tr(`Locker ${k + 1} is wrong, so ${k + 1} is missing`, `Locker ${k + 1} galat, isliye ${k + 1} missing`), m: tr(`All other shirts are at home. Only shirt ${k + 1} never came.`, `Baaki sab shirts ghar par hain. Sirf shirt ${k + 1} kabhi nahi aayi.`) });
+    S.push({ s: scene(null, k), v: { answer: JSON.stringify([c[k].v, k + 1]) }, l: 'found', c: 'g', t: tr(`Twice: ${c[k].v}, missing: ${k + 1}`, `Do baar: ${c[k].v}, missing: ${k + 1}`), m: tr('The content of the wrong place and the number of the wrong place.', 'Galat jagah ka content aur galat jagah ka number.') });
+    S.steps = swaps + n + k + 1; return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Count each number in the list', 'Har number list mein gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('Shirts into lockers', 'Shirts lockers mein'), big: 'O(n)', grow: (n) => 3 * n, count: (_, S) => S.steps },
+  why: tr('A set of seen numbers is O(n) too, but it needs extra memory. Here the list sorts itself.', 'Dekhe numbers ka set bhi O(n) hai, par extra memory leta hai. Yahan list khud sort hoti hai.'),
+});
+</script>
+</body>
+</html>

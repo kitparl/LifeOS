@@ -312,6 +312,14 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'longest-palindromic-subsequence',
     'best-time-to-buy-and-sell-stock-iv',
   ],
+  '14-cyclic-sort': [
+    'missing-number',
+    'first-missing-positive',
+    'find-the-corrupt-pair',
+    'find-the-first-k-missing-positive-numbers',
+    'sort-array-by-parity-ii',
+    'cyclic-sort',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

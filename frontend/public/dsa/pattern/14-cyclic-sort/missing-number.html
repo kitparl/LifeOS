@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Missing Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Missing Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('n different numbers from 0 to n. That is one number too few. Which one is absent?', '0 se n tak ke n alag numbers. Yaani ek number kam hai. Kaunsa gayab hai?'),
+  idea: {
+    title: tr('Coats and hooks', 'Coat aur khoontiyan'),
+    story: tr('A cloakroom has hooks with the numbers 0 to n - 1, and each coat has a number. Hang each coat on its own hook. Only coat n has no hook, so it stays wherever it happens to be. When all other coats hang right, one hook is left without its own coat. Its number is the missing one. If coat n was never there, all hooks are right and n itself is missing.', 'Cloakroom mein 0 se n - 1 number ki khoontiyan hain, aur har coat ka number hai. Har coat apni khoonti par taango. Sirf coat n ki khoonti nahi, woh jahan hai wahin rehta hai. Jab baaki sab sahi tang jaayein, ek khoonti bina apne coat ke bachti hai. Uska number gayab hai. Agar coat n tha hi nahi, to sab sahi hai aur n khud gayab hai.'),
+    map: [[tr('Coat v belongs on', 'Coat v ki jagah'), '<b class="tb">nums[v]</b>'], [tr('Coat without a hook', 'Bina khoonti ka coat'), '<b class="tp">v == n</b>'], [tr('Hook with a wrong coat', 'Galat coat wali khoonti'), '<b class="tr">missing</b>']],
+    trick: tr('The numbers start at 0, so the seat of v is simply <b>index v</b>, not v - 1.', 'Numbers 0 se shuru hain, isliye v ki jagah seedha <b>index v</b> hai, v - 1 nahi.'),
+    when: [tr('Different numbers from a fixed range', 'Fixed range ke alag numbers'), tr('Exactly one is absent', 'Theek ek gayab'), tr('O(1) extra space', 'O(1) extra space')],
+    trap: tr('sending coat n to index n. That place <b>does not exist</b>, so check v &lt; n first.', 'coat n ko index n par bhejna. Woh jagah <b>hai hi nahi</b>, isliye pehle v &lt; n check karo.'),
+  },
+  legend: [['y', tr('Coat now', 'Abhi ka coat')], ['b', tr('Its hook', 'Uski khoonti')], ['g', tr('Hangs right', 'Sahi tanga')], ['p', tr('Coat n, no hook', 'Coat n, khoonti nahi')]],
+  badge: (i) => ['RANGE', `0 … ${i.a.length}`],
+  ask: tr('What do we do with the yellow coat?', 'Peele coat ka kya karein?'),
+  choices: [[tr('Swap to its hook', 'Apni khoonti par swap'), '', 'b'], [tr('It hangs right', 'Sahi tanga hai'), '', 'g'], [tr('It has no hook', 'Khoonti hi nahi'), '', 'p']],
+  inputs: [{ key: 'nums', label: tr('n different numbers from 0 to n (1 to 9)', '0 se n ke n alag numbers (1 se 9)'), value: '4, 0, 6, 1, 3, 5' }],
+  parse(r) { const a = ints(r.nums, 'nums', 1, 9, 0, 9), n = a.length; if (a.some((v) => v > n) || new Set(a).size < n) throw bad(`Use ${n} different numbers from 0 to ${n}.`, `0 se ${n} tak ke ${n} alag numbers likho.`); return { a }; },
+  random() { const n = rand(6, 8); return { nums: shuffle(times(n + 1)).slice(1).join(', ') }; },
+  cam: { yaw: -.16, pitch: .46 }, pace: 2100,
+  code: `
+int missingNumber(int[] nums) {
+    int n = nums.length, i = 0;            //@init
+    while (i < n) {
+        int v = nums[i];                   //@swap,next,none
+        if (v < n && v != i) {             //@swap,next,none
+            nums[i] = nums[v];             //@swap
+            nums[v] = v;                   //@swap
+        } else {
+            i++;                           //@next,none
+        }
+    }
+    for (int k = 0; k < n; k++)            //@scan
+        if (nums[k] != k) return k;        //@scan,found
+    return n;                              //@full
+}`,
+  run({ a }) {
+    const S = [], n = a.length, c = a.map((v, id) => ({ v, id })); let i = 0, swaps = 0;
+    const g = Math.min(1.25, 11.5 / n), scene = (now, miss) => [
+      ...Seats(c, 0, { now, home: now != null && c[now].v < n ? c[now].v : null, word: 'hook', tone: (q, k) => (miss === k ? 'r' : q.v === n ? 'p' : null) }),
+      Tile('sx', X(n, n, g) + .15, 0, g - .08, 1.1, miss === n ? 'r' : 'p', { t: `no hook ${n}`, o: .5 }),
+      miss != null && miss < n && Text('miss', X(miss, n, g), 1.35, 0, `${miss} is missing`, 'r', { size: .5, tell: true }), miss === n && Text('miss', X(n, n, g) + .15, .8, 0, `${n} is missing`, 'r', { size: .5, tell: true }),
+    ];
+    S.push({ s: scene(null), v: { n }, l: 'init', c: 'n', t: tr(`${n} hooks, but ${n + 1} possible coats`, `${n} khoontiyan, par ${n + 1} possible coats`), m: tr(`The hooks go from 0 to ${n - 1}. A coat with the number ${n} would have no hook.`, `Khoontiyan 0 se ${n - 1} tak hain. Coat ${n} ki koi khoonti nahi hogi.`) });
+    while (i < n) {
+      const v = c[i].v, p = v === n ? 2 : v === i ? 1 : 0;
+      S.push({ s: scene(i), e: p ? null : `${chip(v, 'y')} ${op('goes to hook', 'jayega khoonti')} ${chip(v, 'b')}`, v: { i, v, swaps }, l: ['swap', 'next', 'none'][p], c: 'bgp'[p], p, t: [tr(`Hang coat ${v} on hook ${v}`, `Coat ${v} ko khoonti ${v} par taango`), tr(`Coat ${v} hangs right`, `Coat ${v} sahi tanga hai`), tr(`Coat ${v} has no hook`, `Coat ${v} ki khoonti nahi`)][p],
+        m: [tr(`Coat ${c[v]?.v} comes back to hook ${i}. We stay and look at it next.`, `Coat ${c[v]?.v} khoonti ${i} par aata hai. Yahin ruk kar ab use dekhenge.`), tr('Go to the next hook.', 'Agli khoonti par jao.'), tr('Leave it and move on. If its place is needed, it is swapped away later.', 'Chhodo aur aage badho. Jagah chahiye hogi to baad mein swap ho jayega.')][p] });
+      if (p) i++; else { [c[i], c[v]] = [c[v], c[i]]; swaps++; }
+    }
+    const k = c.findIndex((q, j) => q.v !== j), v = k < 0 ? n : k;
+    S.push({ s: scene(null, v), v: { swaps }, l: 'scan', c: 'a', q: tr('Which number is missing?', 'Kaunsa number gayab hai?'), ...Guess(v, v ? v - 1 : 2, v + 1), t: tr(`${v} is missing`, `${v} gayab hai`), m: k < 0 ? tr('Every hook has its own coat. So it must be the number without a hook.', 'Har khoonti par apna coat hai. Isliye bina khoonti wala number gayab hai.') : tr(`Hook ${k} holds coat ${n}, the one without a hook. All others are right.`, `Khoonti ${k} par coat ${n} hai, jiski khoonti nahi. Baaki sab sahi.`) });
+    S.push({ s: scene(null, v), v: { answer: v }, l: k < 0 ? 'full' : 'found', c: 'g', t: tr(`Answer: ${v}`, `Jawab: ${v}`), m: tr(`Only ${swaps} swap${swaps === 1 ? '' : 's'} and one walk, without a second array.`, `Sirf ${swaps} swaps aur ek walk, bina doosre array ke.`) });
+    S.steps = swaps + n + (k < 0 ? n : k + 1); return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('steps', 'steps'),
+  slow: { name: tr('Search the list for each number', 'Har number list mein dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => { let s = 0; for (let v = 0; v <= a.length; v++) { const k = a.indexOf(v); if (k < 0) return s + a.length; s += k + 1; } return s; } },
+  fast: { name: tr('Each coat on its hook', 'Har coat apni khoonti par'), big: 'O(n)', grow: (n) => 3 * n, count: (_, S) => S.steps },
+  why: tr('Also possible in O(n): the sum 0 + 1 + … + n minus the sum of the list. Cyclic sort also works when more numbers are missing.', 'O(n) mein yeh bhi: 0 + 1 + … + n ka jod minus list ka jod. Cyclic sort tab bhi chalta hai jab zyada numbers gayab hon.'),
+});
+</script>
+</body>
+</html>

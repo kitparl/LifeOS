@@ -135,6 +135,19 @@ function Board(rows, cols, opts = {}) {
   const cell = (draw, r, c) => { const [t, tone = 'n', o] = draw(r, c); return Box(`c${r}_${c}`, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: size - .1, d: size - .1, h: .2, note: true, ...o }); };
   return { at, size, cells: (draw) => Array.from({ length: rows * cols }, (_, i) => cell(draw, Math.floor(i / cols), i % cols)) };
 }
+/**
+ * Numbers that each have their own seat, for cyclic sort. cards: [{ id, v }] in their present order, first: the number of the first seat.
+ * opts: now: the place we look at, home: the place its number belongs to (null: none), tone(card, place) or null for the usual one (green at home),
+ * o(card, place) more options of a box, word: what a seat is called.
+ */
+function Seats(cards, first, opts = {}) {
+  const { now, home, tone = () => null, o = () => ({}), word = 'seat' } = opts, n = cards.length, gap = Math.min(1.25, 11.5 / n), at = (k) => X(k, n, gap);
+  return [
+    ...cards.map((q, k) => Box(`v${q.id}`, at(k), 0, 0, q.v, k === now ? 'y' : tone(q, k) || (q.v === k + first ? 'g' : 'n'), { w: gap - .22, ...(k === home && k !== now ? { told: 'b' } : {}), ...o(q, k) })),
+    ...cards.map((_, k) => Tile(`s${k}`, at(k), 0, gap - .08, 1.1, 'n', { t: `${word} ${k + first}` })),
+    now != null && Pin('i', at(now), .8, 0, 'i', 'y'), now != null && home != null && home !== now && Link('go', `v${cards[now].id}`, `v${cards[home].id}`, 'b', { bend: .9, flow: true, tell: true }),
+  ];
+}
 /** [f(0), f(1), ..., f(n - 1)] */
 const times = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 /**
