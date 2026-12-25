@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Duplicates from Sorted List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Duplicates from Sorted List', time: 'O(n)', space: 'O(1)',
+  problem: tr('The list is sorted. Keep each value only once.', 'List sorted hai. Har value sirf ek baar rakho.'),
+  idea: {
+    title: tr('Photos taken twice', 'Do baar kheenchi photos'),
+    story: tr('Your photos are sorted by time, so equal ones lie next to each other. Hold one photo and look at the next. The same? Throw the next one away and look again. Different? Go on with that one.', 'Photos time se sorted hain, isliye same photos paas-paas hain. Ek photo pakdo aur agli dekho. Same hai? Agli phenk do aur phir dekho. Alag hai? Ab usko pakdo.'),
+    map: [[tr('Photo in your hand', 'Haath wali photo'), '<b class="ta">cur</b>'], [tr('Next photo', 'Agli photo'), '<b class="tb">cur.next</b>'], [tr('Throw it away', 'Phenk do'), 'cur.next = cur.next.next']],
+    trick: tr('Sorted means: all twins are <b>neighbours</b>. So one look at the next node is enough, no set of seen values.', 'Sorted ka matlab: saare twins <b>padosi</b> hain. Isliye agle node ko dekhna kaafi, seen values ka set nahi chahiye.'),
+    when: [tr('Sorted list with repeats', 'Sorted list mein repeats'), tr('Keep one of each', 'Har ek ka ek rakho'), tr('Compare a node with its neighbour', 'Node ko padosi se compare')],
+    trap: tr('moving cur after a removal. With 1, 1, 1 one twin would stay. Move only when the values differ.', 'hatane ke baad cur ko badhana. 1, 1, 1 mein ek twin reh jayega. Tabhi badho jab values alag hon.'),
+  },
+  legend: [['a', tr('Kept', 'Rakha')], ['b', tr('Next', 'Agla')], ['r', tr('Removed', 'Hataya')]],
+  ask: tr('Compare cur with its neighbour. What now?', 'cur ko padosi se compare karo. Ab kya?'),
+  choices: [[tr('Remove the twin', 'Twin hatao'), tr('same value', 'same value'), 'r'], [tr('Move on', 'Aage badho'), tr('new value', 'nayi value'), 'a']],
+  inputs: [{ key: 'head', label: tr('Sorted values (0 to 9)', 'Sorted values (0 se 9)'), value: '1, 1, 1, 2, 3, 3' }],
+  parse(r) { const a = ints(r.head, 'Values', 0, 9, -100, 100); if (a.some((x, i) => i && x < a[i - 1])) throw bad('The values must be sorted, smallest first.', 'Values sorted honi chahiye, chhoti pehle.'); return { a }; },
+  random: () => ({ head: randList(rand(5, 9), 1, 5).sort((x, y) => x - y).join(', ') }),
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode deleteDuplicates(ListNode head) {
+    ListNode cur = head;
+    while (cur != null && cur.next != null) {
+        if (cur.val == cur.next.val)       //@skip
+            cur.next = cur.next.next;      //@skip
+        else
+            cur = cur.next;                //@move
+    }
+    return head;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, next = inRow(n), out = new Set(); let cur = 0;
+    const at = (i) => [X(i, n + 1, 1.4), out.has(i) ? 1.8 : 0];
+    const scene = (nx, end) => (n ? Wires(a, next, at, { tone: (i) => (out.has(i) ? 'r' : end ? 'g' : i === nx ? 'b' : i <= cur ? 'a' : 'n'), o: (i) => (out.has(i) ? .4 : 1), pins: end ? [] : [['CUR', cur, 'a']] }) : [Text('null', 0, 0, 0, 'null', 'm', { size: .5 })]);
+    while (n && next[cur] !== null) {
+      const x = next[cur], same = a[x] === a[cur], after = next[x];
+      S.push({ s: scene(x), v: { cur: a[cur], next: a[x] }, e: `${chip(a[cur], 'a')}${op(same ? '=' : '≠')}${chip(a[x], 'b')}`, l: same ? 'skip' : 'move', c: same ? 'r' : 'a', p: same ? 0 : 1, t: same ? tr(`Another ${a[x]}: a twin`, `Phir se ${a[x]}: twin hai`) : tr(`${a[x]} is a new value`, `${a[x]} nayi value hai`),
+        m: same ? tr(`Point past it to <b>${after === null ? 'null' : a[after]}</b>. cur stays, there may be one more twin.`, `Usse aage <b>${after === null ? 'null' : a[after]}</b> par point karo. cur wahin rahega, ek aur twin ho sakta hai.`) : tr(`The list is sorted, so no ${a[cur]} can come later. cur moves to ${a[x]}.`, `List sorted hai, isliye aage koi ${a[cur]} nahi aayega. cur ${a[x]} par jata hai.`) });
+      if (same) { next[cur] = after; next[x] = undefined; out.add(x); } else cur = x;
+    }
+    const ans = n ? walk(next, 0).map((i) => a[i]) : [];
+    S.push({ s: scene(null, true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: n ? tr(`${out.size} twin${out.size === 1 ? '' : 's'} removed`, `${out.size} twin hataye`) : tr('An empty list stays empty', 'Khaali list khaali hi rehti hai'), m: n ? tr(`Result: <b>${ans.join(' → ')}</b>. The first node always stays, so no dummy node is needed.`, `Result: <b>${ans.join(' → ')}</b>. Pehla node hamesha rehta hai, isliye dummy node nahi chahiye.`) : tr('head is null, so the loop never starts.', 'head null hai, isliye loop shuru hi nahi hota.') });
+    return S;
+  },
+  unit: tr('values stored', 'values store ki'),
+  slow: { name: tr('Set of seen values', 'Dekhi values ka set'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => new Set(a).size },
+  fast: { name: tr('Look at the neighbour', 'Padosi ko dekho'), big: 'O(1) memory', grow: () => 1, count: () => 1 },
+  why: tr('Both walk once along the list. The set would work for unsorted lists too, but here it only wastes memory.', 'Dono ek baar chalte hain. Set unsorted list mein bhi chalega, par yahan bas memory waste karta hai.'),
+});
+</script>
+</body>
+</html>

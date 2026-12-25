@@ -95,6 +95,22 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'data-stream-as-disjoint-intervals',
     'minimum-interval-to-include-each-query',
   ],
+  '05-in-place-manipulation-of-a-linked-list': [
+    'reverse-linked-list',
+    'reorder-list',
+    'reverse-nodes-in-k-group',
+    'reverse-linked-list-ii',
+    'swapping-nodes-in-a-linked-list',
+    'reverse-nodes-in-even-length-groups',
+    'swap-nodes-in-pairs',
+    'split-linked-list-in-parts',
+    'remove-linked-list-elements',
+    'delete-n-nodes-after-m-nodes-of-a-linked-list',
+    'remove-duplicates-from-sorted-list',
+    'insert-into-a-sorted-circular-linked-list',
+    'odd-even-linked-list',
+    'rotate-list',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

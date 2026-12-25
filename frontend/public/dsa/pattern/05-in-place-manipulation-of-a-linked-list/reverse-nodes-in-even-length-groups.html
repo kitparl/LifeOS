@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Nodes in Even Length Groups · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Nodes in Even Length Groups', time: 'O(n)', space: 'O(1)',
+  problem: tr('Groups of 1, 2, 3, 4 … nodes. Reverse each group with an even length.', '1, 2, 3, 4 … nodes ke groups. Jis group ki length even ho use ulta karo.'),
+  idea: {
+    title: tr('Dance groups', 'Dance ke groups'),
+    story: tr('Dancers come on stage in groups of 1, 2, 3, 4 and so on. In an even group everybody finds a partner, so the group turns around. In an odd group one person is left over, so it stays as it is. The last group may be smaller: count who is really there.', 'Dancers 1, 2, 3, 4 … ke groups mein stage par aate hain. Even group mein sabko partner milta hai, isliye group ghoom jata hai. Odd group mein ek bach jata hai, isliye woh waisa hi rehta hai. Last group chhota ho sakta hai: gino sach mein kitne hain.'),
+    map: [[tr('Planned group size', 'Socha hua size'), '<b>size</b> = 1, 2, 3 …'], [tr('Dancers really there', 'Sach mein kitne'), '<b class="tb">count</b>'], [tr('Everybody has a partner', 'Sabke paas partner'), 'count % 2 == 0']],
+    trick: tr('Decide by the <b>real count</b>, not by the planned size. The two differ only in the last group.', '<b>Asli count</b> se faisla karo, planned size se nahi. Dono sirf last group mein alag hote hain.'),
+    when: [tr('Groups of growing size', 'Badhte size ke groups'), tr('Reverse only some of the groups', 'Sirf kuch groups reverse'), tr('The last group may be cut off', 'Last group adhoora ho sakta hai')],
+    trap: tr('testing whether <b>size</b> is even. A last group planned with 3 but holding 2 must be reversed.', '<b>size</b> ka even hona check karna. Last group 3 ka socha tha par 2 hi hain, to use ulta karna hai.'),
+  },
+  legend: [['a', 'before'], ['b', tr('Group', 'Group')], ['p', tr('Turned', 'Ulta')], ['g', tr('Finished', 'Ho gaya')]],
+  ask: tr('Count this group. What do we do with it?', 'Is group ko gino. Iska kya karna hai?'),
+  choices: [[tr('Reverse it', 'Ulta karo'), tr('even count', 'even count'), 'p'], [tr('Leave it', 'Rehne do'), tr('odd count', 'odd count'), 'a']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 10)', 'List ki values (1 se 10)'), value: '5, 2, 6, 3, 9, 1, 7, 3' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 1, 10, 0, 100000) }),
+  random: () => ({ head: Array.from({ length: rand(5, 10) }, (_, i) => i + 1).join(', ') }),
+  cam: { yaw: -.2, pitch: .6 }, pace: 2400,
+  code: `
+ListNode reverseEvenLengthGroups(ListNode head) {
+    ListNode before = head;  // group 1    //@one
+    for (int size = 2; before.next != null;
+            size++) {
+        ListNode last = before;
+        int count = 0;
+        while (count < size && last.next != null) {
+            last = last.next; count++;     //@count
+        }
+        if (count % 2 == 1) {              //@odd
+            before = last; continue;       //@odd
+        }
+        ListNode first = before.next, cur = first;
+        ListNode prev = last.next;
+        for (int i = 0; i < count; i++) {
+            ListNode rest = cur.next;      //@flip
+            cur.next = prev;               //@flip
+            prev = cur; cur = rest;        //@flip
+        }
+        before.next = prev;                //@join
+        before = first;                    //@join
+    }
+    return head;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, next = inRow(n), val = (i) => (i === null ? 'null' : a[i]), ready = new Set([0]); let before = 0, order = walk(next, 0), group = [0], turned = false;
+    const at = (i) => [X(order.indexOf(i), n + 1, 1.4), group.includes(i) && order.length > 1 && i ? 1.5 : 0];
+    const scene = (pins, end) => [group.length > 0 && !end && group[0] !== 0 && Tile('g', (at(group[0])[0] + at(group.at(-1))[0]) / 2, 1.5, group.length * 1.4, 1.3, turned ? 'p' : 'b'),
+      ...Wires(a, next, at, { tone: (i) => (end ? 'g' : group.includes(i) && i ? (turned ? 'p' : 'b') : i === before ? 'a' : ready.has(i) ? 'g' : 'n'), wire: (i) => (turned && group.includes(i) ? 'p' : 'm'), left: (i) => turned && i === group[0], pins })];
+    S.push({ s: scene([['BEFORE', 0, 'a']]), v: { size: 1, count: 1 }, l: 'one', c: 'a', p: 1, t: tr(`Group 1 is only ${a[0]}`, `Group 1 mein sirf ${a[0]}`), m: tr('One node, odd, nothing to do. That is why the head never changes and no dummy node is needed.', 'Ek node, odd, kuch nahi karna. Isliye head kabhi nahi badalta aur dummy node nahi chahiye.') });
+    for (let size = 2; next[before] !== null; size++) {
+      const from = order.indexOf(before) + 1; group = order.slice(from, from + size); const c = group.length, even = c % 2 === 0, first = group[0], last = group.at(-1), names = group.map((i) => a[i]).join(', ');
+      S.push({ s: scene([['BEFORE', before, 'a']]), v: { size, count: c }, e: `${op('count')}${chip(c, 'b')}${op(even ? 'even' : 'odd')}`, l: even ? 'count' : ['count', 'odd'], c: even ? 'p' : 'a', p: even ? 0 : 1, t: even ? tr(`${c} nodes: reverse them`, `${c} nodes: ulta karo`) : tr(`${c} node${c > 1 ? 's' : ''}: leave ${c > 1 ? 'them' : 'it'}`, `${c} node: rehne do`), m: tr(`Planned size ${size}, really there: <b>${names}</b>.${c < size ? ' The list ran out, so the real count decides.' : even ? ' Everybody has a partner.' : ' One is without a partner.'}`, `Socha size ${size}, sach mein: <b>${names}</b>.${c < size ? ' List khatam ho gayi, isliye asli count se faisla.' : even ? ' Sabke paas partner hai.' : ' Ek bina partner ke hai.'}`) });
+      if (!even) { group.forEach((i) => ready.add(i)); before = last; group = []; continue; }
+      let prev = next[last], cur = first; for (let i = 0; i < c; i++) { const rest = next[cur]; next[cur] = prev; prev = cur; cur = rest; } turned = true;
+      S.push({ s: scene([['BEFORE', before, 'a'], ['LAST', last, 'p']]), v: { before: a[before], first: a[first], last: a[last] }, l: ['flip', 'join'], c: 'p', t: tr('All arrows inside are flipped', 'Andar ke saare arrows palat gaye'), m: tr(`${a[first]} already points to ${val(next[first])}, the node after the group. Last job: ${a[before]} → <b>${a[last]}</b>.`, `${a[first]} pehle hi group ke baad wale ${val(next[first])} par hai. Aakhri kaam: ${a[before]} → <b>${a[last]}</b>.`) });
+      next[before] = last; before = first; turned = false; group.forEach((i) => ready.add(i)); group = []; order = walk(next, 0);
+    }
+    group = []; const ans = order.map((i) => a[i]);
+    S.push({ s: scene([], true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('No node is left', 'Koi node nahi bacha'), m: tr(`Result: <b>${ans.join(' → ')}</b>.`, `Result: <b>${ans.join(' → ')}</b>.`) });
+    return S;
+  },
+  unit: tr('memory cells', 'memory cells'),
+  slow: { name: tr('Copy all values to an array', 'Saari values array mein'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Flip arrows in place', 'Wahin arrows palto'), big: 'O(1) memory', grow: () => 6, count: () => 6 },
+  why: tr('Both take O(n) time. In place we count a group and flip it, so each node is visited at most twice.', 'Dono O(n) time lete hain. In place mein group ginte aur palatte hain, isliye har node zyada se zyada do baar dekha.'),
+});
+</script>
+</body>
+</html>

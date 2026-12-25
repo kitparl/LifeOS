@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split Linked List in Parts · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Split Linked List in Parts', time: 'O(n + k)', space: 'O(k)',
+  problem: tr('Cut the list into k parts, as equal as possible, longer parts first.', 'List ko k hisson mein kaato, jitna barabar ho sake, lambe hisse pehle.'),
+  idea: {
+    title: tr('Sharing sweets among children', 'Bachchon mein laddoo baantna'),
+    story: tr('You share n sweets among k children in a row. First everybody gets the same number. The few sweets left over go to the first children, one each. If there are fewer sweets than children, the last ones get an empty plate.', 'Tum n laddoo k bachchon mein baantte ho. Pehle sabko barabar. Jo thode bache woh shuru ke bachchon ko, ek-ek. Laddoo bachchon se kam hon to last walon ki plate khaali.'),
+    map: [[tr('Everybody gets', 'Sabko milta hai'), '<b class="ta">size</b> = n / k'], [tr('Left over', 'Bache hue'), '<b class="tg">extra</b> = n % k'], [tr('One more for the first', 'Pehle walon ko ek aur'), 'i &lt; extra']],
+    trick: tr('One division answers everything: <b>n / k</b> for each part, and the first <b>n % k</b> parts get one more. Then only cut.', 'Ek division sab bata deta hai: har hisse ko <b>n / k</b>, aur pehle <b>n % k</b> hisson ko ek aur. Phir bas kaato.'),
+    when: [tr('Share as evenly as possible', 'Jitna ho sake barabar baantna'), tr('Sizes differ by at most one', 'Size mein max 1 ka fark'), tr('Cut one list into many', 'Ek list ko kai mein kaatna')],
+    trap: tr('not cutting. Without <b>next = null</b> the first part still contains the whole list.', 'na kaatna. <b>next = null</b> ke bina pehle hisse mein ab bhi poori list hai.'),
+  },
+  legend: [['b', 'head'], ['a', tr('Finished part', 'Taiyaar hissa')], ['m', tr('Empty part', 'Khaali hissa')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('How many nodes does this part get?', 'Is hisse ko kitne nodes milenge?'),
+  choices: [['size + 1', 'i < extra', 'g'], ['size', 'i ≥ extra', 'a'], [tr('None', 'Koi nahi'), tr('list is used up', 'list khatam'), 'r']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 10)', 'List ki values (0 se 10)'), value: '1, 2, 3, 4, 5, 6, 7, 8' }, { key: 'k', label: tr('k (1 to 6)', 'k (1 se 6)'), value: '3' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 10, 0, 1000), k: int(r.k, 'k', 1, 6) }),
+  random: () => ({ head: Array.from({ length: rand(2, 10) }, (_, i) => i + 1).join(', '), k: String(rand(2, 5)) }),
+  cam: { yaw: -.2, pitch: .75 },
+  code: `
+ListNode[] splitListToParts(ListNode head, int k) {
+    int n = 0;
+    for (ListNode x = head; x != null; x = x.next)
+        n++;                               //@count
+    int size = n / k, extra = n % k;       //@count
+
+    ListNode[] parts = new ListNode[k];
+    for (int i = 0; i < k && head != null; i++) {
+        parts[i] = head;                   //@part
+        int take = size + (i < extra ? 1 : 0); //@part
+        for (int j = 1; j < take; j++)
+            head = head.next;              //@part
+        ListNode rest = head.next;         //@cut
+        head.next = null;                  //@cut
+        head = rest;                       //@cut
+    }
+    return parts;                          //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, next = inRow(n), size = Math.floor(n / k), extra = n % k, parts = [], place = {}; let head = n ? 0 : null;
+    const cols = n + 1, z = (p) => (p - k) * 1.25 + .4, at = (i) => (place[i] ? [X(place[i][1], cols, 1.3), z(place[i][0])] : [X(i, cols, 1.3), 1.9]);
+    const scene = (end) => [...Array.from({ length: k }, (_, p) => [Tile(`p${p}`, 0, z(p), cols * 1.3, 1.1, end ? 'g' : p < parts.length ? 'a' : 'n', { o: .7 }), Text(`pt${p}`, X(-1, cols, 1.3) - .1, .1, z(p), `[${p}]`, p < parts.length ? 'a' : 'm', { size: .4 }), p < parts.length && !parts[p].length && Text(`pe${p}`, X(0, cols, 1.3), .1, z(p), 'null', 'm', { size: .36 })]).flat(),
+      ...Wires(a, next, at, { tone: (i) => (end ? 'g' : place[i] ? 'a' : i === head ? 'b' : 'n'), far: 9, pins: [['HEAD', head, 'b']] })];
+    S.push({ s: scene(), v: { n, k, size, extra }, e: `${chip(n, 'n')} = ${chip(k, 'p')} · ${chip(size, 'a')} + ${chip(extra, 'g')}`, l: 'count', c: 'n', t: tr('Count, then divide once', 'Gino, phir ek baar divide'), m: tr(`Every part gets <b>${size}</b> node${size === 1 ? '' : 's'}. ${extra ? `The first ${extra} part${extra > 1 ? 's get' : ' gets'} one more.` : 'Nothing is left over.'}`, `Har hisse ko <b>${size}</b> node. ${extra ? `Pehle ${extra} hisson ko ek aur.` : 'Kuch nahi bacha.'}`) });
+    for (let p = 0; p < k; p++) {
+      const take = size + (p < extra ? 1 : 0), ids = head === null ? [] : walk(next, head).slice(0, take), last = ids.at(-1), names = ids.map((i) => a[i]).join(', ');
+      S.push({ s: scene(), v: { i: p, size, extra, take }, e: take ? `${chip(p, 'n')}${op(p < extra ? '&lt;' : '≥')}${chip(extra, 'g')}${op('extra')}` : '', l: take ? ['part', 'cut'] : 'done', c: !take ? 'r' : p < extra ? 'g' : 'a', p: !take ? 2 : p < extra ? 0 : 1,
+        t: take ? tr(`parts[${p}] gets ${take} node${take > 1 ? 's' : ''}`, `parts[${p}] ko ${take} node milte hain`) : tr(`parts[${p}] stays null`, `parts[${p}] null rehta hai`),
+        m: take ? tr(`Walk to ${a[last]}, remember what follows, and cut there. The part is <b>${names}</b>.`, `${a[last]} tak chalo, aage ka yaad rakho, aur wahin kaato. Hissa: <b>${names}</b>.`) : tr('No nodes are left. A new Java array is filled with null already, so there is nothing to do.', 'Koi node nahi bacha. Naya Java array pehle se null se bhara hota hai, isliye kuch nahi karna.') });
+      if (take) { head = next[last]; next[last] = null; ids.forEach((i, c) => { place[i] = [p, c]; }); } parts.push(ids);
+    }
+    S.push({ s: scene(true), v: { answer: `[${parts.map((q) => `[${q.map((i) => a[i]).join(', ')}]`).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${k} part${k > 1 ? 's' : ''}, longer ones first`, `${k} hisse, lambe pehle`), m: tr(`Lengths: <b>${parts.map((q) => q.length).join(', ')}</b>. They differ by at most one.`, `Lengths: <b>${parts.map((q) => q.length).join(', ')}</b>. Zyada se zyada 1 ka fark.`) });
+    return S;
+  },
+  unit: tr('new nodes', 'naye nodes'),
+  slow: { name: tr('Copy into k new lists', 'k nayi lists mein copy'), big: 'O(n + k) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Cut the same list', 'Wahi list kaato'), big: 'O(k) memory', grow: () => 1, count: () => 0 },
+  why: tr('Both take O(n + k) time. Cutting creates no nodes. Only the array for the k answers is needed.', 'Dono O(n + k) time lete hain. Kaatne se koi naya node nahi banta. Sirf k answers ka array chahiye.'),
+});
+</script>
+</body>
+</html>

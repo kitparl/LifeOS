@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swapping Nodes in a Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Swapping Nodes in a Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Swap the values of the k-th node from the front and the k-th from the end.', 'Aage se k-th aur peeche se k-th node ki values badlo.'),
+  idea: {
+    title: tr('Two people with a rope', 'Rassi pakde do log'),
+    story: tr('Two people walk along a dark tunnel, holding a rope that is always tight. When the one in front touches the wall at the end, the other one stands exactly one rope length before it. Nobody had to measure the tunnel.', 'Do log andheri surang mein tani hui rassi pakad kar chalte hain. Aage wala jab end ki deewar chhoota hai, tab doosra theek ek rassi peeche khada hai. Kisi ko surang naapni nahi padi.'),
+    map: [[tr('Length of the rope', 'Rassi ki lambai'), 'k − 1'], [tr('Person in front', 'Aage wala'), '<b class="tb">scout</b>'], [tr('Person behind', 'Peeche wala'), '<b class="tp">second</b>']],
+    trick: tr('When <b>first</b> reaches node k, start <b>second</b> at the head. The distance stays the same until the end.', 'Jab <b>first</b> node k par pahunche, <b>second</b> ko head se shuru karo. End tak doori same rehti hai.'),
+    when: [tr('"k-th from the end"', '"End se k-th"'), tr('The length is not known', 'Length pata na ho'), tr('One pass is wanted', 'Ek hi pass chahiye')],
+    trap: tr('walking k steps instead of <b>k − 1</b>. The head is already the first node.', '<b>k − 1</b> ki jagah k steps chalna. Head khud pehla node hai.'),
+  },
+  legend: [['a', 'first'], ['b', 'scout'], ['p', 'second'], ['g', tr('Swapped', 'Badle hue')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('What moves now?', 'Ab kaun chalega?'),
+  choices: [[tr('First alone', 'Sirf first'), tr('to node k', 'node k tak'), 'a'], [tr('Both together', 'Dono saath'), tr('until the end', 'end tak'), 'b'], [tr('Swap the values', 'Values badlo'), tr('both are found', 'dono mil gaye'), 'g']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 9)', 'List ki values (1 se 9)'), value: '7, 9, 6, 4, 8, 3, 5' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.head, 'Values', 1, 9, 0, 100); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const n = rand(5, 8); return { head: randList(n, 0, 30).join(', '), k: String(rand(1, n)) }; },
+  cam: { yaw: -.2, pitch: .5 },
+  code: `
+ListNode swapNodes(ListNode head, int k) {
+    ListNode first = head;
+    for (int i = 1; i < k; i++)
+        first = first.next;                //@first
+
+    ListNode scout = first, second = head;
+    while (scout.next != null) {
+        scout = scout.next;                //@both
+        second = second.next;              //@both
+    }
+    int t = first.val;                     //@swap
+    first.val = second.val;                //@swap
+    second.val = t;                        //@swap
+    return head;                           //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, L = [...a], next = inRow(n), at = (i) => [X(i, n + 1, 1.4), 0]; let first = 0, scout = null, second = null;
+    const scene = (end) => [...Wires(L, next, at, { tone: (i) => (end ? (i === first || i === second ? 'g' : 'n') : i === first ? 'a' : i === scout ? 'b' : i === second ? 'p' : 'n'), pins: end ? [] : [['FIRST', first, 'a'], ['SCOUT', scout, 'b'], ['SECOND', second, 'p']] }), ...a.map((_, i) => Text(`#${i}`, at(i)[0], -.1, .95, i + 1)),
+      scout !== null && !end && scout !== second && Tile('rope', (at(scout)[0] + at(second)[0]) / 2, 1.5, at(scout)[0] - at(second)[0], .16, 'y'), scout !== null && !end && Text('len', (at(scout)[0] + at(second)[0]) / 2, .1, 1.9, `${k - 1}`, 'y', { size: .36 })];
+    for (let i = 1; i < k; i++) { S.push({ s: scene(), v: { first: a[first], i, k }, l: 'first', c: 'a', p: 0, t: tr(`first is at node ${i}, it needs node ${k}`, `first node ${i} par hai, use node ${k} chahiye`), m: tr(`${k - i} more step${k - i > 1 ? 's' : ''}. This also measures the rope: ${k - 1}.`, `${k - i} step aur. Isse rassi bhi nap jati hai: ${k - 1}.`) }); first++; }
+    scout = first; second = 0;
+    while (next[scout] !== null) { S.push({ s: scene(), v: { first: a[first], scout: a[scout], second: a[second] }, l: 'both', c: 'b', p: 1, t: tr('scout is not at the end yet', 'scout abhi end par nahi'), m: tr(`Both take one step. The rope between them stays ${k - 1} long.`, `Dono ek step chalte hain. Beech ki rassi ${k - 1} hi rehti hai.`) }); scout++; second++; }
+    S.push({ s: scene(), v: { first: a[first], second: a[second] }, e: `${chip(a[first], 'a')} ⇄ ${chip(a[second], 'p')}`, l: 'swap', c: 'g', p: 2, t: tr('scout is at the last node', 'scout last node par hai'), m: first === second ? tr(`first and second are the same node, ${a[first]}. The swap changes nothing.`, `first aur second ek hi node hain, ${a[first]}. Swap se kuch nahi badalta.`) : tr(`So second is number ${k} from the end. Swap the values <b>${a[first]}</b> and <b>${a[second]}</b>.`, `Isliye second end se number ${k} hai. Values <b>${a[first]}</b> aur <b>${a[second]}</b> badlo.`) });
+    [L[first], L[second]] = [L[second], L[first]];
+    S.push({ s: scene(true), v: { answer: `[${L.join(', ')}]` }, l: 'done', c: 'g', t: tr('Two values changed places', 'Do values ne jagah badli'), m: tr(`Result: <b>${L.join(' → ')}</b>. No arrow was touched, because only values had to be swapped.`, `Result: <b>${L.join(' → ')}</b>. Koi arrow nahi chhua, kyunki sirf values badalni thi.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count first, then walk again', 'Pehle gino, phir dobara chalo'), big: 'O(n), 2 passes', grow: (n) => 2 * n, count: ({ a: { length: n }, k }) => n - 1 + Math.max(k - 1, n - k) },
+  fast: { name: tr('Rope: one pass', 'Rassi: ek pass'), big: 'O(n), 1 pass', grow: (n) => n, count: ({ a }) => a.length - 1 },
+  why: tr('Both are O(n). The rope finds the k-th node from the end without ever knowing the length.', 'Dono O(n) hain. Rassi length jaane bina hi end se k-th node dhoond leti hai.'),
+});
+</script>
+</body>
+</html>

@@ -50,6 +50,28 @@ function Chain(labels, c, tone = () => 'n', o = () => 1) {
       : [c === last ? Link(`l${last}`, [at(last)[0] + .3, .3, at(last)[1]], [at(last)[0] - .3, .3, at(last)[1]], 'p', { bend: .3 }) : Link(`l${last}`, `n${last}`, `n${c}`, 'p')]),
   ];
 }
+/** The next pointers of a plain list of n nodes: [1, 2, ..., null]. */
+const inRow = (n) => Array.from({ length: n }, (_, i) => (i < n - 1 ? i + 1 : null));
+/** The nodes reached from node i by following next. */
+const walk = (next, i) => { const out = []; for (; i !== null && !out.includes(i); i = next[i]) out.push(i); return out; };
+/**
+ * Linked-list nodes n0, n1… whose arrows may point anywhere. next[i]: a node, null, or undefined for no arrow. at(i): floor position [x, z].
+ * opts: tone(i), o(i), wire(i) arrow colour, left(i) writes "null" on the left, far: longer arrows become arcs, pins [name, node or null, tone].
+ */
+function Wires(labels, next, at, opts = {}) {
+  const { tone = () => 'n', o = () => 1, wire = () => 'm', left = () => false, far = 2, pins = [] } = opts;
+  const arrow = (i, [x, z], j) => {
+    if (j === undefined) return [];
+    if (j === null) { const s = left(i) ? -1 : 1; return [Text(`null${i}`, x + s * 1.08, 0, z, 'null'), Link(`l${i}`, `n${i}`, [x + s * .8, 0, z], wire(i))]; }
+    if (j === i) return [Link(`l${i}`, [x + .3, .3, z], [x - .3, .3, z], wire(i), { bend: .5 })];
+    const [x2, z2] = at(j), d = x2 - x;
+    return [Link(`l${i}`, `n${i}`, `n${j}`, wire(i), { bend: Math.abs(d) > far ? .9 : z2 === z && d < 0 ? .3 : 0 })];
+  };
+  return [
+    ...labels.flatMap((t, i) => [Ball(`n${i}`, at(i)[0], 0, at(i)[1], t, tone(i) || 'n', { o: o(i) }), ...arrow(i, at(i), next[i])]),
+    ...pins.filter((p) => p && p[1] !== null).map(([t, i, c]) => Pin(`p${t}`, at(i)[0], .8, at(i)[1], t, c)),
+  ];
+}
 /** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
 function TimeLine(points, width = 10) {
   const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;
@@ -76,7 +98,7 @@ function int(s, name, lo, hi) {
   return +s;
 }
 function ints(s, name, min, max, lo, hi) {
-  const parts = s.split(',').map((v) => v.trim());
+  const parts = s.trim() ? s.split(',').map((v) => v.trim()) : [];
   if (parts.length < min || parts.length > max) throw bad(`${name}: enter ${min} to ${max} numbers separated by commas.`, `${name}: ${min} se ${max} numbers daalo, comma ke saath.`);
   return parts.map((v) => int(v, name, lo, hi));
 }

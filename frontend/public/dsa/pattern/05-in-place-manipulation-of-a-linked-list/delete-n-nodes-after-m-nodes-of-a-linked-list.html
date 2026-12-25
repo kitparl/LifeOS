@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Delete N Nodes After M Nodes of a Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Delete N Nodes After M Nodes', time: 'O(length)', space: 'O(1)',
+  problem: tr('Keep m nodes, delete the next n, and repeat until the end.', 'm nodes rakho, agle n delete karo, end tak dohrao.'),
+  idea: {
+    title: tr('Thinning a row of plants', 'Paudhon ki line chhantna'),
+    story: tr('A gardener walks along a row of plants. He leaves m plants alone, pulls out the next n, and ties the string from the last good plant to the next one still standing. Then it starts again, until the row ends.', 'Maali paudhon ki line ke saath chalta hai. m paudhe chhodta hai, agle n ukhaadta hai, aur last sahi paudhe ki dori agle khade paudhe se baandh deta hai. Phir wahi dobara, line khatam hone tak.'),
+    map: [[tr('Last good plant', 'Last sahi paudha'), '<b class="ta">cur</b>'], [tr('Next plant still standing', 'Agla khada paudha'), '<b class="tp">rest</b>'], [tr('Tie the string', 'Dori baandho'), 'cur.next = rest']],
+    trick: tr('Do not delete one by one. Walk past all n nodes first, then set <b>one single arrow</b> per round.', 'Ek-ek karke delete mat karo. Pehle saare n nodes paar karo, phir har round mein <b>sirf ek arrow</b> lagao.'),
+    when: [tr('A pattern that repeats along the list', 'List mein dohrata hua pattern'), tr('"Keep some, skip some"', '"Kuch rakho, kuch chhodo"'), tr('Remove whole blocks', 'Poore blocks hatana')],
+    trap: tr('walking m steps to keep m nodes. You stand on the first one already, so it is <b>m − 1</b>.', 'm nodes rakhne ko m steps chalna. Pehle par to khade hi ho, isliye <b>m − 1</b>.'),
+  },
+  legend: [['a', tr('Kept', 'Rakhe')], ['r', tr('Deleted', 'Delete')], ['p', 'rest']],
+  badge: (i) => ['m, n', `${i.m}, ${i.d}`],
+  ask: tr('What comes next in this round?', 'Is round mein ab kya?'),
+  choices: [[tr('Keep m nodes', 'm nodes rakho'), tr('cur walks', 'cur chalta hai'), 'a'], [tr('Pass n nodes', 'n nodes paar karo'), tr('rest walks', 'rest chalta hai'), 'r'], [tr('Set the arrow', 'Arrow lagao'), 'cur.next = rest', 'p']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 12)', 'List ki values (1 se 12)'), value: '1, 2, 3, 4, 5, 6, 7, 8, 9' }, { key: 'm', label: tr('m: keep', 'm: rakho'), value: '2' }, { key: 'n', label: tr('n: delete', 'n: delete'), value: '3' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 1, 12, 1, 1000000), m: int(r.m, 'm', 1, 1000), d: int(r.n, 'n', 1, 1000) }),
+  random: () => ({ head: Array.from({ length: rand(6, 11) }, (_, i) => i + 1).join(', '), m: String(rand(1, 3)), n: String(rand(1, 3)) }),
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode deleteNodes(ListNode head, int m, int n) {
+    ListNode cur = head;
+    while (cur != null) {
+        for (int i = 1; i < m && cur.next != null; i++)
+            cur = cur.next;                //@keep
+
+        ListNode rest = cur.next;          //@pass
+        for (int i = 0; i < n && rest != null; i++)
+            rest = rest.next;              //@pass
+
+        cur.next = rest;                   //@join
+        cur = rest;                        //@join
+    }
+    return head;                           //@done
+}`,
+  run({ a, m, d }) {
+    const S = [], n = a.length, next = inRow(n), val = (i) => (i === null ? 'null' : a[i]), kept = new Set(), red = new Set(), gone = new Set(); let cur = 0;
+    const at = (i) => [X(i, n + 1, 1.4), red.has(i) ? 1.6 : 0];
+    const scene = (pins, end) => Wires(a, next, at, { tone: (i) => (red.has(i) ? 'r' : end ? 'g' : pins.some((p) => p[0] === 'REST' && p[1] === i) ? 'p' : kept.has(i) ? 'a' : 'n'), o: (i) => (gone.has(i) ? .35 : 1), pins });
+    while (cur !== null) {
+      const block = walk(next, cur).slice(0, m);
+      S.push({ s: scene([['CUR', cur, 'a']]), v: { cur: a[cur], m, n: d }, l: 'keep', c: 'a', p: 0, t: tr(`Keep ${block.map((i) => a[i]).join(', ')}`, `${block.map((i) => a[i]).join(', ')} rakho`), m: tr(`cur stands on ${a[cur]}, which is the first of them. ${block.length > 1 ? `So walk to <b>${a[block.at(-1)]}</b>.` : 'No walking is needed.'}`, `cur ${a[cur]} par hai, jo inme pehla hai. ${block.length > 1 ? `Isliye <b>${a[block.at(-1)]}</b> tak chalo.` : 'Chalne ki zaroorat nahi.'}`) });
+      block.forEach((i) => kept.add(i)); cur = block.at(-1);
+      if (next[cur] === null) break;
+      const drop = walk(next, next[cur]).slice(0, d), rest = next[drop.at(-1)];
+      S.push({ s: scene([['CUR', cur, 'a']]), v: { cur: a[cur], m, n: d }, l: 'pass', c: 'r', p: 1, t: tr(`Pass ${drop.length} node${drop.length > 1 ? 's' : ''}: ${drop.map((i) => a[i]).join(', ')}`, `${drop.length} node paar karo: ${drop.map((i) => a[i]).join(', ')}`), m: tr(`rest walks over them and stops at <b>${val(rest)}</b>. cur waits at ${a[cur]}.${drop.length < d ? ' The list ends early, that is fine.' : ''}`, `rest inke upar se chal kar <b>${val(rest)}</b> par rukta hai. cur ${a[cur]} par ruka hai.${drop.length < d ? ' List pehle khatam ho gayi, koi baat nahi.' : ''}`) });
+      drop.forEach((i) => red.add(i));
+      S.push({ s: scene([['CUR', cur, 'a'], ['REST', rest, 'p']]), v: { cur: a[cur], rest: val(rest) }, l: 'join', c: 'p', p: 2, t: tr(`One arrow: ${a[cur]} → ${val(rest)}`, `Ek arrow: ${a[cur]} → ${val(rest)}`), m: rest === null ? tr('Everything behind cur is deleted, so the list ends here.', 'cur ke peeche sab delete, isliye list yahin khatam.') : tr(`The red nodes are out of the list. The next round starts at ${a[rest]}.`, `Laal nodes list se bahar. Agla round ${a[rest]} se shuru.`) });
+      next[cur] = rest; drop.forEach((i) => { gone.add(i); next[i] = undefined; }); cur = rest;
+    }
+    const ans = walk(next, 0).map((i) => a[i]);
+    S.push({ s: scene([], true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('The end is reached', 'End aa gaya'), m: tr(`Result: <b>${ans.join(' → ')}</b>. ${gone.size} node${gone.size === 1 ? ' was' : 's were'} deleted.`, `Result: <b>${ans.join(' → ')}</b>. ${gone.size} node delete hue.`) });
+    return S;
+  },
+  unit: tr('new nodes', 'naye nodes'),
+  slow: { name: tr('Copy the kept nodes', 'Rakhe nodes copy karo'), big: 'O(n) memory', grow: (n) => n / 2, count: ({ a, m, d }) => a.filter((_, i) => i % (m + d) < m).length },
+  fast: { name: tr('One arrow per round', 'Har round ek arrow'), big: 'O(1) memory', grow: () => 1, count: () => 0 },
+  why: tr('Both walk along the list once. Changing arrows needs no new node at all.', 'Dono list par ek baar chalte hain. Arrows badalne mein koi naya node nahi lagta.'),
+});
+</script>
+</body>
+</html>

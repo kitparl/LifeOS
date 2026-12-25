@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Odd Even Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Odd Even Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('First all nodes at positions 1, 3, 5 …, then those at 2, 4, 6 …', 'Pehle position 1, 3, 5 … ke nodes, phir 2, 4, 6 … ke.'),
+  idea: {
+    title: tr('Making two teams', 'Do teams banana'),
+    story: tr('In sports class the children stand in a line and call "one, two, one, two". Each "one" takes the hand of the next "one", each "two" the hand of the next "two". Now there are two chains. At the end the last "one" takes the hand of the first "two".', 'Sports class mein bachche line mein "ek, do, ek, do" bolte hain. Har "ek" agle "ek" ka haath pakadta hai, har "do" agle "do" ka. Ab do chains hain. End mein aakhri "ek" pehle "do" ka haath pakad leta hai.'),
+    map: [[tr('Last child of team one', 'Team ek ka last'), '<b class="ta">odd</b>'], [tr('Last child of team two', 'Team do ka last'), '<b class="tb">even</b>'], [tr('First "two", remember it', 'Pehla "do", yaad rakho'), '<b class="tp">evenHead</b>']],
+    trick: tr('The next odd node is always right after <b>even</b>, and the next even node right after the new <b>odd</b>. Each arrow jumps over one node.', 'Agla odd node hamesha <b>even</b> ke theek baad hai, aur agla even naye <b>odd</b> ke baad. Har arrow ek node ke upar se koodta hai.'),
+    when: [tr('Split a list by position', 'List ko position se baantna'), tr('Keep the order inside each group', 'Group ke andar order wahi'), tr('Two chains, joined at the end', 'Do chains, end mein jodo')],
+    trap: tr('forgetting evenHead. The even chain exists, but nobody knows where it starts.', 'evenHead bhool jana. Even chain hai, par uska start kisi ko pata nahi.'),
+  },
+  legend: [['a', tr('Odd positions', 'Odd positions')], ['b', tr('Even positions', 'Even positions')], ['m', tr('Not reached', 'Abhi baaki')]],
+  ask: tr('Which arrow is next?', 'Ab kaunsa arrow?'),
+  choices: [[tr('Odd jumps', 'Odd koodta hai'), 'odd.next = even.next', 'a'], [tr('Even jumps', 'Even koodta hai'), 'even.next = odd.next', 'b'], [tr('Join the teams', 'Teams jodo'), 'odd.next = evenHead', 'g']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 9)', 'List ki values (0 se 9)'), value: '2, 1, 3, 5, 6, 4, 7' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 9, -1000000, 1000000) }),
+  random: () => ({ head: Array.from({ length: rand(4, 9) }, (_, i) => i + 1).join(', ') }),
+  cam: { yaw: -.2, pitch: .65 },
+  code: `
+ListNode oddEvenList(ListNode head) {
+    if (head == null) return null;         //@empty
+    ListNode odd = head, even = head.next;
+    ListNode evenHead = even;
+    while (even != null && even.next != null) {
+        odd.next = even.next;              //@odd
+        odd = odd.next;                    //@odd
+        even.next = odd.next;              //@even
+        even = even.next;                  //@even
+    }
+    odd.next = evenHead;                   //@join
+    return head;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length;
+    if (!n) return [{ s: [Text('null', 0, 0, 0, 'null', 'm', { size: .5 })], v: { answer: '[]' }, l: 'empty', c: 'g', t: tr('An empty list stays empty', 'Khaali list khaali hi rehti hai'), m: tr('head is null, so there is nothing to do.', 'head null hai, isliye kuch nahi karna.') }];
+    const next = inRow(n), val = (i) => (i === null ? 'null' : a[i]), first = next[0]; let odd = 0, even = first;
+    const scene = (order) => { const at = (i) => (order ? [X(order.indexOf(i), n + 1, 1.2), 0] : [X(i, n + 1, 1.2), i % 2 ? 1.1 : -1.1]); return [...Wires(a, next, at, { far: 2.6, tone: (i) => (order ? 'g' : i % 2 ? (even === null || i <= even ? 'b' : 'n') : i <= odd ? 'a' : 'n'), wire: (i) => (order ? 'g' : i % 2 ? (even !== null && i < even ? 'b' : 'm') : i < odd ? 'a' : 'm'), pins: order ? [] : [['ODD', odd, 'a'], ['EVEN', even, 'b'], ['EVEN HEAD', first === even ? null : first, 'p']] }), ...(order ? [] : a.map((_, i) => Text(`#${i}`, at(i)[0], -.1, at(i)[1] + .75, i + 1)))]; };
+    while (even !== null && next[even] !== null) {
+      const o = next[even];
+      S.push({ s: scene(), v: { odd: a[odd], even: a[even], evenHead: a[first] }, l: 'odd', c: 'a', p: 0, t: tr(`${a[odd]} jumps over ${a[even]} to ${a[o]}`, `${a[odd]}, ${a[even]} ke upar se ${a[o]} par`), m: tr(`The next odd position is right behind even. odd.next = <b>${a[o]}</b>, then odd moves there.`, `Agli odd position even ke theek baad hai. odd.next = <b>${a[o]}</b>, phir odd wahan jata hai.`) });
+      next[odd] = o; odd = o; const e = next[odd];
+      S.push({ s: scene(), v: { odd: a[odd], even: a[even], evenHead: a[first] }, l: 'even', c: 'b', p: 1, t: tr(`${a[even]} jumps over ${a[odd]} to ${val(e)}`, `${a[even]}, ${a[odd]} ke upar se ${val(e)} par`), m: e === null ? tr('Nothing comes after odd, so the even chain ends with <b>null</b>.', 'odd ke baad kuch nahi, isliye even chain <b>null</b> par khatam.') : tr(`The same for team two: even.next = <b>${a[e]}</b>, then even moves there.`, `Team do ke liye bhi wahi: even.next = <b>${a[e]}</b>, phir even wahan jata hai.`) });
+      next[even] = e; even = e;
+    }
+    S.push({ s: scene(), v: { odd: a[odd], evenHead: val(first) }, l: 'join', c: 'g', p: 2, t: tr(`Join: ${a[odd]} → ${val(first)}`, `Jodo: ${a[odd]} → ${val(first)}`), m: first === null ? tr('There is only one node. evenHead is null, so nothing really changes.', 'Sirf ek node hai. evenHead null hai, isliye kuch nahi badalta.') : tr(`The last odd node takes the first even one. We still know ${a[first]}, thanks to <b>evenHead</b>.`, `Aakhri odd node pehle even ko pakadta hai. ${a[first]} hume <b>evenHead</b> ki wajah se yaad hai.`) });
+    next[odd] = first; const order = walk(next, 0), ans = order.map((i) => a[i]);
+    S.push({ s: scene(order), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('One list again', 'Phir se ek list'), m: tr(`Result: <b>${ans.join(' → ')}</b>. The position counts, not whether the value is odd.`, `Result: <b>${ans.join(' → ')}</b>. Position ginti hai, value ka odd hona nahi.`) });
+    return S;
+  },
+  unit: tr('values stored', 'values store ki'),
+  slow: { name: tr('Collect in two arrays', 'Do arrays mein jama karo'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Two chains in place', 'Wahin do chains'), big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: tr('Both take O(n) time. In place we need just odd, even and evenHead.', 'Dono O(n) time lete hain. In place mein sirf odd, even aur evenHead chahiye.'),
+});
+</script>
+</body>
+</html>

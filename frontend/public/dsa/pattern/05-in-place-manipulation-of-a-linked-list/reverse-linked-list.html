@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Turn the whole list around by changing its arrows.', 'Sirf arrows badal kar poori list ulti karo.'),
+  idea: {
+    title: tr('Train wagons change the track', 'Train ke dibbe track badalte hain'),
+    story: tr('A train stands on track 1. A worker unhooks the first wagon and pushes it onto track 2. Then the next one, always hooked on <b>in front</b> of the others there. When track 1 is empty, the train on track 2 stands in reverse order.', 'Track 1 par ek train khadi hai. Worker pehla dibba khol kar track 2 par le jata hai. Phir agla, hamesha wahan ke dibbon ke <b>aage</b> jodta hai. Track 1 khaali hote hi track 2 par train ulti khadi hai.'),
+    map: [[tr('First wagon on track 1', 'Track 1 ka pehla dibba'), '<b class="tb">head</b>'], [tr('Front of track 2', 'Track 2 ka agla dibba'), '<b class="ta">done</b>'], [tr('Hold the other wagons', 'Baaki dibbe pakad kar rakho'), '<b class="tp">rest</b> = head.next']],
+    trick: tr('Putting things in front, one after the other, <b>reverses</b> them by itself. Each wagon needs just one new hook.', 'Ek ke baad ek cheez aage lagane se order <b>khud ulta</b> ho jata hai. Har dibbe ko sirf ek naya hook chahiye.'),
+    when: [tr('Reverse a list or a part of it', 'List ya uska hissa reverse karna'), tr('Read a list from the back', 'List ko peeche se padhna'), tr('First step of many list problems', 'Kai list problems ka pehla step')],
+    trap: tr('returning <b>head</b> at the end. head is null then. The new first node is <b>done</b>.', 'end mein <b>head</b> return karna. Tab head null hai. Naya pehla node <b>done</b> hai.'),
+  },
+  legend: [['b', 'head'], ['p', 'rest'], ['a', 'done']],
+  ask: tr('What must happen now?', 'Ab kya hona chahiye?'),
+  choices: [[tr('Hold the rest', 'Baaki pakdo'), 'rest = head.next', 'p'], [tr('Hook it in front', 'Aage jodo'), 'head.next = done', 'b'], [tr('Next wagon', 'Agla dibba'), tr('move both names', 'dono naam aage'), 'a']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 7)', 'List ki values (0 se 7)'), value: '1, 2, 3, 4' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 7, -5000, 5000) }),
+  random: () => ({ head: randList(rand(3, 6), 1, 50).join(', ') }),
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode reverseList(ListNode head) {
+    ListNode done = null;
+    while (head != null) {
+        ListNode rest = head.next;         //@save
+        head.next = done;                  //@hook
+        done = head;                       //@move
+        head = rest;                       //@move
+    }
+    return done;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, next = inRow(n); let head = n ? 0 : null, done = null, rest = null;
+    const val = (i) => (i === null ? 'null' : a[i]);
+    const scene = (end) => {
+      const track = walk(next, done), at = (i) => (track.includes(i) ? [X(track.indexOf(i) + .5, n + 1, 1.4), 1.3] : [X(i + .5, n + 1, 1.4), -1.3]);
+      return [Tile('t1', 0, -1.3, (n + 1) * 1.4, 1.2, 'n'), Tile('t2', 0, 1.3, (n + 1) * 1.4, 1.2, end ? 'g' : 'a'), Text('no1', X(-1, n + 1, 1.4), .1, -1.3, '1', 'm', { size: .45 }), Text('no2', X(-1, n + 1, 1.4), .1, 1.3, '2', end ? 'g' : 'a', { size: .45 }),
+        ...Wires(a, next, at, { tone: (i) => (end ? 'g' : i === head ? 'b' : i === rest ? 'p' : track.includes(i) ? 'a' : 'n'), wire: (i) => (end ? 'g' : track.includes(i) || next[i] === done ? 'a' : 'm'), left: (i) => i === head && i < n - 1, pins: end ? [['DONE', done, 'g']] : [['HEAD', head, 'b'], ['REST', rest, 'p'], ['DONE', done, 'a']] })];
+    };
+    const V = () => ({ head: val(head), rest: val(rest), done: val(done) });
+    while (head !== null) {
+      S.push({ s: scene(), v: V(), l: 'save', c: 'p', p: 0, t: tr(next[head] === null ? 'Nothing comes after this one' : `Hold on to ${val(next[head])}`, next[head] === null ? 'Iske baad kuch nahi hai' : `${val(next[head])} ko pakad kar rakho`), m: next[head] === null ? tr(`${a[head]} is the last wagon, so rest = <b>null</b>.`, `${a[head]} aakhri dibba hai, isliye rest = <b>null</b>.`) : tr(`We are going to unhook ${a[head]}. Without the name <b>rest</b> all wagons behind it would be lost.`, `Ab ${a[head]} ko kholenge. <b>rest</b> naam ke bina peeche ke saare dibbe kho jayenge.`) });
+      rest = next[head];
+      S.push({ s: scene(), v: V(), l: 'hook', c: 'b', p: 1, t: done === null ? tr(`${a[head]} will be the new end`, `${a[head]} naya end banega`) : tr(`Hook ${a[head]} in front of ${a[done]}`, `${a[head]} ko ${a[done]} ke aage jodo`), m: done === null ? tr('Track 2 is empty. So its arrow points to <b>null</b>.', 'Track 2 khaali hai. Isliye iska arrow <b>null</b> par.') : tr(`The arrow of ${a[head]} leaves the old train and points to <b>${a[done]}</b>.`, `${a[head]} ka arrow purani train chhod kar <b>${a[done]}</b> par jata hai.`) });
+      next[head] = done;
+      S.push({ s: scene(), v: V(), l: 'move', c: 'a', p: 2, t: tr(`${a[head]} is now the front of track 2`, `${a[head]} ab track 2 ka agla dibba hai`), m: tr(`done moves to ${a[head]}, head moves to ${val(rest)}. The arrow is right already, only the names move.`, `done ab ${a[head]} par, head ab ${val(rest)} par. Arrow sahi ho chuka, sirf naam badalte hain.`) });
+      done = head; head = rest; rest = null;
+    }
+    const ans = walk(next, done).map((i) => a[i]);
+    S.push({ s: scene(true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: n ? tr('Track 1 is empty', 'Track 1 khaali hai') : tr('An empty list stays empty', 'Khaali list khaali hi rehti hai'), m: n ? tr(`Return done: <b>${ans.join(' → ')}</b>. No wagon was copied, only ${n} arrow${n > 1 ? 's' : ''} changed.`, `done return karo: <b>${ans.join(' → ')}</b>. Koi dibba copy nahi hua, sirf ${n} arrow${n > 1 ? 's' : ''} badle.`) : tr('head is null, so the loop never starts and done = null is returned.', 'head null hai, isliye loop shuru nahi hota aur done = null return hota hai.') });
+    return S;
+  },
+  unit: tr('memory cells', 'memory cells'),
+  slow: { name: tr('Recursion', 'Recursion'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Loop with three names', 'Teen naam wala loop'), big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: tr('Both take O(n) time. Recursion looks short, but every node waits on the call stack until the end is reached.', 'Dono O(n) time lete hain. Recursion chhota dikhta hai, par har node end aane tak call stack par wait karta hai.'),
+});
+</script>
+</body>
+</html>

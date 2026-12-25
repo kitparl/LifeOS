@@ -7,7 +7,7 @@ One folder per pattern, with one more page for each problem that has its own les
 pattern/
   _shared/explainer.js, explainer.css   engine: 3D scene, animation, controls, themes, fit to screen
   01-two-pointers/index.html            everything about this lesson: story, code, steps, input, comparison
-  01-two-pointers/3sum.html             the lesson of one problem (every problem of patterns 01 to 04 has one)
+  01-two-pointers/3sum.html             the lesson of one problem (every problem of patterns 01 to 05 has one)
 ```
 
 - **Change one lesson:** edit only its own HTML file. **Change the look of all:** edit `_shared`.
@@ -26,8 +26,8 @@ pattern/
 | `run(input)` | Returns the list of steps |
 | `slow, fast` | Compare tab: `name, big, count(input, steps), grow(n)` |
 
-A step is `{ s: scene items, t: title, m: message, c: tone, l: code tags, p: index of the right choice, v: variables, e: equation, ch: own choices }`.
-Scene items (`Box, Ball, Pin, Text, Tile, Link, Row`, `Slide`, `Notes` for windows, `Chain`, `LoopAt` for linked lists, `TimeLine` for intervals) need a unique `id`. Keep the id the same between steps and the
+A step is `{ s: scene items, t: title, m: message, c: tone, l: code tags, p: index of the choice this step's own title describes, v: variables, e: equation, ch: own choices }`.
+Scene items (`Box, Ball, Pin, Text, Tile, Link, Row`, `Slide`, `Notes` for windows, `Chain`, `LoopAt`, `Wires` for linked lists, `TimeLine` for intervals) need a unique `id`. Keep the id the same between steps and the
 engine animates the move. Tones: `a` teal, `b` orange, `g` green, `r` red, `p` purple, `y` yellow, `n` neutral.
 
 On a problem page the Java method is the problem's own signature, input keys are its parameter names, and the last step

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Insert into a Sorted Circular Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Insert into a Sorted Circular List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Insert a value into a sorted ring. head may be any node of it.', 'Sorted ring mein ek value daalo. head koi bhi node ho sakta hai.'),
+  idea: {
+    title: tr('A round table, sorted by age', 'Gol table, umar ke order mein'),
+    story: tr('Guests sit around a round table, each next one older. At one single place the oldest sits beside the youngest: the seam. A new guest walks around and looks at two neighbours at a time. Either he fits between them, or he is older or younger than everybody and belongs to the seam.', 'Mehmaan gol table par baithe hain, har agla umar mein bada. Sirf ek jagah sabse bada sabse chhote ke paas hai: jod. Naya mehmaan ghoomta hai aur do padosiyon ko dekhta hai. Ya to woh beech mein fit hai, ya sabse bada ya chhota hai aur uski jagah jod par hai.'),
+    map: [[tr('Fits between two', 'Do ke beech fit'), 'a ≤ v ≤ b'], [tr('The seam', 'Jod'), 'a &gt; b'], [tr('Belongs to the seam', 'Jod par jagah'), 'v ≥ a <b>or</b> v ≤ b']],
+    trick: tr('Look at <b>pairs</b>, not at single nodes. After one full lap there is only one gap left, and it must be right.', '<b>Jodiyon</b> ko dekho, akele nodes ko nahi. Ek poore chakkar ke baad sirf ek gap bachta hai, aur wahi sahi hai.'),
+    when: [tr('A ring without a real start', 'Ring jiska asli start nahi'), tr('Sorted, but head is somewhere', 'Sorted, par head kahin bhi'), tr('Largest meets smallest', 'Sabse bada sabse chhote se mile')],
+    trap: tr('an endless loop when all values are equal. Stop when cur.next is head again.', 'saari values same hon to endless loop. Jab cur.next phir se head ho, ruk jao.'),
+  },
+  legend: [['a', 'cur'], ['b', tr('New node', 'Naya node')], ['y', tr('Gap we look at', 'Jis gap ko dekh rahe')]],
+  badge: (i) => ['insertVal', i.v],
+  ask: tr('Look at the yellow gap. What do we do?', 'Peele gap ko dekho. Kya karein?'),
+  choices: [[tr('It fits here', 'Yahan fit hai'), 'a ≤ v ≤ b', 'g'], [tr('Put it at the seam', 'Jod par lagao'), tr('largest or smallest', 'sabse bada ya chhota'), 'p'], [tr('Walk on', 'Aage chalo'), tr('wrong gap', 'galat gap'), 'a']],
+  inputs: [{ key: 'head', label: tr('Ring from head (0 to 7)', 'Ring, head se (0 se 7)'), value: '5, 8, 9, 1, 3' }, { key: 'insertVal', label: 'insertVal', value: '2' }],
+  parse(r) { const a = ints(r.head, 'Ring', 0, 7, -1000000, 1000000); if (a.filter((x, i) => x > a[(i + 1) % a.length]).length > 1) throw bad('Going round the ring the values may drop only once, for example 5, 8, 9, 1, 3.', 'Ring mein ghoomte hue value sirf ek baar gir sakti hai, jaise 5, 8, 9, 1, 3.'); return { a, v: int(r.insertVal, 'insertVal', -1000000, 1000000) }; },
+  random() { const s = randList(rand(3, 7), 1, 15).sort((x, y) => x - y), k = rand(0, s.length - 1); return { head: [...s.slice(k), ...s.slice(0, k)].join(', '), insertVal: String(rand(0, 17)) }; },
+  cam: { yaw: -.2, pitch: .8 },
+  code: `
+ListNode insert(ListNode head, int insertVal) {
+    ListNode node = new ListNode(insertVal);
+    if (head == null) {
+        node.next = node;                  //@empty
+        return node;                       //@empty
+    }
+    ListNode cur = head;
+    while (cur.next != head) {             //@lap
+        int a = cur.val, b = cur.next.val;
+        if (a <= insertVal && insertVal <= b)
+            break;                         //@fit
+        if (a > b && (insertVal >= a
+                || insertVal <= b))
+            break;                         //@seam
+        cur = cur.next;                    //@walk
+    }
+    node.next = cur.next;                  //@join
+    cur.next = node;                       //@join
+    return head;
+}`,
+  run({ a, v }) {
+    const S = [], n = a.length, L = [...a, v], next = [...a.map((_, i) => (i + 1) % n), undefined]; let cur = 0;
+    const scene = (end) => { const order = end ? walk(next, n ? 0 : n) : null, ring = LoopAt(end ? n + 1 : n, 0), at = (i) => (end ? ring(order.indexOf(i)) : i === n ? [0, 0] : ring(i)); return Wires(L, next, at, { far: 99, tone: (i) => (i === n ? 'b' : end ? 'g' : i === cur ? 'a' : 'n'), wire: (i) => (end ? 'g' : i === cur ? 'y' : 'm'), pins: [n > 0 && ['HEAD', 0, 'n'], !end && ['CUR', cur, 'a']] }); };
+    if (!n) {
+      next[0] = 0;
+      S.push({ s: Wires([v], [0], () => [0, 0], { tone: () => 'g' }), v: { answer: `[${v}]` }, l: 'empty', c: 'g', t: tr('The ring is empty', 'Ring khaali hai'), m: tr(`The new node ${v} points to itself. That is the smallest possible ring.`, `Naya node ${v} khud par point karta hai. Yahi sabse chhoti ring hai.`) });
+      return S;
+    }
+    for (;;) {
+      const b = next[cur], x = a[cur], y = a[b], fit = x <= v && v <= y, seam = x > y && (v >= x || v <= y), last = b === 0;
+      S.push({ s: scene(), v: { a: x, b: y, insertVal: v }, e: fit ? `${chip(x, 'a')} ≤ ${chip(v, 'b')} ≤ ${chip(y, 'n')}` : seam ? `${chip(x, 'a')} &gt; ${chip(y, 'n')}${op('and')}${v >= x ? `${chip(v, 'b')} ≥ ${chip(x, 'a')}` : `${chip(v, 'b')} ≤ ${chip(y, 'n')}`}` : '', l: last ? ['lap', 'join'] : fit ? ['fit', 'join'] : seam ? ['seam', 'join'] : 'walk', c: fit ? 'g' : seam || last ? 'p' : 'a', ...(fit || seam || !last ? { p: fit ? 0 : seam ? 1 : 2 } : {}),
+        t: fit ? tr(`${v} fits between ${x} and ${y}`, `${v}, ${x} aur ${y} ke beech fit hai`) : seam ? tr(`${v} belongs to the seam ${x} → ${y}`, `${v} ki jagah jod ${x} → ${y} par hai`) : last ? tr('One full lap: any gap is fine', 'Poora chakkar: koi bhi gap theek hai') : tr(`Not between ${x} and ${y}`, `${x} aur ${y} ke beech nahi`),
+        m: fit || seam ? tr(`${seam ? `It is ${v >= x ? 'at least as large as the largest' : 'at most as large as the smallest'}. ` : ''}${last ? 'This is the only gap left after the lap. ' : ''}First ${v} → ${y}, then ${x} → ${v}.`, `${seam ? `Yeh ${v >= x ? 'sabse bade se bada ya barabar' : 'sabse chhote se chhota ya barabar'} hai. ` : ''}${last ? 'Chakkar ke baad yahi gap bacha hai. ' : ''}Pehle ${v} → ${y}, phir ${x} → ${v}.`) : last ? tr(`All values are ${x}. The ring stays sorted wherever ${v} sits, so put it here.`, `Saari values ${x} hain. ${v} kahin bhi baithe ring sorted rahegi, isliye yahin rakho.`) : x > y ? tr(`This is the seam, but ${v} lies between ${y} and ${x}. Walk on.`, `Yeh jod hai, par ${v}, ${y} aur ${x} ke beech ka hai. Aage chalo.`) : tr(`Both are ${v < x ? 'larger' : 'smaller'} than ${v}, and it is not the seam. Walk on.`, `Dono ${v} se ${v < x ? 'bade' : 'chhote'} hain, aur yeh jod bhi nahi. Aage chalo.`) });
+      if (fit || seam || last) break;
+      cur = b;
+    }
+    next[n] = next[cur]; next[cur] = n; const ans = walk(next, 0).map((i) => L[i]);
+    S.push({ s: scene(true), v: { answer: `[${ans.join(', ')}]` }, l: 'join', c: 'g', t: tr('The ring is closed and sorted', 'Ring band hai aur sorted hai'), m: tr(`Return the old head: <b>${ans.join(' → ')}</b> → ${ans[0]}. Only two arrows were set.`, `Purana head return karo: <b>${ans.join(' → ')}</b> → ${ans[0]}. Sirf do arrows lage.`) });
+    return S;
+  },
+  unit: tr('values stored', 'values store ki'),
+  slow: { name: tr('Copy, sort, build a new ring', 'Copy, sort, nayi ring'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => a.length + 1 },
+  fast: { name: tr('One lap with pairs', 'Jodiyon ke saath ek chakkar'), big: 'O(1) memory', grow: () => 1, count: () => 1 },
+  why: tr('One lap finds the place, so it takes O(n) time. Only the new node itself needs memory.', 'Ek chakkar mein jagah mil jati hai, isliye O(n) time. Memory sirf naye node ko chahiye.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotate List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rotate List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Move the last node to the front, k times.', 'Last node ko aage laao, k baar.'),
+  idea: {
+    title: tr('A necklace with a clasp', 'Hook wala haar'),
+    story: tr('Close a string of beads into a necklace. Turning it changes nothing about the order of the beads, only the place of the clasp. So do not move beads k times. Close the ring, find the new place of the clasp, and open it there.', 'Motiyon ki maala ko haar ki tarah band karo. Ghumane se motiyon ka order nahi badalta, sirf hook ki jagah badalti hai. Isliye k baar moti mat hilao. Ring band karo, hook ki nayi jagah dhoondo, wahin kholo.'),
+    map: [[tr('Close the necklace', 'Haar band karo'), 'tail.next = head'], [tr('Full turns change nothing', 'Poore chakkar se kuch nahi badalta'), '<b class="tp">k % n</b>'], [tr('Open it at the new place', 'Nayi jagah kholo'), tr('after <b class="tb">n − k % n</b> steps', '<b class="tb">n − k % n</b> steps baad')]],
+    trick: tr('k can be 2,000,000,000. But after <b>n</b> rotations the list looks the same again, so only <b>k % n</b> counts.', 'k 2,000,000,000 ho sakta hai. Par <b>n</b> rotations ke baad list phir wahi hai, isliye sirf <b>k % n</b> ginta hai.'),
+    when: [tr('"Rotate by k"', '"k se rotate"'), tr('k may be larger than the length', 'k length se bada ho sakta hai'), tr('The order in the ring stays', 'Ring mein order wahi rehta hai')],
+    trap: tr('computing k % n for an empty list. n is 0 there and the division fails.', 'khaali list par k % n nikalna. Wahan n = 0 hai aur division fail hota hai.'),
+  },
+  legend: [['b', 'tail'], ['a', 'head'], ['p', tr('Clasp', 'Hook')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('What does tail do now?', 'tail ab kya karega?'),
+  choices: [[tr('Walk one step', 'Ek step chalo'), 'tail = tail.next', 'b'], [tr('Close the ring', 'Ring band karo'), 'tail.next = head', 'p'], [tr('Open the ring', 'Ring kholo'), 'tail.next = null', 'g']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 7)', 'List ki values (0 se 7)'), value: '1, 2, 3, 4, 5' }, { key: 'k', label: 'k', value: '7' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 7, -100, 100), k: int(r.k, 'k', 0, 2000000000) }),
+  random: () => ({ head: Array.from({ length: rand(3, 7) }, (_, i) => i + 1).join(', '), k: String(rand(1, 12)) }),
+  cam: { yaw: -.2, pitch: .7 },
+  code: `
+ListNode rotateRight(ListNode head, int k) {
+    if (head == null) return null;         //@empty
+    ListNode tail = head;
+    int n = 1;
+    while (tail.next != null) {
+        tail = tail.next;                  //@count
+        n++;                               //@count
+    }
+    tail.next = head;                      //@close
+
+    int steps = n - k % n;                 //@calc
+    for (int i = 0; i < steps; i++)
+        tail = tail.next;                  //@walk
+    head = tail.next;                      //@cut
+    tail.next = null;                      //@cut
+    return head;                           //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length;
+    if (!n) return [{ s: [Text('null', 0, 0, 0, 'null', 'm', { size: .5 })], v: { answer: '[]' }, l: 'empty', c: 'g', t: tr('An empty list stays empty', 'Khaali list khaali hi rehti hai'), m: tr('This check comes first, because k % 0 would crash.', 'Yeh check sabse pehle, kyunki k % 0 crash karega.') }];
+    const next = inRow(n), steps = n - (k % n); let tail = 0, ring = false;
+    const scene = (order) => { const loop = LoopAt(n, 0), at = (i) => (ring ? loop(i) : [X((order || a.map((_, j) => j)).indexOf(i), n + 1, 1.4), 0]); return Wires(a, next, at, { far: ring ? 99 : 2, tone: (i) => (order ? 'g' : i === tail ? 'b' : i === 0 ? 'a' : 'n'), wire: (i) => (order ? 'g' : ring && i === n - 1 ? 'p' : 'm'), pins: order ? [] : [['HEAD', 0, 'a'], ['TAIL', tail, 'b']] }); };
+    while (next[tail] !== null) { S.push({ s: scene(), v: { tail: a[tail], n: tail + 1 }, l: 'count', c: 'b', p: 0, t: tr(`${tail + 1} counted, ${a[tail]} is not the end`, `${tail + 1} gine, ${a[tail]} end nahi hai`), m: tr('Two things in one walk: find the last node and count the length.', 'Ek walk mein do kaam: last node dhoondo aur length gino.') }); tail++; }
+    S.push({ s: scene(), v: { tail: a[tail], n }, l: 'close', c: 'p', p: 1, t: tr(`${a[tail]} is the end, n = ${n}`, `${a[tail]} end hai, n = ${n}`), m: tr(`Point it to the head ${a[0]}. The list becomes a ring.`, `Use head ${a[0]} par point karo. List ring ban jati hai.`) });
+    next[tail] = 0; ring = true;
+    S.push({ s: scene(), v: { n, k, 'k % n': k % n, steps }, e: `${chip(n, 'n')} − ${chip(k, 'p')} % ${chip(n, 'n')} = ${chip(steps, 'b')}`, l: 'calc', c: 'p', t: tr(`Walk ${steps} step${steps > 1 ? 's' : ''} from the old end`, `Purane end se ${steps} step chalo`), m: tr(`${k} rotations look like ${k % n}. So the last ${k % n} nodes go to the front, and the new end is node number ${steps}.`, `${k} rotations ${k % n} jaise hi hain. Isliye last ${k % n} nodes aage jayenge, aur naya end node number ${steps} hai.`) });
+    for (let i = 0; i < steps; i++) { S.push({ s: scene(), v: { tail: a[tail], i, steps }, l: 'walk', c: 'b', p: 0, t: tr(`${steps - i} step${steps - i > 1 ? 's' : ''} to go`, `${steps - i} step baaki`), m: tr(`tail goes from ${a[tail]} to ${a[next[tail]]}. In a ring it can simply walk over the old end.`, `tail ${a[tail]} se ${a[next[tail]]} par jata hai. Ring mein purane end ke paar bhi chal sakta hai.`) }); tail = next[tail]; }
+    const head = next[tail];
+    S.push({ s: scene(), v: { tail: a[tail], 'new head': a[head] }, l: 'cut', c: 'g', p: 2, t: tr(`${a[tail]} is the new end`, `${a[tail]} naya end hai`), m: tr(`Its next node <b>${a[head]}</b> becomes the head. Then open the ring here.`, `Iska agla node <b>${a[head]}</b> head banta hai. Phir ring yahin kholo.`) });
+    next[tail] = null; ring = false; const order = walk(next, head), ans = order.map((i) => a[i]);
+    S.push({ s: scene(order), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Rotated ${k} time${k === 1 ? '' : 's'}`, `${k} baar rotate`), m: tr(`Result: <b>${ans.join(' → ')}</b>. Only two arrows changed.`, `Result: <b>${ans.join(' → ')}</b>. Sirf do arrows badle.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Move the last node, k times', 'Last node laao, k baar'), big: 'O(n · k)', grow: (n) => n * n, count: ({ a, k }) => a.length * k },
+  fast: { name: tr('Ring and one cut', 'Ring aur ek cut'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a: { length: n }, k }) => (n ? n - 1 + n - (k % n) : 0) },
+  why: tr('The ring needs at most two walks, however large k is.', 'Ring ko zyada se zyada do walks chahiye, k kitna bhi bada ho.'),
+});
+</script>
+</body>
+</html>

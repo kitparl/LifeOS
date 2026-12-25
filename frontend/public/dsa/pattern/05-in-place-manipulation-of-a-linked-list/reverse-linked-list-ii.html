@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Linked List II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Linked List II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Reverse only the nodes from position left to position right.', 'Sirf position left se right tak ke nodes ulte karo.'),
+  idea: {
+    title: tr('Books on a shelf', 'Shelf par kitaabein'),
+    story: tr('You want to reverse a few books in the middle of a shelf. Keep your thumb just before them. Pull out the next book and put it right at your thumb. Then the next one, again at the thumb. After a few moves this part is reversed, and the other books never moved.', 'Shelf ke beech ki kuch kitaabein ulti karni hain. Angootha theek unse pehle rakho. Agli kitaab nikalo aur angoothe ke paas laga do. Phir agli, phir angoothe ke paas. Thodi der mein woh hissa ulta, aur baaki kitaabein hili bhi nahi.'),
+    map: [[tr('Your thumb', 'Tumhara angootha'), tr('<b class="ta">before</b>, never moves again', '<b class="ta">before</b>, phir nahi hilta')], [tr('First book of the part', 'Hisse ki pehli kitaab'), tr('<b class="ty">cur</b> slides to the end', '<b class="ty">cur</b> khisak kar end par')], [tr('Book you pull out', 'Jo kitaab nikaali'), '<b class="tb">moved</b> = cur.next']],
+    trick: tr('Move the next node to the <b>front of the part</b>, right − left times. The list is whole after every move.', 'Agle node ko <b>hisse ke aage</b> laao, right − left baar. Har move ke baad list poori judi hoti hai.'),
+    when: [tr('Reverse a part in one pass', 'Ek pass mein ek hissa reverse'), tr('Positions left and right are given', 'left aur right positions di hon'), tr('The head itself may change', 'Head khud badal sakta ho')],
+    trap: tr('no dummy node. With left = 1 there is nothing before the part, and the head changes.', 'dummy node na lena. left = 1 ho to hisse se pehle kuch nahi hota, aur head badal jata hai.'),
+  },
+  legend: [['a', 'before'], ['y', 'cur'], ['b', 'moved'], ['p', tr('Part', 'Hissa')]],
+  badge: (i) => ['LEFT–RIGHT', `${i.l}–${i.r}`],
+  ask: tr('What is the next step?', 'Agla step kya hai?'),
+  choices: [[tr('Walk on', 'Aage chalo'), tr('to the part', 'hisse tak'), 'a'], [tr('Pull out', 'Bahar nikalo'), tr('the node after cur', 'cur ke baad wala'), 'b'], [tr('Put it in front', 'Aage lagao'), tr('right after before', 'before ke theek baad'), 'p']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 8)', 'List ki values (1 se 8)'), value: '1, 2, 3, 4, 5, 6' }, { key: 'left', label: 'left', value: '2' }, { key: 'right', label: 'right', value: '5' }],
+  parse(r) { const a = ints(r.head, 'Values', 1, 8, -500, 500), l = int(r.left, 'left', 1, a.length); return { a, l, r: int(r.right, 'right', l, a.length) }; },
+  random() { const n = rand(5, 8), l = rand(1, n - 2); return { head: Array.from({ length: n }, (_, i) => i + 1).join(', '), left: String(l), right: String(rand(l + 1, n)) }; },
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode reverseBetween(ListNode head, int left,
+                        int right) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode before = dummy;
+    for (int i = 1; i < left; i++)
+        before = before.next;              //@walk
+
+    ListNode cur = before.next;
+    for (int i = left; i < right; i++) {
+        ListNode moved = cur.next;         //@take
+        cur.next = moved.next;             //@take
+        moved.next = before.next;          //@front
+        before.next = moved;               //@front
+    }
+    return dummy.next;                     //@done
+}`,
+  run({ a, l, r }) {
+    const S = [], n = a.length, L = ['D', ...a], next = inRow(n + 1), val = (i) => (i === null ? 'null' : L[i]); let before = 0, order = walk(next, 0), up = null;
+    const at = (i) => [X(order.indexOf(i), n + 2, 1.4), i === up ? -1.6 : 0];
+    const scene = (pins, end) => [Tile('part', (X(l, n + 2, 1.4) + X(r, n + 2, 1.4)) / 2, 0, (r - l + 1) * 1.4, 1.3, end ? 'g' : 'p', { o: .8 }), ...Wires(L, next, at, { tone: (i) => (!i ? 'm' : end ? 'g' : pins.find((p) => p[1] === i)?.[2]), wire: (i) => (i === up ? 'b' : 'm'), pins })];
+    for (let i = 1; i < l; i++) { S.push({ s: scene([['BEFORE', before, 'a']]), v: { before: val(before), left: l }, l: 'walk', c: 'a', p: 0, t: tr(`Walk to ${L[next[before]]}`, `${L[next[before]]} tak chalo`), m: tr(`before has to stop just before position ${l}. ${l - i} step${l - i > 1 ? 's' : ''} to go.`, `before ko position ${l} se theek pehle rukna hai. ${l - i} step baaki.`) }); before = next[before]; }
+    const cur = next[before];
+    for (let i = l; i < r; i++) {
+      const moved = next[cur], pins = [['BEFORE', before, 'a'], ['CUR', cur, 'y'], ['MOVED', moved, 'b']], V = { before: val(before), cur: L[cur], moved: L[moved] };
+      S.push({ s: scene(pins), v: V, l: 'take', c: 'b', p: 1, t: tr(`Pull out ${L[moved]}`, `${L[moved]} ko nikalo`), m: tr(`${L[cur]} skips it and points to <b>${val(next[moved])}</b>. The rest of the list stays connected.`, `${L[cur]} use chhod kar <b>${val(next[moved])}</b> par point karta hai. Baaki list judi rehti hai.`) });
+      next[cur] = next[moved]; up = moved;
+      S.push({ s: scene(pins), v: V, l: 'front', c: 'p', p: 2, t: tr(`Put ${L[moved]} in front of ${L[next[before]]}`, `${L[moved]} ko ${L[next[before]]} ke aage lagao`), m: tr(`First ${L[moved]} → ${L[next[before]]}, then ${before ? L[before] : 'D'} → ${L[moved]}. In the other order ${L[next[before]]} would be lost.`, `Pehle ${L[moved]} → ${L[next[before]]}, phir ${before ? L[before] : 'D'} → ${L[moved]}. Ulte order mein ${L[next[before]]} kho jata.`) });
+      next[moved] = next[before]; next[before] = moved; up = null; order = walk(next, 0);
+    }
+    const ans = order.slice(1).map((i) => L[i]);
+    S.push({ s: scene([], true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: l === r ? tr('One node: nothing to reverse', 'Ek hi node: ulta karne ko kuch nahi') : tr(`Positions ${l} to ${r} are reversed`, `Position ${l} se ${r} ulte ho gaye`), m: tr(`Return dummy.next: <b>${ans.join(' → ')}</b>. ${r - l} node${r - l === 1 ? ' was' : 's were'} moved.`, `dummy.next return karo: <b>${ans.join(' → ')}</b>. ${r - l} node hile.`) });
+    return S;
+  },
+  unit: tr('memory cells', 'memory cells'),
+  slow: { name: tr('Copy the part, write it back', 'Hissa copy karo, wapas likho'), big: 'O(n) memory', grow: (n) => n, count: ({ l, r }) => r - l + 1 },
+  fast: { name: tr('Move nodes to the front', 'Nodes ko aage laao'), big: 'O(1) memory', grow: () => 4, count: () => 4 },
+  why: tr('Both take O(n) time. Moving nodes needs only four names, however long the part is.', 'Dono O(n) time lete hain. Nodes hilane mein sirf chaar naam lagte hain, hissa kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

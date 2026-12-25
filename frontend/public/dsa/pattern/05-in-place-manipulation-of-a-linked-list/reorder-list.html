@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reorder List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reorder List', time: 'O(n)', space: 'O(1)',
+  problem: tr('First, last, second, second last … take nodes from both ends in turn.', 'Pehla, aakhri, doosra, doosra aakhri … dono ends se baari-baari node lo.'),
+  idea: {
+    title: tr('Closing a zip', 'Zip band karna'),
+    story: tr('A zip has two rows of teeth, and the slider takes one tooth from the left, one from the right. Our list is only one long row. So cut it in the middle, turn the second half around so that it starts with the last node, and close the zip.', 'Zip mein daanton ki do lines hoti hain, slider ek left se leta hai, ek right se. Hamari list ek hi lambi line hai. Isliye beech se kaato, doosra aadha ulta karo taaki woh last node se shuru ho, aur zip band karo.'),
+    map: [[tr('Where to cut', 'Kahan kaatna hai'), tr('<b class="ta">slow</b> when fast ends', '<b class="ta">slow</b>, jab fast khatam')], [tr('Second row of teeth', 'Daanton ki doosri line'), tr('<b class="tp">Reversed</b> half', '<b class="tp">Reversed</b> aadha')], [tr('Slider', 'Slider'), tr('<b class="tg">Merge</b> in turn', 'Baari-baari <b class="tg">merge</b>')]],
+    trick: tr('Three known tools in a row: <b>find the middle, reverse, merge</b>. None of them needs extra memory.', 'Teen jaane-pehchane tools ek ke baad ek: <b>middle dhoondo, reverse, merge</b>. Kisi ko extra memory nahi chahiye.'),
+    when: [tr('Front and back are needed in turn', 'Aage aur peeche ka node baari-baari chahiye'), tr('The list can only be read forwards', 'List sirf aage ki taraf padh sakte ho'), tr('"In place" is asked', '"In place" maanga ho')],
+    trap: tr('not cutting after the middle. With <b>slow.next = null</b> missing, the result runs in a circle.', 'middle ke baad na kaatna. <b>slow.next = null</b> bhool gaye to result gol-gol ghoomega.'),
+  },
+  legend: [['a', tr('Front half', 'Pehla aadha')], ['p', tr('Turned half', 'Ulta aadha')], ['g', tr('Zipped', 'Jud gaya')]],
+  ask: tr('Which job is it now?', 'Ab kaunsa kaam hai?'),
+  choices: [[tr('Find the middle', 'Middle dhoondo'), '+1, +2', 'a'], [tr('Turn an arrow', 'Arrow ulta karo'), tr('second half', 'doosra aadha'), 'p'], [tr('Zip one pair', 'Ek jodi jodo'), tr('front, back', 'aage, peeche'), 'g']],
+  inputs: [{ key: 'head', label: tr('List values (1 to 8)', 'List ki values (1 se 8)'), value: '1, 2, 3, 4, 5, 6' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 1, 8, 1, 1000) }),
+  random: () => ({ head: Array.from({ length: rand(4, 8) }, (_, i) => i + 1).join(', ') }),
+  cam: { yaw: -.2, pitch: .62 }, pace: 2300,
+  code: `
+ListNode reorderList(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast.next != null
+            && fast.next.next != null) {
+        slow = slow.next;                  //@mid
+        fast = fast.next.next;             //@mid
+    }
+    ListNode cur = slow.next, back = null;
+    slow.next = null;                      //@cut
+    while (cur != null) {
+        ListNode rest = cur.next;          //@turn
+        cur.next = back;                   //@turn
+        back = cur; cur = rest;            //@turn
+    }
+    ListNode front = head;
+    while (back != null) {
+        ListNode f = front.next, b = back.next; //@zip
+        front.next = back; back.next = f;  //@zip
+        front = f; back = b;               //@zip
+    }
+    return head;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, next = inRow(n), val = (i) => (i === null ? 'null' : a[i]), zip = []; let slow = 0, fast = 0, m = null, back = null, cur = null, front = 0;
+    const at = (i) => { if (m === null) return [X(i, n + 1, 1.4), 0]; const z = zip.indexOf(i); return z >= 0 ? [X(z, n + 1, 1.4), 0] : i <= m ? [X(i + zip.length / 2, n + 1, 1.4), -1.5] : [X(n - 1 - i + zip.length / 2, n + 1, 1.4), 1.5]; };
+    const turned = (i) => i > m && (cur === null || i < cur);
+    const scene = (o = {}) => Wires(a, next, at, { tone: (i) => (o.end || zip.includes(i) ? 'g' : m === null ? (i === slow ? 'a' : i === fast ? 'b' : 'n') : i <= m ? 'a' : turned(i) ? 'p' : i === cur ? 'b' : 'n'), wire: (i) => (o.end || zip.includes(i) ? 'g' : m !== null && turned(i) ? 'p' : 'm'), left: (i) => m !== null && !o.end && i === n - 1 && !zip.includes(i) && i > m + 1, pins: o.pins });
+    while (next[fast] !== null && next[next[fast]] !== null) { S.push({ s: scene({ pins: [['SLOW', slow, 'a'], ['FAST', fast, 'b']] }), v: { slow: a[slow], fast: a[fast] }, l: 'mid', c: 'a', p: 0, t: tr('Job 1: find the middle', 'Kaam 1: middle dhoondo'), m: tr(`slow goes to ${a[next[slow]]}, fast jumps two nodes to ${a[next[next[fast]]]}.`, `slow ${a[next[slow]]} par jata hai, fast do node kood kar ${a[next[next[fast]]]} par.`) }); slow = next[slow]; fast = next[next[fast]]; }
+    m = slow; cur = next[slow]; next[slow] = null;
+    for (let first = true; cur !== null; first = false) {
+      S.push({ s: scene({ pins: [['CUR', cur, 'b'], ['BACK', back, 'p']] }), v: { cur: a[cur], back: val(back) }, l: first ? ['cut', 'turn'] : 'turn', c: 'p', p: 1, t: first ? tr(`Job 2: cut after ${a[m]}, then turn`, `Kaam 2: ${a[m]} ke baad kaato, phir ulta`) : tr(`Turn the arrow of ${a[cur]}`, `${a[cur]} ka arrow ulta karo`), m: first ? tr(`The first half ends with null now. ${a[cur]} will be the end of the turned half, so it points to <b>null</b>.`, `Pehla aadha ab null par khatam. ${a[cur]} ulte aadhe ka end banega, isliye woh <b>null</b> par.`) : tr(`${a[cur]} will point back to <b>${a[back]}</b>. The rest is remembered first.`, `${a[cur]} ab peeche <b>${a[back]}</b> par point karega. Baaki list pehle yaad rakhi hai.`) });
+      const rest = next[cur]; next[cur] = back; back = cur; cur = rest;
+    }
+    while (back !== null) {
+      const f = next[front], b = next[back];
+      S.push({ s: scene({ pins: [['FRONT', front, 'a'], ['BACK', back, 'p']] }), v: { front: a[front], back: a[back] }, l: 'zip', c: 'g', p: 2, t: tr(`Zip ${a[front]} and ${a[back]}`, `${a[front]} aur ${a[back]} jodo`), m: f === null ? tr(`${a[front]} → <b>${a[back]}</b> → null. Both rows are used up.`, `${a[front]} → <b>${a[back]}</b> → null. Dono lines khatam.`) : tr(`${a[front]} → <b>${a[back]}</b> → ${a[f]}. The old next nodes were saved in f and b.`, `${a[front]} → <b>${a[back]}</b> → ${a[f]}. Purane next nodes f aur b mein save the.`) });
+      next[front] = back; next[back] = f; zip.push(front, back); front = f; back = b;
+    }
+    const ord = walk(next, 0); zip.length = 0; zip.push(...ord);
+    S.push({ s: scene({ end: true }), v: { answer: `[${ord.map((i) => a[i]).join(', ')}]` }, l: 'done', c: 'g', t: n < 3 ? tr('Nothing had to change', 'Kuch badalna nahi pada') : tr('The zip is closed', 'Zip band ho gayi'), m: tr(`Result: <b>${ord.map((i) => a[i]).join(' → ')}</b>. ${n < 3 ? 'With one or two nodes the order is right already.' : 'The same nodes, only new arrows.'}`, `Result: <b>${ord.map((i) => a[i]).join(' → ')}</b>. ${n < 3 ? 'Ek ya do node mein order pehle se sahi hai.' : 'Wahi nodes, sirf naye arrows.'}`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Walk to the last node each time', 'Har baar last node tak chalo'), big: 'O(n²)', grow: (n) => n * n / 4, count: ({ a: { length: n } }) => { let s = 0; for (let k = n; k > 2; k -= 2) s += k; return s; } },
+  fast: { name: tr('Middle, reverse, merge', 'Middle, reverse, merge'), big: 'O(n)', grow: (n) => 1.5 * n, count: ({ a: { length: n } }) => Math.ceil(1.5 * n) },
+  why: tr('For short lists both are close. With 50,000 nodes the slow way visits more than 600 million nodes.', 'Chhoti list mein dono paas-paas hain. 50,000 nodes par slow tareeka 600 million se zyada nodes dekhta hai.'),
+});
+</script>
+</body>
+</html>

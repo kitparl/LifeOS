@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Linked List Elements · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Linked List Elements', time: 'O(n)', space: 'O(1)',
+  problem: tr('Remove every node whose value is val.', 'Jis node ki value val ho use hatao.'),
+  idea: {
+    title: tr('Broken bulbs in a string of lights', 'Jhaalar ke kharab bulb'),
+    story: tr('You check a string of lights with your hand on the last good bulb. Is the next bulb broken? Lead the wire around it, and keep your hand where it is, because the new next bulb may be broken too. Is it fine? Then move your hand on.', 'Tum jhaalar check kar rahe ho, haath last sahi bulb par. Agla bulb kharab hai? Wire uske side se nikaalo, par haath wahin rakho, kyunki naya agla bhi kharab ho sakta hai. Theek hai? Tab haath aage.'),
+    map: [[tr('Hand on the last good bulb', 'Last sahi bulb par haath'), '<b class="ta">prev</b>'], [tr('Next bulb', 'Agla bulb'), '<b class="tb">prev.next</b>'], [tr('Wire around it', 'Side se wire'), 'prev.next = prev.next.next']],
+    trick: tr('Always stand <b>one node before</b> the one you check. A list has no way back, so afterwards it would be too late.', 'Hamesha jis node ko check karna hai usse <b>ek pehle</b> khade raho. List mein peeche nahi ja sakte, baad mein der ho jayegi.'),
+    when: [tr('Delete nodes by a condition', 'Condition se nodes delete'), tr('The head may be deleted too', 'Head bhi delete ho sakta ho'), tr('A dummy node avoids special cases', 'Dummy node special cases hatata hai')],
+    trap: tr('moving prev after a removal. In 7, 7, 7 every second 7 would survive.', 'hatane ke baad prev ko aage badhana. 7, 7, 7 mein har doosra 7 bach jayega.'),
+  },
+  legend: [['a', 'prev'], ['b', tr('Checked', 'Check ho raha')], ['r', tr('Removed', 'Hataya')]],
+  badge: (i) => ['val', i.val],
+  ask: tr('What do we do with the orange node?', 'Orange node ka kya karein?'),
+  choices: [[tr('Go around it', 'Side se nikalo'), tr('it equals val', 'val ke barabar'), 'r'], [tr('Keep it, move on', 'Rakho, aage badho'), tr('it is different', 'alag hai'), 'a']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 8)', 'List ki values (0 se 8)'), value: '6, 1, 6, 6, 3, 4, 6' }, { key: 'val', label: 'val', value: '6' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 8, 1, 50), val: int(r.val, 'val', 0, 50) }),
+  random: () => ({ head: randList(rand(5, 8), 1, 4).join(', '), val: String(rand(1, 4)) }),
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode removeElements(ListNode head, int val) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode prev = dummy;                 //@init
+    while (prev.next != null) {
+        if (prev.next.val == val)          //@skip
+            prev.next = prev.next.next;    //@skip
+        else
+            prev = prev.next;              //@keep
+    }
+    return dummy.next;                     //@done
+}`,
+  run({ a, val }) {
+    const S = [], n = a.length, L = ['D', ...a], next = inRow(n + 1), out = new Set(), name = (i) => (i === null ? 'null' : i ? L[i] : 'D'); let prev = 0;
+    const at = (i) => [X(i, n + 2, 1.4), out.has(i) ? 1.8 : 0];
+    const scene = (cur, end) => Wires(L, next, at, { tone: (i) => (out.has(i) ? 'r' : !i ? 'm' : end ? 'g' : i === cur ? 'b' : i <= prev ? 'a' : 'n'), o: (i) => (out.has(i) ? .4 : 1), pins: end ? [] : [['PREV', prev, 'a']] });
+    while (next[prev] !== null) {
+      const cur = next[prev], hit = L[cur] === val;
+      S.push({ s: scene(cur), v: { prev: name(prev), 'prev.next': L[cur], val }, e: `${chip(L[cur], 'b')}${op(hit ? '=' : '≠')}${chip(val, 'r')}${op('val')}`, l: prev || cur > 1 ? (hit ? 'skip' : 'keep') : ['init', hit ? 'skip' : 'keep'], c: hit ? 'r' : 'a', p: hit ? 0 : 1,
+        t: hit ? tr(`${L[cur]} has to go`, `${L[cur]} ko hatana hai`) : tr(`${L[cur]} may stay`, `${L[cur]} rahega`),
+        m: hit ? tr(`Point ${name(prev)} straight to <b>${name(next[cur])}</b>. prev stays, because the next node is not checked yet.`, `${name(prev)} ko seedha <b>${name(next[cur])}</b> par point karo. prev wahin rahega, kyunki agla node abhi check nahi hua.`) : tr(`It is a good node, so prev moves to ${L[cur]}.`, `Yeh sahi node hai, isliye prev ${L[cur]} par jata hai.`) });
+      if (hit) { next[prev] = next[cur]; next[cur] = undefined; out.add(cur); } else prev = cur;
+    }
+    const ans = walk(next, 0).slice(1).map((i) => L[i]);
+    S.push({ s: scene(null, true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${out.size} node${out.size === 1 ? '' : 's'} removed`, `${out.size} node hataye`), m: ans.length ? tr(`Return dummy.next: <b>${ans.join(' → ')}</b>. The dummy made the first node as easy as all others.`, `dummy.next return karo: <b>${ans.join(' → ')}</b>. Dummy ki wajah se pehla node bhi baaki jaisa aasan tha.`) : tr('No node is left, so dummy.next is <b>null</b>: an empty list.', 'Koi node nahi bacha, isliye dummy.next <b>null</b> hai: khaali list.') });
+    return S;
+  },
+  unit: tr('new nodes', 'naye nodes'),
+  slow: { name: tr('Copy the good nodes', 'Sahi nodes copy karo'), big: 'O(n) memory', grow: (n) => n, count: ({ a, val }) => a.filter((x) => x !== val).length },
+  fast: { name: tr('Go around the bad ones', 'Kharab wale side se nikalo'), big: 'O(1) memory', grow: () => 1, count: () => 1 },
+  why: tr('Both look at every node once. Changing arrows needs only one extra node, the dummy.', 'Dono har node ek baar dekhte hain. Arrows badalne mein sirf ek extra node lagta hai, dummy.'),
+});
+</script>
+</body>
+</html>

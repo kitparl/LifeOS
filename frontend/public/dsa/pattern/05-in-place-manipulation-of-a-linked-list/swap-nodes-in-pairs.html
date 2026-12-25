@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swap Nodes in Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Swap Nodes in Pairs', time: 'O(n)', space: 'O(1)',
+  problem: tr('Swap every two neighbours by changing arrows, not values.', 'Har do padosi nodes ko arrows badal kar swap karo, values nahi.'),
+  idea: {
+    title: tr('Couples in a human chain', 'Human chain mein jodiyan'),
+    story: tr('People stand in a chain, each holding the next one. Two neighbours a and b want to change places. Just three hands have to let go and grab again: a takes the person after b, b takes a, and the person before them takes b.', 'Log ek chain mein khade hain, har ek agle ka haath pakde hue. Padosi a aur b jagah badalna chahte hain. Sirf teen haath chhod kar phir pakadne hain: a, b ke baad wale ko; b, a ko; aur unse pehle wala, b ko.'),
+    map: [[tr('Hand 1', 'Haath 1'), 'a.next = b.next'], [tr('Hand 2', 'Haath 2'), 'b.next = a'], [tr('Hand 3', 'Haath 3'), 'before.next = b']],
+    trick: tr('Three arrows per pair, and the order <b>1, 2, 3</b> loses nobody, because a and b both have names.', 'Har jodi mein teen arrows, aur <b>1, 2, 3</b> ke order mein koi nahi khota, kyunki a aur b dono ke naam hain.'),
+    when: [tr('Swap neighbours in a list', 'List mein padosi swap karna'), tr('Values must not be changed', 'Values badalna mana ho'), tr('Special case k = 2 of k-group', 'k-group ka special case k = 2')],
+    trap: tr('forgetting arrow 3. The pair is swapped, but the list before it still points to a, so b is lost.', 'arrow 3 bhool jana. Jodi swap ho gayi, par pehle wali list ab bhi a par hai, to b kho gaya.'),
+  },
+  legend: [['a', 'before'], ['b', 'a'], ['p', 'b']],
+  ask: tr('Which arrow changes now?', 'Ab kaunsa arrow badlega?'),
+  choices: [[tr('1: a → rest', '1: a → baaki'), 'a.next = b.next', 'b'], ['2: b → a', 'b.next = a', 'p'], ['3: before → b', 'before.next = b', 'a']],
+  inputs: [{ key: 'head', label: tr('List values (0 to 8)', 'List ki values (0 se 8)'), value: '1, 2, 3, 4, 5' }],
+  parse: (r) => ({ a: ints(r.head, 'Values', 0, 8, 0, 100) }),
+  random: () => ({ head: Array.from({ length: rand(4, 7) }, (_, i) => i + 1).join(', ') }),
+  cam: { yaw: -.2, pitch: .6 },
+  code: `
+ListNode swapPairs(ListNode head) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode before = dummy;
+    while (before.next != null
+            && before.next.next != null) {
+        ListNode a = before.next, b = a.next;
+        a.next = b.next;                   //@one
+        b.next = a;                        //@two
+        before.next = b;                   //@three
+        before = a;                        //@three
+    }
+    return dummy.next;                     //@done
+}`,
+  run({ a: list }) {
+    const S = [], n = list.length, L = ['D', ...list], next = inRow(n + 1), val = (i) => (i === null ? 'null' : L[i]), ready = new Set(); let before = 0, order = walk(next, 0), a = null, b = null, new_ = new Set();
+    const at = (i) => [X(order.indexOf(i), n + 2, 1.4), i === a || i === b ? 1.5 : 0];
+    const scene = (end) => Wires(L, next, at, { tone: (i) => (!i ? 'm' : end ? 'g' : i === a ? 'b' : i === b ? 'p' : ready.has(i) ? 'g' : 'n'), wire: (i) => (new_.has(i) ? 'y' : 'm'), left: (i) => i === a, pins: end ? [] : [['BEFORE', before, 'a'], ['A', a, 'b'], ['B', b, 'p']] });
+    while (next[before] !== null && next[next[before]] !== null) {
+      a = next[before]; b = next[a]; const V = { before: val(before), a: L[a], b: L[b] }, who = before ? L[before] : 'D';
+      S.push({ s: scene(), v: V, l: 'one', c: 'b', p: 0, t: tr(`Arrow 1: ${L[a]} → ${val(next[b])}`, `Arrow 1: ${L[a]} → ${val(next[b])}`), m: tr(`a = ${L[a]} will stand second, so it must point to what comes after ${L[b]}.`, `a = ${L[a]} doosre number par hoga, isliye use ${L[b]} ke baad wale par point karna hai.`) });
+      next[a] = next[b]; new_.add(a);
+      S.push({ s: scene(), v: V, l: 'two', c: 'p', p: 1, t: tr(`Arrow 2: ${L[b]} → ${L[a]}`, `Arrow 2: ${L[b]} → ${L[a]}`), m: tr(`Now b = ${L[b]} stands in front of ${L[a]}. Its old arrow is not needed any more, ${L[a]} has it.`, `Ab b = ${L[b]}, ${L[a]} ke aage hai. Iska purana arrow nahi chahiye, woh ${L[a]} ke paas hai.`) });
+      next[b] = a; new_.add(b);
+      S.push({ s: scene(), v: V, l: 'three', c: 'a', p: 2, t: tr(`Arrow 3: ${who} → ${L[b]}`, `Arrow 3: ${who} → ${L[b]}`), m: tr(`The list before the pair must find its new first node. Then <b>before</b> moves to ${L[a]}.`, `Jodi se pehle wali list ko naya pehla node milna chahiye. Phir <b>before</b> ${L[a]} par jata hai.`) });
+      next[before] = b; ready.add(a).add(b); before = a; a = b = null; new_ = new Set(); order = walk(next, 0);
+    }
+    const ans = order.slice(1).map((i) => L[i]), left = next[before] !== null;
+    S.push({ s: scene(true), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: left ? tr(`${L[next[before]]} has no partner and stays`, `${L[next[before]]} ka partner nahi, waisa hi rehta hai`) : n ? tr('All pairs are swapped', 'Saari jodiyan swap ho gayi') : tr('An empty list stays empty', 'Khaali list khaali hi rehti hai'), m: n ? tr(`Return dummy.next: <b>${ans.join(' → ')}</b>.`, `dummy.next return karo: <b>${ans.join(' → ')}</b>.`) : tr('dummy.next is null, so null is returned.', 'dummy.next null hai, isliye null return hota hai.') });
+    return S;
+  },
+  unit: tr('memory cells', 'memory cells'),
+  slow: { name: tr('Recursion, pair by pair', 'Recursion, jodi-jodi'), big: 'O(n) memory', grow: (n) => n / 2, count: ({ a }) => Math.floor(a.length / 2) + 1 },
+  fast: { name: tr('Loop with three names', 'Teen naam wala loop'), big: 'O(1) memory', grow: () => 3, count: () => 3 },
+  why: tr('Both take O(n) time. Recursion keeps one open call for every pair, the loop just three names.', 'Dono O(n) time lete hain. Recursion har jodi ke liye ek call khuli rakhta hai, loop sirf teen naam.'),
+});
+</script>
+</body>
+</html>
