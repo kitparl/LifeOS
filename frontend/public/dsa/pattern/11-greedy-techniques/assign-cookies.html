@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Assign Cookies · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Assign Cookies', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Each child wants a cookie of a certain size or larger. How many children can you make happy?', 'Har bachche ko ek size ya usse bada cookie chahiye. Kitne bachchon ko khush kar sakte ho?'),
+  idea: {
+    title: tr('Smallest wish, smallest cookie', 'Chhoti chahat, chhota cookie'),
+    story: tr('The children line up, the most modest one first. You take the cookies from small to large. Is this cookie enough for the first child? Then give it away. If not, it is too small for all the others too, because they want even more. Put it aside and take the next one.', 'Bachche line mein khade hain, sabse kam maangne wala pehle. Tum cookies chhote se bade order mein uthate ho. Yeh cookie pehle bachche ke liye kaafi hai? De do. Nahi? To baakiyon ke liye bhi chhota hai, kyunki woh aur zyada maangte hain. Side mein rakho aur agla uthao.'),
+    map: [[tr('First child waiting', 'Pehla bachcha'), '<b class="ta">g[child]</b>'], [tr('Cookie in your hand', 'Haath ka cookie'), '<b class="ty">s[j]</b>'], [tr('Happy: next child', 'Khush: agla bachcha'), '<b class="tg">child++</b>']],
+    trick: tr('Give the <b>smallest cookie that is enough</b>. A large one for a modest child would be missing later.', '<b>Sabse chhota jo kaafi ho</b> woh do. Kam maangne wale ko bada doge to baad mein kami padegi.'),
+    when: [tr('Match two lists', 'Do lists ko jodna'), tr('Each thing is used once', 'Har cheez ek baar use'), tr('As many matches as possible', 'Jitne zyada match ho sakein')],
+    trap: tr('taking both lists as they come. Wishes 1, 5 and cookies 5, 1: the first child eats the 5, and only <b>1 instead of 2</b> children are happy.', 'dono lists ko jaise hain waise lena. Chahat 1, 5 aur cookies 5, 1: pehla bachcha 5 kha jata hai, aur <b>2 ki jagah sirf 1</b> khush hota hai.'),
+  },
+  legend: [['a', tr('Child and wish', 'Bachcha aur chahat')], ['y', tr('Cookie in hand', 'Haath ka cookie')], ['g', tr('Happy', 'Khush')], ['r', tr('Too small', 'Bahut chhota')]],
+  badge: (i) => ['CHILDREN', i.g.length],
+  ask: tr('Is the cookie enough for the next child?', 'Kya cookie agle bachche ke liye kaafi hai?'),
+  choices: [[tr('Yes: give it', 'Haan: de do'), 's[j] ≥ g[child]', 'g'], [tr('No: put it aside', 'Nahi: side mein rakho'), 's[j] < g[child]', 'r']],
+  inputs: [{ key: 'g', label: tr('Wishes of the children (1 to 7)', 'Bachchon ki chahat (1 se 7)'), value: '5, 2, 3, 7' }, { key: 's', label: tr('Cookie sizes (up to 8)', 'Cookies ke size (8 tak)'), value: '4, 1, 6, 3, 4' }],
+  parse: (r) => ({ g: ints(r.g, 'Wishes', 1, 7, 1, 99).sort((a, b) => a - b), s: ints(r.s, 'Cookies', 0, 8, 1, 99).sort((a, b) => a - b) }),
+  random: () => ({ g: randList(rand(3, 5), 1, 9).join(', '), s: randList(rand(4, 6), 1, 9).join(', ') }),
+  cam: { yaw: -.12, pitch: .5 }, pace: 1900,
+  code: `
+int findContentChildren(int[] g, int[] s) {
+    Arrays.sort(g);                        //@init
+    Arrays.sort(s);                        //@init
+    int child = 0;                         //@init
+    for (int cookie : s) {
+        if (child == g.length) break;      //@full
+        if (cookie >= g[child])            //@give,small
+            child++;                       //@give
+    }
+    return child;                          //@done
+}`,
+  run({ g, s }) {
+    const S = [], n = g.length, m = s.length, top = Math.max(...g, ...s), got = new Map(), out = new Set(); let child = 0;
+    const size = (v) => .55 + (.55 * v) / top;
+    const scene = (j, o = {}) => [
+      ...g.map((v, i) => Box(`c${i}`, X(i, n, 1.5), 0, -1.3, v, i < child ? 'g' : i === child && j != null ? 'a' : 'n', { w: .8, h: .55 + (1.1 * v) / top, d: .7 })), Text('gt', X(0, n, 1.5) - 1.7, .3, -1.3, 'WISHES', 'm', { size: .34 }), m > 0 && Text('st', X(0, m, 1.3) - 1.6, .3, 1.7, 'COOKIES', 'm', { size: .34 }),
+      ...s.map((v, i) => { const w = got.get(i), r = size(v), on = w != null; return Ball(`k${i}`, on ? X(w, n, 1.5) : X(i, m, 1.3), on ? .05 : out.has(i) ? -.1 : .1, on ? -.35 : 1.7, v, on ? 'g' : out.has(i) ? 'r' : i === j ? 'y' : 'n', { w: r, h: r, d: r, note: true, o: out.has(i) ? .35 : 1 }); }),
+      o.go && Link('give', `k${j}`, `c${child}`, o.ok ? 'g' : 'r', { bend: .7, flow: o.ok, dash: !o.ok, tell: true }),
+    ];
+    S.push({ s: scene(null), v: { children: n, cookies: m }, l: 'init', c: 'n', t: tr('Sort wishes and cookies', 'Chahat aur cookies sort karo'), m: m ? tr('The most modest child stands on the left, the smallest cookie lies on the left.', 'Sabse kam maangne wala bachcha left mein, sabse chhota cookie bhi left mein.') : tr('There is no cookie at all.', 'Ek bhi cookie nahi hai.') });
+    for (let j = 0; j < m; j++) {
+      if (child === n) { S.push({ s: scene(null), v: { child, happy: child }, l: 'full', c: 'g', t: tr('Every child has a cookie', 'Har bachche ko cookie mil gaya'), m: tr('The other cookies are not needed.', 'Baaki cookies ki zaroorat nahi.') }); break; }
+      const ok = s[j] >= g[child];
+      S.push({ s: scene(j, { go: true, ok }), v: { cookie: s[j], 'g[child]': g[child], happy: child + (ok ? 1 : 0) }, e: `${chip(s[j], 'y')} ${ok ? '≥' : '&lt;'} ${chip(g[child], 'a')}`, l: ok ? 'give' : 'small', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Cookie ${s[j]} makes the child with wish ${g[child]} happy`, `Cookie ${s[j]} se chahat ${g[child]} wala khush`) : tr(`Cookie ${s[j]} is too small`, `Cookie ${s[j]} bahut chhota hai`),
+        m: ok ? tr('It is the smallest one that is enough, so the larger ones stay for the others.', 'Yeh sabse chhota hai jo kaafi hai, isliye bade doosron ke liye bachte hain.') : tr(`This child wants ${g[child]}. All children behind want at least as much, so nobody can use it.`, `Yeh bachcha ${g[child]} chahta hai. Peeche wale kam se kam utna hi, isliye yeh kisi ke kaam ka nahi.`) });
+      if (ok) got.set(j, child++); else out.add(j);
+    }
+    S.push({ s: scene(null), v: { answer: child }, l: 'done', c: child ? 'g' : 'r', t: tr(`${child} happy ${child === 1 ? 'child' : 'children'}`, `${child} khush bachche`), m: child < n ? tr(`For wish ${g[child]} there was no cookie large enough left.`, `Chahat ${g[child]} ke liye itna bada cookie nahi bacha.`) : tr('Nobody goes away empty.', 'Koi khaali haath nahi jata.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 1e3, 3e4], unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Try every way to give', 'Baantne ka har tareeka'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ s }) => { let f = 1; for (let i = 2; i <= s.length; i++) f *= i; return f; } },
+  fast: { name: tr('Sort both, walk once', 'Dono sort, ek baar chalo'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: (_, S) => S.filter((x) => x.p != null).length },
+  why: tr('After sorting, each cookie is taken into the hand only once.', 'Sort ke baad har cookie sirf ek baar haath mein aata hai.'),
+});
+</script>
+</body>
+</html>

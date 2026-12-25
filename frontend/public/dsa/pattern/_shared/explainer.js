@@ -168,6 +168,12 @@ function ranges(s, name, min, max, top, least = 0) {
     return [+m[1], +m[2]];
   });
 }
+/** "10-20, 30-5" as [[10, 20], [30, 5]]. Unlike `ranges`, the second number may be the smaller one. */
+function pairs(s, name, min, max, lo, hi) {
+  const parts = s.trim() ? s.split(',').map((p) => p.trim().match(/^(\d+)\s*-\s*(\d+)$/)) : [];
+  if (parts.length < min || parts.length > max || parts.includes(null)) throw bad(`${name}: enter ${min} to ${max} pairs like 10-20, 30-5.`, `${name}: ${min} se ${max} jodi daalo, jaise 10-20, 30-5.`);
+  return parts.map((m) => [int(m[1], name, lo, hi), int(m[2], name, lo, hi)]);
+}
 /** Returns the list, or fails when it does not go from small to big. */
 function sorted(a, name) {
   if (a.some((x, i) => i && x < a[i - 1])) throw bad(`${name} must go from small to big.`, `${name} chhote se bade order mein hona chahiye.`);
@@ -481,7 +487,7 @@ function Explainer(L) {
     for (let i = 0; i < 8; i++) c.push(raw((i & 1 ? hi : lo)[0], (i & 2 ? hi : lo)[1], (i & 4 ? hi : lo)[2]));
     const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const top = 46, bottom = 34, side = 20;
-    S = Math.min((W - 2 * side) / Math.max(1, x1 - x0), (H - top - bottom) / Math.max(1, y1 - y0), 78);
+    S = Math.max(2, Math.min((W - 2 * side) / Math.max(1, x1 - x0), (H - top - bottom) / Math.max(1, y1 - y0), 78));
     ox = W / 2 - (S * (x0 + x1)) / 2; oy = top + (H - top - bottom) / 2 - (S * (y0 + y1)) / 2;
   }
   const css = (c, k = 1, a = 1) => `rgba(${c.map((v) => Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k))).join()},${a})`;

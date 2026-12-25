@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Swap · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Swap', time: 'O(n)', space: 'O(1)',
+  problem: tr('You may swap two digits once. What is the largest number you can get?', 'Ek baar do digits badal sakte ho. Sabse bada number kaunsa banega?'),
+  idea: {
+    title: tr('The best player in front', 'Best player sabse aage'),
+    story: tr('Players stand in a row, and the front places count most. You may change two of them once. Walk from the front: is there a better player somewhere behind this one? The first time the answer is yes, swap in the best one. If the best one exists twice, take the one farther back, because then the weaker player lands farther back.', 'Players line mein khade hain, aur aage ki jagah sabse zyada ginti hai. Ek baar do ko badal sakte ho. Aage se chalo: kya is player ke peeche koi behtar hai? Pehli baar haan mile to sabse achhe wale se badlo. Agar best do baar hai, to peeche wala lo, taaki kamzor player zyada peeche jaye.'),
+    map: [[tr('Last place of a digit', 'Digit ki aakhri jagah'), '<b class="tb">last[d]</b>'], [tr('A better one is behind', 'Peeche behtar hai'), '<b class="ty">last[d] &gt; i</b>'], [tr('One swap, then stop', 'Ek swap, phir ruko'), 'swap(i, last[d])']],
+    trick: tr('The <b>first</b> digit that can be improved decides. A gain in front is worth more than anything behind it.', '<b>Pehla</b> digit jo behtar ho sakta hai wahi decide karta hai. Aage ka fayda peeche ki har cheez se bada hai.'),
+    when: [tr('One single change is allowed', 'Sirf ek badlav allowed'), tr('Front places weigh more', 'Aage ki jagah zyada bhaari'), tr('Digits 0 to 9: a small table', 'Digits 0 se 9: chhoti table')],
+    trap: tr('taking the first 9 instead of the last. From 1993 you would get 9193, but with the last 9 it is <b>9913</b>.', 'aakhri ki jagah pehla 9 lena. 1993 se 9193 banega, par aakhri 9 se <b>9913</b>.'),
+  },
+  legend: [['y', tr('Digit we test', 'Jo digit dekh rahe')], ['b', tr('Better digit behind', 'Peeche behtar digit')], ['a', tr('Already good', 'Pehle se sahi')]],
+  badge: (i) => ['NUMBER', i.num],
+  ask: tr('Is there a larger digit behind this one?', 'Kya is digit ke peeche bada digit hai?'),
+  choices: [[tr('No: it stays', 'Nahi: rehne do'), tr('go on', 'aage badho'), 'a'], [tr('Yes: swap', 'Haan: badlo'), tr('with the last largest', 'aakhri sabse bade se'), 'b']],
+  inputs: [{ key: 'num', label: tr('Number (up to 8 digits)', 'Number (8 digits tak)'), value: '9838812' }],
+  parse: (r) => ({ num: String(int(r.num, 'Number', 0, 99999999)) }),
+  random: () => ({ num: String(rand(0, 2) ? rand(1000, 9999999) : +[9, 9, 8, 7, rand(1, 7), rand(5, 8), rand(5, 9)].join('')) }),
+  cam: { yaw: -.16, pitch: .36 }, pace: 2000,
+  code: `
+int maximumSwap(int num) {
+    char[] a = String.valueOf(num).toCharArray();
+    int[] last = new int[10];              //@init
+    for (int i = 0; i < a.length; i++)     //@init
+        last[a[i] - '0'] = i;              //@init
+    for (int i = 0; i < a.length; i++)
+        for (int d = 9; d > a[i] - '0'; d--) //@keep,swap
+            if (last[d] > i) {             //@keep,swap
+                char t = a[i];             //@swap
+                a[i] = a[last[d]];         //@swap
+                a[last[d]] = t;            //@swap
+                return Integer.parseInt(new String(a)); //@swap,after
+            }
+    return num;                            //@done
+}`,
+  run({ num }) {
+    const S = [], a = [...num].map(Number), n = a.length, order = a.map((_, i) => i), last = Array(10).fill(0); a.forEach((d, i) => { last[d] = i; });
+    const scene = (o = {}) => { const { i, j, swap, res } = o, row = swap ? order.map((q) => (q === i ? j : q === j ? i : q)) : order; return [
+      ...row.map((q, k) => Box(`d${q}`, X(k, n), 0, 0, a[q], res && (q === i || q === j) ? 'g' : k === i && i != null ? 'y' : i != null && k < i ? 'a' : 'n', { h: .5 + a[q] * .2, d: .75, ...(j != null && q === j && !swap ? { told: 'b' } : {}) })),
+      ...row.map((_, k) => Text(`i${k}`, X(k, n), -.1, .75, k)), !swap && i != null && j != null && a.filter((d, k) => d === a[j] && k > i).length > 1 && Text('l', X(j, n), .85 + a[j] * .2, 0, 'the last one', 'b', { size: .3, tell: true }),
+    ]; };
+    S.push({ s: scene(), v: { number: num }, l: 'init', c: 'n', t: tr('The bars show the digits', 'Bars digits dikhate hain'), m: tr('A perfect number would go down like stairs. We look for the first place where a larger digit stands somewhere behind.', 'Best number seedhiyon ki tarah neeche jata hai. Hum pehli jagah dhoondte hain jiske peeche bada digit ho.') });
+    for (let i = 0; i < n; i++) {
+      let d = 9; while (d > a[i] && last[d] <= i) d--;
+      if (d === a[i]) { S.push({ s: scene({ i }), v: { i, digit: a[i] }, l: 'keep', c: 'a', p: 0, t: tr(`${a[i]} stays`, `${a[i]} rehne do`), m: i === n - 1 ? tr('Nothing stands behind the last digit.', 'Aakhri digit ke peeche kuch nahi.') : tr(`Behind it there is no digit larger than ${a[i]}. A swap here would not help.`, `Peeche ${a[i]} se bada koi digit nahi. Yahan swap se fayda nahi.`) }); continue; }
+      const j = last[d], b = [...a]; [b[i], b[j]] = [b[j], b[i]]; const res = String(+b.join('')), first = a.findIndex((x, k) => k > i && x === d), other = [...a]; [other[i], other[first]] = [other[first], other[i]];
+      S.push({ s: scene({ i, j }), v: { i, digit: a[i], larger: d, 'last[d]': j }, e: `${chip(a[i], 'y')}${op('and', 'aur')}${chip(d, 'b')}`, l: 'swap', c: 'b', p: 1, t: tr(`Yes: swap ${a[i]} with ${d}`, `Haan: ${a[i]} ko ${d} se badlo`), m: first !== j ? tr(`${d} exists more than once. The last one gives ${res}, the first one only ${other.join('')}.`, `${d} ek se zyada baar hai. Aakhri wala ${res} deta hai, pehla sirf ${other.join('')}.`) : tr(`${d} is the largest digit behind it. No later swap can bring more than this.`, `${d} peeche ka sabse bada digit hai. Baad ka koi swap isse zyada nahi de sakta.`) });
+      S.push({ s: scene({ i, j, swap: true, res: true }), v: { answer: res }, l: 'after', c: 'g', t: tr(`Result: ${res}`, `Result: ${res}`), m: tr(`${num} became ${res}. The one swap is used, so we stop.`, `${num} se ${res} bana. Ek swap ho gaya, isliye ruk jao.`) });
+      return S;
+    }
+    S.push({ s: scene(), v: { answer: num }, l: 'done', c: 'g', t: tr(`${num} is already the largest`, `${num} pehle se sabse bada hai`), m: tr('The digits never go up, so no swap can help.', 'Digits kabhi upar nahi jate, isliye koi swap madad nahi karta.') });
+    return S;
+  },
+  sizes: [3, 5, 8, 10, 100, 1e3], unit: tr('swaps or digits checked', 'swaps ya digits dekhe'),
+  slow: { name: tr('Try every swap', 'Har swap try karo'), big: 'O(n²)', grow: (n) => (n * (n - 1)) / 2, count: ({ num }) => (num.length * (num.length - 1)) / 2 },
+  fast: { name: tr('Last place of each digit', 'Har digit ki aakhri jagah'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('The table needs only 10 cells, one for each digit.', 'Table mein sirf 10 cells hain, har digit ka ek.'),
+});
+</script>
+</body>
+</html>

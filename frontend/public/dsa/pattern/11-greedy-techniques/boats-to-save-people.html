@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boats to Save People · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Boats to Save People', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('A boat takes at most 2 people and a limited weight. How few boats are enough?', 'Ek boat mein max 2 log aur limited weight. Kam se kam kitni boats chahiye?'),
+  idea: {
+    title: tr('Who can sit next to the heaviest?', 'Sabse bhaari ke saath kaun baithe?'),
+    story: tr('People wait at the shore, sorted by weight. The heaviest person needs a boat in any case. The only question is whether someone can come along. Ask the lightest person. If even the lightest is too much, then nobody fits, and the heaviest person goes alone.', 'Log kinare par weight ke order mein khade hain. Sabse bhaari ko boat to chahiye hi. Sawaal bas yeh hai ki kya koi saath aa sakta hai. Sabse halke se poocho. Agar woh bhi zyada pad jaye, to koi nahi aa sakta aur bhaari akela jata hai.'),
+    map: [[tr('Lightest person', 'Sabse halka'), '<b class="ta">lo</b>'], [tr('Heaviest person', 'Sabse bhaari'), '<b class="tb">hi</b>'], [tr('Boat holds both', 'Boat dono ko sambhale'), '<b class="tg">sum &lt;= limit</b>']],
+    trick: tr('The heaviest <b>always leaves</b>. If the lightest fits too, taking him along costs nothing.', 'Sabse bhaari <b>hamesha jata hai</b>. Halka bhi aa jaye to use le jaana free hai.'),
+    when: [tr('Pairs with a limit', 'Limit ke saath jodi'), tr('The order does not matter, so you may sort', 'Order matter nahi karta, isliye sort kar sakte ho'), tr('At most 2 in a group', 'Ek group mein max 2')],
+    trap: tr('filling boats in the given order. With 3, 1, 2 and limit 4 that is fine, but with 1, 2, 3, 4 and limit 5 it needs <b>3 boats instead of 2</b>.', 'diye hue order mein boats bharna. 3, 1, 2 aur limit 4 mein chalta hai, par 1, 2, 3, 4 aur limit 5 mein <b>2 ki jagah 3 boats</b> lagti hain.'),
+  },
+  legend: [['a', tr('Lightest', 'Sabse halka')], ['b', tr('Heaviest', 'Sabse bhaari')], ['g', tr('On a boat', 'Boat par')]],
+  badge: (i) => ['LIMIT', i.lim],
+  ask: tr('Can the lightest sit with the heaviest?', 'Kya sabse halka, bhaari ke saath baith sakta hai?'),
+  choices: [[tr('Yes, both go', 'Haan, dono jate hain'), 'sum ≤ limit', 'g'], [tr('No, heaviest goes alone', 'Nahi, bhaari akela'), 'sum > limit', 'b']],
+  inputs: [{ key: 'people', label: tr('Weights (1 to 8)', 'Weights (1 se 8)'), value: '3, 5, 2, 4, 1, 2' }, { key: 'limit', label: tr('Limit of a boat', 'Boat ki limit'), value: '5' }],
+  parse(r) { const lim = int(r.limit, 'Limit', 1, 30000), a = ints(r.people, 'Weights', 1, 8, 1, 30000).sort((x, y) => x - y); if (a.at(-1) > lim) throw bad(`Nobody may be heavier than the limit ${lim}.`, `Koi bhi limit ${lim} se bhaari nahi ho sakta.`); return { a, lim }; },
+  random() { const l = rand(6, 12); return { people: randList(rand(5, 8), 1, l).join(', '), limit: String(l) }; },
+  cam: { yaw: -.12, pitch: .55 }, pace: 2000,
+  code: `
+int numRescueBoats(int[] people, int limit) {
+    Arrays.sort(people);                   //@init
+    int lo = 0, hi = people.length - 1;    //@init
+    int boats = 0;
+    while (lo <= hi) {
+        if (people[lo] + people[hi] <= limit) //@both,one
+            lo++;           // the lightest too //@both
+        hi--;               // the heaviest     //@both,one,last
+        boats++;                           //@both,one,last
+    }
+    return boats;                          //@done
+}`,
+  run({ a, lim }) {
+    const S = [], n = a.length, plan = [], seat = new Map();
+    for (let lo = 0, hi = n - 1; lo <= hi; hi--) { const both = lo < hi && a[lo] + a[hi] <= lim; plan.push(both ? [hi, lo++] : [hi]); }
+    const cols = Math.min(4, plan.length), at = (k) => [X(k % cols, cols, 2.5), 1.1 + Math.floor(k / cols) * 1.75], high = (v) => .55 + (.85 * v) / a.at(-1);
+    const scene = (lo, hi, k, end) => [
+      Tile('shore', 0, -1.7, n * 1.08 + .4, 1.2, 'n'),
+      ...a.map((v, i) => { const s = seat.get(i), on = s != null, [x, z] = on ? at(s) : [X(i, n), -1.7]; return Box(`p${i}`, on ? x + (plan[s][0] === i ? -.48 : .48) : x, on ? .1 : 0, z, v, on ? 'g' : i === hi ? 'b' : i === lo ? 'a' : 'n', { h: high(v), w: .8, d: .7 }); }),
+      ...plan.slice(0, k + (end ? 0 : 1)).map((g, q) => { const [x, z] = at(q); return Tile(`boat${q}`, x, z, 2.15, 1.1, q < k ? 'g' : 'p', { t: q < k ? `${g.reduce((s, i) => s + a[i], 0)} of ${lim}` : `limit ${lim}` }); }),
+      !end && lo < hi && Pin('lo', X(lo, n), high(a[lo]), -1.7, 'LIGHT', 'a'), !end && hi != null && Pin('hi', X(hi, n), high(a[hi]), -1.7, 'HEAVY', 'b'),
+    ];
+    S.push({ s: scene(null, null, 0, true), v: { limit: lim, boats: 0 }, l: 'init', c: 'n', t: tr('Line up by weight', 'Weight ke order mein khade karo'), m: tr(`${n} ${n > 1 ? 'people wait' : 'person waits'}. Every boat takes at most 2 people and ${lim} kilos.`, `${n} log intezaar mein hain. Har boat max 2 log aur ${lim} kilo leti hai.`) });
+    let lo = 0;
+    plan.forEach((g, k) => {
+      const hi = g[0], sum = a[lo] + a[hi], both = g.length > 1, last = lo === hi, v = { lightest: a[lo], heaviest: a[hi], boats: k };
+      if (last) S.push({ s: scene(lo, hi, k), v, l: 'last', c: 'b', t: tr(`Only ${a[hi]} is left`, `Sirf ${a[hi]} bacha`), m: tr('One person, one boat.', 'Ek insaan, ek boat.') });
+      else S.push({ s: scene(lo, hi, k), v, e: `${chip(a[lo], 'a')} + ${chip(a[hi], 'b')} = ${sum} ${both ? '≤' : '&gt;'} ${chip(lim, 'p')}`, l: both ? 'both' : 'one', c: both ? 'g' : 'b', p: both ? 0 : 1, t: both ? tr(`${a[lo]} and ${a[hi]} share a boat`, `${a[lo]} aur ${a[hi]} ek boat mein`) : tr(`${a[hi]} goes alone`, `${a[hi]} akela jata hai`),
+        m: both ? tr('The heaviest needs this boat anyway, so the free seat is used.', 'Bhaari ko yeh boat waise bhi chahiye thi, to khaali seat bhi use ho gayi.') : tr(`Even the lightest is too much for ${a[hi]}. So no other person would fit either.`, `${a[hi]} ke saath sabse halka bhi zyada hai. To koi aur bhi nahi aa sakta.`) });
+      g.forEach((i) => seat.set(i, k)); if (both) lo++;
+    });
+    const B = plan.length;
+    S.push({ s: scene(null, null, B, true), v: { answer: B }, l: 'done', c: 'g', t: tr(`${B} boat${B > 1 ? 's' : ''}`, `${B} boat${B > 1 ? 's' : ''}`), m: tr('Each boat carried the heaviest person who was left, and a second one whenever that was possible.', 'Har boat bache hue sabse bhaari ko le gayi, aur jab bhi ho saka ek aur ko.') });
+    return S;
+  },
+  unit: tr('pairs weighed', 'jodi tauli'),
+  slow: { name: tr('Try every pairing', 'Har jodi try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Sort and take the two ends', 'Sort karo, dono sire lo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  sizes: [4, 6, 8, 10, 1e3, 5e4],
+  why: tr('Should we keep the lightest for person X? Then X has a partner, but the heaviest goes alone. That is the same number of boats.', 'Kya sabse halke ko X ke liye bachayein? Tab X ko saathi milega, par bhaari akela jayega. Boats utni hi rahengi.'),
+});
+</script>
+</body>
+</html>

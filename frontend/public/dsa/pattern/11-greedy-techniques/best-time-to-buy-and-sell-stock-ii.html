@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Best Time to Buy and Sell Stock II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Best Time to Buy and Sell Stock II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Buy and sell as often as you like, with at most one share at a time. How much can you earn?', 'Jitni baar chaho kharido aur becho, ek baar mein max ek share. Kitna kama sakte ho?'),
+  idea: {
+    title: tr('A coin for each step up', 'Har upar ke kadam par sikka'),
+    story: tr('Walk over the price curve like over hills. For every meter you go up you get a coin. Going down costs nothing, because you simply hold no share on that day. A long climb from 1 to 6 brings 5 coins. It does not matter whether you count it as one big climb or day by day.', 'Price ki line par pahadi ki tarah chalo. Har meter upar jaane par ek sikka milta hai. Neeche jaana free hai, kyunki us din tumhare paas share hi nahi. 1 se 6 tak ki lambi chadhai 5 sikke deti hai. Ek badi chadhai gino ya din ke hisaab se, farak nahi.'),
+    map: [[tr('Price goes up', 'Price upar jata hai'), tr('Take <b class="ta">the difference</b>', '<b class="ta">Farak</b> le lo')], [tr('Price goes down', 'Price neeche jata hai'), tr('Hold no share', 'Share mat rakho')], [tr('All coins', 'Saare sikke'), '<b class="tg">profit</b>']],
+    trick: tr('(3 − 1) + (6 − 3) is the same as <b>6 − 1</b>. So looking at one day at a time is enough.', '(3 − 1) + (6 − 3) wahi hai jo <b>6 − 1</b>. Isliye ek ek din dekhna kaafi hai.'),
+    when: [tr('Any number of trades', 'Jitne chaho trades'), tr('No fee and no waiting day', 'Fee nahi, rukne ka din nahi'), tr('Only the total is asked', 'Sirf total poocha hai')],
+    trap: tr('buying at the lowest and selling at the highest price only. In 1, 5, 3, 6 that brings 5, but two trades bring <b>7</b>.', 'sirf sabse kam par kharidna aur sabse zyada par bechna. 1, 5, 3, 6 mein 5 milta hai, par do trades se <b>7</b>.'),
+  },
+  legend: [['y', tr('Today', 'Aaj')], ['a', tr('Step up: coins', 'Upar: sikke')], ['r', tr('Step down', 'Neeche')]],
+  badge: (i) => ['DAYS', i.a.length],
+  ask: tr('From yesterday to today: what do we do?', 'Kal se aaj: kya karein?'),
+  choices: [[tr('Up: take the difference', 'Upar: farak lo'), tr('today > yesterday', 'aaj > kal'), 'a'], [tr('Not up: skip', 'Upar nahi: chhodo'), tr('today ≤ yesterday', 'aaj ≤ kal'), 'r']],
+  inputs: [{ key: 'prices', label: tr('Prices (1 to 10)', 'Prices (1 se 10)'), value: '7, 1, 3, 6, 4, 5' }],
+  parse: (r) => ({ a: ints(r.prices, 'Prices', 1, 10, 0, 10000) }),
+  random: () => ({ prices: randList(rand(5, 8), 1, 12).join(', ') }),
+  cam: { yaw: -.14, pitch: .32 }, pace: 1800,
+  code: `
+int maxProfit(int[] prices) {
+    int profit = 0;                        //@init
+    for (int i = 1; i < prices.length; i++) {
+        if (prices[i] > prices[i - 1])     //@up,down
+            profit += prices[i] - prices[i - 1]; //@up
+    }
+    return profit;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, lo = Math.min(...a), span = Math.max(1, Math.max(...a) - lo), G = Math.min(1.5, 10.5 / n), h = (v) => .55 + (2.1 * (v - lo)) / span; let sum = 0;
+    const scene = (i, end) => [
+      ...a.map((v, k) => Box(`d${k}`, X(k, n, G), 0, 0, v, k === i ? 'y' : 'n', { w: Math.min(1, G - .15), h: h(v), d: .6, note: true })), ...a.map((_, k) => Text(`i${k}`, X(k, n, G), -.1, .65, `day ${k}`, 'm', { size: .26 })),
+      ...a.slice(1).map((v, k) => { const up = v > a[k], on = end ? up : i != null && k + 1 <= i, now = k + 1 === i; return on ? Link(`s${k}`, [X(k, n, G), h(a[k]) + .12, 0], [X(k + 1, n, G), h(v) + .12, 0], up ? 'a' : 'r', { flow: now || end, bend: .001, fade: now || end ? 1 : .5, ...(now ? { tell: true } : {}) }) : null; }),
+      ...a.slice(1).map((v, k) => (v > a[k] && (end || (i != null && k + 1 <= i)) ? Ball(`c${k}`, X(k + .5, n, G), .1, 2.8, `+${v - a[k]}`, end ? 'g' : k + 1 === i ? 'y' : 'a', { w: .85, h: .85, d: .85, ...(k + 1 === i ? { tell: true } : {}) }) : null)),
+      Text('sum', X(0, n, G) - 1.3, .1, 2.8, `PROFIT ${sum}`, 'g', { size: .36 }),
+    ];
+    S.push({ s: scene(null), v: { profit: 0 }, l: 'init', c: 'n', t: tr('Prices as hills', 'Prices pahadi ki tarah'), m: n > 1 ? tr('We compare each day with the day before. The coins we collect lie in front.', 'Har din ko pichhle din se compare karte hain. Jama kiye sikke aage rakhte hain.') : tr('With one day there is nothing to earn.', 'Ek din mein kuch nahi kama sakte.') });
+    for (let i = 1; i < n; i++) {
+      const d = a[i] - a[i - 1], up = d > 0, run2 = up && i > 1 && a[i - 1] > a[i - 2]; let s0 = i; while (s0 > 0 && a[s0 - 1] < a[s0]) s0--;
+      S.push({ s: scene(i), v: { yesterday: a[i - 1], today: a[i], profit: sum + Math.max(0, d) }, e: `${chip(a[i], 'y')} − ${a[i - 1]} = ${chip(d, up ? 'a' : 'r')}`, l: up ? 'up' : 'down', c: up ? 'a' : 'r', p: up ? 0 : 1, t: up ? tr(`Up by ${d}: take it`, `${d} upar: le lo`) : d ? tr(`Down by ${-d}: hold nothing`, `${-d} neeche: kuch mat rakho`) : tr('Same price: nothing to earn', 'Same price: kuch nahi milta'),
+        m: up ? (run2 ? tr(`We simply keep the share. Together it is the climb from ${a[s0]} to ${a[i]}, that is ${a[i] - a[s0]}.`, `Share bas rakhe rehte hain. Milakar ${a[s0]} se ${a[i]} ki chadhai, yani ${a[i] - a[s0]}.`) : tr(`Bought for ${a[i - 1]}, now worth ${a[i]}.`, `${a[i - 1]} mein kharida, ab ${a[i]} ka hai.`)) : d ? tr('We knew the prices, so we sold before this day.', 'Prices pata the, isliye is din se pehle bech diya.') : tr('Holding or not makes no difference.', 'Rakho ya na rakho, farak nahi.') });
+      if (up) sum += d;
+    }
+    S.push({ s: scene(null, true), v: { answer: sum }, l: 'done', c: 'g', t: tr(`Profit: ${sum}`, `Profit: ${sum}`), m: sum ? tr('Every step up is in our pocket and no step down. More is not possible.', 'Har upar ka kadam jeb mein hai, neeche ka koi nahi. Isse zyada possible nahi.') : tr('The price never goes up, so it is best not to buy at all.', 'Price kabhi upar nahi jata, isliye na kharidna hi sabse achha.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e4, 1e6], unit: tr('choices', 'choices'),
+  slow: { name: tr('Buy, sell or wait: try all', 'Kharido, becho, ruko: sab try'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Add up the steps up', 'Upar ke kadam jodo'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length - 1 },
+  why: tr('This only works because trading is free. With a fee, small steps would not pay off.', 'Yeh tabhi chalta hai jab trade free ho. Fee ho to chhote kadam ka fayda nahi.'),
+});
+</script>
+</body>
+</html>

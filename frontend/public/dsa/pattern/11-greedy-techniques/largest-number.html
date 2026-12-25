@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Largest Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Largest Number', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Put the numbers next to each other in the best order, so that the joined number is as large as possible.', 'Numbers ko sabse achhe order mein saath rakho, taaki juda hua number sabse bada ho.'),
+  idea: {
+    title: tr('Try both ways', 'Dono tarah se dekho'),
+    story: tr('Which card comes first, 3 or 30? As numbers 30 is larger, but that does not help. Just put them on the table both ways: 330 or 303. Now you see it: 3 must stand first. Do the same with every pair of neighbours. When no pair wants to change any more, the whole row is right.', 'Kaunsa card pehle, 3 ya 30? Number ke hisaab se 30 bada hai, par isse madad nahi. Bas dono tarah se table par rakho: 330 ya 303. Ab dikhta hai: 3 pehle aana chahiye. Har padosi jodi ke saath yahi karo. Jab koi jodi badalna na chahe, poori line sahi hai.'),
+    map: [[tr('One way', 'Ek tarah'), '<b class="ta">x + y</b>'], [tr('The other way', 'Doosri tarah'), '<b class="tb">y + x</b>'], [tr('Own rule for sorting', 'Sort ka apna rule'), '(y + x).compareTo(x + y)']],
+    trick: tr('Both joined texts have the <b>same length</b>. So comparing them as text is the same as comparing them as numbers.', 'Dono jude texts ki <b>lambai same</b> hai. Isliye text ki tarah compare karna number jaisa hi hai.'),
+    when: [tr('Order things to join them', 'Jodne ke liye order'), tr('Normal sorting gives the wrong order', 'Normal sort galat order deta hai'), tr('A rule for two is enough', 'Do ka rule kaafi hai')],
+    trap: tr('sorting as text from large to small. 30 would come before 3 and give 303. The right answer is <b>330</b>.', 'text ki tarah bade se chhota sort karna. 30, 3 se pehle aata hai aur 303 banta hai. Sahi answer <b>330</b> hai.'),
+  },
+  legend: [['a', tr('Stands on the left', 'Left mein')], ['b', tr('Stands on the right', 'Right mein')], ['g', tr('Larger', 'Bada')]],
+  badge: (i) => ['CARDS', i.a.length],
+  ask: tr('Which joined number is larger?', 'Kaunsa juda hua number bada hai?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 6)', 'Numbers (1 se 6)'), value: '30, 3, 34, 9' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 6, 0, 99999).map(String) }),
+  random: () => ({ nums: shuffle([rand(1, 9), 11 * rand(1, 9), 10 * rand(1, 9), rand(10, 99), rand(100, 999)]).slice(0, rand(4, 5)).join(', ') }),
+  cam: { yaw: -.1, pitch: .56 }, pace: 2200,
+  code: `
+String largestNumber(int[] nums) {
+    String[] a = new String[nums.length];
+    for (int i = 0; i < a.length; i++)     //@init
+        a[i] = String.valueOf(nums[i]);    //@init
+    Arrays.sort(a, (x, y) ->               //@keep,swap,same
+        (y + x).compareTo(x + y));         //@keep,swap,same
+    if (a[0].equals("0")) return "0";      //@zero
+    return String.join("", a);             //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, ord = a.map((_, i) => i), long = Math.max(...a.map((x) => x.length)), w = Math.max(.9, long * .42 + .4), G = w + .18;
+    const scene = (j, end) => {
+      const x = j == null ? null : ord[j - 1], y = j == null ? null : ord[j], U = Math.min(.8, 9 / (2 * long)), W = (t) => t.length * U, tot = j == null ? 0 : W(a[x]) + W(a[y]), xy = j == null ? 0 : a[x] + a[y] > a[y] + a[x] ? 1 : a[x] + a[y] < a[y] + a[x] ? -1 : 0;
+      const pair = (id, p, q, cp, cq, z, win) => [Box(`${id}1`, -tot / 2 + W(a[p]) / 2, 0, z, a[p], cp, { w: W(a[p]) - .06, h: .42, d: .72, note: true, tell: false }), Box(`${id}2`, tot / 2 - W(a[q]) / 2, 0, z, a[q], cq, { w: W(a[q]) - .06, h: .42, d: .72, note: true }), Tile(`${id}t`, 0, z, tot + .25, .95, 'n', win ? { told: 'g' } : {}), win && Text(`${id}w`, tot / 2 + 1.1, .25, z, 'LARGER', 'g', { size: .36, tell: true })];
+      return [
+        ...ord.map((q, k) => Box(`c${q}`, X(k, n, G), 0, -1.6, a[q], end ? 'g' : q === x ? 'a' : q === y ? 'b' : 'n', { w, h: .8, d: .7 })),
+        ...(j == null ? [] : [...pair('f', x, y, 'a', 'b', .3, xy > 0), ...pair('s', y, x, 'b', 'a', 1.75, xy < 0)]),
+      ];
+    };
+    S.push({ s: scene(null), v: { cards: n }, l: 'init', c: 'n', t: tr('Numbers as cards', 'Numbers cards ki tarah'), m: n > 1 ? tr('We always compare two neighbours. Java does the same inside its sort, with our rule.', 'Hamesha do padosi compare karte hain. Java apne sort mein yahi karta hai, hamare rule se.') : tr('One card needs no order.', 'Ek card ko order nahi chahiye.') });
+    for (let i = 1; i < n; i++) for (let j = i; j > 0; j--) {
+      const x = a[ord[j - 1]], y = a[ord[j]], A = x + y, B = y + x, swap = B > A, same = A === B;
+      S.push({ s: scene(j), v: { x, y, 'x + y': A, 'y + x': B }, ch: [[A, tr('as they stand', 'jaise khade hain'), 'a'], [B, tr('swapped', 'badal kar'), 'b']], ...(same ? {} : { p: swap ? 1 : 0 }), l: same ? 'same' : swap ? 'swap' : 'keep', c: same ? 'n' : swap ? 'b' : 'a', t: same ? tr(`${A} both ways: no difference`, `Dono tarah ${A}: farak nahi`) : swap ? tr(`${B} is larger: swap`, `${B} bada hai: badlo`) : tr(`${A} is larger: stay`, `${A} bada hai: rehne do`), m: same ? tr('Leave them as they are.', 'Jaise hain rehne do.') : swap ? tr(`${y} must stand before ${x}, so the cards change places.`, `${y} ko ${x} se pehle aana hai, isliye cards jagah badalte hain.`) : tr(`${x} is right in front of ${y}. Everything further left was compared before, so this card is done.`, `${x}, ${y} se pehle sahi hai. Usse left ka sab pehle compare ho chuka, yeh card ho gaya.`) });
+      if (!swap) break; [ord[j - 1], ord[j]] = [ord[j], ord[j - 1]];
+    }
+    const row = ord.map((q) => a[q]), res = row[0] === '0' ? '0' : row.join('');
+    S.push({ s: scene(null, true), v: { answer: res }, l: row[0] === '0' ? 'zero' : 'done', c: 'g', t: tr(`Largest number: ${res}`, `Sabse bada number: ${res}`), m: row[0] === '0' ? tr('If a 0 stands in front, all cards are 0. The answer is a single 0.', 'Aage 0 hai to saare cards 0 hain. Answer ek hi 0 hai.') : tr('No two neighbours would be better the other way round.', 'Koi do padosi ulta rakhne par behtar nahi hote.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 50, 100], unit: tr('orders or pairs tried', 'orders ya jodi try ki'),
+  slow: { name: tr('Try every order', 'Har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Sort with our own rule', 'Apne rule se sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: (_, S) => S.length - 2 },
+  why: tr('The rule never contradicts itself: if a goes before b and b before c, then a also goes before c.', 'Rule kabhi ulta nahi bolta: a, b se pehle aur b, c se pehle, to a bhi c se pehle.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Can Place Flowers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Can Place Flowers', time: 'O(n)', space: 'O(1)',
+  problem: tr('Flowers must not be neighbours. Can you plant n more?', 'Phool ek doosre ke bagal mein nahi ho sakte. Kya n aur laga sakte ho?'),
+  idea: {
+    title: tr('Plant as early as possible', 'Jitna jaldi ho sake lagao'),
+    story: tr('You walk along a bed of pots from left to right. At every empty pot you look left and right. Are both neighbours empty too? Then plant at once. Waiting does not help: planting one pot later can only take space away from the next flower.', 'Tum gamlon ki line par left se right chalte ho. Har khaali gamle par left aur right dekho. Dono padosi bhi khaali? To turant lagao. Rukne se fayda nahi: ek gamla baad lagane se agle phool ki jagah hi kam hogi.'),
+    map: [[tr('This pot is empty', 'Yeh gamla khaali'), '<b class="ty">bed[i] == 0</b>'], [tr('Neighbours are empty', 'Padosi khaali'), '<b class="ta">bed[i - 1], bed[i + 1]</b>'], [tr('One flower less to do', 'Ek phool kam'), '<b class="tg">n--</b>']],
+    trick: tr('At both ends there is <b>no neighbour</b>. That side counts as empty.', 'Dono siron par <b>padosi nahi</b> hota. Woh taraf khaali gini jati hai.'),
+    when: [tr('Keep a gap between things', 'Cheezon ke beech gap rakho'), tr('As many as possible', 'Jitne zyada ho sakein'), tr('The earliest place is never worse', 'Sabse pehli jagah kabhi buri nahi')],
+    trap: tr('checking only the left side. Then a flower lands right <b>before</b> one that already stands there.', 'sirf left dekhna. Tab phool pehle se lage phool ke <b>theek pehle</b> lag jata hai.'),
+  },
+  legend: [['r', tr('Flower', 'Phool')], ['g', tr('Newly planted', 'Naya lagaya')], ['y', tr('You are here', 'Tum yahan ho')]],
+  badge: (i) => ['TO PLANT', i.n],
+  ask: tr('Can a flower go into this pot?', 'Kya is gamle mein phool lag sakta hai?'),
+  choices: [[tr('Plant it', 'Lagao'), tr('three empty pots', 'teeno khaali'), 'g'], [tr('Taken', 'Bhara hai'), tr('a flower is here', 'yahan phool hai'), 'r'], [tr('Too close', 'Bahut paas'), tr('a neighbour has one', 'padosi mein hai'), 'b']],
+  inputs: [{ key: 'flowerbed', label: tr('Pots: 1 planted, 0 empty (up to 12)', 'Gamle: 1 phool, 0 khaali (12 tak)'), value: '1, 0, 0, 0, 1, 0, 0, 0, 0' }, { key: 'n', label: tr('New flowers n', 'Naye phool n'), value: '3' }],
+  parse(r) { const b = ints(r.flowerbed, 'Pots', 1, 12, 0, 1), n = int(r.n, 'n', 0, 12); if (b.some((x, i) => x && b[i + 1])) throw bad('Two flowers must not stand next to each other.', 'Do phool ek doosre ke bagal mein nahi ho sakte.'); return { b, n }; },
+  random() { const b = []; for (let i = 0, k = rand(6, 11); i < k; i++) b.push(b[i - 1] || rand(0, 3) ? 0 : 1); return { flowerbed: b.join(', '), n: String(rand(1, 3)) }; },
+  cam: { yaw: -.14, pitch: .42 }, pace: 1800,
+  code: `
+boolean canPlaceFlowers(int[] flowerbed, int n) {
+    int[] bed = flowerbed;
+    int end = bed.length - 1;              //@init
+    for (int i = 0; i <= end && n > 0; i++) {
+        if (bed[i] == 1) continue;         //@taken
+        boolean left = i == 0 || bed[i - 1] == 0; //@close,plant
+        boolean right = i == end || bed[i + 1] == 0; //@close,plant
+        if (left && right) {               //@close,plant
+            bed[i] = 1;                    //@plant
+            n--;                           //@plant
+        }
+    }
+    return n == 0;                         //@done
+}`,
+  run({ b, n }) {
+    const S = [], bed = [...b], N = b.length, mine = new Set(); let left = n;
+    const scene = (i, o = {}) => [
+      ...bed.flatMap((x, k) => [Box(`p${k}`, X(k, N), 0, 0, null, k === i ? 'y' : 'n', { h: .5, w: .8, d: .8 }), Text(`i${k}`, X(k, N), -.1, .75, k), x > 0 && Link(`s${k}`, [X(k, N), .5, 0], [X(k, N), 1.15, 0], 'g', { line: true }), x > 0 && Ball(`f${k}`, X(k, N), 1.3, 0, null, mine.has(k) ? 'g' : 'r', { w: .66, h: .66, d: .66 })]),
+      i != null && Tile('look', (X(Math.max(0, i - 1), N) + X(Math.min(N - 1, i + 1), N)) / 2, 0, (Math.min(N - 1, i + 1) - Math.max(0, i - 1) + 1) * 1.08, 1.25, 'y'),
+      ...(o.near || []).map((k) => Link(`n${k}`, [X(i, N), .75, 0], `f${k}`, 'r', { flow: true, tell: true })), o.plant && Ball('new', X(i, N), 1.3, 0, '?', 'g', { w: .6, h: .6, d: .6, o: .6, tell: true }),
+    ];
+    S.push({ s: scene(null), v: { n: left }, l: 'init', c: 'n', t: tr(`${n} new flower${n === 1 ? '' : 's'} to plant`, `${n} naye phool lagane hain`), m: n ? tr('Walk from left to right and look at three pots at a time: the one in front of you and its two neighbours.', 'Left se right chalo aur ek baar mein teen gamle dekho: saamne wala aur uske do padosi.') : tr('Nothing to plant, so the answer is true at once.', 'Kuch lagana nahi, isliye answer turant true.') });
+    for (let i = 0; i < N && left > 0; i++) {
+      const near = [i - 1, i + 1].filter((k) => bed[k]), kind = bed[i] ? 1 : near.length ? 2 : 0;
+      S.push({ s: scene(i, { near: kind === 2 ? near : [], plant: kind === 0 }), v: { i, 'bed[i]': bed[i], n: left - (kind ? 0 : 1) }, l: ['plant', 'taken', 'close'][kind], c: ['g', 'r', 'b'][kind], p: kind, t: [tr(`Plant in pot ${i}`, `Gamle ${i} mein lagao`), tr(`Pot ${i} is taken`, `Gamla ${i} bhara hai`), tr(`Pot ${i} is too close`, `Gamla ${i} bahut paas hai`)][kind],
+        m: [i === 0 || i === N - 1 ? tr(`There is no pot on one side, and that counts as empty. ${left - 1} still to plant.`, `Ek taraf gamla hi nahi, woh khaali gina jata hai. ${left - 1} aur lagane hain.`) : tr(`Pots ${i - 1}, ${i} and ${i + 1} are all empty. ${left - 1} still to plant.`, `Gamle ${i - 1}, ${i} aur ${i + 1} teeno khaali. ${left - 1} aur lagane hain.`), tr('Go on to the next pot.', 'Agle gamle par jao.'), tr(`There is a flower in pot ${near.join(' and ')}. Leave this one empty.`, `Gamle ${near.join(' aur ')} mein phool hai. Ise khaali chhodo.`)][kind] });
+      if (!kind) { bed[i] = 1; mine.add(i); left--; }
+    }
+    S.push({ s: scene(null), v: { n: left, answer: left === 0 }, l: 'done', c: left ? 'r' : 'g', t: left ? tr(`${left} flower${left > 1 ? 's' : ''} left over: false`, `${left} phool bach gaye: false`) : tr('All flowers are planted: true', 'Saare phool lag gaye: true'), m: left ? tr(`The bed is full with ${mine.size} new flower${mine.size === 1 ? '' : 's'}. Nobody could plant more, because we never wasted a pot.`, `${mine.size} naye phool ke saath jagah khatam. Isse zyada koi nahi laga sakta, humne koi gamla barbaad nahi kiya.`) : tr('We can stop as soon as n is 0.', 'n 0 hote hi ruk sakte hain.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e4, 1e6], unit: tr('pots checked', 'gamle dekhe'),
+  slow: { name: tr('Try every choice of pots', 'Gamlon ka har chunav try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ b }) => 2 ** b.filter((x) => !x).length },
+  fast: { name: tr('Plant at the first chance', 'Pehle mauke par lagao'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('Any other plan can be changed into ours: move each flower to the left as far as it goes.', 'Koi bhi doosra plan hamare plan mein badal sakta hai: har phool ko jitna ho sake left khiskao.'),
+});
+</script>
+</body>
+</html>

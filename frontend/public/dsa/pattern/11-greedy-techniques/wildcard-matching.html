@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wildcard Matching · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Wildcard Matching', time: 'O(n · m)', space: 'O(1)',
+  problem: tr('In the pattern, ? stands for any one letter and * for any text, also an empty one. Does the pattern cover the whole word?', 'Pattern mein ? koi ek letter hai aur * koi bhi text, khaali bhi. Kya pattern poore word ko cover karta hai?'),
+  idea: {
+    title: tr('The rubber band', 'Rubber band'),
+    story: tr('The star is a rubber band. At first it is as short as possible: it covers nothing at all. Then we go on comparing letters. Do we get into trouble later? Go back to the band and stretch it by one letter, then try again behind it. Only the last band matters, because it can do everything an earlier one could still do.', 'Star ek rubber band hai. Shuru mein jitna ho sake chhota: kuch bhi cover nahi karta. Phir letters compare karte jao. Baad mein dikkat aayi? Band par wapas jao, ek letter aur kheencho, aur uske peeche phir try karo. Sirf aakhri band matter karta hai, kyunki woh sab kar sakta hai jo pehle wala ab bhi kar sakta tha.'),
+    map: [[tr('Place of the last band', 'Aakhri band ki jagah'), '<b class="tb">star</b>'], [tr('How far it reaches', 'Kahan tak khincha'), '<b class="ty">from</b>'], [tr('Stretch by one', 'Ek aur kheencho'), '<b class="tp">i = ++from</b>']],
+    trick: tr('You never go back to an <b>older star</b>. Its part already fits as far left as possible, so the newest star has the most room.', '<b>Purane star</b> par kabhi wapas nahi jate. Uska hissa pehle se jitna ho sake left mein fit hai, isliye naye star ke paas sabse zyada jagah hai.'),
+    when: [tr('Patterns with * for any text', 'Pattern mein * matlab koi bhi text'), tr('File names like *.txt', 'File names jaise *.txt'), tr('The whole word must fit', 'Poora word fit hona chahiye')],
+    trap: tr('letting the star take as much as possible right away. Then nothing is left for the letters <b>behind</b> it.', 'star ko turant sab kuch de dena. Phir uske <b>baad</b> ke letters ke liye kuch nahi bachta.'),
+  },
+  legend: [['a', tr('Matched', 'Match hua')], ['b', tr('Covered by a star', 'Star ne cover kiya')], ['y', tr('Compared now', 'Abhi compare')]],
+  badge: (i) => ['PATTERN', i.p || '–'],
+  ask: tr('Look at the two yellow places. What happens?', 'Do peeli jagah dekho. Kya hoga?'),
+  choices: [[tr('They fit', 'Fit hain'), tr('both go on', 'dono aage'), 'a'], [tr('Star: cover nothing', 'Star: kuch nahi'), tr('remember it', 'yaad rakho'), 'b'], [tr('Trouble: stretch star', 'Dikkat: star kheencho'), tr('one letter more', 'ek letter aur'), 'p'], [tr('Trouble, no star', 'Dikkat, star nahi'), 'false', 'r']],
+  inputs: [{ key: 's', label: tr('Word (up to 9 letters)', 'Word (9 letters tak)'), value: 'abcabd' }, { key: 'p', label: tr('Pattern with ? and * (up to 8)', 'Pattern ? aur * ke saath (8 tak)'), value: 'a*b?' }],
+  parse(r) {
+    const s = letters(r.s, 'Word', 0, 9, /^[a-z]*$/), p = letters(r.p, 'Pattern', 0, 8, /^[a-z?*]*$/); let i = 0, j = 0, star = -1, from = 0, c = 0;
+    while (i < s.length) { c++; if (p[j] === '?' || p[j] === s[i]) { i++; j++; } else if (p[j] === '*') { star = j++; from = i; } else if (star >= 0) { j = star + 1; i = ++from; } else break; }
+    if (c > 26) throw bad('This would need too many steps to show. Use a shorter word.', 'Isme dikhane ke liye bahut zyada steps lagenge. Chhota word lo.');
+    return { s, p };
+  },
+  random: () => [{ s: 'aabcab', p: '*ab' }, { s: 'xaybz', p: '?a*z' }, { s: 'abab', p: 'a*a' }, { s: 'hello', p: 'h*l?' }, { s: 'banana', p: 'b*n?' }, { s: 'code', p: 'c?d' }, { s: 'aaab', p: '*a?' }, { s: 'photo', p: '*o*o' }, { s: 'mango', p: '*n*' }, { s: 'abc', p: 'ab' }][rand(0, 9)],
+  cam: { yaw: -.12, pitch: .52 }, pace: 2200,
+  code: `
+boolean isMatch(String s, String p) {
+    int i = 0, j = 0, star = -1, from = 0; //@init
+    while (i < s.length()) {
+        if (j < p.length() && (p.charAt(j) == '?' //@fit
+                || p.charAt(j) == s.charAt(i))) { //@fit
+            i++; j++;                      //@fit
+        } else if (j < p.length() && p.charAt(j) == '*') { //@star
+            star = j++;     // covers nothing //@star
+            from = i;                      //@star
+        } else if (star >= 0) {
+            j = star + 1;                  //@pull
+            i = ++from;     // one more letter //@pull
+        } else return false;               //@fail
+    }
+    while (j < p.length() && p.charAt(j) == '*') j++; //@rest
+    return j == p.length();                //@rest
+}`,
+  run({ s, p }) {
+    const S = [], len = {}, G = 1.08; let i = 0, j = 0, star = -1, from = 0;
+    const layout = () => { let c = 0, same = 0; return [...p].map((ch, k) => { if (ch !== '*') { same = 0; return { at: c++, w: 1 }; } const w = len[k] || 0, o = { at: c, w, up: w ? 0 : same++ }; c += w; return o; }); }, N = Math.max(s.length, [...p].filter((c) => c !== '*').length, 1), x = (c) => X(c, N, G);
+    const scene = (o = {}) => {
+      const L = layout(), inStar = (c) => L.some((q, k) => p[k] === '*' && q.w && c >= q.at && c < q.at + q.w), pin = L[j] ? (L[j].w ? x(L[j].at) : x(L[j].at) - G / 2) : null;
+      return [
+        ...[...s].map((ch, c) => Box(`s${c}`, x(c), 0, -1.1, ch, o.end ? (o.end === 'yes' ? 'g' : inStar(c) ? 'b' : c < i ? 'a' : 'r') : c === i && o.now ? 'y' : c < i ? (inStar(c) ? 'b' : 'a') : 'n', { h: .5, d: .8, note: true })),
+        ...[...p].map((ch, k) => { const q = L[k], st = ch === '*', w = st ? (q.w ? q.w * G - .16 : .3) : .87, cx = st ? (q.w ? x(q.at + (q.w - 1) / 2) : x(q.at) - G / 2) : x(q.at); return Box(`p${k}`, cx, 0, st ? 1.2 : .7, ch, o.end === 'yes' ? 'g' : k === j && o.now ? 'y' : st && (k < j || o.end) ? 'b' : k < j ? 'a' : 'n', { w, h: st ? .42 : .5, d: st ? .62 : .8, note: true, z: (st ? 1.75 : .7) + (q.up || 0) * .7 }); }),
+        Text('sl', x(0) - 1.35, .3, -1.1, 'WORD', 'm', { size: .32 }), Text('pl', x(0) - 1.6, .3, .7, 'PATTERN', 'm', { size: .32 }), [...p].includes('*') && Text('bl', x(0) - 1.6, .3, 1.75, 'BANDS', 'm', { size: .32 }),
+        o.now && pin != null && i < s.length && Link('cmp', `p${j}`, `s${i}`, o.kind === 0 ? 'a' : o.kind === 1 ? 'b' : 'r', { flow: true, tell: true, bend: .35 }),
+        o.now && o.kind === 2 && Link('back', `s${i}`, `p${star}`, 'p', { bend: .9, flow: true, tell: true }),
+      ];
+    };
+    S.push({ s: scene(), v: { i, j, star: 'none' }, l: 'init', c: 'n', t: tr('Put the pattern under the word', 'Pattern ko word ke neeche rakho'), m: tr('Letters and ? take one place each. A star lies in front as a band and has no width yet.', 'Letters aur ? ek-ek jagah lete hain. Star aage band ki tarah hai, abhi uski chaudai zero hai.') });
+    while (i < s.length) {
+      const c = p[j], kind = c === '?' || c === s[i] ? 0 : c === '*' ? 1 : star >= 0 ? 2 : 3, sc = scene({ now: true, kind }), v = { i, j, 's[i]': s[i], 'p[j]': c ?? 'end', star: star < 0 ? 'none' : star }, why = c == null ? tr('The pattern is over, but the word is not.', 'Pattern khatam, par word abhi baaki hai.') : tr(`${s[i]} and ${c} are different.`, `${s[i]} aur ${c} alag hain.`);
+      if (kind === 0) { S.push({ s: sc, v, e: `${chip(s[i], 'y')} ${c === '?' ? op('fits', 'fit') : '='} ${chip(c, 'y')}`, l: 'fit', c: 'a', p: 0, t: c === '?' ? tr(`? takes the ${s[i]}`, `? ne ${s[i]} le liya`) : tr(`${s[i]} fits ${c}`, `${s[i]} aur ${c} same`), m: tr('Both sides move on by one.', 'Dono taraf ek aage.') }); i++; j++; }
+      else if (kind === 1) { S.push({ s: sc, v: { ...v, star: j }, l: 'star', c: 'b', p: 1, t: tr('A star: start with nothing', 'Star: zero se shuru'), m: tr(`Remember this band. It covers 0 letters, so ${s[i]} is compared with what comes behind it.`, `Yeh band yaad rakho. Abhi 0 letters cover karta hai, isliye ${s[i]} uske baad wale se compare hoga.`) }); star = j++; from = i; len[star] = 0; }
+      else if (kind === 2) { S.push({ s: sc, v, l: 'pull', c: 'p', p: 2, t: tr(`Trouble: the star also takes ${s[from]}`, `Dikkat: star ${s[from]} bhi leta hai`), m: tr(`${why.en} So the last band is stretched to ${from + 1 - layout()[star].at} letter${from + 1 - layout()[star].at > 1 ? 's' : ''}, and we try again right behind it.`, `${why.hi} Aakhri band ab ${from + 1 - layout()[star].at} letter tak khinchta hai, aur uske theek baad phir try.`) }); from++; len[star]++; j = star + 1; i = from; }
+      else { S.push({ s: sc, v, l: 'fail', c: 'r', p: 3, t: tr('Trouble, and there is no star', 'Dikkat, aur star nahi hai'), m: tr(`${why.en} There is no band to stretch.`, `${why.hi} Kheenchne ke liye koi band nahi.`) }); S.push({ s: scene({ end: 'no' }), v: { answer: false }, l: 'fail', c: 'r', t: tr('No match: false', 'Match nahi: false'), m: tr('Without a star every place is fixed, so one difference is enough.', 'Star ke bina har jagah fixed hai, isliye ek farak kaafi hai.') }); return S; }
+    }
+    const rest = p.slice(j), ok = /^\**$/.test(rest);
+    S.push({ s: scene({ end: ok ? 'yes' : 'no' }), v: { j, 'pattern left': rest || 'none', answer: ok }, l: 'rest', c: ok ? 'g' : 'r', t: ok ? tr('The pattern covers the whole word: true', 'Pattern poora word cover karta hai: true') : tr(`The pattern still has ${rest}: false`, `Pattern mein abhi ${rest} baaki: false`), m: ok ? (rest ? tr('Only stars are left, and they may cover nothing.', 'Sirf stars bache hain, aur woh kuch na lein to bhi chalta hai.') : tr('Each letter belongs to a letter, a ? or a band.', 'Har letter kisi letter, ? ya band ka hai.')) : tr('The word is over, but these places still need letters.', 'Word khatam, par in jagahon ko abhi letters chahiye.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 200, 2000], unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Try every length for each star', 'Har star ki har lambai'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s, p }) => { let c = 0; const go = (i, j) => { c++; if (c > 1e5 || j >= p.length) return j >= p.length && i === s.length; if (p[j] === '*') { let r = false; for (let k = i; k <= s.length; k++) r = go(k, j + 1) || r; return r; } return i < s.length && (p[j] === '?' || p[j] === s[i]) && go(i + 1, j + 1); }; go(0, 0); return c; } },
+  fast: { name: tr('Stretch only the last star', 'Sirf aakhri star kheencho'), big: 'O(n · m)', grow: (n) => n * n, count: (_, S) => S.filter((x) => x.p != null).length },
+  why: tr('O(n · m) is the worst case. With normal words it is nearly one single walk.', 'O(n · m) worst case hai. Normal words mein lagbhag ek hi chakkar.'),
+});
+</script>
+</body>
+</html>

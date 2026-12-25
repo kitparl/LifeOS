@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rearranging Fruits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rearranging Fruits', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Swap fruits between two baskets until both hold the same. A swap costs the cheaper of the two fruits.', 'Do tokriyon ke fruits badlo jab tak dono same na ho jayein. Swap ka kharcha saste wale fruit jitna.'),
+  idea: {
+    title: tr('Trading with a cheap helper', 'Saste helper se adla-badli'),
+    story: tr('Two children want equal lunch boxes. What both already have can stay. The rest is too much on one side. To trade two fruits, you pay the price of the cheaper one. But there is a trick: use the cheapest fruit of all as a helper. First trade it for one fruit, then for the other. That costs twice the helper, and it is back where it was.', 'Do bachche barabar lunch box chahte hain. Jo dono ke paas hai woh rehne do. Baaki ek taraf zyada hai. Do fruits badalne par saste wale ki keemat lagti hai. Par ek trick hai: sabse saste fruit ko helper banao. Pehle use ek fruit se badlo, phir doosre se. Kharcha do baar helper, aur woh wapas apni jagah.'),
+    map: [[tr('Too much of a fruit', 'Zyada wale fruits'), '<b class="tb">extra</b>'], [tr('Direct trade', 'Seedha swap'), '<b class="ta">extra[i]</b>'], [tr('Trade through the helper', 'Helper ke zariye'), '<b class="tp">2 * min</b>']],
+    trick: tr('Each trade fixes <b>two</b> extra fruits and costs the cheaper one. So only the cheaper half of the sorted extras is ever paid.', 'Har swap <b>do</b> extra fruits theek karta hai aur saste ka paisa leta hai. Isliye sorted extras ka sirf sasta aadha bharna padta hai.'),
+    when: [tr('Make two lists equal', 'Do lists barabar karo'), tr('The price is the minimum of both', 'Keemat dono ka minimum'), tr('A third item may help', 'Teesri cheez madad kar sakti hai')],
+    trap: tr('forgetting the helper. Trading 80 for 90 directly costs 80. With a fruit of price 1 it costs only <b>2</b>.', 'helper bhool jana. 80 ko 90 se seedha badalna 80 ka hai. Keemat 1 wale fruit se sirf <b>2</b> lagta hai.'),
+  },
+  legend: [['b', tr('Extra', 'Extra')], ['y', tr('Swapped now', 'Abhi badle')], ['p', tr('Cheapest, the helper', 'Sabse sasta, helper')], ['n', tr('Already equal', 'Pehle se barabar')]],
+  badge: (i) => ['HELPER', Math.min(...i.a, ...i.b)],
+  ask: tr('What is cheaper for these two?', 'In dono ke liye kya sasta hai?'),
+  choices: [[tr('Swap directly', 'Seedha badlo'), tr('pay the cheaper one', 'saste ka paisa'), 'a'], [tr('Use the helper', 'Helper use karo'), '2 · min', 'p']],
+  inputs: [{ key: 'basket1', label: tr('Basket 1 (1 to 7)', 'Tokri 1 (1 se 7)'), value: '2, 3, 3, 9, 9' }, { key: 'basket2', label: tr('Basket 2', 'Tokri 2'), value: '10, 8, 2, 10, 8' }],
+  parse(r) { const a = ints(r.basket1, 'Basket 1', 1, 7, 1, 999), b = ints(r.basket2, 'Basket 2', 1, 7, 1, 999); if (a.length !== b.length) throw bad('Both baskets need the same number of fruits.', 'Dono tokriyon mein fruits ki ginti same honi chahiye.'); return { a, b }; },
+  random() { const k = rand(1, 3), a = [], b = []; for (let i = 0; i < k; i++) { const x = rand(2, 12), y = rand(2, 12); a.push(x, x); b.push(y, y); } const c = rand(1, 4); a.push(c); b.push(c); if (rand(0, 4) === 0) b[0]++; return { basket1: shuffle(a).join(', '), basket2: shuffle(b).join(', ') }; },
+  cam: { yaw: -.1, pitch: .62 }, pace: 2600,
+  code: `
+long minCost(int[] basket1, int[] basket2) {
+    Map<Integer, Integer> more = new TreeMap<>();
+    for (int x : basket1) more.merge(x, 1, Integer::sum); //@init
+    for (int x : basket2) more.merge(x, -1, Integer::sum); //@init
+    int min = Collections.min(more.keySet()); // helper //@init
+    List<Integer> extra = new ArrayList<>(); // sorted
+    for (int x : more.keySet()) {
+        int d = Math.abs(more.get(x));
+        if (d % 2 == 1) return -1;         //@odd
+        for (int k = 0; k < d / 2; k++) extra.add(x); //@extra
+    }
+    long cost = 0;
+    for (int i = 0; i < extra.size() / 2; i++)
+        cost += Math.min(extra.get(i), 2 * min); //@direct,helper
+    return cost;                           //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length, val = {}, spot = {}, min = Math.min(...a, ...b); a.forEach((v, i) => { val[`a${i}`] = v; spot[`a${i}`] = [0, i]; }); b.forEach((v, i) => { val[`b${i}`] = v; spot[`b${i}`] = [1, i]; });
+    const G = 1.25, ids = Object.keys(val), helper = ids.find((q) => val[q] === min), names = [...new Set([...a, ...b])].sort((x, y) => x - y), num = (l, v) => l.filter((x) => x === v).length;
+    const extra = names.flatMap((v) => { const d = num(a, v) - num(b, v), own = ids.filter((q) => q[0] === (d > 0 ? 'a' : 'b') && val[q] === v); return own.slice(own.length - Math.floor(Math.abs(d) / 2)); }), oddV = names.find((v) => Math.abs(num(a, v) - num(b, v)) % 2);
+    const place = (q) => { const [r, i] = spot[q]; return [X(i, n, G), r ? .1 : -2.1]; }; const fixed = new Set(); let cost = 0;
+    const scene = (o = {}) => { const { pair, seen, via, end } = o; return [
+      Tile('t0', 0, -2.1, n * G + .3, 1.25, 'n'), Tile('t1', 0, .1, n * G + .3, 1.25, 'n'), Text('n0', -(n * G) / 2 - 1.2, .2, -2.1, 'BASKET 1', 'm', { size: .34 }), Text('n1', -(n * G) / 2 - 1.2, .2, .1, 'BASKET 2', 'm', { size: .34 }),
+      ...ids.map((q) => { const [x, z] = place(q), ex = seen && extra.includes(q) && !fixed.has(q); return Ball(q, x, .1, z, val[q], end === 'bad' && val[q] === oddV ? 'r' : end ? 'g' : pair?.includes(q) ? 'y' : ex ? 'b' : 'n', { w: .95, h: .95, d: .95, note: true, o: seen && !ex && !pair?.includes(q) && !end ? .45 : 1 }); }),
+      ...(seen ? extra.map((q, k) => Box(`x${q}`, X(k, extra.length, 1.15) + .4, 0, 2.3, val[q], fixed.has(q) ? 'g' : pair?.[0] === q ? 'y' : 'b', { w: 1, h: .42, d: .7, note: true, o: k < extra.length / 2 ? 1 : .4 })) : []), seen && extra.length > 0 && Text('xt', X(0, extra.length, 1.15) - 1.15, .2, 2.3, 'EXTRA', 'b', { size: .34 }), seen && extra.length > 0 && Tile('half', X((extra.length / 2 - 1) / 2, extra.length, 1.15) + .4, 2.3, (extra.length / 2) * 1.15, .95, 'g', { t: 'WE PAY THESE' }),
+      ...(pair ? (via ? [Ball('help', (n * G) / 2 + 1.1, .1, -1, min, 'p', { w: .8, h: .8, d: .8, tell: true }), Link('l1', pair[0], 'help', 'p', { flow: true, tell: true, t: `${min}` }), Link('l2', 'help', pair[1], 'p', { flow: true, tell: true, t: `${min}` })] : [Link('l1', pair[0], pair[1], 'a', { flow: true, tell: true }), Link('l2', pair[1], pair[0], 'a', { flow: true, tell: true })]) : []),
+    ]; };
+    S.push({ s: scene(), v: { fruits: n, 'cheapest fruit': min }, l: 'init', c: 'n', t: tr('Two baskets, prices on the fruits', 'Do tokriyan, fruits par keemat'), m: tr(`Count each price in both baskets. Also remember the cheapest fruit of all, ${min}. It can be the helper.`, `Har keemat dono tokriyon mein gino. Sabse sasta fruit bhi yaad rakho, ${min}. Woh helper ban sakta hai.`) });
+    if (oddV != null) { S.push({ s: scene({ end: 'bad' }), v: { fruit: oddV, answer: -1 }, l: 'odd', c: 'r', t: tr(`The fruits of price ${oddV} cannot be shared: -1`, `Keemat ${oddV} wale fruits baant nahi sakte: -1`), m: tr(`There are ${num(a, oddV) + num(b, oddV)} of them. An odd number can never be split into two equal halves.`, `Woh kul ${num(a, oddV) + num(b, oddV)} hain. Odd ginti do barabar hisson mein nahi bant-ti.`) }); return S; }
+    S.push({ s: scene({ seen: true }), v: { extra: `[${extra.map((q) => val[q]).join(', ')}]`, swaps: extra.length / 2 }, l: 'extra', c: 'b', t: extra.length ? tr(`${extra.length} fruits are in the wrong basket`, `${extra.length} fruits galat tokri mein hain`) : tr('Both baskets are already equal', 'Dono tokriyan pehle se barabar hain'), m: extra.length ? tr(`Half of the surplus has to move. Sorted by price they lie in front. One swap moves two of them, so there are ${extra.length / 2} swaps.`, `Zyada wale ka aadha jana hai. Keemat ke order mein aage rakhe hain. Ek swap do ko hatata hai, isliye ${extra.length / 2} swaps.`) : tr('No fruit has to move.', 'Koi fruit nahi hilana.') });
+    const H = extra.length / 2, low = extra.slice(0, H), high = extra.slice(H).reverse();
+    low.forEach((q) => {
+      const k = high.findIndex((w) => w[0] !== q[0]), w = high.splice(k, 1)[0], x = val[q], via = 2 * min < x, tie = 2 * min === x, pay = Math.min(x, 2 * min);
+      S.push({ s: scene({ pair: [q, w], seen: true, via }), v: { direct: x, 'with helper': 2 * min, cost: cost + pay }, e: `min(${chip(x, 'a')}, 2 · ${chip(min, 'p')}) = ${chip(pay, 'g')}`, l: via ? 'helper' : 'direct', c: via ? 'p' : 'a', ...(tie ? {} : { p: via ? 1 : 0 }), t: via ? tr(`${x} and ${val[w]}: use the helper for ${2 * min}`, `${x} aur ${val[w]}: helper se ${2 * min} mein`) : tr(`${x} and ${val[w]}: swap directly for ${x}`, `${x} aur ${val[w]}: seedha ${x} mein badlo`),
+        m: via ? tr(`Helper ${min} trades with ${x}, then with ${val[w]}. Each trade costs ${min}, together ${2 * min} instead of ${x}.`, `Helper ${min} pehle ${x} se, phir ${val[w]} se badalta hai. Har baar ${min}, kul ${2 * min}, ${x} ki jagah.`) : tr(`The cheaper of the two is ${x}. The way through the helper would cost ${2 * min}, that is not better.`, `Dono mein sasta ${x} hai. Helper ke raaste ${2 * min} lagte, woh behtar nahi.`) });
+      [spot[q], spot[w]] = [spot[w], spot[q]]; fixed.add(q); fixed.add(w); cost += pay;
+    });
+    S.push({ s: scene({ seen: true, end: 'ok' }), v: { answer: cost }, l: 'done', c: 'g', t: tr(`Equal baskets for ${cost}`, `${cost} mein barabar tokriyan`), m: tr('Both baskets now hold the same fruits. The expensive half of the extras was never paid.', 'Dono tokriyon mein ab same fruits hain. Extras ka mehenga aadha kabhi bharna nahi pada.') });
+    return S;
+  },
+  sizes: [3, 4, 5, 6, 1e3, 1e5], unit: tr('prices handled', 'keematein dekhi'),
+  slow: { name: tr('Try all swaps', 'Saare swaps try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Sort the extras', 'Extras sort karo'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(2 * n), count: ({ a }) => 2 * a.length },
+  why: tr('The helper is always the same fruit, so checking it costs nothing.', 'Helper hamesha wahi fruit hai, isliye use check karna free hai.'),
+});
+</script>
+</body>
+</html>

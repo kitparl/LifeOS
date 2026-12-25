@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of Refueling Stops · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Number of Refueling Stops', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('1 liter takes you 1 mile. With how few stops do you reach the target?', '1 litre mein 1 mile. Kam se kam kitne stops mein target tak pahunchoge?'),
+  idea: {
+    title: tr('Cans in the boot', 'Dikki mein cans'),
+    story: tr('Whether a stop was needed is something you only learn later. So cheat a little: at every station you pass, put its can in the boot, without counting it. When the tank runs dry, open the largest can. Only now it counts as a stop. That is as if you had stopped there earlier.', 'Stop zaroori tha ya nahi, yeh baad mein hi pata chalta hai. Isliye thodi chalaki karo: jis station se guzro, uska can dikki mein rakho, bina gine. Jab tank khaali ho, sabse bada can kholo. Tabhi ek stop gino. Yeh aisa hai jaise tum wahan pehle ruke the.'),
+    map: [[tr('How far you get', 'Kitni door ja sakte ho'), '<b class="ta">reach</b>'], [tr('Cans in the boot', 'Dikki ke cans'), tr('Max heap <b class="tb">cans</b>', 'Max heap <b class="tb">cans</b>')], [tr('Open the largest', 'Sabse bada kholo'), '<b class="tg">reach += cans.poll()</b>']],
+    trick: tr('<b>Decide late.</b> Stop only when you must, and then use the best station you have already passed.', '<b>Der se decide karo.</b> Tabhi ruko jab zaroori ho, aur tab guzre hue sabse achhe station ko use karo.'),
+    when: [tr('Fewest stops or refills', 'Sabse kam stops'), tr('Options stay open once passed', 'Guzre hue options khule rehte hain'), tr('You always want the largest one', 'Hamesha sabse bada chahiye')],
+    trap: tr('stopping at the largest station of all. If it is too far away, you <b>never get there</b>. Only passed stations count.', 'sabse bade station par hi rukna. Agar woh bahut door hai to <b>wahan pahunchoge hi nahi</b>. Sirf guzre hue stations ginte hain.'),
+  },
+  legend: [['a', tr('Road you can drive', 'Jitni sadak chal sakte ho')], ['b', tr('Can in the boot', 'Dikki mein can')], ['g', tr('Opened: a stop', 'Khola: ek stop')]],
+  badge: (i) => ['TARGET', i.target],
+  ask: tr('What happens next on the road?', 'Sadak par aage kya hoga?'),
+  choices: [[tr('Station: take the can', 'Station: can rakho'), 'position ≤ reach', 'b'], [tr('Dry: open the largest', 'Khaali: sabse bada kholo'), 'stops++', 'g'], [tr('Dry and no can', 'Khaali, can bhi nahi'), '-1', 'r']],
+  inputs: [{ key: 'target', label: tr('Target mile', 'Target mile'), value: '100' }, { key: 'startFuel', label: tr('Fuel at the start', 'Shuru ka fuel'), value: '20' }, { key: 'stations', label: tr('Stations position-fuel (up to 7)', 'Stations position-fuel (7 tak)'), value: '10-15, 18-30, 35-10, 45-40, 70-25' }],
+  parse(r) {
+    const target = int(r.target, 'Target', 1, 1000), fuel = int(r.startFuel, 'Fuel', 1, 1000), st = pairs(r.stations, 'Stations', 0, 7, 1, 1000);
+    if (st.some((s, i) => s[0] >= target || (i && s[0] <= st[i - 1][0]))) throw bad('Stations must come in order and lie before the target.', 'Stations order mein aur target se pehle hone chahiye.');
+    return { target, fuel, st };
+  },
+  random() { const t = 10 * rand(6, 12), pos = shuffle(Array.from({ length: t / 5 - 1 }, (_, i) => 5 * (i + 1))).slice(0, rand(3, 6)).sort((a, b) => a - b); return { target: String(t), startFuel: String(5 * rand(2, 5)), stations: pos.map((p) => `${p}-${5 * rand(1, 8)}`).join(', ') }; },
+  cam: { yaw: -.08, pitch: .56 }, pace: 2000,
+  code: `
+int minRefuelStops(int target, int startFuel,
+                   int[][] stations) {
+    var cans = new PriorityQueue<Integer>(
+        Collections.reverseOrder());       //@init
+    int reach = startFuel, stops = 0, i = 0; //@init
+    while (reach < target) {
+        while (i < stations.length         //@take
+                && stations[i][0] <= reach) //@take
+            cans.add(stations[i++][1]);    //@take
+        if (cans.isEmpty()) return -1;     //@none
+        reach += cans.poll();              //@open
+        stops++;                           //@open
+    }
+    return stops;                          //@done
+}`,
+  run({ target, fuel, st }) {
+    const S = [], n = st.length, W = 11, x = (p) => (Math.min(p, target) / target - .5) * W, w = Math.min(.95, W / Math.max(n, 1) - .1), heap = [], used = new Set(); let reach = fuel, stops = 0, i = 0;
+    const scene = (o = {}) => { const { take, open, end } = o, boot = [...heap].sort((p, q) => st[q][1] - st[p][1] || p - q); return [
+      Tile('road', 0, -1.4, W + .3, 1.1, 'n'), Tile('drive', (x(0) + x(reach)) / 2, -1.4, Math.max(.1, x(reach) - x(0)), .9, end === 'bad' ? 'r' : 'a'),
+      ...st.flatMap(([p, f], k) => (heap.includes(k) ? [Tile(`gone${k}`, x(p), -1.4, .5, .5, 'n')] : [Box(`s${k}`, x(p), 0, -1.4, f, used.has(k) ? 'g' : k === take ? 'y' : 'n', { w: Math.min(.72, w), h: .5, d: .6, ...(used.has(k) ? { note: true, o: .6 } : {}) })])), ...st.map(([p], k) => Text(`m${k}`, x(p), 0, -.55, p, 'm')),
+      Pin('car', x(reach), 0, -2.1, reach >= target ? 'ARRIVED' : 'DRY HERE', reach >= target ? 'g' : 'y'), Text('goal', W / 2 + .75, .2, -1.4, target, 'g', { size: .5 }), Text('zero', -W / 2 - .45, .2, -1.4, 0, 'm', { size: .4 }),
+      ...(n ? [Tile('boot', 0, 1.5, n * 1.05 + .3, 1.2, 'b', { t: 'CANS IN THE BOOT' }), ...boot.map((k, q) => Box(`s${k}`, X(q, n, 1.05), 0, 1.5, st[k][1], 'b', { w: .88, h: q ? .5 : .9, d: .7, ...(open && !q ? { told: 'g' } : {}) }))] : []),
+    ]; };
+    S.push({ s: scene(), v: { reach, stops, target }, l: 'init', c: 'n', t: tr(`The tank is good for ${fuel} miles`, `Tank ${fuel} miles chalega`), m: fuel >= target ? tr('That is already enough for the whole way.', 'Poore raaste ke liye pehle se kaafi hai.') : tr(`The target is at mile ${target}. The boxes on the road are stations, the number is their fuel.`, `Target mile ${target} par hai. Sadak ke boxes stations hain, number unka fuel hai.`) });
+    while (reach < target) {
+      while (i < n && st[i][0] <= reach) {
+        S.push({ s: scene({ take: i }), v: { reach, position: st[i][0], fuel: st[i][1], stops }, e: `${chip(st[i][0], 'y')} ≤ ${chip(reach, 'a')}${op('reach')}`, l: 'take', c: 'b', p: 0, t: tr(`Pass mile ${st[i][0]}, take the can of ${st[i][1]}`, `Mile ${st[i][0]} se guzro, ${st[i][1]} ka can rakho`), m: tr('It goes into the boot. We do not count a stop yet, maybe we never need it.', 'Dikki mein rakh do. Abhi stop nahi ginte, shayad kabhi zaroorat hi na pade.') });
+        heap.push(i++);
+      }
+      if (!heap.length) {
+        S.push({ s: scene({ end: 'bad' }), v: { reach, stops }, l: 'none', c: 'r', p: 2, t: tr(`Dry at mile ${reach}, no can left`, `Mile ${reach} par khaali, can bhi nahi`), m: i < n ? tr(`The next station is at ${st[i][0]}. That is too far.`, `Agla station ${st[i][0]} par hai. Woh bahut door hai.`) : tr(`There is no more station before ${target}.`, `${target} se pehle koi station nahi bacha.`) });
+        S.push({ s: scene({ end: 'bad' }), v: { answer: -1 }, l: 'none', c: 'r', t: tr('The target cannot be reached: -1', 'Target tak nahi pahunch sakte: -1'), m: tr(`Even with every can we passed, the car stops at mile ${reach}.`, `Guzre hue saare cans ke saath bhi car mile ${reach} par rukti hai.`) });
+        return S;
+      }
+      const k = heap.reduce((b, q) => (st[q][1] > st[b][1] ? q : b), heap[0]), f = st[k][1];
+      S.push({ s: scene({ open: true }), v: { reach: reach + f, stops: stops + 1, 'largest can': f }, e: `${chip(reach, 'a')} + ${chip(f, 'g')} = ${reach + f}`, l: 'open', c: 'g', p: 1, t: tr(`Dry at mile ${reach}: open the can of ${f}`, `Mile ${reach} par khaali: ${f} ka can kholo`), m: tr(`That is stop number ${stops + 1}. The largest can brings us farthest, now up to mile ${reach + f}.`, `Yeh stop number ${stops + 1} hai. Sabse bada can sabse door le jata hai, ab mile ${reach + f} tak.`) });
+      heap.splice(heap.indexOf(k), 1); used.add(k); reach += f; stops++;
+    }
+    S.push({ s: scene(), v: { reach, answer: stops }, l: 'done', c: 'g', t: tr(`${stops} stop${stops === 1 ? '' : 's'}`, `${stops} stops`), m: stops ? tr('The green stations are the ones where we really had to stop.', 'Hare stations woh hain jahan sach mein rukna pada.') : tr('The first tank is enough.', 'Pehla tank hi kaafi hai.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 500, 1e4], unit: tr('stations handled', 'stations dekhe'),
+  slow: { name: tr('Try stop or drive on everywhere', 'Har jagah ruko ya chalo try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ st }) => 2 ** st.length },
+  fast: { name: tr('Boot with a max heap', 'Max heap wali dikki'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('Each can goes into the boot once and comes out at most once.', 'Har can ek baar dikki mein jata hai aur zyada se zyada ek baar nikalta hai.'),
+});
+</script>
+</body>
+</html>

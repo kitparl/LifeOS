@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jump Game I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Jump Game I', time: 'O(n)', space: 'O(1)',
+  problem: tr('Each number is your longest jump from there. Can you get from the first place to the last?', 'Har number wahan se sabse lamba jump hai. Kya pehli jagah se aakhri tak pahunch sakte ho?'),
+  idea: {
+    title: tr('Pull the flag towards you', 'Jhanda apni taraf laao'),
+    story: tr('A flag stands at the end of a row of posts. Do not start at your own post. Start at the flag and look at the post before it: can one jump from there reach the flag? Then it is enough to reach that post, so the flag may move there. Go on like this to the left. If the flag arrives at your post, you can make it.', 'Khambon ki line ke ant mein jhanda hai. Apne khambe se shuru mat karo. Jhande se shuru karo aur usse pehle wala khamba dekho: kya wahan se ek jump mein jhanda milta hai? To us khambe tak pahunchna kaafi hai, jhanda wahan aa jata hai. Aise hi left jao. Jhanda tumhare khambe par aa gaya to tum pahunch sakte ho.'),
+    map: [[tr('Where the flag is', 'Jhanda kahan hai'), '<b class="tg">flag</b>'], [tr('Jump reaches the flag', 'Jump jhande tak jata hai'), '<b class="ta">i + nums[i] &gt;= flag</b>'], [tr('Flag at your post', 'Jhanda tumhare khambe par'), 'flag == 0']],
+    trick: tr('You only ask for <b>one jump</b> at a time. Everything behind the flag is already solved.', 'Har baar sirf <b>ek jump</b> ka sawaal hai. Jhande ke peeche ka sab pehle se solve hai.'),
+    when: [tr('Only yes or no is asked', 'Sirf haan ya na poocha hai'), tr('You may jump shorter than the number', 'Number se chhota jump bhi kar sakte ho'), tr('The goal can be moved closer', 'Goal ko paas laaya ja sakta hai')],
+    trap: tr('always taking the longest jump. In 2, 3, 0, 1 it lands on the 0 and gets <b>stuck</b>, although 1 step first works.', 'hamesha sabse lamba jump lena. 2, 3, 0, 1 mein woh 0 par girta hai aur <b>phans jata hai</b>, jabki pehle 1 step chalta hai.'),
+  },
+  legend: [['g', tr('Flag', 'Jhanda')], ['y', tr('Post we test', 'Jo khamba dekh rahe')], ['a', tr('Can make it', 'Pahunch sakta hai')], ['r', tr('Cannot', 'Nahi pahunch sakta')]],
+  badge: (i) => ['POSTS', i.a.length],
+  ask: tr('Does one jump from the yellow post reach the flag?', 'Kya peele khambe se ek jump mein jhanda milta hai?'),
+  choices: [[tr('Yes: flag moves here', 'Haan: jhanda yahan'), 'i + nums[i] ≥ flag', 'a'], [tr('No: flag stays', 'Nahi: jhanda wahin'), 'i + nums[i] < flag', 'r']],
+  inputs: [{ key: 'nums', label: tr('Longest jumps (1 to 10 numbers)', 'Sabse lambe jumps (1 se 10 numbers)'), value: '2, 4, 1, 0, 2, 0, 3' }],
+  parse: (r) => ({ a: ints(r.nums, 'Jumps', 1, 10, 0, 99) }),
+  random: () => ({ nums: [rand(1, 3), ...randList(rand(4, 7), 0, 3)].join(', ') }),
+  cam: { yaw: -.16, pitch: .4 }, pace: 1900,
+  code: `
+boolean canJump(int[] nums) {
+    int flag = nums.length - 1;            //@init
+    for (int i = flag - 1; i >= 0; i--) {
+        if (i + nums[i] >= flag)           //@yes,no
+            flag = i;                      //@yes
+    }
+    return flag == 0;                      //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, good = new Set([n - 1]); let flag = n - 1;
+    const scene = (i, end) => {
+      const to = i == null ? null : Math.min(n - 1, i + a[i]), hit = to >= flag, h = (j) => .5 + .12 * Math.min(6, a[j]);
+      return [
+        ...Row('v', a, { c: (j) => (j === i ? 'y' : good.has(j) ? (j === flag ? 'g' : 'a') : j > (i ?? n) || end ? 'r' : 'n') }).map((b) => (b.k === 'box' ? { ...b, h: h(+b.id.slice(1)), note: true, o: +b.id.slice(1) > flag && !end ? .4 : 1 } : b)),
+        Pin('flag', X(flag, n), h(flag), 0, 'FLAG', 'g'), n > 1 && Text('me', X(0, n), 0, 1.4, 'START', 'm'),
+        i != null && a[i] > 0 && Link('jump', `v${i}`, `v${to}`, hit ? 'a' : 'r', { bend: .8, flow: true, tell: true }),
+        i != null && !hit && Text('miss', X(to, n), h(to) + (to === i ? .35 : .9), 0, 'too short', 'r', { size: .3, tell: true }),
+      ];
+    };
+    S.push({ s: scene(null), v: { flag }, l: 'init', c: 'n', t: tr(`The flag is at post ${flag}`, `Jhanda khambe ${flag} par hai`), m: n > 1 ? tr('We test the posts from right to left. Each time there is only one question: does a single jump reach the flag?', 'Khambe right se left dekhte hain. Har baar ek hi sawaal: kya ek jump mein jhanda milta hai?') : tr('There is only one post, so you are already there.', 'Ek hi khamba hai, to tum pehle se wahin ho.') });
+    for (let i = n - 2; i >= 0; i--) {
+      const far = i + a[i], ok = far >= flag;
+      S.push({ s: scene(i), v: { i, 'nums[i]': a[i], 'i + nums[i]': far, flag }, e: `${chip(i, 'y')} + ${a[i]} = ${chip(far, ok ? 'a' : 'r')} ${ok ? '≥' : '&lt;'} ${chip(flag, 'g')}`, l: ok ? 'yes' : 'no', c: ok ? 'a' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Yes, post ${i} reaches the flag`, `Haan, khamba ${i} jhande tak pahunchta hai`) : tr(`No, post ${i} is too weak`, `Nahi, khamba ${i} kamzor hai`),
+        m: ok ? tr(`From ${i} you get as far as ${far}. So whoever reaches post ${i} can also reach the end. The flag moves to ${i}.`, `${i} se ${far} tak ja sakte ho. Jo khambe ${i} tak pahuncha, woh ant tak bhi. Jhanda ${i} par aata hai.`) : tr(`From ${i} you only get to ${far}, but the flag is at ${flag}. It stays where it is.`, `${i} se sirf ${far} tak, par jhanda ${flag} par hai. Woh wahin rehta hai.`) });
+      if (ok) { flag = i; good.add(i); }
+    }
+    const win = flag === 0;
+    S.push({ s: scene(null, true), v: { flag, answer: win }, l: 'done', c: win ? 'g' : 'r', t: win ? tr('The flag is at your post: true', 'Jhanda tumhare khambe par: true') : tr(`The flag is stuck at ${flag}: false`, `Jhanda ${flag} par atka hai: false`), m: win ? tr('Jump from one coloured post to the next and you reach the end.', 'Ek rangeen khambe se agle par jump karo aur ant tak pahunch jao.') : tr(`No post before ${flag} can jump that far, so nobody gets past the gap.`, `${flag} se pehle ka koi khamba itna door nahi jump karta, isliye koi paar nahi jata.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e4, 1e6], unit: tr('jumps checked', 'jumps check kiye'),
+  slow: { name: tr('Try every route', 'Har raasta try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => { let c = 0; const go = (i) => { if (c > 5000 || i >= a.length - 1) return; for (let k = 1; k <= Math.min(a[i], a.length); k++) { c++; go(i + k); } }; go(0); return c; } },
+  fast: { name: tr('Move the flag', 'Jhanda khiskao'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length - 1 },
+  why: tr('The pattern page walks from the front and keeps the farthest place. Both ways look at each post once.', 'Pattern page aage se chalta hai aur sabse door ki jagah yaad rakhta hai. Dono har khamba ek baar dekhte hain.'),
+});
+</script>
+</body>
+</html>

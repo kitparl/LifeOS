@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Text Justification · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Text Justification', time: 'O(n)', space: 'O(n)',
+  problem: tr('Break words into lines and add spaces, so that every line is exactly maxWidth wide.', 'Words ko lines mein todo aur spaces dalo, taaki har line theek maxWidth chaudi ho.'),
+  idea: {
+    title: tr('Books on a shelf', 'Shelf par kitabein'),
+    story: tr('Put books on a shelf until the next one does not fit. Then push the books apart so that the first stands at the left edge and the last at the right edge. If the free space cannot be shared evenly, the gaps on the left get one more. On the last shelf the books simply stand together on the left.', 'Shelf par kitabein rakho jab tak agli fit na ho. Phir kitabein phailao taaki pehli left kinare par aur aakhri right kinare par ho. Khaali jagah barabar na bante to left wale gaps ko ek zyada. Aakhri shelf par kitabein bas left mein saath khadi hoti hain.'),
+    map: [[tr('Words that fit', 'Jo words fit hain'), '<b class="ta">i … j - 1</b>'], [tr('Free places', 'Khaali jagah'), '<b class="tp">free = maxWidth - letters</b>'], [tr('Places per gap', 'Har gap ki jagah'), '<b class="tb">free / gaps, free % gaps</b>']],
+    trick: tr('Do it in <b>two separate steps</b>: first only pack words, then only share spaces. Together it looks hard, alone both are easy.', '<b>Do alag steps</b> mein karo: pehle sirf words pack karo, phir sirf spaces baanto. Saath mein mushkil, alag alag aasaan.'),
+    when: [tr('Fill lines or boxes in the given order', 'Diye order mein lines bharo'), tr('Share a rest evenly', 'Bacha hua barabar baanto'), tr('Special case at the end', 'Ant mein special case')],
+    trap: tr('dividing by the number of gaps when a line has <b>one word</b>. There are 0 gaps, and dividing by 0 crashes.', 'ek hi <b>word</b> wali line mein gaps se divide karna. Gaps 0 hain, aur 0 se divide crash karta hai.'),
+  },
+  legend: [['a', tr('Word', 'Word')], ['p', tr('Space', 'Space')], ['r', tr('Does not fit', 'Fit nahi hota')]],
+  badge: (i) => ['WIDTH', i.W],
+  ask: tr('How are the free places shared?', 'Khaali jagah kaise bant-ti hai?'),
+  choices: [[tr('Evenly', 'Barabar'), 'free % gaps = 0', 'a'], [tr('Left gaps get one more', 'Left gaps ko ek zyada'), 'free % gaps > 0', 'b'], [tr('Words to the left', 'Words left mein'), tr('last line or one word', 'aakhri line ya ek word'), 'p']],
+  inputs: [{ key: 'words', label: tr('Words with commas (up to 10, 5 lines)', 'Words comma ke saath (10 tak, 5 lines)'), value: 'This, is, an, example, of, text, justification.' }, { key: 'maxWidth', label: tr('Width (1 to 20)', 'Chaudai (1 se 20)'), value: '16' }],
+  parse(r) {
+    const W = int(r.maxWidth, 'Width', 1, 20), w = r.words.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!w.length || w.length > 10 || w.some((x) => /\s/.test(x) || x.length > W)) throw bad(`Enter 1 to 10 words, each at most ${W} letters long and without spaces.`, `1 se 10 words daalo, har ek max ${W} letters ka aur bina space ke.`);
+    let lines = 1, len = -1; for (const x of w) { if (len + 1 + x.length > W) { lines++; len = x.length; } else len += 1 + x.length; }
+    if (lines > 5) throw bad('That makes more than 5 lines. Use fewer words or a larger width.', 'Isse 5 se zyada lines banti hain. Kam words lo ya chaudai badhao.');
+    return { w, W };
+  },
+  random: () => ({ words: shuffle(['we', 'code', 'a', 'little', 'every', 'day', 'and', 'learn', 'by', 'doing', 'it']).slice(0, rand(5, 8)).join(', '), maxWidth: String(rand(11, 15)) }),
+  cam: { yaw: -.05, pitch: .86 }, pace: 2600,
+  code: `
+List<String> fullJustify(String[] words, int maxWidth) {
+    List<String> lines = new ArrayList<>();
+    for (int i = 0, j; i < words.length; i = j) {
+        int letters = 0;                   //@pack
+        for (j = i; j < words.length && letters //@pack
+                + words[j].length() + j - i <= maxWidth; j++) //@pack
+            letters += words[j].length();  //@pack
+        int gaps = j - i - 1;              //@even,more,left
+        int free = maxWidth - letters;     //@even,more,left
+        boolean left = j == words.length || gaps == 0; //@left
+        var line = new StringBuilder(words[i]);
+        for (int k = 1; k <= gaps; k++) {  //@even,more,left
+            int n = left ? 1 : free / gaps //@even,more,left
+                    + (k <= free % gaps ? 1 : 0); //@more
+            line.append(" ".repeat(n) + words[i + k]); //@even,more,left
+        }
+        int end = maxWidth - line.length(); //@left
+        lines.add(line + " ".repeat(end)); //@left
+    }
+    return lines;                          //@done
+}`,
+  run({ w, W }) {
+    const S = [], lines = [], g = Math.min(.8, 11 / W), total = (() => { let c = 0; for (let i = 0; i < w.length; c++) { let j = i, l = -1; while (j < w.length && l + 1 + w[j].length <= W) l += 1 + w[j++].length; i = j; } return c; })(), z = (r) => -2.6 + r * .95, x = (c) => X(c, W, g), front = z(total) + .75;
+    const scene = (o = {}) => [
+      ...Array.from({ length: total }, (_, r) => Tile(`row${r}`, 0, z(r), W * g + .1, .82, r === lines.length && !o.done ? 'y' : 'n')),
+      ...lines.flatMap((l, r) => [...l].map((c, k) => (c === ' ' ? Box(`s${r}_${k}`, x(k), 0, z(r), null, 'p', { w: g - .1, h: .06, d: .5, o: .75 }) : Box(`c${r}_${k}`, x(k), 0, z(r), c, o.done ? 'g' : o.now === r ? 'a' : 'n', { w: g - .06, h: .22, d: .66 })))),
+      ...(o.words ? [Tile('shelf', 0, front, W * g + .1, .9, 'p', { t: `${W} places` }), ...o.words.map(([t, c, bad], k) => [t, c, bad, bad ? Math.min(t.length, Math.max(2, W + 3 - c)) : t.length, k]).map(([t, c, bad, q, k]) => Box(`w${o.from + k}`, x(c) - g / 2 + (q * g) / 2, 0, front, t, 'a', { w: q * g - .08, h: .4, d: .62, note: true, ...(bad ? { told: 'r' } : {}) }))] : []),
+    ];
+    S.push({ s: scene(), v: { words: w.length, maxWidth: W }, l: 'done', c: 'n', t: tr(`${w.length} word${w.length > 1 ? 's' : ''}, lines of ${W} places`, `${w.length} words, ${W} jagah ki lines`), m: tr('For each line we do two things: first pack as many words as fit, then share the free places.', 'Har line ke liye do kaam: pehle jitne words aayein pack karo, phir khaali jagah baanto.') });
+    for (let i = 0; i < w.length;) {
+      let j = i, pos = 0; const show = []; while (j < w.length && pos + w[j].length <= W) { show.push([w[j], pos]); pos += w[j++].length + 1; }
+      const next = w[j], k = j - i, letters = show.reduce((s, q) => s + q[0].length, 0); if (next) show.push([next, pos, true]);
+      const lo = Math.max(1, k - 1), r = lines.length + 1, need = pos + (next || '').length;
+      S.push({ s: scene({ words: show, from: i }), v: { line: r, letters, words: k }, q: tr('How many words fit on this line? One space between them.', 'Is line par kitne words aate hain? Beech mein ek space.'), ch: [lo, lo + 1, lo + 2].map((q, m) => [String(q), '', ['a', 'b', 'p'][m]]), p: k - lo, l: 'pack', c: 'a', t: tr(`Line ${r}: ${k} word${k > 1 ? 's fit' : ' fits'}`, `Line ${r}: ${k} word${k > 1 ? 's' : ''} aate hain`),
+        m: next ? tr(`With “${next}” we would need ${need} places, but there are only ${W}. It must wait for the next line.`, `“${next}” ke saath ${need} jagah chahiye, par sirf ${W} hain. Woh agli line ka intezaar karega.`) : tr('No word is left. This is the last line.', 'Koi word nahi bacha. Yeh aakhri line hai.') });
+      const gaps = k - 1, free = W - letters, left = j === w.length || !gaps, each = gaps ? Math.floor(free / gaps) : 0, more = gaps ? free % gaps : 0, line = left ? w.slice(i, j).join(' ').padEnd(W) : w.slice(i, j).map((q, m) => q + (m < gaps ? ' '.repeat(each + (m < more ? 1 : 0)) : '')).join(''), p = left ? 2 : more ? 1 : 0;
+      S.push({ s: scene({ words: show.slice(0, k), from: i }), v: { free, gaps, ...(left ? {} : { 'free / gaps': each, 'free % gaps': more }) }, ...(left ? {} : { e: `${chip(free, 'p')} ${op('places in', 'jagah,')} ${chip(gaps, 'b')} ${op('gaps', 'gaps mein')}` }), l: ['even', 'more', 'left'][p], c: ['a', 'b', 'p'][p], p, t: left ? tr('Keep the words on the left', 'Words left mein rakho') : more ? tr(`${more} left gap${more > 1 ? 's get' : ' gets'} ${each + 1}, the others ${each}`, `Left ke ${more} gap ko ${each + 1}, baaki ko ${each}`) : tr(`Every gap gets ${each}`, `Har gap ko ${each}`),
+        m: left ? (gaps || j === w.length ? tr('The last line is not stretched. One space between the words, the rest goes to the end.', 'Aakhri line nahi phailti. Words ke beech ek space, baaki ant mein.') : tr('A single word has no gap. All free places go behind it.', 'Akele word mein gap nahi hota. Saari khaali jagah uske peeche.')) : tr(`${letters} of ${W} places are letters, ${free} are free. ${more ? `${free} cannot be shared evenly, so the left side is served first.` : 'That can be shared evenly.'}`, `${W} mein se ${letters} jagah letters hain, ${free} khaali. ${more ? `${free} barabar nahi bant-ta, isliye pehle left ko.` : 'Yeh barabar bant jata hai.'}`) });
+      lines.push(line); i = j;
+    }
+    S.push({ s: scene({ done: true }), v: { answer: `[${lines.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${lines.length} line${lines.length > 1 ? 's' : ''}, all ${W} wide`, `${lines.length} lines, sab ${W} chaudi`), m: tr('The purple places are spaces. Both edges are straight, only the last line ends early.', 'Purple jagah spaces hain. Dono kinare seedhe hain, sirf aakhri line pehle khatam hoti hai.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 100, 300], unit: tr('words handled', 'words dekhe'),
+  slow: { name: tr('Try every way to break lines', 'Lines todne ka har tareeka'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ w }) => 2 ** (w.length - 1) },
+  fast: { name: tr('Pack, then share', 'Pack karo, phir baanto'), big: 'O(n)', grow: (n) => n, count: ({ w }) => w.length },
+  why: tr('Here the task itself says: always pack as many words as possible. So each word is placed once.', 'Yahan sawaal khud kehta hai: jitne words aayein pack karo. Isliye har word ek hi baar rakha jata hai.'),
+});
+</script>
+</body>
+</html>

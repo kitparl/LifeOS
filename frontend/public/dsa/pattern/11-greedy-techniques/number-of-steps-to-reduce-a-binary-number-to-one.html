@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Steps to Reduce a Binary Number to One · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Steps to Reduce a Binary Number to One', time: 'O(n)', space: 'O(1)',
+  problem: tr('Even: divide by 2. Odd: add 1. How many steps until the binary number is 1?', 'Even: 2 se divide. Odd: 1 jodo. Binary number 1 banne tak kitne steps?'),
+  idea: {
+    title: tr('Dominoes from the right', 'Right se dominoes'),
+    story: tr('Look only at the last bit. Is it 0? Dividing by 2 simply cuts it off. Is it 1? Adding 1 turns it into 0 and pushes a carry to the left, like a domino that hits the next one. Then the 0 is cut off. The carry keeps rolling: every 1 it hits becomes 0, until it falls into a 0 and stays there as a 1.', 'Sirf aakhri bit dekho. 0 hai? 2 se divide karna matlab use kaat dena. 1 hai? 1 jodne se woh 0 ban jata hai aur carry left jata hai, jaise domino agle ko girata hai. Phir 0 kat jata hai. Carry chalta rehta hai: jis 1 se takraye woh 0, jab tak kisi 0 mein girkar 1 na ban jaye.'),
+    map: [[tr('Last bit is 0', 'Aakhri bit 0'), tr('Cut it off: <b class="ta">1 step</b>', 'Kaat do: <b class="ta">1 step</b>')], [tr('Last bit is 1', 'Aakhri bit 1'), tr('Add 1, cut: <b class="tb">2 steps</b>', '1 jodo, kaato: <b class="tb">2 steps</b>')], [tr('Falling domino', 'Girta domino'), '<b class="ty">carry</b>']],
+    trick: tr('You never need the number itself. A number with 500 bits does not fit into a long, but <b>one carry</b> is enough.', 'Number ki zaroorat hi nahi. 500 bits ka number long mein nahi aata, par <b>ek carry</b> kaafi hai.'),
+    when: [tr('Huge binary numbers as text', 'Bade binary numbers text mein'), tr('Only the last bit matters', 'Sirf aakhri bit matter karta hai'), tr('Adding 1 moves a carry', '1 jodne se carry chalta hai')],
+    trap: tr('converting the text with parseInt. More than 31 bits <b>overflow</b> or crash.', 'text ko parseInt se badalna. 31 se zyada bits par <b>overflow</b> ya crash.'),
+  },
+  legend: [['y', tr('Bit we look at', 'Jo bit dekh rahe')], ['p', 'Carry'], ['a', tr('Still to do', 'Abhi baaki')], ['n', tr('Cut off', 'Kat gaya')]],
+  badge: (i) => ['BITS', i.s.length],
+  ask: tr('How many steps does this bit cost?', 'Is bit mein kitne steps lagenge?'),
+  choices: [[tr('1 step', '1 step'), tr('it is 0: cut', '0 hai: kaato'), 'a'], [tr('2 steps', '2 steps'), tr('it is 1: add, cut', '1 hai: jodo, kaato'), 'b']],
+  inputs: [{ key: 's', label: tr('Binary number (1 to 11 bits, starts with 1)', 'Binary number (1 se 11 bits, 1 se shuru)'), value: '1011010' }],
+  parse: (r) => ({ s: letters(r.s, 'Bits', 1, 11, /^1[01]*$/) }),
+  random: () => ({ s: `1${Array.from({ length: rand(4, 8) }, () => rand(0, 1)).join('')}` }),
+  cam: { yaw: -.12, pitch: .4 }, pace: 2000,
+  code: `
+int numSteps(String s) {
+    int steps = 0, carry = 0;              //@init
+    for (int i = s.length() - 1; i > 0; i--) {
+        int bit = s.charAt(i) - '0' + carry; //@one,two
+        if (bit == 1) {     // odd         //@two
+            steps += 2;     // add 1, halve //@two
+            carry = 1;                     //@two
+        } else {            // 0 or 1 + 1  //@one
+            steps++;        // only halve  //@one
+        }
+    }
+    return steps + carry;   // 10 -> 1     //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, b = [...s].map(Number); let steps = 0, carry = 0;
+    const left = (i) => parseInt(s.slice(0, i + 1), 2) + carry;
+    const scene = (i, o = {}) => [
+      Tile('num', X(i / 2, n), 0, (i + 1) * 1.08, 1.2, 'a', { t: `= ${left(i)}` }),
+      ...b.map((v, j) => Box(`b${j}`, X(j, n), 0, j > i ? 2 : 0, j > i ? 0 : v, j > i ? 'n' : j === i && o.now ? 'y' : 'a', { h: j > i ? .3 : .85, d: j > i ? .6 : .87, note: true, o: j > i ? .4 : 1 })),
+      i < n - 1 && Text('cut', X(n - 1, n), 0, 2.75, 'CUT OFF', 'm', { size: .28 }),
+      carry > 0 && Ball('carry', X(i, n), 1.75, 0, '+1', 'p', { w: .74, h: .74, d: .74 }), carry > 0 && Link('fall', 'carry', `b${i}`, 'p', { flow: true }),
+      ...(o.now && b[i] + carry === 1 && i > 0 ? [Link('push', `b${i}`, `b${i - 1}`, 'p', { bend: 1.1, flow: true, tell: true, t: 'carry' })] : []),
+      Text('st', X(0, n) - 1.6, .4, 0, `${steps}`, 'g', { size: .8 }), Text('stt', X(0, n) - 1.6, -.1, .6, 'STEPS', 'm', { size: .28 }),
+    ];
+    S.push({ s: scene(n - 1), v: { value: parseInt(s, 2), steps: 0, carry: 0 }, l: 'init', c: 'n', t: tr(`${s} is ${parseInt(s, 2)}`, `${s} matlab ${parseInt(s, 2)}`), m: n > 1 ? tr('We work from the right end. The last bit alone says whether a number is even (0) or odd (1).', 'Right sire se kaam karte hain. Sirf aakhri bit batata hai ki number even (0) hai ya odd (1).') : tr('It is already 1. There is nothing to do.', 'Yeh pehle se 1 hai. Kuch karna nahi.') });
+    for (let i = n - 1; i > 0; i--) {
+      const x = b[i] + carry, two = x === 1, before = left(i), was = carry, sc = scene(i, { now: true }), add = two ? 2 : 1;
+      const nc = two || (was && x === 2) ? 1 : 0;
+      S.push({ s: sc, v: { bit: b[i], carry: was, steps: steps + add }, e: `${op('bit')} ${chip(b[i], 'y')} + ${op('carry')} ${chip(was, 'p')} = ${chip(x, two ? 'b' : 'a')}`, l: two ? 'two' : 'one', c: two ? 'b' : 'a', p: two ? 1 : 0, t: two ? tr(`${before} is odd: add 1, then halve`, `${before} odd hai: 1 jodo, phir aadha`) : tr(`${before} is even: halve it`, `${before} even hai: aadha karo`),
+        m: two ? tr(`${before} + 1 = ${before + 1}, half of it is ${(before + 1) / 2}. That is 2 steps, and a carry rolls to the left.`, `${before} + 1 = ${before + 1}, uska aadha ${(before + 1) / 2}. Yeh 2 steps hain, aur carry left jata hai.`) : was ? tr(`The carry hits a 1: 1 + 1 gives 0 and the carry rolls on. The 0 is cut off, ${before / 2} is left. 1 step.`, `Carry 1 se takraya: 1 + 1 se 0 aur carry aage. 0 kat jata hai, ${before / 2} bachta hai. 1 step.`) : tr(`The last bit is 0. Cut it off and ${before / 2} is left. 1 step.`, `Aakhri bit 0 hai. Kaat do, ${before / 2} bachta hai. 1 step.`) });
+      steps += add; carry = nc;
+    }
+    if (carry) { S.push({ s: scene(0, { now: true }), v: { bit: 1, carry, steps: steps + 1 }, l: 'done', c: 'p', p: 0, t: tr('First bit with a carry: 2 is even', 'Pehla bit carry ke saath: 2 even hai'), m: tr('1 + 1 makes binary 10, which is 2. One more halving gives 1.', '1 + 1 se binary 10 banta hai, yani 2. Ek aur aadha karne se 1.') }); steps++; carry = 0; }
+    S.push({ s: scene(0), v: { answer: steps }, l: 'done', c: 'g', t: tr(`Only 1 is left after ${steps} step${steps === 1 ? '' : 's'}`, `${steps} steps ke baad sirf 1 bacha`), m: tr('Each bit is touched only once, no matter how large the number is.', 'Har bit ko sirf ek baar chhua, number kitna bhi bada ho.') });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 500, 5e3], unit: tr('bits touched', 'bits chhue'),
+  slow: { name: tr('Really calculate each number', 'Har number sach mein nikalo'), big: 'O(n²)', grow: (n) => 1.5 * n * n, count: ({ s }) => { let v = parseInt(s, 2), c = 0; while (v > 1) { c += v.toString(2).length; v = v % 2 ? v + 1 : v / 2; } return c; } },
+  fast: { name: tr('One bit, one carry', 'Ek bit, ek carry'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('The slow way changes a long text again and again. We walk over it once.', 'Slow tareeka lambe text ko baar baar badalta hai. Hum us par ek baar chalte hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Adjacent Swaps to Make a Valid Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Adjacent Swaps to Make a Valid Array', time: 'O(n)', space: 'O(1)',
+  problem: tr('A smallest number must stand first and a largest one last. Only neighbours may swap. How few swaps?', 'Sabse chhota number pehle, sabse bada aakhri. Sirf padosi badal sakte hain. Kam se kam kitne swaps?'),
+  idea: {
+    title: tr('Lining up for a photo', 'Photo ke liye line'),
+    story: tr('For the photo the shortest child should stand on the far left and the tallest on the far right. A child moves by changing places with the neighbour. If several are equally short, send the one that already stands farthest left. If several are equally tall, take the one farthest right. And if the two meet on the way, one swap helps both.', 'Photo mein sabse chhota bachcha left kinare par, sabse lamba right par. Woh padosi se jagah badal kar chalte hain. Kai barabar hon, to kinare ke sabse paas wala lo. Dono milein, to ek swap kaafi hai.'),
+    map: [[tr('First smallest', 'Pehla sabse chhota'), '<b class="ta">lo</b>'], [tr('Last largest', 'Aakhri sabse bada'), '<b class="tb">hi</b>'], [tr('They cross', 'Dono cross karte hain'), tr('<b class="tp">lo &gt; hi</b>: minus 1', '<b class="tp">lo &gt; hi</b>: minus 1')]],
+    trick: tr('You need <b>no real swaps</b>. The two distances to the edges are enough, minus 1 if they cross.', '<b>Asli swaps ki zaroorat nahi</b>. Kinare tak ki do dooriyan kaafi hain, cross karein to minus 1.'),
+    when: [tr('Only neighbours may swap', 'Sirf padosi badal sakte hain'), tr('Only two places matter', 'Sirf do jagah matter karti hain'), tr('Count, do not simulate', 'Gino, karke mat dekho')],
+    trap: tr('adding both ways and forgetting the meeting. In 2, 1 that gives 1 + 1 = 2, but <b>one swap</b> does it.', 'dono raaste jodna aur milna bhool jana. 2, 1 mein 1 + 1 = 2 aata hai, par <b>ek swap</b> kaafi hai.'),
+  },
+  legend: [['a', tr('Smallest, goes left', 'Sabse chhota, left')], ['b', tr('Largest, goes right', 'Sabse bada, right')], ['y', tr('Swap now', 'Abhi swap')]],
+  badge: (i) => ['CHILDREN', i.a.length],
+  ask: tr('Which one do we send?', 'Kisko bhejein?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '3, 5, 4, 5, 1, 3, 1' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 8, 1, 100000) }),
+  random: () => ({ nums: randList(rand(5, 7), 1, 6).join(', ') }),
+  cam: { yaw: -.14, pitch: .36 }, pace: 1700,
+  code: `
+int minimumSwaps(int[] nums) {
+    int n = nums.length, lo = 0, hi = 0;
+    for (int i = 0; i < n; i++) {
+        if (nums[i] < nums[lo]) lo = i;  // first one //@lo
+        if (nums[i] >= nums[hi]) hi = i; // last one  //@hi
+    }
+    int swaps = lo + (n - 1 - hi);         //@left,right
+    if (lo > hi) swaps--;   // they cross  //@cross
+    return swaps;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, min = Math.min(...a), max = Math.max(...a), lo = a.indexOf(min), hi = a.lastIndexOf(max), ord = a.map((_, i) => i), h = (v) => .55 + (1.7 * (v - min)) / Math.max(1, max - min); let swaps = 0, meet = 0;
+    const scene = (o = {}) => [
+      ...ord.map((q, k) => Box(`c${q}`, X(k, n, 1.3), 0, 0, a[q], o.end && (q === lo || q === hi) ? 'g' : o.pair?.includes(k) && q !== lo && q !== hi ? 'y' : q === lo && o.lo ? 'a' : q === hi && o.hi ? 'b' : 'n', { w: 1, h: h(a[q]), d: .8, note: true, ...(o.ask?.includes(q) ? { told: q === (o.ask.left ? lo : hi) ? (o.ask.left ? 'a' : 'b') : 'n', c: 'y' } : {}) })),
+      ...(o.pair ? [Link('s1', `c${ord[o.pair[0]]}`, `c${ord[o.pair[1]]}`, 'm', { bend: .5, flow: true }), Link('s2', `c${ord[o.pair[1]]}`, `c${ord[o.pair[0]]}`, o.tone, { bend: 1, flow: true })] : []),
+      Tile('first', X(0, n, 1.3), 0, 1.2, 1.15, 'a', { t: 'SMALLEST' }), n > 1 && Tile('last', X(n - 1, n, 1.3), 0, 1.2, 1.15, 'b', { t: 'LARGEST' }), Text('sw', X(0, n, 1.3) - 1.4, .4, 0, swaps, 'g', { size: .8 }), Text('swt', X(0, n, 1.3) - 1.4, -.15, .4, 'SWAPS', 'm', { size: .28 }),
+    ];
+    S.push({ s: scene(), v: { swaps: 0 }, l: 'lo', c: 'n', t: tr('Two places are wanted', 'Do jagah chahiye'), m: tr('On the teal place belongs a smallest number, on the orange one a largest. The order in between does not matter.', 'Teal jagah par ek sabse chhota, orange par ek sabse bada. Beech ka order matter nahi karta.') });
+    const pick = (left) => {
+      const v = left ? min : max, all = a.map((x, i) => (x === v ? i : -1)).filter((i) => i >= 0), t = left ? lo : hi, mark = Object.assign([...all], { left }), side = left ? tr('left', 'left') : tr('right', 'right'), way = left ? lo : n - 1 - hi;
+      const some = all.length > 4 ? (left ? all.slice(0, 4) : all.slice(-4)) : all;
+      S.push({ s: scene({ ask: mark, hi: false, lo: !left }), v: left ? { lo: t, way } : { hi: t, way }, ...(some.length > 1 ? { ch: some.map((i, k) => [tr(`Place ${i}`, `Jagah ${i}`), String(v), ['a', 'b', 'p', 'y'][k]]), p: some.indexOf(t) } : {}), l: left ? 'lo' : 'hi', c: left ? 'a' : 'b', t: left ? tr(`Smallest: the ${v} at place ${t}`, `Sabse chhota: jagah ${t} ka ${v}`) : tr(`Largest: the ${v} at place ${t}`, `Sabse bada: jagah ${t} ka ${v}`), m: all.length > 1 ? tr(`${all.length} are equal. The one farthest ${side.en} has the shortest way, only ${way}.`, `${all.length} barabar hain. Sabse ${side.hi} wale ka raasta sabse chhota, sirf ${way}.`) : tr(`There is only one. Its way to the edge is ${way}.`, `Yeh ek hi hai. Kinare tak raasta ${way} hai.`) });
+    };
+    pick(true); pick(false);
+    for (let k = lo; k > 0; k--) { const cross = ord[k - 1] === hi; S.push({ s: scene({ lo: true, hi: true, pair: [k - 1, k], tone: 'a' }), v: { swaps: swaps + 1 }, l: cross ? ['left', 'cross'] : 'left', c: cross ? 'p' : 'a', t: cross ? tr('They meet: one swap for both', 'Dono milte hain: ek swap dono ka') : tr(`${min} goes one place to the left`, `${min} ek jagah left`), m: cross ? tr(`${min} goes left and ${max} goes right at the same time. That is why we subtract 1.`, `${min} left aur ${max} right, ek saath. Isliye 1 ghatate hain.`) : tr(`It changes places with ${a[ord[k - 1]]}.`, `${a[ord[k - 1]]} se jagah badalta hai.`) }); [ord[k - 1], ord[k]] = [ord[k], ord[k - 1]]; swaps++; if (cross) meet = 1; }
+    for (let k = ord.indexOf(hi); k < n - 1; k++) { S.push({ s: scene({ lo: true, hi: true, pair: [k + 1, k], tone: 'b' }), v: { swaps: swaps + 1 }, l: 'right', c: 'b', t: tr(`${max} goes one place to the right`, `${max} ek jagah right`), m: tr(`It changes places with ${a[ord[k + 1]]}.`, `${a[ord[k + 1]]} se jagah badalta hai.`) }); [ord[k], ord[k + 1]] = [ord[k + 1], ord[k]]; swaps++; }
+    S.push({ s: scene({ end: true }), v: { answer: swaps }, l: 'done', c: 'g', e: `${lo} + ${n - 1 - hi}${meet ? ' − 1' : ''} = ${chip(swaps, 'g')}`, t: tr(`${swaps} swap${swaps === 1 ? '' : 's'}`, `${swaps} swaps`), m: tr(`The formula gives the same: ${lo} to the left, ${n - 1 - hi} to the right${meet ? ', minus 1 because they crossed' : ''}.`, `Formula bhi yahi deta hai: ${lo} left, ${n - 1 - hi} right${meet ? ', minus 1 kyunki cross hue' : ''}.`) });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 1e3, 1e5], unit: tr('rows or numbers looked at', 'lines ya numbers dekhe'),
+  slow: { name: tr('Try all swaps, level by level', 'Saare swaps, level by level'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Find two places', 'Do jagah dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('We only show the swaps here. The program never moves anything, it just subtracts places.', 'Swaps sirf dikhane ke liye hain. Program kuch nahi hilata, bas jagah ghatata hai.'),
+});
+</script>
+</body>
+</html>

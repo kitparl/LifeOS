@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Integer to Roman · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Integer to Roman', time: 'O(1)', space: 'O(1)',
+  problem: tr('Write a number from 1 to 3999 with the Roman letters I, V, X, L, C, D, M.', '1 se 3999 tak ka number Roman letters I, V, X, L, C, D, M mein likho.'),
+  idea: {
+    title: tr('Paying with the largest note', 'Sabse bade note se paisa do'),
+    story: tr('You pay an amount in cash and want to use few notes. So you always take the largest note that still fits and look at what is left. Roman numbers work the same way. The special cases like 900 and 4 are no problem at all if you treat them as notes of their own: CM is the 900 note.', 'Tum cash mein paisa dete ho aur kam notes chahte ho. Isliye hamesha sabse bada note lo jo abhi aata hai, phir dekho kya bacha. Roman numbers bhi aise hi hain. 900 aur 4 jaise special case koi problem nahi, agar unhe apna alag note maan lo: CM matlab 900 ka note.'),
+    map: [[tr('Notes', 'Notes'), tr('<b class="ta">VAL, SYM</b>, 13 of them', '<b class="ta">VAL, SYM</b>, kul 13')], [tr('Still to pay', 'Abhi dena baaki'), '<b class="ty">num</b>'], [tr('Paid', 'De diya'), '<b class="tg">out</b>']],
+    trick: tr('Put <b>CM, CD, XC, XL, IX, IV</b> into the table. Then no special rule is needed in the code.', '<b>CM, CD, XC, XL, IX, IV</b> ko table mein daalo. Phir code mein koi special rule nahi chahiye.'),
+    when: [tr('Always the largest piece that fits', 'Hamesha sabse bada jo aaye'), tr('A fixed table of values', 'Values ki fixed table'), tr('Every note fits the larger ones', 'Notes aapas mein sahi baithte hain')],
+    trap: tr('using only the seven letters. 9 becomes VIIII instead of <b>IX</b>, and four equal letters are forbidden.', 'sirf saat letters use karna. 9 ka VIIII banega, <b>IX</b> nahi, aur chaar same letters mana hain.'),
+  },
+  legend: [['y', tr('Note we use', 'Jo note use hota hai')], ['p', tr('Still to pay', 'Dena baaki')], ['g', tr('Written', 'Likha')]],
+  badge: (i) => ['NUMBER', i.num],
+  ask: tr('Which note is the largest that fits?', 'Sabse bada note kaunsa hai jo aata hai?'),
+  choices: [],
+  inputs: [{ key: 'num', label: tr('Number (1 to 3999)', 'Number (1 se 3999)'), value: '2749' }],
+  parse: (r) => ({ num: int(r.num, 'Number', 1, 3999) }),
+  random: () => ({ num: String(rand(1, 3999)) }),
+  cam: { yaw: -.08, pitch: .56 }, pace: 2100,
+  code: `
+int[] VAL = {1000, 900, 500, 400, 100, 90, 50, 40,
+             10, 9, 5, 4, 1};
+String[] SYM = {"M", "CM", "D", "CD", "C", "XC", "L",
+                "XL", "X", "IX", "V", "IV", "I"};
+
+String intToRoman(int num) {
+    StringBuilder out = new StringBuilder(); //@init
+    for (int k = 0; k < VAL.length; k++)
+        while (num >= VAL[k]) {            //@use
+            out.append(SYM[k]);            //@use
+            num -= VAL[k];                 //@use
+        }
+    return out.toString();                 //@done
+}`,
+  run({ num }) {
+    const S = [], VAL = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1], SYM = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'], out = []; let rest = num;
+    const plan = []; VAL.reduce((q, v, k) => { plan.push(...Array(Math.floor(q / v)).fill(k)); return q % v; }, num); const N = plan.length, G = Math.min(1.15, 11 / N), at = (k) => [X(k < 7 ? k : k - 7, k < 7 ? 7 : 6, 1.5), k < 7 ? -2.4 : -1.1];
+    const scene = (cur, c = 0) => [
+      ...VAL.map((v, k) => Box(`n${k}`, at(k)[0], 0, at(k)[1], `${SYM[k]} ${v}`, k === cur ? 'a' : 'n', { w: 1.36, h: .3, d: .85, note: true, ...(k === cur ? { c: 'n', told: 'y' } : {}), o: rest && v <= rest ? 1 : .4 })),
+      Box('rest', 0, 0, .75, rest, rest ? 'p' : 'g', { w: 2.4, h: .62, d: .7, note: true }), Text('rt', -2.4, .2, .75, 'TO PAY', 'm', { size: .34 }),
+      ...Array.from({ length: N }, (_, k) => Tile(`t${k}`, X(k, N, G), 2.3, G - .08, .95, 'n')), ...out.map((k, q) => Box(`o${q}`, X(q, N, G), 0, 2.3, SYM[k], 'g', { w: G - .14, h: .4, d: .78, note: true })),
+      ...(cur != null ? [Link('pay', `n${cur}`, 'rest', 'y', { flow: true, tell: true }), ...Array.from({ length: c }, (_, q) => Box(`o${out.length + q}`, X(out.length + q, N, G), 0, 2.3, SYM[cur], 'y', { w: G - .14, h: .4, d: .78, note: true, tell: true }))] : []),
+    ];
+    S.push({ s: scene(null), v: { num, out: '–' }, l: 'init', c: 'n', t: tr(`We have to pay ${num}`, `${num} dena hai`), m: tr('There are 13 notes on the table. Those that are too large for the rest are faded.', 'Table par 13 notes hain. Jo bache hue se bade hain woh halke dikhte hain.') });
+    VAL.forEach((v, k) => {
+      const c = Math.floor(rest / v); if (!c) return; const lo = Math.max(0, Math.min(k - 1, 10)), pay = c * v, two = SYM[k].length > 1, txt = SYM[k].repeat(c);
+      S.push({ s: scene(k, c), v: { 'to pay': rest - pay, 'VAL[k]': v, out: out.map((q) => SYM[q]).join('') + txt }, ch: [0, 1, 2].map((q) => [SYM[lo + q], String(VAL[lo + q]), ['a', 'b', 'p'][q]]), p: k - lo, e: `${chip(rest, 'p')} − ${c > 1 ? `${c} · ` : ''}${chip(v, 'y')} = ${rest - pay}`, l: 'use', c: 'g', t: tr(`${v} fits ${c > 1 ? `${c} times` : 'once'}: write ${txt}`, `${v} ${c} baar aata hai: ${txt} likho`),
+        m: tr(`${k ? `The next larger note, ${VAL[k - 1]}, is too much for ${rest}. ` : ''}${two ? `${SYM[k]} is one note with two letters.` : `After that ${rest - pay} is left to pay.`}`, `${k ? `Usse bada note ${VAL[k - 1]}, ${rest} ke liye zyada hai. ` : ''}${two ? `${SYM[k]} do letters ka ek hi note hai.` : `Uske baad ${rest - pay} dena baaki.`}`) });
+      for (let q = 0; q < c; q++) out.push(k); rest -= pay;
+    });
+    const res = out.map((k) => SYM[k]).join('');
+    S.push({ s: scene(null), v: { answer: res }, l: 'done', c: 'g', t: tr(`${num} is ${res}`, `${num} matlab ${res}`), m: tr('Everything is paid, from the largest note down to the smallest.', 'Sab de diya, sabse bade note se sabse chhote tak.') });
+    return S;
+  },
+  sizes: [10, 100, 1000, 2000, 3000, 3999], unit: tr('letters or notes', 'letters ya notes'),
+  slow: { name: tr('Write only I, then shorten', 'Sirf I likho, phir chhota karo'), big: 'O(num)', grow: (n) => n, count: ({ num }) => num },
+  fast: { name: tr('Largest note first', 'Sabse bada note pehle'), big: 'O(1)', grow: () => 13, count: (_, S) => Math.max(13, S.at(-1).v.answer.length) },
+  why: tr('There are only 13 notes and at most 15 letters (for 3888). That never grows.', 'Sirf 13 notes hain aur max 15 letters (3888 ke liye). Yeh kabhi nahi badhta.'),
+});
+</script>
+</body>
+</html>

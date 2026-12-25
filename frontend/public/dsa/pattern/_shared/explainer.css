@@ -125,6 +125,8 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;bac
 .port .play,.land .play{grid-area:pane;height:auto;min-height:0;padding:8px 10px;gap:6px}
 .port{--pane:clamp(176px,27dvh,250px)}
 .port[data-tab=code]{--pane:min(58dvh,480px)}
+/* The code needs most of the height, so the task text gives its room to the scene. */
+.port[data-tab=code] .head p{display:none}
 /* Reading tabs need the room more than the scene does. */
 .port:is([data-tab=idea],[data-tab=compare]) :is(.scene,.ctl),.land:is([data-tab=idea],[data-tab=compare]) :is(.scene,.ctl){display:none}
 .port:is([data-tab=idea],[data-tab=compare]) #app{grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"head" "tabs" "pane"}

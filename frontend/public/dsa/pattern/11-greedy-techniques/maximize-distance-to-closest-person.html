@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximize Distance to Closest Person · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximize Distance to Closest Person', time: 'O(n)', space: 'O(1)',
+  problem: tr('Some seats are taken. Alex wants to sit as far as possible from the closest person. How far can that be?', 'Kuch seats bhari hain. Alex sabse paas wale insaan se jitna ho sake door baithna chahta hai. Kitna door?'),
+  idea: {
+    title: tr('A quiet place in the cinema', 'Cinema mein shaant jagah'),
+    story: tr('In a gap between two people the best seat is in the middle, so only half of the gap counts. At the edge of the row it is different: there is a person on one side only. Alex can sit right at the wall and the whole gap counts. So walk along the row, look at each gap and remember the best distance.', 'Do logon ke beech ke gap mein best seat beech wali hai, isliye gap ka sirf aadha gina jata hai. Row ke kinare par alag hai: insaan sirf ek taraf hai. Alex bilkul deewar ke paas baith sakta hai aur poora gap gina jata hai. To row par chalo, har gap dekho aur best doori yaad rakho.'),
+    map: [[tr('Last person seen', 'Aakhri dekha insaan'), '<b class="ta">last</b>'], [tr('Gap in the middle', 'Beech ka gap'), '<b class="tb">(i - last) / 2</b>'], [tr('Gap at the edge', 'Kinare ka gap'), tr('<b class="tg">whole length</b>', '<b class="tg">poori lambai</b>')]],
+    trick: tr('You need not test any seat. The <b>distance between two people</b> already says how good the middle is.', 'Kisi seat ko test nahi karna. <b>Do logon ki doori</b> hi bata deti hai ki beech kitna achha hai.'),
+    when: [tr('Farthest from everybody', 'Sabse door'), tr('Gaps between marked places', 'Nishaan wali jagahon ke gaps'), tr('Special rule at both ends', 'Dono siron ka special rule')],
+    trap: tr('treating the edges like the middle. In 1, 0, 0, 0 the answer is <b>3</b>, not 1 or 2.', 'kinare ko beech ki tarah maanna. 1, 0, 0, 0 mein answer <b>3</b> hai, 1 ya 2 nahi.'),
+  },
+  legend: [['n', tr('Taken', 'Bhari')], ['y', tr('Gap now', 'Abhi ka gap')], ['g', tr('Best seat for Alex', 'Alex ki best seat')]],
+  badge: (i) => ['SEATS', i.a.length],
+  ask: tr('How much of this gap counts?', 'Is gap ka kitna gina jayega?'),
+  choices: [[tr('All of it', 'Poora'), tr('at the edge', 'kinare par'), 'g'], [tr('Half of it', 'Aadha'), tr('between two people', 'do logon ke beech'), 'b'], [tr('Nothing', 'Kuch nahi'), tr('no empty seat', 'khaali seat nahi'), 'n']],
+  inputs: [{ key: 'seats', label: tr('Seats: 1 taken, 0 empty (2 to 13)', 'Seats: 1 bhari, 0 khaali (2 se 13)'), value: '0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0' }],
+  parse(r) { const a = ints(r.seats, 'Seats', 2, 13, 0, 1); if (!a.includes(1) || !a.includes(0)) throw bad('There must be at least one 1 and one 0.', 'Kam se kam ek 1 aur ek 0 hona chahiye.'); return { a }; },
+  random() { const a = Array.from({ length: rand(8, 12) }, () => (rand(0, 3) ? 0 : 1)); a[rand(1, 6)] = 1; a[a.length - 1] = 0; return { seats: a.join(', ') }; },
+  cam: { yaw: -.14, pitch: .42 }, pace: 2100,
+  code: `
+int maxDistToClosest(int[] seats) {
+    int best = 0, last = -1;               //@init
+    for (int i = 0; i < seats.length; i++) {
+        if (seats[i] == 0) continue;
+        if (last < 0) best = i;            //@first
+        else best = Math.max(best, (i - last) / 2); //@mid
+        last = i;                          //@first,mid
+    }
+    return Math.max(best, seats.length - 1 - last); //@last,done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, P1 = a.map((x, i) => (x ? i : -1)).filter((i) => i >= 0); let best = 0, seat = null;
+    const scene = (l, r, me, o = {}) => [
+      ...a.map((v, i) => Box(`s${i}`, X(i, n), 0, 0, null, l != null && i > l && i < r ? 'y' : o.end && i === me ? 'g' : 'n', { h: .4, w: .9, d: .8 })), ...a.map((_, i) => Box(`b${i}`, X(i, n), .4, -.36, null, 'n', { w: .9, h: .5, d: .08, o: .6 })),
+      ...a.map((_, i) => Text(`m${i}`, X(i, n), .1, .85, i, 'm', { size: .36 })), ...P1.map((i) => Ball(`p${i}`, X(i, n), .85, .05, null, 'p', { w: .72, h: .72, d: .72 })), ...(me != null ? [Ball('alex', X(me, n), .85, .05, 'A', 'g', { w: .8, h: .8, d: .8, note: true, ...(o.end ? {} : { tell: true }) })] : []),
+      ...(me != null && l != null ? [[l, l >= 0], [r, r < n]].filter((q) => q[1]).flatMap(([q], k) => [Link(`d${k}`, [X(me, n), .05, 1.35], [X(q, n), .05, 1.35], 'g', { flow: true, tell: true }), Text(`dt${k}`, (X(me, n) + X(q, n)) / 2, .1, 1.8, Math.abs(q - me), 'g', { size: .42, tell: true })]) : []),
+      Text('best', X(0, n), 0, 2.5, `BEST ${best}`, 'g', { size: .42 }), l < 0 && l != null && Text('wall', X(0, n) - .9, .6, 0, 'WALL', 'm', { size: .28 }), r === n && Text('wall', X(n - 1, n) + .9, .6, 0, 'WALL', 'm', { size: .28 }),
+    ];
+    S.push({ s: scene(null, null, null), v: { best: 0, last: 'none' }, l: 'init', c: 'n', t: tr(`${P1.length} seat${P1.length > 1 ? 's are' : ' is'} taken`, `${P1.length} seats bhari hain`), m: tr('We go from person to person and look at the gap in between.', 'Ek insaan se agle tak jate hain aur beech ka gap dekhte hain.') });
+    const gap = (l, r) => {
+      const edge = l < 0 || r === n, empty = r - l - 1, d = !empty ? 0 : edge ? empty : Math.floor((r - l) / 2), me = !empty ? null : l < 0 ? 0 : r === n ? n - 1 : l + d, more = d > best, p = !empty ? 2 : edge ? 0 : 1;
+      S.push({ s: scene(l, r, me), v: { ...(l >= 0 ? { last: l } : {}), ...(r < n ? { i: r } : {}), distance: d, best: Math.max(best, d) }, e: !empty ? '' : edge ? `${op('empty', 'khaali')} = ${chip(d, 'g')}` : `(${r} − ${l}) / 2 = ${chip(d, 'b')}`, l: r === n ? 'last' : l < 0 ? 'first' : 'mid', c: ['g', 'b', 'n'][p], p, t: !empty ? tr('No empty seat here', 'Yahan khaali seat nahi') : edge ? tr(`Gap at the edge: distance ${d}`, `Kinare ka gap: doori ${d}`) : tr(`Gap in the middle: distance ${d}`, `Beech ka gap: doori ${d}`),
+        m: !empty ? (l < 0 ? tr('The first seat is taken, so nothing is free at this wall.', 'Pehli seat bhari hai, is deewar par kuch khaali nahi.') : r === n ? tr('The last seat is taken, so nothing is free at this wall.', 'Aakhri seat bhari hai, is deewar par kuch khaali nahi.') : tr(`${l} and ${r} sit side by side.`, `${l} aur ${r} saath baithe hain.`)) : edge ? tr(`Alex sits at the wall, on seat ${me}. There is a person on one side only.${more ? ' That is the best so far.' : ''}`, `Alex deewar ke paas seat ${me} par. Insaan sirf ek taraf hai.${more ? ' Ab tak ka best.' : ''}`) : tr(`Seat ${me} is in the middle. One seat further would bring Alex closer to the other person.${more ? ' Best so far.' : ''}`, `Seat ${me} beech mein hai. Ek seat aage jaye to doosre insaan ke paas ho jayega.${more ? ' Ab tak ka best.' : ''}`) });
+      if (more) { best = d; seat = me; }
+    };
+    gap(-1, P1[0]); P1.slice(1).forEach((q, k) => gap(P1[k], q)); gap(P1.at(-1), n);
+    S.push({ s: scene(null, null, seat, { end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Alex takes seat ${seat}: distance ${best}`, `Alex seat ${seat} leta hai: doori ${best}`), m: tr('No other gap offers more.', 'Koi aur gap isse zyada nahi deta.') });
+    return S;
+  },
+  sizes: [5, 10, 100, 1e3, 1e4, 1e5], unit: tr('seats looked at', 'seats dekhi'),
+  slow: { name: tr('For each seat find the closest', 'Har seat ka sabse paas wala dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => a.filter((x) => !x).length * a.length },
+  fast: { name: tr('Look at the gaps', 'Gaps dekho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each seat belongs to exactly one gap, so one walk is enough.', 'Har seat theek ek gap ki hai, isliye ek chakkar kaafi hai.'),
+});
+</script>
+</body>
+</html>

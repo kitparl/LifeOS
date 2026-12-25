@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jump Game II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Jump Game II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Each number is your longest jump. With how few jumps do you reach the last place?', 'Har number sabse lamba jump hai. Kam se kam kitne jumps mein aakhri jagah pahunchoge?'),
+  idea: {
+    title: tr('Metro tickets', 'Metro ke tickets'),
+    story: tr('Every station sells a ticket for a number of stops. You do not have to decide at once. Your ticket is valid for a whole zone, so ride through it and look at all offers on the way. Remember the one that goes farthest. Only at the end of your zone you buy it, and a new zone begins.', 'Har station kuch stops ka ticket bechta hai. Turant decide karna zaroori nahi. Tumhara ticket poore zone ke liye hai, to zone mein chalo aur raaste ke saare offers dekho. Sabse door wala yaad rakho. Zone ke ant par hi use kharido, aur naya zone shuru.'),
+    map: [[tr('End of your zone', 'Zone ka ant'), '<b class="ta">end</b>'], [tr('Best offer so far', 'Ab tak ka best offer'), '<b class="tb">far</b>'], [tr('Buy a ticket', 'Ticket kharido'), '<b class="tg">jumps++, end = far</b>']],
+    trick: tr('A zone holds all places you can reach with the <b>same number of jumps</b>. So you count zones, not routes.', 'Ek zone mein woh saari jagah hain jahan <b>same number of jumps</b> mein pahunchte ho. To zones gino, raaste nahi.'),
+    when: [tr('Fewest jumps, stops or intervals', 'Sabse kam jumps, stops ya intervals'), tr('From one zone you see the next', 'Ek zone se agla dikhta hai'), tr('The end can be reached', 'Ant tak pahunch sakte hain')],
+    trap: tr('taking the longest jump each time. In 3, 4, 1, 1, 1, 1 the jump of 3 lands on a 1. It takes <b>3 jumps instead of 2</b>.', 'har baar sabse lamba jump lena. 3, 4, 1, 1, 1, 1 mein 3 ka jump ek 1 par girta hai. <b>2 ki jagah 3 jumps</b> lagte hain.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Current zone', 'Abhi ka zone')], ['b', tr('Best offer reaches', 'Best offer yahan tak')]],
+  badge: (i) => ['STATIONS', i.a.length],
+  ask: tr('What do you do at this station?', 'Is station par kya karoge?'),
+  choices: [[tr('Better offer: remember', 'Behtar offer: yaad rakho'), 'i + nums[i] > far', 'b'], [tr('Not better: ride on', 'Behtar nahi: chalte raho'), 'i + nums[i] ≤ far', 'n'], [tr('Zone ends: buy', 'Zone khatam: kharido'), 'i == end', 'g']],
+  inputs: [{ key: 'nums', label: tr('Stops per ticket (1 to 10 numbers)', 'Har ticket ke stops (1 se 10 numbers)'), value: '2, 3, 1, 2, 4, 1, 1, 0, 2' }],
+  parse(r) { const a = ints(r.nums, 'Jumps', 1, 10, 0, 1000); let far = 0; for (let i = 0; i < a.length - 1; i++) { far = Math.max(far, i + a[i]); if (far <= i) throw bad(`The end cannot be reached, everybody is stuck at ${i}.`, `Ant tak nahi pahunch sakte, sab ${i} par phans jate hain.`); } return { a }; },
+  random: () => ({ nums: randList(rand(6, 10), 1, 4).join(', ') }),
+  cam: { yaw: -.14, pitch: .48 }, pace: 2000,
+  code: `
+int jump(int[] nums) {
+    int jumps = 0, end = 0, far = 0;       //@init
+    for (int i = 0; i < nums.length - 1; i++) {
+        far = Math.max(far, i + nums[i]);  //@far,same,buy
+        if (i == end) {     // zone is over //@buy
+            jumps++;                       //@buy
+            end = far;                     //@buy
+        }
+    }
+    return jumps;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, zone = Array(n).fill(null), T = ['p', 'a', 'b', 'y', 'g', 'r']; zone[0] = 0; let jumps = 0, end = 0, far = 0, best = 0; const buys = [];
+    const scene = (i, o = {}) => { const cap = (q) => Math.min(n - 1, q); return [
+      ...Row('v', a, { z: 0, c: (j) => (j === i ? 'y' : zone[j] != null ? (o.done ? T[zone[j] % 6] : zone[j] === jumps ? 'a' : 'n') : 'n') }).map((b) => (b.k === 'box' ? { ...b, h: .5, note: true, o: !o.done && +b.id.slice(1) < i ? .5 : 1 } : b)),
+      ...Array.from({ length: jumps + 1 }, (_, z) => { const l = zone.indexOf(z), r = zone.lastIndexOf(z); return l < 0 ? null : Tile(`z${z}`, (X(l, n) + X(r, n)) / 2, 1.55, (r - l + 1) * 1.08 - .1, .5, o.done ? T[z % 6] : z === jumps ? 'a' : 'n', { t: z ? `${z} jump${z > 1 ? 's' : ''}` : 'start' }); }),
+      !o.done && far > end && Pin('far', X(cap(far), n), .5, 0, 'FAR', 'b'), i != null && Pin('me', X(i, n), .5, 0, 'YOU', 'y'), !o.done && Text('end', X(cap(end), n) + .54, 1.05, 0, 'ZONE ENDS', 'a', { size: .26 }), !o.done && Box('wall', X(cap(end), n) + .54, 0, 0, null, 'a', { w: .05, h: .85, d: 1, o: .5 }),
+      i != null && a[i] > 0 && Link('offer', `v${i}`, `v${cap(i + a[i])}`, i + a[i] > far ? 'b' : 'm', { bend: .8, flow: true, tell: true }),
+      ...(o.done ? buys.map(([f, t], k) => Link(`b${k}`, `v${f}`, `v${t}`, 'g', { bend: .8, flow: true })) : []),
+    ]; };
+    S.push({ s: scene(null), v: { jumps, end, far }, l: 'init', c: 'n', t: tr('You stand at station 0', 'Tum station 0 par ho'), m: n > 1 ? tr('You have no ticket yet, so your zone ends right here. The numbers are the offers of the stations.', 'Abhi ticket nahi hai, isliye zone yahin khatam. Numbers stations ke offers hain.') : tr('This is already the last station.', 'Yeh pehle se aakhri station hai.') });
+    for (let i = 0; i < n - 1; i++) {
+      const to = i + a[i], more = to > far, buy = i === end, f2 = Math.max(far, to), b2 = more ? i : best, w = Math.min(n - 1, f2);
+      S.push({ s: scene(i), v: { i, 'i + nums[i]': to, far: f2, end, jumps: jumps + (buy ? 1 : 0) }, e: `${chip(i, 'y')} + ${a[i]} = ${to} ${more ? '&gt;' : '≤'} ${chip(far, 'b')}${op('far')}`, l: buy ? 'buy' : more ? 'far' : 'same', c: buy ? 'g' : more ? 'b' : 'n', p: buy ? 2 : more ? 0 : 1, t: buy ? tr(`The zone ends: buy ticket ${jumps + 1}`, `Zone khatam: ticket ${jumps + 1} kharido`) : more ? tr(`Better offer, it goes to ${to}`, `Behtar offer, ${to} tak jata hai`) : tr(`No better offer at station ${i}`, `Station ${i} par behtar offer nahi`),
+        m: buy ? tr(`The best offer came from station ${b2} and goes to ${f2}. The new zone ends at ${w}.`, `Best offer station ${b2} ka tha, ${f2} tak. Naya zone ${w} par khatam hoga.`) : more ? tr('Remember it, but do not buy yet. Your ticket is still valid.', 'Yaad rakho, par abhi mat kharido. Tumhara ticket abhi valid hai.') : tr(`It only goes to ${to}. We already know an offer up to ${far}.`, `Yeh sirf ${to} tak jata hai. Humein ${far} tak ka offer pata hai.`) });
+      far = f2; best = b2;
+      if (buy) { jumps++; end = far; buys.push([best, null]); for (let j = 0; j <= w; j++) if (zone[j] == null) zone[j] = jumps; if (end >= n - 1) { S.push({ s: scene(null), v: { jumps, end, far }, l: 'buy', c: 'a', t: tr('The last station is in this zone', 'Aakhri station isi zone mein hai'), m: tr('No other ticket is needed. The remaining stations cannot change the result.', 'Aur ticket nahi chahiye. Baaki stations result nahi badal sakte.') }); break; } }
+    }
+    buys.forEach((b, k) => { b[1] = k + 1 < buys.length ? buys[k + 1][0] : n - 1; });
+    S.push({ s: scene(null, { done: true }), v: { answer: jumps }, l: 'done', c: 'g', t: tr(`${jumps} jump${jumps === 1 ? '' : 's'}`, `${jumps} jumps`), m: jumps ? tr('The green arrows are the tickets we bought. Each colour is one zone.', 'Hare teer kharide hue tickets hain. Har rang ek zone hai.') : tr('Nothing to do.', 'Kuch karna nahi hai.') });
+    return S;
+  },
+  sizes: [5, 10, 100, 1e3, 1e4, 1e5], unit: tr('jumps looked at', 'jumps dekhe'),
+  slow: { name: tr('Best count for every place', 'Har jagah ki best ginti'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => a.reduce((s, x, i) => s + Math.min(x, a.length - 1 - i), 0) },
+  fast: { name: tr('Count the zones', 'Zones gino'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.filter((s) => s.p != null).length },
+  why: tr('The slow way looks at each single jump. The zones look at each station only once.', 'Slow tareeka har ek jump dekhta hai. Zones har station ko sirf ek baar dekhte hain.'),
+});
+</script>
+</body>
+</html>

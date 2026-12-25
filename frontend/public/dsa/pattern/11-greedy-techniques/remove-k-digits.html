@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove K Digits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove K Digits', time: 'O(n)', space: 'O(n)',
+  problem: tr('Remove exactly k digits. The digits that stay must form the smallest number.', 'Theek k digits hatao. Bache hue digits se sabse chhota number banna chahiye.'),
+  idea: {
+    title: tr('Pushing to the front', 'Dhakka dekar aage'),
+    story: tr('Digits come one by one and line up. Small digits want to be in front. When a new digit is smaller than the last one in the line, it pushes that one out, and perhaps the next one too. But each push costs a ticket, and you only have k tickets. When the tickets are gone, everybody simply joins at the end.', 'Digits ek ek karke line mein lagte hain. Chhote digits aage rehna chahte hain. Naya digit line ke aakhri wale se chhota hai, to use bahar kar deta hai, aur shayad agle ko bhi. Par har dhakke ka ek ticket lagta hai, aur tickets sirf k hain. Tickets khatam, to sab bas peeche lagte hain.'),
+    map: [[tr('The line', 'Line'), tr('Stack <b class="ta">keep</b>', 'Stack <b class="ta">keep</b>')], [tr('Push out a larger one', 'Bade ko bahar karo'), '<b class="tr">keep.deleteCharAt(last)</b>'], [tr('Tickets left', 'Bache tickets'), '<b class="tp">k</b>']],
+    trick: tr('A drop like <b>5 → 2</b> is the place to act: without the 5 the 2 moves one place to the front, and front places count most.', '<b>5 → 2</b> jaisi giraavat hi sahi jagah hai: 5 hata do to 2 ek jagah aage aata hai, aur aage ki jagah sabse zyada ginti hai.'),
+    when: [tr('Remove some, keep the order', 'Kuch hatao, order rakho'), tr('Smallest or largest result', 'Sabse chhota ya bada result'), tr('Compare with the one before', 'Pichhle wale se compare')],
+    trap: tr('removing the largest digits. From 1090 with k = 1 the result is 100, but removing the 1 leaves 090, that is only <b>90</b>.', 'sabse bade digits hatana. 1090 aur k = 1 mein 100 banta hai, par 1 hatao to 090, yani sirf <b>90</b>.'),
+  },
+  legend: [['y', tr('New digit', 'Naya digit')], ['a', tr('In the line', 'Line mein')], ['r', tr('Removed', 'Hataya')]],
+  badge: (i) => ['REMOVE', i.k],
+  ask: tr('The yellow digit arrives. What now?', 'Peela digit aata hai. Ab kya?'),
+  choices: [[tr('Join the line', 'Line mein lago'), '', 'a'], [tr('Push out the last one', 'Aakhri ko bahar karo'), 'last > digit, k > 0', 'r']],
+  inputs: [{ key: 'num', label: tr('Number (1 to 9 digits)', 'Number (1 se 9 digits)'), value: '1432219' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const s = letters(r.num, 'Digits', 1, 9, /^\d+$/), k = int(r.k, 'k', 1, s.length); if (s.length > 1 && s[0] === '0') throw bad('The number must not begin with 0.', 'Number 0 se shuru nahi hona chahiye.'); return { s, k }; },
+  random() { const n = rand(5, 7); return { num: `${rand(1, 9)}${randList(n - 1, 0, 9).join('')}`, k: String(rand(1, 3)) }; },
+  cam: { yaw: -.12, pitch: .5 }, pace: 1900,
+  code: `
+String removeKdigits(String num, int k) {
+    StringBuilder keep = new StringBuilder(); //@init
+    for (char c : num.toCharArray()) {
+        while (k > 0 && keep.length() > 0  //@pop
+                && keep.charAt(keep.length() - 1) > c) { //@pop
+            keep.deleteCharAt(keep.length() - 1); //@pop
+            k--;                           //@pop
+        }
+        keep.append(c);                    //@push
+    }
+    keep.setLength(keep.length() - k);     //@cut
+    int i = 0;                             //@zero
+    while (i < keep.length() && keep.charAt(i) == '0') //@zero
+        i++;                               //@zero
+    return i < keep.length() ? keep.substring(i) : "0"; //@done
+}`,
+  run({ s, k }) {
+    const S = [], n = s.length, K = k, keep = [], gone = []; let zero = 0;
+    const scene = (i, end) => [
+      ...[...s].map((c, q) => { const p = keep.indexOf(q), g = gone.indexOf(q), h = .5 + c * .13; return p >= 0 ? Box(`d${q}`, X(p, n), 0, .7, c, p < zero ? 'n' : end ? 'g' : 'a', { h, d: .75, o: p < zero ? .35 : 1 }) : g >= 0 ? Box(`d${q}`, X(n + .4 + g % 3, n), 0, 1.2 + Math.floor(g / 3) * 1, c, 'r', { w: .75, h: .5, d: .6, o: .55 }) : Box(`d${q}`, X(q, n), 0, -1.7, c, q === i ? 'y' : 'n', { h, d: .75 }); }),
+      Tile('line', 0, .7, n * 1.08 + .1, 1.05, 'a', { t: 'THE LINE' }), Tile('bin', X(n + 1.4, n), 1.2, 3.3, 1.1, 'r', { t: 'REMOVED' }), Text('k', X(n + 1.4, n), .3, -1.2, `TICKETS ${k}`, k ? 'p' : 'm', { size: .42 }),
+    ];
+    const str = () => keep.map((q) => s[q]).join('');
+    S.push({ s: scene(null), v: { k, keep: '–' }, l: 'init', c: 'n', t: tr(`${k} ticket${k > 1 ? 's' : ''} to remove digits`, `Hatane ke ${k} tickets`), m: tr('The digits wait behind. The line in front is still empty.', 'Digits peeche intezaar karte hain. Aage ki line abhi khaali hai.') });
+    for (let i = 0; i < n; i++) {
+      while (k && keep.length && s[keep.at(-1)] > s[i]) {
+        const x = s[keep.at(-1)]; S.push({ s: scene(i), v: { digit: s[i], last: x, k: k - 1, keep: str() }, e: `${chip(x, 'a')} &gt; ${chip(s[i], 'y')}`, l: 'pop', c: 'r', p: 1, t: tr(`${s[i]} pushes out the ${x}`, `${s[i]} ne ${x} ko bahar kiya`), m: tr(`${s[i]} is smaller, so this place gets better. That costs a ticket, ${k - 1} left.`, `${s[i]} chhota hai, isliye yeh jagah behtar hoti hai. Ek ticket laga, ${k - 1} bache.`) });
+        gone.push(keep.pop()); k--;
+      }
+      const last = keep.length ? s[keep.at(-1)] : null;
+      S.push({ s: scene(i), v: { digit: s[i], last: last ?? 'none', k, keep: str() || '–' }, l: 'push', c: 'a', p: 0, t: tr(`${s[i]} joins the line`, `${s[i]} line mein lagta hai`), m: last == null ? tr('The line is empty, so there is nobody to push out.', 'Line khaali hai, kisi ko bahar nahi karna.') : last > s[i] ? tr(`${last} is larger, but there is no ticket left.`, `${last} bada hai, par ticket nahi bacha.`) : tr(`The last one is ${last}, not larger than ${s[i]}. Pushing it out would make the number larger or change nothing.`, `Aakhri ${last} hai, ${s[i]} se bada nahi. Use hatane se number bada hoga ya wahi rahega.`) });
+      keep.push(i);
+    }
+    if (k) { S.push({ s: scene(null), v: { k, keep: str() }, l: 'cut', c: 'r', t: tr(`${k} ticket${k > 1 ? 's' : ''} left: cut from the end`, `${k} tickets bache: ant se kaato`), m: tr('Now the line only goes up or stays level. So the largest digits are at the back.', 'Ab line sirf upar jati hai ya barabar rehti hai. Yani sabse bade digits peeche hain.') }); while (k) { gone.push(keep.pop()); k--; } }
+    const z = str().match(/^0*/)[0].length, res = str().slice(z) || '0';
+    if (z) { zero = z; S.push({ s: scene(null), v: { keep: str() }, l: 'zero', c: 'n', t: tr('Drop zeros at the front', 'Aage ke zeros hatao'), m: tr(`${str()} as a number is ${res}.`, `${str()} number ki tarah ${res} hai.`) }); }
+    S.push({ s: scene(null, true), v: { answer: res }, l: 'done', c: 'g', t: tr(`Smallest number: ${res}`, `Sabse chhota number: ${res}`), m: keep.length ? tr(`Exactly ${K} digit${K > 1 ? 's were' : ' was'} removed, the order stayed the same.`, `Theek ${K} digits hataye, order wahi raha.`) : tr('All digits are removed. By rule the empty result is 0.', 'Saare digits hat gaye. Rule ke hisaab se khaali result 0 hai.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e3, 1e5], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every choice of k digits', 'k digits ka har chunav'), big: 'O(2ⁿ)', grow: (n) => 2 ** n / Math.sqrt(1.57 * n), count: ({ s, k }) => { let q = 1; for (let i = 1; i <= k; i++) q = (q * (s.length - k + i)) / i; return Math.round(q); } },
+  fast: { name: tr('One line with pushing', 'Ek line, dhakke ke saath'), big: 'O(n)', grow: (n) => 2 * n, count: (_, S) => S.filter((x) => x.p != null).length },
+  why: tr('Each digit joins once and is pushed out at most once.', 'Har digit ek baar line mein aata hai aur zyada se zyada ek baar bahar hota hai.'),
+});
+</script>
+</body>
+</html>

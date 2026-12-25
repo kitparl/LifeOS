@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gas Stations · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Gas Stations', time: 'O(n)', space: 'O(1)',
+  problem: tr('On a ring road each station gives gas, each road costs gas. Where must you start to get around once?', 'Ring road par har station gas deta hai, har sadak gas khati hai. Kahan se shuru karo ki ek chakkar poora ho?'),
+  idea: {
+    title: tr('Scooter on the ring road', 'Ring road par scooter'),
+    story: tr('Your scooter starts with an empty tank. At each station you fill up and drive on. Say you started at A and ran dry at D. Should you now try B or C? No. You came to B and C with some gas left, and it still was not enough. Starting there with an empty tank is even worse. So the next try begins after D.', 'Scooter khaali tank se shuru hota hai. Har station par gas bharo aur aage chalo. Maan lo A se shuru kiya aur D par gas khatam. Ab B ya C try karein? Nahi. B aur C par tum kuch gas ke saath pahunche the, phir bhi kam padi. Wahan khaali tank se shuru karna aur bura hai. Isliye agla try D ke baad se.'),
+    map: [[tr('Gain or loss of a stop', 'Ek stop ka fayda ya nuksan'), '<b class="ty">gas[i] - cost[i]</b>'], [tr('Gas in the tank', 'Tank mein gas'), '<b class="ta">tank</b>'], [tr('Whole ring', 'Poora ring'), '<b class="tp">total</b>']],
+    trick: tr('One dry spot rules out <b>all starts before it</b>. So one round is enough, you never go back.', 'Ek jagah gas khatam hui to <b>usse pehle ke saare starts</b> bekaar. Isliye ek chakkar kaafi hai, wapas nahi jana.'),
+    when: [tr('A circle with gains and losses', 'Circle jisme fayda aur nuksan ho'), tr('The running sum must not go below 0', 'Chalta hua sum 0 se neeche na jaye'), tr('You look for a start', 'Start dhoondna hai')],
+    trap: tr('starting at the station with the most gas. A long road right behind it can still <b>empty the tank</b>.', 'sabse zyada gas wale station se shuru karna. Uske turant baad ki lambi sadak <b>tank khaali</b> kar sakti hai.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('This try', 'Yeh try')], ['r', tr('Cannot be the start', 'Start nahi ho sakta')], ['g', tr('Start', 'Start')]],
+  badge: (i) => ['STATIONS', i.g.length],
+  ask: tr('Fill up and drive on. What happens to the tank?', 'Gas bharo aur aage chalo. Tank ka kya hoga?'),
+  choices: [[tr('Enough: go on', 'Kaafi hai: aage'), 'tank ≥ 0', 'a'], [tr('Dry: start after this', 'Khatam: iske baad se start'), 'tank < 0', 'r']],
+  inputs: [{ key: 'gas', label: tr('Gas at each station (1 to 8)', 'Har station ki gas (1 se 8)'), value: '4, 1, 2, 5, 3, 1' }, { key: 'cost', label: tr('Cost of the road after it', 'Uske baad ki sadak ka kharcha'), value: '2, 5, 1, 3, 2, 3' }],
+  parse(r) { const g = ints(r.gas, 'Gas', 1, 8, 0, 99), c = ints(r.cost, 'Cost', 1, 8, 0, 99); if (g.length !== c.length) throw bad('Both lists need the same length.', 'Dono lists ki lambai same honi chahiye.'); return { g, c }; },
+  random() { const n = rand(4, 7), g = randList(n, 0, 6), c = shuffle(g); if (rand(0, 3) === 0) c[0] += 2; return { gas: g.join(', '), cost: c.join(', ') }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2100,
+  code: `
+int canCompleteCircuit(int[] gas, int[] cost) {
+    int total = 0, tank = 0, start = 0;    //@init
+    for (int i = 0; i < gas.length; i++) {
+        total += gas[i] - cost[i];         //@ok,dry
+        tank += gas[i] - cost[i];          //@ok,dry
+        if (tank < 0) {                    //@dry
+            start = i + 1;  // skip them all //@dry
+            tank = 0;                      //@dry
+        }
+    }
+    return total < 0 ? -1 : start;         //@done
+}`,
+  run({ g, c }) {
+    const S = [], n = g.length, d = g.map((x, i) => x - c[i]), sum = d.reduce((s, x) => s + x, 0), sign = (x) => (x > 0 ? `+${x}` : `${x}`), big = Math.max(1, ...d.map(Math.abs), ...g);
+    const at = (i) => { const w = (i / n) * 2 * Math.PI; return [Math.sin(w) * 5.2, -Math.cos(w) * 2.5]; }; let start = 0, tank = 0, total = 0;
+    const scene = (i, end) => [
+      ...d.map((x, k) => Box(`s${k}`, at(k)[0], 0, at(k)[1], sign(x), end === 'win' ? 'g' : end ? 'r' : k === i ? 'y' : k < start ? 'r' : i != null && k < i ? 'a' : 'n', { w: 1, h: .4, d: .8, note: true, sub: `${g[k]} − ${c[k]}`, o: !end && k < start ? .45 : 1 })),
+      ...(n > 1 ? d.map((_, k) => Link(`r${k}`, `s${k}`, `s${(k + 1) % n}`, end === 'win' ? 'g' : k === i ? 'y' : i != null && k >= start && k < i ? 'a' : 'm', { flow: k === i || end === 'win', fade: k === i || end === 'win' || (i != null && k >= start && k < i) ? 1 : .4 })) : []),
+      ...(i != null ? [Pin('car', at(i)[0], .4, at(i)[1], 'SCOOTER', 'y')] : []), !end && Pin('st', at(Math.min(start, n - 1))[0], .4, at(Math.min(start, n - 1))[1], 'START', 'g'), end === 'win' && Pin('st', at(start)[0], .4, at(start)[1], 'START', 'g'),
+      Box('tank', 0, 0, 0, end ? sign(sum) : tank, end ? (sum < 0 ? 'r' : 'g') : 'a', { w: 1.1, h: .5 + 1.1 * Math.min(1, (end ? Math.abs(sum) : tank) / big / 2), d: .8, note: true }), Text('tt', -1.15, .3, .1, end ? 'TOTAL' : 'TANK', 'm', { size: .32 }),
+    ];
+    S.push({ s: scene(null), v: { start: 0, tank: 0, total: 0 }, l: 'init', c: 'n', t: tr('Start at station 0 with an empty tank', 'Station 0 se khaali tank ke saath shuru'), m: tr('Each box shows what a stop brings: gas minus the road after it. Below the box you see both numbers.', 'Har box batata hai ki ek stop se kya milta hai: gas minus uske baad ki sadak. Box ke neeche dono numbers hain.') });
+    for (let i = 0; i < n; i++) {
+      const t = tank + d[i], ok = t >= 0, from = start; total += d[i];
+      S.push({ s: scene(i), v: { i, 'gas - cost': sign(d[i]), tank: t, total }, e: `${chip(tank, 'a')} ${d[i] < 0 ? '−' : '+'} ${Math.abs(d[i])} = ${chip(t, ok ? 'a' : 'r')}`, l: ok ? 'ok' : 'dry', c: ok ? 'a' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Station ${i}: ${t} left in the tank`, `Station ${i}: tank mein ${t} bacha`) : tr(`Dry after station ${i}`, `Station ${i} ke baad gas khatam`),
+        m: ok ? tr(`Fill in ${g[i]}, the road costs ${c[i]}. The scooter arrives, so this try goes on.`, `${g[i]} bharo, sadak ${c[i]} khati hai. Scooter pahunch gaya, yeh try chalta rahega.`) : from === i ? tr(`${g[i]} gas is not enough for a road of ${c[i]}. Station ${i} cannot be the start.`, `${g[i]} gas, ${c[i]} wali sadak ke liye kam hai. Station ${i} start nahi ho sakta.`) : tr(`We came here with ${tank} and still ran dry. A start between ${from} and ${i} would come with less. So skip them all.`, `Hum ${tank} ke saath aaye, phir bhi khatam. ${from} aur ${i} ke beech ka start aur kam laata. Isliye sab chhodo.`) });
+      if (ok) tank = t; else { tank = 0; start = i + 1; }
+    }
+    const win = total >= 0;
+    S.push({ s: scene(null, win ? 'win' : 'no'), v: { total, answer: win ? start : -1 }, l: 'done', c: win ? 'g' : 'r', t: win ? tr(`Start at station ${start}`, `Station ${start} se shuru karo`) : tr('No start works: -1', 'Koi start nahi chalta: -1'), m: win ? tr(`The whole ring brings ${sign(total)}, so it is not short of gas. The part before ${start} is covered by what is saved up at the end.`, `Poora ring ${sign(total)} deta hai, yani gas kam nahi. ${start} se pehle wala hissa ant mein bachi gas se nikal jata hai.`) : tr(`The whole ring brings ${total}. More gas is used than there is, no matter where you start.`, `Poora ring ${total} deta hai. Jitni gas hai usse zyada lagti hai, chahe kahin se shuru karo.`) });
+    return S;
+  },
+  unit: tr('roads driven', 'sadkein chali'),
+  slow: { name: tr('Test every start', 'Har start try karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ g, c }) => { let q = 0; for (let s = 0; s < g.length; s++) for (let k = 0, t = 0; k < g.length; k++) { q++; t += g[(s + k) % g.length] - c[(s + k) % g.length]; if (t < 0) break; } return q; } },
+  fast: { name: tr('One round, skip after a dry spot', 'Ek chakkar, khatam hone par skip'), big: 'O(n)', grow: (n) => n, count: ({ g }) => g.length },
+  why: tr('With 100000 stations, testing every start takes up to 10 billion roads.', '100000 stations par har start try karne mein 10 billion (1000 crore) sadkein tak lagti hain.'),
+});
+</script>
+</body>
+</html>

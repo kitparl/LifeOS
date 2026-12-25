@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Largest Palindromic Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Largest Palindromic Number', time: 'O(n)', space: 'O(n)',
+  problem: tr('Use some of the digits to build the largest number that reads the same from both sides.', 'Kuch digits se sabse bada number banao jo dono taraf se same padha jaye.'),
+  idea: {
+    title: tr('Lamps along a gate', 'Gate par lamps'),
+    story: tr('You decorate a gate so that left and right look the same. Lamps must be hung in equal pairs, one on each side. The best lamps belong outside, where everybody sees them first. When all pairs are hung, there is one place left in the middle, for the best single lamp.', 'Tum gate sajate ho taaki left aur right same dikhe. Lamps barabar ki jodi mein lagte hain, har taraf ek. Sabse achhe lamps bahar lagte hain, jahan sab pehle dekhte hain. Saari jodi lag jayein to beech mein ek jagah bachti hai, sabse achhe akele lamp ke liye.'),
+    map: [[tr('A pair of lamps', 'Lamps ki jodi'), '<b class="ta">count[d] / 2</b>'], [tr('Left half', 'Left aadha'), '<b class="tb">half</b>'], [tr('Middle place', 'Beech ki jagah'), '<b class="tp">mid</b>']],
+    trick: tr('A longer number always wins, so use <b>every pair</b>. Then put large digits as far outside as possible.', 'Lamba number hamesha jeet-ta hai, isliye <b>har jodi</b> lagao. Phir bade digits jitna ho sake bahar rakho.'),
+    when: [tr('Build a palindrome from digits', 'Digits se palindrome banana'), tr('The order is free', 'Order free hai'), tr('Counts are enough', 'Sirf ginti kaafi hai')],
+    trap: tr('zeros on the outside. From 0, 0, 9 you must not build 090. Pairs of 0 are only allowed when a <b>larger pair</b> is already outside.', 'bahar zero lagana. 0, 0, 9 se 090 nahi ban sakta. 0 ki jodi tabhi jab bahar <b>badi jodi</b> pehle se ho.'),
+  },
+  legend: [['y', tr('Digit we look at', 'Jo digit dekh rahe')], ['a', tr('Placed in pairs', 'Jodi mein laga')], ['p', tr('Middle', 'Beech')]],
+  badge: (i) => ['DIGITS', i.num.length],
+  ask: tr('What do we do with this digit?', 'Is digit ka kya karein?'),
+  choices: [[tr('Pairs outside', 'Jodi bahar'), '', 'a'], [tr('Pairs and middle', 'Jodi aur beech'), '', 'b'], [tr('Only the middle', 'Sirf beech'), '', 'p'], [tr('Leave it', 'Chhodo'), '', 'n']],
+  inputs: [{ key: 'num', label: tr('Digits (1 to 11)', 'Digits (1 se 11)'), value: '4449471370' }],
+  parse: (r) => ({ num: letters(r.num, 'Digits', 1, 11, /^\d+$/) }),
+  random: () => ({ num: Array.from({ length: rand(6, 11) }, () => [0, 1, 4, 7, 9, rand(0, 9)][rand(0, 5)]).join('') }),
+  cam: { yaw: -.1, pitch: .5 }, pace: 2200,
+  code: `
+String largestPalindromic(String num) {
+    int[] count = new int[10];
+    for (char c : num.toCharArray()) count[c - '0']++; //@init
+    StringBuilder half = new StringBuilder();
+    String mid = "";
+    for (int d = 9; d >= 0; d--) {
+        if (d > 0 || half.length() > 0)    //@pair,zero
+            for (int k = 0; k < count[d] / 2; k++) //@pair
+                half.append(d);            //@pair
+        if (mid.isEmpty() && count[d] % 2 == 1) //@mid
+            mid = "" + d;                  //@mid
+    }
+    String left = half.toString();         //@done
+    String res = left + mid + half.reverse(); //@done
+    return res.isEmpty() ? "0" : res;      //@done
+}`,
+  run({ num }) {
+    const S = [], cnt = Array(10).fill(0); [...num].forEach((c) => { cnt[c]++; });
+    const ds = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((d) => cnt[d]), some = ds.some((d) => d && cnt[d] > 1), P2 = (d) => (d || some ? Math.floor(cnt[d] / 2) : 0), half = ds.flatMap((d) => Array(P2(d)).fill(d)), midD = ds.find((d) => cnt[d] % 2), len = Math.max(1, half.length * 2 + (midD != null ? 1 : 0)), put = new Map(), G = Math.min(1.1, 11 / len);
+    let k = 0, mid = null;
+    const scene = (cur, end) => [
+      ...ds.flatMap((d, i) => [...Array.from({ length: cnt[d] }, (_, j) => { const id = `d${d}_${j}`, slot = put.get(id); return slot != null ? Box(id, X(slot, len, G), 0, 1.5, d, end ? 'g' : slot === (len - 1) / 2 ? 'p' : 'a', { w: G - .14, h: .8, d: .7, note: true }) : Box(id, X(i, ds.length, 1.15), j * .34, -1.4, d, d === cur ? 'y' : 'n', { w: .85, h: .3, d: .75, note: true, o: end || (cur != null && d > cur) ? .4 : 1 }); }), Text(`c${d}`, X(i, ds.length, 1.15), 0, -.65, `${cnt[d]} × ${d}`, d === cur ? 'y' : 'm', { size: .3 })]),
+      ...Array.from({ length: len }, (_, s) => Tile(`slot${s}`, X(s, len, G), 1.5, G - .1, .85, s === (len - 1) / 2 ? 'p' : 'n')), len > 2 && Text('L', X(0, len, G), 0, 2.4, 'OUTSIDE', 'm', { size: .28 }), len > 2 && Text('R', X(len - 1, len, G), 0, 2.4, 'OUTSIDE', 'm', { size: .28 }),
+    ];
+    S.push({ s: scene(null), v: { digits: num.length }, l: 'init', c: 'n', t: tr('Sort the digits into piles', 'Digits ki dheri banao'), m: tr('The gate in front is empty. We go from the largest digit to the smallest.', 'Aage ka gate khaali hai. Sabse bade digit se sabse chhote tak jate hain.') });
+    for (const d of ds) {
+      const q = P2(d), m = mid == null && cnt[d] % 2 === 1, z = !d && !some && cnt[0] > 1, p = q ? (m ? 1 : 0) : m ? 2 : 3;
+      S.push({ s: scene(d), v: { digit: d, count: cnt[d], pairs: q, mid: m ? d : mid ?? 'none' }, l: [...(z ? ['zero'] : []), ...(q ? ['pair'] : []), ...(m || (!q && !z) ? ['mid'] : [])], c: ['a', 'b', 'p', 'n'][p], p,
+        t: [tr(`${d}: ${q} pair${q > 1 ? 's' : ''} outside`, `${d}: ${q} jodi bahar`), tr(`${d}: ${q} pair${q > 1 ? 's' : ''}, and one for the middle`, `${d}: ${q} jodi, aur ek beech mein`), tr(`${d}: one for the middle`, `${d}: ek beech mein`), tr(`${d}: no place for it`, `${d}: iske liye jagah nahi`)][p],
+        m: z ? tr('A pair of 0 would stand at the very outside. A number must not begin with 0.', '0 ki jodi sabse bahar aati. Number 0 se shuru nahi ho sakta.') : q ? tr(`One ${d} goes to the left and one to the right, in the outermost free places.${m ? ` The single ${d} is the largest one so far, so it takes the middle.` : cnt[d] % 2 ? ' The single one stays out, the middle is taken.' : ''}`, `Ek ${d} left aur ek right, sabse bahar ki khaali jagah par.${m ? ` Akela ${d} ab tak ka sabse bada hai, isliye beech mein.` : cnt[d] % 2 ? ' Akela bahar rehta hai, beech bhar chuka hai.' : ''}`) : m ? tr(`There is no pair of ${d}. But the middle is still free, and no larger single digit came before.`, `${d} ki jodi nahi hai. Par beech khaali hai, aur isse bada akela digit pehle nahi aaya.`) : tr(`There is only one ${d}, and the middle already has ${mid}.`, `${d} sirf ek hai, aur beech mein pehle se ${mid} hai.`) });
+      for (let j = 0; j < q; j++, k++) { put.set(`d${d}_${2 * j}`, k); put.set(`d${d}_${2 * j + 1}`, len - 1 - k); }
+      if (m) { mid = d; put.set(`d${d}_${cnt[d] - 1}`, (len - 1) / 2); }
+    }
+    const res = half.join('') + (mid ?? '') + [...half].reverse().join('') || '0'; if (!put.size) put.set('d0_0', 0);
+    S.push({ s: scene(null, true), v: { half: half.join('') || 'empty', mid: mid ?? 'none', answer: res }, l: 'done', c: 'g', t: tr(`Largest palindrome: ${res}`, `Sabse bada palindrome: ${res}`), m: !half.length && mid == null ? tr('There are only zeros, so the answer is a single 0.', 'Sirf zeros hain, isliye answer ek 0 hai.') : tr('Read it from the left or from the right, it is the same.', 'Left se padho ya right se, same hai.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 1e3, 1e5], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all arrangements', 'Saare arrangements try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ num }) => { let f = 1; for (let i = 2; i <= num.length; i++) f *= i; return f; } },
+  fast: { name: tr('Count and place', 'Gino aur lagao'), big: 'O(n)', grow: (n) => n + 10, count: ({ num }) => num.length + 10 },
+  why: tr('There are only 10 different digits, so the piles are enough. No sorting of the text is needed.', 'Sirf 10 alag digits hain, isliye dheri kaafi hai. Text ko sort karne ki zaroorat nahi.'),
+});
+</script>
+</body>
+</html>

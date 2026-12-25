@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Points After Enemy Battles · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Points After Enemy Battles', time: 'O(n)', space: 'O(1)',
+  problem: tr('Beat an enemy: 1 point, and you lose his energy. With a point you may instead take the energy of an enemy once and mark him. What is the largest score?', 'Enemy ko harao: 1 point, aur uski energy jitni khoni padti hai. Point ho to kisi enemy ki energy ek baar le sakte ho, woh mark ho jata hai. Max score?'),
+  idea: {
+    title: tr('Always fight the weakest', 'Hamesha sabse kamzor se lado'),
+    story: tr('Every win brings 1 point, however strong the enemy is. So fight only the weakest, again and again. The strong ones help in another way: once you have a point, you may take their energy.', 'Har jeet se 1 point milta hai, enemy kitna bhi taakatwar ho. Isliye sirf sabse kamzor se baar baar lado, woh sabse sasta hai. Taakatwar doosri tarah kaam aate hain: ek point milte hi unki energy le sakte ho.'),
+    map: [[tr('Price of a point', 'Ek point ki keemat'), '<b class="ta">weakest</b>'], [tr('Drink from the others', 'Doosron se energy'), tr('sum without the weakest', 'weakest ke bina sum')], [tr('Points', 'Points'), '<b class="tg">energy / weakest</b>']],
+    trick: tr('The weakest is <b>never marked</b>, or you lose the cheapest points.', 'Sabse kamzor ko <b>kabhi mark nahi</b> karte, warna saste points gaye.'),
+    when: [tr('Every win is worth the same', 'Har jeet barabar ki'), tr('You may repeat the cheapest', 'Sabse saste ko dohra sakte ho'), tr('Large energies: use long', 'Badi energy: long use karo')],
+    trap: tr('forgetting the start. With less energy than the weakest you never get a first point and <b>cannot take</b> any energy. The answer is 0.', 'shuruaat bhool jana. Energy sabse kamzor se kam hai to pehla point nahi milta, aur bina point energy <b>nahi le sakte</b>. Answer 0.'),
+  },
+  legend: [['a', tr('Weakest enemy', 'Sabse kamzor')], ['y', tr('Your energy', 'Tumhari energy')], ['g', tr('Points', 'Points')], ['r', tr('Marked', 'Mark hua')]],
+  badge: (i) => ['ENERGY', i.e],
+  ask: tr('What is the best next move?', 'Agli best chaal kya hai?'),
+  choices: [[tr('Fight the weakest', 'Kamzor se lado'), tr('energy ≥ weakest', 'energy ≥ weakest'), 'g'], [tr('Take energy', 'Energy lo'), tr('from all the others', 'baaki sab se'), 'b'], [tr('Nothing works', 'Kuch nahi chalta'), '', 'r']],
+  inputs: [{ key: 'enemyEnergies', label: tr('Energies of the enemies (1 to 7)', 'Enemies ki energy (1 se 7)'), value: '5, 3, 7, 4' }, { key: 'currentEnergy', label: tr('Your energy', 'Tumhari energy'), value: '8' }],
+  parse(r) { const a = ints(r.enemyEnergies, 'Energies', 1, 7, 1, 999), e = int(r.currentEnergy, 'Energy', 0, 9999), m = Math.min(...a); if ((e + a.reduce((s, x) => s + x, 0) - m) / m > 24) throw bad('That makes more than 24 points, too many to show. Use less energy or stronger enemies.', 'Isse 24 se zyada points bante hain, dikhane ke liye bahut. Kam energy ya taakatwar enemies lo.'); return { a, e }; },
+  random: () => ({ enemyEnergies: randList(rand(3, 5), 3, 9).join(', '), currentEnergy: String(rand(2, 12)) }),
+  cam: { yaw: -.12, pitch: .5 }, pace: 2600,
+  code: `
+long maximumPoints(int[] enemyEnergies,
+                   int currentEnergy) {
+    int weakest = Integer.MAX_VALUE;
+    long energy = currentEnergy;
+    for (int e : enemyEnergies) {
+        weakest = Math.min(weakest, e);    //@weak
+        energy += e;                       //@drink
+    }
+    if (currentEnergy < weakest) return 0; //@none
+    energy -= weakest;      // never marked //@drink
+    return energy / weakest;               //@fight,done
+}`,
+  run({ a, e }) {
+    const S = [], n = a.length, m = Math.min(...a), w = a.indexOf(m), top = Math.max(...a); let E = e, pts = 0, marked = false;
+    const scene = (o = {}) => {
+      const k = Math.floor(E / m), rest = E % m, U = Math.min(.62, 11 / Math.max(k + 1, 8)), len = k * U + (rest / m) * U;
+      return [
+        ...a.map((v, i) => Box(`e${i}`, X(i, n, 1.4), 0, -1.8, v, i === w && !o.first ? 'a' : marked && i !== w ? 'r' : 'n', { w: .95, h: .55 + (1.3 * v) / top, d: .7, o: marked && i !== w ? .4 : 1 })), !o.first && Pin('w', X(w, n, 1.4), .55 + (1.3 * m) / top, -1.8, 'WEAKEST', 'a'),
+        ...(o.drink ? a.map((_, i) => i !== w && Link(`d${i}`, `e${i}`, [0, .3, .5], 'b', { bend: .5, flow: true, tell: true })) : []), o.fight && Link('hit', [-len / 2 + .3, .4, .5], `e${w}`, 'g', { bend: .6, flow: true, tell: true }),
+        Tile('bar', 0, .55, Math.max(5, len + .3), .85, 'n', { t: o.first ? `YOUR ENERGY ${E}` : `YOUR ENERGY ${E}, IN PIECES OF ${m}` }), ...(o.first ? [E > 0 && Box('all', 0, 0, .55, E, 'y', { w: Math.max(.5, len), h: .3, d: .6, note: true })] : [...Array.from({ length: k }, (_, q) => Box(`p${q}`, -len / 2 + (q + .5) * U, 0, .55, null, 'y', { w: U - .06, h: .3, d: .6, note: true })), rest > 0 && Box('rest', len / 2 - ((rest / m) * U) / 2, 0, .55, null, 'n', { w: Math.max(.06, (rest / m) * U - .04), h: .3, d: .6, note: true })]),
+        ...Array.from({ length: pts }, (_, q) => Ball(`g${q}`, X(q % 12, Math.min(12, pts), .62), 0, 2.2 + Math.floor(q / 12) * .65, null, 'g', { w: .5, h: .5, d: .5 })), pts > 0 && Text('pt', X(0, Math.min(12, pts), .62) - 1.4, .1, 2.2, `POINTS ${pts}`, 'g', { size: .34 }),
+      ];
+    };
+    S.push({ s: scene({ first: true }), v: { energy: e, enemies: n }, l: 'weak', c: 'n', t: tr('Every win is worth 1 point', 'Har jeet 1 point ki hai'), m: tr('The bars are the enemies with their energy. That is what a win against them costs you.', 'Bars enemies hain, unki energy ke saath. Unse jeetne mein utni hi energy lagti hai.') });
+    S.push({ s: scene(), v: { weakest: m, energy: E }, l: 'weak', c: 'a', t: tr(`The weakest one costs only ${m}`, `Sabse kamzor sirf ${m} ka hai`), m: tr(`So we cut our energy into pieces of ${m}. Each full piece will become a point.`, `Isliye apni energy ko ${m} ke tukdon mein kaat-te hain. Har poora tukda ek point banega.`) });
+    if (e < m) {
+      S.push({ s: scene(), v: { weakest: m, energy: E }, l: 'none', c: 'r', p: 2, e: `${chip(E, 'y')} &lt; ${chip(m, 'a')}`, t: tr('Not even the weakest can be beaten', 'Sabse kamzor bhi nahi harega'), m: tr('And without a point nobody lets you take energy.', 'Aur bina point ke energy le nahi sakte.') });
+      S.push({ s: scene(), v: { answer: 0 }, l: 'none', c: 'r', t: tr('0 points', '0 points'), m: tr('The game is over before it begins.', 'Game shuru hone se pehle khatam.') }); return S;
+    }
+    const fight = () => { const k = Math.floor(E / m); S.push({ s: scene({ fight: true }), v: { weakest: m, energy: E - k * m, points: pts + k }, e: `${chip(E, 'y')} / ${chip(m, 'a')} = ${chip(k, 'g')} ${op(`rest ${E - k * m}`, `bacha ${E - k * m}`)}`, l: 'fight', c: 'g', p: 0, t: tr(`Beat the weakest ${k} time${k > 1 ? 's' : ''}`, `Kamzor ko ${k} baar harao`), m: tr(`Each fight costs ${m}. ${E - k * m} energy is left, too little for another fight.`, `Har ladai ${m} ki. ${E - k * m} energy bachi, ek aur ladai ke liye kam.`) }); pts += k; E -= k * m; };
+    fight();
+    if (n > 1) {
+      const more = a.reduce((s, x) => s + x, 0) - m; S.push({ s: scene({ drink: true }), v: { energy: E + more, points: pts }, e: `${chip(E, 'y')} + ${chip(more, 'b')} = ${E + more}`, l: 'drink', c: 'b', p: 1, t: tr(`Take the energy of all the others: ${more}`, `Baaki sab ki energy lo: ${more}`), m: tr('We have a point, so it is allowed. They are marked now. The weakest stays free, because we still need him.', 'Point hai, isliye allowed hai. Woh ab mark ho gaye. Kamzor ko chhod do, uski zaroorat hai.') }); E += more; marked = true;
+      fight();
+    }
+    S.push({ s: scene(), v: { answer: pts }, l: 'done', c: 'g', t: tr(`${pts} point${pts === 1 ? '' : 's'}`, `${pts} points`), m: n > 1 ? tr(`All in all: (${e} + ${a.reduce((s, x) => s + x, 0) - m}) / ${m}, rounded down.`, `Kul milakar: (${e} + ${a.reduce((s, x) => s + x, 0) - m}) / ${m}, neeche round.`) : tr('There is no other enemy to take energy from.', 'Energy lene ke liye koi aur enemy nahi.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 1e3, 1e5], unit: tr('game plans', 'game plans'),
+  slow: { name: tr('Try all orders of moves', 'Chaalon ke saare orders'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ a }) => { let f = 1; for (let i = 2; i <= a.length; i++) f *= i; return f; } },
+  fast: { name: tr('Smallest and sum', 'Sabse chhota aur sum'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The whole game shrinks to one division. The story only explains why that is right.', 'Poora game ek division ban jata hai. Kahani sirf batati hai ki yeh sahi kyun hai.'),
+});
+</script>
+</body>
+</html>

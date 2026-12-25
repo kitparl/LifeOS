@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort an Array', time: 'O(n log n)', space: 'O(log n)',
+  problem: tr('Sort the numbers yourself, fast and with almost no extra space.', 'Numbers khud sort karo, tez aur lagbhag bina extra jagah ke.'),
+  idea: {
+    title: tr('The boss retires', 'Boss retire hota hai'),
+    story: tr('Think of a company where every boss is at least as strong as the two people below. So the strongest one is at the very top. Send him into retirement, to the end of the row. The last employee takes the empty chair. He is weak, so he sinks: he swaps with his stronger helper until he fits. Now the next strongest is on top.', 'Socho ek company jahan har boss apne neeche ke do logon se kam taakatwar nahi. To sabse taakatwar sabse upar hai. Use retire karo, line ke ant mein. Aakhri employee khaali kursi par baithta hai. Woh kamzor hai, isliye neeche jata hai: apne taakatwar helper se badalta hai jab tak fit na ho. Ab agla sabse taakatwar upar hai.'),
+    map: [[tr('Helpers of i', 'i ke helpers'), '<b class="tp">2i + 1, 2i + 2</b>'], [tr('Weak one sinks', 'Kamzor neeche jata hai'), '<b class="tb">sink(i)</b>'], [tr('Retire the boss', 'Boss retire'), '<b class="tg">swap(0, end)</b>']],
+    trick: tr('The tree is only <b>in your head</b>. In memory it is the same array, so no extra list is needed.', 'Tree sirf <b>dimaag mein</b> hai. Memory mein wahi array hai, isliye extra list nahi chahiye.'),
+    when: [tr('Sort without a built-in function', 'Built-in function ke bina sort'), tr('Little extra space', 'Kam extra jagah'), tr('Always O(n log n), also in the worst case', 'Hamesha O(n log n), worst case mein bhi')],
+    trap: tr('building the heap from the front. Begin with the <b>last boss</b> and go back to 0, otherwise large numbers stay stuck below.', 'heap aage se banana. <b>Aakhri boss</b> se shuru karke 0 tak jao, warna bade numbers neeche atke rehte hain.'),
+  },
+  legend: [['y', tr('May have to sink', 'Shayad neeche jaye')], ['p', tr('Its helpers', 'Uske helpers')], ['g', tr('Sorted', 'Sorted')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What does the yellow number do?', 'Peela number kya karega?'),
+  choices: [[tr('Stays: it is the largest', 'Rukega: sabse bada hai'), tr('of the group', 'group mein'), 'g'], [tr('Sinks', 'Neeche jayega'), tr('a helper is larger', 'ek helper bada hai'), 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '4, 8, 3, 9, 5, 7' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 8, -999, 999) }),
+  random: () => ({ nums: randList(rand(5, 7), 1, 30).join(', ') }),
+  cam: { yaw: -.08, pitch: .66 }, pace: 2000,
+  code: `
+int[] sortArray(int[] nums) {
+    int n = nums.length;                   //@init
+    for (int i = n / 2 - 1; i >= 0; i--)   //@build
+        sink(nums, i, n);                  //@build
+    for (int end = n - 1; end > 0; end--) {
+        swap(nums, 0, end);                //@out
+        sink(nums, 0, end);                //@again
+    }
+    return nums;                           //@done
+}
+void sink(int[] a, int i, int n) {
+    while (2 * i + 1 < n) {
+        int c = 2 * i + 1;  // larger helper //@build,again
+        if (c + 1 < n && a[c + 1] > a[c]) c++; //@build,again
+        if (a[i] >= a[c]) return;          //@stay
+        swap(a, i, c);                     //@down
+        i = c;                             //@down
+    }
+}`,
+  run({ a }) {
+    const S = [], n = a.length, slot = a.map((_, i) => i); let live = n;
+    const at = (i) => { const L = Math.floor(Math.log2(i + 1)), k = i + 1 - 2 ** L; return [((k + .5) / 2 ** L - .5) * 10, -3 + L * 1.25]; }, front = -3 + (Math.floor(Math.log2(n)) + 1) * 1.25 + .5;
+    const scene = (i, path, out) => [
+      ...slot.slice(0, live).flatMap((q, k) => [Ball(`n${q}`, at(k)[0], .1, at(k)[1], a[q], out && (k === 0 || k === live - 1) ? (k ? 'b' : 'g') : k === i ? 'y' : i != null && k && Math.floor((k - 1) / 2) === i ? 'p' : 'n', { note: true, w: .95, h: .95, d: .95 }), k > 0 && Link(`e${k}`, `n${slot[Math.floor((k - 1) / 2)]}`, `n${q}`, 'm', { line: true, fade: .6 })]),
+      ...(path || []).slice(1).map((k, j) => Link(`p${k}`, [at(path[j])[0], .5, at(path[j])[1]], [at(k)[0], .5, at(k)[1]], 'b', { bend: .5, flow: true, tell: true })), out && Link('out', `n${slot[0]}`, `b${slot[live - 1]}`, 'g', { bend: .4, flow: true }),
+      ...slot.flatMap((q, k) => [Box(`b${q}`, X(k, n, 1.12), 0, front, a[q], k >= live ? 'g' : k === i ? 'y' : 'n', { h: .4, d: .75, note: true }), Text(`i${k}`, X(k, n, 1.12), 0, front + .72, k)]), Text('arr', X(0, n, 1.12) - 1.35, .2, front, 'ARRAY', 'm', { size: .32 }),
+    ];
+    const sink = (i, tag) => {
+      const path = [i]; let k = i; const x = a[slot[i]], val = (q) => a[slot[q]];
+      for (;;) { let c = 2 * k + 1; if (c >= live) break; if (c + 1 < live && val(c + 1) > val(c)) c++; if (x >= val(c)) break; path.push(c); k = c; }
+      const kids = [2 * i + 1, 2 * i + 2].filter((c) => c < live).map(val), down = path.length > 1, larger = down ? val(path[1]) : null, over = path.slice(1).map(val);
+      if (kids.length) S.push({ s: scene(i, path), v: { i, value: x, helpers: kids.join(', ') }, l: [tag, down ? 'down' : 'stay'], c: down ? 'b' : 'g', p: down ? 1 : 0, t: down ? tr(`${x} sinks below ${over.join(', ')}`, `${x} neeche jata hai, ${over.join(', ')} ke neeche`) : tr(`${x} stays`, `${x} wahin rehta hai`),
+        m: down ? tr(`It always swaps with the larger helper, here ${larger}. That one is then a correct boss for both.`, `Hamesha bade helper se badalta hai, yahan ${larger}. Woh phir dono ka sahi boss hai.`) : tr(`${kids.length > 1 ? 'Both helpers are' : 'The helper is'} not larger than ${x}.`, `${kids.length > 1 ? 'Dono helpers' : 'Helper'} ${x} se bade nahi hain.`) });
+      const q = slot[i]; for (let j = 0; j + 1 < path.length; j++) slot[path[j]] = slot[path[j + 1]]; slot[k] = q;
+    };
+    S.push({ s: scene(null), v: { n }, l: 'init', c: 'n', t: tr('The same numbers twice', 'Same numbers do baar'), m: n > 1 ? tr('In front is the array. Behind it you see it as a tree: helpers of place i are at 2i + 1 and 2i + 2.', 'Aage array hai. Peeche wahi tree ki tarah: jagah i ke helpers 2i + 1 aur 2i + 2 par hain.') : tr('One number is already sorted.', 'Ek number pehle se sorted hai.') });
+    for (let i = Math.floor(n / 2) - 1; i >= 0; i--) sink(i, 'build');
+    while (live > 1) {
+      const top = a[slot[0]], end = live - 1, low = a[slot[end]];
+      S.push({ s: scene(null, null, true), v: { largest: top, end }, l: 'out', c: 'g', t: tr(`The boss ${top} retires to place ${end}`, `Boss ${top} jagah ${end} par retire`), m: end > 1 ? tr(`It is the largest that was left. ${low} takes the chair on top.`, `Bache hue mein yeh sabse bada tha. ${low} upar ki kursi leta hai.`) : tr(`Only ${low} is left, and it is the smallest.`, `Sirf ${low} bacha, aur woh sabse chhota hai.`) });
+      [slot[0], slot[end]] = [slot[end], slot[0]]; live--; if (live > 1) sink(0, 'again');
+    }
+    live = 0; const res = slot.map((q) => a[q]);
+    S.push({ s: scene(null), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr('Sorted', 'Sort ho gaya'), m: tr('Each time the largest one went to the end, so the row filled up from the back.', 'Har baar sabse bada ant mein gaya, isliye line peeche se bharti gayi.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare neighbours again and again', 'Padosiyon ko baar baar compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Heap sort', 'Heap sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ a }) => Math.round(a.length * Math.log2(Math.max(1, a.length))) },
+  why: tr('A tree with 50000 numbers has only 16 levels. So nobody sinks more than 15 times.', '50000 numbers ke tree mein sirf 16 levels hain. Isliye koi 15 se zyada baar neeche nahi jata.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of Swaps to Make the String Balanced · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Swaps to Balance a String', time: 'O(n)', space: 'O(1)',
+  problem: tr('The text has as many [ as ]. You may swap any two characters. How few swaps until every ] has a [ before it?', 'Text mein [ aur ] barabar hain. Koi bhi do characters badal sakte ho. Kam se kam kitne swaps mein har ] se pehle ek [ ho?'),
+  idea: {
+    title: tr('Guests without a key', 'Bina chaabi ke mehmaan'),
+    story: tr('Each [ hands out a key, each ] needs one. Go through the row: a ] takes a key if there is one. If not, it stands there without a key. Count only those. In the end the keys that are missing in front are too many at the back. Swap the first guest without a key with the last [ : that repairs two at once.', 'Har [ ek chaabi deta hai, har ] ko ek chahiye. Line mein chalo: ] chaabi leta hai agar koi hai. Nahi to bina chaabi khada rehta hai. Sirf unhe gino. Ant mein jo chaabiyan aage kam hain, woh peeche zyada hain. Bina chaabi wale pehle mehmaan ko aakhri [ se badlo: ek saath do theek ho jate hain.'),
+    map: [[tr('Free keys', 'Khaali chaabiyan'), '<b class="ta">open</b>'], [tr('Without a key', 'Bina chaabi'), '<b class="tr">missing</b>'], [tr('One swap repairs two', 'Ek swap do theek karta hai'), '<b class="tg">(missing + 1) / 2</b>']],
+    trick: tr('Pairs that already fit can be <b>ignored</b>. What stays always looks like ]]] [[[.', 'Jo jodi pehle se sahi hai use <b>chhod do</b>. Jo bachta hai woh hamesha ]]] [[[ jaisa hota hai.'),
+    when: [tr('Brackets must fit', 'Brackets sahi baithne chahiye'), tr('Any two may be swapped', 'Koi bhi do badal sakte ho'), tr('Only the number is asked', 'Sirf ginti poochi hai')],
+    trap: tr('counting one swap for each ] without a key. In ]][[ there are 2, but <b>one swap</b> is enough.', 'bina chaabi wale har ] ke liye ek swap ginna. ]][[ mein 2 hain, par <b>ek swap</b> kaafi hai.'),
+  },
+  legend: [['a', tr('[ gives a key', '[ chaabi deta hai')], ['g', tr('Has a key', 'Chaabi hai')], ['r', tr('Without a key', 'Bina chaabi')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What happens at this character?', 'Is character par kya hota hai?'),
+  choices: [[tr('One key more', 'Ek chaabi zyada'), '[', 'a'], [tr('Takes a key', 'Chaabi leta hai'), 'open > 0', 'g'], [tr('No key: count it', 'Chaabi nahi: gino'), 'open = 0', 'r']],
+  inputs: [{ key: 's', label: tr('Text of [ and ] (2 to 12)', '[ aur ] ka text (2 se 12)'), value: '][]]][[[' }],
+  parse(r) { const s = letters(r.s, 'Text', 2, 12, /^[[\]]+$/); if ([...s].filter((c) => c === '[').length * 2 !== s.length) throw bad('There must be as many [ as ].', '[ aur ] barabar hone chahiye.'); return { s }; },
+  random() { const k = rand(3, 5); return { s: shuffle([...'['.repeat(k), ...']'.repeat(k)]).join('') }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 2000,
+  code: `
+int minSwaps(String s) {
+    int open = 0, missing = 0;             //@init
+    for (char c : s.toCharArray()) {
+        if (c == '[') open++;              //@key
+        else if (open > 0) open--;         //@take
+        else missing++;                    //@miss
+    }
+    return (missing + 1) / 2;              //@swap,done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, G = Math.min(1.15, 11.5 / n), ord = [...s].map((c, i) => ({ c, i })), pair = new Map(), st = [], lost = new Set(); let missing = 0, swaps = 0;
+    const scene = (i, o = {}) => [
+      ...ord.map((q, k) => Box(`c${q.i}`, X(k, n, G), 0, 0, q.c, o.end ? 'g' : o.swap?.includes(k) ? 'y' : k === i ? 'y' : lost.has(k) ? 'r' : i != null && k > i ? 'n' : q.c === '[' ? (pair.has(k) ? 'g' : 'a') : pair.has(k) ? 'g' : 'n', { w: G - .15, h: .75, d: .7, note: true })),
+      ...[...pair].filter(([p, q]) => p < q).map(([p, q]) => Link(`m${p}`, `c${ord[p].i}`, `c${ord[q].i}`, 'g', { bend: .35 + .12 * Math.min(6, q - p), line: true, fade: .7 })),
+      ...(o.end ? [] : [Tile('keys', -2.4, 2.1, 4.2, .9, 'a', { t: 'FREE KEYS' }), Tile('none', 2.4, 2.1, 4.2, .9, 'r', { t: 'WITHOUT A KEY' }), ...st.map((q, k) => Ball(`k${q}`, -4.2 + k * .62, .05, 2.1, null, 'a', { w: .5, h: .5, d: .5 })), ...Array.from({ length: missing }, (_, k) => Ball(`x${k}`, .6 + k * .62, .05, 2.1, '!', 'r', { w: .5, h: .5, d: .5 }))]),
+      ...(o.take ? [Link('give', `k${st.at(-1)}`, `c${ord[i].i}`, 'g', { bend: .4, flow: true, tell: true })] : []), ...(o.swap ? [Link('s1', `c${ord[o.swap[0]].i}`, `c${ord[o.swap[1]].i}`, 'y', { bend: .35, flow: true }), Link('s2', `c${ord[o.swap[1]].i}`, `c${ord[o.swap[0]].i}`, 'y', { bend: .7, flow: true })] : []),
+    ];
+    S.push({ s: scene(null), v: { open: 0, missing: 0 }, l: 'init', c: 'n', t: tr(`${n / 2} give a key, ${n / 2} need one`, `${n / 2} chaabi dete hain, ${n / 2} ko chahiye`), m: tr('Walk from left to right. A key must be there before somebody needs it.', 'Left se right chalo. Chaabi pehle honi chahiye, zaroorat baad mein.') });
+    for (let i = 0; i < n; i++) {
+      const c = s[i], p = c === '[' ? 0 : st.length ? 1 : 2, v = { char: c, open: st.length + [1, -1, 0][p], missing: missing + (p === 2 ? 1 : 0) };
+      S.push({ s: scene(i, { take: p === 1 }), v, l: ['key', 'take', 'miss'][p], c: ['a', 'g', 'r'][p], p, t: [tr(`[ brings key number ${st.length + 1}`, `[ se ${st.length + 1} chaabi ho gayi`), tr('] takes a key', '] chaabi leta hai'), tr('] stands without a key', '] bina chaabi ke khada hai')][p], m: [tr('It lies ready for a later ].', 'Baad ke kisi ] ke liye rakhi hai.'), tr(`This pair is fine. ${st.length - 1} key${st.length === 2 ? '' : 's'} left.`, `Yeh jodi sahi hai. ${st.length - 1} chaabi bachi.`), tr(`No free key is left. That makes ${missing + 1} without a key.`, `Koi khaali chaabi nahi. Ab bina chaabi ${missing + 1}.`)][p] });
+      if (!p) st.push(i); else if (p === 1) { const q = st.pop(); pair.set(q, i); pair.set(i, q); } else { missing++; lost.add(i); }
+    }
+    const total = Math.ceil(missing / 2), m0 = missing;
+    while (missing > 0) {
+      const a = ord.findIndex((_, k) => lost.has(k)), b = st.at(-1), two = missing > 1;
+      S.push({ s: scene(null, { swap: [a, b] }), v: { missing, swaps: swaps + 1 }, l: 'swap', c: 'y', t: tr(`Swap ${swaps + 1}: place ${a} with place ${b}`, `Swap ${swaps + 1}: jagah ${a} aur jagah ${b}`), m: two ? tr('The [ in front now brings a key for the next one without a key. And the ] at the back finds one too. Two are repaired.', 'Aage ka [ ab agle bina chaabi wale ko chaabi deta hai. Peeche ka ] bhi chaabi pata hai. Do theek hue.') : tr('One is left over, and it needs a swap of its own. That is why we round up.', 'Ek bacha hai, use bhi ek swap chahiye. Isliye upar round karte hain.') });
+      [ord[a], ord[b]] = [ord[b], ord[a]]; swaps++;
+      pair.clear(); lost.clear(); st.length = 0; missing = 0; ord.forEach((q, k) => { if (q.c === '[') st.push(k); else if (st.length) { const w = st.pop(); pair.set(w, k); pair.set(k, w); } else { missing++; lost.add(k); } });
+    }
+    S.push({ s: scene(null, { end: true }), v: { answer: total }, l: 'done', c: 'g', e: `(${chip(m0, 'r')} + 1) / 2 = ${chip(total, 'g')}`, t: tr(`${total} swap${total === 1 ? '' : 's'}`, `${total} swaps`), m: m0 ? tr('Now every ] has its [ in front of it. The program only counts, it does not swap.', 'Ab har ] ka [ uske aage hai. Program sirf ginta hai, swap nahi karta.') : tr('Everybody had a key, so nothing must be swapped.', 'Sabke paas chaabi thi, isliye kuch badalna nahi.') });
+    return S;
+  },
+  sizes: [4, 6, 8, 10, 1e3, 1e6], unit: tr('texts or characters', 'texts ya characters'),
+  slow: { name: tr('Try all swaps, level by level', 'Saare swaps, level by level'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** s.length },
+  fast: { name: tr('Count those without a key', 'Bina chaabi wale gino'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('A text can have a million characters. One walk with two counters is enough.', 'Text mein das lakh (1 million) characters ho sakte hain. Do counters ke saath ek chakkar kaafi hai.'),
+});
+</script>
+</body>
+</html>

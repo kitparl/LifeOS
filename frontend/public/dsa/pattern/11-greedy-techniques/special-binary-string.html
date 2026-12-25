@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Special Binary String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Special Binary String', time: 'O(n²)', space: 'O(n)',
+  problem: tr('1 goes up, 0 goes down. Neighbouring mountains may be swapped. Make the text as large as possible.', '1 upar, 0 neeche. Padosi pahad badal sakte ho. Text ko sabse bada banao.'),
+  idea: {
+    title: tr('Sorting mountains', 'Pahadon ko sort karna'),
+    story: tr('Draw the text as a path: 1 is a step up, 0 a step down. Back on the ground, a mountain is finished. Neighbours may change places, and the one that climbs most at its start comes first. But inside a mountain there are small ones too. Sort those first.', 'Text ko raaste ki tarah banao: 1 upar ka kadam, 0 neeche ka. Jab bhi raasta zameen chhuta hai, ek pahad poora. Saath wale pahad jagah badal sakte hain. Sabse bade text ke liye jo shuru mein sabse zyada chadhta hai woh pehle. Par pahad ke andar bhi, uske paon ke upar, chhote pahad hain. Pehle unhe isi tarah sort karo.'),
+    map: [[tr('Path at ground level', 'Raasta zameen par'), '<b class="ty">height == 0</b>'], [tr('Inside of a mountain', 'Pahad ka andar'), tr('The same task, <b class="tp">smaller</b>', 'Wahi kaam, <b class="tp">chhota</b>')], [tr('Largest first', 'Sabse bada pehle'), '<b class="tg">reverseOrder()</b>']],
+    trick: tr('Every mountain is <b>1 + inside + 0</b>. Cut off first and last, solve the inside, put them back.', 'Har pahad <b>1 + andar + 0</b> hai. Pehla aur aakhri hatao, andar solve karo, wapas lagao.'),
+    when: [tr('Balanced ups and downs', 'Barabar upar neeche'), tr('Pieces contain the same kind of pieces', 'Tukdon ke andar waise hi tukde'), tr('Swaps of neighbours: any order is possible', 'Padosi swap: koi bhi order possible')],
+    trap: tr('sorting only the mountains on the ground. In 11011000 there is just one, and the change must happen <b>inside</b> it.', 'sirf zameen wale pahad sort karna. 11011000 mein ek hi pahad hai, badlav uske <b>andar</b> hona chahiye.'),
+  },
+  legend: [['a', tr('1st mountain', 'Pehla pahad')], ['b', tr('2nd', 'Doosra')], ['p', tr('3rd', 'Teesra')], ['y', tr('Part we solve', 'Jo hissa solve ho raha')]],
+  badge: (i) => ['STEPS', i.s.length],
+  ask: tr('What do we do with the yellow part?', 'Peele hisse ka kya karein?'),
+  choices: [[tr('Go inside a mountain', 'Pahad ke andar jao'), tr('solve it first', 'pehle use solve'), 'p'], [tr('Change the order', 'Order badlo'), tr('a larger one is behind', 'peeche bada hai'), 'b'], [tr('Order is right', 'Order sahi hai'), '', 'g']],
+  inputs: [{ key: 's', label: tr('Special text of 1 and 0 (up to 16)', '1 aur 0 ka special text (16 tak)'), value: '101101011000' }],
+  parse(r) {
+    const s = letters(r.s, 'Text', 2, 16, /^[01]+$/); let h = 0; for (const c of s) { h += c === '1' ? 1 : -1; if (h < 0) break; }
+    if (h) throw bad('The path must never go below 0 and must end at 0, like 1100 or 110100.', 'Raasta kabhi 0 se neeche na jaye aur 0 par khatam ho, jaise 1100 ya 110100.');
+    return { s };
+  },
+  random() { const b = (k) => { if (!k) return ''; const q = rand(0, k - 1); return `1${b(q)}0${b(k - 1 - q)}`; }; return { s: b(rand(4, 7)) }; },
+  cam: { yaw: -.1, pitch: .34 }, pace: 2600,
+  code: `
+String makeLargestSpecial(String s) {
+    List<String> parts = new ArrayList<>(); //@init
+    int height = 0, start = 0;
+    for (int i = 0; i < s.length(); i++) {
+        height += s.charAt(i) == '1' ? 1 : -1; //@in
+        if (height == 0) {  // back on the ground //@in
+            String inside = s.substring(start + 1, i); //@in
+            inside = makeLargestSpecial(inside); //@in
+            parts.add("1" + inside + "0"); //@in
+            start = i + 1;
+        }
+    }
+    parts.sort(Collections.reverseOrder()); //@swap,keep
+    return String.join("", parts);         //@swap,keep,done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, G = Math.min(1, 11.5 / n), cur = [...s].map((c, i) => ({ c, i })), T = ['a', 'b', 'p', 'g', 'r']; let peak = 0; [...s].reduce((h, c) => { const q = h + (c === '1' ? 1 : -1); peak = Math.max(peak, q); return q; }, 0); const U = Math.min(.75, 2.6 / peak), x = (i) => X(i, n + 1, G);
+    const cut = (l, r) => { const out = []; let h = 0, st = l; for (let i = l; i < r; i++) { h += cur[i].c === '1' ? 1 : -1; if (!h) { out.push([st, i + 1]); st = i + 1; } } return out; }, str = (l, r) => cur.slice(l, r).map((q) => q.c).join('');
+    const scene = (l, r, o = {}) => {
+      const parts = l == null ? [] : o.only ? [o.only] : cut(l, r), tone = (i) => { const k = parts.findIndex(([p, q]) => i >= p && i < q); return k < 0 ? null : o.only ? 'y' : T[k % 5]; }; let h = 0; const hs = [0, ...cur.map((q) => (h += q.c === '1' ? 1 : -1))], base = l == null ? 0 : hs[l];
+      return [
+        Box('ground', 0, -.14, -.6, null, 'n', { w: n * G + .8, h: .1, d: .9, o: .6, note: true }), ...hs.map((v, i) => Ball(`d${i}`, x(i), v * U, -.6, null, o.end ? 'g' : 'n', { w: .2, h: .2, d: .2, note: true })),
+        ...cur.map((q, i) => Link(`p${i}`, `d${i}`, `d${i + 1}`, o.end ? 'g' : tone(i) || 'm', { line: true, fade: l == null || tone(i) ? 1 : .45 })),
+        l != null && Box('level', (x(l) + x(r)) / 2, base * U - .06, -.6, null, 'y', { w: (r - l) * G, h: .05, d: 1, o: .8, note: true }),
+        ...cur.map((q, i) => Box(`c${q.i}`, x(i + .5), 0, 1.1, q.c, o.end ? 'g' : tone(i) || 'n', { w: G - .12, h: .42, d: .7, note: true, o: l == null || tone(i) ? 1 : .4 })), l != null && Tile('seg', (x(l) + x(r)) / 2, 1.1, (r - l) * G, .95, 'y'),
+        ...(o.order || []).map((k, to) => k !== to && Link(`m${k}`, [(x(parts[k][0]) + x(parts[k][1])) / 2, .05, 1.95 + .4 * k], [o.goal[to], .05, 1.95 + .4 * k], T[k % 5], { flow: true, tell: true })),
+      ];
+    };
+    S.push({ s: scene(null), v: { s }, l: 'init', c: 'n', t: tr('Read the text as a path', 'Text ko raaste ki tarah padho'), m: tr('Each 1 climbs one step, each 0 goes down one. The path starts and ends on the ground.', 'Har 1 ek kadam upar, har 0 ek neeche. Raasta zameen se shuru aur wahin khatam.') });
+    const solve = (l, r) => {
+      const parts = cut(l, r);
+      for (const [p, q] of parts) if (q - p > 4) { S.push({ s: scene(l, r, { only: [p, q] }), v: { mountain: str(p, q), inside: str(p + 1, q - 1) }, e: `1 + ${chip(str(p + 1, q - 1), 'p')} + 0`, l: 'in', c: 'p', p: 0, t: tr(`Look inside ${str(p, q)}`, `${str(p, q)} ke andar dekho`), m: tr(`Without the first 1 and the last 0 there is ${str(p + 1, q - 1)}. That is a smaller path of the same kind.`, `Pehla 1 aur aakhri 0 hatao to ${str(p + 1, q - 1)} bachta hai. Yeh waisa hi chhota raasta hai.`) }); solve(p + 1, q - 1); }
+      if (parts.length < 2) return;
+      const names = parts.map(([p, q]) => str(p, q)), order = names.map((_, k) => k).sort((a, b) => (names[a] < names[b] ? 1 : names[a] > names[b] ? -1 : a - b)), right = order.every((k, i) => k === i); let c = l; const goal = order.map((k) => { const w = names[k].length, m = (x(c) + x(c + w)) / 2; c += w; return m; });
+      S.push({ s: scene(l, r, right ? {} : { order, goal }), v: { mountains: names.join('  ') }, l: right ? 'keep' : 'swap', c: right ? 'g' : 'b', p: right ? 2 : 1, t: right ? tr(`${names.join(', ')}: already right`, `${names.join(', ')}: pehle se sahi`) : tr(`New order: ${order.map((k) => names[k]).join(', ')}`, `Naya order: ${order.map((k) => names[k]).join(', ')}`), m: right ? tr('No mountain has a larger text than one in front of it.', 'Kisi pahad ka text apne aage wale se bada nahi hai.') : tr('Compare them as text: more 1s at the start is larger. Neighbours may swap as often as we like, so any order can be reached.', 'Text ki tarah compare karo: shuru mein zyada 1 matlab bada. Padosi jitni baar chahe badal sakte hain, isliye koi bhi order ban sakta hai.') });
+      const copy = order.flatMap((k) => cur.slice(...parts[k])); cur.splice(l, r - l, ...copy);
+    };
+    solve(0, n); const res = str(0, n);
+    S.push({ s: scene(null, null, { end: true }), v: { answer: res }, l: 'done', c: 'g', t: tr(`Largest text: ${res}`, `Sabse bada text: ${res}`), m: res === s ? tr('Nothing had to change.', 'Kuch badalna nahi pada.') : tr('On every level the mountains now go from large to small.', 'Har level par pahad ab bade se chhote order mein hain.') });
+    return S;
+  },
+  sizes: [4, 10, 20, 30, 40, 50], unit: tr('texts or steps', 'texts ya steps'),
+  slow: { name: tr('Try all swaps', 'Saare swaps try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** (n / 2), count: ({ s }) => 2 ** (s.length / 2) },
+  fast: { name: tr('Sort inside, then outside', 'Pehle andar sort, phir bahar'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * s.length) / 2 },
+  why: tr('Each level reads its part once, and there are at most n / 2 levels.', 'Har level apna hissa ek baar padhta hai, aur max n / 2 levels hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Candy · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Candy', time: 'O(n)', space: 'O(n)',
+  problem: tr('Every child gets at least 1 candy. A child with a better rating than a neighbour must get more than that neighbour. How few candies are enough?', 'Har bachche ko kam se kam 1 candy. Padosi se behtar rating wale ko us padosi se zyada. Kam se kam kitni candies?'),
+  idea: {
+    title: tr('Walk over the hill twice', 'Pahadi par do baar chalo'),
+    story: tr('Looking left and right at once is confusing. So walk twice. On the way to the right each child only compares with the left neighbour: better rating, one candy more. On the way back only with the right one. A child that already has enough keeps what it has.', 'Left aur right ek saath dekhna uljha deta hai. Isliye do baar chalo. Right jaate waqt har bachcha sirf left padosi se compare karta hai: behtar rating, ek candy zyada. Wapas aate waqt sirf right padosi se. Jiske paas pehle se kaafi hai, woh utna hi rakhta hai.'),
+    map: [[tr('Walk to the right', 'Right ki taraf'), '<b class="ta">give[i - 1] + 1</b>'], [tr('Walk back', 'Wapas'), '<b class="tb">give[i + 1] + 1</b>'], [tr('Both rules together', 'Dono rules saath'), '<b class="tp">Math.max(...)</b>']],
+    trick: tr('Split one hard rule into <b>two easy ones</b>. The larger number fits both.', 'Ek mushkil rule ko <b>do aasaan</b> mein baanto. Dono mein bada number dono rules poore karta hai.'),
+    when: [tr('A rule about both neighbours', 'Dono padosiyon ka rule'), tr('Slopes that go up and down', 'Upar neeche jaati dhalaan'), tr('Smallest possible total', 'Sabse chhota total')],
+    trap: tr('overwriting on the way back. In 1, 2, 3, 1 the 3 already has 3 candies. So take the <b>max</b>.', 'wapas aate waqt purana mita dena. 1, 2, 3, 1 mein 3 ke paas 3 candies hain. 2 kar doge to <b>left</b> rule toot jayega, isliye max lo.'),
+  },
+  legend: [['n', 'Rating'], ['y', tr('Child now', 'Abhi ka bachcha')], ['r', tr('Candies', 'Candies')], ['p', tr('Compared with', 'Jisse compare')]],
+  badge: (i) => ['CHILDREN', i.a.length],
+  ask: tr('Does this child get more?', 'Kya is bachche ko aur milega?'),
+  choices: [[tr('Better rating: one more', 'Behtar rating: ek zyada'), tr('than this neighbour', 'is padosi se'), 'a'], [tr('Not better: stays', 'Behtar nahi: wahi'), '', 'n'], [tr('Better, but has enough', 'Behtar, par kaafi hai'), 'max', 'p']],
+  inputs: [{ key: 'ratings', label: tr('Ratings (1 to 8)', 'Ratings (1 se 8)'), value: '2, 5, 7, 6, 4, 3, 4' }],
+  parse: (r) => ({ a: ints(r.ratings, 'Ratings', 1, 8, 0, 20000) }),
+  random: () => ({ ratings: randList(rand(5, 8), 1, 7).join(', ') }),
+  cam: { yaw: -.12, pitch: .42 }, pace: 1900,
+  code: `
+int candy(int[] ratings) {
+    int n = ratings.length, sum = 0;
+    int[] give = new int[n];
+    Arrays.fill(give, 1);                  //@init
+    for (int i = 1; i < n; i++)
+        if (ratings[i] > ratings[i - 1])   //@lup,lstay
+            give[i] = give[i - 1] + 1;     //@lup
+    for (int i = n - 2; i >= 0; i--)       //@turn
+        if (ratings[i] > ratings[i + 1])   //@rup,rstay
+            give[i] = Math.max(give[i],    //@rup
+                               give[i + 1] + 1); //@rup
+    for (int g : give) sum += g;           //@done
+    return sum;                            //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, give = Array(n).fill(1), lo = Math.min(...a), span = Math.max(1, Math.max(...a) - lo), h = (v) => .55 + (1.5 * (v - lo)) / span;
+    const scene = (i, j, add = 0, end) => [
+      ...a.map((v, k) => Box(`r${k}`, X(k, n, 1.35), 0, -1, v, end ? 'n' : k === i ? 'y' : k === j ? 'p' : 'n', { w: .95, h: h(v), d: .7 })),
+      ...give.flatMap((c, k) => [...Array.from({ length: c }, (_, q) => Ball(`c${k}_${q}`, X(k, n, 1.35) + (q % 2 ? .24 : -.24), .02 + Math.floor(q / 2) * .42, .8, null, end ? 'g' : 'r', { w: .42, h: .42, d: .42 })), Text(`n${k}`, X(k, n, 1.35), 0, 1.65, c, k === i ? 'y' : 'm', { size: .42 })]),
+      ...Array.from({ length: add }, (_, q) => { const k = give[i] + q; return Ball(`c${i}_${k}`, X(i, n, 1.35) + (k % 2 ? .24 : -.24), .02 + Math.floor(k / 2) * .42, .8, null, 'y', { w: .42, h: .42, d: .42, tell: true }); }),
+      i != null && j != null && Link('cmp', `r${j}`, `r${i}`, 'p', { bend: .6, flow: true }), Text('ct', X(0, n, 1.35) - 1.6, .1, .8, 'CANDIES', 'r', { size: .3 }),
+    ];
+    const sum = () => give.reduce((s, x) => s + x, 0);
+    S.push({ s: scene(null), v: { sum: n }, l: 'init', c: 'n', t: tr('One candy for everybody', 'Sabko ek candy'), m: n > 1 ? tr('The bars are the ratings. First we walk to the right and only look at the left neighbour.', 'Bars ratings hain. Pehle right chalte hain aur sirf left padosi ko dekhte hain.') : tr('There is no neighbour, so 1 is enough.', 'Koi padosi nahi, isliye 1 kaafi hai.') });
+    const visit = (i, j, dir) => {
+      const up = a[i] > a[j], want = give[j] + 1, more = up && want > give[i], p = more ? 0 : up ? 2 : 1, side = dir === 'l' ? ['left', 'left'] : ['right', 'right'];
+      S.push({ s: scene(i, j, more ? want - give[i] : 0), v: { i, rating: a[i], [`${side[0]} rating`]: a[j], 'give[i]': more ? want : give[i] }, e: `${chip(a[i], 'y')} ${up ? '&gt;' : '≤'} ${chip(a[j], 'p')}`, l: `${dir}${up ? 'up' : 'stay'}`, c: ['a', 'n', 'p'][p], p, t: more ? tr(`${a[i]} beats ${a[j]}: now ${want} candies`, `${a[i]} > ${a[j]}: ab ${want} candies`) : up ? tr(`${a[i]} beats ${a[j]}, but ${give[i]} is enough`, `${a[i]} > ${a[j]}, par ${give[i]} kaafi hai`) : tr(`${a[i]} is not better than ${a[j]}`, `${a[i]}, ${a[j]} se behtar nahi`),
+        m: more ? tr(`The ${side[0]} neighbour has ${give[j]}, so this child needs ${want}.`, `${side[1]} padosi ke paas ${give[j]} hain, isliye ise ${want} chahiye.`) : up ? tr(`It needs ${want} because of this neighbour and already has ${give[i]}. The larger number stays.`, `Is padosi ki wajah se ${want} chahiye, aur ${give[i]} pehle se hain. Bada number rehta hai.`) : tr(`No rule from this side. It keeps ${give[i]}.`, `Is taraf se koi rule nahi. ${give[i]} hi rehta hai.`) });
+      if (more) give[i] = want;
+    };
+    for (let i = 1; i < n; i++) visit(i, i - 1, 'l');
+    if (n > 1) S.push({ s: scene(null), v: { sum: sum() }, l: 'turn', c: 'n', t: tr('Turn around', 'Wapas mudo'), m: tr('All rules towards the left are fine now. On the way back we only look at the right neighbour.', 'Left wale saare rules ab theek hain. Wapas aate waqt sirf right padosi dekhte hain.') });
+    for (let i = n - 2; i >= 0; i--) visit(i, i + 1, 'r');
+    S.push({ s: scene(null, null, 0, true), v: { answer: sum() }, l: 'done', c: 'g', e: `${give.join(' + ')} = ${chip(sum(), 'g')}`, t: tr(`${sum()} candies`, `${sum()} candies`), m: tr('Each child has exactly as many as the slopes on both sides force it to have, not one more.', 'Har bachche ke paas utni hi candies hain jitni dono taraf ki dhalaan maangti hai, ek bhi zyada nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 100, 1e3, 1e4, 1e5], unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Repeat until nothing changes', 'Jab tak badlav ho, dohrao'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => { const g = a.map(() => 1); let c = 0, again = true; while (again) { again = false; for (let i = 0; i < a.length; i++) for (const j of [i - 1, i + 1]) { if (a[j] == null) continue; c++; if (a[i] > a[j] && g[i] <= g[j]) { g[i] = g[j] + 1; again = true; } } } return c; } },
+  fast: { name: tr('Two walks', 'Do baar chalna'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * (a.length - 1) },
+  why: tr('A long slope that goes down needs many repeats in the slow way. The walk back does it at once.', 'Neeche jaati lambi dhalaan mein slow tareeka baar baar dohrata hai. Wapas ka chakkar ek baar mein kar deta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of Taps to Open to Water a Garden · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Taps to Water a Garden', time: 'O(n)', space: 'O(n)',
+  problem: tr('Tap i waters from i − ranges[i] to i + ranges[i]. With how few taps is the whole garden from 0 to n wet?', 'Tap i, i − ranges[i] se i + ranges[i] tak paani deta hai. Kam se kam kitne taps se 0 se n tak poora garden geela hoga?'),
+  idea: {
+    title: tr('Laying carpets without a gap', 'Bina gap ke carpet bichhana'),
+    story: tr('Think of each tap as a carpet that you roll out along the garden. Everything up to some point is covered already. The next carpet must begin at or before this point, otherwise there is a dry gap. Among all carpets that do so, take the one that reaches farthest to the right. Repeat until you are at the end.', 'Har tap ko ek carpet samjho jo garden mein bichhta hai. Kisi point tak sab dhak chuka hai. Agla carpet us point par ya usse pehle shuru hona chahiye, warna sookha gap rahega. Aise saare carpets mein se woh lo jo right mein sabse door jata hai. Ant tak dohrao.'),
+    map: [[tr('Covered up to here', 'Yahan tak dhaka'), '<b class="ta">end</b>'], [tr('Farthest carpet found', 'Sabse door wala carpet'), '<b class="tb">reach</b>'], [tr('Roll it out', 'Bichhao'), '<b class="tg">taps++, end = reach</b>']],
+    trick: tr('For each left edge only the carpet that goes farthest matters. Then the task is exactly <b>Jump Game II</b>.', 'Har left kinare ke liye sirf sabse door wala carpet matter karta hai. Phir yeh bilkul <b>Jump Game II</b> hai.'),
+    when: [tr('Cover a line with pieces', 'Line ko tukdon se dhakna'), tr('As few pieces as possible', 'Jitne kam tukde ho sakein'), tr('Overlapping is allowed', 'Overlap allowed hai')],
+    trap: tr('taking the tap with the largest range first. It may lie in the middle and still leave <b>both edges</b> dry.', 'pehle sabse badi range wala tap lena. Woh beech mein ho sakta hai aur <b>dono kinare</b> sookhe reh jate hain.'),
+  },
+  legend: [['a', tr('Wet', 'Geela')], ['y', tr('Could be next', 'Agla ho sakta hai')], ['g', tr('Opened', 'Khola')]],
+  badge: (i) => ['GARDEN', `0–${i.n}`],
+  ask: tr('Which tap do we open next?', 'Agla kaunsa tap kholein?'),
+  choices: [],
+  inputs: [{ key: 'n', label: tr('Length n (1 to 9)', 'Lambai n (1 se 9)'), value: '8' }, { key: 'ranges', label: tr('Ranges of the n + 1 taps', 'n + 1 taps ki ranges'), value: '1, 2, 1, 1, 3, 1, 0, 2, 1' }],
+  parse(r) { const n = int(r.n, 'n', 1, 9), a = ints(r.ranges, 'Ranges', 1, 10, 0, 100); if (a.length !== n + 1) throw bad(`For n = ${n} enter exactly ${n + 1} ranges.`, `n = ${n} ke liye theek ${n + 1} ranges daalo.`); return { n, a }; },
+  random() { const n = rand(5, 8); return { n: String(n), ranges: randList(n + 1, 0, rand(2, 3)).join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2400,
+  code: `
+int minTaps(int n, int[] ranges) {
+    int[] far = new int[n + 1];
+    for (int i = 0; i <= n; i++) {         //@init
+        int left = Math.max(0, i - ranges[i]); //@init
+        far[left] = Math.max(far[left], i + ranges[i]); //@init
+    }
+    int taps = 0, end = 0, reach = 0;
+    for (int i = 0; i < n; i++) {
+        reach = Math.max(reach, far[i]);   //@open,dry
+        if (i == end) {     // dry from here //@open,dry
+            if (reach <= i) return -1;     //@dry
+            taps++;                        //@open
+            end = reach;                   //@open
+            if (end >= n) break;           //@open
+        }
+    }
+    return taps;                           //@done
+}`,
+  run({ n, a }) {
+    const S = [], U = 10.5 / n, x = (p) => (p - n / 2) * U, L = a.map((r, i) => Math.max(0, i - r)), R = a.map((r, i) => Math.min(n, i + r)), D = Math.min(.62, 5.4 / (n + 1)), z = (i) => -2.6 + i * D, front = z(n) + 1.05, open = []; let end = 0;
+    const scene = (o = {}) => { const can = o.can || []; return [
+      ...a.map((r, i) => { const on = open.includes(i), c = on ? 'g' : o.dry ? 'n' : can.includes(i) ? 'y' : 'n', w = Math.max(.22, (R[i] - L[i]) * U - .08); return Box(`t${i}`, x((L[i] + R[i]) / 2), 0, z(i), R[i] > L[i] ? `tap ${i}` : null, c, { w, h: .08, d: D - .08, note: true, o: on || can.includes(i) || o.all ? 1 : .32, ...(i === o.pick ? { told: 'g' } : {}) }); }),
+      Tile('soil', 0, front, 10.6, .8, 'n'), end > 0 && Tile('wet', x(end / 2), front, end * U, .7, 'a'), ...Array.from({ length: n + 1 }, (_, i) => Text(`m${i}`, x(i), 0, front + .62, i, i === end && !o.all ? 'a' : 'm')),
+      !o.all && !o.end && Box('edge', x(end), 0, (z(0) + front) / 2, null, 'a', { w: .05, h: .3, d: front - z(0) + .8, o: .6, note: true }), !o.all && !o.end && Text('et', x(end), .45, z(0) - .6, end ? 'WET UP TO HERE' : 'START', 'a', { size: .3 }),
+      ...open.map((q, k) => Box(`w${q}`, x((L[q] + R[q]) / 2), k % 2 ? .12 : 0, front, null, 'a', { w: (R[q] - L[q]) * U - .06, h: .12, d: .45, o: .75, note: true })), o.pick != null && Link('drop', `t${o.pick}`, [x((L[o.pick] + R[o.pick]) / 2), .2, front], 'g', { flow: true, tell: true, bend: .4 }),
+    ]; };
+    S.push({ s: scene({ all: true }), v: { n, taps: 0 }, l: 'init', c: 'n', t: tr('Each tap is a carpet', 'Har tap ek carpet hai'), m: tr('The bars show what each tap would water. Parts outside the garden are cut off. In front is the dry soil.', 'Bars dikhate hain ki har tap kahan paani dega. Garden ke bahar ka hissa kat gaya. Aage sookhi zameen hai.') });
+    while (end < n) {
+      const can = a.map((_, i) => i).filter((i) => L[i] <= end && R[i] > end), top = Math.max(end, ...can.map((i) => R[i])), best = can.filter((i) => R[i] === top), pick = best[0];
+      if (!can.length) { S.push({ s: scene({ dry: true }), v: { end, answer: -1 }, l: 'dry', c: 'r', t: tr(`Nothing waters the ground behind ${end}: -1`, `${end} ke aage kuch paani nahi deta: -1`), m: tr(`No tap starts at ${end} or earlier and goes farther. A dry gap stays, whatever we do.`, `Koi tap ${end} par ya pehle shuru hokar aage nahi jata. Kuch bhi karo, sookha gap rahega.`) }); return S; }
+      const others = can.filter((i) => i === pick || R[i] < top), opts = others.length > 4 ? [pick, ...others.filter((i) => i !== pick).slice(0, 3)].sort((p, q) => p - q) : others;
+      S.push({ s: scene({ can, pick }), v: { end, reach: top, taps: open.length + 1 }, ...(opts.length > 1 ? { ch: opts.map((i, k) => [`tap ${i}`, `${L[i]} – ${R[i]}`, ['a', 'b', 'p', 'y'][k]]), p: opts.indexOf(pick) } : {}), l: 'open', c: 'g', t: tr(`Open tap ${pick}, it goes to ${top}`, `Tap ${pick} kholo, ${top} tak jata hai`), m: can.length > 1 ? tr(`${can.length} taps start at ${end} or earlier and go on. ${best.length > 1 ? `${best.length} of them reach ${top}, any is fine.` : 'This one goes farthest.'}`, `${can.length} taps ${end} par ya pehle shuru hokar aage jate hain. ${best.length > 1 ? `${best.length} taps ${top} tak jate hain, koi bhi chalega.` : 'Yeh sabse door jata hai.'}`) : tr(`It is the only tap that starts at ${end} or earlier and goes on.`, `Sirf yahi tap ${end} par ya pehle shuru hokar aage jata hai.`) });
+      open.push(pick); end = top;
+    }
+    S.push({ s: scene({ end: true }), v: { answer: open.length }, l: 'done', c: 'g', t: tr(`${open.length} tap${open.length > 1 ? 's' : ''}: ${open.join(', ')}`, `${open.length} taps: ${open.join(', ')}`), m: tr('The soil is wet from edge to edge, without a gap.', 'Zameen ek kinare se doosre tak geeli hai, bina gap ke.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e3, 1e4], unit: tr('sets or taps checked', 'sets ya taps dekhe'),
+  slow: { name: tr('Try every set of taps', 'Taps ka har set try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ n }) => 2 ** (n + 1) },
+  fast: { name: tr('Farthest carpet each time', 'Har baar sabse door wala carpet'), big: 'O(n)', grow: (n) => 2 * n, count: ({ n }) => 2 * n + 1 },
+  why: tr('Taking the farthest one is safe: whatever a shorter carpet would allow next, the longer one allows too.', 'Sabse door wala lena safe hai: chhota carpet jo agla allow karta, lamba bhi karta hai.'),
+});
+</script>
+</body>
+</html>

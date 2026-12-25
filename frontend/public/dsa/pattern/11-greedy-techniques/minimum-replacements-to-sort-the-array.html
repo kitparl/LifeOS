@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Replacements to Sort the Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Replacements to Sort the Array', time: 'O(n)', space: 'O(1)',
+  problem: tr('You may split a number into two parts. How few splits until the row never goes down?', 'Ek number ko do hisson mein baant sakte ho. Kam se kam kitne splits mein line kabhi neeche na jaye?'),
+  idea: {
+    title: tr('Cutting planks for stairs', 'Seedhi ke liye takhte kaatna'),
+    story: tr('You build stairs from planks, and they must never go down to the right. The last plank is never cut, a shorter end would only make things harder. Now go left. Is a plank higher than its right neighbour? Cut it into as few parts as needed, and make the parts as equal as possible. Then the smallest part stays large, and that helps the next plank.', 'Tum takhton se seedhi banate ho jo right ki taraf kabhi neeche na jaye. Aakhri takhta nahi kat-ta, chhota karne se mushkil hi badhegi. Ab left jao. Takhta apne right wale se uncha hai? Jitne kam hisson mein ho sake kaato, aur hisse jitna ho sake barabar rakho. Tab sabse chhota hissa bada rehta hai, aur agle takhte ko madad milti hai.'),
+    map: [[tr('Height you may not pass', 'Jisse upar nahi ja sakte'), '<b class="ty">limit</b>'], [tr('Parts of a plank', 'Takhte ke hisse'), '<b class="ta">(x + limit - 1) / limit</b>'], [tr('Smallest part', 'Sabse chhota hissa'), '<b class="tb">limit = x / parts</b>']],
+    trick: tr('Two questions per number: <b>how many parts</b> (as few as possible), and how large is the smallest one (as large as possible).', 'Har number ke do sawaal: <b>kitne hisse</b> (kam se kam), aur sabse chhota kitna bada (zyada se zyada).'),
+    when: [tr('Splitting is the only move', 'Sirf todna allowed hai'), tr('The last number stays', 'Aakhri number wahi rehta hai'), tr('The right side sets the limit', 'Right side limit deti hai')],
+    trap: tr('cutting off pieces of size limit. 9 with limit 4 gives 4, 4, <b>1</b>, and the 1 ruins everything on the left. Better: 3, 3, 3.', 'limit jitne tukde kaatna. 9 aur limit 4 se 4, 4, <b>1</b>, aur woh 1 left ka sab bigaad deta hai. Behtar: 3, 3, 3.'),
+  },
+  legend: [['y', tr('Plank now', 'Abhi ka takhta')], ['b', tr('Limit', 'Limit')], ['g', tr('Fits', 'Theek hai')]],
+  badge: (i) => ['PLANKS', i.a.length],
+  ask: tr('Into how many parts must this number go?', 'Is number ke kitne hisse karne honge?'),
+  choices: [],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 7)', 'Numbers (1 se 7)'), value: '7, 5, 9, 4, 6' }],
+  parse(r) {
+    const a = ints(r.nums, 'Numbers', 1, 7, 1, 99); let lim = a.at(-1), sum = 1;
+    for (let i = a.length - 2; i >= 0; i--) { const k = Math.ceil(a[i] / lim); sum += k; lim = Math.floor(a[i] / k); }
+    if (sum > 16) throw bad('That makes more than 16 parts, too many to show. Use smaller numbers or a larger last one.', 'Isse 16 se zyada hisse bante hain, dikhane ke liye bahut. Chhote numbers lo ya aakhri bada karo.');
+    return { a };
+  },
+  random() { const f = () => randList(rand(4, 5), 3, 12); for (;;) { const a = f(); let lim = a.at(-1), sum = 1; for (let i = a.length - 2; i >= 0; i--) { const k = Math.ceil(a[i] / lim); sum += k; lim = Math.floor(a[i] / k); } if (sum <= 13) return { nums: a.join(', ') }; } },
+  cam: { yaw: -.14, pitch: .34 }, pace: 2300,
+  code: `
+long minimumReplacement(int[] nums) {
+    long splits = 0;
+    int limit = nums[nums.length - 1];     //@init
+    for (int i = nums.length - 2; i >= 0; i--) {
+        int parts = (nums[i] + limit - 1) / limit; //@fit,cut
+        splits += parts - 1;               //@fit,cut
+        limit = nums[i] / parts;           //@fit,cut
+    }
+    return splits;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, pieces = a.map((x) => [x]), top = Math.max(...a), h = (v) => .55 + (2.2 * v) / top; let limit = a[n - 1], splits = 0;
+    const scene = (i, parts, end) => {
+      const all = pieces.flatMap((p, k) => p.map((v, q) => [k, q, v])), g = Math.min(1.08, 12 / all.length), N = all.length, x = (k, q) => X(all.findIndex((c) => c[0] === k && c[1] === q), N, g);
+      return [
+        ...all.map(([k, q, v]) => Box(`p${k}_${q}`, x(k, q), 0, 0, v, end ? 'g' : k === i ? 'y' : i != null && k === i + 1 && q === 0 ? 'b' : k > (i ?? -1) && i != null ? 'g' : 'n', { w: g - .12, h: h(v), d: .7, note: true })),
+        ...pieces.map((p, k) => p.length > 1 && Tile(`g${k}`, (x(k, 0) + x(k, p.length - 1)) / 2, 0, p.length * g - .04, 1.1, 'a', { t: `${a[k]} in ${p.length}` })),
+        i != null && Box('wall', X(all.findIndex((c) => c[0] === i), N, g) / 2 - (N * g) / 4 - .1, h(limit), 0, null, 'b', { w: Math.max(.6, X(all.findIndex((c) => c[0] === i), N, g) + (N * g) / 2 + .4), h: .04, d: .9, o: .55 }), i != null && Text('wt', -(N * g) / 2 - .9, h(limit), 0, `limit ${limit}`, 'b', { size: .36 }),
+        ...(parts || []).slice(0, -1).map((_, q) => { const cut = parts.slice(0, q + 1).reduce((s, v) => s + v, 0); return Box(`k${q}`, x(i, 0), (h(a[i]) * cut) / a[i] - .02, .06, null, 'r', { w: g + .1, h: .05, d: .75, tell: true }); }),
+      ];
+    };
+    S.push({ s: scene(null), v: { splits: 0, limit }, l: 'init', c: 'n', t: tr(`The last number ${limit} stays`, `Aakhri number ${limit} rehta hai`), m: n > 1 ? tr(`Nothing to the left may be larger than its right neighbour. So the first limit is ${limit}, and we walk to the left.`, `Left ka koi number apne right wale se bada nahi hona chahiye. Pehli limit ${limit} hai, aur hum left chalte hain.`) : tr('One number is always sorted.', 'Ek number hamesha sorted hai.') });
+    for (let i = n - 2; i >= 0; i--) {
+      const x = a[i], k = Math.ceil(x / limit), small = Math.floor(x / k), big = x % k, parts = Array.from({ length: k }, (_, q) => small + (q >= k - big ? 1 : 0)), lo = Math.max(1, k - 1), ch = [lo, lo + 1, lo + 2].map((q, j) => [String(q), q === 1 ? tr('no cut', 'koi cut nahi') : tr(`${q - 1} cut${q > 2 ? 's' : ''}`, `${q - 1} cut`), ['a', 'b', 'p'][j]]);
+      S.push({ s: scene(i, parts), v: { x, limit, parts: k, splits: splits + k - 1 }, ch, p: k - lo, e: `⌈${chip(x, 'y')} / ${chip(limit, 'b')}⌉ = ${chip(k, 'a')}`, l: k > 1 ? 'cut' : 'fit', c: k > 1 ? 'a' : 'g', t: k > 1 ? tr(`${x} goes into ${k} parts: ${parts.join(', ')}`, `${x} ke ${k} hisse: ${parts.join(', ')}`) : tr(`${x} is not above ${limit}, no cut`, `${x}, ${limit} se upar nahi, koi cut nahi`),
+        m: k > 1 ? tr(`${k - 1} part${k > 2 ? 's' : ''} would leave one above ${limit}. As equal as possible, the smallest part is ${small}. That is the new limit.`, `${k - 1} hisse mein koi ${limit} se upar rehta. Barabar baanto to sabse chhota ${small} hai. Wahi nayi limit.`) : tr(`It can stay as it is. The new limit for the left side is ${x}.`, `Jaisa hai waisa rahega. Left ke liye nayi limit ${x} hai.`) });
+      pieces[i] = parts; splits += k - 1; limit = small;
+    }
+    S.push({ s: scene(null, null, true), v: { answer: splits }, l: 'done', c: 'g', t: tr(`${splits} split${splits === 1 ? '' : 's'}`, `${splits} splits`), m: tr(`Now the row never goes down: ${pieces.flat().join(', ')}.`, `Ab line kabhi neeche nahi jati: ${pieces.flat().join(', ')}.`) });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e3, 1e5], unit: tr('ways tried', 'tareeke try kiye'),
+  slow: { name: tr('Try every way to cut', 'Kaatne ka har tareeka'), big: 'O(kⁿ)', grow: (n) => 3 ** n, count: ({ a }) => 3 ** a.length },
+  fast: { name: tr('From right to left', 'Right se left'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length - 1 },
+  why: tr('The chart assumes 3 ways to cut each number. In truth there are often many more.', 'Chart har number ke 3 tareeke maanta hai. Asal mein aksar bahut zyada hote hain.'),
+});
+</script>
+</body>
+</html>

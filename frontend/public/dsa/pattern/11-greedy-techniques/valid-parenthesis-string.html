@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Parenthesis String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Parenthesis String', time: 'O(n)', space: 'O(1)',
+  problem: tr('Each * may be (, ) or nothing. Can the text become a correct bracket text?', 'Har * ( ya ) ya kuch nahi ho sakta hai. Kya text sahi brackets wala ban sakta hai?'),
+  idea: {
+    title: tr('A cloud of possibilities', 'Possibilities ka baadal'),
+    story: tr('Without stars you count the open brackets: one more, one less. A star makes you unsure, because three things can happen. So do not choose. Keep all possible counts at the same time, like a cloud from lowest to highest. ( lifts the cloud, ) lowers it, and a star makes it wider on both sides. Is 0 inside the cloud at the end? Then there is a way.', 'Bina stars ke khule brackets gino: ek zyada, ek kam. Star par pakka nahi hota, teen cheezein ho sakti hain. Isliye chuno mat. Saari possible ginti ek saath rakho, sabse kam se sabse zyada tak ek baadal ki tarah. ( baadal ko upar karta hai, ) neeche, aur star dono taraf chauda. Ant mein baadal mein 0 hai? To raasta hai.'),
+    map: [[tr('Fewest open', 'Sabse kam khule'), '<b class="ta">low</b>'], [tr('Most open', 'Sabse zyada khule'), '<b class="tb">high</b>'], [tr('Star', 'Star'), '<b class="ty">low--, high++</b>']],
+    trick: tr('All counts <b>between</b> low and high are possible too. So two numbers describe every choice.', 'low aur high ke <b>beech</b> ki saari ginti bhi possible hai. Isliye do numbers har choice bata dete hain.'),
+    when: [tr('Jokers that can be several things', 'Joker jo kai cheezein ho sakta hai'), tr('Only possible or not is asked', 'Sirf possible ya nahi poocha hai'), tr('The possibilities form one range', 'Possibilities ek range banati hain')],
+    trap: tr('letting low go below 0. A negative count is no real possibility, so <b>cut the cloud</b> at the ground.', 'low ko 0 se neeche jaane dena. Negative ginti asli possibility nahi, isliye <b>baadal ko zameen par kaato</b>.'),
+  },
+  legend: [['a', tr('Possible counts', 'Possible ginti')], ['y', tr('Character now', 'Abhi ka character')], ['r', tr('Below the ground', 'Zameen ke neeche')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How many brackets can be open after this one?', 'Iske baad kitne brackets khule ho sakte hain?'),
+  choices: [],
+  inputs: [{ key: 's', label: tr('Text of ( ) * (1 to 11)', '( ) * ka text (1 se 11)'), value: '(**)(*))' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 11, /^[()*]+$/) }),
+  random: () => ({ s: `(${Array.from({ length: rand(4, 7) }, () => '(()*)*)'[rand(0, 6)]).join('')}` }),
+  cam: { yaw: -.12, pitch: .32 }, pace: 2300,
+  code: `
+boolean checkValidString(String s) {
+    int low = 0, high = 0;                 //@init
+    for (char c : s.toCharArray()) {
+        low += c == '(' ? 1 : -1;          //@open,close,star
+        high += c == ')' ? -1 : 1;         //@open,close,star
+        if (high < 0) return false;        //@bad
+        low = Math.max(low, 0);            //@close,star
+    }
+    return low == 0;                       //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, G = Math.min(1.25, 11 / (n + 1)), hist = [[0, 0]]; let top = 1; { let h = 0; for (const c of s) { h += c === ')' ? -1 : 1; if (h < 0) break; top = Math.max(top, h); } }
+    const U = Math.min(.62, 3.1 / (top + 1)), x = (i) => X(i, n + 1, G);
+    const scene = (i, next, end) => [
+      Box('ground', 0, -.12, -.5, null, 'g', { w: (n + 1) * G + .4, h: .08, d: .9, o: .6 }), ...Array.from({ length: top + 1 }, (_, v) => Text(`h${v}`, x(0) - 1, v * U + .22, -.5, v, 'm', { size: .32 })).filter((_, v) => v % Math.ceil((top + 1) / 7) === 0), Text('ht', x(0) - 1, (top + 1) * U + .35, -.5, 'OPEN', 'm', { size: .26 }),
+      ...hist.flatMap(([l, h], k) => Array.from({ length: h - l + 1 }, (_, q) => Box(`v${k}_${l + q}`, x(k), (l + q) * U, -.5, null, end && k === n && l + q === 0 ? 'g' : k === hist.length - 1 ? 'a' : 'n', { w: G - .16, h: U - .06, d: .6, note: true }))),
+      ...(next ? Array.from({ length: next[1] - next[0] + 1 }, (_, q) => Box(`v${i + 1}_${next[0] + q}`, x(i + 1), (next[0] + q) * U, -.5, null, 'y', { w: G - .16, h: U - .06, d: .6, note: true, tell: true })) : []), end === 'bad' && Box('under', x(i + 1), .04, -.5, null, 'r', { w: G - .16, h: .05, d: .6, note: true, tell: true }), end === 'bad' && Text('ut', x(i + 1), 1.15, -.5, 'BELOW 0', 'r', { size: .36, tell: true }),
+      ...[...s].map((c, k) => Box(`c${k}`, x(k + 1), 0, 1.2, c, k === i ? 'y' : k < hist.length - 1 ? 'a' : 'n', { w: G - .16, h: .55, d: .5, note: true })),
+      i != null && next && Link('lo', [x(i) + G * .35, hist.at(-1)[0] * U + .2, -.1], [x(i + 1) - G * .35, next[0] * U + .2, -.1], 'a', { flow: true, tell: true }), i != null && next && Link('hi', [x(i) + G * .35, hist.at(-1)[1] * U + .3, -.1], [x(i + 1) - G * .35, next[1] * U + .3, -.1], 'b', { flow: true, tell: true }),
+    ];
+    const say = ([l, h]) => (l === h ? `${l}` : `${l} – ${h}`);
+    S.push({ s: scene(null), v: { low: 0, high: 0 }, l: 'init', c: 'n', t: tr('At the start 0 brackets are open', 'Shuru mein 0 brackets khule'), m: tr('Each column shows all counts that are possible after that character. Now there is only one block, at 0.', 'Har column us character ke baad ki saari possible ginti dikhata hai. Abhi sirf ek block hai, 0 par.') });
+    for (let i = 0; i < n; i++) {
+      const c = s[i], [l, h] = hist.at(-1), h2 = h + (c === ')' ? -1 : 1), raw = l + (c === '(' ? 1 : -1), l2 = Math.max(0, raw), kind = c === '(' ? 'open' : c === ')' ? 'close' : 'star';
+      if (h2 < 0) {
+        S.push({ s: scene(i, null, 'bad'), v: { char: c, low: raw, high: h2 }, l: 'bad', c: 'r', t: tr('Even the highest count goes below 0', 'Sabse zyada ginti bhi 0 se neeche'), m: tr('A ) comes, but no bracket can be open, whatever the stars were.', ') aata hai, par koi bracket khula ho hi nahi sakta, stars kuch bhi hote.') });
+        S.push({ s: scene(i, null, 'bad'), v: { answer: false }, l: 'bad', c: 'r', t: tr('Not possible: false', 'Possible nahi: false'), m: tr('What comes later cannot repair this, because a ( must stand before its ).', 'Baad ka kuch bhi ise theek nahi karta, kyunki ( apne ) se pehle hona chahiye.') }); return S;
+      }
+      const nx = [l2, h2], alt = [[l + 1, h + 1], [Math.max(0, l - 1), h - 1], [Math.max(0, l - 1), h + 1], [l, h]].filter(([p, q]) => q >= p).map(say), right = say(nx), ch = [...new Set([right, ...alt])].slice(0, 3).sort((p, q) => parseInt(p, 10) - parseInt(q, 10) || p.length - q.length || (p < q ? -1 : 1));
+      S.push({ s: scene(i, nx), v: { char: c, low: l2, high: h2 }, ch: ch.map((t, k) => [t, '', ['a', 'b', 'p'][k]]), p: ch.indexOf(right), l: kind, c: { open: 'a', close: 'b', star: 'y' }[kind], t: { open: tr(`( lifts the cloud: ${right}`, `( baadal ko upar karta hai: ${right}`), close: tr(`) lowers the cloud: ${right}`, `) baadal ko neeche karta hai: ${right}`), star: tr(`* makes the cloud wider: ${right}`, `* baadal ko chauda karta hai: ${right}`) }[kind],
+        m: raw < 0 ? tr(`The lowest count would be ${raw}, but that does not exist. So it is cut off at 0.`, `Sabse kam ginti ${raw} hoti, par woh hoti hi nahi. Isliye 0 par kaat do.`) : { open: tr('Every possible count grows by 1.', 'Har possible ginti 1 badhti hai.'), close: tr('Every possible count goes down by 1.', 'Har possible ginti 1 ghat-ti hai.'), star: tr('As ) it is one less, as nothing it stays the same, as ( it is one more.', ') maano to ek kam, kuch nahi to same, ( maano to ek zyada.') }[kind] });
+      hist.push(nx);
+    }
+    const [l] = hist.at(-1), ok = l === 0;
+    S.push({ s: scene(null, null, ok ? 'ok' : null), v: { low: l, high: hist.at(-1)[1], answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('0 is possible at the end: true', 'Ant mein 0 possible hai: true') : tr(`At least ${l} stay${l === 1 ? 's' : ''} open: false`, `Kam se kam ${l} khule rehte hain: false`), m: ok ? tr('So there is a choice for the stars where every bracket is closed.', 'Yani stars ki ek aisi choice hai jisme har bracket band ho jata hai.') : tr('Even if every star closes a bracket, there are too many (.', 'Har star bracket band kare tab bhi ( zyada hain.') });
+    return S;
+  },
+  sizes: [5, 10, 15, 20, 50, 100], unit: tr('texts or characters', 'texts ya characters'),
+  slow: { name: tr('Try 3 things for each star', 'Har star ki 3 cheezein try karo'), big: 'O(3ⁿ)', grow: (n) => 3 ** n, count: ({ s }) => 3 ** [...s].filter((c) => c === '*').length },
+  fast: { name: tr('Only lowest and highest', 'Sirf sabse kam aur zyada'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('With 100 stars there are 3¹⁰⁰ texts. The cloud needs two numbers.', '100 stars se 3¹⁰⁰ texts bante hain. Baadal ko sirf do numbers chahiye.'),
+});
+</script>
+</body>
+</html>

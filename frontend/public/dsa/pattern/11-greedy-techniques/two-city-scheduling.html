@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two City Scheduling · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Two City Scheduling', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Each person flies to city A or B, half of them to each. How cheap can it be?', 'Har insaan city A ya B jata hai, aadhe-aadhe. Sabse sasta kitne mein?'),
+  idea: {
+    title: tr('Who saves the most in A?', 'A mein sabse zyada bachat kiski?'),
+    story: tr('Imagine you book everybody to B. Now half of them must change to A. Each change has a price difference: A minus B. Some people save a lot by the change, others make it more expensive. So line them up by this difference and let the first half change.', 'Socho tumne sabko B ka ticket diya. Ab aadhe logon ko A mein badalna hai. Har badlav ka ek farak hai: A minus B. Kuch log badalne se bahut bachate hain, kuch mehenge padte hain. Isliye sabko is farak ke order mein khada karo aur pehle aadhe ko badal do.'),
+    map: [[tr('Price of the change', 'Badlav ki keemat'), '<b class="ty">costs[i][0] - costs[i][1]</b>'], [tr('First half', 'Pehla aadha'), tr('City <b class="ta">A</b>', 'City <b class="ta">A</b>')], [tr('Second half', 'Doosra aadha'), tr('City <b class="tb">B</b>', 'City <b class="tb">B</b>')]],
+    trick: tr('Not the price counts, but the <b>difference</b> between the two prices of the same person.', 'Keemat nahi, ek hi insaan ki do keematon ka <b>farak</b> matter karta hai.'),
+    when: [tr('Two options for each item', 'Har item ke do options'), tr('A fixed number for each option', 'Har option ki ginti fixed'), tr('The total should be small', 'Total chhota chahiye')],
+    trap: tr('sending the people with the cheapest A ticket to A. If their B ticket is even cheaper, that <b>wastes money</b>.', 'jinka A ticket sabse sasta hai unhe A bhejna. Agar unka B ticket aur bhi sasta hai, to <b>paisa barbaad</b>.'),
+  },
+  legend: [['a', tr('Price to A', 'A ki keemat')], ['b', tr('Price to B', 'B ki keemat')], ['y', tr('A minus B', 'A minus B')]],
+  badge: (i) => ['PEOPLE', i.c.length],
+  ask: tr('Where does the person with the arrow fly?', 'Arrow wala insaan kahan jayega?'),
+  choices: [[tr('City A', 'City A'), tr('first half', 'pehla aadha'), 'a'], [tr('City B', 'City B'), tr('second half', 'doosra aadha'), 'b']],
+  inputs: [{ key: 'costs', label: tr('A-B prices of 2, 4, 6 or 8 people', '2, 4, 6 ya 8 logon ki A-B keemat'), value: '10-20, 30-200, 40-15, 30-20, 60-70, 25-90' }],
+  parse(r) { const c = pairs(r.costs, 'Prices', 2, 8, 1, 1000); if (c.length % 2) throw bad('The number of people must be even.', 'Logon ki ginti even honi chahiye.'); return { c }; },
+  random: () => ({ costs: Array.from({ length: 2 * rand(2, 4) }, () => `${rand(10, 99)}-${rand(10, 99)}`).join(', ') }),
+  cam: { yaw: -.1, pitch: .42 }, pace: 2000,
+  code: `
+int twoCitySchedCost(int[][] costs) {
+    Arrays.sort(costs, (p, q) ->           //@sort
+        (p[0] - p[1]) - (q[0] - q[1]));    //@sort
+    int half = costs.length / 2, total = 0; //@init
+    for (int i = 0; i < costs.length; i++) {
+        if (i < half)                      //@a
+            total += costs[i][0];          //@a
+        else
+            total += costs[i][1];          //@b
+    }
+    return total;                          //@done
+}`,
+  run({ c }) {
+    const S = [], n = c.length, half = n / 2, G = Math.min(1.75, 11 / n), top = Math.max(...c.flat()), h = (v) => .5 + (1.5 * v) / top, dif = (i) => c[i][0] - c[i][1], sign = (x) => (x > 0 ? `+${x}` : `${x}`);
+    const start = c.map((_, i) => i), order = [...start].sort((p, q) => dif(p) - dif(q));
+    const scene = (ord, k, sorted) => [
+      ...ord.flatMap((id, i) => {
+        const x = X(i, n, G), done = i < k, A = i < half;
+        return [Box(`a${id}`, x - G * .22, 0, 0, c[id][0], 'a', { w: G * .4, h: h(c[id][0]), d: .6, note: true, o: done && !A ? .16 : 1 }), Box(`b${id}`, x + G * .22, 0, 0, c[id][1], 'b', { w: G * .4, h: h(c[id][1]), d: .6, note: true, o: done && A ? .16 : 1 }),
+          sorted != null && Box(`d${id}`, x, 0, 1.5, sign(dif(id)), i === k ? 'y' : 'n', { w: G * .8, h: .3, d: .55, note: true })];
+      }),
+      ...(sorted ? [Tile('A', X((half - 1) / 2, n, G), 0, half * G - .08, 1.1, 'a'), Tile('B', X(half + (half - 1) / 2, n, G), 0, half * G - .08, 1.1, 'b'), Text('At', X((half - 1) / 2, n, G), 0, 2.35, 'CITY A', 'a', { size: .42 }), Text('Bt', X(half + (half - 1) / 2, n, G), 0, 2.35, 'CITY B', 'b', { size: .42 })] : []),
+      sorted && k < n && Pin('me', X(k, n, G), Math.max(h(c[ord[k]][0]), h(c[ord[k]][1])), 0, 'WHERE?', 'y'),
+    ];
+    const allB = c.reduce((s, x) => s + x[1], 0); let total = 0;
+    S.push({ s: scene(start, 0, false), v: { people: n, 'each city': half }, l: 'init', c: 'n', t: tr('Two prices for each person', 'Har insaan ki do keematein'), m: tr(`The teal bar is the price to A, the orange one to B. In front you see A minus B. ${half} ${half > 1 ? 'people' : 'person'} must go to each city.`, `Teal bar A ki keemat hai, orange B ki. Aage A minus B likha hai. Har city mein ${half} log jane chahiye.`) });
+    S.push({ s: scene(order, 0, true), v: { 'all to B': allB }, l: 'sort', c: 'y', t: tr('Sort by A minus B', 'A minus B se sort karo'), m: tr(`Everybody to B would cost ${allB}. Changing a person to A adds the yellow number. The smallest ones are now on the left.`, `Sab B jayein to ${allB} lagega. Kisi ko A bhejne par uska farak judta hai. Sabse chhote ab left mein hain.`) });
+    order.forEach((id, i) => {
+      const A = i < half, pay = c[id][A ? 0 : 1], d = dif(id);
+      S.push({ s: scene(order, i, true), v: { 'A - B': sign(d), pay, total: total + pay }, e: `${total} + ${chip(pay, A ? 'a' : 'b')} = ${total + pay}`, l: A ? 'a' : 'b', c: A ? 'a' : 'b', p: A ? 0 : 1, t: tr(`This person flies to ${A ? 'A' : 'B'} for ${pay}`, `Yeh insaan ${pay} mein ${A ? 'A' : 'B'} jata hai`),
+        m: A ? (d <= 0 ? tr(`Going to A ${d ? `saves ${-d}` : 'costs the same'}. Nobody in the right half saves more.`, `A jaane se ${d ? `${-d} bachta hai` : 'same kharcha hai'}. Right wale aadhe mein koi zyada nahi bachata.`) : tr(`A costs ${d} more, but somebody has to go, and for the others it is at least as much.`, `A ${d} mehenga hai, par kisi ko to jaana hai, aur baakiyon ke liye kam se kam itna hi mehenga hai.`)) : tr(`City A is full. A would have ${d >= 0 ? `cost ${d} more` : `saved ${-d}, but others save more or the same`}.`, `City A bhar gaya. A ${d >= 0 ? `${d} mehenga hota` : `${-d} bachata, par doosre utna ya zyada bachate hain`}.`) });
+      total += pay;
+    });
+    S.push({ s: scene(order, n, true), v: { answer: total }, l: 'done', c: 'g', t: tr(`Total: ${total}`, `Total: ${total}`), m: tr('Swap any two people between the cities and it never gets cheaper: the left one has the smaller difference.', 'Dono cities ke koi do log badlo, sasta kabhi nahi hoga: left wale ka farak chhota hai.') });
+    return S;
+  },
+  sizes: [4, 10, 20, 30, 100, 1000], unit: tr('plans checked', 'plans check kiye'),
+  slow: { name: tr('Try every split', 'Har baantna try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n / Math.sqrt(1.57 * n), count: ({ c }) => { const n = c.length; let q = 1; for (let i = 1; i <= n / 2; i++) q = (q * (n / 2 + i)) / i; return Math.round(q); } },
+  fast: { name: tr('Sort by difference', 'Farak se sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ c }) => c.length },
+  why: tr('For 100 people there are about 10²⁹ ways to split them. Sorting does it at once.', '100 logon ko baantne ke lagbhag 10²⁹ tareeke hain. Sort turant kar deta hai.'),
+});
+</script>
+</body>
+</html>
