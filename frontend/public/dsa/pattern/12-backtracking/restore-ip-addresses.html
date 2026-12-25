@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Restore IP Addresses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Restore IP Addresses', time: 'O(1)', space: 'O(1)',
+  problem: tr('Put three dots into the digits so that a valid IP address appears: four numbers from 0 to 255 without leading zeros. List all.', 'Digits mein teen dots lagao taaki sahi IP address bane: 0 se 255 ke chaar numbers, aage zero nahi. Sab batao.'),
+  idea: {
+    title: tr('Cutting a ribbon into four pieces', 'Ribbon ko chaar tukdon mein kaatna'),
+    story: tr('The digits are printed on a ribbon, and you cut it into exactly four pieces. A piece has 1, 2 or 3 digits. Try the shortest piece first and go on with the rest. When a piece is not allowed, or the rest gets too long or too short, you glue it back together and cut somewhere else.', 'Digits ek ribbon par chhape hain, aur tum use theek chaar tukdon mein kaatte ho. Tukde mein 1, 2 ya 3 digits. Pehle sabse chhota tukda try karo aur baaki par aage badho. Tukda allowed nahi, ya baaki zyada lamba ya chhota ho, to wapas jodo aur kahin aur kaato.'),
+    map: [[tr('Piece', 'Tukda'), tr('<b class="ty">1 to 3 digits</b>, at most 255', '<b class="ty">1 se 3 digits</b>, max 255')], [tr('Zero in front', 'Aage zero'), tr('only <b class="ta">0</b> alone', 'sirf akela <b class="ta">0</b>')], [tr('Rest of the ribbon', 'Baaki ribbon'), tr('1 to 3 digits per open piece', 'har bache tukde ke 1 se 3 digits')]],
+    trick: tr('Look at the <b>length of the rest</b> first. 8 digits for 2 pieces can never work, so do not even start.', 'Pehle <b>baaki ki lambai</b> dekho. 2 tukdon ke liye 8 digits kabhi nahi chalega, shuru hi mat karo.'),
+    when: [tr('Cut a text into a few pieces', 'Text ko kuch tukdon mein kaato'), tr('Each piece has its own rule', 'Har tukde ka apna rule'), tr('All ways are wanted', 'Saare tareeke chahiye')],
+    trap: tr('checking only “at most 255”. 010 is 10 as a number, but <b>leading zeros</b> are forbidden.', 'sirf “max 255” check karna. 010 number mein 10 hai, par <b>aage zero</b> mana hai.'),
+  },
+  legend: [['a', tr('Cut off', 'Kat gaya')], ['y', tr('Tried now', 'Abhi try')], ['g', tr('Finished address', 'Poora address')]],
+  badge: (i) => ['DIGITS', i.s.length],
+  ask: tr('Is the yellow piece allowed?', 'Kya peela tukda allowed hai?'),
+  choices: [[tr('Yes, go on', 'Haan, aage'), '', 'a'], [tr('Yes, and it is the last', 'Haan, aur aakhri hai'), tr('save it', 'save karo'), 'g'], [tr('No, over 255', 'Nahi, 255 se bada'), '', 'r'], [tr('No, zero in front', 'Nahi, aage zero'), '', 'b']],
+  inputs: [{ key: 's', label: tr('Digits (1 to 13)', 'Digits (1 se 13)'), value: '25525511135' }],
+  parse: (r) => ({ s: letters(r.s, 'Digits', 1, 13, /^\d+$/) }),
+  random: () => ({ s: Array.from({ length: rand(5, 10) }, () => '0112255'[rand(0, 6)]).join('') }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 2100,
+  code: `
+List<String> restoreIpAddresses(String s) {
+    List<String> res = new ArrayList<>();
+    cut(s, 0, 0, "", res);                 //@init
+    return res;                            //@done
+}
+void cut(String s, int i, int parts, String ip,
+         List<String> res) {
+    if (parts == 4) res.add(ip.substring(1)); //@save
+    int end = Math.min(i + 3, s.length()), open = 3 - parts;
+    for (int j = i + 1; j <= end; j++) {
+        int rest = s.length() - j;
+        if (rest < open || rest > 3 * open) continue; //@len
+        String p = s.substring(i, j);
+        if (j > i + 1 && p.charAt(0) == '0') break; //@zero
+        if (Integer.parseInt(p) > 255) break; //@big
+        cut(s, j, parts + 1, ip + "." + p, res); //@go
+    }
+}`,
+  run({ s }) {
+    const { S, add, skip } = Story(22), n = s.length, res = [], cuts = [0], G = Math.min(.95, 9.4 / (n + 1.5)); let tries = 0;
+    const scene = (o = {}) => { const ends = o.show || cuts, piece = (k) => { let p = 0; for (let q = 1; q < ends.length; q++) if (k >= ends[q]) p = q; return p; }, done = (k) => k < ends.at(-1), len = ends.length - 1 + (ends.at(-1) < n && o.j ? 1 : 0), gap = (k) => piece(k) + (o.j && k >= o.j && piece(k) === ends.length - 1 ? 1 : 0), W = n * G + len * .3; return [
+      ...[...s].map((d, k) => { const now = o.j && k >= ends.at(-1) && k < o.j; return Box(`d${k}`, -W / 2 + (k + .5) * G + gap(k) * .34, 0, 0, d, o.end || (o.show && done(k)) ? 'g' : now ? 'y' : done(k) ? 'a' : 'n', { w: G - .07, h: now ? .62 : .42, d: .85, note: true, o: now || done(k) || !o.j ? 1 : .6 }); }),
+      ...(o.end ? [] : [Text('pc', 0, .1, 1.15, o.j ? `PIECE ${ends.length} OF 4` : '4 PIECES WANTED', 'y', { size: .36 })]),
+      ...res.slice(-9).map((r, k) => Box(`r${r}`, X(k % 3, 3, 3.2), 0, 2.2 + Math.floor(k / 3) * .8, r, 'g', { w: 3, h: .3, d: .62, note: true })),
+    ]; };
+    const okLen = (i, parts) => n - i >= 4 - parts && n - i <= 3 * (4 - parts);
+    S.push({ s: scene(), v: { digits: n, found: 0 }, l: okLen(0, 0) ? 'init' : 'len', c: 'n', t: tr('Four pieces from this ribbon', 'Is ribbon se chaar tukde'), m: okLen(0, 0) ? tr(`${n} digits for 4 pieces of 1 to 3 digits. That can work.`, `4 tukdon ke liye ${n} digits, har ek mein 1 se 3. Ho sakta hai.`) : tr(`4 pieces hold 4 to 12 digits. We have ${n}, so there is nothing to try.`, `4 tukdon mein 4 se 12 digits aate hain. Hamare paas ${n} hain, try karne ko kuch nahi.`) });
+    const cut = (i, parts) => {
+      if (parts === 4) return; const no = [];
+      for (let j = i + 1; j <= Math.min(i + 3, n); j++) {
+        const p = s.slice(i, j); if (!okLen(j, parts + 1)) { no.push([p, n - j]); continue; } tries++;
+        const v = p.length > 1 && p[0] === '0' ? 3 : +p > 255 ? 2 : j === n ? 1 : 0, left = 3 - parts, hint = no.length ? no.at(-1) : null;
+        const pre = [...cuts]; if (v === 1) res.push([...cuts.slice(1).map((c, k) => s.slice(cuts[k], c)), p].join('.'));
+        add(() => ({ s: scene({ j }), v: { piece: p, rest: n - j, 'pieces left': left, found: res.length }, l: ['go', 'save', 'big', 'zero'][v], c: 'agrb'[v], p: v, t: [tr(`${p} is allowed`, `${p} allowed hai`), tr(`${p} fits: address number ${res.length}`, `${p} sahi: address number ${res.length}`), tr(`${p} is larger than 255`, `${p}, 255 se bada hai`), tr(`${p} starts with a zero`, `${p} zero se shuru hota hai`)][v],
+          m: v === 0 ? (hint ? tr(`${hint[0]} was not even tried: ${hint[1]} digits would be left for ${left} piece${left > 1 ? 's' : ''}. Now ${n - j} are left, that can work.`, `${hint[0]} try hi nahi kiya: ${left} tukdon ke liye ${hint[1]} digits bachte. Ab ${n - j} bache hain, chal sakta hai.`) : tr(`${n - j} digits are left for ${left} more piece${left > 1 ? 's' : ''}.`, `${left} aur tukdon ke liye ${n - j} digits bache hain.`)) : v === 1 ? tr('Nothing is left over. Write the address down and try the other cuts.', 'Kuch nahi bacha. Address likho aur baaki cuts try karo.') : v === 2 ? tr('A longer piece would be even larger. Glue it back and change the cut before.', 'Lamba tukda aur bhi bada hoga. Wapas jodo aur pichhla cut badlo.') : tr('Only a single 0 is fine. Longer pieces from here start with 0 too, so stop.', 'Sirf akela 0 theek hai. Yahan se lambe tukde bhi 0 se shuru honge, isliye ruko.') }));
+        if (v > 1) break; if (v === 0) { cuts.push(j); cut(j, parts + 1); cuts.length = 0; cuts.push(...pre); }
+      }
+    };
+    if (okLen(0, 0)) cut(0, 0); skip(scene({ end: true }), 'go');
+    S.push({ s: scene({ end: true }), v: { answer: JSON.stringify(res) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} valid address${res.length === 1 ? '' : 'es'}`, `${res.length} sahi address`), m: res.length ? tr(res.length > 9 ? 'The last 9 of them are shown in front.' : 'They are all shown in front.', res.length > 9 ? 'Aakhri 9 aage dikh rahe hain.' : 'Sab aage dikh rahe hain.') : tr('No way to cut the ribbon follows all rules.', 'Ribbon kaatne ka koi tareeka saare rules nahi maanta.') });
+    S.count = tries; return S;
+  },
+  sizes: [4, 6, 8, 10, 11, 12], unit: tr('cuts tried', 'cuts try kiye'),
+  slow: { name: tr('Try every place for 3 dots', '3 dots ki har jagah try karo'), big: 'O(n³)', grow: (n) => ((n - 1) * (n - 2) * (n - 3)) / 2, count: ({ s: { length: n } }) => Math.max(0, ((n - 1) * (n - 2) * (n - 3)) / 2) },
+  fast: { name: tr('Stop at the first bad piece', 'Pehle galat tukde par ruko'), big: 'O(1)', grow: (n) => 4 + 6 * Math.min(n - 3, 13 - n), count: (_, S) => S.count },
+  why: tr('A piece has at most 3 digits, so there are never more than 3 · 3 · 3 · 3 = 81 ways, however long the input is.', 'Tukde mein max 3 digits, isliye kabhi 3 · 3 · 3 · 3 = 81 se zyada tareeke nahi, input kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

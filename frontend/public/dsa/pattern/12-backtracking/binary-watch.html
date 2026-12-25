@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Watch · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Watch', time: 'O(C(10, k))', space: 'O(k)',
+  problem: tr('A watch shows the hour with 4 lamps and the minute with 6 lamps. Exactly turnedOn lamps are on. Which times are possible?', 'Ghadi ghante 4 lamps se aur minute 6 lamps se dikhati hai. Theek turnedOn lamps jale hain. Kaunse time possible hain?'),
+  idea: {
+    title: tr('Ten lamps, each with a value', 'Das lamps, har ek ki value'),
+    story: tr('Each lamp stands for a number. The hour lamps are 8, 4, 2, 1 and the minute lamps 32, 16, 8, 4, 2, 1. The time is the sum of the lamps that are on. So we switch on lamp after lamp, always one further to the right, until enough are on. If the hour gets over 11 or the minute over 59, no such time exists.', 'Har lamp ek number hai. Ghante ke lamps 8, 4, 2, 1 aur minute ke 32, 16, 8, 4, 2, 1. Time jale hue lamps ka sum hai. Isliye ek ke baad ek lamp jalate hain, hamesha aur right wala, jab tak kaafi na ho. Ghanta 11 se ya minute 59 se zyada ho gaya, to aisa time hota hi nahi.'),
+    map: [[tr('Hour', 'Ghanta'), tr('<b class="ta">h</b>, at most 11', '<b class="ta">h</b>, max 11')], [tr('Minute', 'Minute'), tr('<b class="tb">m</b>, at most 59', '<b class="tb">m</b>, max 59')], [tr('Lamps still to switch on', 'Lamps jo jalane hain'), '<b class="ty">left</b>']],
+    trick: tr('Always go on <b>to the right</b> of the last lamp. Then no group of lamps comes twice.', 'Hamesha pichhle lamp ke <b>right mein</b> aage badho. Phir koi group do baar nahi aata.'),
+    when: [tr('Choose k of a few things', 'Kuch cheezon mein se k chuno'), tr('Every choice adds a value', 'Har choice value jodti hai'), tr('Stop when a limit is passed', 'Limit paar ho to ruko')],
+    trap: tr('writing 10:2. Minutes need <b>two digits</b> (10:02), but hours have no zero in front.', '10:2 likhna. Minutes mein <b>do digits</b> chahiye (10:02), par ghante ke aage zero nahi.'),
+  },
+  legend: [['a', tr('Hour lamp', 'Ghante ka lamp')], ['b', tr('Minute lamp', 'Minute ka lamp')], ['y', tr('Switched on now', 'Abhi jala')], ['g', tr('Valid time', 'Sahi time')]],
+  badge: (i) => ['LAMPS ON', i.k],
+  ask: tr('The yellow lamp goes on. What now?', 'Peela lamp jala. Ab kya?'),
+  choices: [[tr('One more lamp', 'Ek aur lamp'), tr('further right', 'aur right mein'), 'a'], [tr('A valid time', 'Sahi time'), tr('save it', 'save karo'), 'g'], [tr('No such time', 'Aisa time nahi'), 'h > 11, m > 59', 'r']],
+  inputs: [{ key: 'turnedOn', label: tr('Lamps on (0 to 10)', 'Jale lamps (0 se 10)'), value: '2' }],
+  parse: (r) => ({ k: int(r.turnedOn, 'Lamps', 0, 10) }),
+  random: () => ({ turnedOn: String(rand(0, 9)) }),
+  cam: { yaw: -.08, pitch: .62 }, pace: 1800,
+  code: `
+int[] VAL = {8, 4, 2, 1, 32, 16, 8, 4, 2, 1};
+
+List<String> readBinaryWatch(int turnedOn) {
+    List<String> res = new ArrayList<>();
+    light(0, turnedOn, 0, 0, res);         //@init
+    return res;                            //@done
+}
+void light(int i, int left, int h, int m,
+           List<String> res) {
+    if (h > 11 || m > 59) return;          //@bad
+    if (left == 0) {                       //@save
+        res.add(h + (m < 10 ? ":0" : ":") + m); //@save
+        return;                            //@save
+    }
+    for (; i <= 10 - left; i++)            //@more
+        if (i < 4)                         //@more
+            light(i + 1, left - 1, h + VAL[i], m, res); //@more
+        else                               //@more
+            light(i + 1, left - 1, h, m + VAL[i], res); //@more
+}`,
+  run({ k }) {
+    const { S, add, skip } = Story(20), VAL = [8, 4, 2, 1, 32, 16, 8, 4, 2, 1], res = [], on = []; let nodes = 0;
+    const px = (i) => (i < 4 ? -5.1 + i * 1.02 : -.55 + (i - 4) * 1.02), time = (h, m) => `${h}:${m < 10 ? '0' : ''}${m}`;
+    const scene = (o = {}) => { const h = on.reduce((s, i) => s + (i < 4 ? VAL[i] : 0), 0), m = on.reduce((s, i) => s + (i > 3 ? VAL[i] : 0), 0), last = on.at(-1); return [
+      Tile('H', -3.57, -1, 4.3, 1.5, 'a'), Tile('M', 2, -1, 6.35, 1.5, 'b'), ...VAL.map((v, i) => { const lit = on.includes(i); return Ball(`l${i}`, px(i), lit ? .16 : 0, -1, v, lit ? (i === last && !o.end ? 'y' : i < 4 ? 'a' : 'b') : 'n', { w: .86, h: .86, d: .86, note: true, o: lit || o.end || !on.length ? 1 : .6 }); }),
+      ...(o.end ? [] : [Box('h', -3.57, 0, .75, h, h > 11 ? 'n' : 'n', { w: 2, h: .4, d: .8, note: true, ...(on.length ? { told: h > 11 ? 'r' : 'a' } : {}) }), Box('m', 2, 0, .75, m < 10 ? `0${m}` : m, 'n', { w: 2, h: .4, d: .8, note: true, ...(on.length ? { told: m > 59 ? 'r' : 'b' } : {}) }), Text('ht', -3.57, 0, 1.5, 'HOUR', 'a', { size: .3 }), Text('mt', 2, 0, 1.5, 'MINUTE', 'b', { size: .3 })]),
+      ...res.slice(o.end ? -30 : -10).map((r, i) => Box(`r${r}`, X(i % 10, 10, 1.15), 0, (o.end ? .6 : 2.8) + Math.floor(i / 10) * .8, r, 'g', { w: 1.05, h: .24, d: .62, note: true, ...(r === o.fresh ? { tell: true } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { left: k }, l: 'init', c: 'n', t: k ? tr(`${k} lamp${k > 1 ? 's' : ''} must go on`, `${k} lamps jalane hain`) : tr('No lamp is on', 'Koi lamp nahi jala'), m: tr('The number on a lamp is its value. On the left are the hours, on the right the minutes.', 'Lamp par likha number uski value hai. Left mein ghante, right mein minute.') });
+    const light = (i, left, h, m) => {
+      const bad2 = h > 11 || m > 59, t = time(h, m), ok = !bad2 && !left; if (ok) res.push(t);
+      if (on.length) { nodes++; const p = bad2 ? 2 : ok ? 1 : 0, v = VAL[on.at(-1)], hr = on.at(-1) < 4; add(() => ({ s: scene({ fresh: ok ? t : null }), v: { h, m, left, found: res.length }, l: ['more', 'save', 'bad'][p], c: 'agr'[p], p, t: [tr(`Lamp ${v} is on, ${left} still to go`, `Lamp ${v} jala, ${left} aur`), tr(`${t} is a valid time`, `${t} sahi time hai`), h > 11 ? tr(`Hour ${h} does not exist`, `Ghanta ${h} hota hi nahi`) : tr(`Minute ${m} does not exist`, `Minute ${m} hota hi nahi`)][p],
+        m: [hr ? tr(`The hour is ${h} so far. The next lamp must be further to the right.`, `Ghanta abhi ${h} hai. Agla lamp aur right mein hona chahiye.`) : tr(`The minute is ${m} so far. The next lamp must be further to the right.`, `Minute abhi ${m} hai. Agla lamp aur right mein hona chahiye.`), tr(`Save it as number ${res.length}. Switch the last lamp off and try the next one.`, `Number ${res.length} save karo. Aakhri lamp bujhao aur agla try karo.`), h > 11 ? tr('The watch only goes to 11. More lamps would make it even larger, so go back.', 'Ghadi sirf 11 tak jati hai. Aur lamps ise aur bada karenge, isliye wapas.') : tr('Minutes only go to 59. Switch the last lamp off again.', 'Minute sirf 59 tak hain. Aakhri lamp bujha do.')][p] })); }
+      if (bad2 || !left) return;
+      for (; i <= 10 - left; i++) { on.push(i); if (i < 4) light(i + 1, left - 1, h + VAL[i], m); else light(i + 1, left - 1, h, m + VAL[i]); on.pop(); }
+    };
+    light(0, k, 0, 0); skip(scene({ end: true }), 'more');
+    S.push({ s: scene({ end: true }), v: { answer: JSON.stringify(res) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} time${res.length === 1 ? '' : 's'}`, `${res.length} time mile`), m: res.length > 30 ? tr('In front you see the last 30 of them.', 'Aage aakhri 30 dikh rahe hain.') : res.length ? tr('All of them are shown in front.', 'Sab aage dikh rahe hain.') : tr('With so many lamps the hour or the minute is always too large.', 'Itne lamps se ghanta ya minute hamesha zyada ho jata hai.') });
+    S.nodes = nodes + 1; return S;
+  },
+  sizes: [0, 1, 2, 3, 4, 5], unit: tr('lamp pictures checked', 'lamp pictures check kiye'),
+  slow: { name: tr('Look at all lamp pictures', 'Saari lamp pictures dekho'), big: 'O(2¹⁰)', grow: () => 1024, count: () => 1024 },
+  fast: { name: tr('Switch on only k lamps', 'Sirf k lamps jalao'), big: 'O(C(10, k))', grow: (k) => [1, 10, 55, 175, 385, 637][k], count: (_, S) => S.nodes },
+  why: tr('10 lamps give 1024 pictures. With 2 lamps only 45 pairs exist, and 44 of them are times.', '10 lamps se 1024 pictures bante hain. 2 lamps ki sirf 45 jodiyan hain, 44 sahi time hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Invalid Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Invalid Parentheses', time: 'O(n · 2ⁿ)', space: 'O(n²)',
+  problem: tr('Remove as few brackets as possible so that every ( has its ) later. Give all different results. Letters stay.', 'Kam se kam brackets hatao taaki har ( ka ) baad mein ho. Saare alag results do. Letters rehte hain.'),
+  idea: {
+    title: tr('A path that falls into a hole', 'Raasta jo gaddhe mein girta hai'),
+    story: tr('Walk over the text: ( goes one step up, ) one step down, a letter stays level. As soon as you are below the ground, there was one ) too many. It does not matter which ) you remove, any of them up to here repairs the path. So try each one. If too many ( are left at the end, walk the same way from right to left.', 'Text par chalo: ( ek kadam upar, ) ek kadam neeche, letter par seedha. Jaise hi zameen ke neeche gaye, ek ) zyada tha. Kaunsa ) hatao, farak nahi, yahan tak ka koi bhi raasta theek karta hai. Isliye har ek try karo. Ant mein ( zyada bache, to right se left wahi karo.'),
+    map: [[tr('Below the ground', 'Zameen ke neeche'), '<b class="tr">h &lt; 0</b>'], [tr('Repair', 'Theek karo'), tr('remove one <b class="tb">)</b> up to here', 'yahan tak ka ek <b class="tb">)</b> hatao')], [tr('Too many (', '( zyada'), tr('the same from the <b class="ta">right</b>', 'wahi <b class="ta">right</b> se')]],
+    trick: tr('In a row like “))” all give the same text. Remove <b>only the first one</b>.', '“))” jaisi line mein sab same text dete hain. <b>Sirf pehla</b> hatao.'),
+    when: [tr('Repair with few deletions', 'Kam hata kar theek karo'), tr('Several best results', 'Kai best results'), tr('A counter shows the first fault', 'Counter pehli galti dikhata hai')],
+    trap: tr('forgetting where the last bracket was removed. Later cuts must not lie <b>before</b> it, or results come twice.', 'bhoolna ki pichhla bracket kahan se hataya. Baad wale usse <b>pehle</b> nahi ho sakte, warna result do baar aata hai.'),
+  },
+  legend: [['r', tr('Fault', 'Galti')], ['y', tr('May be removed', 'Hata sakte hain')], ['g', tr('Good result', 'Sahi result')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What is wrong with this text?', 'Is text mein kya galat hai?'),
+  choices: [[tr('One ) too many', 'Ek ) zyada'), tr('from the left', 'left se dekho'), 'b'], [tr('One ( too many', 'Ek ( zyada'), tr('from the right', 'right se dekho'), 'a'], [tr('Nothing: save it', 'Kuch nahi: save'), '', 'g']],
+  inputs: [{ key: 's', label: tr('Brackets and small letters (1 to 12)', 'Brackets aur chhote letters (1 se 12)'), value: '()())()' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 12, /^[a-z()]+$/) }),
+  random: () => ({ s: Array.from({ length: rand(5, 9) }, () => '(()))a'[rand(0, 5)]).join('') }),
+  cam: { yaw: -.1, pitch: .42 }, pace: 2400,
+  code: `
+List<String> removeInvalidParentheses(String s) {
+    List<String> res = new ArrayList<>();
+    fix(s, 0, 0, '(', ')', res);           //@init
+    return res;                            //@done
+}
+void fix(String s, int from, int cut, char up, char down,
+         List<String> res) {
+    int h = 0;
+    for (int i = from; i < s.length(); i++) {
+        if (s.charAt(i) == up) h++;        //@left,right
+        if (s.charAt(i) == down) h--;      //@left,right
+        if (h >= 0) continue;
+        for (int j = cut; j <= i; j++)     //@left,right
+            if (s.charAt(j) == down
+                && (j == cut || s.charAt(j - 1) != down))
+                fix(s.substring(0, j) + s.substring(j + 1),
+                    i, j, up, down, res);  //@left,right
+        return;
+    }
+    s = new StringBuilder(s).reverse().toString(); //@save
+    if (up == '(') fix(s, 0, 0, ')', '(', res); //@right,save
+    else res.add(s);                       //@save
+}`,
+  run({ s }) {
+    const { S, add, skip } = Story(22), n = s.length, G = Math.min(1.05, 11 / (n + 1)), res = [], U = .62, Y = .95; let tries = 0;
+    const x = (i) => X(i, n + 1, G);
+    const scene = (ch, o = {}) => { // ch: [char, original place], drawn left to right; back: walk from the right
+      const m = ch.length, up = o.back ? ')' : '(', hs = [0]; const walk = o.back ? [...ch].reverse() : ch; walk.forEach(([c]) => hs.push(hs.at(-1) + (c === up ? 1 : '()'.includes(c) ? -1 : 0)));
+      const end = o.i ?? m - 1, dot = (k) => (o.back ? x(n - k) : x(k)), px = (k) => (o.back ? x(n - k - .5) : x(k + .5));
+      return [
+        Box('ground', 0, Y + .07, -1, null, 'g', { w: n * G + .8, h: .05, d: .5, o: .6 }),
+        ...hs.slice(0, end + 2).map((h, k) => Ball(`d${k}`, dot(k), Y + h * U, -1, null, h < 0 ? 'r' : o.ok ? 'g' : 'n', { w: .22, h: .22, d: .22, note: true, ...(h < 0 ? { tell: true } : {}) })), ...hs.slice(1, end + 2).map((h, k) => Link(`p${k}`, `d${k}`, `d${k + 1}`, h < 0 ? 'r' : h > hs[k] ? 'a' : h < hs[k] ? 'b' : 'm', { line: true, ...(h < 0 ? { tell: true } : {}) })),
+        ...walk.map(([c, id], k) => Box(`c${id}`, px(k), 0, .8, c, o.ok ? 'g' : 'n', { w: G - .12, h: .45, d: .75, note: true, o: k <= end ? 1 : .5, ...(o.cand?.includes(k) ? { told: 'y' } : {}) })),
+        ...(o.cand ? [Text('mk', px(end), 0, 1.6, 'FAULT', 'r', { size: .32, tell: true })] : []), o.back && Text('dir', 0, 0, 2.1, '← FROM THE RIGHT', 'a', { size: .34, tell: true }),
+        ...res.slice(-8).map((r, k) => Box(`r${r || 'empty'}`, X(k % 4, 4, 2.8), 0, 2.9 + Math.floor(k / 4) * .8, r || '(empty)', 'g', { w: 2.65, h: .24, d: .66, note: true, ...(r === o.fresh ? { tell: true } : {}) })),
+      ];
+    };
+    const start = [...s].map((c, i) => [c, i]), txt = (ch) => ch.map((q) => q[0]).join('') || '(empty)';
+    S.push({ s: scene(start), v: { s }, l: 'init', c: 'n', t: tr('Draw the text as a path', 'Text ko raaste ki tarah banao'), m: tr('( goes up, ) goes down. A good text never goes below the ground and ends on it.', '( upar, ) neeche. Sahi text kabhi zameen ke neeche nahi jata aur zameen par khatam hota hai.') });
+    const fix = (ch, from, cut, back) => { // ch in walking order
+      const up = back ? ')' : '(', down = back ? '(' : ')'; let h = 0; tries++;
+      const show = back ? [...ch].reverse() : ch;
+      for (let i = from; i < ch.length; i++) {
+        if (ch[i][0] === up) h++; if (ch[i][0] === down) h--; if (h >= 0) continue;
+        const cand = []; for (let j = cut; j <= i; j++) if (ch[j][0] === down && (j === cut || ch[j - 1][0] !== down)) cand.push(j);
+        add(() => ({ s: scene(show, { back, i, cand }), v: { text: txt(show), 'can go': cand.length, saved: res.length }, l: back ? 'right' : 'left', c: back ? 'a' : 'b', p: back ? 1 : 0, t: back ? tr('From the right: one ( too many', 'Right se: ek ( zyada') : tr('Below the ground: one ) too many', 'Zameen ke neeche: ek ) zyada'),
+          m: cand.length > 1 ? tr(`Removing any of the ${cand.length} yellow ones repairs it. We try them one after the other.`, `${cand.length} peele mein se koi bhi hatao, theek ho jayega. Ek-ek karke try karte hain.`) : tr(back ? 'Only the yellow one can go. Seen from the right, ) goes up and ( goes down.' : 'Only the yellow one can go. Letters are never removed.', back ? 'Sirf peela hat sakta hai. Right se dekho to ) upar aur ( neeche.' : 'Sirf peela hat sakta hai. Letters kabhi nahi hatate.') }));
+        for (const j of cand) fix([...ch.slice(0, j), ...ch.slice(j + 1)], i, j, back); return;
+      }
+      if (!back) { fix([...ch].reverse(), 0, 0, true); return; }
+      const t = show.map((q) => q[0]).join(''); res.push(t);
+      add(() => ({ s: scene(show, { ok: true, fresh: t }), v: { text: txt(show), saved: res.length }, l: 'save', c: 'g', p: 2, t: tr(`${txt(show)} is good: result ${res.length}`, `${txt(show)} sahi hai: result ${res.length}`), m: tr('It never goes below the ground, and from the right it does not either.', 'Yeh kabhi zameen ke neeche nahi jata, right se bhi nahi.') }));
+    };
+    fix(start, 0, 0, false); const gone = n - res[0].length, last = []; let k = 0; for (const q of start) if (k < res.at(-1).length && q[0] === res.at(-1)[k]) { last.push(q); k++; }
+    skip(scene(last, { ok: true }), 'save');
+    S.push({ s: scene(last, { ok: true }), v: { removed: gone, answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`${res.length} result${res.length > 1 ? 's' : ''}, ${gone} removed`, `${res.length} result, ${gone} hataye`), m: gone ? tr('Each fault cost exactly one bracket, so it cannot be done with fewer.', 'Har galti par theek ek bracket gaya, isse kam mein nahi ho sakta.') : tr('The text was already good.', 'Text pehle se sahi tha.') });
+    S.tries = tries; return S;
+  },
+  sizes: [4, 6, 8, 10, 15, 20], unit: tr('texts checked', 'texts check kiye'),
+  slow: { name: tr('Try to remove every group', 'Har group hata kar dekho'), big: 'O(n · 2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** (s.length - s.replace(/[()]/g, '').length) },
+  fast: { name: tr('Remove only at a fault', 'Sirf galti par hatao'), big: 'O(n · 2ⁿ)', grow: (n) => 1.4 ** n, count: (_, S) => S.tries },
+  why: tr('The worst case is the same. But we only branch where something is really wrong, not at every bracket.', 'Worst case same hai. Par hum sirf wahan branch karte hain jahan sach mein galti hai, har bracket par nahi.'),
+});
+</script>
+</body>
+</html>

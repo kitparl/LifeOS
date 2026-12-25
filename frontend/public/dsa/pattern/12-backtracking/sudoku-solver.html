@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku Solver · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sudoku Solver', time: 'O(9^b)', space: 'O(b)',
+  problem: tr('Fill the empty cells so that every row, every column and every 3 × 3 box has each digit from 1 to 9 once.', 'Khaali cells bharo taaki har row, har column aur har 3 × 3 box mein 1 se 9 tak har digit ek baar ho.'),
+  idea: {
+    title: tr('Writing with a pencil', 'Pencil se likhna'),
+    story: tr('You solve the puzzle with a pencil and an eraser. Go to the next empty cell and cross out every digit that its row, its column or its box already has. Write the smallest digit that is left and go on. If some cell later has no digit left, an earlier guess was wrong. Erase back to it and write the next digit there.', 'Tum pencil aur rubber se puzzle solve karte ho. Agle khaali cell par jao aur woh saare digits kaato jo uski row, column ya box mein hain. Bache hue mein sabse chhota likho aur aage badho. Baad mein kisi cell ke liye kuch na bache, to pehle ka andaza galat tha. Wahan tak mitao aur agla digit likho.'),
+    map: [[tr('Not allowed', 'Allowed nahi'), tr('digit in row, column or box', 'digit row, column ya box mein')], [tr('Write', 'Likho'), '<b class="ta">b[r][c] = d</b>'], [tr('Erase', 'Mitao'), '<b class="tr">b[r][c] = \'.\'</b>']],
+    trick: tr('<b>return true</b> stops everything at once. Without it the finished puzzle would be erased again.', '<b>return true</b> sab turant rok deta hai. Uske bina poora puzzle phir se mit jata.'),
+    when: [tr('Fill cells under rules', 'Rules ke saath cells bharo'), tr('A guess can turn out wrong later', 'Andaza baad mein galat nikal sakta hai'), tr('One solution is enough', 'Ek solution kaafi hai')],
+    trap: tr('getting the box wrong. Its corner is <b>r / 3 * 3</b>, not r / 3. For row 7 that is 6, not 2.', 'box galat nikalna. Uska kona <b>r / 3 * 3</b> hai, r / 3 nahi. Row 7 ke liye 6, 2 nahi.'),
+  },
+  legend: [['y', tr('Cell now', 'Abhi ka cell')], ['b', tr('Row, column, box', 'Row, column, box')], ['a', tr('Written by us', 'Humne likha')]],
+  badge: (i) => ['EMPTY', i.empty],
+  ask: tr('How many digits are possible in the yellow cell?', 'Peele cell mein kitne digits possible hain?'),
+  choices: [['0', tr('erase the last one', 'pichhla mitao'), 'r'], ['1', '', 'a'], ['2', '', 'b'], [tr('3 or more', '3 ya zyada'), '', 'p']],
+  inputs: [{ key: 'board', label: tr('9 rows, a dot for an empty cell', '9 rows, khaali cell ke liye dot'), value: '23.8.6.91 / 591237846 / .46591237 / 378465912 / 465..2.78 / .1237.4.5 / 6.9.23..4 / 7.4.59123 / .2378.659' }],
+  parse(r) {
+    const b = r.board.split('/').map((x) => letters(x, 'Row', 9, 9, /^[1-9.]+$/).split('')); if (b.length !== 9) throw bad('Enter 9 rows with 9 characters, separated by /.', '9 rows daalo, har ek mein 9 characters, / ke saath.');
+    let budget = 20000; const free = (i, d) => { const p = Math.floor(i / 9), q = i % 9; for (let k = 0; k < 9; k++) if ((k !== q && b[p][k] === d) || (k !== p && b[k][q] === d)) return false; for (let k = 0; k < 9; k++) { const x = Math.floor(p / 3) * 3 + Math.floor(k / 3), y = Math.floor(q / 3) * 3 + (k % 3); if ((x !== p || y !== q) && b[x][y] === d) return false; } return true; };
+    const all = [...Array(81).keys()], digits = '123456789'.split(''), at = (i) => b[Math.floor(i / 9)][i % 9], set = (i, d) => { b[Math.floor(i / 9)][i % 9] = d; }, empty = all.filter((i) => at(i) === '.').length;
+    const solutions = () => { let pick = null; for (const i of all) if (at(i) === '.') { const o = digits.filter((d) => free(i, d)); if (!pick || o.length < pick[1].length) pick = [i, o]; } if (!pick) return 1; if (budget-- < 0) return 2; let s = 0; for (const d of pick[1]) { set(pick[0], d); s += solutions(); set(pick[0], '.'); if (s > 1) break; } return s; };
+    if (all.some((i) => at(i) !== '.' && !free(i, at(i))) || solutions() !== 1) throw bad('This puzzle must have exactly one solution.', 'Is puzzle ka theek ek solution hona chahiye.');
+    return { b, empty };
+  },
+  random() {
+    const map = shuffle('123456789'.split('')), cell = (p, q) => map[(p * 3 + Math.floor(p / 3) + q) % 9], rows3 = shuffle([0, 1, 2]).flatMap((k) => shuffle([0, 1, 2]).map((j) => k * 3 + j)), b = rows3.map((p) => Array.from({ length: 9 }, (_, q) => cell(p, q)));
+    for (let k = rand(8, 14); k > 0; k--) { const p = rand(0, 8), q = rand(0, 8), old = b[p][q]; b[p][q] = '.'; try { this.parse({ board: b.map((x) => x.join('')).join(' / ') }); } catch { b[p][q] = old; } }
+    return { board: b.map((x) => x.join('')).join(' / ') };
+  },
+  cam: { yaw: 0, pitch: 1.05 }, pace: 2000,
+  code: `
+void solveSudoku(char[][] board) {
+    solve(board, 0);                       //@init
+}
+boolean solve(char[][] b, int i) {
+    while (i < 81 && b[i / 9][i % 9] != '.') i++; //@next
+    if (i == 81) return true;   // all full //@done
+    int r = i / 9, c = i % 9;
+    for (char d = '1'; d <= '9'; d++) {
+        if (!free(b, r, c, d)) continue;   //@next,dead
+        b[r][c] = d;                       //@next
+        if (solve(b, i + 1)) return true;  //@next,done
+        b[r][c] = '.';          // erase   //@dead
+    }
+    return false;                          //@dead
+}
+boolean free(char[][] b, int r, int c, char d) {
+    int R = r / 3 * 3, C = c / 3 * 3;      // box corner
+    for (int k = 0; k < 9; k++)
+        if (b[r][k] == d || b[k][c] == d
+            || b[R + k / 3][C + k % 3] == d) return false;
+    return true;
+}`,
+  run({ b: given, empty }) {
+    const { S, add, skip } = Story(22), b = given.map((x) => [...x]), G = .62, x = (c) => -2.6 + (c - 4) * G + (Math.floor(c / 3) - 1) * .1, z = (r) => (r - 4) * G + (Math.floor(r / 3) - 1) * .1; let nodes = 0;
+    const free = (r, c, d) => { const R = r - (r % 3), C = c - (c % 3); for (let k = 0; k < 9; k++) if (b[r][k] === d || b[k][c] === d || b[R + Math.floor(k / 3)][C + (k % 3)] === d) return false; return true; };
+    const scene = (at, can = [], end) => [
+      ...b.flatMap((row, r) => row.map((v, c) => { const now = at && r === at[0] && c === at[1], own = given[r][c] === '.', near = at && (r === at[0] || c === at[1] || (Math.floor(r / 3) === Math.floor(at[0] / 3) && Math.floor(c / 3) === Math.floor(at[1] / 3))); return Box(`c${r}_${c}`, x(c), 0, z(r), v === '.' ? null : v, now ? 'y' : own && v !== '.' ? (end ? 'g' : 'a') : near ? 'b' : 'n', { w: G - .04, d: G - .04, h: now ? .3 : .1, note: true, o: !at || near ? 1 : .6 }); })),
+      ...Array.from({ length: 9 }, (_, k) => { const d = String(k + 1), ok = can.includes(d); return Box(`d${d}`, 3.3 + ((k % 3) - 1) * .95, 0, -.4 + (Math.floor(k / 3) - 1) * .95, d, 'n', { w: .8, d: .8, h: .2, note: true, ...(at ? { told: ok ? 'g' : 'n' } : {}), o: at || end ? 1 : .5 }); }), Text('dt', 3.3, .1, -2.35, at ? 'DIGITS LEFT' : 'DIGITS', 'g', { size: .36 }),
+    ];
+    S.push({ s: scene(), v: { empty }, l: 'init', c: 'n', t: tr(`${empty} cell${empty === 1 ? ' is' : 's are'} empty`, `${empty} cells khaali hain`), m: tr('We go from left to right and row by row, always to the next empty cell.', 'Left se right, row by row, hamesha agle khaali cell par.') });
+    const solve = (i) => {
+      while (i < 81 && b[Math.floor(i / 9)][i % 9] !== '.') i++; if (i === 81) return true;
+      nodes++; const r = Math.floor(i / 9), c = i % 9, can = '123456789'.split('').filter((d) => free(r, c, d)), k = can.length;
+      add(() => ({ s: scene([r, c], can), v: { cell: `(${r}, ${c})`, left: can.join(' ') || 'none' }, l: k ? 'next' : 'dead', c: k ? (k > 1 ? 'b' : 'a') : 'r', p: Math.min(3, k), t: k > 1 ? tr(`${can.join(', ')} are possible: write ${can[0]} first`, `${can.join(', ')} possible: pehle ${can[0]} likho`) : k ? tr(`Only ${can[0]} is possible`, `Sirf ${can[0]} possible hai`) : tr('No digit is left here', 'Yahan koi digit nahi bacha'),
+        m: k > 1 ? tr('This is a guess. If we get stuck later, we come back and write the next one.', 'Yeh andaza hai. Baad mein atke to wapas aakar agla likhenge.') : k ? tr(`The other digits stand in the same row, column or box. Write ${can[0]}.`, `Baaki digits isi row, column ya box mein hain. ${can[0]} likho.`) : tr('So an earlier guess was wrong. Erase back to the last cell with another digit left.', 'Yani pehle ka koi andaza galat tha. Us cell tak mitao jahan doosra digit bacha hai.') }));
+      for (const d of can) { b[r][c] = d; if (solve(i + 1)) return true; b[r][c] = '.'; }
+      return false;
+    };
+    solve(0); skip(scene(null, [], true), 'done');
+    S.push({ s: scene(null, [], true), v: { answer: b.map((q) => q.join('')).join(' / ') }, l: 'done', c: 'g', t: tr('Every cell is full', 'Har cell bhar gaya'), m: tr('Each row, each column and each box has the digits 1 to 9 exactly once.', 'Har row, har column aur har box mein 1 se 9 tak har digit theek ek baar.') });
+    S.nodes = nodes; return S;
+  },
+  sizes: [1, 2, 3, 5, 10, 20], unit: tr('digits written', 'digits likhe'),
+  slow: { name: tr('Fill everything, then check', 'Sab bharo, phir check'), big: 'O(9^b)', grow: (n) => 9 ** n, count: ({ empty }) => 9 ** empty },
+  fast: { name: tr('Check before writing', 'Likhne se pehle check'), big: 'O(9^b)', grow: (n) => 3 * n, count: (_, S) => S.nodes },
+  why: tr('Both have the same worst case, b is the number of empty cells. But the rules cross out most digits at once, so real puzzles need few guesses.', 'Worst case dono ka same hai, b khaali cells ki ginti hai. Par rules zyada tar digits turant kaat dete hain, isliye asli puzzles mein kam andaze lagte hain.'),
+});
+</script>
+</body>
+</html>

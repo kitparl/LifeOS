@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Ladder II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Ladder II', time: 'O(n² · L)', space: 'O(n²)',
+  problem: tr('Change one letter at a time until the first word becomes the last. Every word on the way must be in the list. Give all shortest ways.', 'Ek baar mein ek letter badlo jab tak pehla word aakhri na ban jaye. Beech ka har word list mein ho. Saare sabse chhote raaste do.'),
+  idea: {
+    title: tr('Rings on the water, then swim back', 'Paani ki lehrein, phir wapas'),
+    story: tr('Throw a stone into the water. The first ring holds all words that are one change away, the second ring all that need two changes, and so on. Each word remembers from which words of the ring before it was reached. When the goal is in a ring, stop: no shorter way exists. Then follow the notes back from the goal to the start.', 'Paani mein pathar phenko. Pehli lehar mein woh words jo ek badlav door hain, doosri mein do badlav, aur aage. Har word yaad rakhta hai ki pichhli lehar ke kin words se aaya. Goal kisi lehar mein aaya to ruko: isse chhota raasta nahi. Phir notes ke peeche goal se start tak chalo.'),
+    map: [[tr('One ring', 'Ek lehar'), '<b class="ta">level</b>'], [tr('Notes: who came before', 'Notes: pehle kaun'), '<b class="tb">back.get(word)</b>'], [tr('From goal to start', 'Goal se start'), '<b class="tg">walk(end)</b>']],
+    trick: tr('A word may have <b>several notes</b> from the same ring. That is where the different ways come from.', 'Ek word ke usi lehar se <b>kai notes</b> ho sakte hain. Alag raaste wahin se aate hain.'),
+    when: [tr('All shortest ways', 'Saare sabse chhote raaste'), tr('Every step costs the same', 'Har step barabar'), tr('First rings, then go back', 'Pehle lehrein, phir wapas')],
+    trap: tr('removing a word from the list as soon as it is found. Then a second way in the <b>same ring</b> gets lost. Remove the whole ring at the end.', 'word milte hi list se hatana. Phir <b>usi lehar</b> ka doosra raasta kho jata hai. Poori lehar ant mein hatao.'),
+  },
+  legend: [['a', tr('Newest ring', 'Nayi lehar')], ['y', tr('Way back', 'Wapas ka raasta')], ['g', tr('Goal', 'Goal')]],
+  badge: (i) => ['WORDS', i.list.length],
+  ask: tr('What does the next ring bring?', 'Agli lehar kya laati hai?'),
+  choices: [[tr('New words, no goal', 'Naye words, goal nahi'), tr('one more ring', 'ek aur lehar'), 'a'], [tr('The goal', 'Goal'), tr('stop the rings', 'lehrein roko'), 'g'], [tr('No new word', 'Koi naya word nahi'), tr('no way', 'koi raasta nahi'), 'r']],
+  inputs: [{ key: 'beginWord', label: tr('First word', 'Pehla word'), value: 'hit' }, { key: 'endWord', label: tr('Last word', 'Aakhri word'), value: 'cog' }, { key: 'wordList', label: tr('Word list (up to 12)', 'Word list (12 tak)'), value: 'hot, dot, dog, lot, log, cog' }],
+  parse(r) {
+    const a = letters(r.beginWord, 'First word', 1, 5), b = letters(r.endWord, 'Last word', a.length, a.length), list = r.wordList.split(',').map((w) => letters(w, 'Word list', a.length, a.length));
+    if (list.length > 12 || new Set(list).size < list.length) throw bad('Use at most 12 different words.', 'Zyada se zyada 12 alag words.'); if (a === b) throw bad('The first and the last word must be different.', 'Pehla aur aakhri word alag hone chahiye.'); return { a, b, list };
+  },
+  random() { const w = () => Array.from({ length: 3 }, () => 'abc'[rand(0, 2)]).join(''), list = [...new Set(Array.from({ length: rand(6, 11) }, w))], a = w(), b = shuffle(list.filter((x) => x !== a))[0] || (a === 'abc' ? 'cab' : 'abc'); return { beginWord: a, endWord: b, wordList: list.join(', ') }; },
+  cam: { yaw: -.12, pitch: .72 }, pace: 2300,
+  code: `
+List<List<String>> findLadders(String beginWord,
+        String endWord, String[] wordList) {
+    Set<String> open = new HashSet<>(List.of(wordList));
+    Set<String> ring = Set.of(beginWord);  //@init
+    Map<String, List<String>> back = new HashMap<>();
+    open.remove(beginWord);
+    while (!ring.isEmpty() && !back.containsKey(endWord)) {
+        Set<String> next = new HashSet<>();
+        for (String w : ring) for (String x : open) {
+            if (!near(w, x)) continue;     //@ring,goal,none
+            next.add(x);                   //@ring,goal
+            back.putIfAbsent(x, new ArrayList<>());
+            back.get(x).add(w);            //@ring,goal
+        }
+        open.removeAll(ring = next);       //@ring
+    }
+    List<List<String>> res = new ArrayList<>();
+    if (back.containsKey(endWord))
+        walk(endWord, List.of(), back, res); //@back
+    return res;                            //@done
+}
+void walk(String w, List<String> tail, Map<String,
+          List<String>> back, List<List<String>> res) {
+    List<String> way = new ArrayList<>(tail);
+    way.add(0, w);                         //@back
+    if (!back.containsKey(w)) res.add(way); //@back
+    else for (String p : back.get(w)) walk(p, way, back, res);
+}
+boolean near(String a, String b) {
+    int d = 0;
+    for (int i = 0; i < a.length(); i++)
+        if (a.charAt(i) != b.charAt(i)) d++;
+    return d == 1;           // one letter differs
+}`,
+  run({ a, b, list }) {
+    const { S, add, skip } = Story(20), near = (p, q) => [...p].filter((c, i) => c !== q[i]).length === 1, back = {}, rings = [[a]]; let open = list.filter((w) => w !== a), checks = 0;
+    const plan = [[a]]; { let o = [...open], r = [a], bk = {}; while (r.length && !bk[b]) { const nx = []; for (const w of r) for (const x of o) if (near(w, x)) { if (!nx.includes(x)) nx.push(x); (bk[x] ||= []).push(w); } o = o.filter((x) => !nx.includes(x)); r = nx; if (nx.length) plan.push(nx); } }
+    const cols = plan.length, G = Math.min(2.3, 11 / cols), tall = Math.max(1, ...plan.map((r) => r.length)), dz = Math.min(1.1, 4.6 / tall), pos = {}; plan.forEach((r, c) => r.forEach((w, k) => { pos[w] = [X(c, cols, G), X(k, r.length, dz) - .6]; })); const rest = list.filter((w) => !pos[w]), front = (tall * dz) / 2 + .7;
+    const res = [], bw = Math.min(1.5, G - .5);
+    const scene = (o = {}) => { const have = new Set(rings.flat()), way = o.way || [], fresh = new Set(o.fresh ? rings.at(-1) : []), links = Object.entries(back).flatMap(([x, ps]) => ps.map((p) => [p, x])); return [
+      ...Object.keys(pos).map((w) => { const on = have.has(w), nw = fresh.has(w); return Box(`w${w}`, pos[w][0], 0, pos[w][1], w, way.includes(w) ? (o.end ? 'g' : 'y') : w === b && on && !nw ? 'g' : 'n', { w: bw, h: .32, d: dz - .3, note: true, o: on ? 1 : .22, ...(nw ? { told: w === b ? 'g' : 'a' } : {}) }); }),
+      ...links.map(([p, x]) => { const k = way.indexOf(p), hot = k >= 0 && way[k + 1] === x; return Link(`l${p}${x}`, `w${p}`, `w${x}`, hot ? (o.end ? 'g' : 'y') : 'm', { flow: hot, fade: way.length && !hot ? .35 : 1, ...(fresh.has(x) ? { tell: true } : {}) }); }),
+      ...rest.map((w, k) => Box(`w${w}`, X(k, rest.length, 1.35), 0, front, w, 'n', { w: 1.2, h: .2, d: .6, note: true, o: .45 })),
+      ...res.slice(-6).map((r, k) => Box(`r${r.join('')}`, X(k % 2, 2, 5.4), 0, front + (rest.length ? .95 : 0) + Math.floor(k / 2) * .8, r.join(' → '), 'g', { w: 5.2, h: .22, d: .64, note: true })),
+    ]; };
+    S.push({ s: scene(), v: { from: a, to: b }, l: 'init', c: 'n', t: tr(`From ${a} to ${b}`, `${a} se ${b} tak`), m: list.includes(b) ? tr(`Ring 0 is only ${a}. Pale words have not been reached yet.`, `Lehar 0 sirf ${a} hai. Halke words tak abhi nahi pahunche.`) : tr(`${b} is not in the list, so it can never be reached. The rings will show it.`, `${b} list mein nahi hai, isliye kabhi nahi mil sakta. Lehrein yeh dikhayengi.`) });
+    let ring = [a];
+    while (ring.length && !back[b]) {
+      const next = []; for (const w of ring) for (const x of open) { checks++; if (near(w, x)) { if (!next.includes(x)) next.push(x); (back[x] ||= []).push(w); } } open = open.filter((x) => !next.includes(x)); if (next.length) rings.push(next); const p = !next.length ? 2 : next.includes(b) ? 1 : 0, no = rings.length - (next.length ? 1 : 0), two = next.find((x) => back[x].length > 1);
+      add(() => ({ s: scene({ fresh: next.length > 0 }), v: { ring: no, words: next.join(' ') || 'none' }, l: ['ring', 'goal', 'none'][p], c: 'agr'[p], p, t: [tr(`Ring ${no}: ${next.join(', ')}`, `Lehar ${no}: ${next.join(', ')}`), tr(`Ring ${no} holds the goal ${b}`, `Lehar ${no} mein goal ${b} hai`), tr('No word is one letter away', 'Koi word ek letter door nahi')][p],
+        m: p === 2 ? tr('The rings end here without the goal.', 'Lehrein yahan goal ke bina khatam.') : two ? tr(`${two} was reached from ${back[two].join(' and ')}. We note all of them.`, `${two} tak ${back[two].join(' aur ')} se pahunche. Sab note karte hain.`) : tr('Each arrow is one changed letter. Every word notes where it came from.', 'Har arrow ek badla hua letter hai. Har word note karta hai kahan se aaya.') })); ring = next;
+    }
+    const walk = (w, path) => { const p = [w, ...path]; if (!back[w]) { res.push(p); add(() => ({ s: scene({ way: p }), v: { way: p.join(' '), found: res.length }, l: 'back', c: 'y', t: tr(`Way ${res.length}, followed back from ${b}`, `Raasta ${res.length}, ${b} se peeche`), m: tr(`${p.length - 1} change${p.length > 2 ? 's' : ''}: ${p.join(', ')}.`, `${p.length - 1} badlav: ${p.join(', ')}.`) })); } else back[w].forEach((q) => walk(q, p)); };
+    if (back[b]) walk(b, []); skip(scene(), 'back');
+    S.push({ s: scene({ way: res[0], end: true }), v: { answer: JSON.stringify(res) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} shortest way${res.length === 1 ? '' : 's'}`, `${res.length} sabse chhote raaste`), m: res.length ? tr(`All of them have ${res[0].length} words. Longer ways are never built.`, `Sab mein ${res[0].length} words hain. Lambe raaste kabhi bante hi nahi.`) : tr('The answer is an empty list.', 'Jawab khaali list hai.') });
+    S.checks = Math.max(1, checks); return S;
+  },
+  sizes: [5, 10, 50, 100, 300, 500], unit: tr('ways or word pairs', 'raaste ya word pairs'),
+  slow: { name: tr('Try all orders of words', 'Words ke saare order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 150); i++) f *= i; return f; }, count: ({ list }) => { let f = 1; for (let i = 2; i <= list.length; i++) f *= i; return f; } },
+  fast: { name: tr('Rings, then back', 'Lehrein, phir wapas'), big: 'O(n² · L)', grow: (n) => (n * n) / 2, count: (_, S) => S.checks },
+  why: tr('Each word is in only one ring, so each pair of words is compared at most once. Writing the ways down comes on top.', 'Har word sirf ek lehar mein hai, isliye har jodi max ek baar compare hoti hai. Raaste likhna alag se lagta hai.'),
+});
+</script>
+</body>
+</html>

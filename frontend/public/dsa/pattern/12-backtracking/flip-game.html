@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flip Game · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flip Game', time: 'O(n²)', space: 'O(n)',
+  problem: tr('One move turns two neighbouring ++ into --. Write every text that is possible after exactly one move.', 'Ek move mein paas ke do ++ ko -- banate hain. Theek ek move ke baad jo bhi text possible hai, sab likho.'),
+  idea: {
+    title: tr('Two light switches side by side', 'Paas paas ke do switch'),
+    story: tr('Think of a row of lamps, + is on and - is off. You have a tool that covers two lamps and only works when both are on. Slide it along the row. Where both are on, press it, take a photo of the row, and switch both on again. Then slide it one lamp further. Each photo is one answer.', 'Lamps ki ek line socho, + jala aur - bujha. Tumhare paas ek tool hai jo do lamps dhakta hai aur tabhi chalta hai jab dono jale hon. Use line par khiskao. Jahan dono jale hain, dabao, line ki photo lo, aur dono phir jala do. Phir ek lamp aage khiskao. Har photo ek jawab hai.'),
+    map: [[tr('Tool over two lamps', 'Do lamps par tool'), '<b class="ty">i, i + 1</b>'], [tr('Both on', 'Dono jale'), '<b class="ta">s.startsWith("++", i)</b>'], [tr('Photo', 'Photo'), '<b class="tg">res.add(…)</b>']],
+    trick: tr('Build a <b>new text</b> for each photo. Then nothing has to be switched back.', 'Har photo ke liye <b>naya text</b> banao. Phir kuch wapas nahi karna padta.'),
+    when: [tr('All results of one move', 'Ek move ke saare results'), tr('Look at neighbours', 'Padosi dekho'), tr('Do, save, undo', 'Karo, save, undo')],
+    trap: tr('jumping two places after a match. In +++ there are <b>two</b> moves: places 0, 1 and places 1, 2.', 'match ke baad do jagah koodna. +++ mein <b>do</b> moves hain: jagah 0, 1 aur jagah 1, 2.'),
+  },
+  legend: [['y', tr('Tool is here', 'Tool yahan')], ['a', tr('+ on', '+ jala')], ['g', tr('Photo', 'Photo')]],
+  badge: (i) => ['LAMPS', i.s.length],
+  ask: tr('Can the tool press here?', 'Kya tool yahan daba sakta hai?'),
+  choices: [[tr('Yes, take a photo', 'Haan, photo lo'), tr('both are +', 'dono + hain'), 'g'], [tr('No, slide on', 'Nahi, aage khiskao'), tr('one is -', 'ek - hai'), 'n']],
+  inputs: [{ key: 'currentState', label: tr('+ and - (1 to 10)', '+ aur - (1 se 10)'), value: '+++-++' }],
+  parse: (r) => ({ s: letters(r.currentState, 'Text', 1, 10, /^[-+]+$/) }),
+  random: () => ({ currentState: Array.from({ length: rand(4, 8) }, () => '++-'[rand(0, 2)]).join('') }),
+  cam: { yaw: -.12, pitch: .6 }, pace: 1700,
+  code: `
+List<String> generatePossibleNextMoves(
+        String currentState) {
+    List<String> res = new ArrayList<>();  //@init
+    int n = currentState.length();
+    for (int i = 0; i + 1 < n; i++)        //@yes,no
+        if (currentState.startsWith("++", i)) //@yes,no
+            res.add(currentState.substring(0, i) //@yes
+                + "--" + currentState.substring(i + 2)); //@yes
+    return res;                            //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, G = Math.min(1.15, 10.5 / n), res = [], x = (i) => X(i, n, G), all = [...s].filter((c, i) => c === '+' && s[i + 1] === '+').length, two = all > 4, g = two ? Math.min(.55, 5 / n) : Math.min(.75, 9 / n);
+    const scene = (i, hit) => [
+      ...[...s].map((c, k) => { const u = i != null && (k === i || k === i + 1); return Box(`c${k}`, x(k), 0, -1.6, c, c === '+' ? 'a' : 'n', { w: G - .12, h: u ? .5 : .4, d: .9, note: true, o: i == null || u ? 1 : .6 }); }),
+      i != null && Tile('tool', x(i + .5), -1.6, 2 * G + .1, 1.3, 'y'), i != null && Text('tt', x(i + .5), .9, -1.6, 'TOOL', 'y', { size: .34 }),
+      ...res.flatMap((r, q) => [...r.t].map((c, k) => Box(`r${r.i}_${k}`, (two ? (q % 2 ? 2.9 : -2.9) : 0) + X(k, n, g), 0, .2 + (two ? Math.floor(q / 2) : q) * .78, c, k === r.i || k === r.i + 1 ? 'g' : 'n', { w: g - .06, h: .2, d: .6, note: true, ...(hit && q === res.length - 1 ? { tell: true } : {}) }))),
+      ...(hit ? [Link('ph', [x(i + .5), .2, -.9], [(two ? ((res.length - 1) % 2 ? 2.9 : -2.9) : 0) + X(i + .5, n, g), .2, .1 + (two ? Math.floor((res.length - 1) / 2) : res.length - 1) * .78 - .2], 'g', { flow: true, tell: true })] : []),
+    ];
+    S.push({ s: scene(null), v: { s }, l: 'init', c: 'n', t: tr('The row of lamps', 'Lamps ki line'), m: n > 1 ? tr(`The tool fits on ${n - 1} place${n > 2 ? 's' : ''}. We check them from left to right.`, `Tool ${n - 1} jagah aata hai. Left se right check karte hain.`) : tr('One lamp only, the tool needs two.', 'Sirf ek lamp, tool ko do chahiye.') });
+    for (let i = 0; i + 1 < n; i++) {
+      const hit = s[i] === '+' && s[i + 1] === '+', t = `${s.slice(0, i)}--${s.slice(i + 2)}`; if (hit) res.push({ i, t });
+      S.push({ s: scene(i, hit), v: { i, pair: s.slice(i, i + 2), photos: res.length }, l: hit ? 'yes' : 'no', c: hit ? 'g' : 'n', p: hit ? 0 : 1, t: hit ? tr(`Both are on: photo ${res.length}`, `Dono jale: photo ${res.length}`) : tr(`${s.slice(i, i + 2)} does not work`, `${s.slice(i, i + 2)} nahi chalta`), m: hit ? tr(`The photo shows ${t}. After it both lamps are on again.`, `Photo mein ${t} hai. Uske baad dono lamps phir jale.`) : tr('At least one lamp is off, so the tool does nothing here.', 'Kam se kam ek lamp bujha hai, isliye tool kuch nahi karta.') });
+    }
+    S.push({ s: scene(null), v: { answer: JSON.stringify(res.map((r) => r.t)) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} possible text${res.length === 1 ? '' : 's'}`, `${res.length} possible texts`), m: res.length ? tr('The original row never changed, each photo is a text of its own.', 'Asli line kabhi nahi badli, har photo apna alag text hai.') : tr('No two neighbours are both on, so the list is empty.', 'Koi do padosi dono jale nahi, isliye list khaali.') });
+    return S;
+  },
+  sizes: [5, 10, 50, 100, 300, 500], unit: tr('letters written', 'letters likhe'),
+  slow: { name: tr('Write all + - texts and compare', 'Saare + - texts likho, compare karo'), big: 'O(n · 2ⁿ)', grow: (n) => n * 2 ** n, count: ({ s }) => s.length * 2 ** s.length },
+  fast: { name: tr('Slide the tool once', 'Tool ek baar khiskao'), big: 'O(n²)', grow: (n) => n * n, count: ({ s }) => s.length * s.length },
+  why: tr('There are at most n − 1 photos, and each has n letters to write.', 'Zyada se zyada n − 1 photos, aur har ek mein n letters likhne hain.'),
+});
+</script>
+</body>
+</html>

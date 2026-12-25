@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Moves to Spread Stones Over Grid · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Moves to Spread Stones', time: 'O(9!)', space: 'O(1)',
+  problem: tr('9 stones lie on a 3 × 3 grid. One move carries one stone to a neighbour cell. How few moves until every cell has exactly one?', '3 × 3 grid par 9 stones hain. Ek move ek stone ko padosi cell mein le jata hai. Kam se kam kitne moves ki har cell mein ek ho?'),
+  idea: {
+    title: tr('Guests and empty chairs', 'Mehmaan aur khaali kursiyan'),
+    story: tr('Some chairs are empty, on others guests are piled up. The way to a chair is simply rows plus columns. So the only question is who takes which chair. Fill the empty chairs one by one, try every guest who is too many, add up the ways and keep the smallest sum.', 'Kuch kursiyan khaali hain, kuch par kai mehmaan. Kursi tak ka raasta bas rows plus columns hai. Sawaal sirf yeh hai ki kaun kis kursi par jaye. Khaali kursiyan ek-ek karke bharo, har extra mehmaan try karo, raasta jodo aur sabse chhota sum rakho.'),
+    map: [[tr('Empty chair', 'Khaali kursi'), '<b class="ty">g == 0</b>'], [tr('Too many here', 'Yahan zyada hain'), '<b class="tb">g &gt; 1</b>'], [tr('Way', 'Raasta'), '<b class="tg">|r1 − r2| + |c1 − c2|</b>']],
+    trick: tr('As soon as the sum is <b>not smaller than the best</b>, stop. The rest can only make it larger.', 'Jaise hi sum <b>best se chhota nahi</b> raha, ruk jao. Baaki use sirf badhayega.'),
+    when: [tr('Match givers and takers', 'Dene aur lene wale milao'), tr('Very small grid', 'Bahut chhota grid'), tr('The nearest first can be wrong', 'Sabse paas wala galat ho sakta hai')],
+    trap: tr('always sending the nearest stone. <b>Another chair</b> may need it more.', 'hamesha sabse paas ka stone bhejna. Shayad <b>doosri kursi</b> ko uski zyada zaroorat ho.'),
+  },
+  legend: [['b', tr('Too many', 'Zyada')], ['y', tr('Chair filled now', 'Abhi bhari kursi')], ['g', tr('Best plan', 'Best plan')]],
+  badge: (i) => ['EMPTY', i.a.filter((v) => !v).length],
+  ask: tr('The stone moves. What now?', 'Stone chala. Ab kya?'),
+  choices: [[tr('Next empty chair', 'Agli khaali kursi'), '', 'a'], [tr('All full: new best', 'Sab bhare: naya best'), '', 'g'], [tr('Stop, not better', 'Ruko, behtar nahi'), 'sum ≥ best', 'r']],
+  inputs: [{ key: 'grid', label: tr('3 rows, 9 stones in total', '3 rows, kul 9 stones'), value: '1 3 0, 1 0 0, 1 1 2' }],
+  parse(r) { const t = table(r.grid, 'Grid', 3, 3, 0, 9), a = t.flat(); if (a.length !== 9 || a.reduce((s, v) => s + v, 0) !== 9) throw bad('Enter 3 rows with 3 numbers that add up to 9.', '3 rows mein 3-3 numbers daalo jinka total 9 ho.'); return { a }; },
+  random() { const a = Array(9).fill(1); for (let k = rand(2, 3); k > 0; k--) { const p = rand(0, 8), q = rand(0, 8); if (a[p] === 1 && a[q] > 0 && p !== q) { a[p]--; a[q]++; } } return { grid: [0, 3, 6].map((i) => a.slice(i, i + 3).join(' ')).join(', ') }; },
+  cam: { yaw: -.2, pitch: .62 }, pace: 2200,
+  code: `
+int best = 99;
+int minimumMoves(int[][] grid) {
+    fill(grid, 0, 0);                      //@init
+    return best;                           //@done
+}
+void fill(int[][] g, int to, int sum) {
+    if (sum >= best) return;               //@stop
+    while (to < 9 && g[to / 3][to % 3] > 0) to++; //@next
+    if (to == 9) { best = sum; return; }   //@best
+    for (int i = 0; i < 9; i++) {
+        if (g[i / 3][i % 3] < 2) continue; //@next
+        g[i / 3][i % 3]--;                 //@next,best,stop
+        g[to / 3][to % 3]++;               //@next,best,stop
+        int way = Math.abs(i / 3 - to / 3)
+                + Math.abs(i % 3 - to % 3);
+        fill(g, to + 1, sum + way);        //@next,best,stop
+        g[i / 3][i % 3]++;    // take it back //@stop
+        g[to / 3][to % 3]--;               //@stop
+    }
+}`,
+  run({ a }) {
+    const { S, add, skip } = Story(22), g = [...a], B = Board(3, 3, { size: 1.6, x: -1.6 }), moves = []; let best = 99, plan = [], tries = 0;
+    const way = (i, j) => Math.abs(Math.floor(i / 3) - Math.floor(j / 3)) + Math.abs((i % 3) - (j % 3)), at = (i) => B.at(Math.floor(i / 3), i % 3);
+    const scene = (o = {}) => { const mv = o.end ? plan : moves, h = [...(o.end ? a : g)]; if (o.end) mv.forEach(([i, j]) => { h[i]--; h[j]++; }); return [
+      ...B.cells((r, c) => { const i = r * 3 + c; return [null, i === mv.at(-1)?.[1] && !o.end ? 'y' : h[i] > 1 ? 'b' : 'n', { h: .12 }]; }),
+      ...h.flatMap((v, i) => Array.from({ length: v }, (_, k) => { const col = Math.floor(k / 5); return Ball(`s${i}_${k}`, at(i)[0] + (v > 5 ? col * .6 - .3 : 0), .12 + .24 + (k % 5) * .4, at(i)[1], null, o.end ? 'g' : v > 1 ? 'b' : 'a', { w: .52, h: .52, d: .52, note: true }); })),
+      ...mv.map(([i, j], k) => Link(`m${k}`, [at(i)[0], .3, at(i)[1] + .45], [at(j)[0], .3, at(j)[1] + .45], o.end ? 'g' : k === mv.length - 1 ? 'y' : 'm', { bend: .5, flow: k === mv.length - 1 || !!o.end, fade: o.end || k === mv.length - 1 ? 1 : .5 })),
+      Text('sm', 3.4, .5, -1.3, `SUM ${o.sum ?? 0}`, 'y', { size: .5 }), Text('bs', 3.4, .5, 0, `BEST ${o.best ?? (best === 99 ? '–' : best)}`, 'g', { size: .5 }),
+    ]; };
+    const need = a.filter((v) => !v).length;
+    S.push({ s: scene(), v: { empty: need, best: '–' }, l: 'init', c: 'n', t: need ? tr(`${need} empty cell${need > 1 ? 's' : ''}, ${need} stone${need > 1 ? 's' : ''} too many`, `${need} khaali cells, ${need} stones zyada`) : tr('Every cell has one stone already', 'Har cell mein pehle se ek stone hai'), m: need ? tr('Each empty cell gets one of the stones that are too many. We try all ways to share them out.', 'Har khaali cell ko ek extra stone milta hai. Baantne ke saare tareeke try karte hain.') : tr('Nothing has to be moved.', 'Kuch hilana nahi hai.') });
+    const fill = (to, sum) => {
+      while (to < 9 && g[to]) to++; if (to === 9) { if (sum < best) { best = sum; plan = [...moves]; } return; }
+      for (let i = 0; i < 9; i++) {
+        if (g[i] < 2) continue; const d = way(i, to), s2 = sum + d, old = best; g[i]--; g[to]++; moves.push([i, to]); tries++; const full = g.every((v) => v), k = s2 >= best ? 2 : full ? 1 : 0;
+        add(() => ({ s: scene({ sum: s2, best: old === 99 ? '–' : old }), v: { from: `(${Math.floor(i / 3)}, ${i % 3})`, to: `(${Math.floor(to / 3)}, ${to % 3})`, way: d, sum: s2 }, l: ['next', 'best', 'stop'][k], c: 'agr'[k], p: k, t: [tr(`Way ${d}, sum ${s2}: go on`, `Raasta ${d}, sum ${s2}: aage`), tr(`Way ${d}, everybody sits: best is ${s2}`, `Raasta ${d}, sab baith gaye: best ${s2}`), tr(`Way ${d}, sum ${s2} is not better than ${old}`, `Raasta ${d}, sum ${s2} ${old} se behtar nahi`)][k],
+          m: [tr('There is still an empty cell. Choose a stone for it.', 'Abhi ek khaali cell baaki hai. Uske liye stone chuno.'), tr('Remember this sum. Then take the last stone back and try another one.', 'Yeh sum yaad rakho. Phir aakhri stone wapas lo aur doosra try karo.'), tr('More stones can only make it longer. Take this one back.', 'Aur stones se raasta sirf lamba hoga. Yeh wapas lo.')][k] }));
+        if (k < 2) fill(to + 1, s2); moves.pop(); g[i]++; g[to]--;
+      }
+    };
+    fill(0, 0); skip(scene({ end: true, sum: best, best }), 'stop');
+    S.push({ s: scene({ end: true, sum: best, best }), v: { answer: best }, l: 'done', c: 'g', e: plan.length && plan.length < 7 ? `${plan.map(([i, j]) => chip(way(i, j), 'g')).join(' + ')} = ${best}` : '', t: tr(`${best} move${best === 1 ? '' : 's'}`, `${best} moves`), m: need ? tr('The arrows show the best plan. Now each cell has exactly one stone.', 'Arrows best plan dikhate hain. Ab har cell mein theek ek stone hai.') : tr('0 moves, everything is in place.', '0 moves, sab apni jagah par hai.') });
+    S.count = tries; return S;
+  },
+  sizes: [2, 3, 4, 5, 6, 7], unit: tr('grids or matches tried', 'grids ya jodiyan try ki'),
+  slow: { name: tr('Move stones step by step', 'Stones ek-ek kadam hilao'), big: 'O(C(17, 8))', grow: (n) => 24 * 6 ** (n - 1), count: ({ a }) => 24 * 6 ** Math.min(6, a.filter((v) => !v).length) },
+  fast: { name: tr('Who goes to which cell?', 'Kaun kis cell mein?'), big: 'O(9!)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f * 1.7; }, count: (_, S) => S.count },
+  why: tr('9 stones can lie in 24310 ways. Matching stones with empty cells needs far fewer tries when few cells are empty.', '9 stones 24310 tareekon se pade ho sakte hain. Stones ko khaali cells se milane mein bahut kam try lagte hain.'),
+});
+</script>
+</body>
+</html>

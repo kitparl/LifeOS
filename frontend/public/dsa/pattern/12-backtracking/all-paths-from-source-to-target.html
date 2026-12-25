@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>All Paths From Source to Target · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'All Paths From Source to Target', time: 'O(2ⁿ · n)', space: 'O(n)',
+  problem: tr('Roads lead only in one direction and never in a circle. Write every way from place 0 to the last place.', 'Raaste sirf ek direction mein jate hain, kabhi gol nahi. Jagah 0 se aakhri jagah tak har raasta likho.'),
+  idea: {
+    title: tr('Bread crumbs on the way', 'Raaste par nishaan'),
+    story: tr('You start at place 0 and drop a crumb at each place. At a fork you take the first road and remember the others. At the goal the crumbs show one complete way, so you write it down. Then you walk back, pick up the last crumb and take the next road. Because no road goes in a circle, you can never run around forever.', 'Tum jagah 0 se shuru karte ho aur har jagah ek nishaan chhodte ho. Mod par pehla raasta lo aur baaki yaad rakho. Goal par nishaan poora raasta dikhate hain, use likh lo. Phir wapas chalo, aakhri nishaan uthao aur agla raasta lo. Koi raasta gol nahi, isliye kabhi hamesha nahi ghoomte.'),
+    map: [[tr('Crumbs', 'Nishaan'), '<b class="ta">path</b>'], [tr('Goal', 'Goal'), '<b class="tg">graph.length - 1</b>'], [tr('Pick up the last one', 'Aakhri uthao'), '<b class="tr">path.remove(last)</b>']],
+    trick: tr('No <b>visited</b> list here. A place may lie on several ways, and circles do not exist.', 'Yahan <b>visited</b> list nahi. Ek jagah kai raaston par ho sakti hai, aur gol raaste hain hi nahi.'),
+    when: [tr('All ways in a graph', 'Graph mein saare raaste'), tr('Directed, without circles', 'Ek direction, bina circle'), tr('The way itself is wanted', 'Raasta khud chahiye')],
+    trap: tr('saving <b>path</b> itself. It is changed later, so in the end all saved ways would be empty. Save a <b>copy</b>.', '<b>path</b> ko hi save karna. Woh baad mein badalta hai, ant mein saare khaali. <b>Copy</b> save karo.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Way to here', 'Yahan tak ka raasta')], ['g', tr('Goal', 'Goal')]],
+  badge: (i) => ['PLACES', i.g.length],
+  ask: tr('How does it go on from the yellow place?', 'Peeli jagah se aage kaise?'),
+  choices: [[tr('Goal: write it down', 'Goal: likh lo'), '', 'g'], [tr('Dead end: go back', 'Dead end: wapas'), tr('no road', 'koi raasta nahi'), 'r'], [tr('One road', 'Ek raasta'), '', 'a'], [tr('Several roads', 'Kai raaste'), tr('take the first', 'pehla lo'), 'b']],
+  inputs: [{ key: 'graph', label: tr('Roads from place 0, 1, 2 … (2 to 7 places)', 'Jagah 0, 1, 2 … ke raaste (2 se 7)'), value: '1 2 3, 4, 1 4 5, 5, 6, , ' }],
+  parse(r) {
+    const g = r.graph.split(',').map((x) => x.trim().split(/\s+/).filter(Boolean)), n = g.length; if (n < 2 || n > 7) throw bad('Enter the roads of 2 to 7 places, separated by commas. A place may have none.', '2 se 7 jagahon ke raaste daalo, comma ke saath. Koi jagah khaali ho sakti hai.');
+    const a = g.map((x) => x.map((v) => int(v, 'Road', 0, n - 1))), lv = Array(n).fill(0); if (a.some((x, i) => x.includes(i) || new Set(x).size < x.length)) throw bad('No road from a place to itself, and none twice.', 'Khud par raasta nahi, aur koi do baar nahi.');
+    for (let k = 0; k <= n; k++) { let ch = false; a.forEach((x, i) => x.forEach((j) => { if (lv[j] < lv[i] + 1) { lv[j] = lv[i] + 1; ch = true; } })); if (!ch) break; if (k === n) throw bad('The roads must not go in a circle.', 'Raaste gol nahi hone chahiye.'); }
+    return { g: a, lv };
+  },
+  random() { const n = rand(5, 7); return { graph: Array.from({ length: n }, (_, i) => shuffle(Array.from({ length: n - 1 - i }, (_, k) => i + 1 + k)).slice(0, i === n - 1 ? 0 : rand(i ? 0 : 2, 2)).sort((p, q) => p - q).join(' ')).join(', ') }; },
+  cam: { yaw: -.14, pitch: .7 }, pace: 1900,
+  code: `
+List<List<Integer>> allPathsSourceTarget(int[][] graph) {
+    List<List<Integer>> res = new ArrayList<>();
+    walk(graph, 0, new ArrayList<>(), res); //@init
+    return res;                            //@done
+}
+void walk(int[][] graph, int at, List<Integer> path,
+          List<List<Integer>> res) {
+    path.add(at);             // drop a crumb //@go,goal
+    if (at == graph.length - 1)            //@goal
+        res.add(new ArrayList<>(path));    //@goal
+    else
+        for (int next : graph[at])         //@go
+            walk(graph, next, path, res);  //@go
+    path.remove(path.size() - 1); // pick it up //@back
+}`,
+  run({ g, lv }) {
+    const { S, add, skip } = Story(22), n = g.length, T = n - 1, way = [], res = [], cols = Math.max(...lv) + 1, by = Array.from({ length: cols }, (_, c) => lv.map((v, i) => (v === c ? i : -1)).filter((i) => i >= 0)); let visits = 0;
+    const at = lv.map((c, i) => [X(c, cols, Math.min(2.4, 10 / cols)), X(by[c].indexOf(i), by[c].length, 1.7) + (by[c].length % 2 ? (c % 2 ? .55 : -.35) : 0) - .8]), low = Math.max(...at.map((p) => p[1])) + 1.5;
+    const scene = (now, o = {}) => [
+      ...g.map((_, i) => Ball(`n${i}`, at[i][0], 0, at[i][1], i, i === now ? 'y' : way.includes(i) ? 'a' : i === T ? 'g' : 'n', { note: true, sub: i === T ? 'GOAL' : i ? null : 'START' })),
+      ...g.flatMap((x, i) => x.map((j) => { const k = way.indexOf(i), used = k >= 0 && way[k + 1] === j, next = i === now; return Link(`e${i}_${j}`, `n${i}`, `n${j}`, used ? 'a' : next ? 'y' : 'm', { bend: lv[j] - lv[i] > 1 ? .45 : 0, flow: used || next, fade: used || next || !way.length ? 1 : .45 }); })),
+      ...res.slice(-12).map((r, i) => Box(`r${r.join('')}`, X(i % 4, 4, 2.7), 0, low + Math.floor(i / 4) * .8, r.join(res.some((w) => w.length > 5) ? ' ' : ' → '), 'g', { w: 2.55, h: .24, d: .64, note: true, ...(r === o.fresh ? { tell: true } : {}) })),
+    ];
+    S.push({ s: scene(null), v: { places: n, goal: T }, l: 'init', c: 'n', t: tr(`From place 0 to place ${T}`, `Jagah 0 se jagah ${T} tak`), m: tr('Each arrow is a road in one direction.', 'Har arrow ek direction ka raasta hai.') });
+    const walk = (i) => {
+      way.push(i); visits++; const goal = i === T, d = g[i], p = goal ? 0 : !d.length ? 1 : d.length > 1 ? 3 : 2; if (goal) res.push([...way]); const fresh = goal ? res.at(-1) : null;
+      add(() => ({ s: scene(i, { fresh }), v: { path: way.join(' '), found: res.length }, l: goal ? 'goal' : p === 1 ? 'back' : 'go', c: 'grab'[p], p, t: [tr(`Goal reached: way number ${res.length}`, `Goal mil gaya: raasta number ${res.length}`), tr(`Place ${i} has no road`, `Jagah ${i} se koi raasta nahi`), tr(`From ${i} on to ${d[0]}`, `${i} se ${d[0]} par`), tr(`From ${i} first to ${d[0]}`, `${i} se pehle ${d[0]} par`)][p],
+        m: [tr('Copy the crumbs. Then go back to the last fork.', 'Nishaan copy karo. Phir aakhri mod par wapas jao.'), tr('This is not the goal, so the way is worth nothing. Pick up the crumb and go back.', 'Yeh goal nahi, isliye raasta bekaar. Nishaan uthao aur wapas jao.'), tr('There is only this road.', 'Sirf yahi raasta hai.'), tr(`Later we come back here for ${d.slice(1).join(' and ')}.`, `Baad mein ${d.slice(1).join(' aur ')} ke liye yahan wapas aayenge.`)][p] }));
+      if (!goal) d.forEach(walk); way.pop();
+    };
+    walk(0); skip(scene(null), 'back');
+    S.push({ s: scene(null), v: { answer: JSON.stringify(res) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} way${res.length === 1 ? '' : 's'}`, `${res.length} raaste`), m: res.length ? tr('All roads from every fork were tried.', 'Har mod ke saare raaste try ho gaye.') : tr('The goal cannot be reached.', 'Goal tak pahuncha nahi ja sakta.') });
+    S.visits = visits; return S;
+  },
+  sizes: [3, 5, 8, 10, 12, 15], unit: tr('steps', 'steps'),
+  slow: { name: tr('Try every order of places', 'Jagahon ka har order try karo'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }, count: ({ g }) => { let f = 1; for (let i = 2; i <= g.length; i++) f *= i; return f; } },
+  fast: { name: tr('Follow only real roads', 'Sirf asli raaston par'), big: 'O(2ⁿ · n)', grow: (n) => 2 ** (n - 1), count: (_, S) => S.visits },
+  why: tr('In the worst case every place between may be on the way or not. That gives 2ⁿ⁻² ways, and all of them are wanted.', 'Worst case mein beech ki har jagah raaste par ho ya na ho. Isse 2ⁿ⁻² raaste, aur saare chahiye.'),
+});
+</script>
+</body>
+</html>

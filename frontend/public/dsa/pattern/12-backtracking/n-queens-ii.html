@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N-Queens II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'N-Queens II', time: 'O(n!)', space: 'O(n)',
+  problem: tr('In how many ways can n queens stand on an n × n board so that none attacks another?', 'n × n board par n queens kitne tareekon se khadi ho sakti hain ki koi kisi par hamla na kare?'),
+  idea: {
+    title: tr('Three notebooks instead of looking', 'Dekhne ki jagah teen notebooks'),
+    story: tr('Each row gets one queen, so rows never collide. For the rest you need not look over the board. Keep three notebooks: used columns, used falling diagonals and used rising diagonals. Cells on a falling diagonal all have the same r − c, on a rising one the same r + c. One look into each notebook tells whether a cell is free.', 'Har row mein ek queen, isliye rows takrati nahi. Baaki ke liye poora board dekhna nahi padta. Teen notebooks rakho: use hue columns, girte diagonals aur chadhte diagonals. Girte diagonal par r − c same hota hai, chadhte par r + c. Har notebook mein ek nazar, aur pata chal gaya cell khaali hai ya nahi.'),
+    map: [[tr('Column', 'Column'), '<b class="ta">col[c]</b>'], [tr('Falling diagonal ↘', 'Girta diagonal ↘'), '<b class="tb">down[r - c + n]</b>'], [tr('Rising diagonal ↗', 'Chadhta diagonal ↗'), '<b class="tp">up[r + c]</b>']],
+    trick: tr('A queen is <b>three ticks</b>. Taking her back removes the same three ticks.', 'Ek queen matlab <b>teen tick</b>. Use hatao to wahi teen tick hatao.'),
+    when: [tr('Only the number is asked', 'Sirf ginti poochi hai'), tr('Row by row, one piece each', 'Row by row, har ek mein ek'), tr('A fast “is it free?” helps', 'Tez “khaali hai kya?” kaam aata hai')],
+    trap: tr('r − c can be negative, for example 0 − 3. That is why <b>+ n</b> is added before it is used as a place in the notebook.', 'r − c negative ho sakta hai, jaise 0 − 3. Isliye notebook mein jagah banane se pehle <b>+ n</b> jodte hain.'),
+  },
+  legend: [['a', tr('Column taken', 'Column band')], ['b', tr('Diagonal ↘', 'Diagonal ↘')], ['p', tr('Diagonal ↗', 'Diagonal ↗')], ['y', tr('New queen', 'Nayi queen')]],
+  badge: (i) => ['BOARD', `${i.n} × ${i.n}`],
+  ask: tr('What happens in this row?', 'Is row mein kya hota hai?'),
+  choices: [[tr('A queen fits', 'Queen aa jati hai'), tr('tick 3 notebooks', '3 notebooks mein tick'), 'a'], [tr('Nothing is free', 'Kuch khaali nahi'), tr('take one back', 'ek wapas lo'), 'r'], [tr('Last queen: count 1', 'Aakhri queen: 1 gino'), '', 'g']],
+  inputs: [{ key: 'n', label: tr('n (1 to 6)', 'n (1 se 6)'), value: '4' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 6) }),
+  random: () => ({ n: String(rand(3, 6)) }),
+  cam: { yaw: -.1, pitch: .86 }, pace: 2000,
+  code: `
+int totalNQueens(int n) {
+    return place(0, n, new boolean[n],     //@init
+        new boolean[2 * n], new boolean[2 * n]); //@init
+}
+int place(int r, int n, boolean[] col,
+          boolean[] down, boolean[] up) {
+    if (r == n) return 1;                  //@one
+    int total = 0;
+    for (int c = 0; c < n; c++) {
+        int d = r - c + n, u = r + c;      //@put,dead
+        if (col[c] || down[d] || up[u])    //@put,dead
+            continue;                      //@dead
+        col[c] = down[d] = up[u] = true;   //@put,one
+        total += place(r + 1, n, col, down, up); //@put,one
+        col[c] = down[d] = up[u] = false;  //@back
+    }
+    return total;                          //@back,done
+}`,
+  run({ n }) {
+    const { S, add, skip } = Story(22), size = Math.min(1.1, 4.8 / n), B = Board(n, n, { x: -3.1, size }), q = []; let total = 0, tries = 0;
+    const tone = (r, c) => { for (const [i, p] of q.entries()) { if (p === c) return 'a'; if (i - p === r - c) return 'b'; if (i + p === r + c) return 'p'; } return null; };
+    const book = (id, z, name, used, len, c, fresh, shift = 0) => { const g = Math.min(.62, 5.6 / len); return [Text(`${id}t`, 3.9 - (len * g) / 2 - .85, .1, z, name, c, { size: .34 }), ...Array.from({ length: len }, (_, i) => { const on = used.includes(i), nw = on && i === fresh; return Box(`${id}${i}`, 3.9 + X(i, len, g), 0, z, g > .45 ? i - shift : null, on ? c : 'n', { w: g - .07, h: on ? .42 : .14, d: .62, note: true, ...(nw ? { tell: true } : {}), ...(on ? {} : { o: .6 }) }); })]; };
+    const scene = (o = {}) => { const r = o.row ?? -1, last = q.length - 1, nw = o.fresh; return [
+      ...B.cells((i, c) => { const isQ = q[i] === c, t = tone(i, c), hidden = nw && i === last; return [null, isQ ? 'n' : i === r && !nw && t ? t : 'n', { o: isQ || (!nw && i === r) || o.end ? 1 : i < q.length ? .7 : .85, ...(hidden && isQ ? { told: 'y' } : {}) }]; }),
+      ...q.map((c, i) => Ball(`q${i}`, B.at(i, c)[0], .3, B.at(i, c)[1], '♛', nw && i === last ? 'y' : o.full ? 'g' : 'n', { w: size * .7, h: size * .7, d: size * .7, note: true, ...(nw && i === last ? { tell: true } : {}) })),
+      r >= 0 && Pin('row', B.at(r, 0)[0] - size * .85, .15, B.at(r, 0)[1], `ROW ${r}`, 'y'),
+      ...book('a', -1.7, 'column', q, n, 'a', nw && q[last]), ...book('b', -.05, 'r − c', q.map((c, i) => i - c + n - 1), 2 * n - 1, 'b', nw && last - q[last] + n - 1, n - 1), ...book('p', 1.6, 'r + c', q.map((c, i) => i + c), 2 * n - 1, 'p', nw && last + q[last]),
+      Text('tot', 3.9, .1, 2.9, `COUNT ${total}`, 'g', { size: .5 }),
+    ]; };
+    S.push({ s: scene(), v: { n, count: 0 }, l: 'init', c: 'n', t: tr('An empty board and three empty notebooks', 'Khaali board aur teen khaali notebooks'), m: tr('We fill row after row. A tall box in a notebook means: this column or diagonal is taken.', 'Row by row bharte hain. Notebook mein ooncha box matlab: yeh column ya diagonal band hai.') });
+    const place = (r) => {
+      let any = false;
+      for (let c = 0; c < n; c++) {
+        tries++; if (tone(r, c)) continue; any = true; q.push(c); const full = r === n - 1, before = c; if (full) total++;
+        add(() => ({ s: scene({ row: r, fresh: true, full }), v: { row: r, col: c, 'r − c': r - c, 'r + c': r + c, count: total }, l: full ? 'one' : 'put', c: full ? 'g' : 'a', p: full ? 2 : 0, t: full ? tr(`Column ${c} is free: board number ${total}`, `Column ${c} khaali: board number ${total}`) : tr(`Row ${r}: queen in column ${c}`, `Row ${r}: queen column ${c} mein`),
+          m: full ? tr('Every row has a queen. Count it, then take her back and look for more.', 'Har row mein queen hai. Gino, phir use wapas lo aur aage dhoondo.') : before ? tr(`Not in a taken column or diagonal. Tick column ${c}, r − c = ${r - c} and r + c = ${r + c}.`, `Band column ya diagonal mein nahi. Column ${c}, r − c = ${r - c} aur r + c = ${r + c} tick karo.`) : tr(`Column ${c} comes first and is free. Tick it, and r − c = ${r - c} and r + c = ${r + c}.`, `Column ${c} pehla hai aur khaali hai. Use tick karo, aur r − c = ${r - c}, r + c = ${r + c}.`) }));
+        if (!full) place(r + 1); q.pop();
+      }
+      if (!any) add(() => ({ s: scene({ row: r }), v: { row: r, free: 0, count: total }, l: ['dead', 'back'], c: 'r', p: 1, t: tr(`Row ${r} has no free cell`, `Row ${r} mein koi khaali cell nahi`), m: tr(`Every cell is in one of the notebooks, its colour shows which one. So the queen in row ${r - 1} must move on.`, `Har cell kisi notebook mein hai, rang batata hai kis mein. Isliye row ${r - 1} ki queen ko aage badhna hoga.`) }));
+    };
+    place(0); skip(scene({ end: true }), 'back');
+    S.push({ s: scene({ end: true }), v: { answer: total }, l: 'done', c: total ? 'g' : 'r', t: tr(`${total} way${total === 1 ? '' : 's'}`, `${total} tareeke`), m: total ? tr('All columns of row 0 are tried, so nothing was missed.', 'Row 0 ke saare columns try ho gaye, kuch nahi chhoota.') : tr(`On a ${n} × ${n} board some row always stays empty.`, `${n} × ${n} board par koi na koi row hamesha khaali rehti hai.`) });
+    S.count = tries; return S;
+  },
+  sizes: [4, 5, 6, 7, 8, 9], unit: tr('boards or cells checked', 'boards ya cells check kiye'),
+  slow: { name: tr('Put queens anywhere, then check', 'Queens kahin bhi rakho, phir check'), big: 'O(nⁿ)', grow: (n) => n ** n, count: ({ n }) => n ** n },
+  fast: { name: tr('Three notebooks', 'Teen notebooks'), big: 'O(n!)', grow: (n) => ({ 4: 68, 5: 270, 6: 918, 7: 3864, 8: 16456, 9: 76230 }[n] || n), count: (_, S) => S.count },
+  why: tr('For n = 8 there are 16777216 ways to put one queen in each row. We look at only 16456 cells.', 'n = 8 ke liye har row mein ek queen ke 16777216 tareeke hain. Hum sirf 16456 cells dekhte hain.'),
+});
+</script>
+</body>
+</html>

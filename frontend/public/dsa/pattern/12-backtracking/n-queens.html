@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N-Queens · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'N-Queens', time: 'O(n!)', space: 'O(n²)',
+  problem: tr('Place n queens on an n × n board so that none attacks another. Draw every such board.', 'n × n board par n queens rakho ki koi kisi par hamla na kare. Aisa har board banao.'),
+  idea: {
+    title: tr('Guards who can see in all directions', 'Pehredaar jo har taraf dekhte hain'),
+    story: tr('A queen looks along her row, her column and both diagonals. So there can be only one per row, and we place them row by row from the top. In each new row only the cells that no queen above can see are left. Put her on the first one. If a row has no such cell, the queen above stands badly. Move her one step on and try again.', 'Queen apni row, column aur dono diagonals dekhti hai. Isliye har row mein sirf ek, aur hum upar se row by row rakhte hain. Nayi row mein sirf woh cells bachte hain jinhe upar ki koi queen nahi dekhti. Pehle wale par rakho. Row mein aisa cell na ho, to upar wali queen galat khadi hai. Use aage badhao aur phir try karo.'),
+    map: [[tr('Queen of row r', 'Row r ki queen'), '<b class="ta">col[r] = c</b>'], [tr('Same column', 'Same column'), '<b class="tr">col[i] == c</b>'], [tr('Same diagonal', 'Same diagonal'), '<b class="tr">r − i == |c − col[i]|</b>']],
+    trick: tr('One number per row is enough: <b>col[r]</b>. The whole board is only drawn when it is finished.', 'Har row ka ek number kaafi: <b>col[r]</b>. Poora board tabhi banate hain jab ready ho.'),
+    when: [tr('Place things under rules', 'Rules ke saath rakhna'), tr('One decision per row', 'Har row ek decision'), tr('Every solution is wanted', 'Har solution chahiye')],
+    trap: tr('checking only columns. A diagonal attack is easy to miss: <b>equal distance</b> down and sideways.', 'sirf columns check karna. Diagonal hamla chhoot jata hai: neeche aur side mein <b>barabar doori</b>.'),
+  },
+  legend: [['y', tr('Free in this row', 'Is row mein khaali')], ['r', tr('Attacked', 'Hamle mein')], ['g', tr('Finished board', 'Poora board')]],
+  badge: (i) => ['QUEENS', i.n],
+  ask: tr('How many cells of this row are safe?', 'Is row ke kitne cells safe hain?'),
+  choices: [['0', tr('move the queen above', 'upar wali hatao'), 'r'], ['1', '', 'a'], ['2', '', 'b'], [tr('3 or more', '3 ya zyada'), '', 'p']],
+  inputs: [{ key: 'n', label: tr('n (1 to 6)', 'n (1 se 6)'), value: '4' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 6) }),
+  random: () => ({ n: String(rand(3, 6)) }),
+  cam: { yaw: -.14, pitch: .72 }, pace: 2000,
+  code: `
+List<List<String>> solveNQueens(int n) {
+    List<List<String>> res = new ArrayList<>();
+    place(0, new int[n], res);             //@init
+    return res;                            //@done
+}
+void place(int r, int[] col, List<List<String>> res) {
+    if (r == col.length) {                 //@save
+        List<String> board = new ArrayList<>(); //@save
+        for (int c : col) board.add(".".repeat(c) + "Q" //@save
+            + ".".repeat(col.length - c - 1)); //@save
+        res.add(board);                    //@save
+        return;                            //@save
+    }
+    for (int c = 0; c < col.length; c++) {
+        if (!safe(r, c, col)) continue;    //@put,dead
+        col[r] = c;                        //@put
+        place(r + 1, col, res);            //@put
+    }
+}
+boolean safe(int r, int c, int[] col) {
+    for (int i = 0; i < r; i++)            //@put,dead
+        if (col[i] == c || r - i == Math.abs(c - col[i]))
+            return false;                  //@dead
+    return true;
+}`,
+  run({ n }) {
+    const { S, add, skip } = Story(24), size = Math.min(1.15, 5 / n), B = Board(n, n, { x: -2.4, size }), q = [], res = []; let visits = 0;
+    const safe = (r, c) => q.every((p, i) => p !== c && r - i !== Math.abs(c - p)), by = (r, c) => q.findIndex((p, i) => p === c || r - i === Math.abs(c - p));
+    const mini = (sol, k) => { const g = Math.min(.42, 1.9 / n), px = 2.6 + (k % 2) * 2.2, pz = -1.35 + Math.floor(k / 2) * 2.15; return [Tile(`mt${k}`, px, pz, g * n + .15, g * n + .15, 'g', { fade: 1 }), ...sol.map((c, r) => Box(`m${k}_${r}`, px + X(c, n, g), 0, pz + X(r, n, g), null, 'g', { w: g * .9, d: g * .9, h: .14, note: true }))]; };
+    const scene = (o = {}) => { const r = o.row ?? -1, qs = o.sol || q; return [
+      ...B.cells((i, c) => { const s = i === r && safe(i, c); return [null, i === r ? 'n' : 'n', { ...(i === r ? { told: s ? 'y' : 'r' } : {}), o: r < 0 || i <= r ? 1 : .55, h: .16 }]; }),
+      ...qs.map((c, i) => Ball(`q${i}`, B.at(i, c)[0], .22, B.at(i, c)[1], '♛', o.sol ? 'g' : 'a', { w: size * .72, h: size * .72, d: size * .72, note: true })),
+      ...(r >= 0 && !o.quiet ? [...new Set(Array.from({ length: n }, (_, c) => c).filter((c) => !safe(r, c)).map((c) => `${by(r, c)}_${c}`))].slice(0, 6).map((k) => { const [i, c] = k.split('_').map(Number); return Link(`l${c}`, [B.at(i, q[i])[0], .3, B.at(i, q[i])[1]], [B.at(r, c)[0], .22, B.at(r, c)[1]], 'r', { bend: .01, tell: true, fade: .8 }); }) : []),
+      Text('bt', 3.7, .1, -2.75, `BOARDS ${res.length - (o.fresh ? 1 : 0)}`, 'g', { size: .42 }), ...res.slice(-6).flatMap((s, k) => mini(s, k).map((b) => (o.fresh && k === Math.min(6, res.length) - 1 ? { ...b, tell: true } : b))),
+    ]; };
+    S.push({ s: scene(), v: { n }, l: 'init', c: 'n', t: tr(`${n} row${n > 1 ? 's' : ''}, ${n} queen${n > 1 ? 's' : ''}`, `${n} rows, ${n} queens`), m: tr('We start in the row at the back. Finished boards appear on the right.', 'Hum sabse peeche wali row se shuru karte hain. Poore boards right mein aate hain.') });
+    const place = (r) => {
+      visits++; if (r === n) { res.push([...q]); add(() => ({ s: scene({ sol: [...q], fresh: true }), v: { col: q.join(' '), boards: res.length }, l: 'save', c: 'g', t: tr(`Every row has a queen: board ${res.length}`, `Har row mein queen: board ${res.length}`), m: tr('Draw this board. Then move the last queen on and look for more.', 'Yeh board banao. Phir aakhri queen aage badhao aur aur dhoondo.') })); return; }
+      const ok = Array.from({ length: n }, (_, c) => c).filter((c) => safe(r, c)), k = Math.min(3, ok.length);
+      add(() => ({ s: scene({ row: r }), v: { row: r, safe: ok.join(' ') || 'none', boards: res.length }, l: k ? 'put' : 'dead', c: 'rabp'[k], p: k, t: k ? tr(`Row ${r}: column${ok.length > 1 ? 's' : ''} ${ok.join(', ')} safe`, `Row ${r}: column ${ok.join(', ')} safe`) : tr(`Row ${r}: every cell is attacked`, `Row ${r}: har cell par hamla`),
+        m: k ? (ok.length > 1 ? tr(`Put her on column ${ok[0]}. The others get their turn when we come back.`, `Column ${ok[0]} par rakho. Baaki ki baari wapas aane par.`) : tr(`Put her on column ${ok[0]}. There is no other choice.`, `Column ${ok[0]} par rakho. Aur koi choice nahi.`)) : tr('The red lines show who attacks. Go back to a row with another safe cell.', 'Laal lines dikhati hain kaun hamla karta hai. Us row par wapas jao jahan doosra safe cell hai.') }));
+      for (const c of ok) { q.push(c); place(r + 1); q.pop(); }
+    };
+    place(0); const end = res.length ? { sol: res[0] } : {};
+    skip(scene(end), 'dead');
+    S.push({ s: scene(end), v: { answer: JSON.stringify(res.map((p) => p.map((c) => `${'.'.repeat(c)}Q${'.'.repeat(n - c - 1)}`))) }, l: 'done', c: res.length ? 'g' : 'r', t: tr(`${res.length} board${res.length === 1 ? '' : 's'}`, `${res.length} boards`), m: res.length ? tr('Often one board is the mirror image of another. Both count.', 'Aksar ek board doosre ka mirror hota hai. Dono gine jate hain.') : tr(`With n = ${n} the queens always see each other.`, `n = ${n} mein queens hamesha ek doosre ko dekhti hain.`) });
+    S.visits = visits; return S;
+  },
+  sizes: [4, 5, 6, 7, 8, 9], unit: tr('boards or rows checked', 'boards ya rows check kiye'),
+  slow: { name: tr('One queen anywhere in each row', 'Har row mein queen kahin bhi'), big: 'O(nⁿ)', grow: (n) => n ** n, count: ({ n }) => n ** n },
+  fast: { name: tr('Only safe cells', 'Sirf safe cells'), big: 'O(n!)', grow: (n) => ({ 4: 17, 5: 54, 6: 153, 7: 552, 8: 2057, 9: 8394 }[n]), count: (_, S) => S.visits },
+  why: tr('For n = 8 there are 16777216 boards with one queen per row. We only see 2057 beginnings.', 'n = 8 ke liye har row mein ek queen wale 16777216 boards hain. Hum sirf 2057 shuruaat dekhte hain.'),
+});
+</script>
+</body>
+</html>

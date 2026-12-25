@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unique Paths III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Unique Paths III', time: 'O(3ᵐⁿ)', space: 'O(m · n)',
+  problem: tr('Walk from the start to the end and step on every free square exactly once. How many such walks are there?', 'Start se end tak chalo aur har khaali square par theek ek baar pair rakho. Aise kitne raaste hain?'),
+  idea: {
+    title: tr('Mopping the floor', 'Farsh par pochha'),
+    story: tr('You mop a room and must leave through the door at the end. You cannot step on a wet tile again, and no dry tile may be left. So count the dry tiles first. With each step one tile gets wet and the count goes down. If you reach the door while tiles are still dry, this walk does not count. Go back and let the tile dry again.', 'Tum kamre mein pochha lagate ho aur ant mein darwaze se nikalna hai. Geele tile par dobara pair nahi, aur koi sookha tile nahi bachna chahiye. Pehle sookhe tiles gino. Har kadam par ek tile geela aur ginti kam. Darwaze par pahunche aur tiles sookhe hain, to yeh raasta nahi gina jata. Wapas jao aur tile sookhne do.'),
+    map: [[tr('Dry tiles left', 'Bache sookhe tiles'), '<b class="ty">left</b>'], [tr('Wet tile', 'Geela tile'), '<b class="ta">g[r][c] = -1</b>'], [tr('Door with left = 0', 'Darwaza, left = 0'), '<b class="tg">return 1</b>']],
+    trick: tr('A wet tile gets the value <b>-1</b>, the same as an obstacle. So one check covers both.', 'Geela tile <b>-1</b> ban jata hai, obstacle jaisa. Isliye ek hi check dono ke liye.'),
+    when: [tr('Visit everything exactly once', 'Sab par theek ek baar'), tr('Small grid', 'Chhota grid'), tr('Count the ways', 'Tareeke gino')],
+    trap: tr('counting every arrival at the end. It only counts when <b>no free square is left</b>.', 'end par har baar pahunchne ko ginna. Sirf tab jab <b>koi khaali square na bache</b>.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Wet', 'Geela')], ['g', tr('Door', 'Darwaza')], ['r', tr('Obstacle', 'Obstacle')]],
+  badge: (i) => ['FREE', i.free],
+  ask: tr('What happens at the yellow square?', 'Peele square par kya hota hai?'),
+  choices: [[tr('Go on', 'Aage'), '', 'a'], [tr('Stuck: go back', 'Phas gaye: wapas'), '', 'r'], [tr('Door too early', 'Darwaza jaldi aa gaya'), tr('tiles still dry', 'tiles sookhe hain'), 'b'], [tr('All wet, at the door', 'Sab geela, darwaze par'), tr('count 1', '1 gino'), 'g']],
+  inputs: [{ key: 'grid', label: tr('1 start, 2 end, 0 free, -1 obstacle (up to 12)', '1 start, 2 end, 0 khaali, -1 obstacle (12 tak)'), value: '1 0 0 0, 2 -1 0 0, 0 0 0 -1' }],
+  parse(r) {
+    const g = table(r.grid, 'Grid', 4, 5, -1, 2), f = g.flat(), one = (v) => f.filter((x) => x === v).length; if (f.length > 12) throw bad('Use at most 12 squares.', 'Zyada se zyada 12 squares.');
+    if (one(1) !== 1 || one(2) !== 1) throw bad('There must be exactly one 1 (start) and one 2 (end).', 'Theek ek 1 (start) aur ek 2 (end) hona chahiye.'); return { g, free: one(0) };
+  },
+  random() { const m = rand(2, 3), n = rand(2, 4), f = Array.from({ length: m * n }, () => (rand(0, 7) ? 0 : -1)), [p, q] = shuffle([...f.keys()]); f[p] = 1; f[q] = 2; return { grid: Array.from({ length: m }, (_, i) => f.slice(i * n, i * n + n).join(' ')).join(', ') }; },
+  cam: { yaw: -.16, pitch: .78 }, pace: 1900,
+  code: `
+int uniquePathsIII(int[][] grid) {
+    int free = 0, sr = 0, sc = 0;
+    for (int r = 0; r < grid.length; r++)
+        for (int c = 0; c < grid[0].length; c++) {
+            if (grid[r][c] == 0) free++;   //@init
+            if (grid[r][c] == 1) { sr = r; sc = c; } //@init
+        }
+    return walk(grid, sr, sc, free + 1);   //@done
+}
+int walk(int[][] g, int r, int c, int left) {
+    if (r < 0 || c < 0) return 0;
+    if (r == g.length || c == g[0].length) return 0;
+    if (g[r][c] == -1) return 0;           //@stuck
+    if (g[r][c] == 2) return left == 0 ? 1 : 0; //@early,count
+    g[r][c] = -1;        // wet            //@go
+    int sum = walk(g, r - 1, c, left - 1)  //@go
+            + walk(g, r + 1, c, left - 1)  //@go
+            + walk(g, r, c - 1, left - 1)  //@go
+            + walk(g, r, c + 1, left - 1); //@go
+    g[r][c] = 0;         // dry again      //@stuck
+    return sum;
+}`,
+  run({ g, free }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, B = Board(m, n, { x: -1.4, size: 1.25 }), way = [], same = (p, q) => p[0] === q[0] && p[1] === q[1]; let count = 0, visits = 0, sample = null;
+    const dot = ([r, c]) => [B.at(r, c)[0] + .34, .36, B.at(r, c)[1] + .34], sx = (n * 1.25) / 2 + .6;
+    const scene = (o = {}) => { const path = o.path || way, at = o.path || o.end ? null : path.at(-1), wet = path.filter((p) => !g[p[0]][p[1]]).length; return [
+      ...B.cells((r, c) => { const v = g[r][c], on = path.some((p) => same(p, [r, c])), t = v === 1 ? 'START' : v === 2 ? 'END' : null; return [t, at && same(at, [r, c]) ? 'y' : v === -1 ? 'r' : v === 2 ? 'g' : on ? (o.path ? 'g' : 'a') : 'n', { h: v === -1 ? .6 : .2, ...(v === -1 ? { o: .75 } : {}) }]; }),
+      ...path.slice(1).map((p, i) => Link(`t${i}`, dot(path[i]), dot(p), o.path ? 'g' : 'a', { line: true, bend: .01 })), ...(o.next || []).map((p, i) => Link(`n${i}`, dot(at), dot(p), 'y', { flow: true, tell: true, bend: .3 })),
+      Text('dry', sx + .6, .2, -.7, `DRY ${free - wet}`, 'y', { size: .46 }), Text('cnt', sx + .6, .2, .5, `COUNT ${o.show ?? count}`, 'g', { size: .46 }),
+    ]; };
+    let start; g.forEach((q, r) => q.forEach((v, c) => { if (v === 1) start = [r, c]; }));
+    S.push({ s: scene(), v: { free }, l: 'init', c: 'n', t: tr(`${free} free square${free === 1 ? '' : 's'} to mop`, `${free} khaali squares par pochha`), m: tr('Begin at the start. The red blocks are obstacles.', 'Start se shuru. Laal blocks obstacle hain.') });
+    const walk = (r, c, left) => {
+      way.push([r, c]); visits++; const v = g[r][c], next = v === 2 ? [] : [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].filter((p) => g[p[0]]?.[p[1]] != null && g[p[0]][p[1]] !== -1 && !way.some((q) => same(p, q))), p = v === 2 ? (left ? 2 : 3) : next.length ? 0 : 1; const was = count; if (p === 3) { count++; sample ||= [...way]; }
+      add(() => ({ s: scene({ next, show: was }), v: { at: `(${r}, ${c})`, dry: v === 2 ? left : left - 1, count }, l: ['go', 'stuck', 'early', 'count'][p], c: 'arbg'[p], p, t: [tr(`${next.length} way${next.length > 1 ? 's' : ''} to go on`, `Aage ${next.length} raaste`), tr('No dry square beside us', 'Paas mein koi sookha square nahi'), tr(`At the door, but ${left} square${left > 1 ? 's are' : ' is'} dry`, `Darwaze par, par ${left} square sookhe`), tr(`Everything is wet: walk number ${count}`, `Sab geela: raasta number ${count}`)][p],
+        m: [next.length > 1 ? tr(`We first go to (${next[0]}). Later we come back and try the others.`, `Pehle (${next[0]}) par jate hain. Baad mein wapas aakar baaki try.`) : tr(`Only (${next[0]}) is left.`, `Sirf (${next[0]}) bacha hai.`), tr('The door was not reached. Go back, and this square is dry again.', 'Darwaza nahi mila. Wapas jao, aur yeh square phir sookha.'), tr('This walk does not count. Go back and try another turn.', 'Yeh raasta nahi gina jata. Wapas jao aur doosra mod try karo.'), tr('Count it, then go back and look for more.', 'Gino, phir wapas jao aur aur dhoondo.')][p] }));
+      next.forEach(([q, w]) => walk(q, w, left - 1)); way.pop();
+    };
+    walk(start[0], start[1], free + 1); const fin = scene(sample ? { path: sample } : { end: true });
+    skip(fin, 'stuck');
+    S.push({ s: fin, v: { answer: count }, l: 'done', c: count ? 'g' : 'r', t: tr(`${count} walk${count === 1 ? '' : 's'}`, `${count} raaste`), m: count ? tr('The board shows the first one that worked.', 'Board par pehla sahi raasta dikh raha hai.') : tr('No walk steps on every free square and ends at the door.', 'Koi raasta har khaali square par jaakar darwaze par khatam nahi hota.') });
+    S.visits = visits; return S;
+  },
+  sizes: [4, 6, 9, 12, 16, 20], unit: tr('orders or steps', 'orders ya steps'),
+  slow: { name: tr('Try every order of squares', 'Squares ka har order try karo'), big: 'O((m · n)!)', grow: (n) => { let f = 1; for (let i = 2; i <= n - 2; i++) f *= i; return f; }, count: ({ free }) => { let f = 1; for (let i = 2; i <= free; i++) f *= i; return f; } },
+  fast: { name: tr('Only go to neighbours', 'Sirf padosi par jao'), big: 'O(3ᵐⁿ)', grow: (n) => 1.9 ** n, count: (_, S) => S.visits },
+  why: tr('From each square there are at most 3 ways on, because we came from the fourth side.', 'Har square se max 3 raaste, kyunki chauthi taraf se hum aaye hain.'),
+});
+</script>
+</body>
+</html>

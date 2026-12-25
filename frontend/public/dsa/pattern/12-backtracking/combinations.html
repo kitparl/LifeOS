@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Combinations · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Combinations', time: 'O(k · C(n, k))', space: 'O(k)',
+  problem: tr('Write every way to choose k different numbers from 1 to n. The order does not matter.', '1 se n mein se k alag numbers chunne ke saare tareeke likho. Order matter nahi karta.'),
+  idea: {
+    title: tr('Choosing a team by shirt number', 'Shirt number se team chunna'),
+    story: tr('A coach picks k players. Team 1, 3 and team 3, 1 are the same team, so the coach makes a rule: after a player only a higher shirt number may be called. That way every team appears exactly once. When the team is full, write it down, send the last player back and call the next number.', 'Coach k players chunta hai. Team 1, 3 aur team 3, 1 ek hi hai, isliye rule: ek player ke baad sirf bada shirt number bula sakte hain. Isse har team theek ek baar aati hai. Team poori ho to likh lo, aakhri player ko wapas bhejo aur agla number bulao.'),
+    map: [[tr('Next number starts at', 'Agla number shuru'), '<b class="ta">x + 1</b>'], [tr('Still missing', 'Abhi chahiye'), '<b class="tb">k - team.size()</b>'], [tr('Highest useful start', 'Sabse bada kaam ka start'), '<b class="tp">n - missing + 1</b>']],
+    trick: tr('Stop early: if 2 players are missing, there is <b>no use in starting with the last number</b>.', 'Pehle ruko: agar 2 players chahiye, to <b>aakhri number se shuru karna bekaar</b> hai.'),
+    when: [tr('Choose k from n', 'n mein se k chuno'), tr('Order does not matter', 'Order matter nahi karta'), tr('All groups are wanted', 'Saare groups chahiye')],
+    trap: tr('starting again at 1 for every place. Then 1, 3 and <b>3, 1</b> both appear, and even 1, 1.', 'har jagah ke liye 1 se shuru karna. Phir 1, 3 aur <b>3, 1</b> dono aate hain, aur 1, 1 bhi.'),
+  },
+  legend: [['y', tr('Called now', 'Abhi bulaya')], ['a', tr('In the team', 'Team mein')], ['g', tr('Full team', 'Poori team')]],
+  badge: (i) => ['CHOOSE', `${i.k} OF ${i.n}`],
+  ask: tr('How many players are worth calling next?', 'Agla kitne players mein se bulana kaam ka hai?'),
+  choices: [[tr('None, team is full', 'Koi nahi, team poori'), tr('save it', 'save karo'), 'g'], ['1', '', 'a'], ['2', '', 'b'], [tr('3 or more', '3 ya zyada'), '', 'p']],
+  inputs: [{ key: 'n', label: tr('n (1 to 6)', 'n (1 se 6)'), value: '4' }, { key: 'k', label: tr('k (at most 15 teams)', 'k (max 15 teams)'), value: '2' }],
+  parse(r) { const n = int(r.n, 'n', 1, 6); return { n, k: int(r.k, 'k', 1, n) }; },
+  random() { const n = rand(3, 5); return { n: String(n), k: String(rand(2, n - 1)) }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 1900,
+  code: `
+List<List<Integer>> combine(int n, int k) {
+    List<List<Integer>> res = new ArrayList<>();
+    pick(1, n, k, new ArrayList<>(), res); //@init
+    return res;                            //@done
+}
+void pick(int start, int n, int k, List<Integer> team,
+          List<List<Integer>> res) {
+    int missing = k - team.size();
+    if (missing == 0) {                    //@save
+        res.add(new ArrayList<>(team));    //@save
+        return;                            //@save
+    }
+    for (int x = start; x <= n - missing + 1; x++) { //@call
+        team.add(x);                       //@call
+        pick(x + 1, n, k, team, res);      //@call
+        team.remove(team.size() - 1);      //@save
+    }
+}`,
+  run({ n, k }) {
+    const { S, add, skip } = Story(24), nodes = [{ id: 'w', from: null, t: 'TEAM', team: [] }], res = [];
+    const next = (t) => { const miss = k - t.length, a = []; if (miss) for (let x = (t.at(-1) || 0) + 1; x <= n - miss + 1; x++) a.push(x); return a; };
+    const grow = (p) => next(p.team).forEach((x) => { const team = [...p.team, x], q = { id: `w${team.join('_')}`, from: p.id, t: team.join(' '), team }; nodes.push(q); grow(q); }); grow(nodes[0]);
+    const seen = new Set(['w']), on = (q, cur) => q.team.every((v, i) => cur.team[i] === v), front = -3 + (k + 1) * 1.35 + .3;
+    const scene = (cur, end) => [
+      ...Tree(nodes, (q) => (seen.has(q.id) || q === cur ? { c: q.team.length === k && q !== cur ? 'g' : q === cur ? 'y' : cur && q.from && on(q, cur) ? 'a' : 'n', o: end || !cur || on(q, cur) || q.team.length === k ? 1 : .5 } : null), { z: -3, dz: 1.35, width: 12, gap: 1.9, edge: (q) => (q === cur ? { c: 'y', flow: true, fade: 1 } : { c: cur && on(q, cur) ? 'a' : 'm', fade: cur && on(q, cur) ? 1 : .4 }) }),
+      ...Array.from({ length: n }, (_, i) => { const x = i + 1, isIn = cur?.team.includes(x), can = cur && next(cur.team).includes(x); return Box(`p${x}`, X(i, n, 1.15), 0, front, x, isIn ? 'a' : 'n', { w: .9, h: isIn ? .7 : .34, d: .75, note: true, ...(can ? { told: 'y' } : {}), o: !cur || isIn || can ? 1 : .55 }); }),
+    ];
+    const cnt = nodes[0], first = next([]);
+    S.push({ s: scene(cnt), v: { n, k }, l: 'init', c: 'n', t: tr(`${k} player${k > 1 ? 's' : ''} from ${n}`, `${n} mein se ${k} players`), m: first.length < n ? tr(`The first one is at most ${first.at(-1)}. After a higher number too few players would be left.`, `Pehla zyada se zyada ${first.at(-1)} ho sakta hai. Usse bade ke baad players kam pad jayenge.`) : tr('Each number can be the first one.', 'Koi bhi number pehla ho sakta hai.') });
+    nodes.slice(1).forEach((q) => {
+      const go = next(q.team), full = q.team.length === k, x = q.team.at(-1), miss = k - q.team.length; if (full) res.push(q.team);
+      add(() => ({ s: scene(q), v: { team: q.t, missing: miss, found: res.length }, l: full ? 'save' : 'call', c: full ? 'g' : 'a', p: Math.min(3, go.length), t: full ? tr(`Team ${q.t} is full: number ${res.length}`, `Team ${q.t} poori: number ${res.length}`) : tr(`${x} is called. Next: ${go.length > 1 ? `${go[0]} to ${go.at(-1)}` : go[0]}`, `${x} bulaya. Agla: ${go.length > 1 ? `${go[0]} se ${go.at(-1)}` : go[0]}`),
+        m: full ? tr(`Write it down and send ${x} back.`, `Likh lo aur ${x} ko wapas bhejo.`) : go.at(-1) < n ? tr(`Only higher numbers than ${x}. But not up to ${n}, because ${miss} are still missing.`, `Sirf ${x} se bade numbers. Par ${n} tak nahi, kyunki abhi ${miss} chahiye.`) : tr(`Only higher numbers than ${x}, so no team comes twice.`, `Sirf ${x} se bade numbers, isliye koi team do baar nahi aati.`) }));
+      seen.add(q.id);
+    });
+    skip(scene(null, true), 'save');
+    S.push({ s: scene(null, true), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`${res.length} team${res.length > 1 ? 's' : ''}`, `${res.length} teams`), m: tr('Each green box is one team. In every team the numbers go up.', 'Har hara box ek team hai. Har team mein numbers badhte jate hain.') });
+    S.count = nodes.length - 1; return S;
+  },
+  sizes: [4, 6, 8, 10, 15, 20], unit: tr('groups looked at (k = 2)', 'groups dekhe (k = 2)'),
+  slow: { name: tr('Look at all groups, keep size k', 'Saare groups dekho, size k rakho'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ n }) => 2 ** n },
+  fast: { name: tr('Only higher numbers', 'Sirf bade numbers'), big: 'O(k · C(n, k))', grow: (n) => (n * (n - 1)) / 2 + n - 1, count: (_, S) => S.count },
+  why: tr('With 20 players there are 1048576 groups, but only 190 pairs.', '20 players mein 1048576 groups hain, par jodiyan sirf 190.'),
+});
+</script>
+</body>
+</html>

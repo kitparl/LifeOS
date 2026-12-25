@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Matchsticks to Square · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Matchsticks to Square', time: 'O(4ⁿ)', space: 'O(n)',
+  problem: tr('Can all matchsticks together form a square? Every stick is used once and none is broken.', 'Kya saari teeliyan milkar square bana sakti hain? Har teeli ek baar, koi todna nahi.'),
+  idea: {
+    title: tr('Laying a picture frame', 'Photo frame bichhana'),
+    story: tr('You want to lay a square frame. Add up all sticks and divide by 4, then you know how long a side must be. Now take the longest stick first, because it has the fewest places. Lay it on the first side where it still fits. If a stick fits nowhere, an earlier one lies wrong. Pick it up and try the next side.', 'Tumhe square frame bichhana hai. Saari teeliyan jodo aur 4 se divide karo, pata chal gaya side kitni lambi. Pehle sabse lambi teeli lo, uske liye sabse kam jagah hai. Use pehli side par rakho jahan fit ho. Koi teeli kahin fit na ho, to pehle wali galat rakhi hai. Use uthao aur agli side try karo.'),
+    map: [[tr('Length of a side', 'Side ki lambai'), '<b class="ty">sum / 4</b>'], [tr('Lay the stick', 'Teeli rakho'), '<b class="ta">side[k] += s</b>'], [tr('Pick it up', 'Uthao'), '<b class="tr">side[k] -= s</b>']],
+    trick: tr('Two sides that are <b>equally long</b> are the same choice. Try only one of them.', 'Do sides jo <b>barabar lambi</b> hain ek hi choice hain. Sirf ek try karo.'),
+    when: [tr('Share things into equal groups', 'Cheezein barabar groups mein baanto'), tr('Every item must be used', 'Har cheez use karni hai'), tr('Few items', 'Kam cheezein')],
+    trap: tr('stopping when the sum divides by 4. 3, 3, 3, 3, 4 gives 16 and a side of 4, but the <b>3s never reach 4</b>.', 'sum 4 se divide hua aur ruk gaye. 3, 3, 3, 3, 4 ka 16, side 4, par <b>3 se kabhi 4 nahi banta</b>.'),
+  },
+  legend: [['a', tr('On the frame', 'Frame par')], ['y', tr('Stick now', 'Abhi ki teeli')], ['n', tr('Still waiting', 'Baaki hai')]],
+  badge: (i) => ['STICKS', i.a.length],
+  ask: tr('What happens with the yellow stick?', 'Peeli teeli ke saath kya hota hai?'),
+  choices: [[tr('It fits on a side', 'Ek side par fit hai'), '', 'a'], [tr('It fits nowhere', 'Kahin fit nahi'), tr('pick one up', 'ek uthao'), 'r'], [tr('Last one: square done', 'Aakhri: square poora'), '', 'g']],
+  inputs: [{ key: 'matchsticks', label: tr('Lengths (1 to 10 sticks)', 'Lambai (1 se 10 teeliyan)'), value: '3, 9, 2, 4, 9, 3, 4, 2' }],
+  parse: (r) => ({ a: ints(r.matchsticks, 'Matchsticks', 1, 10, 1, 1000) }),
+  random() { if (!rand(0, 4)) return { matchsticks: randList(rand(5, 8), 1, 6).join(', ') }; const L = rand(5, 9), out = []; for (let k = 0; k < 4; k++) { let left = L; while (left > 0) { const v = Math.min(left, rand(1, L)); if (out.length < 6 + k && v < left) { out.push(v); left -= v; } else { out.push(left); left = 0; } } } return { matchsticks: shuffle(out.slice(0, 10)).join(', ') }; },
+  cam: { yaw: -.12, pitch: .84 }, pace: 2100,
+  code: `
+boolean makesquare(int[] matchsticks) {
+    int sum = 0;
+    for (int s : matchsticks) sum += s;    //@sum
+    if (sum % 4 != 0) return false;        //@sum
+    Arrays.sort(matchsticks);              //@sort
+    return lay(matchsticks, matchsticks.length - 1,
+               new int[4], sum / 4);       //@sort
+}
+boolean lay(int[] a, int i, int[] side, int len) {
+    if (i < 0) return true;     // all used //@done
+    for (int k = 0; k < 4; k++) {
+        if (side[k] + a[i] > len) continue; //@lay,back
+        if (k > 0 && side[k] == side[k - 1]) continue; //@lay
+        side[k] += a[i];                   //@lay
+        if (lay(a, i - 1, side, len)) return true; //@lay,done
+        side[k] -= a[i];     // pick it up //@back
+    }
+    return false;                          //@back,no
+}`,
+  run({ a: input }) {
+    const { S, add, skip } = Story(22), sum = input.reduce((s, v) => s + v, 0), len = sum / 4, a = input.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0] || p[1] - q[1]), n = a.length, U = 4.2 / Math.max(len, a[0][0]), on = [[], [], [], []], T = .5; let tries = 0;
+    const L = len * U, cx = -2.7, load = (k) => on[k].reduce((s, i) => s + a[i][0], 0);
+    const spot = (k, i) => { let p = 0; for (const j of on[k]) { if (j === i) break; p += a[j][0] * U; } const m = p + (a[i][0] * U) / 2 - L / 2, o = L / 2 + T / 2 + .06; return k % 2 ? { x: cx + (k === 1 ? o : -o), z: k === 1 ? m : -m, w: T, d: a[i][0] * U - .06 } : { x: cx + (k ? -m : m), z: k ? o : -o, w: a[i][0] * U - .06, d: T }; };
+    const scene = (now, o = {}) => [
+      ...(o.plain ? [] : [Tile('sq', cx, 0, L, L, o.end ? 'g' : 'n', { t: null }), Text('ln', cx, .1, 0, `SIDE ${len}`, 'm', { size: .46 })]),
+      ...a.map(([v], i) => { const k = on.findIndex((s) => s.includes(i)); if (k >= 0) { const q = spot(k, i); return Box(`m${i}`, q.x, 0, q.z, v, o.end ? 'g' : i === now ? 'y' : 'a', { w: q.w, d: q.d, h: .3, note: true, ...(i === now ? { tell: true } : {}) }); } const half = Math.ceil(n / 2), row = i < half ? i : i - half; return Box(`m${i}`, o.plain ? (i < half ? -2.4 : 2.4) : 2.2 + (i < half ? 0 : 2.35), 0, X(row, half, .78), v, i === now ? 'y' : 'n', { w: Math.min(2.15, Math.max(.45, v * U * .5)), d: .55, h: .3, note: true }); }),
+      ...(now != null && !o.stuck ? [Text('nw', 3.4, .1, -2.7, `STICK ${a[now][0]}`, 'y', { size: .42 })] : []), ...(o.stuck ? [Text('nw', 3.4, .1, -2.7, `${a[now][0]} FITS NOWHERE`, 'r', { size: .42, tell: true })] : []),
+    ];
+    if (sum % 4) { S.push({ s: scene(null, { plain: true }), v: { sum }, l: 'sum', c: 'n', t: tr(`All sticks together: ${sum}`, `Saari teeliyan milkar: ${sum}`), m: tr('A square has 4 equal sides, so the sum must divide by 4.', 'Square ki 4 barabar sides hoti hain, isliye sum 4 se divide hona chahiye.') }); S.push({ s: scene(null, { plain: true }), v: { sum, answer: false }, l: 'sum', c: 'r', t: tr(`${sum} does not divide by 4: false`, `${sum} 4 se divide nahi hota: false`), m: tr('No square is possible, nothing has to be tried.', 'Square possible nahi, kuch try karne ki zaroorat nahi.') }); S.tries = 1; return S; }
+    S.push({ s: scene(null), v: { sum, side: len }, l: ['sum', 'sort'], c: 'n', e: `${sum} / 4 = ${chip(len, 'y')}`, t: tr(`Each side must be ${len} long`, `Har side ${len} lambi honi chahiye`), m: tr('The sticks wait on the right, the longest one first.', 'Teeliyan right mein intezaar kar rahi hain, sabse lambi pehle.') });
+    const lay = (i) => {
+      if (i === n) return true; const v = a[i][0]; let any = false;
+      for (let k = 0; k < 4; k++) {
+        if (load(k) + v > len || (k && load(k) === load(k - 1))) continue; any = true; tries++; const before = load(k); on[k].push(i); const last = i === n - 1;
+        add(() => ({ s: scene(i), v: { stick: v, side: k + 1, filled: `${before + v} / ${len}` }, l: 'lay', c: last ? 'g' : 'a', p: last ? 2 : 0, t: last ? tr(`${v} closes the last gap`, `${v} aakhri gap bhar deta hai`) : tr(`Stick ${v} goes to side ${k + 1}`, `Teeli ${v} side ${k + 1} par`), m: last ? tr('Every stick is used and all four sides are full.', 'Har teeli use ho gayi aur chaaron sides poori.') : before + v === len ? tr(`Now side ${k + 1} is full: ${len} of ${len}.`, `Ab side ${k + 1} poori: ${len} mein se ${len}.`) : tr(`Side ${k + 1} has ${before + v} of ${len} now. ${len - before - v} is missing.`, `Side ${k + 1} mein ab ${len} mein se ${before + v}. ${len - before - v} baaki.`) }));
+        if (lay(i + 1)) return true; on[k].pop();
+      }
+      if (!any) { tries++; add(() => ({ s: scene(i, { stuck: true }), v: { stick: v, gaps: on.map((_, k) => len - load(k)).join(' ') }, l: i ? 'back' : 'no', c: 'r', p: 1, t: tr(`Stick ${v} fits nowhere`, `Teeli ${v} kahin fit nahi`), m: i ? tr(`The gaps are ${on.map((_, k) => len - load(k)).join(', ')}. Pick up an earlier stick and lay it on another side.`, `Gaps hain ${on.map((_, k) => len - load(k)).join(', ')}. Pehle wali teeli uthao aur doosri side par rakho.`) : tr(`It is longer than a whole side of ${len}.`, `Yeh poori side ${len} se bhi lambi hai.`) })); }
+      return false;
+    };
+    const ok = lay(0); skip(scene(null, { end: ok }), ok ? 'done' : 'no');
+    S.push({ s: scene(null, { end: ok }), v: { answer: ok }, l: ok ? 'done' : 'no', c: ok ? 'g' : 'r', t: ok ? tr('The square is closed: true', 'Square ban gaya: true') : tr('No way works: false', 'Koi tareeka nahi: false'), m: ok ? tr('One way is enough, so we stop here.', 'Ek tareeka kaafi hai, isliye yahin rukte hain.') : tr('We tried every side for every stick.', 'Har teeli ke liye har side try kar li.') });
+    S.tries = tries; return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 15], unit: tr('ways tried', 'tareeke try kiye'),
+  slow: { name: tr('Any stick to any side', 'Koi bhi teeli kisi bhi side'), big: 'O(4ⁿ)', grow: (n) => 4 ** n, count: ({ a }) => 4 ** a.length },
+  fast: { name: tr('Longest first, skip equal sides', 'Lambi pehle, barabar sides skip'), big: 'O(4ⁿ)', grow: (n) => 1.6 ** n, count: (_, S) => S.tries },
+  why: tr('The worst case stays the same. But long sticks fill the sides early, so wrong ways end after a few sticks.', 'Worst case same rehta hai. Par lambi teeliyan sides jaldi bharti hain, isliye galat raaste kuch teeliyon baad khatam.'),
+});
+</script>
+</body>
+</html>

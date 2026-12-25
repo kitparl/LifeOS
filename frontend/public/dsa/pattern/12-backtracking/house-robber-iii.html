@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Robber III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'House Robber III', time: 'O(n)', space: 'O(h)',
+  problem: tr('The houses form a tree. Two houses that are directly connected must not both be robbed. How much money at most?', 'Ghar ek tree banate hain. Seedhe jude do ghar dono nahi loot sakte. Zyada se zyada kitna paisa?'),
+  idea: {
+    title: tr('Every house reports two numbers', 'Har ghar do number batata hai'),
+    story: tr('Ask the houses at the bottom first. Each house tells the one above it two numbers: “this much if you take me” and “this much if you skip me”. The house above does not need to know anything else. If it is taken, it must use the skip numbers of its children. If it is skipped, it may use the better number of each child.', 'Pehle sabse neeche wale gharon se poocho. Har ghar upar wale ko do number batata hai: “mujhe loge to itna” aur “chhodoge to itna”. Upar wale ko aur kuch jaanna nahi. Agar woh liya gaya, to bachchon ke skip number lene honge. Agar chhoda gaya, to har bachche ka behtar number.'),
+    map: [[tr('House is taken', 'Ghar liya'), '<b class="ta">val + L.skip + R.skip</b>'], [tr('House is skipped', 'Ghar chhoda'), '<b class="tb">max(L) + max(R)</b>'], [tr('Report', 'Report'), '{take, skip}']],
+    trick: tr('With <b>two numbers</b> per house nobody has to ask the grandchildren again.', 'Har ghar ke <b>do number</b> ho to potे-potiyon se dobara poochna nahi padta.'),
+    when: [tr('Choices in a tree', 'Tree mein choice'), tr('Parent and child exclude each other', 'Parent aur child saath nahi'), tr('Children first, then the parent', 'Pehle bachche, phir parent')],
+    trap: tr('adding up every second level. In 4 → 1 → 2 → 3 the best is 4 + 3 = <b>7</b>, with two skipped in a row.', 'har doosra level jod dena. 4 → 1 → 2 → 3 mein best 4 + 3 = <b>7</b> hai, beech mein do lagataar chhode.'),
+  },
+  legend: [['y', tr('Asked now', 'Abhi poocha')], ['a', tr('Better to take', 'Lena behtar')], ['b', tr('Better to skip', 'Chhodna behtar')], ['g', tr('Robbed', 'Loota')]],
+  badge: (i) => ['HOUSES', i.a.length],
+  ask: tr('What is better for this house and everything below it?', 'Is ghar aur neeche sabke liye kya behtar hai?'),
+  choices: [[tr('Take this house', 'Yeh ghar lo'), tr('children must be skipped', 'bachche chhodne honge'), 'a'], [tr('Skip this house', 'Yeh ghar chhodo'), tr('children are free', 'bachche azaad hain'), 'b']],
+  inputs: [{ key: 'root', label: tr('Tree by levels (up to 12 houses)', 'Tree level by level (12 ghar tak)'), value: '3, 4, 5, 1, 3, null, 1' }],
+  parse: (r) => ({ a: binary(r.root, 'Tree', 12, 0, 10000) }),
+  random: () => ({ root: randTree(rand(5, 9), 1, 9) }),
+  cam: { yaw: -.12, pitch: .16 }, pace: 2400,
+  code: `
+int rob(TreeNode root) {
+    int[] r = best(root);
+    return Math.max(r[0], r[1]);           //@done
+}
+int[] best(TreeNode n) {     // {take, skip}
+    if (n == null) return new int[2];      //@leaf
+    int[] L = best(n.left), R = best(n.right); //@ask
+    int take = n.val + L[1] + R[1];        //@take
+    int skip = Math.max(L[0], L[1])        //@take
+             + Math.max(R[0], R[1]);       //@take
+    return new int[] {take, skip};         //@leaf,take
+}`,
+  run({ a }) {
+    const S = [], N = new Map(), take = (n) => (n ? N.get(n)[0] : 0), skip = (n) => (n ? N.get(n)[1] : 0), top = (n) => Math.max(take(n), skip(n)), kids = (n) => [n.left, n.right].filter(Boolean), chosen = new Set();
+    const scene = (now, end) => BinaryTree(a, (n) => { const r = N.get(n); return [end ? (chosen.has(n) ? 'g' : 'n') : n === now ? 'y' : r ? (r[0] > r[1] ? 'a' : r[0] < r[1] ? 'b' : 'p') : 'n', { note: true, o: end && !chosen.has(n) ? .55 : 1 }, r && n !== now && !end && `take ${r[0]} · skip ${r[1]}`]; }, (n) => (now && n.up === now ? ['y', { flow: true }] : ['m']), 1.3);
+    const leaves = a.filter((n) => !kids(n).length); leaves.forEach((n) => N.set(n, [n.v, 0]));
+    S.push({ s: scene(), v: { leaves: leaves.length }, l: ['ask', 'leaf'], c: 'n', t: tr('Start with the houses at the bottom', 'Sabse neeche wale gharon se shuru'), m: tr(`${leaves.length === 1 ? 'One house has' : `${leaves.length} houses have`} nobody below. Take gives the own money, skip gives 0.`, `${leaves.length} gharon ke neeche koi nahi. Lene par apna paisa, chhodne par 0.`) });
+    const walk = (n) => {
+      if (!n || !kids(n).length) return; walk(n.left); walk(n.right);
+      const T = n.v + kids(n).reduce((s, k) => s + skip(k), 0), K = kids(n).reduce((s, k) => s + top(k), 0), w = T > K ? 0 : 1;
+      S.push({ s: scene(n), v: { house: n.v, take: T, skip: K }, e: `${[n.v, ...kids(n).map(skip)].join('+')} = ${chip(T, 'a')} <i>|</i> ${kids(n).map(top).join('+')} = ${chip(K, 'b')}`, l: 'take', c: T === K ? 'p' : w ? 'b' : 'a', ...(T === K ? {} : { p: w }),
+        t: T === K ? tr(`House ${n.v}: both give ${T}`, `Ghar ${n.v}: dono se ${T}`) : w ? tr(`House ${n.v}: skip gives ${K}, take only ${T}`, `Ghar ${n.v}: chhodo to ${K}, lo to sirf ${T}`) : tr(`House ${n.v}: take gives ${T}, skip only ${K}`, `Ghar ${n.v}: lo to ${T}, chhodo to sirf ${K}`),
+        m: tr(`Take: ${n.v} plus the skip number of ${kids(n).length > 1 ? 'both children' : 'its child'}. Skip: the better number of ${kids(n).length > 1 ? 'each child' : 'its child'}.`, `Liya: ${n.v} plus bachchon ka skip number. Chhoda: har bachche ka behtar number.`) });
+      N.set(n, [T, K]);
+    };
+    walk(a[0]); const res = top(a[0]);
+    const pick = (n, may) => { if (!n) return; const t = may && take(n) >= skip(n); if (t) chosen.add(n); pick(n.left, !t); pick(n.right, !t); }; pick(a[0], true); const c = [...chosen].map((n) => n.v);
+    S.push({ s: scene(null, true), v: { answer: res }, l: 'done', c: 'g', e: c.length < 7 ? `${c.map((v) => chip(v, 'g')).join(' + ')} = ${res}` : '', t: tr(`At most ${res}`, `Zyada se zyada ${res}`), m: tr('The larger number of the top house wins. Green houses are robbed, no two of them touch.', 'Sabse upar wale ghar ka bada number jawab hai. Hare ghar loote gaye, koi do jude nahi.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 30, 1e3, 1e4], unit: tr('choices or houses looked at', 'choices ya ghar dekhe'),
+  slow: { name: tr('Try every group of houses', 'Gharon ka har group try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Two numbers per house', 'Har ghar ke do number'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each house is asked exactly once and answers with two numbers.', 'Har ghar se theek ek baar poocha jata hai, jawab do number.'),
+});
+</script>
+</body>
+</html>

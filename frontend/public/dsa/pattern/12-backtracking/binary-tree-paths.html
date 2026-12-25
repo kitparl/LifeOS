@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Paths · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Paths', time: 'O(n · h)', space: 'O(h)',
+  problem: tr('Write down every way from the root to a leaf, for example 1->2->5.', 'Root se leaf tak har raasta likho, jaise 1->2->5.'),
+  idea: {
+    title: tr('A hike with a notebook', 'Notebook ke saath hike'),
+    story: tr('You walk down from the top of a hill, and at each sign you write its number into your notebook. When a trail ends, the page is a complete way, so you copy it. Then you go back to the last fork. The numbers after the fork are no longer true, so you leave them out and take the other trail.', 'Tum pahadi ke upar se neeche chalte ho, aur har board ka number notebook mein likhte ho. Raasta khatam hua to page poora raasta hai, use copy karo. Phir aakhri mod par wapas jao. Mod ke baad ke numbers ab sahi nahi, unhe chhodo aur doosra raasta lo.'),
+    map: [[tr('Notebook', 'Notebook'), '<b class="ta">path</b>'], [tr('End of a trail', 'Raaste ka ant'), tr('<b class="tg">leaf</b>: no children', '<b class="tg">leaf</b>: koi bachcha nahi')], [tr('Go on', 'Aage'), 'path + "->"']],
+    trick: tr('Every call gets its <b>own text</b>. When it returns, the shorter text of the call above is still there, so nothing must be erased.', 'Har call ka <b>apna text</b> hai. Wapas aane par upar wali call ka chhota text waisa hi hai, kuch mitana nahi.'),
+    when: [tr('All ways from the root to a leaf', 'Root se leaf ke saare raaste'), tr('Remember where you came from', 'Yaad rakho kahan se aaye'), tr('Go back at the end', 'Ant mein wapas')],
+    trap: tr('saving at <b>null</b>. A node with one child has a null too, so a path would be saved that ends in the middle.', '<b>null</b> par save karna. Ek bachche wale node ka bhi ek null hota hai, to beech mein khatam raasta save ho jata.'),
+  },
+  legend: [['y', tr('You are here', 'Tum yahan ho')], ['a', tr('Way to here', 'Yahan tak ka raasta')], ['g', tr('Finished leaf', 'Leaf ho gaya')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('What do we do at the yellow node?', 'Peele node par kya karein?'),
+  choices: [[tr('Copy the way', 'Raasta copy karo'), tr('it is a leaf', 'yeh leaf hai'), 'g'], [tr('Go down the only trail', 'Akele raaste par neeche'), tr('1 child', '1 bachcha'), 'a'], [tr('First left, later right', 'Pehle left, baad mein right'), tr('2 children', '2 bachche'), 'b']],
+  inputs: [{ key: 'root', label: tr('Tree by levels (up to 12 nodes)', 'Tree level by level (12 nodes tak)'), value: '1, 2, 3, null, 5, 6, 7' }],
+  parse: (r) => ({ a: binary(r.root, 'Tree', 12, -100, 100) }),
+  random: () => ({ root: randTree(rand(5, 9), 1, 20) }),
+  cam: { yaw: -.12, pitch: .42 }, pace: 1900,
+  code: `
+List<String> binaryTreePaths(TreeNode root) {
+    List<String> res = new ArrayList<>();
+    walk(root, "", res);                   //@init
+    return res;                            //@done
+}
+void walk(TreeNode n, String path, List<String> res) {
+    if (n == null) return;
+    path += n.val;                         //@down,leaf
+    if (n.left == null && n.right == null) { //@leaf
+        res.add(path);                     //@leaf
+        return;                            //@leaf
+    }
+    walk(n.left, path + "->", res);        //@down
+    walk(n.right, path + "->", res);       //@down
+}`,
+  run({ a }) {
+    const S = [], way = [], done = new Set(), res = [], leaves = a.filter((n) => !n.left && !n.right).length, R = Math.min(2.6, 11.5 / leaves);
+    const scene = (now, o = {}) => [
+      ...BinaryTree(a, (n) => [o.end ? 'g' : n === now ? 'y' : way.includes(n) ? 'a' : done.has(n) ? 'g' : 'n', { note: true, o: done.has(n) && !way.includes(n) && !o.end ? .7 : 1 }], (n) => (way.includes(n) ? ['a'] : now && n.up === now ? ['y', { flow: true, tell: true }] : ['m']), 1.3),
+      ...way.map((n, i) => Box(`w${i}`, X(i, way.length, 1.15), 0, 2.3, n.v, n === now ? 'y' : 'a', { w: 1, h: .3, d: .7, note: true })), !o.end && Text('nb', X(0, Math.max(1, way.length), 1.15) - 1.35, .1, 2.3, 'WAY', 'm', { size: .34 }),
+      ...res.map((r, i) => Box(`r${i}`, X(i, leaves, R), 0, 3.7, r, 'g', { w: R - .12, h: .26, d: .7, note: true, ...(i === o.fresh ? { tell: true } : {}) })),
+    ];
+    S.push({ s: scene(null), v: { nodes: a.length, leaves }, l: 'init', c: 'n', t: tr(`${leaves} leave${leaves > 1 ? 's' : ''}, so ${leaves} way${leaves > 1 ? 's' : ''}`.replace('1 leave,', '1 leaf,'), `${leaves} leaf, isliye ${leaves} raaste`), m: tr('A leaf is a node without children. Every way ends at one of them.', 'Leaf woh node hai jiske bachche nahi. Har raasta kisi leaf par khatam hota hai.') });
+    const walk = (n) => {
+      way.push(n); const kids = [n.left, n.right].filter(Boolean), p = kids.length, text = way.map((q) => q.v).join('->'); if (!p) res.push(text);
+      S.push({ s: scene(n, { fresh: p ? -1 : res.length - 1 }), v: { path: text, saved: res.length }, l: p ? 'down' : 'leaf', c: ['g', 'a', 'b'][p], p, t: p ? tr(`Write ${n.v} and go down to ${kids[0].v}`, `${n.v} likho aur ${kids[0].v} par neeche jao`) : tr(`${n.v} is a leaf: copy ${text}`, `${n.v} leaf hai: ${text} copy karo`), m: p > 1 ? tr(`This is a fork. After the left side we come back here for ${kids[1].v}.`, `Yahan mod hai. Left ke baad ${kids[1].v} ke liye wapas aayenge.`) : p ? tr('Only one side has a trail, the other one is null and returns at once.', 'Sirf ek taraf raasta hai, doosra null hai aur turant wapas.') : tr('Then go back to the last fork that still has an open side.', 'Phir us aakhri mod par wapas jao jiski ek side bachi hai.') });
+      kids.forEach(walk); way.pop(); done.add(n);
+    };
+    walk(a[0]);
+    S.push({ s: scene(null, { end: true }), v: { answer: JSON.stringify(res) }, l: 'done', c: 'g', t: tr(`${res.length} way${res.length > 1 ? 's' : ''} found`, `${res.length} raaste mile`), m: tr('Every node was visited once, and each leaf gave one way.', 'Har node ek baar dekha gaya, aur har leaf ne ek raasta diya.') });
+    return S;
+  },
+  sizes: [5, 10, 20, 50, 100, 1000], unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Start at the root for every leaf', 'Har leaf ke liye root se shuru'), big: 'O(n²)', grow: (n) => (n * n) / 4, count: ({ a }) => a.length * a.filter((n) => !n.left && !n.right).length },
+  fast: { name: tr('One walk, go back at forks', 'Ek walk, mod par wapas'), big: 'O(n · h)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each node is visited once. The factor h, the height, comes from copying the text of the way.', 'Har node ek baar aata hai. h (height) raaste ka text copy karne se aata hai.'),
+});
+</script>
+</body>
+</html>

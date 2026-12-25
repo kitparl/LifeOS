@@ -16,7 +16,7 @@ const Tile = (id, x, z, w, d, c = 'n', o) => ({ k: 'tile', id, x, y: -.04, z, w,
  * Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head,
  * Any item: `tell` hides it while a quiz question is open, because it shows the answer. `told` is a tone used only after that.
  */
-const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, ...o });
+const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, flow: false, ...o });
 /** A row of boxes. opts: c(i,v) colour, bars (height by value), idx (index labels), key(i,v) stable ids, y, z, gap. */
 function Row(id, arr, opts = {}) {
   const { c = () => 'n', bars, idx = true, key = (i) => i, y = 0, z = 0, gap = 1.08, o } = opts;
@@ -128,6 +128,28 @@ function Tree(nodes, draw, opts = {}) {
     return [Box(n.id, (x - (leaves - 1) / 2) * g, 0, z + d * dz, n.t, c, { w: Math.min(1.3, g - .1), h: .34, d: .66, note: true, ...look }), n.from != null && Link(`to${n.id}`, n.from, n.id, 'm', { fade: .7, ...edge(n) })];
   });
 }
+/** A flat board. at(r, c): floor position [x, z] of a cell. cells(draw): a low box per cell, draw(r, c) gives [text, tone, options]. opts: x, z of the middle, size of a cell. */
+function Board(rows, cols, opts = {}) {
+  const { x = 0, z = 0, size = 1.1 } = opts, at = (r, c) => [x + X(c, cols, size), z + X(r, rows, size)];
+  const cell = (draw, r, c) => { const [t, tone = 'n', o] = draw(r, c); return Box(`c${r}_${c}`, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: size - .1, d: size - .1, h: .2, note: true, ...o }); };
+  return { at, size, cells: (draw) => Array.from({ length: rows * cols }, (_, i) => cell(draw, Math.floor(i / cols), i % cols)) };
+}
+/** A binary tree from `binary`, standing upright. draw(n) gives [tone, options, small text beside it] of a node, edge(n) [tone, options] of the line to it from above. */
+function BinaryTree(nodes, draw, edge = () => ['m'], gap = 1.05) {
+  const deep = Math.max(...nodes.map((n) => n.dep)), place = (n) => [X(n.pos, nodes.length, gap), (deep - n.dep) * 1.3 + .45, 0];
+  return nodes.flatMap((n) => { const [c, o, side] = draw(n), [tone, look] = edge(n), [x, y] = place(n); return [Ball(`n${n.id}`, x, y, 0, n.v, c, o), side && Text(`s${n.id}`, x + (n.up?.left === n ? -1 : 1) * (.68 + side.length * .045), y + .4, 0, side, 'm', { w: side.length * .1 }), n.up && Link(`e${n.id}`, `n${n.up.id}`, `n${n.id}`, tone, { line: true, ...look })]; });
+}
+/**
+ * A search can take hundreds of steps. add(make) builds only the first `max` of them; skip(scene, line) adds one step
+ * that tells how many were left out, if any.
+ */
+function Story(max = 20) {
+  const S = []; let more = 0;
+  return {
+    S, add(make) { if (S.length < max) S.push(make()); else more++; },
+    skip(s, l) { if (more) S.push({ s, v: { skipped: more }, l, c: 'n', t: tr(`Fast forward: ${more} more step${more > 1 ? 's' : ''}`, `Fast forward: ${more} steps aur`), m: tr('They follow the same rules as the steps before. Here we jump to the end.', 'Woh pehle wale steps ke hi rules se chalte hain. Yahan hum seedha ant par jate hain.') }); },
+  };
+}
 /** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
 function TimeLine(points, width = 10) {
   const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;
@@ -184,6 +206,31 @@ function rows(s, name, max, len, lo, hi) {
   const parts = s.split(',').map((p) => p.trim().split(/\s+/).filter(Boolean));
   if (parts.length > max || parts.some((p) => p.length > len)) throw bad(`${name}: at most ${max} rows with ${len} numbers each, like 1 4, 2 6.`, `${name}: zyada se zyada ${max} rows, har ek mein ${len} numbers, jaise 1 4, 2 6.`);
   return parts.map((p, i) => sorted(p.map((x) => int(x, name, lo, hi)), `Row ${i + 1}`));
+}
+/** "1 1 0, 1 0 1" as a table: all rows have the same length. */
+function table(s, name, maxRows, maxCols, lo, hi) {
+  const t = s.split(',').map((p) => p.trim().split(/\s+/).filter(Boolean));
+  if (t.length > maxRows || t[0].length > maxCols || !t[0].length || t.some((p) => p.length !== t[0].length)) throw bad(`${name}: at most ${maxRows} rows with ${maxCols} numbers, all rows equally long, like 1 0, 0 1.`, `${name}: zyada se zyada ${maxRows} rows aur ${maxCols} numbers, sab rows barabar lambi, jaise 1 0, 0 1.`);
+  return t.map((p) => p.map((x) => int(x, name, lo, hi)));
+}
+/**
+ * A binary tree written level by level: "3, 2, 5, null, 4". Returns its nodes, the root first: { id, v, dep, pos (place from left to right) }
+ * and the nodes up, left, right, or null.
+ */
+function binary(s, name, max, lo, hi) {
+  const a = s.split(',').map((x) => (/^\s*null\s*$/i.test(x) ? null : int(x, name, lo, hi))), node = (i, up) => (a[i] == null ? null : { id: i, v: a[i], up, dep: up ? up.dep + 1 : 0, left: null, right: null });
+  const nodes = [node(0, null)].filter(Boolean); let i = 1, pos = 0;
+  for (const n of nodes) for (const side of ['left', 'right']) if (i < a.length) { n[side] = node(i++, n); if (n[side]) nodes.push(n[side]); }
+  if (!nodes.length || nodes.length > max || i < a.length || nodes.at(-1).dep > 4) throw bad(`${name}: use 1 to ${max} nodes on at most 5 levels, level by level, for example 3, 2, 5, null, 4.`, `${name}: 1 se ${max} nodes, zyada se zyada 5 levels, level by level, jaise 3, 2, 5, null, 4.`);
+  const walk = (n) => { if (n) { walk(n.left); n.pos = pos++; walk(n.right); } }; walk(nodes[0]);
+  return nodes;
+}
+/** Text of a random tree with n nodes for `binary`, at most 5 levels deep. */
+function randTree(n, lo, hi) {
+  const out = [rand(lo, hi)]; let free = 2;
+  for (let left = n - 1; left > 0; free--) if (free === 1 || Math.random() < .7) { out.push(rand(lo, hi)); free += 2; left--; } else out.push('null');
+  const text = out.join(', ');
+  try { binary(text, 'Tree', n, lo, hi); return text; } catch { return randTree(n, lo, hi); }
 }
 function letters(s, name, min, max, re = /^[a-z]+$/) {
   s = s.trim();

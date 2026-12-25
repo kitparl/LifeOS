@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Search · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Search', time: 'O(m · n · 3ᴸ)', space: 'O(L)',
+  problem: tr('Can you trace the word in the grid, always going to a neighbour cell and using no cell twice?', 'Kya word grid mein ban sakta hai, hamesha padosi cell par jaakar aur koi cell do baar use kiye bina?'),
+  idea: {
+    title: tr('A thread through the maze', 'Bhool-bhulaiya mein dhaaga'),
+    story: tr('Walk through the letters and lay a thread behind you. From each cell you look at the four neighbours: is the next letter there? If yes, go on. If no, you are in a dead end. Then roll the thread back by one cell and try another neighbour. Because the thread shows where you have been, no cell is used twice.', 'Letters ke beech chalo aur peeche dhaaga bichhate jao. Har cell se chaar padosi dekho: agla letter hai? Haan to aage badho. Nahi to dead end. Phir dhaaga ek cell wapas lapeto aur doosra padosi try karo. Dhaaga batata hai kahan gaye the, isliye koi cell do baar nahi.'),
+    map: [[tr('Letter we look for', 'Jo letter chahiye'), '<b class="ty">w.charAt(k)</b>'], [tr('Cell on the thread', 'Dhaage wala cell'), '<b class="ta">b[r][c] = \'#\'</b>'], [tr('Roll back', 'Wapas lapeto'), tr('<b class="tr">write the letter again</b>', '<b class="tr">letter wapas likho</b>')]],
+    trick: tr('Mark the cell in the board itself and <b>undo it</b> on the way back. No extra set is needed.', 'Cell ko board mein hi mark karo aur wapas aate waqt <b>undo</b> karo. Alag set nahi chahiye.'),
+    when: [tr('Find one path in a grid', 'Grid mein ek raasta dhoondo'), tr('Every cell only once', 'Har cell sirf ek baar'), tr('Wrong turns can be taken back', 'Galat mod wapas liya ja sakta hai')],
+    trap: tr('forgetting to undo the mark. Then a cell from a <b>failed try</b> is missing for the next one.', 'mark undo karna bhool jana. Phir <b>fail hui koshish</b> ka cell agli koshish mein kam pad jata hai.'),
+  },
+  legend: [['a', tr('Thread', 'Dhaaga')], ['y', tr('You are here', 'Tum yahan ho')], ['g', tr('Next letter', 'Agla letter')], ['r', tr('Already used', 'Pehle se use')]],
+  badge: (i) => ['WORD', i.w],
+  ask: tr('What happens at the yellow cell?', 'Peele cell par kya hota hai?'),
+  choices: [[tr('Go on', 'Aage badho'), tr('next letter is beside', 'agla letter paas hai'), 'a'], [tr('Dead end', 'Dead end'), tr('roll back', 'wapas lapeto'), 'r'], [tr('Word is complete', 'Word poora'), '', 'g']],
+  inputs: [{ key: 'board', label: tr('Rows of letters, up to 5 × 5', 'Letters ki rows, 5 × 5 tak'), value: 'ABCE / SFCS / ADEE' }, { key: 'word', label: tr('Word (1 to 8 letters)', 'Word (1 se 8 letters)'), value: 'SEE' }],
+  parse(r) {
+    const b = r.board.split('/').map((x) => letters(x, 'Row', 1, 5, /^[A-Za-z]+$/));
+    if (b.length > 5 || b.some((x) => x.length !== b[0].length)) throw bad('Use at most 5 rows, all equally long.', 'Zyada se zyada 5 rows, sab barabar lambi.');
+    return { b, w: letters(r.word, 'Word', 1, 8, /^[A-Za-z]+$/) };
+  },
+  random() {
+    const m = rand(2, 4), n = rand(3, 5), b = Array.from({ length: m }, () => Array.from({ length: n }, () => 'ABCE'[rand(0, 3)])); let r = rand(0, m - 1), c = rand(0, n - 1), w = '';
+    for (let k = rand(3, 5); k > 0; k--) { w += b[r][c]; [r, c] = shuffle([[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]].filter(([p, q]) => b[p]?.[q]))[0]; }
+    return { board: b.map((x) => x.join('')).join(' / '), word: w };
+  },
+  cam: { yaw: -.14, pitch: .8 }, pace: 2000,
+  code: `
+boolean exist(char[][] board, String word) {
+    for (int r = 0; r < board.length; r++)
+        for (int c = 0; c < board[0].length; c++)
+            if (walk(board, word, r, c, 0))  //@start
+                return true;               //@found
+    return false;                          //@none
+}
+boolean walk(char[][] b, String w, int r, int c, int k) {
+    if (r < 0 || c < 0 || r == b.length
+        || c == b[0].length || b[r][c] != w.charAt(k))
+        return false;
+    if (k == w.length() - 1) return true;  //@found
+    b[r][c] = '#';        // on the thread //@go
+    boolean ok = walk(b, w, r - 1, c, k + 1) //@go
+            || walk(b, w, r + 1, c, k + 1) //@go
+            || walk(b, w, r, c - 1, k + 1) //@go
+            || walk(b, w, r, c + 1, k + 1); //@go
+    b[r][c] = w.charAt(k); // roll it back //@back
+    return ok;
+}`,
+  run({ b, w }) {
+    const { S, add, skip } = Story(20), m = b.length, n = b[0].length, L = w.length, B = Board(m, n, { z: -.4 }), way = []; let visits = 0, count = 0;
+    const id = ([r, c]) => `c${r}_${c}`, same = (p, q) => p[0] === q[0] && p[1] === q[1], front = B.at(m - 1, 0)[1] + 1.5, dot = ([r, c]) => [B.at(r, c)[0] + .32, .42, B.at(r, c)[1] + .32];
+    const scene = (o = {}) => { const at = o.end ? null : way.at(-1), next = o.next || [], used = o.used || []; return [
+      ...B.cells((r, c) => { const p = [r, c], on = way.some((q) => same(p, q)); return [b[r][c], o.end === 'ok' && on ? 'g' : at && same(p, at) ? 'y' : on ? 'a' : 'n', { h: on ? .4 : .2, ...(next.some((q) => same(p, q)) ? { c: 'g', told: 'g' } : {}), ...(used.some((q) => same(p, q)) ? { c: 'r', told: 'r' } : {}), ...(next.concat(used).some((q) => same(p, q)) ? { c: on ? 'a' : 'n' } : {}) }]; }),
+      ...way.slice(1).map((p, i) => Link(`t${i}`, dot(way[i]), dot(p), o.end ? 'g' : 'a', { line: true, bend: .01 })), ...next.map((p, i) => Link(`n${i}`, dot(at), dot(p), 'g', { flow: true, tell: true, bend: .3 })),
+      ...[...w].map((q, i) => Box(`w${i}`, X(i, L, 1), 0, front, q, o.end === 'ok' || (i < way.length - 1) ? 'a' : i === way.length - 1 ? 'y' : 'n', { w: .84, h: .36, d: .74, note: true })), Text('wt', X(0, L, 1) - 1.3, .2, front, 'WORD', 'm', { size: .34 }),
+    ]; };
+    const starts = b.join('').split(w[0]).length - 1;
+    S.push({ s: scene(), v: { word: w }, l: 'start', c: 'n', t: tr(`Look for the letter ${w[0]}`, `Letter ${w[0]} dhoondo`), m: starts ? tr(`It is in the grid ${starts === 1 ? 'once' : `${starts} times`}. Each ${w[0]} can be a start, and we try them one after the other.`, `Grid mein ${starts} baar hai. Har ${w[0]} start ho sakta hai, ek ke baad ek try karte hain.`) : tr('It is nowhere in the grid, so we cannot even start.', 'Grid mein kahin nahi hai, isliye shuru hi nahi kar sakte.') });
+    const walk = (r, c, k) => {
+      if (b[r]?.[c] !== w[k] || way.some((p) => same(p, [r, c]))) { visits++; return false; }
+      visits++; count++; way.push([r, c]); const all = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]], fit = all.filter(([p, q]) => b[p]?.[q] === w[k + 1] && k < L - 1), used = fit.filter((p) => way.some((q) => same(p, q))), next = fit.filter((p) => !used.includes(p));
+      if (k === L - 1) { add(() => ({ s: scene(), v: { k, letter: w[k] }, l: 'found', c: 'g', p: 2, t: tr(`${w[k]} is the last letter: complete`, `${w[k]} aakhri letter hai: poora`), m: tr('All letters lie on the thread, in the right order.', 'Saare letters dhaage par hain, sahi order mein.') })); return true; }
+      add(() => (next.length ? { s: scene({ next, used }), v: { k, letter: w[k], next: w[k + 1] }, l: 'go', c: 'a', p: 0, t: tr(`${w[k]} found, now ${w[k + 1]}`, `${w[k]} mila, ab ${w[k + 1]}`), m: next.length > 1 ? tr(`${w[k + 1]} is beside us ${next.length} times. We take the first one and remember that others are left.`, `${w[k + 1]} paas mein ${next.length} jagah hai. Pehla lete hain aur yaad rakhte hain ki aur bache hain.`) : tr(`There is one neighbour with ${w[k + 1]}. Lay the thread there.`, `Ek padosi mein ${w[k + 1]} hai. Dhaaga wahan le jao.`) }
+        : { s: scene({ used }), v: { k, letter: w[k], next: w[k + 1] }, l: 'back', c: 'r', p: 1, t: tr(`No free ${w[k + 1]} beside this ${w[k]}`, `Is ${w[k]} ke paas koi khaali ${w[k + 1]} nahi`), m: used.length ? tr(`The ${w[k + 1]} beside us already lies on the thread and must not be used again. Roll back.`, `Paas wala ${w[k + 1]} pehle se dhaage par hai, dobara nahi le sakte. Wapas lapeto.`) : k ? tr('Roll the thread back by one cell and try the next neighbour there.', 'Dhaaga ek cell wapas lapeto aur wahan agla padosi try karo.') : tr(`This start does not work. We go to the next ${w[0]}, if there is one.`, `Yeh start nahi chalta. Agle ${w[0]} par jate hain, agar hai.`) }));
+      for (const [p, q] of next) if (walk(p, q, k + 1)) return true;
+      way.pop(); return false;
+    };
+    let ok = false; for (let r = 0; r < m && !ok; r++) for (let c = 0; c < n && !ok; c++) if (b[r][c] === w[0]) ok = walk(r, c, 0);
+    skip(scene({ end: ok ? 'ok' : 'no' }), ok ? 'found' : 'none');
+    S.push({ s: scene({ end: ok ? 'ok' : 'no' }), v: { answer: ok }, l: ok ? 'found' : 'none', c: ok ? 'g' : 'r', t: ok ? tr('The word is there: true', 'Word mil gaya: true') : tr('No thread works: false', 'Koi dhaaga nahi chalta: false'), m: ok ? tr('One path is enough, so we stop at once.', 'Ek raasta kaafi hai, isliye turant ruk jate hain.') : tr('We tried every start and every turn.', 'Humne har start aur har mod try kiya.') });
+    S.count = count + visits; return S;
+  },
+  sizes: [3, 4, 5, 6, 8, 10], unit: tr('paths or cells tried', 'raaste ya cells try kiye'),
+  slow: { name: tr('Write down all paths first', 'Pehle saare raaste likho'), big: 'O(m · n · 4ᴸ)', grow: (n) => n * n * 4 ** Math.min(n, 12), count: ({ b, w }) => b.length * b[0].length * 4 ** (w.length - 1) },
+  fast: { name: tr('Turn back at the first wrong letter', 'Pehle galat letter par wapas'), big: 'O(m · n · 3ᴸ)', grow: (n) => n * n * 3, count: (_, S) => S.count },
+  why: tr('In the worst case both explode. But most letters do not fit, so real searches stop after a few cells.', 'Worst case mein dono bahut badhte hain. Par zyada tar letters fit nahi hote, isliye search kuch cells baad ruk jati hai.'),
+});
+</script>
+</body>
+</html>

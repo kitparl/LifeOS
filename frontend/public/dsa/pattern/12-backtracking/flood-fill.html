@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flood Fill · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flood Fill', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Repaint the start pixel and everything connected to it that has the same colour.', 'Start pixel aur usse juda sab kuch jo same rang ka hai, naye rang se rango.'),
+  idea: {
+    title: tr('The paint bucket', 'Paint ki balti'),
+    story: tr('You know the bucket in every drawing program: click on an area and it gets a new colour. The paint runs from each pixel to its four neighbours, but only over the old colour. At every other colour it stops, like at a wall. A painted pixel no longer has the old colour. So the paint can never run in a circle.', 'Har drawing program ki balti jaante ho: ek area par click karo aur naya rang. Paint har pixel se chaar padosiyon tak behta hai, par sirf purane rang par. Doosre rang par ruk jata hai, deewar ki tarah. Range hue pixel ka rang purana nahi raha, isliye paint kabhi gol-gol nahi ghoomta.'),
+    map: [[tr('Colour of the start', 'Start ka rang'), '<b class="ta">old</b>'], [tr('Paint a pixel', 'Pixel rango'), '<b class="tg">a[r][c] = color</b>'], [tr('Wall', 'Deewar'), '<b class="tr">a[r][c] != old</b>']],
+    trick: tr('The new colour is the <b>visited mark</b> at the same time. Nothing else has to be remembered.', 'Naya rang hi <b>visited ka nishaan</b> hai. Aur kuch yaad nahi rakhna.'),
+    when: [tr('A connected area in a grid', 'Grid mein juda hua area'), tr('Go in four directions', 'Chaar taraf jao'), tr('Mark what is done', 'Jo ho gaya use mark karo')],
+    trap: tr('new colour = old colour. Then nothing changes, no mark is left and the search runs <b>forever</b>. Check it first.', 'naya rang = purana rang. Phir kuch badalta nahi, nishaan nahi banta aur search <b>kabhi nahi rukti</b>. Pehle check karo.'),
+  },
+  legend: [['y', tr('Painted now', 'Abhi ranga')], ['g', tr('New colour', 'Naya rang')], ['a', tr('Old colour', 'Purana rang')], ['n', tr('Wall', 'Deewar')]],
+  badge: (i) => ['NEW COLOUR', i.color],
+  ask: tr('To how many neighbours can the paint run from here?', 'Yahan se paint kitne padosiyon tak beh sakta hai?'),
+  choices: [['0', tr('go back', 'wapas jao'), 'r'], ['1', '', 'a'], ['2', '', 'b'], [tr('3 or 4', '3 ya 4'), '', 'p']],
+  inputs: [{ key: 'image', label: tr('Rows of colours 0 to 9 (up to 5 × 6)', 'Rangon ki rows 0 se 9 (5 × 6 tak)'), value: '1 1 1 0, 1 1 0 1, 2 0 1 1' }, { key: 'sr', label: tr('Start row', 'Start row'), value: '1' }, { key: 'sc', label: tr('Start column', 'Start column'), value: '1' }, { key: 'color', label: tr('New colour', 'Naya rang'), value: '3' }],
+  parse(r) { const a = table(r.image, 'Image', 5, 6, 0, 9); return { a, sr: int(r.sr, 'Start row', 0, a.length - 1), sc: int(r.sc, 'Start column', 0, a[0].length - 1), color: int(r.color, 'New colour', 0, 9) }; },
+  random() { const m = rand(3, 4), n = rand(3, 5); return { image: Array.from({ length: m }, () => Array.from({ length: n }, () => (rand(0, 9) < 6 ? 1 : rand(0, 1) * 2)).join(' ')).join(', '), sr: String(rand(0, m - 1)), sc: String(rand(0, n - 1)), color: '3' }; },
+  cam: { yaw: -.16, pitch: .72 }, pace: 1900,
+  code: `
+int[][] floodFill(int[][] image, int sr, int sc,
+                  int color) {
+    int old = image[sr][sc];               //@init
+    if (old != color)                      //@same,init
+        paint(image, sr, sc, old, color);  //@init
+    return image;                          //@same,done
+}
+void paint(int[][] a, int r, int c, int old, int color) {
+    if (r < 0 || c < 0) return;
+    if (r == a.length || c == a[0].length) return;
+    if (a[r][c] != old) return;   // a wall //@stop
+    a[r][c] = color;                       //@paint,stop
+    paint(a, r - 1, c, old, color);        //@paint
+    paint(a, r + 1, c, old, color);        //@paint
+    paint(a, r, c - 1, old, color);        //@paint
+    paint(a, r, c + 1, old, color);        //@paint
+}`,
+  run({ a, sr, sc, color }) {
+    const { S, add, skip } = Story(22), m = a.length, n = a[0].length, g = a.map((r) => [...r]), old = a[sr][sc], B = Board(m, n, { size: 1.15 }), wet = new Set(); let looks = 0;
+    const near = (r, c) => [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]], id = ([r, c]) => `c${r}_${c}`, free = ([r, c]) => g[r]?.[c] === old && !wet.has(id([r, c]));
+    const scene = (at, next = []) => [
+      ...B.cells((r, c) => { const k = `c${r}_${c}`, w = wet.has(k); return [g[r][c], at === k ? 'y' : w ? 'g' : g[r][c] === old ? 'a' : 'n', { h: w ? .2 : g[r][c] === old ? .2 : .42 }]; }),
+      ...next.map((p, i) => Link(`f${i}`, at, id(p), 'g', { flow: true, tell: true, bend: .4 })), !wet.size && Pin('st', ...[B.at(sr, sc)[0], .25, B.at(sr, sc)[1]], 'START', 'p'),
+    ];
+    S.push({ s: scene(), v: { old, color }, l: old === color ? 'same' : 'init', c: 'n', t: tr(`Old colour ${old}, new colour ${color}`, `Purana rang ${old}, naya rang ${color}`), m: old === color ? tr('Both are the same, so nothing has to be painted.', 'Dono same hain, isliye kuch rangna nahi.') : tr(`The paint can run over every ${old}. All other numbers are walls.`, `Paint har ${old} par beh sakta hai. Baaki numbers deewar hain.`) });
+    const paint = (r, c) => {
+      looks++; if (!free([r, c])) return; g[r][c] = color; wet.add(id([r, c])); const next = near(r, c).filter(free), k = Math.min(3, next.length);
+      add(() => ({ s: scene(id([r, c]), next), v: { cell: `(${r}, ${c})`, painted: wet.size }, l: k ? 'paint' : 'stop', c: k ? 'a' : 'r', p: k, t: k ? tr(`Paint (${r}, ${c}), ${next.length} neighbour${next.length > 1 ? 's' : ''} open`, `(${r}, ${c}) rango, ${next.length} padosi khule`) : tr(`Paint (${r}, ${c}), no neighbour open`, `(${r}, ${c}) rango, koi padosi khula nahi`), m: k ? tr(`The order is up, down, left, right. The paint first runs to (${next[0]})${next.length > 1 ? ' and comes back for the others' : ''}.`, `Order hai upar, neeche, left, right. Paint pehle (${next[0]}) par jata hai${next.length > 1 ? ' aur baaki ke liye wapas aata hai' : ''}.`) : tr('Around it are only walls, the edge or painted pixels. Go back to where something is still open.', 'Aas-paas sirf deewar, kinara ya range hue pixels. Wahan wapas jao jahan kuch khula hai.') }));
+      near(r, c).forEach(([p, q]) => paint(p, q));
+    };
+    if (old !== color) paint(sr, sc); skip(scene(), 'paint');
+    S.push({ s: scene(), v: { painted: wet.size, answer: `[${g.map((r) => `[${r.join(', ')}]`).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${wet.size} pixel${wet.size === 1 ? '' : 's'} painted`, `${wet.size} pixels range`), m: wet.size && a.flat().filter((v) => v === old).length > wet.size ? tr(`Some pixels still have ${old}. They touch the area only at a corner or not at all.`, `Kuch pixels abhi bhi ${old} hain. Woh area ko sirf kone par chhute hain ya bilkul nahi.`) : tr('The whole connected area is done.', 'Poora juda hua area ho gaya.') });
+    S.count = looks; return S;
+  },
+  sizes: [3, 5, 10, 20, 30, 50], unit: tr('pixels looked at', 'pixels dekhe'),
+  slow: { name: tr('Scan the picture again and again', 'Picture baar baar scan karo'), big: 'O((m · n)²)', grow: (n) => n ** 4 / 2, count: ({ a }, S) => a.length * a[0].length * (S.at(-1).v.painted + 1) },
+  fast: { name: tr('Let the paint run', 'Paint ko behne do'), big: 'O(m · n)', grow: (n) => 4 * n * n, count: (_, S) => S.count },
+  why: tr('Each pixel is painted once and then looks at its 4 neighbours.', 'Har pixel ek baar ranga jata hai aur phir apne 4 padosi dekhta hai.'),
+});
+</script>
+</body>
+</html>

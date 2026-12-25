@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Optimal Account Balancing · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Optimal Account Balancing', time: 'O(p!)', space: 'O(p)',
+  problem: tr('Friends lent money to each other. How few payments are enough until nobody owes anything?', 'Doston ne ek doosre ko paise diye. Kam se kam kitne payments mein sab barabar ho jayenge?'),
+  idea: {
+    title: tr('After the trip', 'Trip ke baad'),
+    story: tr('After a trip nobody cares who paid what for whom. Only the end result counts: Anna must pay 5, Ben gets 5 back. So first work out one number per person. Then take the first person who is not even and settle this number with somebody on the other side, all in one payment. Try each possible partner and keep the way with the fewest payments.', 'Trip ke baad farak nahi padta ki kisne kiske liye kya diya. Sirf natija: Anna ko 5 dene hain, Ben ko 5 milne hain. Pehle har insaan ka ek number nikalo. Phir pehla insaan lo jo barabar nahi, aur uska number doosri taraf ke kisi ke saath ek payment mein nipta do. Har partner try karo, sabse kam payments wala rakho.'),
+    map: [[tr('Must pay', 'Dena hai'), '<b class="tr">bal &gt; 0</b>'], [tr('Gets money back', 'Wapas milega'), '<b class="tg">bal &lt; 0</b>'], [tr('One payment', 'Ek payment'), '<b class="ty">bal[j] += bal[i]</b>']],
+    trick: tr('After each payment <b>person i is even</b> for sure. If the partner is even too, one payment was saved.', 'Har payment ke baad <b>insaan i pakka barabar</b> hai. Partner bhi barabar hua, to ek payment bach gaya.'),
+    when: [tr('Settle debts between a few people', 'Kuch logon ke hisaab niptao'), tr('Only the final sums matter', 'Sirf final sum matter karta hai'), tr('As few moves as possible', 'Kam se kam moves')],
+    trap: tr('paying the largest debt to the largest claim. That is not always best: <b>equal amounts</b> that cancel out save a payment.', 'sabse bada udhaar sabse bade ko dena. Hamesha best nahi: <b>barabar amounts</b> ek payment bachate hain.'),
+  },
+  legend: [['r', tr('Must pay', 'Dena hai')], ['g', tr('Gets back', 'Milega')], ['y', tr('Payment now', 'Abhi payment')]],
+  badge: (i) => ['LOANS', i.t.length],
+  ask: tr('After this payment, who is even?', 'Is payment ke baad kaun barabar hai?'),
+  choices: [[tr('One of the two', 'Dono mein se ek'), tr('the other has a rest', 'doosre ka kuch bacha'), 'a'], [tr('Both of them', 'Dono'), tr('one payment saved', 'ek payment bacha'), 'b'], [tr('Everybody', 'Sab log'), tr('compare with best', 'best se compare'), 'g']],
+  inputs: [{ key: 'transactions', label: tr('from:to-amount (1 to 8 loans, people 0 to 11)', 'from:to-amount (1 se 8, log 0 se 11)'), value: '0:1-4, 2:3-6, 0:3-3, 4:1-2' }],
+  parse(r) {
+    const t = r.transactions.split(',').map((x) => x.trim().match(/^(\d+)\s*:\s*(\d+)\s*-\s*(\d+)$/)); if (t.includes(null) || t.length > 8) throw bad('Write each loan as from:to-amount, for example 0:1-10. At most 8.', 'Har udhaar from:to-amount likho, jaise 0:1-10. Zyada se zyada 8.');
+    const a = t.map((m) => [int(m[1], 'Person', 0, 11), int(m[2], 'Person', 0, 11), int(m[3], 'Amount', 1, 100)]); if (a.some((x) => x[0] === x[1])) throw bad('Nobody can lend money to himself.', 'Koi khud ko udhaar nahi de sakta.');
+    return { t: a };
+  },
+  random() { const n = rand(3, 5); return { transactions: Array.from({ length: rand(2, 5) }, () => { const p = rand(0, n - 1); return `${p}:${(p + rand(1, n - 1)) % n}-${rand(1, 6)}`; }).join(', ') }; },
+  cam: { yaw: -.12, pitch: .3 }, pace: 2300,
+  code: `
+int minTransfers(int[][] transactions) {
+    int[] bal = new int[12];
+    for (int[] t : transactions) {         //@net
+        bal[t[0]] -= t[2];    // lent it   //@net
+        bal[t[1]] += t[2];    // owes it   //@net
+    }
+    return settle(bal, 0);                 //@done
+}
+int settle(int[] bal, int i) {
+    while (i < 12 && bal[i] == 0) i++;     //@pay
+    if (i == 12) return 0;   // all even   //@all
+    int best = 99;
+    for (int j = i + 1; j < 12; j++)
+        if (bal[i] * bal[j] < 0) {         //@pay
+            bal[j] += bal[i];              //@pay,both,all
+            best = Math.min(best,          //@pay,both,all
+                1 + settle(bal, i + 1));   //@pay,both,all
+            bal[j] -= bal[i];  // undo     //@back
+        }
+    return best;                           //@back,done
+}`,
+  run({ t }) {
+    const { S, add, skip } = Story(22), bal = Array(12).fill(0); for (const [p, q, v] of t) { bal[p] -= v; bal[q] += v; }
+    const ppl = [...new Set(t.flatMap((x) => [x[0], x[1]]))].sort((p, q) => p - q), start = [...bal], N = ppl.length, G = Math.min(1.5, 10.5 / N), top = Math.max(1, ...bal.map(Math.abs)), H = (v) => .12 + (1.1 * Math.min(1.25, Math.abs(v) / top)); let best = 99, plan = [], tries = 0; const pays = [];
+    const zed = (p) => (start[p] > 0 ? 1 : -1), px = (p) => X(ppl.indexOf(p), N, G);
+    const scene = (o = {}) => { const b = o.end ? start : o.before || bal; return [
+      ...ppl.flatMap((p) => { const v = b[p], hot = o.pay && o.pay.slice(0, 2).includes(p); return [Box(`p${p}`, px(p), 0, 0, v ? Math.abs(v) : '✓', o.end ? (v > 0 ? 'r' : v < 0 ? 'g' : 'n') : v > 0 ? 'r' : v < 0 ? 'g' : 'n', { w: G - .3, h: v ? Math.max(.5, H(v)) : .16, d: .8, note: true, o: o.pay && !hot ? .5 : 1 }), Text(`t${p}`, px(p), 0, .95, `P${p}`, hot ? 'y' : 'm', { size: .4 })]; }),
+      ...(o.end ? plan : o.pay ? [o.pay] : []).map(([p, q, v], i) => { const hp = b[p] ? Math.max(.5, H(b[p])) : .16, hq = b[q] ? Math.max(.5, H(b[q])) : .16; return Link(`y${i}`, [px(p), hp, 0], [px(q), hq, 0], 'y', { bend: .3 + .07 * Math.abs(ppl.indexOf(p) - ppl.indexOf(q)), flow: true, t: String(v) }); }),
+      ...(o.end ? [] : [Text('cnt', -2, .1, 2.9, `PAYMENTS ${pays.length}`, 'y', { size: .46 }), Text('bst', 2, .1, 2.9, `BEST ${o.best ?? (best === 99 ? '–' : best)}`, 'g', { size: .46 })]),
+    ]; };
+    const open = () => bal.filter((v) => v).length;
+    S.push({ s: scene(), v: { people: N, open: open() }, l: 'net', c: 'n', t: tr('One number per person', 'Har insaan ka ek number'), m: open() ? tr('Red people must pay, green ones get money back. Who lent to whom is not important any more.', 'Laal wale denge, hare walon ko milega. Kisne kisko diya, ab farak nahi padta.') : tr('Everybody gave as much as he got.', 'Sabne utna hi diya jitna mila.') });
+    const settle = (i) => {
+      while (i < 12 && !bal[i]) i++; if (i === 12) { if (pays.length < best) { best = pays.length; plan = [...pays]; } return; }
+      for (let j = i + 1; j < 12; j++) if (bal[i] * bal[j] < 0) {
+        const before = [...bal], v = Math.abs(bal[i]), old = best, pay = bal[i] > 0 ? [i, j, v] : [j, i, v], me = bal[i]; bal[j] += me; bal[i] = 0; pays.push(pay); tries++; const k = !open() ? 2 : bal[j] ? 0 : 1, rest = bal[j];
+        add(() => ({ s: scene({ pay, before, best: old === 99 ? '–' : old }), v: { from: `P${pay[0]}`, to: `P${pay[1]}`, amount: v, payments: pays.length }, l: ['pay', 'both', 'all'][k], c: 'abg'[k], p: k, t: tr(`P${pay[0]} pays ${v} to P${pay[1]}`, `P${pay[0]}, P${pay[1]} ko ${v} deta hai`),
+          m: k === 2 ? (pays.length < old ? tr(`Everybody is even after ${pays.length} payment${pays.length > 1 ? 's' : ''}. That is the best way so far.`, `${pays.length} payments ke baad sab barabar. Ab tak ka best.`) : tr(`Everybody is even after ${pays.length} payments, but ${old} is not beaten.`, `${pays.length} payments ke baad sab barabar, par ${old} se behtar nahi.`)) : k ? tr(`The amounts match, so P${i} and P${j} are both even with one payment.`, `Amount barabar hai, isliye P${i} aur P${j} dono ek hi payment mein barabar.`) : rest > 0 ? tr(`P${i} is even. P${j} still has to pay ${rest}.`, `P${i} barabar. P${j} ko abhi ${rest} dene hain.`) : tr(`P${i} is even. P${j} still gets ${-rest}.`, `P${i} barabar. P${j} ko abhi ${-rest} milne hain.`) }));
+        settle(i + 1); pays.pop(); bal[i] = me; bal[j] -= me;
+      }
+    };
+    settle(0); skip(scene({ end: true }), 'back');
+    S.push({ s: scene({ end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`${best} payment${best === 1 ? '' : 's'} are enough`.replace('1 payment are', '1 payment is'), `${best} payments kaafi hain`), m: best ? tr('The arrows show the best way. After it nobody owes anything.', 'Arrows best tareeka dikhate hain. Uske baad koi udhaar nahi.') : tr('All are even already, nobody has to pay.', 'Sab pehle se barabar, kisi ko kuch nahi dena.') });
+    S.tries = Math.max(1, tries); return S;
+  },
+  sizes: [2, 4, 5, 6, 8, 10], unit: tr('payments tried', 'payments try kiye'),
+  slow: { name: tr('Everybody with everybody', 'Sab ka sab ke saath'), big: 'O(p! · 2ᵖ)', grow: (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f * 2 ** n; }, count: ({ t }) => { const n = new Set(t.flatMap((x) => [x[0], x[1]])).size; let f = 1; for (let i = 2; i <= n; i++) f *= i; return f * 2 ** n; } },
+  fast: { name: tr('Settle one person after the other', 'Ek-ek insaan ko niptao'), big: 'O(p!)', grow: (n) => { let f = 1; for (let i = 2; i < n; i++) f *= i; return f; }, count: (_, S) => S.tries },
+  why: tr('p is the number of people who are not even. They become fewer with each payment, so the search stays small.', 'p un logon ki ginti hai jo barabar nahi. Har payment se kam hote hain, isliye search chhoti rehti hai.'),
+});
+</script>
+</body>
+</html>

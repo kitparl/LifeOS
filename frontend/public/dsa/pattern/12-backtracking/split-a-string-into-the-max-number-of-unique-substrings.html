@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split a String Into the Max Number of Unique Substrings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Number of Unique Substrings', time: 'O(n · 2ⁿ)', space: 'O(n)',
+  problem: tr('Cut the word into as many pieces as possible. No two pieces may be equal.', 'Word ko zyada se zyada tukdon mein kaato. Koi do tukde same nahi hone chahiye.'),
+  idea: {
+    title: tr('Collecting stickers', 'Stickers jama karna'),
+    story: tr('The word is a strip of paper, and you cut stickers off its front. Your album takes each sticker only once. Short stickers are best, because then you get many. So first try one letter. If you already have it, make the piece longer. At the end look how many you have, glue the last piece back and try a longer one.', 'Word kaagaz ki patti hai, aur tum aage se stickers kaatte ho. Album har sticker sirf ek baar leta hai. Chhote stickers best hain, kyunki zyada bante hain. Pehle ek letter try karo. Pehle se hai, to tukda lamba karo. Ant mein gino, aakhri tukda wapas jodo aur lamba try karo.'),
+    map: [[tr('Album', 'Album'), '<b class="ta">used</b>'], [tr('Piece', 'Tukda'), '<b class="ty">s.substring(i, j)</b>'], [tr('Most stickers so far', 'Ab tak sabse zyada'), '<b class="tg">best</b>']],
+    trick: tr('At most <b>one sticker per letter</b> can still come. If that does not beat the best, stop.', 'Aage zyada se zyada <b>har letter ka ek sticker</b> aa sakta hai. Best se zyada nahi, to ruko.'),
+    when: [tr('Cut a text, pieces have a rule', 'Text kaato, tukdon ka rule hai'), tr('Pieces must be different', 'Tukde alag hone chahiye'), tr('The most pieces are wanted', 'Sabse zyada tukde chahiye')],
+    trap: tr('always taking the shortest new piece. In abacb that gives a, b, acb. But a, ba, c, b are <b>four</b>.', 'hamesha sabse chhota naya tukda lena. abacb mein a, b, acb milta hai. Par a, ba, c, b <b>chaar</b> hain.'),
+  },
+  legend: [['a', tr('In the album', 'Album mein')], ['y', tr('Piece now', 'Abhi ka tukda')], ['g', tr('Best split', 'Best split')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('What about the yellow piece?', 'Peele tukde ka kya?'),
+  choices: [[tr('New: cut it off', 'Naya: kaat lo'), '', 'a'], [tr('Have it: make it longer', 'Pehle se hai: lamba karo'), '', 'b'], [tr('New, and the end', 'Naya, aur ant'), tr('best so far', 'ab tak best'), 'g'], [tr('Stop: cannot win', 'Ruko: jeet nahi sakte'), '', 'r']],
+  inputs: [{ key: 's', label: tr('Small letters (1 to 9)', 'Chhote letters (1 se 9)'), value: 'abacb' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 9) }),
+  random: () => ({ s: Array.from({ length: rand(4, 8) }, () => 'aabbc'[rand(0, 4)]).join('') }),
+  cam: { yaw: -.08, pitch: .56 }, pace: 2000,
+  code: `
+int best;
+int maxUniqueSplit(String s) {
+    best = 0;
+    cut(s, 0, new HashSet<>());            //@init
+    return best;                           //@done
+}
+void cut(String s, int i, Set<String> used) {
+    int letters = s.length() - i;
+    if (used.size() + letters <= best) return; //@stop
+    if (letters == 0) {                    //@best
+        best = used.size();                //@best
+        return;                            //@best
+    }
+    for (int j = i + 1; j <= s.length(); j++) {
+        String piece = s.substring(i, j);
+        if (!used.add(piece)) continue; // have it //@have
+        cut(s, j, used);                   //@cut,best,stop
+        used.remove(piece);  // glue it back //@back
+    }
+}`,
+  run({ s }) {
+    const { S, add, skip } = Story(22), n = s.length, used = []; let best = 0, plan = [s], tries = 0; const G = Math.min(1.05, 9 / n);
+    const scene = (piece, o = {}) => { const list = o.end ? plan : piece ? [...used, piece] : used, W = n * G + (list.length - 1) * .3; let pos = 0, k = 0; const out = []; list.forEach((w, q) => { for (const c of w) { out.push(Box(`c${k}`, -W / 2 + (k + .5) * G + q * .3, 0, -.4, c, o.end ? 'g' : piece && q === list.length - 1 ? 'y' : 'a', { w: G - .07, h: piece && q === list.length - 1 && !o.end ? .55 : .42, d: .85, note: true })); k++; } pos += w.length; }); for (; k < n; k++) out.push(Box(`c${k}`, -W / 2 + (k + .5) * G + list.length * .3, 0, -.4, s[k], 'n', { w: G - .07, h: .42, d: .85, note: true })); const al = o.end ? plan : used, wd = al.reduce((t, w) => t + .5 + w.length * .3, 0); let ax = -wd / 2; return [
+      ...out, Tile('al', 0, 1.6, 9, 1.05, 'a', { t: 'ALBUM' }), ...al.map((w, q) => { const ww = .5 + w.length * .3, b = Box(`a${q}`, ax + ww / 2, 0, 1.6, w, piece === w ? 'n' : o.end ? 'g' : 'a', { w: ww - .1, h: .3, d: .7, note: true, ...(piece === w ? { told: 'r', c: 'a' } : {}) }); ax += ww; return b; }),
+      Text('bt', 0, .1, 3.6, `BEST ${o.end ? best : o.best ?? best}`, 'g', { size: .46 }),
+    ]; };
+    S.push({ s: scene(null), v: { letters: n, best: 0 }, l: 'init', c: 'n', t: tr('An empty album', 'Khaali album'), m: tr(`${n} letters, so at most ${n} stickers. Equal letters will make it fewer.`, `${n} letters, isliye max ${n} stickers. Same letters se kam ho jayenge.`) });
+    const cut = (i) => {
+      for (let j = i + 1; j <= n; j++) {
+        const w = s.slice(i, j), have = used.includes(w), old = best, can = used.length + 1 + n - j, k = have ? 1 : j === n && can > best ? 2 : can <= best ? 3 : 0; tries++; if (k === 2) { best = used.length + 1; plan = [...used, w]; }
+        add(() => ({ s: scene(w, { best: old }), v: { piece: w, album: used.length, 'letters left': n - j, best: k === 2 ? best : old }, l: ['cut', 'have', 'best', 'stop'][k], c: 'abgr'[k], p: k, t: [tr(`“${w}” is new`, `“${w}” naya hai`), tr(`“${w}” is already in the album`, `“${w}” album mein pehle se hai`), tr(`“${w}” is new: ${used.length + 1} pieces`, `“${w}” naya hai: ${used.length + 1} tukde`), tr(`At most ${can} pieces this way`, `Is raaste se max ${can} tukde`)][k],
+          m: [tr(`Cut it off. ${n - j} letter${n - j === 1 ? ' is' : 's are'} left.`, `Kaat lo. ${n - j} letters bache.`), j < n ? tr('Take one letter more.', 'Ek letter aur lo.') : tr('And no letter is left to make it longer. Glue the piece before back.', 'Aur lamba karne ko koi letter nahi. Pichhla tukda wapas jodo.'), tr('The strip is used up. Remember this number and try longer pieces before.', 'Patti khatam. Yeh number yaad rakho aur pehle ke tukde lambe try karo.'), tr(`${used.length} in the album, this one, and ${n - j} letter${n - j === 1 ? '' : 's'} left. That is not more than ${old}.`, `Album mein ${used.length}, yeh ek, aur ${n - j} letters bache. ${old} se zyada nahi.`)][k] }));
+        if (k === 0) { used.push(w); cut(j); used.pop(); }
+      }
+    };
+    cut(0); skip(scene(null, { end: true }), 'back');
+    S.push({ s: scene(null, { end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`At most ${best} piece${best === 1 ? '' : 's'}`, `Zyada se zyada ${best} tukde`), m: tr(`${plan.join(' + ')}. No two of them are equal.`, `${plan.join(' + ')}. Koi do same nahi.`) });
+    S.tries = tries; return S;
+  },
+  sizes: [4, 6, 8, 10, 12, 16], unit: tr('splits or pieces tried', 'splits ya tukde try kiye'),
+  slow: { name: tr('Write down all splits', 'Saare splits likho'), big: 'O(n · 2ⁿ)', grow: (n) => n * 2 ** (n - 1), count: ({ s: { length: n } }) => n * 2 ** (n - 1) },
+  fast: { name: tr('Stop when it cannot win', 'Jeet nahi sakte to ruko'), big: 'O(n · 2ⁿ)', grow: (n) => n * 1.5 ** n, count: (_, S) => S.tries },
+  why: tr('The worst case stays the same. But a good first split makes most of the other ways stop early.', 'Worst case same rehta hai. Par achha pehla split baaki zyada tar raaste jaldi rok deta hai.'),
+});
+</script>
+</body>
+</html>
