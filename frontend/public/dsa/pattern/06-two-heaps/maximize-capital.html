@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximize Capital · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximize Capital', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Do at most k projects. Each one needs some capital first. End as rich as possible.', 'Zyada se zyada k projects karo. Har ek ko pehle kuch capital chahiye. Ant mein sabse ameer bano.'),
+  idea: {
+    title: tr('Doors in a video game', 'Video game ke darwaze'),
+    story: tr('Each door opens only if you own enough coins. The coins are not spent. Behind it lies a prize. First open every door you can. Then grab the biggest prize you see. Richer now, you can open more doors.', 'Har darwaza tabhi khulta hai jab tumhare paas itne coins hon. Coins kharch nahi hote. Peeche inaam hai. Pehle jitne khul sakein sab kholo. Phir sabse bada inaam lo. Ab zyada ameer ho, to aur darwaze khulenge.'),
+    map: [[tr('Closed doors, cheapest first', 'Band darwaze, sasta pehle'), tr('<b class="tp">locked</b>: min-heap by capital', '<b class="tp">locked</b>: capital ka min-heap')], [tr('Open doors, best prize first', 'Khule darwaze, bada inaam pehle'), tr('<b class="ta">open</b>: max-heap by profit', '<b class="ta">open</b>: profit ka max-heap')], [tr('Your coins', 'Tumhare coins'), '<b class="tg">w</b>']],
+    trick: tr('Capital never goes down, so an open door stays open. That is why the <b>biggest profit now</b> is always the best choice.', 'Capital kabhi ghatta nahi, isliye khula darwaza khula rehta hai. Isi wajah se <b>abhi ka sabse bada profit</b> hamesha best hai.'),
+    when: [tr('Choices unlock step by step', 'Options dheere-dheere khulte hain'), tr('Always take the best available', 'Hamesha sabse achha available lo'), tr('Two different orders are needed', 'Do alag order chahiye')],
+    trap: tr('sorting by profit only. The best project may still be locked.', 'sirf profit se sort karna. Sabse achha project abhi locked ho sakta hai.'),
+  },
+  legend: [['p', 'locked'], ['a', 'open'], ['g', tr('Done', 'Ho gaya')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('What do we do now?', 'Ab kya karein?'),
+  choices: [[tr('Unlock doors', 'Darwaze kholo'), 'capital ≤ w', 'p'], [tr('Take the best prize', 'Bada inaam lo'), tr('top of open', 'open ka top'), 'a'], [tr('Stop', 'Ruko'), tr('nothing is open', 'kuch khula nahi'), 'r']],
+  inputs: [{ key: 'k', label: tr('k: at most', 'k: zyada se zyada'), value: '3' }, { key: 'w', label: tr('w: start capital', 'w: shuru ka capital'), value: '1' }, { key: 'profits', label: tr('Profits (1 to 6)', 'Profits (1 se 6)'), value: '2, 3, 5, 1, 9' }, { key: 'capital', label: tr('Capital needed', 'Kitna capital chahiye'), value: '1, 1, 4, 0, 20' }],
+  parse(r) { const pr = ints(r.profits, 'Profits', 1, 6, 0, 10000); return { k: int(r.k, 'k', 1, 100000), w: int(r.w, 'w', 0, 1000000000), pr, ca: ints(r.capital, 'Capital', pr.length, pr.length, 0, 1000000000) }; },
+  random() { const n = rand(4, 6); return { k: String(rand(2, 4)), w: String(rand(0, 3)), profits: randList(n, 1, 9).join(', '), capital: [rand(0, 1), ...randList(n - 1, 0, 14)].join(', ') }; },
+  cam: { yaw: -.16, pitch: .6 },
+  code: `
+int findMaximizedCapital(int k, int w,
+        int[] profits, int[] capital) {
+    var locked = new PriorityQueue<Integer>(
+            (a, b) -> capital[a] - capital[b]);
+    var open = new PriorityQueue<Integer>(
+            (a, b) -> profits[b] - profits[a]);
+    for (int i = 0; i < profits.length; i++)
+        locked.add(i);                     //@init
+
+    while (k-- > 0) {
+        while (!locked.isEmpty()           //@open
+                && capital[locked.peek()] <= w) //@open
+            open.add(locked.poll());       //@open
+        if (open.isEmpty()) break;         //@stop
+        w += profits[open.poll()];         //@take
+    }
+    return w;                              //@done
+}`,
+  run({ k, w, pr, ca }) {
+    const S = [], n = pr.length, open = [], done = []; const locked = pr.map((_, i) => i).sort((a, b) => ca[a] - ca[b] || a - b); let left = k;
+    const scene = (end) => [
+      ...Shelf('K', 'LOCKED', locked.map((i) => [`p${i}`, `+${pr[i]}`, 'p', `needs ${ca[i]}`]), { x: X(0, n, 1.35), z: -3, cols: n, w: 1.35, tone: 'p' }), ...Shelf('O', 'OPEN', open.map((i) => [`p${i}`, `+${pr[i]}`, 'a', `needs ${ca[i]}`]), { x: X(0, n, 1.35), z: .2, cols: n, w: 1.35, tone: 'a' }),
+      Box('w', X(0, n, 1.35) - .4, 0, 3.2, `w = ${w}`, end ? 'g' : 'b', { w: 2, h: .8 }), ...done.map((i, q) => Box(`p${i}`, X(0, n, 1.35) + 1.4 + q * 1.1, 0, 3.2, `+${pr[i]}`, 'g', { w: .95, h: .45 })),
+    ];
+    const V = () => ({ w, 'k left': left, locked: locked.length, open: open.length });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('All projects start locked', 'Saare projects shuru mein locked'), m: tr('The cheapest door stands in front. If that one is closed for us, all others are too.', 'Sabse sasta darwaza aage hai. Woh hamare liye band hai to baaki sab bhi band hain.') });
+    while (left > 0) {
+      const can = locked.filter((i) => ca[i] <= w);
+      if (can.length) { S.push({ s: scene(), v: V(), e: `${chip(ca[locked[0]], 'p')}${op('≤')}${chip(w, 'b')}${op('w')}`, l: 'open', c: 'p', p: 0, t: tr(`${can.length} door${can.length > 1 ? 's open' : ' opens'} with ${w}`, `${w} se ${can.length} darwaza khulta hai`), m: tr(`Move ${can.map((i) => `+${pr[i]}`).join(', ')} from locked to open. The next one ${locked.length > can.length ? `needs ${ca[locked[can.length]]}, too much` : 'does not exist'}.`, `${can.map((i) => `+${pr[i]}`).join(', ')} ko locked se open mein le jao. Agla ${locked.length > can.length ? `${ca[locked[can.length]]} maangta hai, zyada hai` : 'hai hi nahi'}.`) }); can.forEach(() => open.push(locked.shift())); open.sort((a, b) => pr[b] - pr[a] || a - b); }
+      if (!open.length) { S.push({ s: scene(), v: V(), l: 'stop', c: 'r', p: 2, t: tr('No open door is left', 'Koi khula darwaza nahi'), m: locked.length ? tr(`The cheapest locked one needs ${ca[locked[0]]}, but we own ${w}. No prize, no progress.`, `Sabse sasta ${ca[locked[0]]} maangta hai, par hamare paas ${w} hai. Inaam nahi, to aage bhi nahi.`) : tr('Every project is done already.', 'Saare projects ho chuke.') }); break; }
+      const i = open[0];
+      S.push({ s: scene(), v: V(), e: `${chip(w, 'b')} + ${chip(pr[i], 'a')} = ${chip(w + pr[i], 'g')}`, l: 'take', c: 'a', p: 1, t: tr(`Take the biggest prize: +${pr[i]}`, `Sabse bada inaam lo: +${pr[i]}`), m: tr(`w grows from ${w} to <b>${w + pr[i]}</b>. The needed ${ca[i]} was not spent. ${left - 1} project${left === 2 ? '' : 's'} left to do.`, `w ${w} se <b>${w + pr[i]}</b> ho gaya. Jo ${ca[i]} chahiye tha woh kharch nahi hua. ${left - 1} project aur kar sakte hain.`) });
+      w += pr[i]; done.push(open.shift()); left--;
+    }
+    S.push({ s: scene(true), v: { answer: w }, l: 'done', c: 'g', t: tr(`Final capital: ${w}`, `Aakhri capital: ${w}`), m: tr(`${done.length} project${done.length === 1 ? ' was' : 's were'} done. Each one moved at most once from locked to open and out.`, `${done.length} project kiye. Har ek zyada se zyada ek baar locked se open aur phir bahar gaya.`) });
+    return S;
+  },
+  unit: tr('projects checked', 'projects dekhe'),
+  slow: { name: tr('Search all projects each round', 'Har round saare projects dekho'), big: 'O(n · k)', grow: (n) => n * n, count: ({ k, pr }) => Math.min(k, pr.length) * pr.length },
+  fast: { name: tr('Two heaps', 'Do heaps'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ pr }) => 2 * pr.length },
+  why: tr('Every project goes through each heap at most once. Each move costs only O(log n).', 'Har project har heap se zyada se zyada ek baar guzarta hai. Har move sirf O(log n) ka hai.'),
+});
+</script>
+</body>
+</html>

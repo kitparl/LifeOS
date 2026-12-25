@@ -111,6 +111,25 @@ const PROBLEM_PAGES: Readonly<Record<string, readonly string[]>> = {
     'odd-even-linked-list',
     'rotate-list',
   ],
+  '06-two-heaps': [
+    'find-median-from-a-data-stream',
+    'maximize-capital',
+    'sliding-window-median',
+    'schedule-tasks-on-minimum-machines',
+    'meeting-rooms-iii',
+    'minimum-cost-to-connect-sticks',
+    'longest-happy-string',
+    'maximum-average-pass-ratio',
+    'the-number-of-the-smallest-unoccupied-chair',
+    'largest-number-after-digit-swaps-by-parity',
+    'find-right-interval',
+    'construct-target-array-with-multiple-sums',
+    'sort-characters-by-frequency',
+    'maximum-number-of-events-that-can-be-attended',
+    'furthest-building-you-can-reach',
+    'trapping-rain-water-ii',
+    'last-stone-weight',
+  ],
 };
 
 export function patternExplainerPage(pattern: Pick<PatternSummary, 'number' | 'slug'>): string {

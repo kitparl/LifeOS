@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort Characters By Frequency · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort Characters By Frequency', time: 'O(n + k log k)', space: 'O(n)',
+  problem: tr('Write the letters again, the most frequent first. Equal letters stay together.', 'Letters dobara likho, sabse zyada wale pehle. Same letters saath rahein.'),
+  idea: {
+    title: tr('Counting votes', 'Vote ginna'),
+    story: tr('After an election each candidate has a stack of ballots. First make the stacks. Then call the candidate with the highest stack, and hang up all his ballots side by side. Then the next highest, until the table is empty.', 'Chunaav ke baad har candidate ki parchiyon ki dheri hai. Pehle dheriyan banao. Phir sabse unchi dheri wale ko bulao aur uski saari parchiyan saath mein taango. Phir agli unchi, jab tak table khaali na ho.'),
+    map: [[tr('Stacks of ballots', 'Parchiyon ki dheriyan'), tr('<b class="tp">HashMap</b> letter → count', '<b class="tp">HashMap</b> letter → count')], [tr('Highest stack', 'Sabse unchi dheri'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')], [tr('Hang up all ballots', 'Saari parchiyan taango'), tr('Append the letter <b class="tg">count</b> times', 'Letter ko <b class="tg">count</b> baar jodo')]],
+    trick: tr('The heap holds only the <b>different</b> letters, not all of them. So it stays tiny even for a very long text.', 'Heap mein sirf <b>alag-alag</b> letters hain, saare nahi. Isliye bahut lambe text mein bhi chhota rehta hai.'),
+    when: [tr('Order by how often', 'Kitni baar aaya, us order mein'), tr('Top k most frequent', 'Top k sabse zyada'), tr('Count first, then sort', 'Pehle gino, phir sort')],
+    trap: tr('joining with <b>+=</b> in the loop. Each time the whole string is copied. Use a StringBuilder.', 'loop mein <b>+=</b> se jodna. Har baar poori string copy hoti hai. StringBuilder use karo.'),
+  },
+  legend: [['a', tr('Stack', 'Dheri')], ['g', tr('Written', 'Likh diya')]],
+  ask: tr('Which letter comes off the heap?', 'Heap se kaunsa letter niklega?'),
+  choices: [],
+  inputs: [{ key: 's', label: tr('Text (1 to 12, letters and digits)', 'Text (1 se 12, letters aur digits)'), value: 'banaanas' }],
+  parse: (r) => ({ w: letters(r.s, 'Text', 1, 12, /^[A-Za-z0-9]+$/) }),
+  random() { const c = shuffle([...'abcdeABx3']).slice(0, 4), k = shuffle([4, 3, 2, 1]); return { s: shuffle(c.flatMap((x, i) => Array(k[i]).fill(x))).join('') }; },
+  cam: { yaw: -.18, pitch: .5 }, pace: 2400,
+  code: `
+String frequencySort(String s) {
+    var count = new HashMap<Character, Integer>();
+    for (char c : s.toCharArray())         //@count
+        count.merge(c, 1, Integer::sum);   //@count
+
+    var heap = new PriorityQueue<Character>(
+            (a, b) -> count.get(b) - count.get(a)); //@heap
+    heap.addAll(count.keySet());           //@heap
+
+    var out = new StringBuilder();
+    while (!heap.isEmpty()) {
+        char c = heap.poll();              //@take
+        out.append(String.valueOf(c)       //@take
+                .repeat(count.get(c)));    //@take
+    }
+    return out.toString();                 //@done
+}`,
+  run({ w }) {
+    const S = [], n = w.length, keys = [...new Set(w)], at = Object.fromEntries(keys.map((k) => [k, []])), out = [], tones = ['a', 'b', 'p', 'y']; [...w].forEach((c, i) => at[c].push(i));
+    const G = Math.min(1.5, 11 / keys.length), left = [...keys], tone = (c) => tones[keys.indexOf(c) % 4];
+    const scene = (row, end) => [
+      ...(row ? [...w].map((c, i) => Box(`c${i}`, X(i, n, .98), 0, -.6, c, tone(c), { w: .84, h: .45 })) : left.flatMap((c) => [...at[c].map((i, k) => Box(`c${i}`, X(keys.indexOf(c), keys.length, G), k * .42, -1, k === at[c].length - 1 ? c : null, tone(c), { w: .84, h: .4 })), Text(`n${c}`, X(keys.indexOf(c), keys.length, G), 0, 0, `${at[c].length}×`, tone(c), { size: .42 })])),
+      Tile('out', 0, 2, n * .98 + .2, 1.1, 'g', { t: 'OUT' }), ...out.map((i, k) => Box(`c${i}`, X(k, n, .98), 0, 2, w[i], end ? 'g' : tone(w[i]), { w: .84, h: .45 })),
+    ];
+    S.push({ s: scene(true), v: { letters: n }, l: 'count', c: 'n', t: tr('Count every letter', 'Har letter gino'), m: tr(`Go through “${w}” once. Equal letters get the same stack.`, `“${w}” ko ek baar padho. Same letters ek hi dheri mein jate hain.`) });
+    S.push({ s: scene(), v: { letters: n, stacks: keys.length }, l: 'heap', c: 'p', t: tr(`${keys.length} different letter${keys.length > 1 ? 's' : ''}`, `${keys.length} alag letters`), m: tr('Only these go into the max-heap. It compares them by the height of their stack.', 'Sirf yahi max-heap mein jate hain. Woh dheri ki unchai se compare karta hai.') });
+    while (left.length) {
+      const k = Math.max(...left.map((c) => at[c].length)), tops = left.filter((c) => at[c].length === k), c = tops[0], others = left.filter((x) => at[x].length < k), show = keys.filter((x) => x === c || others.slice(0, 2).includes(x));
+      S.push({ s: scene(), v: { letter: c, count: k, 'heap size': left.length }, ch: show.map((x) => [x, `${at[x].length}×`, tone(x)]), ...(tops.length === 1 && show.length > 1 ? { p: show.indexOf(c) } : {}), l: 'take', c: tone(c), t: tr(`${c} has the highest stack: ${k}`, `${c} ki dheri sabse unchi: ${k}`), m: tops.length > 1 ? tr(`${tops.join(', ')} are equal, so any of them may go first. Write <b>${c.repeat(k)}</b>.`, `${tops.join(', ')} barabar hain, koi bhi pehle ja sakta hai. <b>${c.repeat(k)}</b> likho.`) : tr(`Take it off the heap and write all ${k} at once: <b>${c.repeat(k)}</b>.`, `Heap se nikaalo aur saare ${k} ek saath likho: <b>${c.repeat(k)}</b>.`) });
+      out.push(...at[c]); left.splice(left.indexOf(c), 1);
+    }
+    const ans = out.map((i) => w[i]).join('');
+    S.push({ s: scene(false, true), v: { answer: ans }, l: 'done', c: 'g', t: tr('The heap is empty', 'Heap khaali hai'), m: tr(`Result: <b>${ans}</b>. Every block stays together, and the blocks never get longer.`, `Result: <b>${ans}</b>. Har block saath hai, aur aage ke blocks kabhi lambe nahi hote.`) });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Search the most frequent each time', 'Har baar sabse zyada wala dhoondo'), big: 'O(n · k)', grow: (n) => n * 60, count: ({ w }) => w.length * new Set(w).size },
+  fast: { name: tr('Count and heap', 'Gino aur heap'), big: 'O(n + k log k)', grow: (n) => 2 * n, count: ({ w }) => w.length + 2 * new Set(w).size },
+  why: tr('k is the number of different letters. The text is read once, then only the small heap works.', 'k alag letters ki ginti hai. Text ek baar padhte hain, phir sirf chhota heap kaam karta hai.'),
+});
+</script>
+</body>
+</html>

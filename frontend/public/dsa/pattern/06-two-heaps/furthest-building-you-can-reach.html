@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Furthest Building You Can Reach · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Furthest Building You Can Reach', time: 'O(n log l)', space: 'O(l)',
+  problem: tr('Climbing up costs bricks or one ladder. How far do you get along the roofs?', 'Upar chadhne mein bricks ya ek ladder lagti hai. Chhaton par kitni door jaoge?'),
+  idea: {
+    title: tr('Free taxi vouchers', 'Free taxi vouchers'),
+    story: tr('A voucher pays any taxi ride, long or short. So keep them for the longest rides. But you do not know what is coming. So first pay each ride with a voucher. When they run out, pay the shortest of these rides in cash and get its voucher back.', 'Ek voucher koi bhi taxi ride chukata hai, lambi ya chhoti. Isliye vouchers sabse lambi rides ke liye. Aage kya hai pata nahi. Isliye pehle har ride voucher se. Khatam ho jayein to unme se sabse chhoti ka cash do aur voucher wapas lo.'),
+    map: [[tr('Voucher', 'Voucher'), tr('<b class="ta">Ladder</b>, any height', '<b class="ta">Ladder</b>, koi bhi unchai')], [tr('Cash', 'Cash'), tr('<b class="tb">Bricks</b>, one per metre', '<b class="tb">Bricks</b>, har metre ek')], [tr('Shortest voucher ride', 'Sabse chhoti voucher ride'), tr('Top of the <b class="ta">min-heap</b>', '<b class="ta">Min-heap</b> ka top')]],
+    trick: tr('You may <b>change your mind later</b>. The heap always keeps the largest climbs on ladders and gives the smallest one to the bricks.', 'Tum <b>baad mein mann badal</b> sakte ho. Heap hamesha sabse badi chadhai ladders par rakhta hai aur sabse chhoti bricks ko deta hai.'),
+    when: [tr('Two ways to pay, one is flat', 'Do tareeke, ek flat rate'), tr('The future is unknown', 'Aage ka pata nahi'), tr('Keep the k largest', 'k sabse bade rakho')],
+    trap: tr('spending the ladders on small early climbs for good. Then nothing is left for a big climb later.', 'pehle ladders chhoti chadhai par kharch karna. Baad ki badi chadhai ke liye kuch nahi bachta.'),
+  },
+  legend: [['a', 'ladder'], ['b', 'bricks'], ['y', tr('This climb', 'Yeh chadhai')]],
+  badge: (i) => ['LADDERS', i.l],
+  ask: tr('What happens at the next building?', 'Agli building par kya hoga?'),
+  choices: [[tr('Just walk', 'Bas chalo'), tr('not higher', 'unchi nahi'), 'n'], [tr('Use a ladder', 'Ladder lagao'), tr('one is free', 'ek khaali hai'), 'a'], [tr('Pay bricks', 'Bricks do'), tr('smallest climb', 'sabse chhoti'), 'b'], [tr('Stop', 'Ruko'), tr('too few bricks', 'bricks kam hain'), 'r']],
+  inputs: [{ key: 'heights', label: tr('Heights (1 to 9)', 'Heights (1 se 9)'), value: '4, 2, 7, 6, 9, 14, 12' }, { key: 'bricks', label: 'bricks', value: '5' }, { key: 'ladders', label: 'ladders', value: '1' }],
+  parse: (r) => ({ h: ints(r.heights, 'Heights', 1, 9, 1, 1000000), b: int(r.bricks, 'bricks', 0, 1000000000), l: int(r.ladders, 'ladders', 0, 100000) }),
+  random: () => ({ heights: randList(rand(6, 9), 1, 14).join(', '), bricks: String(rand(3, 12)), ladders: String(rand(1, 2)) }),
+  cam: { yaw: -.2, pitch: .42 },
+  code: `
+int furthestBuilding(int[] heights, int bricks,
+                     int ladders) {
+    // climbs that use a ladder, smallest first
+    Queue<Integer> onLadder = new PriorityQueue<>();
+    for (int i = 0; i < heights.length - 1; i++) {
+        int climb = heights[i + 1] - heights[i];
+        if (climb <= 0) continue;          //@walk
+        onLadder.add(climb);               //@ladder,pay
+        if (onLadder.size() > ladders)     //@pay
+            bricks -= onLadder.poll();     //@pay
+        if (bricks < 0) return i;          //@stop
+    }
+    return heights.length - 1;             //@done
+}`,
+  run({ h, b, l }) {
+    const S = [], n = h.length, top = Math.max(...h), H = (x) => .5 + (x / top) * 2.4, heap = [], how = {}; let bricks = b;
+    const G = 1.15, cols = Math.min(n, Math.max(1, l));
+    const scene = (at, next, end) => [
+      ...h.map((x, i) => Box(`h${i}`, X(i, n, G), 0, -1, x, i === next ? 'y' : how[i] === 'l' ? 'a' : how[i] === 'b' ? 'b' : end && i === at ? 'g' : 'n', { w: 1.05, h: H(x), o: i <= at || i === next ? 1 : .6 })), Ball('me', X(at, n, G), H(h[at]), -1, '☺', end ? 'g' : 'p', { w: .7, h: .7, d: .7 }),
+      ...Shelf('L', 'ON LADDERS', heap.map((q) => [`c${q.i}`, `+${q.c}`, 'a']), { x: X(0, n, G), z: 1.7, cols }), Box('br', X(n - 1, n, G), 0, 1.7, `${bricks} bricks`, 'b', { w: 2.3, h: .7 }),
+    ];
+    let i = 0;
+    S.push({ s: scene(0), v: { bricks, ladders: l }, l: 'walk', c: 'n', t: tr('Start on the first roof', 'Pehli chhat se shuru'), m: tr(`You have ${b} bricks and ${l} ladder${l === 1 ? '' : 's'}. Going down or level is free.`, `Tumhare paas ${b} bricks aur ${l} ladder hain. Neeche ya barabar jana free hai.`) });
+    for (; i < n - 1; i++) {
+      const c = h[i + 1] - h[i], V = { climb: c, bricks, 'ladders used': heap.length };
+      if (c <= 0) { S.push({ s: scene(i, i + 1), v: V, l: 'walk', c: 'n', p: 0, t: tr(`${h[i]} → ${h[i + 1]}: just walk`, `${h[i]} → ${h[i + 1]}: bas chalo`), m: tr('The next roof is not higher. It costs nothing.', 'Agli chhat unchi nahi hai. Kuch kharch nahi.') }); continue; }
+      const q = { i: i + 1, c }, all = [...heap, q].sort((x, y) => x.c - y.c || x.i - y.i);
+      if (all.length <= l) { S.push({ s: scene(i, i + 1), v: V, l: 'ladder', c: 'a', p: 1, t: tr(`Climb ${c}: use a ladder`, `Chadhai ${c}: ladder lagao`), m: tr(`A ladder is still free. Note the climb ${c} in the heap. We may change this later.`, `Ek ladder khaali hai. Chadhai ${c} heap mein likho. Baad mein badal sakte hain.`) }); heap.splice(0, heap.length, ...all); how[i + 1] = 'l'; continue; }
+      const s = all[0];
+      if (s.c > bricks) { S.push({ s: scene(i, i + 1), v: V, e: `${chip(bricks, 'b')} − ${chip(s.c, 'y')} ${op('&lt;')} ${chip(0, 'r')}`, l: ['pay', 'stop'], c: 'r', p: 3, t: tr(`Even the smallest climb, ${s.c}, is too much`, `Sabse chhoti chadhai ${s.c} bhi zyada hai`), m: tr(`No ladder is free, and only ${bricks} brick${bricks === 1 ? ' is' : 's are'} left. Building ${i} is the end.`, `Koi ladder khaali nahi, aur sirf ${bricks} bricks bache. Building ${i} par ant.`) }); break; }
+      S.push({ s: scene(i, i + 1), v: V, e: `${chip(bricks, 'b')} − ${chip(s.c, 'a')} = ${chip(bricks - s.c, 'g')}`, l: 'pay', c: 'b', p: 2, t: tr(`Climb ${c}: bricks pay for ${s.c}`, `Chadhai ${c}: ${s.c} ke liye bricks`), m: s === q ? tr(`${c} is the smallest climb of all, so bricks pay for it directly.`, `${c} sabse chhoti chadhai hai, isliye seedha bricks se.`) : tr(`The old climb ${s.c} is smaller. Pay it with bricks afterwards, and its ladder is free for ${c}.`, `Purani chadhai ${s.c} chhoti hai. Uske bricks ab do, aur uski ladder ${c} ke liye khaali.`) });
+      heap.splice(0, heap.length, ...all.slice(1)); if (s !== q) how[q.i] = 'l'; how[s.i] = 'b'; bricks -= s.c;
+    }
+    S.push({ s: scene(i, undefined, true), v: { answer: i }, l: i === n - 1 ? 'done' : 'stop', c: 'g', t: tr(`Furthest building: ${i}`, `Sabse door ki building: ${i}`), m: tr(`Counted from 0. ${bricks} brick${bricks === 1 ? '' : 's'} left. The ladders carried the largest climbs.`, `0 se ginti. ${bricks} bricks bache. Ladders ne sabse badi chadhai sambhali.`) });
+    return S;
+  },
+  unit: tr('climbs sorted', 'chadhai sort ki'),
+  slow: { name: tr('Sort all climbs for each building', 'Har building par sab sort karo'), big: 'O(n² log n)', grow: (n) => n * n * Math.log2(n) / 2, count: ({ h: { length: n } }) => (n * (n + 1)) / 2 },
+  fast: { name: tr('One small min-heap', 'Ek chhota min-heap'), big: 'O(n log l)', grow: (n) => 2 * n * 3, count: ({ h: { length: n } }) => 2 * n },
+  why: tr('l is the number of ladders. The heap never holds more than l + 1 climbs.', 'l ladders ki ginti hai. Heap mein kabhi l + 1 se zyada chadhai nahi hoti.'),
+});
+</script>
+</body>
+</html>

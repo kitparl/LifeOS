@@ -72,6 +72,17 @@ function Wires(labels, next, at, opts = {}) {
     ...pins.filter((p) => p && p[1] !== null).map(([t, i, c]) => Pin(`p${t}`, at(i)[0], .8, at(i)[1], t, c)),
   ];
 }
+/**
+ * A heap as a shelf: the top is the tall box at x, the others follow in order (dir -1: to the left). items, top first: [id, text, tone, sub].
+ * cols is the number of places, w the width of one.
+ */
+function Shelf(id, title, items, opts = {}) {
+  const { x = 0, z = 0, dir = 1, cols = 6, w = 1.02, tone = 'a' } = opts, sub = items.some((t) => t[3] != null);
+  return [
+    Tile(`${id}T`, x + (dir * (cols - 1) * w) / 2, z, cols * w + .15, sub ? 2.3 : 1.3, tone, { t: title }),
+    ...items.map(([key, t, c = tone, s], i) => Box(key, x + dir * i * w, 0, z, t, c, { w: w - .14, h: i ? .45 : .9, ...(s != null ? { sub: s } : {}) })),
+  ];
+}
 /** A time line that fits all `points`. x(t): position, bar(id, [start, end], z, tone, o): labelled bar, axis(z): the numbers. */
 function TimeLine(points, width = 10) {
   const lo = Math.min(...points), hi = Math.max(...points), unit = width / Math.max(1, hi - lo), x = (t) => (t - (lo + hi) / 2) * unit;

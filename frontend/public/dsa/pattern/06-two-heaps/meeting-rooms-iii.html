@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meeting Rooms III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Meeting Rooms III', time: 'O(m log m)', space: 'O(n + m)',
+  problem: tr('Meetings take the free room with the lowest number, or wait. Which room is used most?', 'Meeting sabse chhote number wala khaali room leti hai, ya wait karti hai. Sabse zyada kaunsa room chala?'),
+  idea: {
+    title: tr('The key board at the hotel desk', 'Hotel reception ka key board'),
+    story: tr('Behind the desk hang the keys of all free rooms, the lowest number first. A second list shows which guest leaves next. Before serving a new guest, hang up all keys that came back. No key there? Then the guest waits for the next one to leave, and still stays as long as planned.', 'Reception ke peeche khaali rooms ki chaabiyan tangi hain, chhota number pehle. Doosri list batati hai agla kaun jayega. Naye guest se pehle wapas aayi chaabiyan taango. Chaabi nahi hai? To guest agle ke jaane tak rukta hai, aur phir bhi utni hi der rehta hai.'),
+    map: [[tr('Keys on the board', 'Board par chaabiyan'), tr('<b class="tg">free</b>: min-heap of numbers', '<b class="tg">free</b>: numbers ka min-heap')], [tr('Who leaves next', 'Agla kaun jayega'), tr('<b class="ta">busy</b>: min-heap (end, room)', '<b class="ta">busy</b>: min-heap (end, room)')], [tr('Guest has to wait', 'Guest wait karta hai'), tr('new end = first end + length', 'naya end = pehla end + length')]],
+    trick: tr('Two questions, two heaps: <b>which free room is lowest?</b> and <b>which busy room is free first?</b>', 'Do sawaal, do heaps: <b>sabse chhota khaali room?</b> aur <b>sabse pehle kaunsa khaali hoga?</b>'),
+    when: [tr('Resources with numbers', 'Number wale resources'), tr('Lowest number wins', 'Chhota number jeetega'), tr('Delays push the end back', 'Deri se end aage khisakta hai')],
+    trap: tr('keeping the old end after waiting. The meeting keeps its <b>length</b>, not its end.', 'wait ke baad purana end rakhna. Meeting apni <b>length</b> rakhti hai, end nahi.'),
+  },
+  legend: [['b', tr('Next meeting', 'Agli meeting')], ['g', 'free'], ['a', 'busy']],
+  badge: (i) => [tr('ROOMS', 'ROOMS').en, i.n],
+  ask: tr('A meeting wants to start. What happens?', 'Meeting shuru hona chahti hai. Kya hoga?'),
+  choices: [[tr('Take back keys', 'Chaabi wapas lo'), 'end ≤ start', 'p'], [tr('Lowest free room', 'Chhota khaali room'), tr('a key is there', 'chaabi hai'), 'g'], [tr('Wait', 'Wait karo'), tr('no key left', 'chaabi nahi'), 'r']],
+  inputs: [{ key: 'n', label: tr('Rooms n (1 to 4)', 'Rooms n (1 se 4)'), value: '2' }, { key: 'meetings', label: tr('Meetings start-end (1 to 7)', 'Meetings start-end (1 se 7)'), value: '0-10, 1-5, 2-7, 3-4, 13-15' }],
+  parse(r) { const v = ranges(r.meetings, 'Meetings', 1, 7, 999, 1); if (new Set(v.map((x) => x[0])).size < v.length) throw bad('All start times must be different.', 'Saare start time alag hone chahiye.'); return { n: int(r.n, 'n', 1, 4), v }; },
+  random() { return { n: String(rand(2, 3)), meetings: shuffle(Array.from({ length: 14 }, (_, i) => i)).slice(0, rand(5, 6)).map((s) => `${s}-${s + rand(2, 7)}`).join(', ') }; },
+  cam: { yaw: -.2, pitch: .75 }, pace: 2400,
+  code: `
+int mostBooked(int n, int[][] meetings) {
+    Arrays.sort(meetings, (a, b) -> a[0] - b[0]); //@sort
+    var free = new PriorityQueue<Integer>();
+    for (int r = 0; r < n; r++) free.add(r); //@sort
+    var busy = new PriorityQueue<long[]>((a, b) ->
+            a[0] != b[0] ? Long.compare(a[0], b[0])
+                         : Long.compare(a[1], b[1]));
+    int[] count = new int[n];
+    for (int[] m : meetings) {
+        while (!busy.isEmpty() && busy.peek()[0] <= m[0])
+            free.add((int) busy.poll()[1]); //@back
+        long end = m[1];
+        if (free.isEmpty()) {              //@wait
+            long[] first = busy.poll();    //@wait
+            end = first[0] + m[1] - m[0];  //@wait
+            free.add((int) first[1]);      //@wait
+        }
+        int room = free.poll();            //@take
+        count[room]++;                     //@take
+        busy.add(new long[] {end, room});  //@take
+    }
+    int best = 0;
+    for (int r = 1; r < n; r++)
+        if (count[r] > count[best]) best = r; //@done
+    return best;                           //@done
+}`,
+  run({ n, v }) {
+    const order = v.map((r, i) => ({ r, i })).sort((a, b) => a.r[0] - b.r[0]);
+    const plan = (() => { const at = Array(n).fill(0); return order.map(({ r }) => { let k = at.findIndex((t) => t <= r[0]), s = r[0]; if (k < 0) { s = Math.min(...at); k = at.indexOf(s); } at[k] = s + r[1] - r[0]; return [s, at[k]]; }); })();
+    const S = [], m = v.length, T = TimeLine([...v.flat(), ...plan.flat()]), free = Array.from({ length: n }, (_, r) => r), busy = [], count = Array(n).fill(0), bars = []; let best = 0;
+    const lane = (r) => (r - n) * 1.15 - .5;
+    const scene = (cur, end) => [
+      ...count.map((c, r) => [Tile(`l${r}`, 0, lane(r), 10.8, 1.05, end && r === best ? 'g' : 'n', { o: .8 }), Text(`lt${r}`, -6.5, .1, lane(r), `ROOM ${r}`, 'm', { size: .32 }), Text(`lc${r}`, 6.2, .1, lane(r), `${c}×`, end && r === best ? 'g' : 'm', { size: .4 })]).flat(),
+      ...bars.map((b) => T.bar(`m${b.i}`, b.at, lane(b.room), busy.some((q) => q.i === b.i) && !end ? 'a' : 'n')), cur && T.bar(`m${cur.i}`, cur.r, -.35, 'b'), cur && Text('nx', -6.4, .1, -.35, 'NEXT', 'b', { size: .32 }), ...T.axis(.85),
+      ...Shelf('F', 'FREE rooms', free.map((r) => [`f${r}`, r, 'g']), { x: -4.8, z: 2.7, cols: n, tone: 'g' }), ...Shelf('B', 'BUSY: end, room', busy.map((q) => [`f${q.room}`, `${q.end}`, 'a', `room ${q.room}`]), { x: .6, z: 2.7, cols: n, w: 1.25 }),
+    ];
+    S.push({ s: scene(), v: { rooms: n, meetings: m }, l: 'sort', c: 'n', t: tr('All keys hang on the board', 'Saari chaabiyan board par hain'), m: tr('Sort the meetings by start. All rooms are free, and the lowest number is on top.', 'Meetings ko start se sort karo. Saare rooms khaali hain, chhota number top par.') });
+    order.forEach((q) => {
+      const [s, e] = q.r, back = busy.filter((b) => b.end <= s);
+      if (back.length) { S.push({ s: scene(q), v: { time: s, free: free.length, busy: busy.length }, e: `${op('end')}${chip(busy[0].end, 'a')}${op('≤')}${chip(s, 'b')}${op('start')}`, l: 'back', c: 'p', p: 0, t: tr(`Before ${s}: ${back.length} key${back.length > 1 ? 's come' : ' comes'} back`, `${s} se pehle: ${back.length} chaabi wapas`), m: tr(`Room ${back.map((b) => b.room).join(', ')} is free by now. Move it from busy to free.`, `Room ${back.map((b) => b.room).join(', ')} ab khaali hai. Use busy se free mein le jao.`) }); back.forEach((b) => { busy.splice(busy.indexOf(b), 1); free.push(b.room); }); free.sort((a, b) => a - b); }
+      let end = e, start = s, room;
+      if (free.length) { room = free[0]; S.push({ s: scene(q), v: { meeting: `${s}–${e}`, free: free.join(' '), busy: busy.length }, l: 'take', c: 'g', p: 1, t: tr(`${s}–${e} takes room ${room}`, `${s}–${e} ko room ${room} mila`), m: tr(`Room ${room} is the lowest free number. It will be free again at ${e}.`, `Room ${room} sabse chhota khaali number hai. Yeh ${e} par phir khaali hoga.`) }); free.shift(); }
+      else { const f = busy.shift(); room = f.room; start = f.end; end = f.end + e - s; busy.unshift(f); S.push({ s: scene(q), v: { meeting: `${s}–${e}`, free: 0, 'first end': f.end }, e: `${chip(f.end, 'a')} + (${chip(e, 'b')} − ${chip(s, 'b')}) = ${chip(end, 'g')}`, l: ['wait', 'take'], c: 'r', p: 2, t: tr(`No room at ${s}: wait until ${f.end}`, `${s} par room nahi: ${f.end} tak wait`), m: tr(`Room ${room} is free first. The meeting still lasts ${e - s}, so it now runs from ${start} to <b>${end}</b>.`, `Room ${room} sabse pehle khaali hoga. Meeting ab bhi ${e - s} lambi hai, isliye ${start} se <b>${end}</b> tak chalegi.`) }); busy.shift(); }
+      count[room]++; busy.push({ end, room, i: q.i }); busy.sort((a, b) => a.end - b.end || a.room - b.room); bars.push({ i: q.i, at: [start, end], room });
+    });
+    best = count.indexOf(Math.max(...count));
+    S.push({ s: scene(null, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Room ${best} was used most`, `Room ${best} sabse zyada chala`), m: tr(`Meetings per room: <b>${count.join(', ')}</b>. In a tie the lowest number wins.`, `Har room ki meetings: <b>${count.join(', ')}</b>. Barabar ho to chhota number jeetta hai.`) });
+    return S;
+  },
+  unit: tr('rooms checked', 'rooms check kiye'),
+  slow: { name: tr('Ask every room each time', 'Har baar har room se poochho'), big: 'O(m · n)', grow: (n) => n * 100, count: ({ n, v }) => n * v.length },
+  fast: { name: tr('Two heaps', 'Do heaps'), big: 'O(m log m)', grow: (n) => 2 * n * Math.log2(n), count: ({ v }) => 2 * v.length },
+  why: tr('With 2 rooms both are equal. With 100 rooms and 100,000 meetings the heaps save almost everything.', '2 rooms mein dono barabar hain. 100 rooms aur 100,000 meetings mein heaps lagbhag sab bacha lete hain.'),
+});
+</script>
+</body>
+</html>

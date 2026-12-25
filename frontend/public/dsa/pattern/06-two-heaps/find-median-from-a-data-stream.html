@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Median from a Data Stream · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Median from a Data Stream', time: 'O(log n)', space: 'O(n)',
+  problem: tr('Numbers arrive one by one. Give the middle value at any time.', 'Numbers ek-ek karke aate hain. Kabhi bhi beech ki value batao.'),
+  idea: {
+    title: tr('Two waiting rooms', 'Do waiting rooms'),
+    story: tr('Short people wait in room LOW, tall people in room HIGH. A newcomer always enters LOW first. Then the tallest person of LOW walks over to HIGH. If HIGH has more people now, its shortest one comes back. So the two doors always show the people in the middle.', 'Chhote log LOW room mein, lambe HIGH room mein. Naya insaan hamesha pehle LOW mein jata hai. Phir LOW ka sabse lamba HIGH mein chala jata hai. HIGH mein zyada log ho gaye to uska sabse chhota wapas aata hai. Isliye dono darwazon par hamesha beech ke log hote hain.'),
+    map: [[tr('Room LOW, tallest at the door', 'LOW room, darwaze par sabse lamba'), '<b class="ta">max-heap</b>'], [tr('Room HIGH, shortest at the door', 'HIGH room, darwaze par sabse chhota'), '<b class="tb">min-heap</b>'], [tr('People at the doors', 'Darwaze wale log'), tr('The <b class="tg">median</b>', '<b class="tg">Median</b>')]],
+    trick: tr('Send every number <b>through LOW into HIGH</b>. Then you never have to ask which side it belongs to.', 'Har number ko <b>LOW se hokar HIGH</b> mein bhejo. Phir kabhi poochna nahi padta ki woh kis side ka hai.'),
+    when: [tr('Median of growing data', 'Badhte data ka median'), tr('Many adds and many questions, mixed', 'Kai adds aur kai sawaal, mile-jule'), tr('Only the middle matters', 'Sirf beech wala matter karta hai')],
+    trap: tr('dividing by 2 with whole numbers. (1 + 2) / 2 is 1 in Java. Write <b>/ 2.0</b>.', 'poore numbers ko 2 se divide karna. Java mein (1 + 2) / 2 = 1 hota hai. <b>/ 2.0</b> likho.'),
+  },
+  legend: [['a', 'LOW'], ['b', 'HIGH'], ['y', tr('New number', 'Naya number')], ['g', 'Median']],
+  ask: tr('What is the next step?', 'Agla step kya hai?'),
+  choices: [[tr('Send it through', 'Hokar bhejo'), 'LOW → HIGH', 'b'], [tr('Give one back', 'Ek wapas do'), 'HIGH → LOW', 'a'], [tr('Read the median', 'Median padho'), tr('sizes are fine', 'sizes theek hain'), 'g']],
+  inputs: [{ key: 'values', label: tr('Numbers in order (1 to 7)', 'Numbers, order mein (1 se 7)'), value: '5, 9, 2, 7, 4' }],
+  parse: (r) => ({ q: ints(r.values, 'Numbers', 1, 7, -100000, 100000) }),
+  random: () => ({ values: randList(rand(4, 6), 1, 30).join(', ') }),
+  cam: { yaw: -.16, pitch: .55 },
+  code: `
+class MedianFinder {
+    Queue<Integer> low = new PriorityQueue<>(
+            Collections.reverseOrder());
+    Queue<Integer> high = new PriorityQueue<>();
+
+    public void addNum(int num) {
+        low.add(num);                      //@pass
+        high.add(low.poll());              //@pass
+        if (high.size() > low.size())      //@back
+            low.add(high.poll());          //@back
+    }
+    public double findMedian() {
+        if (low.size() > high.size())      //@read
+            return low.peek();             //@read
+        return (low.peek() + high.peek()) / 2.0; //@read
+    }
+}`,
+  run({ q }) {
+    const S = [], n = q.length, out = []; let low = [], high = [];
+    const sort = () => { low.sort((a, b) => q[b] - q[a] || a - b); high.sort((a, b) => q[a] - q[b] || a - b); }, item = (c) => (i) => [`v${i}`, q[i], c], half = Math.ceil(n / 2) + 1;
+    const scene = (wait, end) => [
+      ...Shelf('L', 'LOW', low.map(item(end && low.length >= high.length ? undefined : 'a')).map((t, k) => (end && !k ? [t[0], t[1], 'g'] : [t[0], t[1], 'a'])), { x: -.8, dir: -1, cols: half }), ...Shelf('H', 'HIGH', high.map((i, k) => [`v${i}`, q[i], end && !k && low.length === high.length ? 'g' : 'b']), { x: .8, cols: half, tone: 'b' }),
+      ...q.map((x, i) => i).filter((i) => i >= wait).map((i) => Box(`v${i}`, X(i, n, 1.02), 0, -2.3, q[i], i === wait ? 'y' : 'n', { h: .5, o: i === wait ? 1 : .55 })),
+      ...out.map((x, i) => Box(`m${i}`, X(i, n, 1.25), 0, 2.7, x, 'g', { w: 1.1, h: .4, d: .7 })), Text('mt', X(-1, n, 1.25) - .4, .1, 2.7, 'MEDIANS', 'g', { size: .28 }),
+    ];
+    const V = () => ({ 'low size': low.length, 'high size': high.length });
+    q.forEach((x, i) => {
+      const all = [...low, i].sort((a, b) => q[b] - q[a] || a - b), over = all[0];
+      S.push({ s: scene(i), v: { num: x, ...V() }, l: 'pass', c: 'b', p: 0, t: tr(`${x} arrives and enters LOW`, `${x} aaya aur LOW mein gaya`), m: over === i ? tr(`It is the largest in LOW, so it walks straight on to <b>HIGH</b>.`, `LOW mein yahi sabse bada hai, isliye seedha <b>HIGH</b> mein chala jata hai.`) : tr(`The largest in LOW is now ${q[over]}. That one goes to <b>HIGH</b>, and ${x} stays.`, `LOW mein sabse bada ab ${q[over]} hai. Woh <b>HIGH</b> mein jata hai, aur ${x} rehta hai.`) });
+      low.push(i); sort(); high.push(low.shift()); sort();
+      if (high.length > low.length) { S.push({ s: scene(i + 1), v: { num: x, ...V() }, e: `${chip(high.length, 'b')}${op('&gt;')}${chip(low.length, 'a')}`, l: 'back', c: 'a', p: 1, t: tr('HIGH has more people', 'HIGH mein zyada log hain'), m: tr(`Its smallest, <b>${q[high[0]]}</b>, comes back to LOW. LOW may have one more, HIGH never.`, `Uska sabse chhota, <b>${q[high[0]]}</b>, LOW mein wapas aata hai. LOW mein ek zyada chalega, HIGH mein kabhi nahi.`) }); low.push(high.shift()); sort(); }
+      const odd = low.length > high.length, a = q[low[0]], b = odd ? null : q[high[0]], med = odd ? a : (a + b) / 2;
+      S.push({ s: scene(i + 1, true), v: { ...V(), median: med }, e: odd ? chip(a, 'g') : `(${chip(a, 'a')} + ${chip(b, 'b')}) / 2 = ${chip(med, 'g')}`, l: 'read', c: 'g', p: 2, t: tr(`Median after ${i + 1} number${i ? 's' : ''}: ${med}`, `${i + 1} number ke baad median: ${med}`), m: odd ? tr('Odd count: the extra one in LOW stands exactly in the middle.', 'Odd ginti: LOW mein jo ek zyada hai woh theek beech mein hai.') : tr(`Even count: take the mean of both doors, ${a} and ${b}.`, `Even ginti: dono darwazon ka average, ${a} aur ${b}.`) });
+      out.push(med);
+    });
+    S.push({ s: scene(n, true), v: { answer: `[${out.join(', ')}]` }, l: 'read', c: 'g', t: tr('Ready at any moment', 'Har pal taiyaar'), m: tr(`Medians: <b>${out.join(', ')}</b>. Reading one costs O(1), because it is always at the doors.`, `Medians: <b>${out.join(', ')}</b>. Padhna O(1) hai, kyunki woh hamesha darwaze par hai.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Insert into a sorted list', 'Sorted list mein daalo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ q: { length: n } }) => (n * (n + 1)) / 2 },
+  fast: { name: tr('Two heaps', 'Do heaps'), big: 'O(n log n)', grow: (n) => 3 * Math.log2(n) * n, count: ({ q: { length: n } }) => { let c = 0; for (let i = 1; i <= n; i++) c += 1 + Math.floor(Math.log2(i)); return c; } },
+  why: tr('A sorted list has to push many numbers aside for each new one. A heap repairs only one short path.', 'Sorted list mein har naye number ke liye kai numbers khiskaane padte hain. Heap sirf ek chhota raasta theek karta hai.'),
+});
+</script>
+</body>
+</html>

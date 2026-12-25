@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Right Interval · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Right Interval', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('For each interval find the one with the smallest start that is not before its end.', 'Har interval ke liye sabse chhote start wala interval jo uske end se pehle na ho.'),
+  idea: {
+    title: tr('Changing trains', 'Train badalna'),
+    story: tr('Each train departs and arrives at a fixed time. When you arrive, you take the first train that has not left yet. Handle the arrivals from early to late. Trains that departed before this arrival are gone for all later arrivals too, so cross them off for good.', 'Har train ka chalne aur pahunchne ka time fixed hai. Pahunch kar tum pehli aisi train lete ho jo abhi nikli nahi. Pahunchne walon ko jaldi se der tak dekho. Jo train nikal chuki, woh baad walon ke liye bhi nikal chuki, isliye hamesha ke liye kaato.'),
+    map: [[tr('Next arrival', 'Agla pahunchna'), tr('<b class="tb">ends</b>: min-heap by end', '<b class="tb">ends</b>: end ka min-heap')], [tr('Next departure', 'Agli train'), tr('<b class="ta">starts</b>: min-heap by start', '<b class="ta">starts</b>: start ka min-heap')], [tr('Train has left', 'Train nikal gayi'), tr('start &lt; end: <b class="tr">poll</b>', 'start &lt; end: <b class="tr">poll</b>')]],
+    trick: tr('Because the ends only grow, a start that is <b>too early once is too early forever</b>. Do not poll the match, others may use it too.', 'Ends sirf badhte hain, isliye jo start <b>ek baar jaldi hai woh hamesha jaldi</b> hai. Match ko poll mat karo, doosre bhi use kar sakte hain.'),
+    when: [tr('Next start after an end', 'End ke baad agla start'), tr('Answers in the original order', 'Answer original order mein'), tr('Two orders of the same items', 'Same items ke do order')],
+    trap: tr('forgetting that an interval with equal start and end can be <b>its own</b> right interval.', 'bhool jana ki jiska start aur end same hai woh <b>khud apna</b> right interval ho sakta hai.'),
+  },
+  legend: [['b', tr('Arriving now', 'Abhi pahuncha')], ['a', tr('Next departure', 'Agli train')], ['g', tr('Found', 'Mil gaya')]],
+  ask: tr('Compare the tops of both heaps.', 'Dono heaps ke top compare karo.'),
+  choices: [[tr('Already gone', 'Nikal gayi'), 'start < end', 'r'], [tr('Take this one', 'Yahi lo'), 'start ≥ end', 'g'], ['−1', tr('no start left', 'koi start nahi'), 'n']],
+  inputs: [{ key: 'intervals', label: tr('Intervals start-end (1 to 6)', 'Intervals start-end (1 se 6)'), value: '3-6, 1-3, 7-9, 2-4, 5-7' }],
+  parse(r) { const v = ranges(r.intervals, 'Intervals', 1, 6, 999); if (new Set(v.map((x) => x[0])).size < v.length) throw bad('All starts must be different.', 'Saare starts alag hone chahiye.'); return { v }; },
+  random: () => ({ intervals: shuffle(Array.from({ length: 12 }, (_, i) => i + 1)).slice(0, rand(4, 6)).map((s) => `${s}-${s + rand(1, 5)}`).join(', ') }),
+  cam: { yaw: -.18, pitch: .75 },
+  code: `
+int[] findRightInterval(int[][] intervals) {
+    var ends = new PriorityQueue<Integer>((a, b) ->
+            intervals[a][1] - intervals[b][1]);
+    var starts = new PriorityQueue<Integer>((a, b) ->
+            intervals[a][0] - intervals[b][0]);
+    for (int i = 0; i < intervals.length; i++) {
+        ends.add(i);                       //@init
+        starts.add(i);                     //@init
+    }
+    int[] out = new int[intervals.length];
+    while (!ends.isEmpty()) {
+        int i = ends.poll();
+        int end = intervals[i][1];
+        while (!starts.isEmpty()           //@gone
+            && intervals[starts.peek()][0] < end) //@gone
+            starts.poll();                 //@gone
+        out[i] = starts.isEmpty() ? -1     //@none
+                : starts.peek();           //@take
+    }
+    return out;                            //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, T = TimeLine(v.flat(), 9), by = (k) => v.map((_, i) => i).sort((a, b) => v[a][k] - v[b][k] || a - b), ends = by(1), starts = by(0), out = Array(n).fill(null);
+    const scene = (i, hit, end) => [
+      ...v.map((r, j) => T.bar(`r${j}`, r, (j - n) * 1.02 + .2, j === hit ? 'g' : j === i ? 'b' : 'n')), ...v.map((_, j) => Text(`l${j}`, -5.4, .1, (j - n) * 1.02 + .2, `#${j}`, 'm', { size: .34 })),
+      ...v.map((_, j) => Text(`o${j}`, 5.7, .1, (j - n) * 1.02 + .2, out[j] === null ? '→ ?' : `→ ${out[j]}`, out[j] === null ? 'm' : end ? 'g' : 'p', { size: .38 })), i !== undefined && Tile('now', T.x(v[i][1]), (1 - n) / 2 - .3, .12, n * 1.02 + .3, 'b'), ...T.axis(.55),
+      ...Shelf('E', 'ENDS', ends.map((j) => [`e${j}`, v[j][1], 'b', `#${j}`]), { x: -.8, z: 2.3, dir: -1, cols: n, w: .98, tone: 'b' }), ...Shelf('S', 'STARTS', starts.map((j) => [`s${j}`, v[j][0], 'a', `#${j}`]), { x: .8, z: 2.3, cols: n, w: .98 }),
+    ];
+    S.push({ s: scene(), v: { n }, l: 'init', c: 'n', t: tr('Every interval goes into both heaps', 'Har interval dono heaps mein'), m: tr('ENDS shows who arrives first. STARTS shows what departs first. The small number is the index.', 'ENDS batata hai kaun pehle pahunchta hai. STARTS batata hai kya pehle chalta hai. Chhota number index hai.') });
+    while (ends.length) {
+      const i = ends[0], e = v[i][1], gone = starts.filter((j) => v[j][0] < e), V = () => ({ interval: `#${i}`, end: e, start: starts.length ? v[starts[0]][0] : '–' }), eq = (sign) => (starts.length ? `${op('start')}${chip(v[starts[0]][0], 'a')}${op(sign)}${chip(e, 'b')}${op('end')}` : '');
+      if (gone.length) { const g = gone.map((j) => v[j][0]).join(', '); S.push({ s: scene(i), v: V(), e: eq('&lt;'), l: 'gone', c: 'r', p: 0, t: tr(`#${i} ends at ${e}: earlier starts are gone`, `#${i} ka end ${e}: pehle ke starts gaye`), m: tr(`Remove start ${g}. No later end can use ${gone.length > 1 ? 'them' : 'it'} either.`, `Start ${g} hatao. Baad ke kisi end ke kaam bhi nahi aayega.`) }); starts.splice(0, gone.length); }
+      const j = starts[0];
+      S.push(j === undefined ? { s: scene(i), v: V(), l: 'none', c: 'n', p: 2, t: tr(`#${i} finds nothing: −1`, `#${i} ko kuch nahi mila: −1`), m: tr(`No interval starts at ${e} or later. The heap STARTS is empty.`, `${e} par ya baad mein koi interval shuru nahi hota. STARTS heap khaali hai.`) }
+        : { s: scene(i), v: V(), e: eq('≥'), l: 'take', c: 'g', p: 1, t: tr(`#${i} takes #${j}`, `#${i} ko #${j} mila`), m: tr(`${v[j][0]} is the smallest start from ${e} on. #${j} stays in the heap, because others may need it.`, `${e} se aage sabse chhota start ${v[j][0]} hai. #${j} heap mein rehta hai, doosron ko bhi chahiye ho sakta hai.`) });
+      out[i] = j ?? -1; ends.shift();
+    }
+    S.push({ s: scene(undefined, undefined, true), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('All answers are in place', 'Saare answers apni jagah'), m: tr(`<b>[${out.join(', ')}]</b>. The index kept each answer at its original place.`, `<b>[${out.join(', ')}]</b>. Index ki wajah se har answer apni original jagah par hai.`) });
+    return S;
+  },
+  unit: tr('intervals checked', 'intervals check kiye'),
+  slow: { name: tr('Check all for each one', 'Har ek ke liye sab dekho'), big: 'O(n²)', grow: (n) => n * n, count: ({ v }) => v.length * v.length },
+  fast: { name: tr('Two heaps', 'Do heaps'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ v }) => 2 * v.length },
+  why: tr('Each start is removed at most once, so all while loops together make only n steps.', 'Har start zyada se zyada ek baar hatta hai, isliye saare while loops milkar sirf n steps karte hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Largest Number After Digit Swaps by Parity · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Largest Number After Swaps by Parity', time: 'O(d log d)', space: 'O(d)',
+  problem: tr('Odd digits may swap with odd ones, even with even ones. Make the largest number.', 'Odd digit sirf odd se, even sirf even se badal sakta hai. Sabse bada number banao.'),
+  idea: {
+    title: tr('A fruit stand with fixed boxes', 'Fixed dabbon wala fruit stall'),
+    story: tr('On the stand some boxes are for mangoes and some for apples. That cannot change. But the seller may choose which mango lies in which mango box. Customers look at the left first, so he puts the best mango into the first mango box and the best apple into the first apple box.', 'Stall par kuch dabbe aam ke hain, kuch seb ke. Yeh nahi badalta. Par kaunsa aam kis aam wale dabbe mein ho, yeh seller chunta hai. Customer pehle left dekhte hain, isliye sabse achha aam pehle aam wale dabbe mein, aur sabse achha seb pehle seb wale mein.'),
+    map: [[tr('Mango or apple box', 'Aam ya seb ka dabba'), tr('Odd or even place', 'Odd ya even jagah')], [tr('Best mango, best apple', 'Sabse achha aam, seb'), tr('Tops of the <b class="tb">odd</b> and <b class="ta">even</b> max-heaps', '<b class="tb">odd</b> aur <b class="ta">even</b> max-heap ke tops')], [tr('Left place first', 'Pehle left jagah'), tr('It is worth the most', 'Uski value sabse zyada hai')]],
+    trick: tr('Any number of swaps means: inside each group <b>every order</b> is possible. So simply take the largest one that is left.', 'Kitne bhi swaps ka matlab: har group mein <b>koi bhi order</b> ho sakta hai. Isliye bas jo sabse bada bacha hai woh lo.'),
+    when: [tr('Swaps only inside a group', 'Swap sirf group ke andar'), tr('Largest or smallest number', 'Sabse bada ya chhota number'), tr('As many swaps as you like', 'Jitne chaho utne swaps')],
+    trap: tr('looking at even and odd <b>positions</b>. The digit itself decides, not its index.', 'even aur odd <b>position</b> dekhna. Digit khud decide karta hai, index nahi.'),
+  },
+  legend: [['b', 'odd'], ['a', 'even'], ['y', tr('This place', 'Yeh jagah')]],
+  ask: tr('From which heap does this place take its digit?', 'Yeh jagah kis heap se digit legi?'),
+  choices: [[tr('Odd heap', 'Odd heap'), '1 3 5 7 9', 'b'], [tr('Even heap', 'Even heap'), '0 2 4 6 8', 'a']],
+  inputs: [{ key: 'num', label: tr('Number (1 to 1000000000)', 'Number (1 se 1000000000)'), value: '65875' }],
+  parse: (r) => ({ num: int(r.num, 'num', 1, 1000000000) }),
+  random: () => ({ num: String(rand(10000, 9999999)) }),
+  cam: { yaw: -.16, pitch: .58 },
+  code: `
+int largestInteger(int num) {
+    char[] digits = String.valueOf(num).toCharArray();
+    var odd = new PriorityQueue<Character>(
+            Collections.reverseOrder());
+    var even = new PriorityQueue<Character>(
+            Collections.reverseOrder());
+    for (char d : digits)                  //@split
+        (d % 2 == 0 ? even : odd).add(d);  //@split
+
+    for (int i = 0; i < digits.length; i++) {
+        if (digits[i] % 2 == 0)
+            digits[i] = even.poll();       //@even
+        else
+            digits[i] = odd.poll();        //@odd
+    }
+    return Integer.parseInt(new String(digits)); //@done
+}`,
+  run({ num }) {
+    const S = [], d = [...String(num)].map(Number), n = d.length, out = [], tone = (x) => (x % 2 ? 'b' : 'a'), heap = [[], []];
+    const scene = (i, before, end) => [
+      Text('it', X(-1, n) - .3, .1, -2.4, 'NUM', 'm', { size: .32 }), ...d.map((x, j) => Box(`n${j}`, X(j, n), 0, -2.4, x, j === i ? 'y' : tone(x), { h: .5, o: i === undefined || j >= i ? 1 : .5 })),
+      ...(before ? [] : [...Shelf('O', 'ODD', heap[1].map((j) => [`d${j}`, d[j], 'b']), { x: -.8, dir: -1, cols: Math.max(2, d.filter((x) => x % 2).length), tone: 'b' }), ...Shelf('E', 'EVEN', heap[0].map((j) => [`d${j}`, d[j], 'a']), { x: .8, cols: Math.max(2, d.filter((x) => x % 2 === 0).length) })]),
+      Text('ot', X(-1, n) - .3, .1, 2.5, 'OUT', 'g', { size: .32 }), ...d.map((x, j) => Tile(`p${j}`, X(j, n), 2.5, .98, .98, tone(x))), ...out.map((j, k) => Box(`d${j}`, X(k, n), 0, 2.5, d[j], end ? 'g' : tone(d[j]), { h: .5 })),
+    ];
+    S.push({ s: scene(undefined, true), v: { num }, l: 'split', c: 'n', t: tr('Each place keeps its kind', 'Har jagah apni kism rakhti hai'), m: tr('Orange places always hold odd digits, teal ones always even digits. Put the digits into two max-heaps.', 'Orange jagah mein hamesha odd digit, teal mein hamesha even. Digits ko do max-heaps mein daalo.') });
+    d.forEach((x, j) => heap[x % 2 ? 1 : 0].push(j)); heap.forEach((h) => h.sort((a, b) => d[b] - d[a] || a - b));
+    d.forEach((x, i) => {
+      const h = heap[x % 2 ? 1 : 0], top = d[h[0]];
+      S.push({ s: scene(i), v: { i, digit: x, odd: heap[1].length, even: heap[0].length }, l: x % 2 ? 'odd' : 'even', c: tone(x), p: x % 2 ? 0 : 1, t: x % 2 ? tr(`${x} is odd: take ${top}`, `${x} odd hai: ${top} lo`) : tr(`${x} is even: take ${top}`, `${x} even hai: ${top} lo`), m: top === x ? tr(`${top} is the largest one left in this heap. The digit here stays the same.`, `${top} is heap mein sabse bada bacha hai. Yahan digit wahi rehta hai.`) : tr(`${top} is the largest one left in this heap, so it goes here instead of ${x}.`, `${top} is heap mein sabse bada bacha hai, isliye ${x} ki jagah yeh aata hai.`) });
+      out.push(h.shift());
+    });
+    const ans = Number(out.map((j) => d[j]).join(''));
+    S.push({ s: scene(n, false, true), v: { answer: ans }, l: 'done', c: 'g', t: tr(`Largest number: ${ans}`, `Sabse bada number: ${ans}`), m: tr('Every place got the largest digit it was allowed to have, from left to right.', 'Left se right, har jagah ko sabse bada allowed digit mila.') });
+    return S;
+  },
+  unit: tr('digits compared', 'digits compare kiye'),
+  slow: { name: tr('For each place search to the right', 'Har jagah right mein dhoondo'), big: 'O(d²)', grow: (n) => n * n / 2, count: ({ num }) => { const d = String(num).length; return (d * (d + 1)) / 2; } },
+  fast: { name: tr('Two max-heaps', 'Do max-heaps'), big: 'O(d log d)', grow: (n) => 2 * n * Math.log2(n), count: ({ num }) => 2 * String(num).length },
+  why: tr('With at most 10 digits both are fast. The heap shows the idea most clearly and also works for very long numbers.', '10 digits tak dono tez hain. Heap idea ko sabse saaf dikhata hai aur bahut lambe numbers par bhi chalta hai.'),
+});
+</script>
+</body>
+</html>

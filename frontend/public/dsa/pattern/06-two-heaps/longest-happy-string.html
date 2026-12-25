@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Happy String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Happy String', time: 'O(a + b + c)', space: 'O(1)',
+  problem: tr('Build the longest string from a, b, c without three equal letters in a row.', 'a, b, c se sabse lambi string banao, bina teen same letters ek saath.'),
+  idea: {
+    title: tr('Beads on a string', 'Dhaage mein moti'),
+    story: tr('You thread beads of three colours. Three of the same colour in a row are forbidden. Always take a bead from the fullest bowl, because that one is the hardest to use up. Only if it would be the third in a row, take one bead from the second fullest bowl.', 'Tum teen rang ke moti pirote ho. Ek rang ke teen lagataar mana hain. Hamesha sabse bhari katori se lo, kyunki usi ko khatam karna sabse mushkil hai. Sirf jab teesra lagataar ho, tab doosri sabse bhari katori se ek lo.'),
+    map: [[tr('Fullest bowl', 'Sabse bhari katori'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')], [tr('Third in a row', 'Teesra lagataar'), tr('Take the <b class="tp">second</b> instead', '<b class="tp">Doosri</b> se lo')], [tr('No second bowl', 'Doosri katori nahi'), tr('<b class="tr">Stop</b>', '<b class="tr">Ruko</b>')]],
+    trick: tr('Greedy with a heap: use the <b>most frequent</b> letter whenever it is allowed. The others serve as separators.', 'Heap ke saath greedy: jab bhi allowed ho <b>sabse zyada bacha</b> letter lo. Baaki letters beech mein rok ka kaam karte hain.'),
+    when: [tr('Equal things must not stand together', 'Same cheezein saath na hon'), tr('Use up as much as possible', 'Jitna ho sake use karo'), tr('The counts change after each step', 'Har step ke baad counts badalte hain')],
+    trap: tr('forgetting to put the blocked letter back. It is needed again right after the separator.', 'ruke hue letter ko wapas na daalna. Rok ke turant baad wahi chahiye.'),
+  },
+  legend: [['a', 'a'], ['b', 'b'], ['p', 'c']],
+  ask: tr('From which bowl comes the next bead?', 'Agla moti kis katori se?'),
+  choices: [[tr('Fullest bowl', 'Sabse bhari'), tr('top of the heap', 'heap ka top'), 'a'], [tr('Second bowl', 'Doosri'), tr('top would be the third', 'top teesra hota'), 'p'], [tr('Stop', 'Ruko'), tr('no second bowl', 'doosri nahi hai'), 'r']],
+  inputs: ['a', 'b', 'c'].map((key, i) => ({ key, label: tr(`${key} (0 to 7)`, `${key} (0 se 7)`), value: ['1', '2', '7'][i] })),
+  parse(r) { const q = { a: int(r.a, 'a', 0, 7), b: int(r.b, 'b', 0, 7), c: int(r.c, 'c', 0, 7) }, s = q.a + q.b + q.c; if (!s || s > 14) throw bad('Use 1 to 14 letters in total.', 'Total 1 se 14 letters lo.'); return q; },
+  random() { const x = shuffle([rand(4, 7), rand(0, 3), rand(1, 3)]); return { a: String(x[0]), b: String(x[1]), c: String(x[2]) }; },
+  cam: { yaw: -.18, pitch: .5 }, pace: 1700,
+  code: `
+String longestDiverseString(int a, int b, int c) {
+    var heap = new PriorityQueue<int[]>(
+            (x, y) -> y[1] - x[1]);        //@init
+    if (a > 0) heap.add(new int[] {'a', a}); //@init
+    if (b > 0) heap.add(new int[] {'b', b}); //@init
+    if (c > 0) heap.add(new int[] {'c', c}); //@init
+    var out = new StringBuilder();
+    while (!heap.isEmpty()) {
+        int[] top = heap.poll();
+        String twice = "" + (char) top[0] + (char) top[0];
+        if (!out.toString().endsWith(twice)) {
+            out.append((char) top[0]);     //@top
+            top[1]--;                      //@top
+        } else {
+            if (heap.isEmpty()) break;     //@stop
+            int[] second = heap.poll();    //@second
+            out.append((char) second[0]);  //@second
+            if (--second[1] > 0) heap.add(second); //@second
+        }
+        if (top[1] > 0) heap.add(top);
+    }
+    return out.toString();                 //@done
+}`,
+  run(q) {
+    const S = [], tone = { a: 'a', b: 'b', c: 'p' }, left = { ...q }, total = q.a + q.b + q.c; let out = '';
+    const heap = () => Object.keys(left).filter((k) => left[k]).sort((x, y) => left[y] - left[x] || (x < y ? -1 : 1));
+    const scene = (end) => { const h = heap(); return [
+      ...['a', 'b', 'c'].flatMap((k) => { const at = h.indexOf(k), x = X(at < 0 ? 3 : at, 3, 2.2); return at < 0 ? [] : [Box(`h${k}`, x, 0, -1.2, k, tone[k], { w: 1.3, h: .5 + left[k] * .3 }), Text(`w${k}`, x, 0, -.2, `${left[k]} left`, tone[k], { size: .36 })]; }), h.length > 0 && Pin('top', X(0, 3, 2.2), .5 + left[h[0]] * .3, -1.2, 'FULLEST', 'g'),
+      ...[...out].map((k, i) => Ball(`o${i}`, X(i, Math.max(total, 8), .95), 0, 2, k, end ? 'g' : tone[k])), Tile('str', 0, 2, Math.max(total, 8) * .95 + .2, 1.1, end ? 'g' : 'n'),
+    ]; };
+    const V = () => ({ a: left.a, b: left.b, c: left.c });
+    S.push({ s: scene(), v: V(), l: 'init', c: 'n', t: tr('Three bowls, the fullest first', 'Teen katoriyan, sabse bhari pehle'), m: tr(`${total} letters in total. The question is whether all of them can be used.`, `Total ${total} letters. Sawaal hai ki sab use ho payenge ya nahi.`) });
+    for (;;) {
+      const h = heap(); if (!h.length) break;
+      const x = h[0], blocked = out.endsWith(x + x), y = h[1];
+      if (blocked && !y) { S.push({ s: scene(), v: V(), l: 'stop', c: 'r', p: 2, t: tr(`Only ${x} is left, and it is blocked`, `Sirf ${x} bacha, aur woh ruka hua hai`), m: tr(`The string ends with ${x}${x}. Nothing can separate, so ${left[x]} letter${left[x] > 1 ? 's stay' : ' stays'} unused.`, `String ${x}${x} par khatam hai. Beech mein daalne ko kuch nahi, isliye ${left[x]} letter bach jata hai.`) }); break; }
+      const k = blocked ? y : x;
+      S.push({ s: scene(), v: V(), l: blocked ? 'second' : 'top', c: blocked ? 'p' : 'a', p: blocked ? 1 : 0, t: blocked ? tr(`${x}${x}${x} is forbidden, take ${k}`, `${x}${x}${x} mana hai, ${k} lo`) : tr(`Take ${k} from the fullest bowl`, `Sabse bhari katori se ${k} lo`), m: blocked ? tr(`The string ends with ${x}${x}. One ${k} separates them, then ${x} is allowed again.`, `String ${x}${x} par khatam hai. Ek ${k} beech mein, phir ${x} allowed hai.`) : tr(`${left[k]} of them ${left[k] > 1 ? 'are' : 'is'} left${h[1] ? `, more than or as many as any other` : ''}. The string becomes <b>${out}${k}</b>.`, `${left[k]} bache hain${h[1] ? ', baaki sabse zyada ya barabar' : ''}. String ban jati hai <b>${out}${k}</b>.`) });
+      out += k; left[k]--;
+    }
+    const rest = total - out.length;
+    S.push({ s: scene(true), v: { answer: out }, l: 'done', c: 'g', t: tr(`Length ${out.length}`, `Length ${out.length}`), m: tr(`<b>${out}</b>. ${rest ? `${rest} could not be used without three in a row.` : 'Every letter was used, longer is impossible.'}`, `<b>${out}</b>. ${rest ? `${rest} use nahi ho saka bina teen lagataar ke.` : 'Har letter use hua, isse lambi ho hi nahi sakti.'}`) });
+    return S;
+  },
+  unit: tr('letters tried', 'letters aazmaye'),
+  slow: { name: tr('Try all strings', 'Saari strings aazmao'), big: 'O(3ⁿ)', grow: (n) => 3 ** Math.min(n, 60), count: ({ a, b, c }) => 3 ** (a + b + c) },
+  fast: { name: tr('Greedy with a heap', 'Heap ke saath greedy'), big: 'O(n)', grow: (n) => 2 * n, count: (_, s) => String(s.at(-1).v.answer).length },
+  why: tr('The heap has at most three entries, so each step takes constant time.', 'Heap mein zyada se zyada teen entries hain, isliye har step constant time ka hai.'),
+});
+</script>
+</body>
+</html>

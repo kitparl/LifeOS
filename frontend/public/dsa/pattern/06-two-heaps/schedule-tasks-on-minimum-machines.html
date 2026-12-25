@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Schedule Tasks on Minimum Machines · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Tasks on Minimum Machines', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('How few machines are enough to run all tasks at their fixed times?', 'Saare tasks apne time par chalane ko kam se kam kitni machines chahiye?'),
+  idea: {
+    title: tr('Washing machines in a laundry', 'Laundry ki washing machines'),
+    story: tr('Customers come at fixed times. Before each one starts, take out all laundry that is finished. Then the new customer switches on a machine. Count how many are running. The largest count of the day is the number of machines the shop needs.', 'Customers tay time par aate hain. Har ek se pehle jo dhulai ho chuki use nikaal lo. Phir naya customer machine chalata hai. Gino kitni chal rahi hain. Din ki sabse badi ginti utni hi machines dukaan ko chahiye.'),
+    map: [[tr('Customers by time', 'Time se customers'), tr('<b>Sort</b> by start', 'Start se <b>sort</b>')], [tr('Running machines', 'Chalti machines'), tr('<b class="ta">busy</b>: min-heap of end times', '<b class="ta">busy</b>: end times ka min-heap')], [tr('Busiest moment', 'Sabse busy pal'), '<b class="tg">most</b>']],
+    trick: tr('The machine that finishes first is on <b>top</b>. If even that one is still running, none is free.', 'Jo machine pehle khatam hogi woh <b>top</b> par hai. Woh bhi chal rahi hai to koi khaali nahi.'),
+    when: [tr('Largest number of things at the same time', 'Ek saath sabse zyada cheezein'), tr('Fixed start and end times', 'Start aur end time fixed'), tr('Machines, rooms, staff, servers', 'Machines, rooms, staff, servers')],
+    trap: tr('using &lt; instead of &lt;=. A task ending at 4 frees its machine for a task starting at 4.', '&lt;= ki jagah &lt; likhna. 4 par khatam task apni machine 4 par shuru wale ko de deta hai.'),
+  },
+  legend: [['b', tr('Next task', 'Agla task')], ['a', tr('Running', 'Chal raha')], ['m', tr('Finished', 'Khatam')]],
+  ask: tr('Look at the top of BUSY. What now?', 'BUSY ka top dekho. Ab kya?'),
+  choices: [[tr('Free the machine', 'Machine khaali karo'), 'end ≤ start', 'p'], [tr('Start the task', 'Task shuru karo'), tr('top still runs', 'top abhi chal raha'), 'a']],
+  inputs: [{ key: 'tasks', label: tr('Tasks start-end (1 to 7)', 'Tasks start-end (1 se 7)'), value: '1-7, 2-5, 4-6, 6-9, 8-10, 9-11' }],
+  parse: (r) => ({ v: ranges(r.tasks, 'Tasks', 1, 7, 999, 1) }),
+  random: () => ({ tasks: Array.from({ length: rand(5, 7) }, () => { const s = rand(0, 12); return `${s}-${s + rand(1, 6)}`; }).join(', ') }),
+  cam: { yaw: -.2, pitch: .75 },
+  code: `
+int minimumMachines(int[][] tasks) {
+    Arrays.sort(tasks, (a, b) -> a[0] - b[0]); //@sort
+    Queue<Integer> busy = new PriorityQueue<>();
+    int most = 0;
+    for (int[] task : tasks) {
+        while (!busy.isEmpty()             //@free
+                && busy.peek() <= task[0]) //@free
+            busy.poll();                   //@free
+        busy.add(task[1]);                 //@start
+        most = Math.max(most, busy.size()); //@start
+    }
+    return most;                           //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, T = TimeLine(v.flat()), all = v.map((r, i) => ({ r, i })), order = [...all].sort((a, b) => a.r[0] - b.r[0]), busy = [], over = new Set(); let most = 0;
+    const cols = Math.min(6, n);
+    const scene = (list, cur, end) => [
+      ...list.map(({ r, i }, row) => T.bar(`r${i}`, r, (row - n) * 1.02 + .3, i === cur ? 'b' : busy.some((q) => q.i === i) ? 'a' : 'n', { o: over.has(i) ? .35 : 1 })), ...T.axis(.6),
+      cur !== undefined && Tile('now', T.x(v[cur][0]), (1 - n) / 2 - .1, .14, n * 1.02 + .6, 'b'),
+      ...Shelf('B', 'BUSY: end times', busy.map((q) => [`b${q.i}`, q.r[1], 'a']), { x: -4.6, z: 2, cols: Math.max(cols, busy.length) }), Box('most', 4.2, 0, 2, `most ${most}`, end ? 'g' : 'p', { w: 2, h: .7 }),
+    ];
+    S.push({ s: scene(all), v: { tasks: n }, l: 'sort', c: 'n', t: tr('Sort the tasks by start', 'Tasks ko start se sort karo'), m: tr('Then time only runs forward, and a finished machine never has to be looked at again.', 'Tab time sirf aage chalta hai, aur khatam machine ko phir dekhna nahi padta.') });
+    for (const { r, i } of order) {
+      while (busy.length && busy[0].r[1] <= r[0]) {
+        const q = busy[0]; S.push({ s: scene(order, i), v: { time: r[0], top: q.r[1], running: busy.length }, e: `${op('end')}${chip(q.r[1], 'a')}${op('≤')}${chip(r[0], 'b')}${op('start')}`, l: 'free', c: 'p', p: 0, t: tr(`Task ${q.r.join('–')} is finished`, `Task ${q.r.join('–')} khatam hai`), m: tr(`It is ${r[0]} o’clock now. Take ${q.r[1]} off the heap: this machine is free again.`, `Ab ${r[0]} baje hain. Heap se ${q.r[1]} hatao: yeh machine phir khaali hai.`) });
+        busy.shift(); over.add(q.i);
+      }
+      const now = busy.length + 1, old = most;
+      S.push({ s: scene(order, i), v: { time: r[0], top: busy[0]?.r[1] ?? '–', running: busy.length }, e: busy.length ? `${op('end')}${chip(busy[0].r[1], 'a')}${op('&gt;')}${chip(r[0], 'b')}${op('start')}` : '', l: 'start', c: 'a', p: 1, t: tr(`Start ${r.join('–')}: ${now} running`, `${r.join('–')} shuru: ${now} chal rahi`), m: now > old ? tr(`Never before were ${now} running at once. So we need at least <b>${now}</b> machine${now > 1 ? 's' : ''}.`, `Pehle kabhi ${now} ek saath nahi chali. Isliye kam se kam <b>${now}</b> machine chahiye.`) : tr(`We already had ${old} at once, so ${now} is no problem.`, `Pehle hi ${old} ek saath chal chuki hain, isliye ${now} koi dikkat nahi.`) });
+      busy.push({ r, i }); busy.sort((a, b) => a.r[1] - b.r[1]); most = Math.max(most, now);
+    }
+    S.push({ s: scene(order, undefined, true), v: { answer: most }, l: 'done', c: 'g', t: tr(`${most} machine${most > 1 ? 's are' : ' is'} enough`, `${most} machine kaafi hain`), m: tr('At the busiest moment that many tasks overlap, so fewer would not do. At all other times this is enough.', 'Sabse busy pal mein itne tasks ek saath hain, isliye kam mein nahi chalega. Baaki time yeh kaafi hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Count overlaps for each task', 'Har task ke overlaps gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ v }) => v.length * v.length },
+  fast: { name: tr('Sort and one heap', 'Sort aur ek heap'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ v }) => 2 * v.length },
+  why: tr('Each task enters the heap once and leaves it at most once. Sorting costs O(n log n) too.', 'Har task heap mein ek baar aata hai aur zyada se zyada ek baar jata hai. Sorting bhi O(n log n) hai.'),
+});
+</script>
+</body>
+</html>

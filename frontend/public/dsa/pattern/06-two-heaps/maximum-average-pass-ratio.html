@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Average Pass Ratio · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Average Pass Ratio', time: 'O((n + e) log n)', space: 'O(n)',
+  problem: tr('Send extra top students into the classes so that the average pass ratio is largest.', 'Extra topper students ko classes mein bhejo taaki average pass ratio sabse bada ho.'),
+  idea: {
+    title: tr('Sugar in tea cups', 'Chai ke cup mein cheeni'),
+    story: tr('You have a few spoons of sugar and several cups. In a small cup with little sugar one spoon changes a lot. In a big or already sweet cup you hardly taste it. So give each spoon to the cup where it helps most <b>right now</b>.', 'Tumhare paas kuch chammach cheeni aur kai cup hain. Chhote feeke cup mein ek chammach bahut fark laata hai. Bade ya pehle se meethe cup mein pata bhi nahi chalta. Isliye har chammach us cup ko do jahan <b>abhi</b> sabse zyada fayda ho.'),
+    map: [[tr('Cup', 'Cup'), tr('A class: pass / total', 'Ek class: pass / total')], [tr('How much a spoon helps', 'Chammach ka fayda'), '<b class="tg">gain</b> = (p+1)/(t+1) − p/t'], [tr('Cup where it helps most', 'Jahan sabse zyada fayda'), tr('Top of the <b class="ta">max-heap</b>', '<b class="ta">Max-heap</b> ka top')]],
+    trick: tr('Compare the <b>gain</b>, not the ratio. After each student only one class changes, so only one heap entry is updated.', '<b>Gain</b> compare karo, ratio nahi. Har student ke baad sirf ek class badalti hai, isliye heap mein sirf ek entry badalti hai.'),
+    when: [tr('Share equal pieces one by one', 'Barabar tukde ek-ek karke baantna'), tr('Each further piece helps less', 'Har agla tukda kam fayda de'), tr('Maximise a sum or an average', 'Sum ya average ko max karna')],
+    trap: tr('always choosing the class with the lowest ratio. A huge class hardly changes with one student.', 'hamesha sabse kam ratio wali class lena. Bahut badi class ek student se mushkil se badalti hai.'),
+  },
+  legend: [['g', tr('Largest gain', 'Sabse bada gain')], ['a', tr('Pass ratio', 'Pass ratio')], ['y', tr('Extra student', 'Extra student')]],
+  ask: tr('Which class gains most from one student?', 'Ek student se kis class ko sabse zyada fayda?'),
+  choices: [],
+  inputs: [{ key: 'classes', label: tr('Classes pass-total (1 to 4)', 'Classes pass-total (1 se 4)'), value: '1-2, 3-5, 2-2' }, { key: 'extraStudents', label: tr('Extra students (1 to 6)', 'Extra students (1 se 6)'), value: '3' }],
+  parse(r) { const c = ranges(r.classes, 'Classes', 1, 4, 100000); if (c.some((x) => !x[0])) throw bad('In each class at least 1 student passes.', 'Har class mein kam se kam 1 student pass ho.'); return { c, e: int(r.extraStudents, 'extraStudents', 1, 6) }; },
+  random: () => ({ classes: Array.from({ length: rand(3, 4) }, () => { const t = rand(2, 10); return `${rand(1, t)}-${t}`; }).join(', '), extraStudents: String(rand(2, 5)) }),
+  cam: { yaw: -.18, pitch: .45 },
+  code: `
+double gain(double[] c) {
+    return (c[0] + 1) / (c[1] + 1) - c[0] / c[1]; //@gain
+}
+double maxAverageRatio(int[][] classes,
+                       int extraStudents) {
+    var heap = new PriorityQueue<double[]>(
+        (x, y) -> Double.compare(gain(y), gain(x)));
+    for (int[] c : classes)                //@init
+        heap.add(new double[] {c[0], c[1]}); //@init
+
+    while (extraStudents-- > 0) {
+        double[] best = heap.poll();       //@give
+        best[0]++;                         //@give
+        best[1]++;                         //@give
+        heap.add(best);                    //@give
+    }
+    double sum = 0;
+    for (double[] c : heap)                //@done
+        sum += c[0] / c[1];                //@done
+    return sum / classes.length;           //@done
+}`,
+  run({ c: start, e }) {
+    const S = [], n = start.length, c = start.map((x) => [...x]), gain = ([p, t]) => (p + 1) / (t + 1) - p / t, f = (x, d = 3) => String(+x.toFixed(d)), avg = () => c.reduce((s, [p, t]) => s + p / t, 0) / n; let left = e;
+    const ch = () => c.map(([p, t], i) => [`${p}/${t}`, `+${f(gain([p, t]))}`, ['a', 'b', 'p', 'y'][i]]);
+    const scene = (end) => { const w = 2; return [
+      ...c.flatMap(([p, t], i) => [Box(`t${i}`, X(i, n, w), 0, 0, null, 'n', { w: 1.2, h: 2.4, o: .22 }), Box(`c${i}`, X(i, n, w), 0, .02, f(p / t, 2), end ? 'g' : ['a', 'b', 'p', 'y'][i], { w: 1.14, h: Math.max(.5, (p / t) * 2.4), sub: `${p}/${t}` }), !end && Text(`g${i}`, X(i, n, w), .1, 1.6, `gain ${f(gain([p, t]))}`, 'g', { size: .32 })]),
+      ...Array.from({ length: left }, (_, i) => Ball(`x${e - left + i}`, X(i, left, 1), 0, 3, '★', 'y')), Text('avg', 0, 3.1, 0, `average ${f(avg())}`, end ? 'g' : 'm', { size: .42 }),
+    ]; };
+    S.push({ s: scene(), v: { classes: n, extra: e, average: f(avg()) }, l: ['init', 'gain'], c: 'n', t: tr('How much would one student help?', 'Ek student se kitna fayda hoga?'), m: tr('For every class compute the gain: the ratio with one more student minus the ratio now. All go into a max-heap.', 'Har class ka gain nikalo: ek aur student ke saath ratio minus abhi ka ratio. Sab max-heap mein jate hain.') });
+    while (left) {
+      const g = c.map(gain), i = g.indexOf(Math.max(...g)), [p, t] = c[i];
+      S.push({ s: scene(), ch: ch(), v: { class: `${p}/${t}`, gain: f(g[i]), left }, e: `${chip(`${p + 1}/${t + 1}`, 'g')} − ${chip(`${p}/${t}`, 'a')} = ${chip(f(g[i]), 'g')}`, l: 'give', c: 'g', p: i, t: tr(`Class ${i + 1} gains most`, `Class ${i + 1} ko sabse zyada fayda`), m: tr(`${p}/${t} becomes <b>${p + 1}/${t + 1}</b>. Its next gain is smaller, only ${f(gain([p + 1, t + 1]))}, so it may lose the top place.`, `${p}/${t} ban jata hai <b>${p + 1}/${t + 1}</b>. Iska agla gain kam hai, sirf ${f(gain([p + 1, t + 1]))}, isliye top jagah ja sakti hai.`) });
+      c[i] = [p + 1, t + 1]; left--;
+    }
+    S.push({ s: scene(true), v: { answer: avg() }, l: 'done', c: 'g', t: tr(`Best average: ${f(avg(), 5)}`, `Best average: ${f(avg(), 5)}`), m: tr(`Classes now: <b>${c.map((x) => x.join('/')).join(', ')}</b>. Each student went where the gain was largest.`, `Classes ab: <b>${c.map((x) => x.join('/')).join(', ')}</b>. Har student wahan gaya jahan gain sabse bada tha.`) });
+    return S;
+  },
+  unit: tr('gains compared', 'gains compare kiye'),
+  slow: { name: tr('Check all classes each time', 'Har baar saari classes dekho'), big: 'O(n · e)', grow: (n) => n * n, count: ({ c, e }) => c.length * e },
+  fast: { name: tr('Max-heap of gains', 'Gains ka max-heap'), big: 'O((n + e) log n)', grow: (n) => 2 * n * Math.log2(n), count: ({ c, e }) => c.length + e * Math.ceil(Math.log2(c.length + 1)) },
+  why: tr('For a few classes both are close. With 100,000 classes and students the heap is thousands of times faster.', 'Kam classes mein dono paas-paas hain. 100,000 classes aur students mein heap hazaaron guna tez hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Number of Events That Can Be Attended · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Number of Events', time: 'O(n log n + d)', space: 'O(n)',
+  problem: tr('Each event runs from its first to its last day. Attend one per day. How many can you see?', 'Har event pehle din se aakhri din tak chalta hai. Roz ek dekho. Kitne dekh sakte ho?'),
+  idea: {
+    title: tr('Films at the cinema', 'Cinema ki filmein'),
+    story: tr('You go to the cinema once a day. Every film runs only for some days. Which one today? The one that leaves the cinema first! The others can still be seen tomorrow. Films whose last day has passed are crossed off the list.', 'Tum roz ek baar cinema jate ho. Har film sirf kuch din chalti hai. Aaj kaunsi? Jo sabse pehle utarne wali hai! Baaki kal bhi dekh sakte ho. Jinka aakhri din nikal gaya unhe list se kaato.'),
+    map: [[tr('Films running now', 'Abhi chalti filmein'), tr('<b class="ta">min-heap</b> of last days', 'Aakhri dino ka <b class="ta">min-heap</b>')], [tr('Leaves the cinema first', 'Sabse pehle utregi'), tr('Top of the heap', 'Heap ka top')], [tr('Last day is over', 'Aakhri din nikal gaya'), tr('<b class="tr">poll</b> without counting', 'bina gine <b class="tr">poll</b>')]],
+    trick: tr('Decide only <b>for today</b>. The film with the earliest last day is the most urgent one.', 'Sirf <b>aaj</b> ka faisla lo. Jiska aakhri din sabse paas hai wahi sabse zaroori hai.'),
+    when: [tr('One thing per day', 'Roz ek kaam'), tr('Each has a deadline', 'Har ek ki deadline hai'), tr('Do as many as possible', 'Jitne zyada ho sakein')],
+    trap: tr('only sorting by start. A long film then takes the day that a short one needed, and the short one is missed.', 'sirf start se sort karke lena. Lambi film chhoti ka din le leti hai, aur chhoti chhoot jati hai.'),
+  },
+  legend: [['b', tr('Today', 'Aaj')], ['a', tr('In the heap', 'Heap mein')], ['g', tr('Seen', 'Dekh li')], ['r', tr('Missed', 'Chhoot gayi')]],
+  ask: tr('What happens on this day?', 'Is din kya hoga?'),
+  choices: [[tr('New ones start', 'Nayi shuru'), 'start = day', 'p'], [tr('Cross off', 'Kaato'), tr('last day < today', 'aakhri din < aaj'), 'r'], [tr('Go and see', 'Dekho'), tr('earliest last day', 'sabse paas ka aakhri din'), 'g']],
+  inputs: [{ key: 'events', label: tr('Events first-last (1 to 7)', 'Events pehla-aakhri (1 se 7)'), value: '1-4, 1-1, 2-2, 3-4, 1-2' }],
+  parse(r) { const v = ranges(r.events, 'Events', 1, 7, 20); if (v.some((x) => !x[0])) throw bad('Days start at 1.', 'Din 1 se shuru hote hain.'); return { v }; },
+  random: () => ({ events: Array.from({ length: rand(5, 6) }, () => { const s = rand(1, 5); return `${s}-${s + rand(0, 3)}`; }).join(', ') }),
+  cam: { yaw: -.18, pitch: .72 },
+  code: `
+int maxEvents(int[][] events) {
+    Arrays.sort(events, (a, b) -> a[0] - b[0]); //@sort
+    Queue<Integer> heap = new PriorityQueue<>();
+    int n = events.length, i = 0, seen = 0;
+    for (int day = 1; i < n || !heap.isEmpty(); day++) {
+        if (heap.isEmpty())                //@open
+            day = Math.max(day, events[i][0]); //@open
+        while (i < n && events[i][0] == day) //@open
+            heap.add(events[i++][1]);      //@open
+        while (!heap.isEmpty() && heap.peek() < day)
+            heap.poll();                   //@late
+        if (!heap.isEmpty()) {
+            heap.poll();                   //@see
+            seen++;                        //@see
+        }
+    }
+    return seen;                           //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, lo = Math.min(...v.map((r) => r[0])), hi = Math.max(...v.map((r) => r[1])), u = Math.min(1.5, 10 / (hi - lo + 1)), x = (d) => (d - (lo + hi) / 2) * u, sorted = v.map((r, i) => ({ r, i })).sort((a, b) => a.r[0] - b.r[0]), heap = [], seen = {}, late = new Set(); let i = 0, cnt = 0;
+    const scene = (day, end) => [
+      ...sorted.map(({ r, i: k }, row) => { const w = (r[1] - r[0] + 1) * u - .08; return Box(`r${k}`, x((r[0] + r[1]) / 2), 0, (row - n) * .98, null, late.has(k) ? 'r' : seen[k] ? 'n' : heap.some((h) => h.i === k) ? 'a' : 'n', { w, h: .32, d: .7, o: seen[k] || late.has(k) ? .55 : 1}); }),
+      ...sorted.map(({ r, i: k }, row) => Text(`l${k}`, x(lo) - u / 2 - .7, .1, (row - n) * .98, r.join('–'), late.has(k) ? 'r' : seen[k] ? 'g' : heap.some((h) => h.i === k) ? 'a' : 'm', { size: .38 })),
+      ...sorted.flatMap(({ i: k }, row) => (seen[k] ? [Ball(`s${k}`, x(seen[k]), .32, (row - n) * .98, '✓', 'g', { w: .6, h: .6, d: .6 })] : [])),
+      day !== undefined && Tile('today', x(day), -(n + 1) * .49, u, n * .98 + .1, 'b'), ...Array.from({ length: hi - lo + 1 }, (_, k) => Text(`d${k}`, x(lo + k), 0, .5, lo + k, day === lo + k ? 'b' : 'm', { size: day === lo + k ? .5 : .32 })),
+      ...Shelf('H', 'HEAP: last days', heap.map((h) => [`h${h.i}`, h.r[1], 'a']), { x: X(0, n + 2), z: 1.9, cols: n }), Box('seen', X(n + 1, n + 2), 0, 1.9, `${cnt} seen`, end ? 'g' : 'p', { w: 1.9, h: .7 }),
+    ];
+    S.push({ s: scene(), v: { events: n }, l: 'sort', c: 'n', t: tr('Sort by first day', 'Pehle din se sort'), m: tr('Then walk through the days. The heap holds the last day of every film that runs now.', 'Phir din-din chalo. Heap mein har chalti film ka aakhri din hota hai.') });
+    for (let day = 1; i < n || heap.length; day++) {
+      if (!heap.length) day = Math.max(day, sorted[i].r[0]);
+      const V = () => ({ day, heap: heap.length, seen: cnt }), fresh = sorted.slice(i).filter((e) => e.r[0] === day);
+      if (fresh.length) { S.push({ s: scene(day), v: V(), l: 'open', c: 'p', p: 0, t: tr(`Day ${day}: ${fresh.length} new`, `Din ${day}: ${fresh.length} nayi`), m: tr(`Put the last day${fresh.length > 1 ? 's' : ''} ${fresh.map((e) => e.r[1]).join(', ')} into the heap. The smallest one is on top.`, `Aakhri din ${fresh.map((e) => e.r[1]).join(', ')} heap mein daalo. Sabse chhota top par hota hai.`) }); heap.push(...fresh); heap.sort((a, b) => a.r[1] - b.r[1]); i += fresh.length; }
+      const old = heap.filter((e) => e.r[1] < day);
+      if (old.length) { S.push({ s: scene(day), v: V(), e: `${op('last')}${chip(old[0].r[1], 'a')}${op('&lt;')}${chip(day, 'b')}${op('day')}`, l: 'late', c: 'r', p: 1, t: tr(`Day ${day}: ${old.length} missed`, `Din ${day}: ${old.length} chhoot gayi`), m: tr(`${old.map((e) => e.r.join('–')).join(', ')} is over. On each of its days something more urgent was on.`, `${old.map((e) => e.r.join('–')).join(', ')} khatam. Uske har din kuch zyada zaroori tha.`) }); heap.splice(0, old.length); old.forEach((e) => late.add(e.i)); }
+      if (heap.length) { const e = heap[0]; S.push({ s: scene(day), v: V(), l: 'see', c: 'g', p: 2, t: tr(`Day ${day}: see ${e.r.join('–')}`, `Din ${day}: ${e.r.join('–')} dekho`), m: heap.length > 1 ? tr(`Its last day ${e.r[1]} is the earliest. The other ${heap.length - 1} can wait at least as long.`, `Iska aakhri din ${e.r[1]} sabse paas hai. Baaki ${heap.length - 1} kam se kam utna ruk sakti hain.`) : tr(`It is the only one that runs today. That makes ${cnt + 1}.`, `Aaj sirf yahi chal rahi hai. Ab ${cnt + 1} ho gayi.`) }); heap.shift(); seen[e.i] = day; cnt++; }
+    }
+    S.push({ s: scene(undefined, true), v: { answer: cnt }, l: 'done', c: 'g', t: tr(`${cnt} of ${n} events`, `${n} mein se ${cnt} events`), m: cnt === n ? tr('All of them. Each green ball marks the day of the visit.', 'Saare. Har hari ball dekhne ka din batati hai.') : tr(`${n - cnt} had to be missed. There were not enough free days for more.`, `${n - cnt} chhodni padi. Isse zyada ke liye khaali din hi nahi the.`) });
+    return S;
+  },
+  unit: tr('events checked', 'events check kiye'),
+  slow: { name: tr('Check all events every day', 'Har din saare events dekho'), big: 'O(d · n)', grow: (n) => n * n, count: ({ v }) => v.length * (Math.max(...v.map((r) => r[1])) - Math.min(...v.map((r) => r[0])) + 1) },
+  fast: { name: tr('Sort and min-heap', 'Sort aur min-heap'), big: 'O(n log n + d)', grow: (n) => 2 * n * Math.log2(n) + n, count: ({ v }) => 2 * v.length },
+  why: tr('d is the number of days. Each event enters the heap once and leaves it once.', 'd dino ki ginti hai. Har event heap mein ek baar aata hai aur ek baar jata hai.'),
+});
+</script>
+</body>
+</html>

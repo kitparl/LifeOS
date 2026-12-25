@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sliding Window Median · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sliding Window Median', time: 'O(n log k)', space: 'O(k)',
+  problem: tr('A window of k numbers slides along. Give the median at each position.', 'k numbers ki window khisakti hai. Har position par median do.'),
+  idea: {
+    title: tr('A club with k members', 'k members ka club'),
+    story: tr('The club stands in two sorted groups, small and big. When a new member comes, the oldest one has to leave, wherever he stands. Afterwards the groups are evened out, and the median stands at the border.', 'Club do sorted groups mein khada hai, chhote aur bade. Naya member aata hai to sabse purane ko jana padta hai, woh kahin bhi khada ho. Phir groups barabar karte hain, aur median border par hota hai.'),
+    map: [[tr('Small group', 'Chhota group'), '<b class="ta">low</b>, largest first'], [tr('Big group', 'Bada group'), '<b class="tb">high</b>, smallest first'], [tr('Oldest member leaves', 'Sabse purana jata hai'), tr('<b class="tr">remove</b> index i − k', 'index i − k <b class="tr">remove</b>')]],
+    trick: tr('A heap cannot remove from its middle quickly. A <b>TreeSet</b> can. Store <b>indexes</b>, so that equal numbers stay different.', 'Heap beech se jaldi nahi hata sakta. <b>TreeSet</b> hata sakta hai. <b>Index</b> store karo, taaki same numbers alag rahein.'),
+    when: [tr('Median of each window', 'Har window ka median'), tr('Old values must leave', 'Purani values ko jana ho'), tr('Two halves that stay even', 'Do barabar hisse')],
+    trap: tr('adding two big ints. 2147483647 + 2147483647 overflows. Turn one into a <b>double</b> first.', 'do bade int jodna. 2147483647 + 2147483647 overflow hota hai. Pehle ek ko <b>double</b> banao.'),
+  },
+  legend: [['a', 'low'], ['b', 'high'], ['y', tr('New', 'Naya')], ['r', tr('Leaves', 'Jayega')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('What is the next step?', 'Agla step kya hai?'),
+  choices: [[tr('New one enters', 'Naya aata hai'), 'low → high', 'y'], [tr('Oldest one leaves', 'Purana jata hai'), 'index i − k', 'r'], [tr('Even out', 'Barabar karo'), 'high → low', 'a']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '1, 3, -1, -3, 5, 3' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 8, -2147483648, 2147483647); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const n = rand(5, 7); return { nums: randList(n, 1, 20).join(', '), k: String(rand(2, 4)) }; },
+  cam: { yaw: -.16, pitch: .58 }, pace: 2300,
+  code: `
+double[] medianSlidingWindow(int[] nums, int k) {
+    Comparator<Integer> cmp = (a, b) ->
+            nums[a] != nums[b]
+            ? Integer.compare(nums[a], nums[b]) : a - b;
+    var low = new TreeSet<Integer>(cmp);
+    var high = new TreeSet<Integer>(cmp);
+    double[] out = new double[nums.length - k + 1];
+    for (int i = 0; i < nums.length; i++) {
+        low.add(i);                        //@in
+        high.add(low.pollLast());          //@in
+        if (i >= k && !low.remove(i - k))  //@out
+            high.remove(i - k);            //@out
+        if (high.size() > low.size())      //@even
+            low.add(high.pollFirst());     //@even
+        if (i >= k - 1) {
+            double mid = nums[low.last()]; //@read
+            out[i - k + 1] = k % 2 == 1 ? mid //@read
+                    : (mid + nums[high.first()]) / 2; //@read
+        }
+    }
+    return out;                            //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, out = [], up = (x, y) => a[x] - a[y] || x - y; let low = [], high = [];
+    const cols = Math.floor(k / 2) + 2, W = Math.max(1.02, ...a.map((x) => String(x).length * .2));
+    const scene = (i, o = {}) => [
+      ...a.map((x, j) => Box(`n${j}`, X(j, n, W), 0, -2.4, x, j === o.in ? 'y' : j === o.out ? 'r' : j > i - k && j <= i ? 'p' : 'n', { w: W - .14, h: .45, o: j > i || j <= i - k ? .5 : 1 })), Tile('win', X(i - (k - 1) / 2, n, W), -2.4, k * W, 1.25, 'p', { o: i >= 0 ? .8 : 0 }),
+      ...Shelf('L', 'low', low.map((j) => [`v${j}`, a[j], j === o.out ? 'r' : o.read && j === low[0] ? 'g' : 'a']), { x: -.8, z: .2, dir: -1, cols, w: W }), ...Shelf('H', 'high', high.map((j) => [`v${j}`, a[j], j === o.out ? 'r' : o.read && k % 2 === 0 && j === high[0] ? 'g' : 'b']), { x: .8, z: .2, cols, w: W, tone: 'b' }),
+      Text('ot', X(-1, n - k + 1, 1.3) - .1, .1, 2.8, 'OUT', 'g', { size: .34 }), ...Array.from({ length: n - k + 1 }, (_, j) => Box(`o${j}`, X(j, n - k + 1, 1.3), 0, 2.8, out[j] ?? '?', out[j] === undefined ? 'n' : 'g', { w: 1.15, h: .4, d: .7 })),
+    ];
+    const V = (i) => ({ i, low: low.length, high: high.length });
+    for (let i = 0; i < n; i++) {
+      const ls = [...low, i].sort((x, y) => up(y, x)), over = ls[0];
+      S.push({ s: scene(i, { in: i }), v: V(i), l: 'in', c: 'y', p: 0, t: tr(`${a[i]} comes in`, `${a[i]} andar aata hai`), m: over === i ? tr(`It passes through low and lands in <b>high</b>.`, `Woh low se hokar <b>high</b> mein pahunchta hai.`) : tr(`It goes into low. The largest there, ${a[over]}, moves on to <b>high</b>.`, `Woh low mein jata hai. Wahan ka sabse bada, ${a[over]}, <b>high</b> mein jata hai.`) });
+      low = ls.slice(1); high = [...high, over].sort(up);
+      if (i >= k) { const o = i - k, inLow = low.includes(o); S.push({ s: scene(i, { out: o }), v: V(i), l: 'out', c: 'r', p: 1, t: tr(`${a[o]} (index ${o}) leaves`, `${a[o]} (index ${o}) jata hai`), m: tr(`The window holds only ${k}. Index ${o} is found in <b>${inLow ? 'low' : 'high'}</b> in O(log k) and removed.`, `Window mein sirf ${k} aate hain. Index ${o} <b>${inLow ? 'low' : 'high'}</b> mein O(log k) mein milta hai aur hat jata hai.`) }); low = low.filter((x) => x !== o); high = high.filter((x) => x !== o); }
+      if (high.length > low.length) { S.push({ s: scene(i), v: V(i), e: `${chip(high.length, 'b')}${op('&gt;')}${chip(low.length, 'a')}`, l: i >= k - 1 ? ['even', 'read'] : 'even', c: 'a', p: 2, t: tr('high has too many', 'high mein zyada hain'), m: tr(`Its smallest, <b>${a[high[0]]}</b>, goes to low.${i >= k - 1 ? ' Then the median is read at the border.' : ''}`, `Uska sabse chhota, <b>${a[high[0]]}</b>, low mein jata hai.${i >= k - 1 ? ' Phir border par median padhte hain.' : ''}`) }); low = [high.shift(), ...low]; }
+      if (i >= k - 1) out.push(k % 2 ? a[low[0]] : (a[low[0]] + a[high[0]]) / 2);
+    }
+    S.push({ s: scene(n - 1, { read: true }), v: { answer: `[${out.join(', ')}]` }, l: ['read', 'done'], c: 'g', t: tr(`${out.length} median${out.length > 1 ? 's' : ''}`, `${out.length} median`), m: k % 2 ? tr(`k is odd, so each median is the largest value of low: <b>${out.join(', ')}</b>.`, `k odd hai, isliye har median low ki sabse badi value: <b>${out.join(', ')}</b>.`) : tr(`k is even, so each median is the mean of the two values at the border: <b>${out.join(', ')}</b>.`, `k even hai, isliye har median border ki do values ka average: <b>${out.join(', ')}</b>.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort every window', 'Har window sort karo'), big: 'O(n · k log k)', grow: (n) => n * 10 * Math.log2(10), count: ({ a, k }) => (a.length - k + 1) * Math.ceil(k * Math.log2(k + 1)) },
+  fast: { name: tr('Two sorted halves', 'Do sorted hisse'), big: 'O(n log k)', grow: (n) => n * 3 * Math.log2(10), count: ({ a, k }) => a.length * (1 + Math.ceil(Math.log2(k + 1))) },
+  why: tr('Neighbouring windows share k − 1 numbers. We change only one of them instead of sorting all again.', 'Padosi windows mein k − 1 numbers same hain. Sab dobara sort karne ki jagah sirf ek badalte hain.'),
+});
+</script>
+</body>
+</html>

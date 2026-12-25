@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trapping Rain Water II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Trapping Rain Water II', time: 'O(m·n · log(m·n))', space: 'O(m·n)',
+  problem: tr('A grid of columns gets rained on. How much water stays between them?', 'Columns ke grid par baarish hoti hai. Unke beech kitna paani rukta hai?'),
+  idea: {
+    title: tr('Where does the bathtub leak?', 'Tub kahan se bahega?'),
+    story: tr('A tub with an uneven rim always spills over at its lowest point. So start with the outer rim and look at its lowest wall. Its neighbour inside can hold water exactly up to this wall. Then the neighbour becomes part of the rim, and the rim closes in, step by step.', 'Tedhe kinare wala tub hamesha sabse neeche wali jagah se bahta hai. Isliye bahar ke kinare se shuru karo aur uski sabse neechi deewar dekho. Uska andar wala padosi theek is deewar tak paani rakh sakta hai. Phir padosi kinara ban jata hai, aur kinara andar aata jata hai.'),
+    map: [[tr('The rim', 'Kinara'), tr('<b class="tb">min-heap</b> of walls', 'Deewaron ka <b class="tb">min-heap</b>')], [tr('Lowest point', 'Sabse neechi jagah'), tr('Top of the heap', 'Heap ka top')], [tr('Water next to it', 'Uske paas paani'), '<b class="ta">wall − height</b>']],
+    trick: tr('A filled cell goes into the rim with the <b>water level</b>, not with its ground: max(wall, height).', 'Bhara hua cell kinare mein <b>paani ke level</b> ke saath jata hai, zameen ke saath nahi: max(wall, height).'),
+    when: [tr('Water in a 2D grid', '2D grid mein paani'), tr('The weakest border decides', 'Sabse kamzor border decide kare'), tr('Similar to Dijkstra', 'Dijkstra jaisa')],
+    trap: tr('using only the walls in the same row and column. Water can also flow around corners.', 'sirf same row aur column ki deewarein dekhna. Paani kone se ghoom kar bhi beh sakta hai.'),
+  },
+  legend: [['b', tr('Rim (heap)', 'Kinara (heap)')], ['y', tr('Lowest wall', 'Sabse neechi deewar')], ['a', tr('Water', 'Paani')]],
+  ask: tr('The marked cell lies next to the lowest wall. What happens?', 'Marked cell sabse neechi deewar ke paas hai. Kya hoga?'),
+  choices: [[tr('Water stays', 'Paani rukta hai'), 'height < wall', 'a'], [tr('It stays dry', 'Sookha rehta hai'), 'height ≥ wall', 'n']],
+  inputs: [{ key: 'heightMap', label: tr('Rows, for example 3 3 3, 3 1 3', 'Rows, jaise 3 3 3, 3 1 3'), value: '1 4 3 1 3 2, 3 2 1 3 2 4, 2 3 3 2 3 1' }],
+  parse(r) {
+    const g = r.heightMap.split(',').map((q) => q.trim().split(/\s+/).map((x) => int(x, 'Heights', 0, 99)));
+    if (g.length > 5 || g[0].length > 6 || g.some((q) => q.length !== g[0].length)) throw bad('Use at most 5 rows and 6 columns. All rows need the same length.', 'Zyada se zyada 5 rows aur 6 columns. Saari rows barabar hon.');
+    return { g };
+  },
+  random() { const m = rand(3, 4), n = rand(4, 5); return { heightMap: Array.from({ length: m }, (_, r) => Array.from({ length: n }, (_, c) => (r && c && r < m - 1 && c < n - 1 ? rand(0, 4) : rand(2, 6))).join(' ')).join(', ') }; },
+  cam: { yaw: -.35, pitch: .95 },
+  code: `
+int trapRainWater(int[][] heightMap) {
+    int m = heightMap.length;
+    int n = heightMap[0].length;
+    var seen = new boolean[m][n];
+    var rim = new PriorityQueue<int[]>(
+            (a, b) -> a[0] - b[0]);
+    for (int r = 0; r < m; r++)
+        for (int c = 0; c < n; c++)
+            if (r == 0 || c == 0 || r == m-1 || c == n-1) {
+                seen[r][c] = true;         //@rim
+                rim.add(new int[] {heightMap[r][c], r, c}); //@rim
+            }
+    int water = 0;
+    int[] d = {0, 1, 0, -1, 0};
+    while (!rim.isEmpty()) {
+        int[] wall = rim.poll();           //@low
+        for (int k = 0; k < 4; k++) {
+            int r = wall[1] + d[k], c = wall[2] + d[k+1];
+            if (r < 0 || c < 0 || r == m || c == n
+                    || seen[r][c]) continue;
+            seen[r][c] = true;
+            int h = heightMap[r][c];
+            water += Math.max(0, wall[0] - h); //@fill
+            h = Math.max(wall[0], h);      //@fill,dry
+            rim.add(new int[] {h, r, c});  //@fill,dry
+        }
+    }
+    return water;                          //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, top = Math.max(1, ...g.flat()), H = (x) => .15 + (x / top) * 1.7, G = 1.15, water = {}, seen = {}; let rim = [], total = 0;
+    const scene = (wall, cell, end) => g.flatMap((q, r) => q.flatMap((h, c) => {
+      const k = `${r}-${c}`, x = X(c, n, G), z = X(r, m, G), w = water[k], isWall = k === wall, y = H(h);
+      const c1 = isWall ? 'y' : k === cell ? 'p' : rim.some((p) => p.k === k) && !w ? 'b' : 'n', size = { w: 1.02, d: 1.02 };
+      // The number lies on a thin lid, because only the top of a column is always visible.
+      return [Box(`g${k}`, x, 0, z, null, c1, { ...size, h: y }), Box(`t${k}`, x, w ? H(h + w) - .1 : y, z, w ? `+${w}` : h, isWall ? 'y' : w ? 'a' : c1, { ...size, h: .1 }), w && Box(`w${k}`, x, y, z, null, 'a', { ...size, h: H(h + w) - y - .1, o: .55 })];
+    })).concat([Text('sum', 0, .1, X(m, m, G) + .4, `water ${total}`, end ? 'g' : 'a', { size: .5 })]);
+    g.forEach((q, r) => q.forEach((h, c) => { if (!r || !c || r === m - 1 || c === n - 1) { seen[`${r}-${c}`] = 1; rim.push({ k: `${r}-${c}`, h, r, c }); } }));
+    S.push({ s: scene(), v: { rim: rim.length, water: 0 }, l: 'rim', c: 'b', t: tr('The outer cells form the rim', 'Bahar ke cells kinara hain'), m: tr('Water runs off at the outside, so these cells hold none. All of them go into the min-heap.', 'Bahar se paani beh jata hai, isliye in cells mein nahi rukta. Sab min-heap mein jate hain.') });
+    while (rim.length) {
+      rim.sort((a, b) => a.h - b.h || a.r - b.r || a.c - b.c); const w = rim[0]; let used = false;
+      for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        const r = w.r + dr, c = w.c + dc, k = `${r}-${c}`; if (r < 0 || c < 0 || r >= m || c >= n || seen[k]) continue;
+        const h = g[r][c], add = Math.max(0, w.h - h), V = { wall: w.h, height: h, water: total };
+        S.push(add ? { s: scene(w.k, k), v: V, e: `${chip(w.h, 'y')} − ${chip(h, 'p')} = ${chip(`+${add}`, 'a')}`, l: ['low', 'fill'], c: 'a', p: 0, t: tr(`Water up to ${w.h}: +${add}`, `Paani ${w.h} tak: +${add}`), m: tr(`${w.h} is the lowest wall of the rim. All other ways out are at least as high. The cell joins the rim with level ${w.h}.`, `${w.h} kinare ki sabse neechi deewar hai. Baaki raaste kam se kam itne unche hain. Cell level ${w.h} ke saath kinara banta hai.`) }
+          : { s: scene(w.k, k), v: V, e: `${op('height')}${chip(h, 'p')}${op('≥')}${chip(w.h, 'y')}${op('wall')}`, l: ['low', 'dry'], c: 'n', p: 1, t: tr(`Ground ${h} holds nothing`, `Zameen ${h} par kuch nahi rukta`), m: tr(`Water would run off over the wall ${w.h}. The cell joins the rim with its own height ${h}.`, `Paani deewar ${w.h} se beh jayega. Cell apni height ${h} ke saath kinara banta hai.`) });
+        seen[k] = 1; if (add) water[k] = add; total += add; rim.push({ k, h: Math.max(w.h, h), r, c }); used = true;
+      }
+      rim = rim.filter((p) => p !== w);
+    }
+    S.push({ s: scene(undefined, undefined, true), v: { answer: total }, l: 'done', c: 'g', t: tr(`${total} units of water`, `${total} units paani`), m: total ? tr('The rim has closed completely. Each cell was in the heap exactly once.', 'Kinara poora band ho gaya. Har cell heap mein theek ek baar tha.') : tr('Nothing stays here. Every cell can drain to the outside.', 'Yahan kuch nahi rukta. Har cell bahar beh sakta hai.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('Search a way out for each cell', 'Har cell ke liye raasta dhoondo'), big: 'O((m·n)²)', grow: (n) => n * n, count: ({ g }) => (g.length * g[0].length) ** 2 },
+  fast: { name: tr('Rim in a min-heap', 'Kinara min-heap mein'), big: 'O(m·n · log)', grow: (n) => n * Math.log2(n), count: ({ g }) => g.length * g[0].length },
+  why: tr('Because the lowest wall always comes first, each cell gets its final level at the first visit.', 'Sabse neechi deewar hamesha pehle aati hai, isliye har cell ko pehli baar mein hi final level milta hai.'),
+});
+</script>
+</body>
+</html>
