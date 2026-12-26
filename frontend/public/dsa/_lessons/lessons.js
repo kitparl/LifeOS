@@ -5,6 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
   const framed = window.parent !== window;
+  /** Opened from the downloaded zip: a page on disk cannot look inside a frame, so lessons open as pages. */
+  const local = location.protocol === 'file:';
   const STUDIED_KEY = 'dsa-lessons-studied';
   const LANG_KEY = 'dsa-explainer-lang';
   const CLOSE_MESSAGE = 'dsa-explainer:close';
@@ -181,6 +183,10 @@
   /* ----- an open lesson ----- */
   function openLesson(lesson) {
     if (!studied.has(lesson.href)) setStudied(lesson, true);
+    if (local) {
+      location.href = `${lesson.href}?${new URLSearchParams({ theme: root.dataset.theme })}`;
+      return;
+    }
     $('lesson-title').textContent = lesson.overview ? `${lesson.topic.title} · Overview` : lesson.title;
     frame.src = `${lesson.href}?${new URLSearchParams({ theme: root.dataset.theme, lang: language })}`;
     $('lesson').hidden = false;

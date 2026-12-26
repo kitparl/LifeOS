@@ -43,3 +43,7 @@ setup/
 /requirements.txt
 # Superpowers specs/plans (local only)
 docs/superpowers/
+
+# DSA offline pack, rebuilt by frontend/scripts/build-dsa-offline.mjs
+frontend/public/dsa-lessons.zip
+frontend/public/dsa/offline-files.json

@@ -17,6 +17,17 @@
       "resources": {
         "files": ["/icons/**"]
       }
+    },
+    {
+      "name": "dsa",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/dsa/**"]
+      },
+      "cacheQueryOptions": {
+        "ignoreSearch": true
+      }
     }
   ]
 }

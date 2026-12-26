@@ -2,9 +2,10 @@
   "name": "frontend",
   "version": "0.0.0",
   "scripts": {
-    "prestart": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs",
-    "prebuild": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs",
+    "prestart": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs && node scripts/build-dsa-offline.mjs",
+    "prebuild": "node scripts/fetch-drawio.mjs && node scripts/generate-dsa-index.mjs && node scripts/build-dsa-offline.mjs",
     "dsa:index": "node scripts/generate-dsa-index.mjs",
+    "dsa:offline": "node scripts/build-dsa-offline.mjs",
     "ng": "ng",
     "start": "node scripts/start-dev.mjs",
     "start:prod": "npx ng serve --configuration=production",

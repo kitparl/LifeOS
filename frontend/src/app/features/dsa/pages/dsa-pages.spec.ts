@@ -7,6 +7,7 @@ import {
   LucideCircle,
   LucideCircleCheck,
   LucideCircleDot,
+  LucideDownload,
   LucideExternalLink,
   LucideGraduationCap,
   LucideNotebookPen,
@@ -18,6 +19,7 @@ import {
   LucideTrash2,
   provideLucideIcons,
 } from '@lucide/angular';
+import { SwUpdate } from '@angular/service-worker';
 import { BehaviorSubject } from 'rxjs';
 import { accountStorageKey } from '../../../core/services/preferences-sync';
 import { environment } from '../../../../environments/environment';
@@ -35,6 +37,7 @@ const icons = provideLucideIcons(
   LucideCircle,
   LucideCircleCheck,
   LucideCircleDot,
+  LucideDownload,
   LucideExternalLink,
   LucideGraduationCap,
   LucideNotebookPen,
@@ -98,6 +101,8 @@ function setup(params: Record<string, string> = {}, query$ = new BehaviorSubject
       provideHttpClientTesting(),
       provideRouter([]),
       icons,
+      // Not under a service worker, as in development: offline saving is unavailable.
+      { provide: SwUpdate, useValue: { isEnabled: false } },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -157,6 +162,34 @@ describe('DsaOverviewPageComponent', () => {
     await closed;
     fixture.detectChanges();
     expect(el.querySelector('app-dsa-pattern-explainer')).toBeNull();
+    http.verify();
+  });
+});
+
+describe('DsaOverviewPageComponent download menu', () => {
+  it('offers the zip and explains why offline saving is unavailable', async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(DsaOverviewPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/patterns`).flush([]);
+    const el: HTMLElement = fixture.nativeElement;
+    const button = el.querySelector('[data-testid="dsa-overview-download-button"]') as HTMLButtonElement;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const zip = el.querySelector('[data-testid="dsa-overview-download-zip"]') as HTMLAnchorElement;
+    expect(zip.getAttribute('href')).toBe('/dsa-lessons.zip');
+    expect(zip.hasAttribute('download')).toBeTrue();
+    const save = el.querySelector('[data-testid="dsa-overview-save-offline"]') as HTMLButtonElement;
+    expect(save.disabled).toBeTrue();
+    expect(save.textContent).toContain('Reload LifeOS once, then try again');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="dsa-overview-download-zip"]')).toBeNull();
     http.verify();
   });
 });

@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideDynamicIcon } from '@lucide/angular';
 import { DsaStateComponent } from '../components/dsa-state.component';
@@ -6,6 +7,7 @@ import { PatternExplainerComponent } from '../components/pattern-explainer.compo
 import { PatternSummary } from '../models/dsa.models';
 import { LESSONS_INDEX_PAGE } from '../models/explainer-pages';
 import { DsaExplainerPreferencesService } from '../services/dsa-explainer-preferences.service';
+import { DsaOfflineService, LESSONS_ZIP_URL } from '../services/dsa-offline.service';
 import { DsaService } from '../services/dsa.service';
 
 interface PhaseGroup {
@@ -16,17 +18,60 @@ interface PhaseGroup {
 @Component({
   selector: 'app-dsa-overview-page',
   standalone: true,
-  imports: [RouterLink, LucideDynamicIcon, DsaStateComponent, PatternExplainerComponent],
+  imports: [DatePipe, RouterLink, LucideDynamicIcon, DsaStateComponent, PatternExplainerComponent],
   template: `
     <div class="mx-auto max-w-6xl space-y-6">
       <header class="space-y-1">
         <div class="flex items-start justify-between gap-3">
           <h1 class="text-xl font-semibold">DSA Practice</h1>
-          <button type="button" class="btn-secondary !min-h-8 shrink-0 !px-3 text-xs" data-testid="dsa-overview-lessons-button"
-            aria-haspopup="dialog" (click)="openLessons()">
-            <svg class="h-3.5 w-3.5" lucideIcon="graduation-cap" aria-hidden="true"></svg>
-            Lessons
-          </button>
+          <div class="flex shrink-0 gap-2">
+            <div class="relative">
+              <button type="button" class="btn-secondary !min-h-8 !px-3 text-xs" data-testid="dsa-overview-download-button"
+                aria-haspopup="menu" [attr.aria-expanded]="downloadOpen()" (click)="toggleDownload($event)">
+                <svg class="h-3.5 w-3.5" lucideIcon="download" aria-hidden="true"></svg>
+                Download
+              </button>
+              @if (downloadOpen()) {
+                <div class="menu absolute right-0 top-full z-20 mt-1 w-72" role="menu" (click)="$event.stopPropagation()">
+                  <button type="button" class="menu-item !flex-col !items-start !gap-0.5 disabled:cursor-default disabled:opacity-60"
+                    role="menuitem" data-testid="dsa-overview-save-offline" [disabled]="!canSave()" (click)="offline.save()">
+                    @switch (offline.status()) {
+                      @case ('saving') {
+                        <span>Saving {{ offline.progress().done }} / {{ offline.progress().total }}…</span>
+                        <span class="text-xs" style="color: var(--text-muted)">Keep LifeOS open until it finishes</span>
+                      }
+                      @case ('saved') {
+                        <span>Update offline copy</span>
+                        <span class="text-xs" style="color: var(--text-muted)">Saved {{ offline.savedAt() | date: 'd MMM, h:mm a' }} · read it in LifeOS without internet</span>
+                      }
+                      @case ('error') {
+                        <span>Retry saving for offline</span>
+                        <span class="text-xs" style="color: var(--danger)">Some files could not be saved</span>
+                      }
+                      @case ('unsupported') {
+                        <span>Save for offline</span>
+                        <span class="text-xs" style="color: var(--text-muted)">Reload LifeOS once, then try again</span>
+                      }
+                      @default {
+                        <span>Save for offline</span>
+                        <span class="text-xs" style="color: var(--text-muted)">Read every lesson in LifeOS without internet</span>
+                      }
+                    }
+                  </button>
+                  <a class="menu-item !flex-col !items-start !gap-0.5" role="menuitem" data-testid="dsa-overview-download-zip"
+                    [href]="zipUrl" download (click)="downloadOpen.set(false)">
+                    <span>Download .zip</span>
+                    <span class="text-xs" style="color: var(--text-muted)">All lessons as files: unzip, then open index.html</span>
+                  </a>
+                </div>
+              }
+            </div>
+            <button type="button" class="btn-secondary !min-h-8 !px-3 text-xs" data-testid="dsa-overview-lessons-button"
+              aria-haspopup="dialog" (click)="openLessons()">
+              <svg class="h-3.5 w-3.5" lucideIcon="graduation-cap" aria-hidden="true"></svg>
+              Lessons
+            </button>
+          </div>
         </div>
         <p class="text-sm" style="color: var(--text-muted)">
           29 coding-interview patterns. Pick a pattern, solve its problems, and track your progress.
@@ -87,6 +132,7 @@ interface PhaseGroup {
 export class DsaOverviewPageComponent implements OnInit {
   private readonly dsa = inject(DsaService);
   private readonly explainerPreferences = inject(DsaExplainerPreferencesService);
+  protected readonly offline = inject(DsaOfflineService);
 
   readonly skeletons = [1, 2, 3, 4, 5, 6];
   readonly patterns = signal<PatternSummary[]>([]);
@@ -94,6 +140,9 @@ export class DsaOverviewPageComponent implements OnInit {
   readonly error = signal(false);
   readonly lessonsOpen = signal(false);
   readonly lessonsPage = LESSONS_INDEX_PAGE;
+  readonly zipUrl = LESSONS_ZIP_URL;
+  readonly downloadOpen = signal(false);
+  readonly canSave = computed(() => !['saving', 'unsupported'].includes(this.offline.status()));
 
   /** Patterns grouped into study phases (the API's `week` field is the phase number). */
   readonly phases = computed<PhaseGroup[]>(() => {
@@ -136,6 +185,20 @@ export class DsaOverviewPageComponent implements OnInit {
   openLessons(): void {
     this.explainerPreferences.init();
     this.lessonsOpen.set(true);
+  }
+
+  /** The saved state is checked on every open: the cache can be cleared while the page stays open. */
+  toggleDownload(event: Event): void {
+    event.stopPropagation();
+    const open = !this.downloadOpen();
+    this.downloadOpen.set(open);
+    if (open) void this.offline.init();
+  }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown.escape')
+  closeDownload(): void {
+    this.downloadOpen.set(false);
   }
 
   percent(p: PatternSummary): number {
