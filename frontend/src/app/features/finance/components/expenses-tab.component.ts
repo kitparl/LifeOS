@@ -3,9 +3,13 @@ import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CurrencyPreferencesService } from '../../../core/services/currency-preferences.service';
 import { ListPaginatorComponent } from '../../../shared/pagination/list-paginator.component';
 import { PaginatedListState } from '../../../shared/pagination/paginated-list.state';
-import { Expense, ExpenseKind } from '../models/finance.models';
+import { Expense, ExpenseKind, UpcomingItem } from '../models/finance.models';
 
-/** Expense list for the selected period, newest first, with All/Soft/Hard/Category filters. */
+/**
+ * Expense list for the selected period, newest first, with All/Soft/Hard/Category filters.
+ * Future EMIs in the period are listed first as projected rows; they are not
+ * expenses yet, so they stay out of the total and cannot be edited here.
+ */
 @Component({
   selector: 'app-finance-expenses-tab',
   standalone: true,
@@ -48,6 +52,9 @@ import { Expense, ExpenseKind } from '../models/finance.models';
 
         <p class="text-xs sm:ml-auto" style="color: var(--text-muted)" data-testid="finance-expenses-total">
           Total: <span class="font-medium">{{ money(totalAmount) }}</span>
+          @if (projected.length) {
+            · Projected: <span class="font-medium">{{ money(projectedTotal) }}</span>
+          }
         </p>
 
         <button type="button" class="btn-primary text-xs" (click)="add.emit()">
@@ -56,8 +63,27 @@ import { Expense, ExpenseKind } from '../models/finance.models';
       </div>
 
       <div class="panel !p-0 overflow-hidden">
-        @if (expenses.length) {
+        @if (expenses.length || projected.length) {
           <ul class="divide-y divide-[var(--xp-border)] text-sm">
+            @if (paging.currentPage === 1) {
+              @for (item of projected; track item.loan_emi_id) {
+                <li class="flex items-center justify-between gap-2 px-3 py-2" data-testid="finance-projected-emi">
+                  <div class="min-w-0">
+                    <p class="truncate">
+                      {{ item.title }}
+                      <span class="text-xs" style="color: var(--text-muted)">· projected</span>
+                    </p>
+                    <p class="text-xs" style="color: var(--text-muted)">
+                      {{ item.due_date | date: 'dd MMM' }} · Loan EMI
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="chip text-xs">Hard</span>
+                    <span class="font-medium" style="color: var(--text-muted)">{{ money(item.amount) }}</span>
+                  </div>
+                </li>
+              }
+            }
             @for (expense of expenses; track expense.id) {
               <li class="flex items-center justify-between gap-2 px-3 py-2">
                 <div class="min-w-0">
@@ -87,12 +113,14 @@ import { Expense, ExpenseKind } from '../models/finance.models';
               </li>
             }
           </ul>
-          <app-list-paginator
-            [total]="paging.total"
-            [pageSize]="paging.pageSize"
-            [currentPage]="paging.currentPage"
-            (pageChange)="pageChange.emit($event)"
-          />
+          @if (expenses.length) {
+            <app-list-paginator
+              [total]="paging.total"
+              [pageSize]="paging.pageSize"
+              [currentPage]="paging.currentPage"
+              (pageChange)="pageChange.emit($event)"
+            />
+          }
         } @else {
           <p class="p-3 text-sm" style="color: var(--text-muted)">
             No expenses match this period and filter.
@@ -106,6 +134,8 @@ export class ExpensesTabComponent {
   private readonly currency = inject(CurrencyPreferencesService);
 
   @Input() expenses: Expense[] = [];
+  /** Pending EMIs due later in the period, not yet recorded as expenses. */
+  @Input() projected: UpcomingItem[] = [];
   @Input() categories: string[] = [];
   @Input() kind: ExpenseKind | null = null;
   @Input() category: string | null = null;
@@ -119,6 +149,10 @@ export class ExpensesTabComponent {
   @Output() readonly kindChange = new EventEmitter<ExpenseKind | null>();
   @Output() readonly categoryChange = new EventEmitter<string | null>();
   @Output() readonly pageChange = new EventEmitter<number>();
+
+  get projectedTotal(): number {
+    return this.projected.reduce((sum, item) => sum + item.amount, 0);
+  }
 
   onCategory(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;

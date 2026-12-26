@@ -106,6 +106,20 @@ async def list_expenses(
     return items
 
 
+@router.get("/expenses/projected", response_model=list[UpcomingItem])
+async def list_projected_expenses(
+    preset: str = PeriodPreset,
+    start: date | None = Query(default=None),
+    end: date | None = Query(default=None),
+    expense_kind: str | None = Query(default=None, pattern="^(soft|hard)$"),
+    category: str | None = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Future EMIs in the period — shown with expenses but not yet recorded as any."""
+    return await FinanceService(db).projected_expenses(user.id, preset, start, end, expense_kind, category)
+
+
 @router.post("/expenses", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
 async def create_expense(
     data: ExpenseCreate,

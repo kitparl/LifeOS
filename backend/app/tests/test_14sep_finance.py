@@ -789,6 +789,61 @@ async def test_upcoming_lists_pending_emis_and_recurring(client):
 
 
 @pytest.mark.asyncio
+async def test_projected_expenses_list_future_emis_in_their_month(client):
+    h = await _auth(client, "fin_projected@example.com")
+    today = date.today()
+    year, month = add_months(today.year, today.month, 1)
+    first_emi = date(year, month, 5)
+    loan = await _create_loan(
+        client, h, start_date=today.isoformat(), emi_start_date=first_emi.isoformat(), tenure_months=3,
+    )
+    next_month = {"preset": "custom", "start": date(year, month, 1).isoformat(),
+                  "end": date(year, month, 28).isoformat()}
+
+    projected = (await client.get("/api/v1/finance/expenses/projected", headers=h, params=next_month)).json()
+    assert len(projected) == 1
+    assert projected[0]["due_date"] == first_emi.isoformat()
+    assert projected[0]["amount"] == 15000
+    assert projected[0]["source"] == "loan_emi"
+    assert projected[0]["loan_id"] == loan["id"]
+    # Projected only: nothing is recorded as an expense before the due date.
+    recorded = (await client.get("/api/v1/finance/expenses", headers=h, params=next_month)).json()
+    assert recorded == []
+
+    # Projected EMIs are Hard "Loan EMI" expenses, so other filters exclude them.
+    for params in ({"expense_kind": "soft"}, {"category": "Food"}):
+        filtered = await client.get("/api/v1/finance/expenses/projected", headers=h, params={**next_month, **params})
+        assert filtered.json() == []
+    matching = await client.get(
+        "/api/v1/finance/expenses/projected", headers=h,
+        params={**next_month, "expense_kind": "hard", "category": "Loan EMI"},
+    )
+    assert len(matching.json()) == 1
+
+    # Paying early records the expense, so it stops being projected.
+    await client.post(f"/api/v1/finance/loans/{loan['id']}/emis/{projected[0]['loan_emi_id']}/pay", headers=h)
+    assert (await client.get("/api/v1/finance/expenses/projected", headers=h, params=next_month)).json() == []
+    recorded = (await client.get("/api/v1/finance/expenses", headers=h, params=next_month)).json()
+    assert [e["loan_emi_id"] for e in recorded] == [projected[0]["loan_emi_id"]]
+
+
+@pytest.mark.asyncio
+async def test_projected_expenses_skip_emis_already_due(client):
+    h = await _auth(client, "fin_projected_due@example.com")
+    today = date.today()
+    await _create_loan(
+        client, h, start_date="2026-01-01", emi_start_date="2026-01-05", tenure_months=36,
+    )
+    whole_span = {"preset": "custom", "start": "2026-01-01", "end": "2029-12-31"}
+
+    projected = (await client.get("/api/v1/finance/expenses/projected", headers=h, params=whole_span)).json()
+    assert projected, "future EMIs should be projected"
+    assert all(item["due_date"] > today.isoformat() for item in projected)
+    dates = [item["due_date"] for item in projected]
+    assert dates == sorted(dates)
+
+
+@pytest.mark.asyncio
 async def test_categories_remember_user_created_values(client):
     h = await _auth(client, "fin_categories@example.com")
     defaults = (await client.get("/api/v1/finance/categories", headers=h)).json()

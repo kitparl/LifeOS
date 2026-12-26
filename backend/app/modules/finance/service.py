@@ -100,6 +100,17 @@ def _expense_response(txn: FinanceTransaction) -> ExpenseResponse:
     )
 
 
+def _emi_item(emi: LoanEMI, loan: Loan) -> UpcomingItem:
+    return UpcomingItem(
+        due_date=emi.due_date,
+        title=f"{loan.name} EMI",
+        amount=emi.amount,
+        source="loan_emi",
+        loan_id=loan.id,
+        loan_emi_id=emi.id,
+    )
+
+
 def _income_response(txn: FinanceTransaction) -> IncomeResponse:
     return IncomeResponse(
         id=txn.id,
@@ -311,19 +322,7 @@ class FinanceService:
         """Pending EMIs and not-yet-generated recurring expenses in the window."""
         today = self._today()
         horizon = date.fromordinal(today.toordinal() + max(days, 1))
-        items: list[UpcomingItem] = []
-
-        for emi, loan in await self.repo.upcoming_emis(user_id, today, horizon):
-            items.append(
-                UpcomingItem(
-                    due_date=emi.due_date,
-                    title=f"{loan.name} EMI",
-                    amount=emi.amount,
-                    source="loan_emi",
-                    loan_id=loan.id,
-                    loan_emi_id=emi.id,
-                )
-            )
+        items = [_emi_item(emi, loan) for emi, loan in await self.repo.upcoming_emis(user_id, today, horizon)]
 
         for definition in await self.repo.list_recurring(user_id, active_only=True):
             claimed = await self.repo.claimed_periods(definition.id)
@@ -379,6 +378,28 @@ class FinanceService:
             user_id, "expense", period_start, period_end, expense_kind, category, query
         )
         return [_expense_response(row) for row in rows], total, total_amount
+
+    async def projected_expenses(
+        self,
+        user_id: str,
+        preset: str = "this_month",
+        start: date | None = None,
+        end: date | None = None,
+        expense_kind: str | None = None,
+        category: str | None = None,
+    ) -> list[UpcomingItem]:
+        """Pending EMIs due after today within the period, oldest first.
+
+        They are not expenses yet: each becomes a Hard "Loan EMI" expense on its
+        due date (or when paid early), and then drops out of this list.
+        """
+        if expense_kind not in (None, "hard") or category not in (None, LOAN_EMI_CATEGORY):
+            return []
+        today = self._today()
+        period_start, period_end = period_bounds(preset, today, start, end)
+        tomorrow = date.fromordinal(today.toordinal() + 1)
+        rows = await self.repo.upcoming_emis(user_id, max(period_start, tomorrow), period_end)
+        return [_emi_item(emi, loan) for emi, loan in rows]
 
     async def transaction_candidates(self, user_id: str, txn_type: str, txn_date: date, amount: float) -> list[str]:
         return await self.repo.transaction_candidates(user_id, txn_type, txn_date, amount)

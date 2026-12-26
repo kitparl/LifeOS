@@ -79,6 +79,17 @@ export class FinanceService {
       .pipe(map(toFinancePage));
   }
 
+  /** Future EMIs in the period: shown with expenses, not yet recorded as any. */
+  projectedExpenses(
+    period: PeriodSelection,
+    opts?: { kind?: ExpenseKind | null; category?: string | null },
+  ): Observable<UpcomingItem[]> {
+    let params = periodParams(period);
+    if (opts?.kind) params = params.set('expense_kind', opts.kind);
+    if (opts?.category) params = params.set('category', opts.category);
+    return this.http.get<UpcomingItem[]>(`${this.api}/expenses/projected`, { params });
+  }
+
   createExpense(data: ExpensePayload): Observable<Expense> {
     return this.http.post<Expense>(`${this.api}/expenses`, data);
   }

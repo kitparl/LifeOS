@@ -117,6 +117,7 @@ type FinanceTab = 'overview' | 'income' | 'expenses' | 'recurring' | 'loans' | '
         @case ('expenses') {
           <app-finance-expenses-tab
             [expenses]="expenses()"
+            [projected]="projectedExpenses()"
             [categories]="expenseCategories()"
             [kind]="kindFilter()"
             [category]="categoryFilter()"
@@ -247,6 +248,7 @@ export class FinancePageComponent implements OnInit {
 
   readonly expenses = signal<Expense[]>([]);
   readonly expenseTotal = signal(0);
+  readonly projectedExpenses = signal<UpcomingItem[]>([]);
   readonly income = signal<Income[]>([]);
   readonly incomeTotal = signal(0);
   readonly recurring = signal<RecurringExpense[]>([]);
@@ -412,6 +414,15 @@ export class FinancePageComponent implements OnInit {
         },
         error: () => this.error.set('Could not load expenses.'),
       });
+    this.expenseRead.add(
+      this.finance
+        .projectedExpenses(this.period(), { kind: this.kindFilter(), category: this.categoryFilter() })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (items) => this.projectedExpenses.set(items),
+          error: () => this.error.set('Could not load projected EMIs.'),
+        }),
+    );
   }
 
   private loadIncome(): void {
