@@ -8,8 +8,8 @@ const CLOSE_MESSAGE = 'dsa-explainer:close';
 const LANGUAGE_MESSAGE = /^dsa-explainer:lang:(en|hi)$/;
 
 /**
- * Full-screen host for the self-contained lesson page of a pattern or a problem
- * (public/dsa/pattern, see the README there). Open for as long as it is rendered.
+ * Full-screen host for a self-contained page under public/dsa: the lesson of a pattern or a problem
+ * (public/dsa/pattern, see the README there) or the list of all lessons. Open for as long as it is rendered.
  */
 @Component({
   selector: 'app-dsa-pattern-explainer',
@@ -56,7 +56,7 @@ export class PatternExplainerComponent {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
 
-  /** File under public/dsa/pattern, from `patternExplainerPage` or `problemExplainerPage`. */
+  /** File under public/dsa: `LESSONS_INDEX_PAGE`, or from `patternExplainerPage` / `problemExplainerPage`. */
   readonly page = input.required<string>();
   readonly name = input.required<string>();
   readonly closed = output<void>();
@@ -64,7 +64,7 @@ export class PatternExplainerComponent {
   protected readonly src = computed<SafeResourceUrl>(() => {
     // Only the starting values: later changes are applied in place, because a new src would restart the lesson.
     const query = untracked(() => `theme=${this.themeService.resolved()}&lang=${this.preferences.language()}`);
-    return this.sanitizer.bypassSecurityTrustResourceUrl(`/dsa/pattern/${this.page()}?${query}`);
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`/dsa/${this.page()}?${query}`);
   });
 
   constructor() {

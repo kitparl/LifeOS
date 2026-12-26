@@ -1,7 +1,11 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LucideDynamicIcon } from '@lucide/angular';
 import { DsaStateComponent } from '../components/dsa-state.component';
+import { PatternExplainerComponent } from '../components/pattern-explainer.component';
 import { PatternSummary } from '../models/dsa.models';
+import { LESSONS_INDEX_PAGE } from '../models/explainer-pages';
+import { DsaExplainerPreferencesService } from '../services/dsa-explainer-preferences.service';
 import { DsaService } from '../services/dsa.service';
 
 interface PhaseGroup {
@@ -12,11 +16,18 @@ interface PhaseGroup {
 @Component({
   selector: 'app-dsa-overview-page',
   standalone: true,
-  imports: [RouterLink, DsaStateComponent],
+  imports: [RouterLink, LucideDynamicIcon, DsaStateComponent, PatternExplainerComponent],
   template: `
     <div class="mx-auto max-w-6xl space-y-6">
       <header class="space-y-1">
-        <h1 class="text-xl font-semibold">DSA Practice</h1>
+        <div class="flex items-start justify-between gap-3">
+          <h1 class="text-xl font-semibold">DSA Practice</h1>
+          <button type="button" class="btn-secondary !min-h-8 shrink-0 !px-3 text-xs" data-testid="dsa-overview-lessons-button"
+            aria-haspopup="dialog" (click)="openLessons()">
+            <svg class="h-3.5 w-3.5" lucideIcon="graduation-cap" aria-hidden="true"></svg>
+            Lessons
+          </button>
+        </div>
         <p class="text-sm" style="color: var(--text-muted)">
           29 coding-interview patterns. Pick a pattern, solve its problems, and track your progress.
         </p>
@@ -26,6 +37,10 @@ interface PhaseGroup {
           </p>
         }
       </header>
+
+      @if (lessonsOpen()) {
+        <app-dsa-pattern-explainer [page]="lessonsPage" name="DSA lessons" (closed)="lessonsOpen.set(false)" />
+      }
 
       @if (loading()) {
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -71,11 +86,14 @@ interface PhaseGroup {
 })
 export class DsaOverviewPageComponent implements OnInit {
   private readonly dsa = inject(DsaService);
+  private readonly explainerPreferences = inject(DsaExplainerPreferencesService);
 
   readonly skeletons = [1, 2, 3, 4, 5, 6];
   readonly patterns = signal<PatternSummary[]>([]);
   readonly loading = signal(true);
   readonly error = signal(false);
+  readonly lessonsOpen = signal(false);
+  readonly lessonsPage = LESSONS_INDEX_PAGE;
 
   /** Patterns grouped into study phases (the API's `week` field is the phase number). */
   readonly phases = computed<PhaseGroup[]>(() => {
@@ -112,6 +130,12 @@ export class DsaOverviewPageComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Loads the lesson language only when needed, so that the overview itself makes no extra request. */
+  openLessons(): void {
+    this.explainerPreferences.init();
+    this.lessonsOpen.set(true);
   }
 
   percent(p: PatternSummary): number {

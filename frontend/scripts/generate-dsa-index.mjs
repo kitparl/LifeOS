@@ -1,6 +1,8 @@
-// Regenerates public/dsa/index.html, the DSA portal home page, from every HTML page under public/dsa.
-// Pages are grouped by folder; a page's title comes from its <title> (text before " · ").
+// Regenerates public/dsa/index.html, the DSA lessons browser, from every HTML page under public/dsa.
+// Pages are grouped by folder; a page's title comes from its <title> (text before " · "), and its details
+// (problem, complexity, idea, when to use it, trap) from the English text of its Explainer({...}) config.
 // Folders starting with "_" or "." (shared assets) are skipped, and so is the index itself.
+// The page's look and behaviour live in public/dsa/_lessons; this script only writes the markup and the data.
 //
 //   node scripts/generate-dsa-index.mjs          write index.html if anything changed
 //   node scripts/generate-dsa-index.mjs --check  write nothing; exit 1 if index.html is stale
@@ -11,12 +13,13 @@ import { fileURLToPath } from 'node:url';
 const DSA_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../public/dsa');
 const INDEX_FILE = join(DSA_DIR, 'index.html');
 const SHARED_CSS = 'pattern/_shared/explainer.css';
+/** The page's own stylesheet and script (skipped as pages: the folder starts with "_"). */
+const LESSONS_DIR = '_lessons';
+/** A single-quoted JS string literal, as every lesson writes its text; group 1 is its body. */
+const JS_STRING = String.raw`'((?:[^'\\]|\\.)*)'`;
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 
 const byNatural = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-
-const escapeHtml = (text) =>
-  text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 function humanize(slug) {
   return slug
@@ -37,8 +40,8 @@ function findPages(dir) {
     });
 }
 
-function pageTitle(file) {
-  const raw = readFileSync(file, 'utf8').match(/<title>([^<]*)<\/title>/i)?.[1] ?? '';
+function pageTitle(src, file) {
+  const raw = src.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '';
   const title = raw
     .split(' · ')[0]
     .replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name])
@@ -46,12 +49,45 @@ function pageTitle(file) {
   return title || humanize(basename(file, '.html'));
 }
 
+/** Readable text of a JS string body that may hold HTML: escapes undone, tags dropped, entities decoded. */
+function plainText(body) {
+  return body
+    .replace(/\\(.)/g, '$1')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name])
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** English text of `key: tr('English', 'Hinglish')` or `key: 'text'`, or '' when the config has no such key. */
+function englishField(config, key) {
+  const match = config.match(new RegExp(String.raw`\b${key}:\s*(?:tr\(\s*)?${JS_STRING}`));
+  return match ? plainText(match[1]) : '';
+}
+
+/** What the lessons browser shows about a page, read from its Explainer({...}) config. */
+function lessonDetails(src) {
+  const start = src.indexOf('Explainer({');
+  const config = start < 0 ? '' : src.slice(start);
+  const whenList = config.match(/\bwhen:\s*\[([\s\S]*?)\]\s*,\s*\n/)?.[1] ?? '';
+  return {
+    time: englishField(config, 'time'),
+    space: englishField(config, 'space'),
+    problem: englishField(config, 'problem'),
+    idea: englishField(config, 'title'),
+    trick: englishField(config, 'trick'),
+    when: [...whenList.matchAll(new RegExp(String.raw`tr\(\s*${JS_STRING}`, 'g'))].map((match) => plainText(match[1])),
+    trap: englishField(config, 'trap'),
+  };
+}
+
 function buildGroups(files) {
   const pagesByDir = new Map();
   for (const file of files) {
     const path = relative(DSA_DIR, file).split(sep).join('/');
     const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-    const page = { href: encodeURI(path), title: pageTitle(file), overview: basename(path) === 'index.html' };
+    const src = readFileSync(file, 'utf8');
+    const page = { href: encodeURI(path), title: pageTitle(src, file), overview: basename(path) === 'index.html', ...lessonDetails(src) };
     if (!pagesByDir.has(dir)) pagesByDir.set(dir, []);
     pagesByDir.get(dir).push(page);
   }
@@ -68,96 +104,59 @@ function buildGroups(files) {
     });
 }
 
-function renderGroup(group) {
-  const items = group.pages
-    .map((page) => {
-      const label = page.overview ? 'Overview' : page.title;
-      const cls = page.overview ? ' class="overview"' : '';
-      return `      <li data-title="${escapeHtml(label.toLowerCase())}"><a${cls} href="${page.href}">${escapeHtml(label)}</a></li>`;
-    })
-    .join('\n');
-  const number = group.number ? `<small>${group.number}</small> ` : '';
-  return `  <section class="group" id="${group.id}" data-topic="${escapeHtml(group.title.toLowerCase())}">
-    <h2>${number}${escapeHtml(group.title)} <span class="count">${group.pages.length}</span></h2>
-    <ul>
-${items}
-    </ul>
-  </section>`;
+/** The data the page script reads; `<` is escaped so no text can end the <script> element. */
+function lessonsJson(groups) {
+  const topics = groups.map(({ id, number, title, pages }) => ({ id, number, title, lessons: pages }));
+  return JSON.stringify(topics).replace(/</g, '\\u003c');
 }
 
 function renderIndex(groups) {
   const total = groups.reduce((sum, group) => sum + group.pages.length, 0);
-  const nav = groups
-    .map((group) => `    <a href="#${group.id}">${group.number ? `<small>${group.number}</small> ` : ''}${escapeHtml(group.title)}</a>`)
-    .join('\n');
   return `<!DOCTYPE html>
 <!-- Generated by frontend/scripts/generate-dsa-index.mjs. Do not edit by hand: run "npm run dsa:index" in frontend/. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DSA Visualisations</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DSA Lessons</title>
 <link rel="stylesheet" href="${SHARED_CSS}">
-<script>document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';</script>
-<style>
-html,body{height:auto;overflow:auto}
-body{padding:24px 16px 48px}
-main{max-width:1100px;margin:auto}
-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
-h1{font-size:26px;letter-spacing:-.5px}
-header p{color:var(--muted);margin-top:4px}
-#search{width:min(100%,340px);background:var(--card);border:1px solid var(--btnline);border-radius:9px;padding:9px 12px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
-nav a{border:1px solid var(--btnline);background:var(--btn);color:var(--btntext);border-radius:9px;padding:5px 10px;font-size:12px;font-weight:650;text-decoration:none}
-nav a:hover,li a:hover{filter:brightness(1.08)}
-small{font-size:11px;letter-spacing:1px;color:var(--a);font-weight:750}
-.group{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;scroll-margin-top:12px}
-h2{font-size:17px;display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
-h2 .count{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
-ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 16px}
-li a{display:block;padding:5px 8px;border-radius:7px;color:var(--soft);text-decoration:none}
-li a:hover{background:var(--card2);color:var(--text)}
-li a.overview{color:var(--a);font-weight:650}
-a:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-#empty{color:var(--muted);text-align:center;padding:24px}
-</style>
+<link rel="stylesheet" href="${LESSONS_DIR}/lessons.css">
+<script>
+const wantedTheme = new URLSearchParams(location.search).get('theme');
+document.documentElement.dataset.theme = ['light', 'dark'].includes(wantedTheme) ? wantedTheme : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+document.documentElement.classList.toggle('framed', window.parent !== window);
+</script>
 </head>
 <body>
-<main>
+<div id="app">
   <header>
-    <div>
-      <h1>DSA Visualisations</h1>
-      <p><span id="shown">${total}</span> interactive lessons across ${groups.length} topics</p>
+    <div class="titles">
+      <h1>DSA Lessons</h1>
+      <p>${total} lessons across ${groups.length} topics · <b id="studied-count">0</b> studied</p>
     </div>
-    <input id="search" type="search" placeholder="Search lessons or topics" aria-label="Search lessons or topics" autocomplete="off">
+    <input id="search" type="search" placeholder="Search lessons, problems, topics  ( / )" aria-label="Search lessons, problems or topics" autocomplete="off">
+    <button id="next-up" type="button" class="primary">Next up →</button>
   </header>
-  <nav aria-label="Topics">
-${nav}
+  <nav id="topics" class="panel" aria-label="Topics">
+    <select id="topic-select" aria-label="Topic"></select>
+    <ol id="topic-list"></ol>
   </nav>
-${groups.map(renderGroup).join('\n')}
-  <p id="empty" hidden>No lesson matches your search.</p>
-</main>
-<script>
-const search = document.getElementById('search');
-const groups = [...document.querySelectorAll('.group')];
-search.addEventListener('input', () => {
-  const words = search.value.toLowerCase().split(/\\s+/).filter(Boolean);
-  let shown = 0;
-  for (const group of groups) {
-    let visible = 0;
-    for (const item of group.querySelectorAll('li')) {
-      const text = group.dataset.topic + ' ' + item.dataset.title;
-      item.hidden = !words.every((word) => text.includes(word));
-      if (!item.hidden) visible++;
-    }
-    group.hidden = visible === 0;
-    document.querySelector('nav a[href="#' + group.id + '"]').hidden = group.hidden;
-    shown += visible;
-  }
-  document.getElementById('shown').textContent = shown;
-  document.getElementById('empty').hidden = shown > 0;
-});
-</script>
+  <section id="list" class="panel" aria-labelledby="list-title">
+    <h2 id="list-title"></h2>
+    <div id="rows"></div>
+    <p id="empty" hidden>No lesson matches your search.</p>
+  </section>
+  <article id="detail" class="panel" aria-live="polite"></article>
+</div>
+<div id="lesson" hidden>
+  <div class="lesson-bar">
+    <button id="back" type="button">← All lessons</button>
+    <b id="lesson-title"></b>
+  </div>
+  <iframe id="lesson-frame" title="Lesson"></iframe>
+</div>
+<script type="application/json" id="lessons-data">${lessonsJson(groups)}</script>
+<script src="${LESSONS_DIR}/lessons.js"></script>
 </body>
 </html>
 `;

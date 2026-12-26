@@ -137,6 +137,28 @@ describe('DsaOverviewPageComponent', () => {
     expect(fixture.componentInstance.error()).toBeFalse();
     http.verify();
   });
+
+  it('opens the lessons page and closes it from inside the page', async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(DsaOverviewPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/patterns`).flush([summary('a', 1, 1)]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+
+    (el.querySelector('[data-testid="dsa-overview-lessons-button"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/preferences/dsa-explainer`).flush({ key: 'dsa-explainer', value: null, updated_at: null });
+    const frame = el.querySelector('app-dsa-pattern-explainer iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toMatch(/^\/dsa\/index\.html\?theme=(light|dark)&lang=en$/);
+
+    const closed = new Promise((resolve) => el.querySelector('dialog')?.addEventListener('close', resolve));
+    window.dispatchEvent(new MessageEvent('message', { data: 'dsa-explainer:close', source: frame.contentWindow }));
+    await closed;
+    fixture.detectChanges();
+    expect(el.querySelector('app-dsa-pattern-explainer')).toBeNull();
+    http.verify();
+  });
 });
 
 describe('PatternProblemsPageComponent', () => {

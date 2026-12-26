@@ -36,7 +36,7 @@ Each path below is under modules/. Unless noted, API routes in api.py call servi
 | notifications, integrations/{telegram,notifications,scheduling} | Settings, in-app state, webhook, polling, reports, reminders, Telegram delivery and outbox. | Only existing domain effects. No direct sends or bot controls. Reminder behavior stays with scheduler preferences. No standalone task reminder field exists in TaskCreate. |
 | news, integrations/{wordnik,freenewsapi}, dsa | Saved articles, proxy quotas, vendor keys, global coding catalog, admin changes and judge. | Read live news within the existing per-user limit (with the user's key, else an admin's publicly shared keys or the server key), and saved articles without the retention cleanup. Read DSA questions, progress and own notes. Exclude keys, turning public key sharing on or off (an admin credential decision), admin changes, hidden tests, submissions and code execution. |
 | users, auth, preferences, integrations/api.py | Profile, sessions, account search, admin and encrypted provider configurations. | Only profile-local clock and identity resolution. No user directory, arbitrary settings, secrets or configuration tools. |
-| Frontend developer/explore, PWA and offline features | Local tools, guest navigation, local favorites and offline queues. | Excluded. No authoritative domain service for browser-only state. |
+| Frontend developer/explore, PWA, offline features and the DSA lessons browser | Local tools, guest navigation, local favorites, offline queues, static lesson pages and their browser-only "studied" marks. | Excluded. No authoritative domain service for browser-only state. |
 
 ## ADR 1. Keep one service boundary
 
