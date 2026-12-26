@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Island Perimeter · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Island Perimeter', time: 'O(m · n)', space: 'O(1)',
+  problem: tr('How long is the coast of the island? Every land cell has sides of length 1.', 'Island ka kinara kitna lamba hai? Har land cell ki side 1 hai.'),
+  idea: {
+    title: tr('Fences between neighbours', 'Padosiyon ke beech fence'),
+    story: tr('Every family puts a fence around its garden: 4 pieces. But if two gardens touch, there are two fences between them, and nobody needs them there. Take both away. So go from garden to garden: build 4 pieces, and for each neighbour who is already there, take away 2: yours and theirs. What stands at the end is the outer fence, and also the fence around a lake inside.', 'Har family apne garden ke chaaron taraf fence lagati hai: 4 tukde. Par do garden chipke hon to beech mein do fence hain, jo kisi ko nahi chahiye. Dono hata do. To garden by garden chalo: 4 tukde lagao, aur jo padosi pehle se hai uske liye 2 hatao: apna aur uska. End mein jo khada hai wahi bahar ki fence hai, aur andar ki lake ke around bhi.'),
+    map: [[tr('A new garden', 'Naya garden'), '<b class="tg">+ 4</b>'], [tr('Neighbour above', 'Upar wala padosi'), '<b class="tr">- 2</b>'], [tr('Neighbour on the left', 'Left wala padosi'), '<b class="tr">- 2</b>']],
+    trick: tr('Look only <b>up and left</b>. Then each shared side is found exactly once.', 'Sirf <b>upar aur left</b> dekho. Phir har shared side exactly ek baar milti hai.'),
+    when: [tr('Border of a shape on a grid', 'Grid par shape ka border'), tr('Count sides, not cells', 'Cells nahi, sides ginna'), tr('Correct a simple count afterwards', 'Simple ginti ko baad mein sudharna')],
+    trap: tr('subtracting only 1 for a shared side. It was counted <b>twice</b>, once from each garden.', 'shared side ke liye sirf 1 ghatana. Woh <b>do baar</b> gini gayi thi, dono garden se.'),
+  },
+  legend: [['g', tr('Land', 'Land')], ['b', tr('Fence', 'Fence')], ['r', tr('Taken away', 'Hata diya')], ['y', tr('Garden now', 'Abhi ka garden')]],
+  badge: (i) => ['LAND', i.g.flat().filter(Boolean).length],
+  ask: tr('How does this garden change the length?', 'Is garden se lambai kitni badlegi?'),
+  choices: [['+4', tr('no neighbour', 'koi padosi nahi'), 'g'], ['+2', tr('one neighbour', 'ek padosi'), 'b'], ['+0', tr('two neighbours', 'do padosi'), 'r']],
+  inputs: [{ key: 'grid', label: tr('Grid of 0 and 1, rows with commas (up to 5 × 6)', '0 aur 1 ka grid, rows comma se (5 × 6 tak)'), value: '0 1 0 0, 1 1 1 0, 0 1 1 0, 1 1 0 0' }],
+  parse(r) {
+    const g = table(r.grid, 'grid', 5, 6, 0, 1), land = g.flatMap((x, a) => x.flatMap((v, b) => (v ? [[a, b]] : []))), seen = new Set(), go = (a, b) => { if (!g[a]?.[b] || seen.has(`${a}_${b}`)) return; seen.add(`${a}_${b}`); go(a + 1, b); go(a - 1, b); go(a, b + 1); go(a, b - 1); };
+    if (land.length) go(...land[0]); if (!land.length || seen.size < land.length) throw bad('There must be exactly one island: all 1s touch each other.', 'Exactly ek island hona chahiye: saare 1 aapas mein jude hon.'); return { g };
+  },
+  random() { const m = rand(3, 5), n = rand(3, 5), g = times(m, () => times(n, () => 0)); let a = rand(0, m - 1), b = rand(0, n - 1); for (let k = 0; k < 14; k++) { g[a][b] = 1; const [p, q] = [[0, 1], [1, 0], [0, -1], [-1, 0]][rand(0, 3)]; if (g[a + p]?.[b + q] !== undefined) { a += p; b += q; } } return { grid: g.map((x) => x.join(' ')).join(', ') }; },
+  cam: { yaw: -.14, pitch: .8 }, pace: 1900,
+  code: `
+int islandPerimeter(int[][] grid) {
+    int length = 0;                        //@init
+    for (int r = 0; r < grid.length; r++)
+        for (int c = 0; c < grid[0].length; c++) {
+            if (grid[r][c] == 0) continue;
+            length += 4;                   //@land
+            if (r > 0 && grid[r - 1][c] == 1) length -= 2; //@up
+            if (c > 0 && grid[r][c - 1] == 1) length -= 2; //@side
+        }
+    return length;                         //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, Z = 1.1, B = Board(m, n, { size: Z }), done = new Set(); let len = 0;
+    const edges = (r, c) => [`h${r}_${c}`, `h${r + 1}_${c}`, `v${r}_${c}`, `v${r}_${c + 1}`];
+    const fence = (id, tone, o) => { const h = id[0] === 'h', [r, c] = id.slice(1).split('_').map(Number); return Box(id, B.at(0, 0)[0] + c * Z - (h ? 0 : Z / 2), .1, B.at(0, 0)[1] + r * Z - (h ? Z / 2 : 0), null, tone, { w: h ? Z - .12 : .09, d: h ? .09 : Z - .12, h: .55, note: true, ...o }); };
+    const scene = (now) => {
+      const cnt = {}; done.forEach((k) => edges(...k.split('_').map(Number)).forEach((e) => { cnt[e] = (cnt[e] || 0) + 1; })); const mine = now ? edges(...now) : [];
+      return [
+        ...B.cells((r, c) => { const on = now && now[0] === r && now[1] === c; return [null, on ? 'y' : g[r][c] ? 'g' : 'n', { h: g[r][c] ? .3 : .06, o: g[r][c] ? (done.has(`${r}_${c}`) || on || !now ? 1 : .4) : .45 }]; }),
+        ...Object.keys(cnt).filter((e) => cnt[e] === 1).map((e) => fence(e, 'b', mine.includes(e) ? { told: 'r' } : {})), ...mine.filter((e) => !cnt[e]).map((e) => fence(e, 'b', { tell: true })),
+        Text('len', 0, .1, B.at(m - 1, 0)[1] + 1.4, `LENGTH ${len}`, 'b', { size: .5, w: 3 }),
+      ];
+    };
+    S.push({ s: scene(), v: { length: 0 }, l: 'init', c: 'n', t: tr('Each green cell is a garden', 'Har hara cell ek garden hai'), m: tr('We visit the gardens row by row and build fences. The low cells are water.', 'Row by row garden dekhte hain aur fence lagate hain. Neeche wale cells paani hain.') });
+    g.forEach((x, r) => x.forEach((v, c) => {
+      if (!v) return; const u = !!(r && g[r - 1][c]), l = !!(c && g[r][c - 1]), k = +u + +l, before = len, plus = 4 - 2 * k;
+      add(() => ({ s: scene([r, c]), v: { r, c, length: before + plus }, e: `${before} + 4${k ? ` − ${chip(2 * k, 'r')}` : ''} = ${chip(before + plus, 'b')}`, l: ['land', ...(u ? ['up'] : []), ...(l ? ['side'] : [])], c: k ? 'r' : 'g', p: k, t: [tr('No neighbour yet: 4 pieces', 'Abhi koi padosi nahi: 4 tukde'), tr(`A neighbour ${u ? 'above' : 'on the left'}: take 2 away`, `${u ? 'Upar' : 'Left'} padosi hai: 2 hatao`), tr('Neighbours above and left: take 4 away', 'Upar aur left padosi: 4 hatao')][k], m: [tr('Fence on all four sides. Later neighbours will take care of their side.', 'Chaaron taraf fence. Baad ke padosi apni side khud dekh lenge.'), tr('Between the two gardens there is no coast. My piece goes, and the piece of the neighbour too.', 'Do garden ke beech kinara nahi hota. Mera tukda bhi jayega, padosi ka bhi.'), tr('4 new pieces, 4 taken away. The length stays the same.', '4 naye tukde, 4 hataye. Lambai same rehti hai.')][k] }));
+      len += plus; done.add(`${r}_${c}`);
+    }));
+    skip(scene(), 'land');
+    S.push({ s: scene(), v: { answer: len }, l: 'done', c: 'g', t: tr(`The coast is ${len} long`, `Kinara ${len} lamba hai`), m: tr('Only fences between land and water are left. You can count them.', 'Sirf land aur paani ke beech ki fence bachi hai. Gin kar dekh lo.') });
+    return S;
+  },
+  unit: tr('neighbours checked', 'padosi check kiye'),
+  slow: { name: tr('Look at all four sides', 'Chaaron sides dekho'), big: 'O(m · n)', grow: (n) => 4 * n * n, count: ({ g }) => 4 * g.flat().filter(Boolean).length },
+  fast: { name: tr('Only up and left', 'Sirf upar aur left'), big: 'O(m · n)', grow: (n) => 2 * n * n, count: ({ g }) => 2 * g.flat().filter(Boolean).length },
+  why: tr('Both ways are fine. Up and left is half the work, and no side is seen twice.', 'Dono tareeke theek hain. Upar aur left mein aadha kaam hai, aur koi side do baar nahi dikhti.'),
+});
+</script>
+</body>
+</html>

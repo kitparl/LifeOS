@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poor Pigs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Poor Pigs', time: 'O(log buckets)', space: 'O(1)',
+  problem: tr('One bucket is poisoned. A pig that drinks from it dies after a fixed time. How many pigs do you need to find it in the given time?', 'Ek balti mein zeher hai. Peene wala pig fixed time baad marta hai. Diye time mein dhoondne ko kitne pigs chahiye?'),
+  idea: {
+    title: tr('Each pig tells you one coordinate', 'Har pig ek coordinate batata hai'),
+    story: tr('Say there is time for 2 rounds. A pig can die in round 1, in round 2, or survive: <b>3 answers</b>. So one pig can tell 3 buckets apart. Now put the buckets into a 3 × 3 square. Pig 1 drinks column by column, pig 2 row by row. The one gives you the column, the other the row: 9 buckets. A third pig adds a third direction: 27. Each pig multiplies by 3.', 'Maano 2 rounds ka time. Pig round 1 mein mare, round 2 mein, ya bache: <b>3 answers</b>. To ek pig 3 baltiyan alag kar sakta hai. Ab baltiyan 3 × 3 square mein. Pig 1 column by column peeta hai, pig 2 row by row. Ek column batata, doosra row: 9 baltiyan. Teesra pig teesri direction: 27. Har pig 3 se multiply.'),
+    map: [[tr('Answers of one pig', 'Ek pig ke answers'), '<b class="ty">rounds + 1</b>'], [tr('Answers of p pigs', 'p pigs ke answers'), '<b class="ta">(rounds + 1)ᵖ</b>'], [tr('Enough if', 'Kaafi agar'), '<b class="tg">≥ buckets</b>']],
+    trick: tr('All pigs drink <b>at the same time</b>, each along its own direction.', 'Saare pigs <b>ek saath</b> peete hain, har ek apni direction mein.'),
+    when: [tr('How much can tests tell?', 'Tests kitna bata sakte?'), tr('Combine several answers', 'Kai answers ka combination')],
+    trap: tr('forgetting that <b>surviving</b> is an answer, too. So rounds + 1, not rounds.', '<b>zinda rehna</b> bhi ek answer hai, yeh bhoolna. To rounds + 1, rounds nahi.'),
+  },
+  legend: [['a', tr('Pig 1 drinks', 'Pig 1 peeta')], ['b', tr('Pig 2 drinks', 'Pig 2 peeta')], ['p', tr('Pig 3 drinks', 'Pig 3 peeta')], ['r', tr('Poison', 'Zeher')]],
+  badge: (i) => ['BUCKETS', i.b],
+  ask: tr('How many buckets can we tell apart?', 'Kitni baltiyan alag kar sakte?'),
+  inputs: [{ key: 'buckets', label: tr('Buckets (1 to 27)', 'Baltiyan (1 se 27)'), value: '9' }, { key: 'minutesToDie', label: tr('Minutes to die', 'Marne ke minutes'), value: '15' }, { key: 'minutesToTest', label: tr('Minutes to test', 'Test ke minutes'), value: '30' }],
+  parse(r) { const b = int(r.buckets, 'Buckets', 1, 27), d = int(r.minutesToDie, 'Minutes to die', 1, 100), m = int(r.minutesToTest, 'Minutes to test', 1, 100), k = Math.floor(m / d); if (m < d) throw bad('There must be time for at least one round.', 'Kam se kam ek round ka time chahiye.'); if (k > 4) throw bad('At most 4 rounds fit on the picture.', 'Picture mein zyada se zyada 4 rounds.'); if ((k + 1) ** 3 < b) throw bad(`With ${k} round${k > 1 ? 's' : ''} use at most ${(k + 1) ** 3} buckets here.`, `${k} round ke saath yahan zyada se zyada ${(k + 1) ** 3} baltiyan.`); return { b, d, m }; },
+  random() { const k = rand(1, 4), d = rand(5, 20); return { buckets: String(rand(3, Math.min(27, (k + 1) ** 3))), minutesToDie: String(d), minutesToTest: String(d * k + rand(0, d - 1)) }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2600,
+  code: `
+public int poorPigs(int buckets, int minutesToDie,
+                    int minutesToTest) {
+    int answers = minutesToTest / minutesToDie + 1; //@states
+    int pigs = 0;
+    for (long can = 1; can < buckets; can *= answers) //@pig
+        pigs++;                           //@pig
+    return pigs;                          //@done
+}`,
+  run({ b, d, m }) {
+    const S = [], R = Math.floor(m / d), q = R + 1; let need = 0; while (q ** need < b) need++;
+    const dig = (i, p) => Math.floor(i / q ** p) % q, blocks = Math.ceil(b / (q * q)), cell = Math.min(1.2, 3.6 / q, 9 / (blocks * q + (blocks - 1) * .7)), tone = ['a', 'b', 'p'], poison = Math.floor(b * .6), bw = q * cell, W = blocks * bw + (blocks - 1) * .7 * cell;
+    const pos = (i) => [-W / 2 + dig(i, 2) * (bw + .7 * cell) + (dig(i, 0) + .5) * cell, 1 + (q - 1 - dig(i, 1)) * cell];
+    const scene = (o = {}) => { const { pigs = 0, round } = o; return [...times(b, (i) => { const [x, y] = pos(i), drink = round ? times(pigs, (p) => p).filter((p) => dig(i, p) === round - 1) : [], found = o.found && i === poison, out = o.can && i >= o.can; return [Box(`b${i}`, x, y, 0, i + 1, found ? 'r' : out ? 'm' : drink.length ? tone[drink[0]] : 'n', { w: cell - .12, h: cell - .14, d: .5, top: false, o: out ? .3 : o.found && !found ? .3 : 1 }), ...drink.slice(1).map((p, k) => Box(`d${i}_${p}`, x + (k - .5 * (drink.length - 2)) * .25, y + cell - .3, .3, '', tone[p], { w: .18, h: .12, d: .12 }))]; }).flat(), ...times(pigs, (p) => { const x = X(p, Math.max(1, pigs), 2.6), dead = (o.dead || [])[p]; return [Ball(`pig${p}`, x, -.35, 1.2, null, dead ? 'r' : tone[p], { w: .55, h: .55, d: .55, ...(o.now === p ? { tell: true } : {}), o: dead ? .45 : 1 }), Text(`pn${p}`, x + .75, -.25, 1.2, `pig ${p + 1}`, dead ? 'r' : tone[p], { size: .32, ...(o.now === p ? { tell: true } : {}) })]; }).flat()]; };
+    S.push({ s: scene({ can: undefined }), v: { buckets: b, rounds: R }, l: 'states', c: 'n', t: tr(`Time for ${R} round${R > 1 ? 's' : ''}`, `${R} round ka time`), m: tr(`${m} minutes, and each round takes ${d}. One bucket holds the poison.`, `${m} minutes, har round ${d} ka. Ek balti mein zeher.`) });
+    S.push({ s: scene({}), v: { rounds: R, answers: q }, l: 'states', c: 'y', ...Pick(q, R, 2 * R + 1), q: tr(`${R} round${R > 1 ? 's' : ''}: how many different things can happen to one pig?`, `${R} round: ek pig ke saath kitni alag cheezein ho sakti hain?`), t: tr(`One pig gives ${q} different answers`, `Ek pig ke ${q} alag answers`), m: tr(`It dies in ${R > 1 ? `one of the ${R} rounds` : 'the round'}, or it survives.`, `Woh ${R > 1 ? `${R} mein se kisi round mein` : 'us round mein'} marta hai, ya bach jata hai.`) });
+    for (let p = 1; p <= need; p++) { const can = q ** p; S.push({ s: scene({ pigs: p, now: p - 1, can: can < b ? can : undefined }), v: { pigs: p, 'can test': can, buckets: b }, e: `${times(p, () => q).join(' × ')} = ${chip(can, can >= b ? 'g' : 'y')}`, l: 'pig', c: can >= b ? 'g' : 'y', ...Pick(can, q * p === can ? can + q : q * p, can + 1), q: tr(`${p} pig${p > 1 ? 's' : ''}, ${q} answers each. How many buckets?`, `${p} pig, har ek ke ${q} answers. Kitni baltiyan?`), t: can >= b ? tr(`${p} pig${p > 1 ? 's' : ''}: ${can} buckets, enough`, `${p} pig: ${can} baltiyan, kaafi`) : tr(`${p} pig${p > 1 ? 's' : ''}: only ${can} buckets`, `${p} pig: sirf ${can} baltiyan`), m: p === 1 ? tr('It finds the column.', 'Yeh column dhoondta hai.') : p === 2 ? tr('The second one finds the row.', 'Doosra row dhoondta hai.') : tr('The third one finds the block.', 'Teesra block dhoondta hai.') }); }
+    if (need) {
+      const dead = times(need, () => false), log = [];
+      for (let r = 1; r <= R; r++) { const die = times(need, (p) => p).filter((p) => dig(poison, p) === r - 1), before = [...dead]; die.forEach((p) => { dead[p] = true; log.push(`${p + 1}`); }); S.push({ s: scene({ pigs: need, round: r, dead: [...before] }), v: { round: `${r} / ${R}`, dies: die.map((p) => p + 1).join(' ') || '–' }, l: 'pig', c: die.length ? 'r' : 'g', ch: [], t: die.length ? tr(`Round ${r}: pig ${die.map((p) => p + 1).join(' and ')} dies`, `Round ${r}: pig ${die.map((p) => p + 1).join(' aur ')} marta hai`) : tr(`Round ${r}: nobody dies`, `Round ${r}: koi nahi marta`), m: die.length ? tr(`So the poison is in ${die.map((p) => ['column', 'row', 'block'][p]).join(' and ')} ${r}.`, `To zeher ${die.map((p) => ['column', 'row', 'block'][p]).join(' aur ')} ${r} mein hai.`) : tr(`Each pig drinks its ${['column', 'column and row', 'column, row and block'][need - 1]} number ${r}.`, `Har pig apna ${['column', 'column aur row', 'column, row aur block'][need - 1]} number ${r} peeta hai.`) }); }
+      const alive = times(need, (p) => p).filter((p) => !dead[p]);
+      S.push({ s: scene({ pigs: need, dead: [...dead], found: true }), v: times(need, (p) => p).reduce((o, p) => ({ ...o, [['column', 'row', 'block'][p]]: dig(poison, p) + 1 }), {}), l: 'pig', c: 'r', ch: [], t: tr(`Found: bucket ${poison + 1}`, `Mil gaya: balti ${poison + 1}`), m: alive.length ? tr(`Survived: pig ${alive.map((p) => p + 1).join(', ')}. So it is the last ${alive.map((p) => ['column', 'row', 'block'][p]).join(' and ')}.`, `Bacha: pig ${alive.map((p) => p + 1).join(', ')}. To aakhri ${alive.map((p) => ['column', 'row', 'block'][p]).join(' aur ')} hai.`) : tr('Each pig told us one coordinate.', 'Har pig ne ek coordinate bataya.') });
+    }
+    S.push({ s: scene({ pigs: need }), v: { answer: need }, l: 'done', c: 'g', t: need ? tr(`${need} pig${need > 1 ? 's are' : ' is'} enough`, `${need} pig kaafi`) : tr('One bucket: it must be this one, 0 pigs', 'Ek hi balti: yahi hai, 0 pigs'), m: need ? tr(`${q} to the power of ${need} is ${q ** need}, at least ${b}.`, `${q} ki power ${need} hai ${q ** need}, kam se kam ${b}.`) : tr('Nothing has to be tested.', 'Test ki zaroorat nahi.') });
+    return S;
+  },
+  unit: tr('pigs', 'pigs'),
+  slow: { name: tr('One pig per bucket', 'Har balti ke liye ek pig'), big: 'O(n)', grow: (n) => n - 1, count: ({ b }) => Math.max(1, b - 1) },
+  fast: { name: tr('One pig per direction', 'Har direction ek pig'), big: 'O(log n)', grow: (n) => Math.log(n + 1) / Math.log(3), count: ({ b, d, m }) => Math.max(1, Math.ceil(Math.log(b) / Math.log(Math.floor(m / d) + 1) - 1e-9)) },
+  why: tr('With 2 rounds, 7 pigs already handle 2187 buckets.', '2 rounds mein 7 pigs 2187 baltiyan sambhal lete hain.'),
+});
+</script>
+</body>
+</html>

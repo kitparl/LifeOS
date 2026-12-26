@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flatten Nested List Iterator · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flatten Nested List Iterator', time: 'O(1) amortised', space: 'O(depth)',
+  problem: tr('Lists lie inside lists. Give out the numbers one by one, each time somebody asks.', 'Lists ke andar lists hain. Jab bhi koi poochhe, ek ek karke numbers do.'),
+  idea: {
+    title: tr('Presents in boxes', 'Dabbon mein gifts'),
+    story: tr('In a big box there are presents and smaller boxes with more presents. You hand out one present at a time. If you find a box, open it and go on inside. If it is empty, close it and go on in the box around it. The box opened last is finished first, that is a stack. And do not unpack everything at the start: only look for the next present when somebody asks.', 'Bade dabbe mein gifts aur chhote dabbe hain jinme aur gifts. Ek baar mein ek gift dena hai. Dabba mile to kholo aur andar jao. Khaali ho to band karo aur bahar wale dabbe mein aage badho. Aakhri khula pehle khatam, yahi stack hai. Aur shuru mein sab mat kholo: agla gift tab dhoondo jab koi poochhe.'),
+    map: [[tr('Open a box', 'Dabba kholo'), '<b class="ta">"["</b>'], [tr('Box is empty', 'Dabba khaali'), '<b class="tb">"]"</b>'], [tr('A present', 'Ek gift'), tr('<b class="tg">a number: next()</b>', '<b class="tg">number: next()</b>')]],
+    trick: tr('<b>hasNext() does the search</b>: it moves on to the next number. Then next() only has to take it.', '<b>hasNext() dhoondne ka kaam</b> karta hai: agle number tak jata hai. Phir next() bas utha leta hai.'),
+    when: [tr('Nested data, read in order', 'Nested data, order mein'), tr('Values on demand', 'Maangne par value'), tr('Do only the work you need', 'Sirf zaroori kaam karo')],
+    trap: tr('answering "yes" because something is left. The rest may be <b>only empty lists</b>.', '"haan" kehna kyunki kuch bacha hai. Baaki shayad <b>sirf khaali lists</b> hon.'),
+  },
+  legend: [['a', tr('Open list', 'Khuli list')], ['y', tr('Reader', 'Reader')], ['g', tr('Number', 'Number')]],
+  badge: (i) => ['NUMBERS', i.t.filter((x) => /\d/.test(x)).length],
+  ask: tr('Which number comes next?', 'Agla number kaunsa hai?'),
+  inputs: [{ key: 'tokens', label: tr('A nested list (up to 18 parts)', 'Nested list (18 parts tak)'), value: '[[1, 3], 2, [], [4, [6]], 5]' }],
+  parse(r) {
+    const t = r.tokens.match(/\[|\]|-?\d+/g) || [], ok = /^\s*\[[\s\d,[\]-]*\]\s*$/.test(r.tokens) && !/\d\s+-?\d/.test(r.tokens); let d = 0, fine = ok; t.forEach((x, i) => { d += x === '[' ? 1 : x === ']' ? -1 : 0; if (d < 0 || (!d && i < t.length - 1)) fine = false; });
+    if (!fine || d || t.length > 18 || t.some((x) => /\d/.test(x) && Math.abs(+x) > 1000000)) throw bad('Write one list like [[1, 3], 2], with at most 18 brackets and numbers.', 'Ek list likho jaise [[1, 3], 2], zyada se zyada 18 brackets aur numbers.'); return { t };
+  },
+  random() { const n = () => rand(1, 9); return { tokens: [`[${n()}, [${n()}, [${n()}]], ${n()}]`, `[[], [${n()}, ${n()}], [[${n()}]]]`, `[[${n()}, [], ${n()}], ${n()}, [[]]]`][rand(0, 2)] }; },
+  cam: { yaw: -.12, pitch: .42 }, pace: 2300,
+  code: `
+class NestedIterator {
+    String[] tokens;
+    int i = 0;                               //@init
+
+    NestedIterator(String[] tokens) {
+        this.tokens = tokens;                //@init
+    }
+    public int next() {
+        hasNext();                           //@take
+        return Integer.parseInt(tokens[i++]); //@take
+    }
+    public boolean hasNext() {
+        while (i < tokens.length             //@walk
+                && (tokens[i].equals("[")    //@walk
+                    || tokens[i].equals("]"))) //@walk
+            i++;                             //@walk
+        return i < tokens.length;            //@walk,end
+    }
+}`,
+  run({ t }) {
+    const S = [], n = t.length, g = fit(n), open = [], out = [], read = new Set(), nums = t.filter((v) => /\d/.test(v)); let i = 0;
+    const scene = (at, o = {}) => [...Chars('c', t, (v, k) => (read.has(k) ? null : [k === at ? (/\d/.test(v) ? 'g' : 'y') : k < i ? 'n' : 'n', { o: k < i ? .3 : 1, ...(o.walk?.includes(k) ? { told: 'y' } : {}) }]), { z: 1.9 }), at < n && Pin('i', X(at, n, g), .55, 1.9, 'i', 'y'), ...Pile('p', 'OPEN LISTS', open.map((k, q) => [`o${k}`, `list ${q + 1}`, 'a']), { x: -2.4, z: -.9, most: 5, w: 2 }), Tile('gt', 2.6, -.9, 5.6, 1, 'g', { t: 'GIVEN OUT' }), ...out.map((k, q) => Box(`c${k}`, 2.6 + X(q, Math.max(6, nums.length), 5.4 / Math.max(6, nums.length)), 0, -.9, t[k], 'g', { w: 5.4 / Math.max(6, nums.length) - .12, h: .4, d: .7 }))];
+    S.push({ s: scene(0), v: { i: 0 }, l: 'init', c: 'n', t: tr('All boxes are still closed', 'Saare dabbe abhi band'), m: tr('The reader i stands in front of the first bracket. Nothing is unpacked in advance.', 'Reader i pehle bracket ke aage hai. Pehle se kuch nahi khola.') });
+    for (;;) {
+      const from = i, walk = []; let j = i; while (j < n && !/\d/.test(t[j])) { walk.push(j); if (t[j] === '[') open.push(j); else open.pop(); j++; }
+      const o = walk.filter((k) => t[k] === '[').length, c = walk.length - o, say = [o && [`${o} opened`, `${o} khule`], c && [`${c} closed`, `${c} band`]].filter(Boolean); i = j;
+      if (walk.length) S.push({ s: scene(j), v: { i: j, hasNext: j < n, open: open.length }, l: j < n ? 'walk' : 'end', c: 'y', ch: [], t: j < n ? tr(`hasNext(): walk on to ${t[j]}`, `hasNext(): ${t[j]} tak chalo`) : tr('hasNext(): nothing is left', 'hasNext(): kuch nahi bacha'), m: tr(`On the way: ${say.map((x) => x[0]).join(', ')}.${j < n ? ' The reader stops at a number, so the answer is true.' : ' The reader is at the end, so the answer is false.'}`, `Raste mein: ${say.map((x) => x[1]).join(', ')}.${j < n ? ' Reader number par rukta hai, isliye answer true.' : ' Reader end par hai, isliye answer false.'}`) });
+      if (j >= n) break;
+      const vals = [...new Set(nums)].filter((v) => v !== t[j]).slice(0, 2), ch = [t[j], ...vals].sort((a, b) => a - b); S.push({ s: scene(j), v: { i: j + 1, next: +t[j] }, l: 'take', c: 'g', ...(false && ch.length > 1 ? {} : { ch: [] }), t: tr(`next() gives ${t[j]}`, `next() deta hai ${t[j]}`), m: tr(`It lies ${open.length} list${open.length > 1 ? 's' : ''} deep. The reader moves one place on.`, `Yeh ${open.length} list andar hai. Reader ek jagah aage.`) }); out.push(j); read.add(j); i = j + 1;
+    }
+    S.push({ s: scene(n), v: { answer: `[${[...nums, false].join(', ')}]` }, l: 'end', c: 'g', t: tr(`${nums.length} number${nums.length === 1 ? '' : 's'}, then hasNext() is false`, `${nums.length} number, phir hasNext() false`), m: tr('With real nested lists you keep the open lists on a stack. Here they lie in one row, so the place i is enough.', 'Asli nested lists mein khuli lists stack par rakhte ho. Yahan sab ek row mein hai, isliye jagah i kaafi hai.') });
+    return S;
+  },
+  unit: tr('parts read before the first number', 'pehle number se pehle padhe parts'),
+  slow: { name: tr('Unpack everything at the start', 'Shuru mein sab kholo'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Only when somebody asks', 'Sirf poochne par'), big: 'O(1) amortised', grow: () => 2, count: ({ t }) => { const k = t.findIndex((x) => /\d/.test(x)); return k < 0 ? t.length : k + 1; } },
+  why: tr('If you need only the first few numbers of a huge list, the rest is never touched.', 'Bahut badi list ke sirf pehle kuch numbers chahiye to baaki ko chhute bhi nahi.'),
+});
+</script>
+</body>
+</html>

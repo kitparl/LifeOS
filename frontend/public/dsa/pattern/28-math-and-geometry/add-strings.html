@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Add Strings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Add Strings', time: 'O(n + m)', space: 'O(n + m)',
+  problem: tr('Two numbers are given as text, maybe thousands of digits long. Add them without converting them.', 'Do numbers text mein diye hain, shayad hazaaron digits lambe. Convert kiye bina jodo.'),
+  idea: {
+    title: tr('Addition as in school', 'School wala jod'),
+    story: tr('Write both numbers below each other, aligned at the right. Add the last digits. If you get 10 or more, write the last digit and carry a 1 to the next column. Go one column to the left and repeat. If one number has no more digits, use 0. Stop only if both are used up <b>and</b> nothing is carried.', 'Dono numbers ek doosre ke neeche, right se aligned. Last digits jodo. 10 ya zyada aaye to last digit likho aur 1 carry agle column mein. Ek column left jao aur repeat. Ek number ke digits khatam to 0 lo. Tabhi ruko jab dono khatam <b>aur</b> carry bhi nahi.'),
+    map: [[tr('Column', 'Column'), '<b class="ty">a + b + carry</b>'], [tr('Write down', 'Likho'), '<b class="tg">sum % 10</b>'], [tr('Carry on', 'Aage carry'), '<b class="tp">sum / 10</b>']],
+    trick: tr("A digit as text becomes a number with <b>c − '0'</b>.", "Text digit number banta hai <b>c − '0'</b> se."),
+    when: [tr('Numbers too long for int or long', 'int ya long se bade numbers'), tr('Digit by digit', 'Digit by digit')],
+    trap: tr('forgetting the last <b>carry</b>: 99 + 1 has three digits.', 'aakhri <b>carry</b> bhoolna: 99 + 1 mein teen digits.'),
+  },
+  legend: [['y', tr('This column', 'Yeh column')], ['p', tr('Carry', 'Carry')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['DIGITS', Math.max(i.a.length, i.b.length)],
+  ask: tr('Which digit do we write down?', 'Kaunsa digit likhenge?'),
+  inputs: [{ key: 'num1', label: tr('First number (up to 10 digits)', 'Pehla number (10 digits tak)'), value: '4857' }, { key: 'num2', label: tr('Second number', 'Doosra number'), value: '9168' }],
+  parse(r) { const f = (s) => { const t = s.trim(); if (!/^\d{1,10}$/.test(t)) throw bad('Use 1 to 10 digits.', '1 se 10 digits likho.'); return String(Number(t)); }; return { a: f(r.num1), b: f(r.num2) }; },
+  random() { const k = rand(0, 3); return k === 0 ? { num1: '9'.repeat(rand(2, 5)), num2: String(rand(1, 99)) } : { num1: String(rand(100, 99999)), num2: String(rand(10, 99999)) }; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2200,
+  code: `
+public String addStrings(String num1, String num2) {
+    StringBuilder out = new StringBuilder();
+    int i = num1.length() - 1, j = num2.length() - 1, carry = 0;
+    while (i >= 0 || j >= 0 || carry > 0) { //@loop
+        int sum = carry;
+        if (i >= 0) sum += num1.charAt(i--) - '0'; //@add
+        if (j >= 0) sum += num2.charAt(j--) - '0'; //@add
+        out.append(sum % 10);             //@write
+        carry = sum / 10;                 //@carry
+    }
+    return out.reverse().toString();      //@done
+}`,
+  run({ a, b }) {
+    const S = [], A = [...a].map(Number), B = [...b].map(Number), w = Math.max(A.length, B.length) + 1, dig = (l, p) => l[l.length - 1 - p] ?? 0, scene = (o) => Addition(A, B, { width: w, ...o }); let out = [], carry = 0;
+    S.push({ s: scene({}), v: { a, b }, l: 'loop', c: 'n', t: tr('Aligned at the right', 'Right se aligned'), m: tr('Ones above ones, tens above tens. We start at the right.', 'Ones ke upar ones, tens ke upar tens. Right se shuru.') });
+    for (let p = 0; p < A.length || p < B.length || carry; p++) { const x = dig(A, p), y = dig(B, p), into = carry, sum = x + y + into, last = p >= A.length && p >= B.length; carry = sum > 9 ? 1 : 0; out = [sum % 10, ...out]; S.push({ s: scene({ now: p, out, into, over: carry }), v: { sum, write: sum % 10, carry }, e: `${chip(x, 'a')} + ${chip(y, 'b')}${into ? ` + ${chip(1, 'p')}` : ''} = ${sum}`, l: last ? 'write' : ['add', 'write', 'carry'], c: carry ? 'p' : 'g', ...Pick(sum % 10, into && !last ? x + y - (x + y > 9 ? 10 : 0) : (sum + 1) % 10, sum > 9 ? 1 : (sum + 9) % 10), t: last ? tr('Only the carry is left: write 1', 'Sirf carry bacha: 1 likho') : tr(`${x} + ${y}${into ? ' + 1' : ''} = ${sum}`, `${x} + ${y}${into ? ' + 1' : ''} = ${sum} hua`), m: last ? tr('Both numbers are used up, but the 1 must not be lost.', 'Dono numbers khatam, par yeh 1 khona nahi.') : carry ? tr(`Write ${sum % 10}, carry 1 to the next column.`, `${sum % 10} likho, 1 agle column mein carry.`) : p >= A.length || p >= B.length ? tr('The shorter number counts as 0 here.', 'Chhota number yahan 0 gina jata hai.') : tr('Less than 10: no carry.', '10 se kam: carry nahi.') }); }
+    S.push({ s: scene({ now: w, out }), v: { answer: out.join('') }, l: 'done', c: 'g', t: tr(`Sum: ${out.join('')}`, `Jod: ${out.join('')}`), m: tr('The digits were collected from the right, so the text is turned around once.', 'Digits right se jude, to text ek baar ulta karte hain.') });
+    return S;
+  },
+  unit: tr('columns', 'columns'),
+  slow: { name: tr('Count up b times by one', 'b baar ek ek jodo'), big: 'O(10ⁿ)', grow: (n) => 10 ** Math.min(n, 60), count: ({ a, b }) => Math.max(1, Math.min(Number(a), Number(b))) },
+  fast: { name: tr('Column by column', 'Column by column'), big: 'O(n)', grow: (n) => n, count: ({ a, b }) => Math.max(a.length, b.length) },
+  why: tr('Each digit is touched once, even with 10,000 digits.', 'Har digit ek baar, 10,000 digits mein bhi.'),
+});
+</script>
+</body>
+</html>

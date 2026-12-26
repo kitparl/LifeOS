@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Common Suffix Queries · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Common Suffix Queries', time: 'O(letters)', space: 'O(letters)',
+  problem: tr('For each query find the word with the longest common ending. On a tie take the shortest word, then the first one.', 'Har query ke liye sabse lambi common ending wala word dhoondo. Tie mein sabse chhota word, phir pehla.'),
+  idea: {
+    title: tr('Read from behind', 'Peeche se padho'),
+    story: tr('A trie is made for beginnings, but we need endings. So read every word from behind! Now endings are beginnings. At each node hangs a sign: "the best word that came through here is number ...". Best means the shortest, and with equal length the first. For a query walk from the last letter as far as you can. Where you must stop, read the sign.', 'Trie shuruaat ke liye hota hai, par hume ending chahiye. To har word peeche se padho! Ab ending hi shuruaat hai. Har node par ek board: "yahan se guzra best word number ...". Best yani sabse chhota, barabar ho to pehla. Query ke liye aakhri letter se jitna ho sake chalo. Jahan rukna pade, board padho.'),
+    map: [[tr('Words from behind', 'Words peeche se'), '<b class="ta">i = length - 1 … 0</b>'], [tr('The sign at a node', 'Node ka board'), '<b class="ty">node.best</b>'], [tr('Way ends', 'Raasta khatam'), '<b class="tg">return node.best</b>']],
+    trick: tr('Even the <b>root</b> has a sign. It answers queries that share nothing at all.', '<b>Root</b> par bhi board hai. Kuch common na ho to wahi answer hai.'),
+    when: [tr('Common endings', 'Common endings'), tr('Many queries on fixed words', 'Fixed words par bahut queries')],
+    trap: tr('comparing lengths <b>in the query</b>. The sign has that done already while building.', '<b>query mein</b> length compare karna. Board yeh banate waqt kar chuka hai.'),
+  },
+  legend: [['y', tr('The walk', 'Walk')], ['g', tr('Sign we read', 'Yeh board padha')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Which word number is the answer?', 'Kaunsa word number answer hai?'),
+  inputs: [{ key: 'wordsContainer', label: tr('Words (1 to 6)', 'Words (1 se 6)'), value: 'abcd, bcd, xbcd, hot' }, { key: 'wordsQuery', label: tr('Queries (1 to 7)', 'Queries (1 se 7)'), value: 'cd, xbcd, xyz, pot' }],
+  parse(r) { const f = (s, n, m) => { const a = s.split(',').map((x) => letters(x, n, 1, 9)); if (a.length > m) throw bad(`${n}: at most ${m}.`, `${n}: zyada se zyada ${m}.`); return a; }; return { w: f(r.wordsContainer, 'Words', 6), q: f(r.wordsQuery, 'Queries', 7) }; },
+  random() { const e = shuffle(['ing', 'ed', 'er', 'ng']), b = ['s', 'st', 'pl', 'r', 'do', 'wo'], w = () => b[rand(0, 5)] + e[rand(0, 2)]; return { wordsContainer: times(rand(3, 5), w).join(', '), wordsQuery: times(rand(3, 4), () => (Math.random() < .8 ? w() : 'xyz')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .32 }, pace: 2600,
+  code: `
+static class Node { Node[] next = new Node[26]; int best = -1; }
+
+int[] stringIndices(String[] wordsContainer, String[] wordsQuery) {
+    Node root = new Node();
+    for (int i = 0; i < wordsContainer.length; i++) { //@build
+        String w = wordsContainer[i];            //@build
+        Node node = root;                        //@build
+        for (int k = w.length(); ; k--) {        //@build
+            if (node.best < 0 || w.length()      //@sign
+                    < wordsContainer[node.best].length()) //@sign
+                node.best = i;                   //@sign
+            if (k == 0) break;
+            int c = w.charAt(k - 1) - 'a';       //@build
+            if (node.next[c] == null) node.next[c] = new Node(); //@build
+            node = node.next[c];                 //@build
+        }
+    }
+    int[] out = new int[wordsQuery.length];
+    for (int i = 0; i < out.length; i++) {       //@query
+        String q = wordsQuery[i];                //@query
+        Node node = root;                        //@query
+        for (int k = q.length() - 1; k >= 0; k--) { //@walk
+            Node next = node.next[q.charAt(k) - 'a']; //@walk
+            if (next == null) break;             //@walk
+            node = next;                         //@walk
+        }
+        out[i] = node.best;                      //@read
+    }
+    return out;                                  //@done
+}`,
+  run({ w, q }) {
+    const S = [], turn = (s) => [...s].reverse().join(''), back = w.map(turn), best = (p) => back.map((b, i) => i).filter((i) => back[i].startsWith(p)).sort((a, b) => w[a].length - w[b].length || a - b)[0], begins = new Set(back.flatMap((x) => times(x.length + 1, (i) => x.slice(0, i)))), out = [], g = fit(w.length, 12, 2);
+    const scene = (k) => { const x = q[k], t = x && turn(x), len = t ? times(t.length + 1).filter((i) => begins.has(t.slice(0, i))).at(-1) : 0, stop = t && t.slice(0, len), on = (p) => t && stop.startsWith(p); return [
+      ...Trie(back, (p) => [on(p) ? 'y' : 'n', { o: !t || on(p) ? 1 : .5, ...(p === stop && t ? { told: 'g' } : {}) }, best(p)], { edge: (p) => (on(p) ? ['y', { flow: true }] : ['m']), y: 1.4, high: 3.5 }),
+      ...(x ? Chars('q', x, (c, i) => [i >= x.length - len ? 'y' : 'n'], { z: 1.1, gap: .75, h: .5, top: false }) : []),
+      ...w.map((v, i) => Box(`w${i}`, X(i, w.length, g), 0, 2.6, `${i}: ${v}`, 'n', { w: g - .14, h: .4, d: .6, top: false, note: true, ...(x && best(stop) === i ? { told: 'g' } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { words: w.length }, l: ['build', 'sign'], c: 'n', t: tr('The words, read from behind', 'Words, peeche se padhe'), m: tr('The small number at a node is its sign: the best word that came through.', 'Node ka chhota number uska board hai: yahan se guzra best word.') });
+    q.forEach((x, k) => {
+      const t = turn(x), len = times(t.length + 1).filter((i) => begins.has(t.slice(0, i))).at(-1), b = best(t.slice(0, len)), tie = back.filter((y) => y.startsWith(t.slice(0, len))).length;
+      S.push({ s: scene(k), v: { query: x, common: len, word: b }, l: ['query', 'walk', 'read'], c: 'g', ...Pick(b, ...shuffle(times(w.length).filter((i) => i !== b))), t: tr(`"${x}" → ${b} (${w[b]})`, `"${x}" → ${b} (${w[b]})`), m: len ? tr(`Common ending "${x.slice(x.length - len)}". ${tie > 1 ? `${tie} words have it, the sign shows the shortest.` : 'Only this word has it.'}`, `Common ending "${x.slice(x.length - len)}". ${tie > 1 ? `${tie} words mein hai, board sabse chhota batata hai.` : 'Sirf isi word mein hai.'}`) : tr('No common ending. The sign at the root is the shortest word of all.', 'Koi common ending nahi. Root ka board sabse chhota word batata hai.') }); out.push(b);
+    });
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('All queries are answered', 'Saari queries ho gayi'), m: tr('A query costs only its own letters.', 'Query sirf apne letters jitna kaam leti hai.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Compare each query with every word', 'Har query ko har word se compare'), big: 'O(q · n · L)', grow: (n) => n * n, count: ({ w, q }) => q.reduce((s, x) => s + w.reduce((a, y) => a + Math.min(x.length, y.length), 0), 0) },
+  fast: { name: tr('Trie with signs', 'Board wala trie'), big: 'O(letters)', grow: (n) => 5 * n, count: ({ w, q }) => w.join('').length + q.join('').length },
+  why: tr('With 10,000 words and 10,000 queries the slow way needs 100 million pairs.', '10,000 words aur 10,000 queries mein slow tarika 10 crore pairs dekhta hai.'),
+});
+</script>
+</body>
+</html>

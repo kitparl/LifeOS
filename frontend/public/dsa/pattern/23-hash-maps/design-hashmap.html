@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design HashMap · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design HashMap', time: 'O(1) on average', space: 'O(n)',
+  problem: tr('Build a map from key to value yourself, without a ready-made one.', 'Key se value ka map khud banao, ready-made ke bina.'),
+  idea: {
+    title: tr('Coat room with numbered hooks', 'Number wale hooks ka cloakroom'),
+    story: tr('A cloakroom has only 7 hooks, but guests have numbers up to a million. Where does the coat of guest 22 go? Divide by 7 and take the rest: 22 % 7 = 1, so hook 1. When the guest comes back, you calculate the same hook again and need no search. Sometimes two guests get the same hook. Then their coats hang behind each other, and you look through those few.', 'Cloakroom mein sirf 7 hooks, par guests ke numbers 10 lakh tak. Guest 22 ka coat kahan? 7 se divide karo aur remainder lo: 22 % 7 = 1, to hook 1. Guest wapas aaye to wahi hook phir calculate karo, dhoondna nahi. Kabhi do guests ka ek hi hook hota hai. Phir coats ek ke peeche ek, aur bas un kuch mein dekho.'),
+    map: [[tr('Which hook?', 'Kaunsa hook?'), '<b class="ty">key % SIZE</b>'], [tr('Coats on one hook', 'Ek hook ke coats'), tr('<b class="ta">a small list</b>', '<b class="ta">chhoti list</b>')], [tr('Two on one hook', 'Ek hook par do'), tr('<b class="tr">collision</b>', '<b class="tr">collision</b>')]],
+    trick: tr('The key itself <b>tells you the place</b>. That is why no searching is needed.', 'Key khud <b>jagah batati hai</b>. Isliye dhoondna nahi padta.'),
+    when: [tr('Find something by its key in one step', 'Key se ek step mein dhoondna'), tr('How a HashMap works inside', 'HashMap andar se kaise chalta hai')],
+    trap: tr('<b>put</b> with a known key must replace the value, not hang up a second coat.', 'purani key ke saath <b>put</b> value badle, doosra coat na taange.'),
+  },
+  legend: [['y', tr('This hook', 'Yeh hook')], ['g', tr('The key we want', 'Hamari key')], ['a', tr('Other keys', 'Baaki keys')]],
+  badge: () => ['HOOKS', 7],
+  ask: tr('On which hook is this key?', 'Yeh key kis hook par hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: put key value, get key, remove key (up to 12)', 'Calls: put key value, get key, remove key (12 tak)'), value: 'put 22 5, put 3 8, put 8 1, get 8, put 22 9, get 22, remove 22, get 22, get 10', wide: true }],
+  parse(r) { const k = (v) => int(v, 'Key', 0, 1000000); return { q: calls(r.ops, 12, { put: [k, (v) => int(v, 'Value', 0, 1000000)], get: [k], remove: [k] }) }; },
+  random() { const p = randList(5, 1, 60); p.push(p[0] + 7); return { ops: times(9, (i) => { const k = p[rand(0, 5)], x = Math.random(); return i < 3 ? `put ${p[i === 2 ? 5 : i]} ${rand(1, 9)}` : x < .35 ? `put ${k} ${rand(1, 9)}` : x < .8 ? `get ${k}` : `remove ${k}`; }).join(', ') }; },
+  cam: { yaw: -.1, pitch: .6 }, pace: 2400,
+  code: `
+class MyHashMap {
+    static final int SIZE = 7;  // in real life e.g. 1009 //@init
+    List<int[]>[] hooks = new List[SIZE];        //@init
+
+    private int[] find(int key) {
+        int h = key % SIZE;                      //@hash
+        if (hooks[h] == null) hooks[h] = new ArrayList<>(); //@hash
+        for (int[] pair : hooks[h])              //@look
+            if (pair[0] == key) return pair;     //@look
+        return null;                             //@look
+    }
+    public void put(int key, int value) {
+        int[] pair = find(key);
+        if (pair != null) pair[1] = value;       //@change
+        else hooks[key % SIZE].add(new int[]{key, value}); //@add
+    }
+    public int get(int key) {
+        int[] pair = find(key);
+        return pair == null ? -1 : pair[1];      //@get
+    }
+    public void remove(int key) {
+        int[] pair = find(key);
+        if (pair != null) hooks[key % SIZE].remove(pair); //@remove
+    }
+}`,
+  run({ q }) {
+    const S = [], N = 7, hooks = times(N, () => []), res = [], x = (h) => X(h, N, 1.7);
+    const scene = (key, o = {}) => { const h = key === undefined ? -1 : key % N; return [
+      ...hooks.flatMap((l, i) => [Tile(`h${i}`, x(i), -.6, 1.5, 3.6, 'n', i === h ? { told: 'y' } : {}), Text(`hn${i}`, x(i), 0, 1.5, i, 'm', { size: .42, ...(i === h ? { told: 'y' } : {}) }), ...l.map(([k, v], j) => Box(`k${k}`, x(i), 0, .7 - j * .9, `${k}: ${v}`, 'a', { w: 1.36, h: .3, d: .7, note: true, ...(k === key ? { told: 'g' } : {}) }))]),
+      o.fresh && Box(`k${key}`, x(h), 0, .7 - hooks[h].length * .9, `${key}: ${o.fresh}`, 'g', { w: 1.36, h: .3, d: .7, note: true, tell: true }), ...Replies(res, { z: 2.7 }),
+    ]; };
+    S.push({ s: scene(), v: { size: N }, l: 'init', c: 'n', t: tr('Seven hooks', 'Saat hooks'), m: tr('The rest after dividing by 7 tells the hook: 0 to 6.', '7 se divide karke jo remainder bache wahi hook: 0 se 6.') });
+    for (const [o, k, v] of q) {
+      const h = k % N, l = hooks[h], p = l.find((c) => c[0] === k), call = `${o}(${o === 'put' ? `${k}, ${v}` : k})`, base = { e: `${chip(k, 'y')} % 7 = ${chip(h, 'g')}`, ...Guess(h, (h + 1) % 7, (h + 3) % 7) };
+      if (o === 'put') { S.push({ ...base, s: scene(k, { fresh: p ? null : String(v) }), v: { call, hook: h }, l: ['hash', 'look', p ? 'change' : 'add'], c: 'g', t: p ? tr(`${k} is there: change ${p[1]} to ${v}`, `${k} pehle se hai: ${p[1]} ko ${v} karo`) : tr(`${k} is new on hook ${h}`, `${k} hook ${h} par naya`), m: p ? tr('The coat stays, only the value changes.', 'Coat wahi, sirf value badalti hai.') : l.length ? tr(`A collision: ${l.map((c) => c[0]).join(', ')} hang${l.length > 1 ? '' : 's'} there already. The new one goes behind.`, `Collision: ${l.map((c) => c[0]).join(', ')} pehle se wahan. Naya peeche lagta hai.`) : tr('The hook is empty, so it is the first one here.', 'Hook khaali hai, to yahan pehla.') }); if (p) p[1] = v; else l.push([k, v]); continue; }
+      if (o === 'get') { const r = p ? p[1] : -1; S.push({ ...base, s: scene(k), v: { call, result: r }, l: ['hash', 'look', 'get'], c: p ? 'g' : 'r', t: tr(`get(${k}) gives ${r}`, `get(${k}) deta hai ${r}`), m: p ? tr(`We look only at hook ${h}, at ${l.length} key${l.length > 1 ? 's' : ''}.`, `Sirf hook ${h} dekha, ${l.length} key.`) : tr(`${k} is not on hook ${h}. It cannot be anywhere else, so −1.`, `${k} hook ${h} par nahi. Kahin aur ho hi nahi sakta, to −1.`) }); res.push(r); continue; }
+      S.push({ ...base, s: scene(k), v: { call, hook: h }, l: ['hash', 'look', 'remove'], c: p ? 'r' : 'n', t: p ? tr(`${k} is taken off hook ${h}`, `${k} hook ${h} se hataya`) : tr(`${k} is not there: nothing to do`, `${k} hai hi nahi: kuch nahi`), m: tr('The other keys on the hook stay.', 'Hook ki baaki keys rehti hain.') }); hooks[h] = l.filter((c) => c !== p);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Every call went to one hook', 'Har call ek hi hook par gayi'), m: tr('With enough hooks there are only one or two keys on each.', 'Hooks kaafi hon to har ek par ek do hi keys.') });
+    return S;
+  },
+  unit: tr('keys looked at', 'keys dekhi'),
+  slow: { name: tr('One long list of pairs', 'Pairs ki ek lambi list'), big: 'O(n)', grow: (n) => n, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, x]) => { k += Math.max(1, s.size); if (o === 'put') s.add(x); if (o === 'remove') s.delete(x); }); return k; } },
+  fast: { name: tr('Calculate the hook', 'Hook calculate karo'), big: 'O(1)', grow: () => 1.5, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, x]) => { k += Math.max(1, [...s].filter((y) => y % 7 === x % 7).length); if (o === 'put') s.add(x); if (o === 'remove') s.delete(x); }); return k; } },
+  why: tr('With about as many hooks as keys, each hook holds about one key.', 'Hooks keys jitne hon to har hook par karib ek key.'),
+});
+</script>
+</body>
+</html>

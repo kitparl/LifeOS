@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palindrome Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Palindrome Number', time: 'O(digits)', space: 'O(1)',
+  problem: tr('Does the number read the same from both sides? Do it without turning it into text.', 'Kya number dono taraf se same padhta hai? Text banaye bina karo.'),
+  idea: {
+    title: tr('Fold the number in the middle', 'Number ko beech se fold karo'),
+    story: tr('Take digits off the end and build a second number from them, turned around. You need not turn all of it: once the second number is as large as what is left, you are in the middle. Now put both halves on top of each other. If they are equal, it is a palindrome. With an odd count the middle digit is alone, so ignore it.', 'End se digits uthao aur unse doosra number banao, ulta. Poora ulta karna zaroori nahi: jab doosra number bache hue jitna bada ho jaye, tum beech mein ho. Ab dono halves upar neeche rakho. Same hain to palindrome. Odd count mein beech ka digit akela hai, to use ignore karo.'),
+    map: [[tr('Front half', 'Aage ka half'), '<b class="ta">x</b>'], [tr('Back half, turned', 'Peeche ka half, ulta'), '<b class="tb">half</b>'], [tr('In the middle', 'Beech mein'), '<b class="tg">x ≤ half</b>']],
+    trick: tr('Only <b>half</b> of the digits are turned, so nothing can overflow.', 'Sirf <b>aadhe</b> digits ulte hote hain, to overflow nahi.'),
+    when: [tr('Same from both sides', 'Dono taraf se same'), tr('No text allowed', 'Text allowed nahi')],
+    trap: tr('numbers that end in <b>0</b>, like 10. No number starts with 0, so they are never palindromes.', '<b>0</b> par khatam numbers, jaise 10. Koi number 0 se shuru nahi hota, to kabhi palindrome nahi.'),
+  },
+  legend: [['a', tr('Front half', 'Aage ka half')], ['b', tr('Back half, turned', 'Peeche ka, ulta')], ['m', tr('Middle digit', 'Beech ka digit')]],
+  badge: (i) => ['x', i.x],
+  ask: tr('Are we in the middle now?', 'Kya ab hum beech mein hain?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No, go on', 'Nahi, aage'), null, 'y']],
+  inputs: [{ key: 'x', label: tr('Number x (32 bits)', 'Number x (32 bits)'), value: '1234321' }],
+  parse(r) { return { x: int(r.x, 'x', -2147483648, 2147483647) }; },
+  random() { const h = String(rand(10, 999)), t = [...h].reverse().join(''), k = rand(0, 5); return { x: k === 0 ? `-${h}${t}` : k === 1 ? `${h}0` : k === 2 ? `${h}${rand(1, 9)}${rand(1, 9)}${t.slice(1)}` : k < 5 ? `${h}${t.slice(1)}` : `${h}${t}` }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2100,
+  code: `
+public boolean isPalindrome(int x) {
+    if (x < 0 || (x % 10 == 0 && x != 0)) //@easy
+        return false;                     //@easy
+    int half = 0;
+    while (x > half) {                    //@mid
+        half = half * 10 + x % 10;        //@take
+        x /= 10;                          //@take
+    }
+    return x == half || x == half / 10;   //@done
+}`,
+  run({ x }) {
+    const S = [], neg = x < 0, d = [...String(Math.abs(x))].map(Number), n = d.length, g = fit(n, 9, 1.05);
+    const scene = (k, o = {}) => { const f = n - k, w = Math.max(f, k); return [neg && Box('neg', X(-1, n, g), 2.4, 0, '−', o.bad ? 'r' : 'n', { w: g - .15, h: .7, d: .5, top: false }), ...d.map((v, i) => { const back = i >= f, slot = back ? n - 1 - i : i, mid = o.end && k > f && i === f; return Box(`d${i}`, k ? X(slot, w, g) : X(i, n, g), back ? 1 : 2.4, 0, v, mid ? 'm' : o.end && !mid ? (back ? v === d[slot] : v === d[n - 1 - i]) ? 'g' : 'r' : o.bad && i === n - 1 && !neg ? 'r' : o.now && i === f ? 'y' : back ? 'b' : 'a', { w: g - .15, h: .7, d: .5, top: false }); }), k > 0 && Text('tx', X(0, w, g) - 1.05, 2.55, 0, 'x', 'a', { size: .4 }), k > 0 && Text('th', X(0, w, g) - 1.15, 1.15, 0, 'half', 'b', { size: .4 })]; };
+    const easy = neg || (x % 10 === 0 && x !== 0);
+    S.push({ s: scene(0), v: { x }, l: 'easy', c: 'n', t: tr('The same from both sides?', 'Dono taraf se same?'), m: tr('We fold the number and compare the two halves.', 'Number ko fold karke dono halves compare karte hain.') });
+    if (easy) { S.push({ s: scene(0, { bad: true }), v: { answer: false }, l: 'easy', c: 'r', t: neg ? tr('A minus stands only in front: false', 'Minus sirf aage hota hai: false') : tr('It ends in 0 but cannot start with 0: false', '0 par khatam, par 0 se shuru nahi ho sakta: false'), m: tr('This is known at once, no loop needed.', 'Yeh turant pata hai, loop nahi chahiye.') }); return S; }
+    let rest = x, half = 0, k = 0;
+    while (rest > half) { const v = rest % 10; half = half * 10 + v; rest = Math.floor(rest / 10); k++; const mid = rest <= half; S.push({ s: scene(k, { now: true }), v: { x: rest, half }, e: `${chip(rest, 'a')} ${mid ? '≤' : '>'} ${chip(half, 'b')}`, l: ['take', 'mid'], c: mid ? 'g' : 'y', p: mid ? 0 : 1, t: mid ? tr('half has caught up: this is the middle', 'half barabar aa gaya: yeh beech hai') : tr(`${v} moves down, x is still larger`, `${v} neeche gaya, x abhi bhi bada`), m: mid ? (k > n - k ? tr('half has one digit more: the middle digit came last.', 'half mein ek digit zyada: beech wala digit aakhri aaya.') : tr('Both halves have the same length.', 'Dono halves ki length same.')) : tr('Take one more digit off the end.', 'End se ek aur digit lo.') }); }
+    const ok = rest === half || rest === Math.floor(half / 10), odd = k > n - k;
+    S.push({ s: scene(k, { end: true }), v: { x: rest, half: odd ? `${half} → ${Math.floor(half / 10)}` : half, answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Both halves are equal: true', 'Dono halves same: true') : tr('The halves differ: false', 'Halves alag hain: false'), m: odd ? tr(`The middle digit ${d[(n - 1) / 2]} is dropped with half / 10.`, `Beech ka digit ${d[(n - 1) / 2]} half / 10 se hat jata hai.`) : tr('Digit by digit above each other.', 'Har digit ek doosre ke upar.') });
+    return S;
+  },
+  unit: tr('digit steps', 'digit steps'),
+  slow: { name: tr('Turn the whole number', 'Poora number ulta karo'), big: 'O(d)', grow: (n) => n, count: ({ x }) => String(Math.abs(x)).length },
+  fast: { name: tr('Turn only half', 'Sirf aadha ulta'), big: 'O(d / 2)', grow: (n) => n / 2, count: ({ x }) => Math.ceil(String(Math.abs(x)).length / 2) },
+  why: tr('Half the work, and a turned half always fits into an int.', 'Aadha kaam, aur ulta half hamesha int mein aata hai.'),
+});
+</script>
+</body>
+</html>

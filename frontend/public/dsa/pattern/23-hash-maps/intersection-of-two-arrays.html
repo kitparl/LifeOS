@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Intersection of Two Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Intersection of Two Arrays', time: 'O(n + m)', space: 'O(n)',
+  problem: tr('Which values are in both lists? Name each one only once.', 'Kaunsi values dono lists mein hain? Har ek sirf ek baar.'),
+  idea: {
+    title: tr('Guest list at the door', 'Darwaze par guest list'),
+    story: tr('The first list is the guest list. Write its names on a board, each only once. Now the people of the second list come to the door. Is the name on the board? Let the person in and wipe the name off at once. If the same name comes a second time, it is not on the board any more. So nobody gets in twice, without any extra check.', 'Pehli list guest list hai. Uske naam board par likho, har ek ek baar. Ab doosri list ke log darwaze par aate hain. Naam board par hai? Andar aane do aur naam turant mita do. Wahi naam phir aaye to board par nahi hai. To koi do baar andar nahi aata, bina extra check.'),
+    map: [[tr('The board', 'Board'), '<b class="ta">Set of nums1</b>'], [tr('On the board', 'Board par hai'), '<b class="tg">out.add(x)</b>'], [tr('Wipe it off', 'Mita do'), '<b class="tr">set.remove(x)</b>']],
+    trick: tr('<b>remove</b> tells you two things at once: whether it was there, and it is gone afterwards.', '<b>remove</b> ek saath do kaam karta hai: tha ya nahi batata hai, aur hata deta hai.'),
+    when: [tr('What do two lists share?', 'Do lists mein common kya?'), tr('Each result only once', 'Har result ek baar')],
+    trap: tr('<b>contains</b> without removing. Then a repeated value is reported twice.', 'bina hataye <b>contains</b>. Phir repeat value do baar aati hai.'),
+  },
+  legend: [['y', tr('At the door', 'Darwaze par')], ['a', tr('On the board', 'Board par')], ['g', tr('In both', 'Dono mein')]],
+  badge: (i) => ['SIZES', `${i.a.length} + ${i.b.length}`],
+  ask: tr('Is this number on the board?', 'Kya yeh number board par hai?'),
+  choices: [['Yes', tr('take it', 'le lo'), 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'nums1', label: tr('First list (up to 10)', 'Pehli list (10 tak)'), value: '4, 9, 5, 4, 7' }, { key: 'nums2', label: tr('Second list (up to 10)', 'Doosri list (10 tak)'), value: '9, 4, 9, 8, 4, 7' }],
+  parse: (r) => ({ a: ints(r.nums1, 'First list', 1, 10, 0, 1000), b: ints(r.nums2, 'Second list', 1, 10, 0, 1000) }),
+  random: () => ({ nums1: randList(rand(4, 6), 1, 9).join(', '), nums2: randList(rand(5, 7), 1, 9).join(', ') }),
+  cam: { yaw: -.08, pitch: .42 }, pace: 2000,
+  code: `
+int[] intersection(int[] nums1, int[] nums2) {
+    Set<Integer> board = new HashSet<>();        //@init
+    for (int x : nums1) board.add(x);            //@init
+    List<Integer> out = new ArrayList<>();
+    for (int x : nums2)                          //@door
+        if (board.remove(x))                     //@check
+            out.add(x);                          //@take
+    return out.stream().mapToInt(x -> x).toArray(); //@done
+}`,
+  run({ a, b }) {
+    const S = [], set = [...new Set(a)], on = new Set(set), out = [], n = b.length, g = fit(n, 11, 1.2);
+    const scene = (i, hit) => [
+      ...set.map((v, k) => [Tile(`t${v}`, X(k, set.length, 1.15), -1.9, 1.05, 1), on.has(v) && Box(`s${v}`, X(k, set.length, 1.15), 0, -1.9, v, 'a', { w: .92, h: .5, d: .8, note: true, ...(hit && v === b[i] ? { told: 'g' } : {}) })]).flat(), Text('B', X(0, set.length, 1.15) - 1.5, .1, -1.9, 'BOARD', 'a', { size: .34, w: 1.2 }),
+      ...b.map((v, k) => Box(`b${k}`, X(k, n, g), 0, .2, v, k === i ? 'y' : out.some((o) => o[1] === k) ? 'g' : 'n', { w: g - .15, h: .55, d: .8, o: i !== undefined && k > i ? .5 : 1, ...(k === i ? { told: hit ? 'g' : 'r' } : {}) })),
+      ...out.map(([v], k) => Box(`o${v}`, X(k, 6, 1.15), 0, 2.3, v, 'g', { w: 1, h: .5, d: .6, top: false, note: true })), hit && Box(`o${b[i]}`, X(out.length, 6, 1.15), 0, 2.3, b[i], 'g', { w: 1, h: .5, d: .6, top: false, note: true, tell: true }), Text('O', X(0, 6, 1.15) - 1.4, .1, 2.3, 'BOTH', 'g', { size: .34, w: 1 }), hit && Go('go', `b${i}`, `o${b[i]}`, 'g'),
+    ];
+    S.push({ s: scene(), v: { board: set.length }, l: 'init', c: 'n', t: tr('The first list goes on the board', 'Pehli list board par'), m: a.length > set.length ? tr('Repeated numbers are written only once.', 'Repeat numbers ek hi baar.') : tr('Now the second list comes to the door.', 'Ab doosri list darwaze par.') });
+    b.forEach((v, i) => { const hit = on.has(v), s = scene(i, hit); S.push({ s, v: { x: v, found: out.length + (hit ? 1 : 0) }, l: hit ? ['door', 'check', 'take'] : ['door', 'check'], c: hit ? 'g' : 'r', p: hit ? 0 : 1, t: hit ? tr(`${v} is on the board`, `${v} board par hai`) : tr(`${v} is not on the board`, `${v} board par nahi`), m: hit ? tr('Take it and wipe it off the board.', 'Le lo aur board se mita do.') : set.includes(v) ? tr('It was there, but it has been taken already.', 'Tha, par pehle hi le liya.') : tr('The first list never had it.', 'Pehli list mein tha hi nahi.') }); if (hit) { on.delete(v); out.push([v, i]); } });
+    S.push({ s: scene(), v: { answer: `[${out.map((o) => o[0]).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${out.length} value${out.length === 1 ? '' : 's'} in both`, `${out.length} values dono mein`), m: tr('What is left on the board is only in the first list.', 'Board par jo bacha woh sirf pehli list mein hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare each with each', 'Har ek ko har ek se'), big: 'O(n · m)', grow: (n) => n * n, count: ({ a, b }) => a.length * b.length },
+  fast: { name: tr('Board and one walk', 'Board aur ek walk'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('Looking on the board costs one step, no matter how long it is.', 'Board dekhna ek step, chahe kitna lamba ho.'),
+});
+</script>
+</body>
+</html>

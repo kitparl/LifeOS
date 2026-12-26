@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Closest Binary Search Tree Value · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Closest Binary Search Tree Value', time: 'O(h)', space: 'O(1)',
+  problem: tr('Which value of a search tree is closest to the target?', 'Search tree ki kaunsi value target ke sabse paas hai?'),
+  idea: {
+    title: tr('Guess the price', 'Price guess karo'),
+    story: tr('A price is to be guessed, and the tree suggests numbers. The target is lower than the suggestion? Then all numbers on the right are even further away: forget them and go left. Higher? Then go right. On your way remember the suggestion that was nearest. When the way ends, that is the answer, because everything you skipped was worse.', 'Price guess karna hai, tree numbers suggest karta hai. Target suggestion se kam? To right ke saare numbers aur door hain: bhool jao, left jao. Zyada? To right jao. Raaste mein sabse paas wala suggestion yaad rakho. Raasta khatam to wahi answer, kyunki jo chhoda woh sab bura tha.'),
+    map: [[tr('Nearest so far', 'Ab tak sabse paas'), '<b class="tg">best</b>'], [tr('Target is lower', 'Target kam hai'), tr('<b class="ta">go left</b>', '<b class="ta">left jao</b>')], [tr('Target is higher', 'Target zyada hai'), tr('<b class="tb">go right</b>', '<b class="tb">right jao</b>')]],
+    trick: tr('Every node on the way is a candidate. Nodes that are <b>not</b> on the way never are.', 'Raaste ka har node candidate hai. Jo raaste par <b>nahi</b> woh kabhi nahi.'),
+    when: [tr('Nearest value in a search tree', 'Search tree mein sabse paas value'), tr('Throw one half away at each step', 'Har step par aadha phenko')],
+    trap: tr('ties: if two values are <b>equally far</b>, the smaller one is wanted.', 'tie: do values <b>barabar door</b> hon to chhoti chahiye.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Nearest so far', 'Ab tak sabse paas')], ['n', tr('Not needed', 'Zaroorat nahi')]],
+  badge: (i) => ['TARGET', i.x],
+  ask: tr('Where do we go from here?', 'Yahan se kahan jaana hai?'),
+  choices: [['Left', tr('target is lower', 'target kam hai'), 'a'], ['Right', tr('target is higher', 'target zyada hai'), 'b']],
+  inputs: [{ key: 'root', label: tr('Search tree (1 to 13 nodes)', 'Search tree (1 se 13 nodes)'), value: '20, 10, 30, 5, 15, 25, 40, null, null, 12, 18' }, { key: 'target', label: tr('Target, like 16.4', 'Target, jaise 16.4'), value: '16.4' }],
+  parse(r) { const t = searchTree(r.root, 'Tree', 13, -9999, 9999); if (!/^\s*-?\d{1,5}(\.\d{1,6})?\s*$/.test(r.target)) throw bad('The target must be a number like 16.4.', 'Target ek number hona chahiye, jaise 16.4.'); return { t, x: +r.target }; },
+  random: () => ({ root: randSearchTree(rand(7, 11), 1, 40), target: String(rand(5, 395) / 10) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+int closestValue(TreeNode root, double target) {
+    int best = root.val;                         //@init
+    for (TreeNode node = root; node != null; ) {
+        double a = Math.abs(node.val - target);  //@near
+        double b = Math.abs(best - target);      //@near
+        if (a < b || a == b && node.val < best)  //@near
+            best = node.val;                     //@near
+        node = target < node.val ? node.left : node.right; //@go
+    }
+    return best;                                 //@done
+}`,
+  run({ t, x }) {
+    const S = [], out = new Set(), sub = (n) => (n ? [n, ...sub(n.left), ...sub(n.right)] : []), f = (v) => +v.toFixed(6); let best = t[0], node = t[0], k = 0;
+    const lo = Math.min(x, ...t.map((n) => n.v)), hi = Math.max(x, ...t.map((n) => n.v)), px = (v) => -5 + ((v - lo) / Math.max(1e-9, hi - lo)) * 10;
+    const scene = (now, end) => [...BinaryTree(t, (n) => [n === now ? 'y' : n === best && (now || end) ? 'g' : 'n', { note: true, o: out.has(n) && n !== best ? .25 : 1 }, n === best && (now || end) ? 'best' : ''], () => ['m'], t.length > 11 ? .95 : 1.1, { y: .7 }), Tile('line', 0, 2, 10.6, .12, 'n'), ...t.map((n) => Box(`m${n.id}`, px(n.v), 0, 2, null, n === now ? 'y' : n === best && (now || end) ? 'g' : 'n', { w: .12, d: .5, h: n === now || n === best ? .5 : .25, note: true, o: out.has(n) && n !== best ? .3 : 1 })), Pin('x', px(x), .3, 2, `target ${x}`, 'p'), now && Text('nv', px(now.v), 0, 2.75, now.v, 'y', { size: .34 })];
+    S.push({ s: scene(), v: { target: x }, l: 'init', c: 'n', t: tr(`Which value is nearest to ${x}?`, `${x} ke sabse paas kaunsi value?`), m: tr('The line in front shows all values and the target. We may look at only a few of them.', 'Aage ki line saari values aur target dikhati hai. Hum sirf kuch hi dekhenge.') });
+    while (node) {
+      const n = node, a = Math.abs(n.v - x), b = Math.abs(best.v - x), more = n === best || a < b || (a === b && n.v < best.v), left = x < n.v, s = scene(n), old = best; k++; if (more) best = n;
+      S.push({ s, v: { node: n.v, distance: f(a), best: best.v }, e: `| ${chip(n.v, 'y')} − ${chip(x, 'p')} | = ${chip(f(a), more ? 'g' : 'n')}`, l: more ? ['near', 'go'] : 'go', c: more ? 'g' : 'n', p: left ? 0 : 1, t: left ? tr(`${x} is lower than ${n.v}: go left`, `${x}, ${n.v} se kam: left jao`) : tr(`${x} is ${x === n.v ? 'equal to' : 'higher than'} ${n.v}: go right`, `${x}, ${n.v} ${x === n.v ? 'ke barabar' : 'se zyada'}: right jao`), m: more ? tr(`Distance ${f(a)}: ${n.v} is the nearest so far.`, `Doori ${f(a)}: ${n.v} ab tak sabse paas.`) : tr(`Distance ${f(a)} is not better than ${f(b)}. ${old.v} stays the best.`, `Doori ${f(a)}, ${f(b)} se behtar nahi. ${old.v} hi best hai.`) });
+      out.add(n); sub(left ? n.right : n.left).forEach((q) => out.add(q)); node = left ? n.left : n.right;
+    }
+    S.push({ s: scene(null, true), v: { answer: best.v }, l: 'done', c: 'g', t: tr(`The nearest value is ${best.v}`, `Sabse paas value ${best.v} hai`), m: tr(`We looked at ${k} of ${t.length} nodes.`, `${t.length} mein se ${k} nodes dekhe.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Compare all nodes', 'Saare nodes compare karo'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('One way down', 'Ek raasta neeche'), big: 'O(h)', grow: (n) => Math.log2(n + 1), count: (_, S) => S.length - 2 },
+  why: tr('At each node one whole side is further away than the node itself.', 'Har node par ek poori side us node se bhi zyada door hoti hai.'),
+});
+</script>
+</body>
+</html>

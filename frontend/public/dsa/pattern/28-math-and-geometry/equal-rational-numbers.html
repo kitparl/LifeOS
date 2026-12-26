@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Equal Rational Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Equal Rational Numbers', time: 'O(digits)', space: 'O(digits)',
+  problem: tr('0.1(6) means 0.1666… Two such numbers are given. Are they equal?', '0.1(6) matlab 0.1666… Aise do numbers diye hain. Kya barabar hain?'),
+  idea: {
+    title: tr('Make the endless tail cancel itself', 'Endless tail ko khud cancel karao'),
+    story: tr('Take x = 0.1666… Shift the point behind the first 6: 100x = 16.666… Shift it only to the start of the loop: 10x = 1.666… Both have exactly the same endless tail. Subtract, and it is gone: 90x = 15. So x = 15 / 90 = 1 / 6, an exact fraction. Do this for both texts, reduce, and compare. No rounding anywhere.', 'x = 0.1666… lo. Point ko pehle 6 ke baad le jao: 100x = 16.666… Sirf loop ke start tak: 10x = 1.666… Dono ki endless tail bilkul same. Minus karo, tail gayab: 90x = 15. To x = 15 / 90 = 1 / 6, exact fraction. Dono texts ke liye karo, reduce karo, compare. Kahin rounding nahi.'),
+    map: [[tr('With one loop', 'Ek loop ke saath'), '<b class="ta">big</b>'], [tr('Without the loop', 'Loop ke bina'), '<b class="tb">small</b>'], [tr('Value', 'Value'), '<b class="tg">(big − small) / (10ᵐ · (10ʳ − 1))</b>']],
+    trick: tr('No loop? Then write <b>(0)</b>, and the same formula works.', 'Loop nahi? To <b>(0)</b> likho, wahi formula chalega.'),
+    when: [tr('Repeating decimals', 'Repeat hone wale decimals'), tr('Exact comparison', 'Exact comparison')],
+    trap: tr('thinking 0.(9) is a bit less than 1. The fraction says 9 / 9: they are <b>equal</b>.', 'sochna ki 0.(9) 1 se thoda kam hai. Fraction kehta hai 9 / 9: <b>barabar</b> hain.'),
+  },
+  legend: [['a', tr('Shifted by one loop', 'Ek loop shift')], ['b', tr('Shifted to the loop', 'Loop tak shift')], ['g', tr('Difference', 'Farak')]],
+  badge: (i) => ['TEXTS', 2],
+  ask: tr('What is left after subtracting?', 'Minus ke baad kya bachta hai?'),
+  inputs: [{ key: 's', label: tr('First number', 'Pehla number'), value: '0.1(6)' }, { key: 't', label: tr('Second number', 'Doosra number'), value: '0.16(66)' }],
+  parse(r) { const f = (s) => { const t = s.trim(); if (!/^\d{1,4}(\.\d{0,4}(\(\d{1,4}\))?)?$/.test(t)) throw bad('Write it like 12, 0.5 or 0.1(6).', 'Aise likho: 12, 0.5 ya 0.1(6).'); return t; }; return { a: f(r.s), b: f(r.t) }; },
+  random() { return [{ s: '0.9(9)', t: '1.' }, { s: '0.(52)', t: '0.5(25)' }, { s: '0.(3)', t: '0.33' }, { s: '1.2(9)', t: '1.3' }, { s: `0.(${rand(1, 8)})`, t: `0.(${rand(1, 8)})` }, { s: '0.25', t: '0.250(0)' }][rand(0, 5)]; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2600,
+  code: `
+public boolean isRationalEqual(String s, String t) {
+    return Arrays.equals(fraction(s), fraction(t)); //@same
+}
+private long[] fraction(String s) {
+    int open = s.indexOf('('), dot = (s + ".").indexOf('.');
+    String fix = open < 0 ? s : s.substring(0, open); //@cut
+    String loop = open < 0 ? "0"          //@cut
+        : s.substring(open + 1, s.length() - 1);
+    int m = Math.max(0, fix.length() - dot - 1); //@cut
+    fix = fix.replace(".", "");
+    long top = Long.parseLong(fix + loop) //@sub
+             - Long.parseLong(fix);       //@sub
+    long bottom = pow(m) * (pow(loop.length()) - 1); //@sub
+    long g = gcd(top, bottom);            //@reduce
+    return new long[]{top / g, bottom / g}; //@reduce
+}
+private long pow(int e) {
+    return e == 0 ? 1 : 10 * pow(e - 1);
+}
+private long gcd(long a, long b) {
+    return b == 0 ? a : gcd(b, a % b);
+}`,
+  run({ a, b }) {
+    const S = [], gcd = (x, y) => (y ? gcd(y, x % y) : x), info = (s) => { const [fixS, loopS] = s.split('('), loop = loopS ? loopS.slice(0, -1) : '0', [i, d = ''] = fixS.split('.'), m = d.length, r = loop.length, fix = i + d, big = Number(fix + loop), small = Number(fix), top = big - small, bottom = 10 ** m * (10 ** r - 1), g = gcd(top, bottom); return { s, loop, i, d, m, r, big, small, top, bottom, p: top / g, q: bottom / g }; }, I = [info(a), info(b)], fr = (f) => (f.q === 1 ? `${f.p}` : `${f.p} / ${f.q}`);
+    const tail = (f, sh) => { const all = f.d + f.loop.repeat(6), h = String(Number((f.i + all).slice(0, f.i.length + sh))); return [h, all.slice(sh, sh + 5)]; };
+    const line = (id, [h, t], y, c, label, hide) => { const chars = [...h, '.', ...t], g = .72; return [...chars.map((ch, i) => { const k = i - h.length; return Box(`${id}${k}`, k * g + .3, y, 0, ch, k > 0 ? (hide ? 'r' : 'n') : c, { w: ch === '.' ? .3 : g - .1, h: .62, d: .4, top: false, o: hide && k > 0 ? .3 : 1 }); }), Text(`${id}e`, 6 * g + .3, y + .15, 0, '…', 'm', { size: .5 }), Text(`${id}l`, -h.length * g - 1, y + .15, 0, label, c, { size: .4 })]; };
+    const card = (k, o = {}) => Box(`f${k}`, k ? 2.6 : -2.6, o.y ?? 3.55, 0, o.done ? fr(I[k]) : I[k].s, o.c || (k ? 'b' : 'a'), { w: 3.4, h: .7, d: .5, top: false, o: o.o ?? 1 });
+    const scene = (k, st) => { const f = I[k]; return [card(0, { done: k === 1, o: k === 0 ? 1 : .5 }), card(1, { o: k === 1 ? 1 : .5 }), ...line('A', tail(f, f.m + f.r), 2.4, 'a', `${10 ** (f.m + f.r)}x`, st === 1), ...line('B', tail(f, f.m), 1.55, 'b', `${10 ** f.m}x`, st === 1), st === 1 && Box('ln', .3, 1.35, 0, '', 'm', { w: 8, h: .05, d: .3 }), st === 1 && Box('D', -.8, .5, 0, `${f.bottom}x = ${f.top}`, 'g', { w: 4.6, h: .65, d: .5, top: false, tell: true })]; };
+    S.push({ s: [card(0, { y: 1.8 }), card(1, { y: 1.8 })], v: { s: a, t: b }, l: 'cut', c: 'n', t: tr('Are these the same number?', 'Kya yeh same number hai?'), m: tr('The part in brackets repeats forever.', 'Bracket wala hissa hamesha repeat hota hai.') });
+    I.forEach((f, k) => {
+      S.push({ s: scene(k, 0), v: { x: f.s, loop: f.loop, decimals: f.m }, l: 'cut', c: 'a', ch: [], t: tr('Shift the point twice', 'Point do baar shift karo'), m: f.s.includes('(') ? tr(`Once up to the loop, once a full loop further (${f.r} place${f.r > 1 ? 's' : ''}). The tails are the same.`, `Ek baar loop tak, ek baar poora loop aage (${f.r} places). Tails same hain.`) : tr('No loop, so we take 0 as the loop: nothing but zeros in the tail.', 'Loop nahi, to 0 ko loop maante hain: tail mein sirf zeros.') });
+      S.push({ s: scene(k, 1), v: { big: f.big, small: f.small, top: f.top, bottom: f.bottom }, e: `${chip(f.big, 'a')} − ${chip(f.small, 'b')} = ${chip(f.top, 'g')}`, l: 'sub', c: 'g', ...Pick(f.top, f.big, f.top + (f.small || 1)), t: tr(`The tails cancel: ${f.bottom}x = ${f.top}`, `Tails cancel: ${f.bottom}x = ${f.top}`), m: tr('What remains are two whole numbers.', 'Bachte hain do poore numbers.') });
+      S.push({ s: scene(k, 1), v: { fraction: `${f.top} / ${f.bottom}`, gcd: f.top / f.p || f.bottom, reduced: fr(f) }, l: 'reduce', c: 'g', ch: [], t: tr(`x = ${f.top} / ${f.bottom} = ${fr(f)}`, `x hai ${f.top} / ${f.bottom} = ${fr(f)}`), m: tr('Divided by the greatest common divisor, each value has only one form.', 'gcd se divide karke har value ka ek hi roop.') });
+    });
+    const ok = I[0].p === I[1].p && I[0].q === I[1].q;
+    S.push({ s: [card(0, { y: 1.8, done: true, c: ok ? 'g' : 'r' }), card(1, { y: 1.8, done: true, c: ok ? 'g' : 'r' }), Text('eq', 0, 1.95, 0, ok ? '=' : '≠', ok ? 'g' : 'r', { size: .8 }), Text('sa', -2.6, 1.35, 0, a, 'm', { size: .4 }), Text('sb', 2.6, 1.35, 0, b, 'm', { size: .4 })], v: { s: fr(I[0]), t: fr(I[1]), answer: ok }, l: 'same', c: ok ? 'g' : 'r', t: ok ? tr('The same fraction: true', 'Same fraction: true') : tr('Different fractions: false', 'Alag fractions: false'), m: ok && a !== b ? tr('Written differently, but exactly the same value.', 'Likha alag hai, par value bilkul same.') : tr('Exact whole numbers, nothing was rounded.', 'Exact poore numbers, kuch round nahi hua.') });
+    return S;
+  },
+  unit: tr('digits', 'digits'),
+  slow: { name: tr('Write out many digits', 'Bahut saare digits likho'), big: tr('O(k), not exact', 'O(k), exact nahi'), grow: (n) => 20 * n, count: ({ a, b }) => 20 * (a.length + b.length) },
+  fast: { name: tr('Exact fractions', 'Exact fractions'), big: 'O(digits)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('However many digits you write, 0.999… never looks like 1. The fraction does.', 'Kitne bhi digits likho, 0.999… kabhi 1 nahi dikhta. Fraction mein dikhta hai.'),
+});
+</script>
+</body>
+</html>

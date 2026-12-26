@@ -43,6 +43,9 @@ int nextGreaterElement(int n) {
     long ans = Long.parseLong(new String(d)); //@fit
     return ans <= Integer.MAX_VALUE
             ? (int) ans : -1;         //@fit
+}
+void swap(char[] a, int i, int j) {
+    char t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ n: num }) {
     const S = [], a = [...String(num)], n = a.length, ord = a.map((_, i) => i), mn = Math.min(...a.map(Number)), sp = Math.max(1, Math.max(...a.map(Number)) - mn), h = (i) => .7 + ((a[i] - mn) / sp) * 1.1; let i = n - 2, j = -1, piv = -1, tail = false;

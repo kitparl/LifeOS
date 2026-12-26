@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Queries on Number of Points Inside a Circle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Queries on Number of Points Inside a Circle', time: 'O(n · q)', space: 'O(1)',
+  problem: tr('For each circle: how many points lie in it? The edge counts, too.', 'Har circle ke liye: kitne points andar hain? Kinara bhi ginta hai.'),
+  idea: {
+    title: tr('A dog on a leash', 'Rassi se bandha kutta'),
+    story: tr('A dog is tied to a post, the leash has length r. Which bones can it reach? All that are not farther away than r. How far is a bone? So far to the side and so far up: Pythagoras. dx² + dy² is the squared distance. You need no root: instead of comparing the distance with r, compare its square with r².', 'Kutta khambe se bandha hai, rassi r lambi. Kaunsi haddiyan pahunch mein? Jo r se door nahi. Haddi kitni door? Itna side mein aur itna upar: Pythagoras. dx² + dy² squared distance hai. Root nahi chahiye: distance ko r se compare karne ke bajay uske square ko r² se karo.'),
+    map: [[tr('To the side, up', 'Side mein, upar'), '<b class="ta">dx, dy</b>'], [tr('Squared distance', 'Squared distance'), '<b class="ty">dx² + dy²</b>'], [tr('Can it reach?', 'Pahunch mein?'), '<b class="tg">≤ r²</b>']],
+    trick: tr('Compare <b>squares</b>. Whole numbers stay exact, roots do not.', '<b>Squares</b> compare karo. Whole numbers exact rehte hain, root nahi.'),
+    when: [tr('Is a point within a radius?', 'Point radius ke andar hai?'), tr('Compare distances', 'Distances compare karna')],
+    trap: tr('using <b>&lt;</b> instead of ≤. A point on the edge counts.', '≤ ke bajay <b>&lt;</b>. Kinare ka point bhi ginta hai.'),
+  },
+  legend: [['g', tr('Inside', 'Andar')], ['y', tr('Measured now', 'Abhi naapa')], ['a', tr('Circle', 'Circle')]],
+  badge: (i) => ['CIRCLES', i.q.length],
+  ask: tr('Is the point inside?', 'Kya point andar hai?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 6, 0 to 12)', 'Points x y (1 se 6, 0 se 12)'), value: '1 3, 3 3, 5 3, 2 2', wide: true }, { key: 'queries', label: tr('Circles x y r (1 to 3)', 'Circles x y r (1 se 3)'), value: '2 3 1, 4 3 2', wide: true }],
+  parse(r) { const q = table(r.queries, 'Circles', 3, 3, 0, 12); if (q[0].length !== 3 || q.some((c) => c[2] < 1)) throw bad('Each circle needs x, y and a radius of at least 1.', 'Har circle ko x, y aur kam se kam 1 radius chahiye.'); return { p: points(r.points, 'Points', 1, 6, 0, 12, true), q }; },
+  random() { return { points: randPoints(rand(4, 6), 0, 8), queries: times(2, () => `${rand(2, 6)} ${rand(2, 6)} ${rand(1, 4)}`).join(', ') }; },
+  cam: { yaw: -.08, pitch: .1 }, pace: 2100,
+  code: `
+public int[] countPoints(int[][] points, int[][] queries) {
+    int[] out = new int[queries.length];  //@init
+    for (int i = 0; i < queries.length; i++) {
+        int[] q = queries[i];             //@circle
+        for (int[] p : points) {
+            int dx = p[0] - q[0], dy = p[1] - q[1]; //@way
+            if (dx * dx + dy * dy <= q[2] * q[2]) //@check
+                out[i]++;                 //@in
+        }
+    }
+    return out;                           //@done
+}`,
+  run({ p, q }) {
+    const T = Story(22), P = Plane([...p, ...q.flatMap(([x, y, r]) => [[x - r, y - r], [x + r, y + r]])], { width: 8.4, x: -.9 }), res = [], same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const scene = (k, i, o = {}) => { const c = q[k], inside = (d) => (d[0] - c[0]) ** 2 + (d[1] - c[1]) ** 2 <= c[2] ** 2; return [...P.grid, ...(c ? [...P.ring('r', c, c[2], 'a'), P.dot('mid', c, null, 'a', { w: .22, h: .22, d: .22, z: .3 }), i >= 0 && P.line('way', c, p[i], 'y', {})] : []), ...p.map((d, j) => { const twins = p.slice(0, j).filter((e) => same(e, d)).length; return P.dot(`p${j}`, d, null, j === i ? 'y' : c && (j < i || o.all) && inside(d) ? 'g' : 'n', { z: .12 + twins * .3, ...(j === i ? { told: inside(d) ? 'g' : 'r' } : {}) }); }), ...res.map((v, j) => Box(`o${j}`, 4.7, 3.6 - j * .75, 0, v, 'g', { w: .9, h: .6, d: .5, top: false })), Text('ot', 4.7, 4.5, 0, 'COUNTS', 'm', { size: .28 })]; };
+    T.S.push({ s: scene(-1), v: { points: p.length }, l: 'init', c: 'n', t: tr('Points on a board', 'Board par points'), m: tr('Each circle asks the same question: which points can the leash reach?', 'Har circle wahi sawal poochta hai: rassi kaunse points tak pahunchti hai?') });
+    q.forEach((c, k) => {
+      let n = 0; T.add(() => ({ s: scene(k, -1), v: { circle: `${c[0]}, ${c[1]}`, r: c[2], 'r²': c[2] ** 2 }, l: 'circle', c: 'a', ch: [], t: tr(`Circle ${k + 1}: centre (${c[0]}, ${c[1]}), radius ${c[2]}`, `Circle ${k + 1}: centre (${c[0]}, ${c[1]}) aur radius ${c[2]}`), m: tr(`Inside means: squared distance at most ${c[2] ** 2}.`, `Andar matlab: squared distance zyada se zyada ${c[2] ** 2}.`) }));
+      p.forEach((d, i) => { const dx = Math.abs(d[0] - c[0]), dy = Math.abs(d[1] - c[1]), s = dx * dx + dy * dy, ok = s <= c[2] ** 2; if (ok) n++; const now = n; T.add(() => ({ s: scene(k, i), v: { point: d.join(', '), 'd²': s, count: now }, e: `${dx}² + ${dy}² = ${chip(s, 'y')} ${ok ? '≤' : '>'} ${chip(c[2] ** 2, 'a')}`, l: ok ? ['way', 'check', 'in'] : ['way', 'check'], c: ok ? 'g' : 'r', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: ok ? 0 : 1, t: ok ? tr(`Inside: count ${now}`, `Andar: count ${now}`) : tr('Too far away', 'Bahut door'), m: s === c[2] ** 2 ? tr('Exactly on the edge. That counts, too.', 'Bilkul kinare par. Yeh bhi ginta hai.') : tr(`${dx} to the side, ${dy} up or down.`, `${dx} side mein, ${dy} upar ya neeche.`) })); });
+      res.push(n);
+    });
+    T.skip(scene(q.length - 1, -1, { all: true }), 'circle');
+    T.S.push({ s: scene(q.length - 1, -1, { all: true }), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Counts: ${res.join(', ')}`, `Ginti: ${res.join(', ')}`), m: tr('Only plus and times, never a root.', 'Sirf plus aur times, root kabhi nahi.') });
+    return T.S;
+  },
+  unit: tr('points tested', 'points check kiye'),
+  slow: { name: tr('Look at each place in the circle', 'Circle ki har jagah dekho'), big: 'O(q · r²)', grow: (n) => 4 * n * n, count: ({ q }) => q.reduce((s, c) => s + (2 * c[2] + 1) ** 2, 0) },
+  fast: { name: tr('Test each point', 'Har point check'), big: 'O(q · n)', grow: (n) => 3 * n, count: ({ p, q }) => p.length * q.length },
+  why: tr('With 500 points and 500 circles that is 250,000 small tests.', '500 points aur 500 circles mein 250,000 chhote tests.'),
+});
+</script>
+</body>
+</html>

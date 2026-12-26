@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Depth of Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Depth of Binary Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('How many nodes are on the shortest way from the root to a leaf?', 'Root se leaf tak sabse chhote raaste mein kitne nodes hain?'),
+  idea: {
+    title: tr('The nearest exit', 'Sabse paas ka exit'),
+    story: tr('You are in a building and look for the nearest exit. An exit is a leaf: a room without further doors. Do not run down one corridor to its end, it could be the longest one. Look at all rooms on this floor first, then at all on the next. The first exit you see is the nearest. You can stop right there.', 'Tum building mein ho aur sabse paas ka exit chahiye. Exit yani leaf: aisa kamra jisme aage darwaza nahi. Ek corridor mein end tak mat bhaago, woh sabse lamba ho sakta hai. Pehle is floor ke saare kamre dekho, phir agle ke. Jo exit pehle dikhe wahi sabse paas hai. Wahin ruk jao.'),
+    map: [[tr('An exit', 'Exit'), tr('<b class="tg">no left, no right</b>', '<b class="tg">na left, na right</b>')], [tr('The floor', 'Floor'), '<b class="ty">depth</b>'], [tr('First exit found', 'Pehla exit mila'), '<b class="tg">return depth</b>']],
+    trick: tr('"Shortest" and "nearest" mean <b>level by level</b>. The first hit is the answer.', '"Sabse chhota" ya "sabse paas" matlab <b>level by level</b>. Pehla hit hi answer.'),
+    when: [tr('Nearest thing in a tree', 'Tree mein sabse paas ki cheez'), tr('You may stop early', 'Jaldi ruk sakte ho')],
+    trap: tr('min(left, right) + 1. With an <b>empty side</b> it says 1, but that is no leaf.', 'min(left, right) + 1. <b>Khaali side</b> par yeh 1 kehta hai, par woh leaf nahi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('First leaf', 'Pehla leaf')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Is the yellow node a leaf?', 'Kya peela node leaf hai?'),
+  choices: [['Leaf', tr('no children', 'children nahi'), 'g'], ['Not a leaf', tr('go on', 'aage chalo'), 'a']],
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 12 nodes)', 'Tree, level by level (1 se 12 nodes)'), value: '3, 9, 20, 4, null, 15, 7, null, null, 1, 2' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 12, -1000, 1000) }),
+  random: () => ({ root: randTree(rand(6, 11), 1, 40) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2200,
+  code: `
+int minDepth(TreeNode root) {
+    if (root == null) return 0;                  //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    queue.add(root);                             //@init
+    for (int depth = 1; ; depth++)               //@floor
+        for (int i = queue.size(); i > 0; i--) { //@floor
+            TreeNode node = queue.poll();        //@take
+            if (node.left == null && node.right == null) //@leaf
+                return depth;                    //@leaf
+            if (node.left != null) queue.add(node.left); //@kids
+            if (node.right != null) queue.add(node.right); //@kids
+        }
+}`,
+  run({ t }) {
+    const S = [], done = new Set(), queue = [t[0]]; let hit = null, k = 0;
+    const way = (n) => { const o = new Set(); for (; n; n = n.up) o.add(n); return o; };
+    const scene = (now) => { const w = way(hit); return [
+      ...BinaryTree(t, (n) => [w.has(n) ? 'g' : n === now ? 'y' : queue.includes(n) ? 'a' : 'n', { note: true, o: hit && !w.has(n) ? .35 : done.has(n) || n === now || queue.includes(n) ? 1 : .5, ...(n === now && !n.left && !n.right ? { told: 'g' } : {}) }], (n) => (w.has(n) ? ['g', { flow: true }] : n.up === now ? ['a', { tell: false }] : ['m']), t.length > 10 ? .95 : 1.1, { y: .8 }),
+      ...Queue('q', 'QUEUE', queue.map((n) => [`q${n.id}`, n.v, n === now ? 'y' : 'a']), { x: .5, z: 2.1 }),
+    ]; };
+    S.push({ s: scene(), v: { depth: 1 }, l: 'init', c: 'n', t: tr('Look floor by floor', 'Floor by floor dekho'), m: tr('A leaf is a node without any child. We want the one nearest to the root.', 'Leaf yani bina child wala node. Root ke sabse paas wala chahiye.') });
+    while (!hit) {
+      const n = queue[0], leaf = !n.left && !n.right, one = !leaf && !(n.left && n.right); k++;
+      S.push({ s: scene(n), v: { node: n.v, depth: n.dep + 1 }, l: leaf ? ['floor', 'take', 'leaf'] : ['take', 'kids'], c: leaf ? 'g' : 'a', p: leaf ? 0 : 1, t: leaf ? tr(`${n.v} is the first leaf`, `${n.v} pehla leaf hai`) : tr(`${n.v} has ${one ? 'one child' : 'two children'}`, `${n.v} ke ${one ? 'ek child' : 'do children'}`), m: leaf ? tr(`It is on level ${n.dep + 1}. All later nodes are on this level or deeper, so we stop.`, `Yeh level ${n.dep + 1} par hai. Baaki sab isi level par ya neeche hain, to ruk jao.`) : one ? tr('One empty side does not make it a leaf. The child joins the queue.', 'Ek khaali side se leaf nahi banta. Child queue mein lagta hai.') : tr('Both join the queue and wait for the next level.', 'Dono queue mein lagkar agle level ka wait karte hain.') });
+      queue.shift(); done.add(n); if (leaf) hit = n; else queue.push(...[n.left, n.right].filter(Boolean));
+    }
+    S.push({ s: scene(), v: { answer: hit.dep + 1 }, l: 'leaf', c: 'g', t: tr(`The minimum depth is ${hit.dep + 1}`, `Minimum depth ${hit.dep + 1} hai`), m: tr(`${[...way(hit)].reverse().map((n) => n.v).join(' → ')}. We looked at ${k} of ${t.length} nodes.`, `${[...way(hit)].reverse().map((n) => n.v).join(' → ')}. ${t.length} mein se ${k} nodes dekhe.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Go down every way to its end', 'Har raaste ke end tak jao'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Stop at the first leaf', 'Pehle leaf par ruko'), big: tr('O(n), often less', 'O(n), aksar kam'), grow: (n) => n / 2, count: (_, S) => S.length - 2 },
+  why: tr('With a leaf near the root the deep rest is never touched.', 'Root ke paas leaf ho to gehra hissa chhuna hi nahi padta.'),
+});
+</script>
+</body>
+</html>

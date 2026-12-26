@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Length of the Longest Common Prefix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Length of the Longest Common Prefix', time: 'O((n + m) · d)', space: 'O(n · d)',
+  problem: tr('Take one number from each list. How many digits can their beginnings share at most?', 'Har list se ek number lo. Unki shuruaat max kitne digits tak same ho sakti hai?'),
+  idea: {
+    title: tr('Fold the paper from the right', 'Kaagaz ko right se modo'),
+    story: tr('Write each number of the first list on a strip and note all its beginnings: 1234 gives 1234, 123, 12 and 1. You get them simply by cutting off the last digit again and again. Now take a number of the second list. Is it itself in the notes? If not, cut off its last digit and ask again. The first hit is the longest beginning it shares with anyone.', 'Pehli list ka har number strip par likho aur uski saari shuruaat note karo: 1234 se 1234, 123, 12 aur 1. Bas last digit baar baar kaat do. Ab doosri list ka number lo. Kya woh khud notes mein hai? Nahi to last digit kaato aur phir poocho. Pehla hit hi sabse lambi shuruaat hai jo kisi se milti hai.'),
+    map: [[tr('All beginnings', 'Saari shuruaat'), '<b class="ta">Set</b>'], [tr('Cut off a digit', 'Digit kaato'), '<b class="tr">y / 10</b>'], [tr('First hit', 'Pehla hit'), '<b class="tg">length of y</b>']],
+    trick: tr('<b>Dividing by 10</b> removes the last digit. No strings needed until the end.', '<b>10 se divide</b> last digit hata deta hai. End tak string ki zaroorat nahi.'),
+    when: [tr('Shared beginning of numbers or words', 'Numbers ya words ki common shuruaat'), tr('Two lists, any pair', 'Do lists, koi bhi jodi')],
+    trap: tr('only the <b>beginning</b> counts: 23 and 123 share nothing.', 'sirf <b>shuruaat</b> ginti hai: 23 aur 123 mein kuch common nahi.'),
+  },
+  legend: [['y', tr('Beginning asked', 'Poochi shuruaat')], ['a', tr('Notes', 'Notes')], ['g', tr('Shared', 'Common')]],
+  badge: (i) => ['SIZES', `${i.a.length} + ${i.b.length}`],
+  ask: tr('How many digits does this number share?', 'Is number ke kitne digits common hain?'),
+  inputs: [{ key: 'arr1', label: tr('First list (up to 5)', 'Pehli list (5 tak)'), value: '1234, 129, 55' }, { key: 'arr2', label: tr('Second list (up to 6)', 'Doosri list (6 tak)'), value: '1277, 5, 1230, 31' }],
+  parse: (r) => ({ a: ints(r.arr1, 'First list', 1, 5, 1, 99999999), b: ints(r.arr2, 'Second list', 1, 6, 1, 99999999) }),
+  random: () => ({ arr1: times(3, () => rand(1, 3) * 1000 + rand(0, 3) * 100 + rand(0, 99)).join(', '), arr2: times(4, () => rand(1, 3) * 1000 + rand(0, 3) * 100 + rand(0, 99)).join(', ') }),
+  cam: { yaw: -.08, pitch: .22 }, pace: 2400,
+  code: `
+int longestCommonPrefix(int[] arr1, int[] arr2) {
+    Set<Integer> notes = new HashSet<>();        //@note
+    for (int x : arr1)                           //@note
+        for (; x > 0; x /= 10) notes.add(x);     //@note
+    int best = 0;                                //@init
+    for (int y : arr2) {                         //@take
+        while (y > 0 && !notes.contains(y))      //@cut
+            y /= 10;                             //@cut
+        if (y > 0)                               //@hit
+            best = Math.max(best, String.valueOf(y).length()); //@hit
+    }
+    return best;                                 //@done
+}`,
+  run({ a, b }) {
+    const S = [], cut = (x) => { const s = String(x); return times(s.length, (i) => +s.slice(0, s.length - i)); }, notes = new Set(a.flatMap(cut)), A = a.map(String), B = b.map(String); let best = 0, win = null;
+    const digits = (id, s, cx, y, w, tone, o = () => ({})) => [...s].map((c, i) => Box(`${id}_${i}`, cx + i * w, y, -.4, c, tone(i), { w: w - .06, h: .56, d: .5, top: false, note: true, ...o(i) }));
+    const w = Math.min(.62, 4.6 / Math.max(...A.map((s) => s.length), ...B.map((s) => s.length))), dy = Math.min(.72, 3.6 / Math.max(a.length, b.length));
+    const scene = (i, k = 0, end) => { const pre = i === undefined ? '' : B[i].slice(0, k), wp = end && win ? win : null; return [
+      Text('ta', -5.2 + w, 3.85, -.4, 'ARR1', 'a', { size: .32, w: 1.2 }), Text('tb', 1.1 + w, 3.85, -.4, 'ARR2', 'b', { size: .32, w: 1.2 }),
+      ...A.flatMap((s, r) => digits(`a${r}`, s, -5.2, 3 - r * dy, w, (q) => (wp && s.startsWith(wp) && q < wp.length ? 'g' : 'a'), (q) => (k && s.startsWith(pre) && q < k ? { told: 'g' } : {}))),
+      ...B.flatMap((s, r) => digits(`b${r}`, s, 1.1, 3 - r * dy, w, (q) => (wp && s.startsWith(wp) && q < wp.length ? 'g' : r === i ? 'y' : 'n'), (q) => (r === i ? { told: q < k ? 'g' : 'r' } : {}))),
+      ...(i === undefined ? [] : cut(b[i]).filter((v) => String(v).length >= Math.max(1, k)).slice(0, 7).map((v, q, l) => Box(`c${q}`, X(q, l.length, Math.min(1.8, 11 / l.length)), 0, 1.8, v, String(v).length === k ? 'g' : 'r', { w: Math.min(1.65, 11 / l.length - .12), h: .55, d: .55, top: false, tell: true, note: true, o: String(v).length === k ? 1 : .6 }))),
+    ]; };
+    S.push({ s: scene(), v: { beginnings: notes.size }, l: ['note', 'init'], c: 'n', t: tr(`${notes.size} beginnings are noted`, `${notes.size} shuruaat note ki`), m: tr(`For example ${cut(a[0]).join(', ')}.`, `Jaise ${cut(a[0]).join(', ')}.`) });
+    b.forEach((y, i) => { const hit = cut(y).find((v) => notes.has(v)), k = hit ? String(hit).length : 0, more = k > best; S.push({ s: scene(i, k), v: { number: y, shared: k, best: Math.max(best, k) }, l: ['take', 'cut', ...(k ? ['hit'] : [])], c: k ? 'g' : 'r', ...Guess(k, k + 1, k - 1), t: k ? tr(`${y} shares ${hit}`, `${y} mein ${hit} common`) : tr(`${y} shares nothing`, `${y} mein kuch common nahi`), m: k ? tr(`${B[i].length - k ? `${B[i].length - k} digit${B[i].length - k > 1 ? 's' : ''} cut off, then` : 'At once'} ${hit} is in the notes.${more ? ` New best: ${k}.` : ` The best stays ${best}.`}`, `${B[i].length - k ? `${B[i].length - k} digit kaate, phir` : 'Turant'} ${hit} notes mein.${more ? ` Naya best: ${k}.` : ` Best ${best} hi.`}`) : tr(`Not even the ${B[i][0]} at the front is in the notes.`, `Aage wala ${B[i][0]} bhi notes mein nahi.`) }); if (more) { best = k; win = String(hit); } });
+    S.push({ s: scene(undefined, 0, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`The longest is ${win}: ${best} digit${best > 1 ? 's' : ''}`, `Sabse lambi ${win}: ${best} digits`) : tr('No shared beginning', 'Koi common shuruaat nahi'), m: tr('No pair was compared directly.', 'Kisi jodi ko seedha compare nahi kiya.') });
+    return S;
+  },
+  unit: tr('looks', 'nazar'),
+  slow: { name: tr('Compare each pair', 'Har jodi compare'), big: 'O(n · m · d)', grow: (n) => 4 * n * n, count: ({ a, b }) => a.reduce((s, x) => s + b.reduce((t, y) => t + Math.min(String(x).length, String(y).length), 0), 0) },
+  fast: { name: tr('Notes of all beginnings', 'Saari shuruaat ke notes'), big: 'O((n + m) · d)', grow: (n) => 8 * n, count: ({ a, b }) => [...a, ...b].reduce((s, x) => s + String(x).length, 0) },
+  why: tr('d is the number of digits, at most 9.', 'd digits ki ginti hai, max 9.'),
+});
+</script>
+</body>
+</html>

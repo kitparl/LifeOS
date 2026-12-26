@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Add Binary · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Add Binary', time: 'O(n)', space: 'O(n)',
+  problem: tr('Two numbers are written with 0 and 1 only. Add them and write the sum in the same way.', 'Do numbers sirf 0 aur 1 se likhe hain. Jodo aur sum bhi waise hi likho.'),
+  idea: {
+    title: tr('Add as in school', 'School jaisa jodna'),
+    story: tr('You know how to add two long numbers on paper: start at the right, add digit by digit, and carry over when it gets too large. In school a column was full at 10. Here it is full at <b>2</b>. So a column can only give 0, 1, 2 or 3. Write down what is left after taking out a pair, and carry one pair to the left. When both numbers are used up, do not forget a last carry.', 'Kaagaz par bade numbers jodna aata hai: right se shuru, digit by digit, zyada ho to carry. School mein column 10 par bharta tha. Yahan <b>2</b> par. To column mein sirf 0, 1, 2 ya 3 ho sakta hai. Pair nikaalkar jo bacha woh likho, pair ko left carry karo. Dono khatam hon to aakhri carry mat bhoolna.'),
+    map: [[tr('Write below the line', 'Line ke neeche likho'), '<b class="tg">sum % 2</b>'], [tr('Carry to the left', 'Left ko carry'), '<b class="tp">sum / 2</b>'], [tr('One number is shorter', 'Ek number chhota'), tr('<b class="tm">take 0</b>', '<b class="tm">0 maano</b>')]],
+    trick: tr('Loop while a, b <b>or the carry</b> still has something.', 'Loop jab tak a, b <b>ya carry</b> mein kuch ho.'),
+    when: [tr('Numbers too long for int', 'int se lambe numbers'), tr('Digit by digit', 'Digit by digit')],
+    trap: tr('turning them into numbers first. 10,000 digits fit into <b>no</b> int or long.', 'pehle number bana lena. 10,000 digits <b>kisi</b> int ya long mein nahi aate.'),
+  },
+  legend: [['a', 'a'], ['b', 'b'], ['p', tr('Carry', 'Carry')], ['g', tr('Sum', 'Sum')]],
+  badge: (i) => ['DIGITS', Math.max(i.a.length, i.b.length)],
+  ask: tr('What is written, what is carried?', 'Kya likhenge, kya carry?'),
+  choices: [[tr('0, carry 0', '0, carry 0'), null, 'n'], [tr('1, carry 0', '1, carry 0'), null, 'g'], [tr('0, carry 1', '0, carry 1'), null, 'p'], [tr('1, carry 1', '1, carry 1'), null, 'a']],
+  inputs: [{ key: 'a', label: tr('First, 0 and 1 (up to 9)', 'Pehla, 0 aur 1 (9 tak)'), value: '1011' }, { key: 'b', label: tr('Second, 0 and 1 (up to 9)', 'Doosra, 0 aur 1 (9 tak)'), value: '1110' }],
+  parse(r) { const one = (s, name) => { const t = letters(s, name, 1, 9, /^[01]+$/); if (t.length > 1 && t[0] === '0') throw bad(`${name} must not start with 0.`, `${name} 0 se shuru na ho.`); return t; }; return { a: one(r.a, 'First'), b: one(r.b, 'Second') }; },
+  random() { const f = () => rand(1, 100).toString(2); return { a: f(), b: f() }; },
+  cam: { yaw: -.1, pitch: .16 }, pace: 2300,
+  code: `
+public String addBinary(String a, String b) {
+    StringBuilder out = new StringBuilder(); //@start
+    int i = a.length() - 1, j = b.length() - 1, carry = 0; //@start
+    while (i >= 0 || j >= 0 || carry > 0) {
+        int sum = carry;                  //@sum
+        if (i >= 0) sum += a.charAt(i--) - '0'; //@sum
+        if (j >= 0) sum += b.charAt(j--) - '0'; //@sum
+        out.append(sum % 2);              //@write
+        carry = sum / 2;                  //@write
+    }
+    return out.reverse().toString();      //@done
+}`,
+  run({ a, b }) {
+    const S = [], A = [...a].map(Number), B = [...b].map(Number), width = Math.max(A.length, B.length) + 1, out = []; let carry = 0;
+    const scene = (now, o = {}) => Addition(A, B, { width, now, out: [...out], names: ['a', 'b'], worth: (p) => 2 ** p, y: .75, ...o });
+    S.push({ s: scene(-1), v: { carry: 0 }, l: 'start', c: 'n', t: tr('One below the other, right ends together', 'Ek ke neeche ek, right end saath'), m: tr('The small numbers below tell what a 1 at this place is worth.', 'Neeche chhote numbers: is jagah 1 ki kya value hai.') });
+    for (let p = 0; p < A.length || p < B.length || carry; p++) {
+      const x = A.at(-1 - p) ?? 0, y = B.at(-1 - p) ?? 0, into = carry, sum = x + y + into; out.unshift(sum % 2); carry = sum >> 1;
+      S.push({ s: scene(p, { into, over: carry }), v: { sum, carry }, e: `${chip(x, 'a')} + ${chip(y, 'b')} + ${chip(into, 'p')} = ${sum}`, l: ['sum', 'write'], c: carry ? 'p' : 'g', p: sum, q: tr(`${x} + ${y}, carry ${into}. What is written, what is carried?`, `${x} + ${y}, carry ${into}. Kya likhenge, kya carry?`), t: tr(`${sum} in this column: write ${sum % 2}${carry ? ', carry 1' : ''}`, `Column mein ${sum}: likho ${sum % 2}${carry ? ', carry 1' : ''}`), m: p >= A.length && p >= B.length ? tr('Both numbers are used up, only the carry is left.', 'Dono numbers khatam, sirf carry bacha.') : sum === 3 ? tr('3 is one pair and one left over.', '3 matlab ek pair aur ek bacha.') : sum === 2 ? tr('2 is exactly one pair. It moves to the left as a 1.', '2 matlab exactly ek pair. Woh left mein 1 banke jata hai.') : tr('Less than 2, so nothing has to move.', '2 se kam, to kuch nahi jata.') });
+    }
+    const s = out.join('');
+    S.push({ s: scene(99), v: { answer: s }, l: 'done', c: 'g', t: tr(`The sum is ${s}`, `Sum ${s} hai`), m: tr(`Check: ${parseInt(a, 2)} + ${parseInt(b, 2)} = ${parseInt(s, 2)}.`, `Check: ${parseInt(a, 2)} + ${parseInt(b, 2)} = ${parseInt(s, 2)}.`) });
+    S.at(-1).m = tr(`As usual numbers: ${parseInt(a, 2)} + ${parseInt(b, 2)} = ${parseInt(s, 2)}.`, `Aam numbers mein: ${parseInt(a, 2)} + ${parseInt(b, 2)} = ${parseInt(s, 2)}.`);
+    return S;
+  },
+  unit: tr('digit steps', 'digit steps'),
+  slow: { name: tr('Insert each digit at the front', 'Har digit aage insert karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a, b }) => { const n = Math.max(a.length, b.length) + 1; return (n * (n + 1)) / 2; } },
+  fast: { name: tr('Append, reverse once', 'Append, ek baar reverse'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a, b }) => 2 * (Math.max(a.length, b.length) + 1) },
+  why: tr('Writing at the front of a string copies everything behind it each time.', 'String ke aage likhne par har baar peeche ka sab copy hota hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Index Pairs of a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Index Pairs of a String', time: 'O(n · L)', space: 'O(letters)',
+  problem: tr('Find all places in the text where one of the words stands. Give first and last index.', 'Text mein woh saari jagah dhoondo jahan koi word khada hai. Pehla aur aakhri index do.'),
+  idea: {
+    title: tr('Start at each letter once', 'Har letter se ek baar shuru'),
+    story: tr('Put your finger on the first letter of the text and walk through the trie with the letters that follow. Each time you stand on a cube, a word ends here: write down start and end. When the trie has no way for the next letter, lift the finger, put it one letter further, and start again at the root. One walk finds all words that begin there, short and long.', 'Text ke pehle letter par ungli rakho aur aage ke letters se trie mein chalo. Jab bhi cube par ho, word yahan khatam: start aur end likho. Trie mein agle letter ka raasta na ho to ungli uthao, ek letter aage rakho, root se phir shuru. Ek walk se wahan shuru hone wale saare words milte hain, chhote aur bade.'),
+    map: [[tr('Your finger', 'Tumhari ungli'), '<b class="ty">i</b>'], [tr('The walk', 'Walk'), '<b class="ta">j</b>'], [tr('On a cube', 'Cube par'), '<b class="tg">out.add([i, j])</b>']],
+    trick: tr('Do not stop at the first word. A <b>longer</b> one may begin at the same place.', 'Pehle word par mat ruko. Usi jagah se <b>lamba</b> word bhi shuru ho sakta hai.'),
+    when: [tr('Many words in one text', 'Ek text mein bahut words'), tr('Matches may overlap', 'Matches overlap ho sakte hain')],
+    trap: tr('continuing <b>behind</b> a found word. Then overlapping ones are missed.', 'mile hue word ke <b>baad</b> se shuru karna. Phir overlap wale chhoot jate hain.'),
+  },
+  legend: [['y', tr('Start', 'Start')], ['a', tr('The walk', 'Walk')], ['g', tr('Word found', 'Word mila')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('How many words begin at the yellow letter?', 'Peele letter se kitne words shuru hote hain?'),
+  inputs: [{ key: 'text', label: tr('Text (1 to 14 letters)', 'Text (1 se 14 letters)'), value: 'ababcabd' }, { key: 'words', label: tr('Words (1 to 7)', 'Words (1 se 7)'), value: 'ab, aba, abc, ca, b' }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'Word', 1, 8)); if (w.length > 7 || new Set(w).size < w.length) throw bad('Use 1 to 7 different words.', '1 se 7 alag words daalo.'); return { s: letters(r.text, 'Text', 1, 14), w }; },
+  random() { const s = times(rand(8, 11), () => 'aabc'[rand(0, 3)]).join(''), w = new Set(); while (w.size < 4) { const i = rand(0, s.length - 2), l = rand(1, 3); w.add(s.slice(i, i + l)); if (Math.random() < .2) w.add('cab'); } return { text: s, words: [...w].join(', ') }; },
+  cam: { yaw: -.07, pitch: .32 }, pace: 2300,
+  code: `
+static class Node { Node[] next = new Node[26]; boolean end; }
+
+int[][] indexPairs(String text, String[] words) {
+    Node root = new Node();                      //@build
+    for (String w : words) {                     //@build
+        Node node = root;                        //@build
+        for (char c : w.toCharArray()) {         //@build
+            if (node.next[c - 'a'] == null)      //@build
+                node.next[c - 'a'] = new Node(); //@build
+            node = node.next[c - 'a'];           //@build
+        }
+        node.end = true;                         //@build
+    }
+    List<int[]> out = new ArrayList<>();
+    for (int i = 0; i < text.length(); i++) {    //@start
+        Node node = root;                        //@start
+        for (int j = i; j < text.length(); j++) { //@walk
+            node = node.next[text.charAt(j) - 'a']; //@walk
+            if (node == null) break;             //@walk
+            if (node.end) out.add(new int[]{i, j}); //@found
+        }
+    }
+    return out.toArray(new int[0][]);            //@done
+}`,
+  run({ s, w }) {
+    const S = [], n = s.length, g = fit(n, 12), begins = new Set(w.flatMap((x) => times(x.length + 1, (i) => x.slice(0, i)))), out = [];
+    const scene = (i, end) => { let j = i ?? 0; if (i !== undefined) while (j < n && begins.has(s.slice(i, j + 1))) j++; const way = i === undefined ? null : s.slice(i, j), hits = way ? w.filter((x) => way.startsWith(x)) : [], on = (p) => way !== null && way.startsWith(p); return [
+      ...Trie(w, (p) => [on(p) && p ? 'a' : w.includes(p) ? 'n' : 'n', { end: w.includes(p), o: way === null || on(p) ? 1 : .5, ...(hits.includes(p) ? { told: 'g' } : {}) }], { y: 1.4, high: 3.4, edge: (p) => (on(p) ? ['a', { flow: true }] : ['m']) }),
+      ...Chars('s', s, (c, k) => [k === i ? 'y' : i !== undefined && k > i && k < j ? 'a' : 'n', { o: i === undefined || k >= i ? 1 : .55 }], { z: 1.4, gap: g, idx: true, top: false }),
+      ...hits.map((x, k) => Box(`h${k}`, X(i, n, g) + ((x.length - 1) * g) / 2, 0, 2.7 + k * .3, x, 'g', { w: x.length * g - .1, h: .22, d: .26, note: true, tell: true, t: null })),
+      end && Text('sum', 0, .05, 2.8, `${out.length} PAIRS`, 'g', { size: .4, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { words: w.length }, l: 'build', c: 'n', t: tr('All words go into a trie', 'Saare words trie mein'), m: tr('Then we try each letter of the text as a start.', 'Phir text ke har letter ko start banate hain.') });
+    times(n).forEach((i) => {
+      let j = i; while (j < n && begins.has(s.slice(i, j + 1))) j++; const hits = w.filter((x) => s.startsWith(x, i)).sort((a, b) => a.length - b.length), way = s.slice(i, j);
+      S.push({ s: scene(i), v: { i, walked: j - i, found: hits.length }, l: ['start', 'walk', ...(hits.length ? ['found'] : [])], c: hits.length ? 'g' : 'n', ...Guess(hits.length, 1, 0), t: hits.length ? tr(`Start ${i}: ${hits.map((x) => `[${i}, ${i + x.length - 1}]`).join(' ')}`, `Start ${i}: ${hits.map((x) => `[${i}, ${i + x.length - 1}]`).join(' ')}`) : tr(`Start ${i}: nothing`, `Start ${i}: kuch nahi`), m: hits.length ? tr(`The walk "${way}" passes the word${hits.length > 1 ? 's' : ''} ${hits.join(' and ')}. ${j < n ? `Then there is no way for "${s[j]}".` : 'Then the text is over.'}`, `Walk "${way}" mein ${hits.join(' aur ')} mila. ${j < n ? `Phir "${s[j]}" ka raasta nahi.` : 'Phir text khatam.'}`) : way ? tr(`"${way}" fits, but no word ends there, and it does not go on.`, `"${way}" fit hai, par koi word wahan khatam nahi, aur aage raasta nahi.`) : tr(`No word begins with "${s[i]}".`, `"${s[i]}" se koi word shuru nahi hota.`) }); hits.forEach((x) => out.push([i, i + x.length - 1]));
+    });
+    S.push({ s: scene(undefined, true), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr(`${out.length} pair${out.length === 1 ? '' : 's'}`, `${out.length} pairs`), m: tr('They are in the right order by themselves: first by start, then by end.', 'Yeh apne aap sahi order mein hain: pehle start, phir end.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Compare every word at every place', 'Har jagah har word compare karo'), big: 'O(n · w · L)', grow: (n) => n * n, count: ({ s, w }) => s.length * w.join('').length },
+  fast: { name: tr('One walk per start', 'Har start se ek walk'), big: 'O(n · L)', grow: (n) => 4 * n, count: ({ w }, S) => w.join('').length + S.reduce((a, x) => a + (x.v.walked ?? -1) + 1, 0) },
+  why: tr('One walk finds all words that begin there, however many words we have.', 'Ek walk wahan shuru hone wale saare words dhoond leta hai, words kitne bhi hon.'),
+});
+</script>
+</body>
+</html>

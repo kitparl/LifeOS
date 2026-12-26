@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfect Squares · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Perfect Squares', time: 'O(n · √n)', space: 'O(n)',
+  problem: tr('Write n as a sum of square numbers 1, 4, 9, 16, … using as few as possible.', 'n ko square numbers 1, 4, 9, 16, … ke sum mein likho, jitne kam ho sake.'),
+  idea: {
+    title: tr('Which square was the last one?', 'Aakhri square kaunsa tha?'),
+    story: tr('You want to make 12. The last square is 1, 4 or 9. Then 11, 8 or 3 is left, and for these smaller numbers you already know the best answer. Take the best of them and add one. So fill a list from 0 up to n, each entry looks back by 1, 4, 9, … It is the coin problem, with square numbers as coins.', '12 banana hai. Aakhri square 1, 4 ya 9. Phir 11, 8 ya 3 bachta hai, aur in chhote numbers ka best answer pehle se pata. Unme se best lo aur ek jodo. To 0 se n tak list bharo, har entry 1, 4, 9, … peeche dekhti hai. Yeh coin problem hi hai, coins square numbers hain.'),
+    map: [[tr('Look back', 'Peeche dekho'), '<b class="ta">i − 1, i − 4, i − 9, …</b>'], [tr('Best of them', 'Unme best'), '<b class="ty">1 + min(…)</b>'], [tr('Start', 'Shuru'), '<b class="tg">best[0] = 0</b>']],
+    trick: tr('Squares are <b>coins</b> you can use as often as you like.', 'Squares <b>coins</b> hain, jitni baar chaho use karo.'),
+    when: [tr('Fewest pieces for a sum', 'Sum ke liye kam se kam pieces'), tr('A piece can be used again', 'Piece dobara use ho sakta')],
+    trap: tr('always taking the <b>largest</b> square. 12 = 9 + 1 + 1 + 1 needs four, but 4 + 4 + 4 only three.', 'hamesha <b>sabse bada</b> square lena. 12 = 9 + 1 + 1 + 1 mein chaar, par 4 + 4 + 4 mein teen.'),
+  },
+  legend: [['y', tr('Fill this one', 'Isko bharo')], ['a', tr('Looks back to', 'Peeche dekhta')], ['g', tr('Best choice', 'Best choice')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('How many squares at least?', 'Kam se kam kitne squares?'),
+  inputs: [{ key: 'n', label: tr('n (1 to 16)', 'n (1 se 16)'), value: '12' }],
+  parse(r) { return { n: int(r.n, 'n', 1, 16) }; },
+  random() { return { n: String(rand(6, 16)) }; },
+  cam: { yaw: -.06, pitch: .16 }, pace: 2200,
+  code: `
+public int numSquares(int n) {
+    int[] best = new int[n + 1];          //@start
+    for (int i = 1; i <= n; i++) {
+        best[i] = i;            // all 1  //@fill
+        for (int j = 1; j * j <= i; j++)  //@look
+            best[i] = Math.min(best[i], 1 + best[i - j * j]); //@look
+    }
+    return best[n];                       //@done
+}`,
+  run({ n }) {
+    const S = [], best = [0], from = [0], g = fit(n + 1, 11, 1.05), at = (i) => X(i, n + 1, g), parts = (i) => { const l = []; for (let x = i; x > 0; x -= from[x] ** 2) l.push(from[x]); return l; };
+    const squares = (l, c, o) => { const u = Math.min(.42, 8.5 / l.reduce((x, j) => x + j + .8, 0)), W = l.reduce((x, j) => x + (j + .8) * u, -.8 * u); let x = -W / 2; return l.flatMap((j, k) => { const left = x; x += (j + .8) * u; return times(j * j, (q) => Box(`s${k}_${q}`, left + ((q % j) + .5) * u, 2.1 + Math.floor(q / j) * u, 0, '', c, { w: u - .04, h: u - .04, d: .3, ...o })); }); };
+    const scene = (i, o = {}) => [...times(n + 1, (k) => (k < best.length ? Box(`b${k}`, at(k), .4, 0, best[k], k === i ? (o.end ? 'g' : 'y') : 'a', { w: g - .12, h: .65, d: .5, top: false, ...(k === i && !o.end ? { tell: true } : {}) }) : Tile(`b${k}`, at(k), 0, g - .12, .5, 'n'))), ...times(n + 1, (k) => Text(`i${k}`, at(k), .02, .6, k, k === i ? 'y' : 'm', { size: g < .7 ? .24 : .3 })), ...(i && !o.end ? times(Math.floor(Math.sqrt(i)), (j) => Link(`l${j + 1}`, [at(i), 1.05, 0], [at(i - (j + 1) ** 2), 1.05, 0], 'a', { bend: .25 + j * .3, t: `−${(j + 1) ** 2}`, ...(best[i - (j + 1) ** 2] + 1 === best[i] ? { told: 'g' } : {}) })) : []), ...(o.sq ? squares(parts(i), 'g', o.end ? {} : { tell: true }) : [])];
+    S.push({ s: scene(0), v: { 'best[0]': 0 }, l: 'start', c: 'n', t: tr('Zero needs no square at all', 'Zero ko koi square nahi chahiye'), m: tr(`We fill the list up to ${n}, always from smaller answers.`, `List ${n} tak bharte hain, hamesha chhote answers se.`) });
+    for (let i = 1; i <= n; i++) { const opts = times(Math.floor(Math.sqrt(i)), (j) => best[i - (j + 1) ** 2] + 1), v = Math.min(...opts), j = opts.lastIndexOf(v) + 1; best.push(v); from.push(j); const greedy = opts.at(-1) > v; if (n > 14 && i < 3) continue; S.push({ s: scene(i), v: { i, best: v, options: opts.join(', ') }, e: `min(${opts.map((o, k) => chip(o, k === j - 1 ? 'g' : 'a')).join(' ')}) = ${v}`, l: ['fill', 'look'], c: greedy ? 'y' : 'g', ...Pick(v, v + 1, v > 1 ? v - 1 : v + 2), t: tr(`${i} = ${parts(i).map((k) => k * k).join(' + ')}`, `${i} banta hai ${parts(i).map((k) => k * k).join(' + ')}`), m: greedy ? tr(`Taking the largest square ${opts.length ** 2} first would need ${opts.at(-1)}.`, `Pehle sabse bada square ${opts.length ** 2} lete to ${opts.at(-1)} lagte.`) : opts.length > 1 ? tr(`Last square ${j * j}, before that the best for ${i - j * j}.`, `Aakhri square ${j * j}, usse pehle ${i - j * j} ka best.`) : tr('Only the square 1 fits.', 'Sirf square 1 fit hota hai.') }); }
+    S.push({ s: scene(n, { end: true, sq: true }), v: { answer: best[n] }, l: 'done', c: 'g', t: tr(`${n} = ${parts(n).map((k) => `${k}²`).join(' + ')}`, `${n} = ${parts(n).map((k) => `${k}²`).join(' + ')}, bas`), m: tr(`${best[n]} square${best[n] > 1 ? 's' : ''}, with ${n} small tiles in total.`, `${best[n]} square, kul ${n} chhoti tiles.`) });
+    return S;
+  },
+  unit: tr('looks back', 'peeche dekhna'),
+  slow: { name: tr('Try all sums', 'Saare sums try karo'), big: tr('exponential', 'exponential'), grow: (n) => 1.5 ** Math.min(n, 300), count({ n }) { const c = [1]; for (let i = 1; i <= n; i++) { c[i] = 1; for (let j = 1; j * j <= i; j++) c[i] += c[i - j * j]; } return c[n]; } },
+  fast: { name: tr('List of best answers', 'Best answers ki list'), big: 'O(n · √n)', grow: (n) => n * Math.sqrt(n), count({ n }) { let c = 0; for (let i = 1; i <= n; i++) c += Math.floor(Math.sqrt(i)); return c; } },
+  why: tr('Each smaller number is solved once and then only read.', 'Har chhota number ek baar solve hota hai, phir sirf padha jata.'),
+});
+</script>
+</body>
+</html>

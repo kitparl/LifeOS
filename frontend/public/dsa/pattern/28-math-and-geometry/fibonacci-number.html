@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fibonacci Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Fibonacci Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('0, 1, 1, 2, 3, 5, 8, … Each number is the sum of the two before it. Find the n-th.', '0, 1, 1, 2, 3, 5, 8, … Har number pichhle do ka sum. n-th dhoondo.'),
+  idea: {
+    title: tr('Squares that fit together', 'Squares jo aapas mein fit hote hain'),
+    story: tr('Put two small squares side by side. On their long side a square of size 2 fits exactly, then one of size 3, then 5, and so on. Each new square is as long as the two last ones together. So to continue you only need the last two sizes. Older ones can be forgotten. Keep two variables and slide them forward.', 'Do chhote squares saath rakho. Unki lambi side par size 2 ka square bilkul fit hota hai, phir 3, phir 5, aur aage. Har naya square pichhle do jitna lamba. To aage badhne ke liye sirf pichhle do sizes chahiye. Purane bhool jao. Do variables rakho aur aage slide karo.'),
+    map: [[tr('The last two', 'Pichhle do'), '<b class="ta">a, b</b>'], [tr('Next', 'Agla'), '<b class="tg">a + b</b>'], [tr('Slide', 'Slide'), '<b class="ty">a = b, b = next</b>']],
+    trick: tr('No array needed: only the <b>last two</b> matter.', 'Array nahi chahiye: sirf <b>pichhle do</b> matter karte hain.'),
+    when: [tr('Next value from the last few', 'Agli value pichhle kuch se'), tr('Simplest dynamic programming', 'Sabse simple dynamic programming')],
+    trap: tr('plain <b>recursion</b>: fib(30) calls itself over a million times, always with the same numbers.', 'plain <b>recursion</b>: fib(30) khud ko 10 lakh se zyada baar bulata hai, same numbers ke saath.'),
+  },
+  legend: [['a', tr('Second last', 'Pichhle se pehla')], ['b', tr('Last', 'Pichhla')], ['g', tr('New square', 'Naya square')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('How long is the next square?', 'Agla square kitna lamba?'),
+  inputs: [{ key: 'n', label: tr('n (0 to 11)', 'n (0 se 11)'), value: '7' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 11) }; },
+  random() { return { n: String(rand(5, 10)) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2100,
+  code: `
+public int fib(int n) {
+    int a = 0, b = 1;                     //@start
+    for (int i = 0; i < n; i++) {         //@loop
+        int next = a + b;                 //@next
+        a = b;                            //@slide
+        b = next;                         //@slide
+    }
+    return a;                             //@done
+}`,
+  run({ n }) {
+    const S = [], F = [0, 1]; for (let i = 2; i <= 13; i++) F.push(F[i - 1] + F[i - 2]);
+    const sq = [[0, 0, 1]]; let [x1, y1, x2, y2] = [0, 0, 1, 1]; for (let i = 2; i <= 12; i++) { const f = F[i], k = (i - 2) % 4; if (k === 0) { sq.push([x2, y1, f]); x2 += f; } else if (k === 1) { sq.push([x1, y2, f]); y2 += f; } else if (k === 2) { sq.push([x1 - f, y1, f]); x1 -= f; } else { sq.push([x1, y1 - f, f]); y1 -= f; } }
+    const scene = (i, o = {}) => { const m = Math.max(1, i), q = sq.slice(0, m), lx = Math.min(...q.map((s) => s[0])), hx = Math.max(...q.map((s) => s[0] + s[2])), ly = Math.min(...q.map((s) => s[1])), hy = Math.max(...q.map((s) => s[1] + s[2])), u = Math.min(8 / (hx - lx), 3.6 / (hy - ly), 1.4), cx = (lx + hx) / 2; return i ? q.map(([x, y, f], k) => Box(`q${k}`, (x + f / 2 - cx) * u, .4 + (y - ly) * u, 0, f * u > .28 ? f : '', k === i - 1 ? (o.end ? 'g' : k ? 'g' : 'b') : k === i - 2 ? 'b' : k === i - 3 ? 'a' : 'n', { w: f * u - .05, h: f * u - .05, d: .35, top: false, ...(k === i - 1 && k && !o.end ? { t: f * u > .28 ? '?' : '', told: 'g' } : {}) })) : [Tile('zero', 0, 0, 1, 1, 'n'), Text('z', 0, .5, 0, 'F(0) = 0', 'n', { size: .5 })]; };
+    const show = (i, o) => scene(i, o).map((b) => (b && b.t === '?' ? { ...b, t: F[i], tell: true, told: undefined } : b));
+    S.push({ s: show(Math.min(1, n)), v: { a: 0, b: 1 }, l: 'start', c: 'n', t: n ? tr('F(0) = 0 and F(1) = 1', 'F(0) = 0 aur F(1) = 1') : tr('n is 0', 'n yahan 0 hai'), m: tr('These two are given, everything else follows from them.', 'Yeh do diye hain, baaki sab inse nikalta hai.') });
+    for (let i = 2; i <= n; i++) S.push({ s: show(i), v: { i, a: F[i - 1], b: F[i], next: F[i + 1] }, e: `${chip(F[i - 2], 'a')} + ${chip(F[i - 1], 'b')} = ${chip(F[i], 'g')}`, l: ['loop', 'next', 'slide'], c: 'g', ...Pick(F[i], F[i] + 1, i > 3 ? 2 * F[i - 1] : F[i] + 2), t: tr(`F(${i}) = ${F[i - 2]} + ${F[i - 1]} = ${F[i]}`, `F(${i}) = ${F[i - 2]} + ${F[i - 1]} = ${F[i]} hua`), m: i === 2 ? tr('The second square has size 1, too.', 'Doosra square bhi size 1 ka.') : tr('It fits exactly along the two last squares.', 'Yeh pichhle do squares ke saath bilkul fit hai.') });
+    S.push({ s: show(n, { end: true }), v: { answer: F[n] }, l: 'done', c: 'g', t: tr(`F(${n}) = ${F[n]}`, `F(${n}) hai ${F[n]}`), m: n > 4 ? tr('Shells and sunflowers grow in the same pattern.', 'Shells aur sunflowers isi pattern mein badhte hain.') : tr('Try a larger n and watch the squares grow.', 'Bada n try karo aur squares badhte dekho.') });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Plain recursion', 'Plain recursion'), big: 'O(1.6ⁿ)', grow: (n) => 1.618 ** Math.min(n, 400), count({ n }) { const c = [1, 1]; for (let i = 2; i <= n; i++) c[i] = c[i - 1] + c[i - 2] + 1; return c[n]; } },
+  fast: { name: tr('Two variables', 'Do variables'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(1, n) },
+  why: tr('Recursion computes the same numbers again and again, the loop each one once.', 'Recursion same numbers baar baar nikalta hai, loop har ek ek baar.'),
+});
+</script>
+</body>
+</html>

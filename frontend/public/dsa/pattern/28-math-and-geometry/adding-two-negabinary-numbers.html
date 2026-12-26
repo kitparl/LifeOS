@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Adding Two Negabinary Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Adding Two Negabinary Numbers', time: 'O(n)', space: 'O(n)',
+  problem: tr('Numbers in base −2: the places are worth 1, −2, 4, −8, 16, … Add two of them, digits are only 0 or 1.', 'Base −2 ke numbers: places ki value 1, −2, 4, −8, 16, … Do numbers jodo, digits sirf 0 ya 1.'),
+  idea: {
+    title: tr('Exchange coins of two countries', 'Do countries ke sikke badlo'),
+    story: tr('Look at two neighbouring places, for example 4 and −8. Two coins of 4 make 8. But the next coin is worth <b>−8</b>, so you must <b>take one away</b> there: the carry is −1. And if a place is short of one (−1)? Then −4 = 4 + (−8): write 1 and carry +1. So it is the usual addition, only the carry changes its sign.', 'Do padosi places dekho, jaise 4 aur −8. 4 ke do sikke 8 bante hain. Par agla sikka <b>−8</b> ka hai, to wahan se <b>ek hatana</b> padega: carry −1. Aur agar kisi place par −1 ho? To −4 = 4 + (−8): 1 likho aur carry +1. Yani normal jod hi, bas carry ka sign badalta hai.'),
+    map: [[tr('Column sum 2 or 3', 'Column sum 2 ya 3'), tr('<b class="tr">carry −1</b>', '<b class="tr">carry −1</b>')], [tr('Column sum −1', 'Column sum −1'), tr('<b class="tg">write 1, carry +1</b>', '<b class="tg">1 likho, carry +1</b>')], [tr('In code', 'Code mein'), '<b class="ty">s &amp; 1, −(s &gt;&gt; 1)</b>']],
+    trick: tr('Same code as binary, just put a <b>minus</b> in front of the carry.', 'Binary wala hi code, bas carry ke aage <b>minus</b>.'),
+    when: [tr('Unusual number system', 'Ajeeb number system'), tr('Column by column', 'Column by column')],
+    trap: tr('zeros at the front: the result can become <b>shorter</b>. Remove them, but keep one 0.', 'aage ke zeros: result <b>chhota</b> ho sakta hai. Hatao, par ek 0 rakho.'),
+  },
+  legend: [['y', tr('This column', 'Yeh column')], ['p', tr('Carry, −1 or 1', 'Carry, −1 ya 1')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['BASE', '−2'],
+  ask: tr('Which carry goes on?', 'Kaunsa carry aage jayega?'),
+  choices: [['−1', null, 'r'], ['0', null, 'n'], ['+1', null, 'g']],
+  inputs: [{ key: 'arr1', label: tr('First number, bits (up to 7)', 'Pehla number, bits (7 tak)'), value: '1, 1, 1, 1, 1' }, { key: 'arr2', label: tr('Second number, bits', 'Doosra number, bits'), value: '1, 0, 1' }],
+  parse(r) { const f = (s, n) => { const l = ints(s, n, 1, 7, 0, 1); if (l.length > 1 && !l[0]) throw bad('The first bit cannot be 0.', 'Pehla bit 0 nahi ho sakta.'); return l; }; return { a: f(r.arr1, 'First number'), b: f(r.arr2, 'Second number') }; },
+  random() { const f = () => { const n = rand(2, 6); return times(n, (i) => (i ? rand(0, 1) : 1)).join(', '); }; return { arr1: f(), arr2: f() }; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2400,
+  code: `
+public int[] addNegabinary(int[] arr1, int[] arr2) {
+    LinkedList<Integer> out = new LinkedList<>();
+    int i = arr1.length - 1, j = arr2.length - 1, carry = 0;
+    while (i >= 0 || j >= 0 || carry != 0) { //@loop
+        int s = carry;
+        if (i >= 0) s += arr1[i--];       //@add
+        if (j >= 0) s += arr2[j--];       //@add
+        out.addFirst(s & 1);              //@write
+        carry = -(s >> 1);                //@carry
+    }
+    while (out.size() > 1 && out.getFirst() == 0) //@trim
+        out.removeFirst();                //@trim
+    return out.stream().mapToInt(x -> x).toArray();
+}`,
+  run({ a, b }) {
+    const S = [], val = (l) => l.reduce((x, v) => x * -2 + v, 0) + 0, at = (l, p) => l[l.length - 1 - p] ?? 0, sg = (v) => (v < 0 ? `−${-v}` : v > 0 ? `+${v}` : '0'), n = Math.max(a.length, b.length);
+    let len = 0; for (let c = 0; len < n || c; len++) c = -((at(a, len) + at(b, len) + c) >> 1); const worth = (p) => String((-2) ** p).replace('-', '−'), scene = (o) => Addition(a, b, { width: Math.max(len, n), worth, ...o }); let out = [], c = 0;
+    S.push({ s: scene({}), v: { a: val(a), b: val(b) }, l: 'loop', c: 'n', t: tr(`This means ${val(a)} + ${val(b)}`, `Matlab ${val(a)} + ${val(b)}`), m: tr('Below: the worth of each place. The sign changes from place to place.', 'Neeche: har place ki value. Sign har place par badalta hai.') });
+    for (let p = 0; p < n || c; p++) { const x = at(a, p), y = at(b, p), into = c, s = x + y + into, bit = s & 1; c = -(s >> 1) + 0; out = [bit, ...out]; const W = worth(p), W1 = worth(p + 1); S.push({ s: scene({ now: p, out, into: into && sg(into), over: c && sg(c) }), v: { s, write: bit, carry: sg(c) }, e: `${chip(x, 'a')} + ${chip(y, 'b')}${into ? ` ${chip(sg(into), 'p')}` : ''} = ${s}`, l: ['add', 'write', 'carry'], c: c ? 'p' : 'g', p: c + 1, q: tr(`This column gives ${s}. Which carry goes on?`, `Is column ka sum ${s}. Kaunsa carry aage?`), t: tr(`Sum ${s}: write ${bit}, carry ${sg(c)}`, `Sum ${s}: ${bit} likho, carry ${sg(c)}`), m: s > 1 ? tr(`Two times ${W} is the same as minus one times ${W1}.`, `Do baar ${W} matlab minus ek baar ${W1}.`) : s < 0 ? tr(`Minus one times ${W} is the same as ${W} plus ${W1}.`, `Minus ek baar ${W} matlab ${W} plus ${W1}.`) : tr('0 or 1 can be written directly.', '0 ya 1 seedha likh sakte hain.') }); }
+    const cut = Math.max(0, Math.min(out.length - 1, out.indexOf(1) < 0 ? out.length - 1 : out.indexOf(1))), res = out.slice(cut);
+    if (cut) S.push({ s: scene({ now: 99, out }), v: { zeros: cut }, l: 'trim', c: 'y', ch: [], t: tr(`${cut} zero${cut > 1 ? 's' : ''} at the front`, `Aage ${cut} zero`), m: tr('They have no value, so we remove them.', 'Inki koi value nahi, to hata dete hain.') });
+    S.push({ s: scene({ now: 99, out: res }), v: { answer: `[${res.join(', ')}]` }, l: 'trim', c: 'g', t: tr(`Check: ${val(a)} + ${val(b)} = ${val(res)}`, `Check karo: ${val(a)} + ${val(b)} = ${val(res)}`), m: tr('Only the sign of the carry was different from normal binary.', 'Normal binary se sirf carry ka sign alag tha.') });
+    return S;
+  },
+  unit: tr('columns', 'columns'),
+  slow: { name: tr('Convert, add, convert back', 'Convert, jodo, wapas convert'), big: 'O(n²)', grow: (n) => n * n, count: ({ a, b }) => Math.max(a.length, b.length) ** 2 },
+  fast: { name: tr('Column by column', 'Column by column'), big: 'O(n)', grow: (n) => n + 2, count: ({ a, b }) => Math.max(a.length, b.length) + 2 },
+  why: tr('With 1000 bits the value fits into no int or long, so columns are the way.', '1000 bits ki value int ya long mein nahi aati, to columns hi raasta hai.'),
+});
+</script>
+</body>
+</html>

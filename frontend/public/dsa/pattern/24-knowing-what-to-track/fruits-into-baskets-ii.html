@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fruits Into Baskets II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Fruits Into Baskets II', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Each fruit goes into the first free basket from the left that is large enough. How many fruits find none?', 'Har fruit left se pehli khaali aur kaafi badi basket mein jata hai. Kitne fruits ko nahi milti?'),
+  idea: {
+    title: tr('Finding a parking space', 'Parking dhoondna'),
+    story: tr('Cars come one after the other and look for a parking space. Each one drives along from the left and takes the first space that is free and long enough. It does not think about the others, and it does not look for a better fit. So there is nothing clever to do: play it through exactly as told, mark the taken spaces, and count who has to drive away.', 'Gaadiyan ek ke baad ek aati hain aur parking dhoondti hain. Har ek left se chalti hai aur pehli khaali aur kaafi lambi jagah le leti hai. Doosron ke baare mein nahi sochti, behtar fit nahi dhoondti. To kuch smart nahi karna: jaisa bola waisa chalao, li hui jagah mark karo, aur gino kaun wapas jata hai.'),
+    map: [[tr('A basket', 'Ek basket'), '<b class="ta">baskets[j]</b>'], [tr('Taken', 'Li hui'), '<b class="ty">used[j] = true</b>'], [tr('No basket fits', 'Koi fit nahi'), '<b class="tr">unplaced++</b>']],
+    trick: tr('A simulation: the rule is fixed, so just <b>follow it</b>. n is at most 100.', 'Simulation: rule fixed hai, to bas <b>follow karo</b>. n max 100.'),
+    when: [tr('"Leftmost that fits"', '"Sabse left jo fit ho"'), tr('Small n: just play it', 'Chhota n: bas chalao')],
+    trap: tr('sorting would <b>break the rule</b>. The order from left to right counts.', 'sort karne se <b>rule toot jata</b>. Left se right ka order matter karta hai.'),
+  },
+  legend: [['y', tr('Fruit now', 'Yeh fruit')], ['a', tr('Free basket', 'Khaali basket')], ['g', tr('Taken', 'Bhari')]],
+  badge: (i) => ['FRUITS', i.a.length],
+  ask: tr('Into which basket does it go?', 'Yeh kis basket mein jayega?'),
+  inputs: [{ key: 'fruits', label: tr('Fruits (up to 8)', 'Fruits (8 tak)'), value: '4, 2, 5, 3' }, { key: 'baskets', label: tr('Baskets, equally many', 'Baskets, utni hi'), value: '3, 5, 4, 2' }],
+  parse(r) { const a = ints(r.fruits, 'Fruits', 1, 8, 1, 1000), b = ints(r.baskets, 'Baskets', 1, 8, 1, 1000); if (a.length !== b.length) throw bad('Use as many baskets as fruits.', 'Jitne fruits utni baskets.'); return { a, b }; },
+  random() { const n = rand(4, 6); return { fruits: randList(n, 1, 9).join(', '), baskets: randList(n, 2, 9).join(', ') }; },
+  cam: { yaw: -.1, pitch: .32 }, pace: 2200,
+  code: `
+int numOfUnplacedFruits(int[] fruits, int[] baskets) {
+    int n = baskets.length, unplaced = 0;        //@init
+    boolean[] used = new boolean[n];             //@init
+    for (int fruit : fruits) {
+        int j = 0;                               //@search
+        while (j < n && (used[j] || baskets[j] < fruit)) j++; //@search
+        if (j < n) used[j] = true;               //@place
+        else unplaced++;                         //@none
+    }
+    return unplaced;                             //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = b.length, g = Math.min(1.7, 10.6 / n), top = Math.max(...a, ...b), H = (v) => .4 + (v / top) * 1.6, used = {}, gone = []; const fg = Math.min(1.05, 9 / n);
+    const scene = (i, to) => [
+      ...b.flatMap((v, j) => { const x = X(j, n, g), h = H(v), c = used[j] !== undefined ? 'g' : 'a', o = i !== undefined && used[j] === undefined && v < a[i] ? .55 : 1; return [Box(`l${j}`, x - g * .4, 0, -.4, '', c, { w: .08, h, d: .8, o }), Box(`r${j}`, x + g * .4, 0, -.4, '', c, { w: .08, h, d: .8, o }), Box(`f${j}`, x, -.02, -.4, '', c, { w: g * .8, h: .07, d: .8, o }), Text(`t${j}`, x, .02, .55, v, c, { size: .42, w: .8 }), Text(`j${j}`, x, .02, 1.5, `#${j}`, 'm', { size: .28, w: .6 })]; }),
+      ...a.map((v, k) => { const at = Object.keys(used).find((j) => used[j] === k), size = { w: g * .62, h: H(v) * .92, d: .6, top: false }; return at !== undefined ? Box(`a${k}`, X(+at, n, g), .06, -.4, v, 'g', size) : gone.includes(k) ? Box(`a${k}`, 5.4 - gone.indexOf(k) * .8, 0, 2.4, v, 'r', { w: .7, h: .5, d: .5, top: false }) : k === i ? Box(`a${k}`, -5.2, 0, 2.2, v, 'y', { ...size, w: .9 }) : Box(`a${k}`, -5.2 + (k - (i ?? -1)) * fg, 0, 2.4, v, 'n', { w: fg - .15, h: .5, d: .5, top: false, o: .7 }); }),
+      to !== undefined && Go('go', `a${i}`, [X(to, n, g), H(b[to]) + .1, -.4], 'g', { bend: .4 }),
+    ];
+    S.push({ s: scene(), v: { fruits: n }, l: 'init', c: 'n', t: tr('Fruits in front, baskets behind', 'Aage fruits, peeche baskets'), m: tr('The higher a basket, the more fits in.', 'Basket jitni unchi, utna zyada aata hai.') });
+    a.forEach((v, i) => { const j = b.findIndex((c, k) => used[k] === undefined && c >= v), free = times(n).filter((k) => used[k] === undefined), names = free.filter((k) => k !== j).map((k) => `#${k}`), small = free.filter((k) => k < j).length, any = b.findIndex((c) => c >= v); S.push({ s: scene(i, j < 0 ? undefined : j), v: { fruit: v, basket: j < 0 ? '–' : j, unplaced: gone.length + (j < 0 ? 1 : 0) }, l: j < 0 ? ['search', 'none'] : ['search', 'place'], c: j < 0 ? 'r' : 'g', ...Pick(j < 0 ? 'none' : `#${j}`, ...(j < 0 ? names : [names.at(-1), 'none'])), t: j < 0 ? tr(`No basket for ${v}`, `${v} ke liye basket nahi`) : tr(`${v} goes into basket ${j}`, `${v} basket ${j} mein`), m: j < 0 ? (any < 0 ? tr('No basket is large enough.', 'Koi basket itni badi nahi.') : tr('The ones that are large enough are taken.', 'Jo kaafi badi thi woh bhar gayi.')) : small ? tr(`${small} free basket${small > 1 ? 's' : ''} before it ${small > 1 ? 'are' : 'is'} too small.`, `Pehle ki ${small} khaali baskets chhoti hain.`) : tr('It is the first free one, and it fits.', 'Pehli khaali hai, aur fit hai.') }); if (j < 0) gone.push(i); else used[j] = i; });
+    S.push({ s: scene(), v: { answer: gone.length }, l: 'done', c: gone.length ? 'r' : 'g', t: tr(`${gone.length} fruit${gone.length === 1 ? '' : 's'} without a basket`, `${gone.length} fruits bina basket`), m: gone.length ? tr('They lie on the right.', 'Woh right mein pade hain.') : tr('Everybody found a place.', 'Sabko jagah mil gayi.') });
+    return S;
+  },
+  unit: tr('baskets looked at', 'baskets dekhi'),
+  slow: { name: tr('Search from the left', 'Left se dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count({ a, b }) { const u = new Set(); let k = 0; a.forEach((v) => { let j = 0; while (j < b.length && (u.has(j) || b[j] < v)) j++; k += Math.min(b.length, j + 1); u.add(j); }); return k; } },
+  fast: { name: tr('Segment tree of maxima', 'Maxima ka segment tree'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n + 1), count: ({ a }) => Math.max(1, Math.round(a.length * Math.log2(a.length + 1))) },
+  why: tr('With n ≤ 100 the simple way is right. "Fruits Into Baskets III" has n = 10⁵ and needs the tree.', 'n ≤ 100 mein simple tarika sahi. "Fruits Into Baskets III" mein n = 10⁵, wahan tree chahiye.'),
+});
+</script>
+</body>
+</html>

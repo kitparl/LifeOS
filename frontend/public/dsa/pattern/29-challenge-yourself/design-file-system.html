@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design File System · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design File System', time: 'O(L)', space: 'O(N · L)',
+  problem: tr('createPath gives a new path a value, but only if its parent exists and the path does not. get returns the value of a path, or −1.', 'createPath naye path ko value deta hai, par sirf jab parent ho aur path na ho. get path ki value deta hai, ya −1.'),
+  idea: {
+    title: tr('A phone book of full paths', 'Poore paths ki phone book'),
+    story: tr('No tree is needed here. Nobody asks what is inside a folder, only about whole paths. So keep one map: full path → value. To create /leet/code, ask the map two questions. Is /leet/code there already? Then no. Is <b>/leet</b> there? Without a parent also no. The parent is simply everything before the last slash. For /leet it is the empty text, the root, which always exists.', 'Yahan tree ki zarurat nahi. Koi folder ke andar kya hai nahi poochta, sirf poore paths. To ek map: poora path → value. /leet/code banane ke liye map se do sawaal. Kya /leet/code pehle se hai? To nahi. Kya <b>/leet</b> hai? Parent bina bhi nahi. Parent = aakhri slash se pehle sab. /leet ke liye khaali text, root, jo hamesha hai.'),
+    map: [[tr('Path exists?', 'Path hai?'), tr('<b class="tr">false</b>', '<b class="tr">false</b>')], [tr('Parent missing?', 'Parent nahi?'), tr('<b class="tr">false</b>', '<b class="tr">false</b>')], [tr('Otherwise', 'Warna'), tr('<b class="tg">save, true</b>', '<b class="tg">save, true</b>')]],
+    trick: tr('Parent = text before the <b>last</b> slash.', 'Parent = <b>aakhri</b> slash se pehle ka text.'),
+    when: [tr('Only whole paths are asked', 'Sirf poore paths pooche jaate'), tr('No listing of folders', 'Folder list nahi chahiye')],
+    trap: tr('forgetting the root: /leet has the parent <b>""</b>, which must be there from the start.', 'root bhoolna: /leet ka parent <b>""</b> hai, woh shuru se hona chahiye.'),
+  },
+  legend: [['y', tr('Asked now', 'Ab poocha')], ['b', tr('Parent', 'Parent')], ['g', tr('Saved', 'Save hua')], ['r', tr('Refused', 'Mana')]],
+  badge: (i) => ['CALLS', i.ops.length],
+  ask: tr('What does this call return?', 'Yeh call kya return karti hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: createPath path value, get path (up to 9)', 'Calls: createPath path value, get path (9 tak)'), value: 'createPath /leet 1, createPath /leet/code 2, get /leet/code, createPath /c/d 1, get /c, createPath /leet 5, get /leet', wide: true }],
+  parse(r) { const path = (v) => { if (!/^(\/[a-z]{1,6}){1,4}$/.test(v)) throw bad('A path looks like /leet/code: small letters, at most 4 parts.', 'Path aisa hota hai: /leet/code, chhote letters, zyada se zyada 4 parts.'); return v; }; return { ops: calls(r.ops, 9, { createPath: [path, (v) => int(v, 'Value', 1, 999)], get: [path] }) }; },
+  random() { const N = shuffle(['a', 'b', 'home', 'pic', 'doc', 'x']), p = [`/${N[0]}`, `/${N[0]}/${N[1]}`, `/${N[2]}/${N[3]}`, `/${N[0]}/${N[1]}/${N[4]}`, `/${N[2]}`, `/${N[2]}/${N[3]}`]; return { ops: [...p.map((q) => `createPath ${q} ${rand(1, 60)}`), `createPath ${p[rand(0, 1)]} 7`, `get ${p[rand(0, 5)]}`, `get /${N[5]}`].join(', ') }; },
+  cam: { yaw: -.1, pitch: .26 }, pace: 2500,
+  code: `
+class FileSystem {
+    Map<String, Integer> book = new HashMap<>(Map.of("", 0)); //@start
+
+    public boolean createPath(String path, int value) {
+        if (book.containsKey(path)) return false; //@exists
+        String parent = path.substring(0, path.lastIndexOf('/')); //@parent
+        if (!book.containsKey(parent)) return false; //@orphan
+        book.put(path, value);            //@save
+        return true;                      //@save
+    }
+    public int get(String path) {
+        return book.getOrDefault(path, -1); //@get
+    }
+}`,
+  run({ ops }) {
+    const S = [], book = new Map([['', 0]]), out = [], paths = [...new Set(['', ...ops.filter((q) => q[0] === 'createPath').map((q) => q[1])])], cols = Math.min(4, paths.length), w = 2.55;
+    const seat = (p) => { const i = [...book.keys()].indexOf(p); return [X(i % cols, cols, w), 2.55 - Math.floor(i / cols) * 1.1]; }, parent = (p) => p.slice(0, p.lastIndexOf('/')), show = (p) => p || '(root)';
+    const card = (p, c, o) => { const [x, y] = seat(p); return [Box(`k${p}`, x, y + .4, -.4, show(p), c, { w: w - .2, h: .46, d: .5, top: false, note: true, ...o }), Box(`v${p}`, x, y, -.4, p ? book.get(p) : 'always', 'n', { w: w - .2, h: .4, d: .5, top: false, note: true, ...o })]; };
+    const scene = (p, tone, o = {}) => [...[...book.keys()].flatMap((q) => card(q, o.fresh === q ? 'g' : q === p ? 'y' : q === o.par ? 'b' : 'n', o.fresh === q ? { tell: true } : {})), p !== undefined && Box('ask', -1.7, .5, 1.2, p, 'y', { w: Math.max(2.2, p.length * .22 + .6), h: .55, d: .6, top: false }), o.par !== undefined && Box('par', 2.6, .5, 1.2, `parent ${show(o.par)}`, 'b', { w: 3.4, h: .55, d: .6, top: false }), ...Replies(out, { z: 3 })];
+    S.push({ s: scene(), v: { paths: 0 }, l: 'start', c: 'n', t: tr('Only the root is in the book', 'Book mein sirf root hai'), m: tr('It is the parent of paths like /leet.', 'Yeh /leet jaise paths ka parent hai.') });
+    for (const [op, p, v] of ops) {
+      if (op === 'get') { const got = book.has(p) ? book.get(p) : -1, sc = scene(p); S.push({ s: sc, v: { path: p }, l: 'get', c: got < 0 ? 'r' : 'g', ...Pick(got, got < 0 ? 0 : -1, ...[...book.values()].filter((x) => x && x !== got)), q: tr(`get ${p}: what comes back?`, `get ${p}: kya wapas aayega?`), t: tr(`get ${p} gives ${got}`, `get ${p} deta hai ${got}`), m: got < 0 ? tr('This path was never saved.', 'Yeh path kabhi save nahi hua.') : tr('One look into the map.', 'Map mein ek nazar.') }); out.push(got); continue; }
+      const par = parent(p), there = book.has(p), ok = !there && book.has(par); if (ok) book.set(p, v); const sc = scene(p, 'y', { par, ...(ok ? { fresh: p } : {}) });
+      S.push({ s: sc, v: { path: p, value: v, parent: par || '""' }, l: there ? 'exists' : ok ? ['parent', 'save'] : ['parent', 'orphan'], c: ok ? 'g' : 'r', ch: [[tr('true, saved', 'true, save'), null, 'g'], [tr('false: exists', 'false: pehle se'), null, 'r'], [tr('false: no parent', 'false: parent nahi'), null, 'r']], p: there ? 1 : ok ? 0 : 2, q: tr(`createPath ${p} with ${v}. What happens?`, `createPath ${p}, value ${v}. Kya hoga?`), t: ok ? tr(`Saved: ${p} = ${v}`, `Save: ${p} = ${v}`) : there ? tr(`${p} exists already: false`, `${p} pehle se hai: false`) : tr(`${show(par)} does not exist: false`, `${show(par)} nahi hai: false`), m: ok ? tr(`The path is new, and its parent ${show(par)} is there.`, `Path naya hai, aur parent ${show(par)} hai.`) : there ? tr(`The old value ${book.get(p)} stays.`, `Purani value ${book.get(p)} rehti hai.`) : tr('Missing parents are not created here. That is the rule of this problem.', 'Yahan parent apne aap nahi banta. Is problem ka yahi rule hai.') }); out.push(ok);
+    }
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'get', c: 'g', t: tr(`${book.size - 1} path${book.size === 2 ? '' : 's'} in the book`, `Book mein ${book.size - 1} paths`), m: tr('Every call needed at most two looks into the map.', 'Har call mein map par zyada se zyada do nazar.') });
+    return S;
+  },
+  unit: tr('paths compared', 'paths compare kiye'),
+  slow: { name: tr('Search a list of paths', 'Paths ki list mein dhoondo'), big: 'O(N · L)', grow: (n) => n * n, count: ({ ops }) => ops.reduce((s, q, i) => s + (i + 1) * (q[0] === 'get' ? 1 : 2), 0) + 1 },
+  fast: { name: tr('Look into a map', 'Map mein dekho'), big: 'O(L)', grow: () => 2, count: ({ ops }) => ops.reduce((s, q) => s + (q[0] === 'get' ? 1 : 2), 0) },
+  why: tr('L is the length of a path. The number of saved paths N does not matter.', 'L path ki length hai. Kitne paths save hain, N, fark nahi padta.'),
+});
+</script>
+</body>
+</html>

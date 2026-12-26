@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Distances in Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Distances in Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('For each node: how far are all the other nodes together?', 'Har node ke liye: baaki saare nodes milakar kitni door hain?'),
+  idea: {
+    title: tr('Move one house further', 'Ek ghar aage shift ho'),
+    story: tr('You know the sum of all ways from your house. Now you move to the next house. All friends behind your new house are one step nearer. All the others are one step further. So nothing has to be measured again: count how many live behind the new house. That many steps are saved, and for the rest the same number is added.', 'Tumhe apne ghar se sab doston ki kul doori pata hai. Ab agle ghar shift ho. Naye ghar ke peeche wale sab dost ek step paas aa gaye. Baaki sab ek step door. To kuch dobara naapna nahi: gino naye ghar ke peeche kitne rehte hain. Utne steps bache, aur baaki ke liye utne jude.'),
+    map: [[tr('Friends behind the new house', 'Naye ghar ke peeche ke dost'), '<b class="tg">size[child]</b>'], [tr('All the others', 'Baaki sab'), '<b class="tr">n - size[child]</b>'], [tr('New sum', 'Naya sum'), '<b class="ty">sum - size + (n - size)</b>']],
+    trick: tr('Work out <b>one</b> node fully. All others follow by moving over one edge at a time.', '<b>Ek</b> node poora nikaalo. Baaki sab ek ek edge shift karke mil jate hain.'),
+    when: [tr('The same sum for every node', 'Har node ke liye same sum'), tr('Moving the root changes little', 'Root badalne se kam badalta hai'), tr('n is large, so O(n²) is too slow', 'n bada hai, O(n²) slow hai')],
+    trap: tr('starting a new walk from <b>each node</b>. With 30,000 nodes that is 900 million steps.', '<b>har node</b> se nayi walk karna. 30,000 nodes par 90 crore steps.'),
+  },
+  legend: [['p', tr('Old house', 'Purana ghar')], ['y', tr('New house', 'Naya ghar')], ['g', tr('One step nearer', 'Ek step paas')], ['r', tr('One step further', 'Ek step door')]],
+  badge: (i) => ['NODES', i.n],
+  ask: tr('What is the sum for the yellow node?', 'Peele node ka sum kya hai?'),
+  inputs: [{ key: 'n', label: tr('Number of nodes (1 to 9)', 'Kitne nodes (1 se 9)'), value: '6' }, { key: 'edges', label: tr('Lines a-b of a tree, one less than nodes', 'Tree ki lines a-b, nodes se ek kam'), value: '0-1, 0-2, 2-3, 2-4, 2-5' }],
+  parse(r) { const n = int(r.n, 'n', 1, 9), e = joins(r.edges, 'edges', 0, 8, 0, n - 1); if (e.length !== n - 1 || hops(near(n, e), 0).size < n) throw bad(`Use exactly ${n - 1} lines that connect all ${n} nodes.`, `Exactly ${n - 1} lines do jo saare ${n} nodes ko jodein.`); return { n, e }; },
+  random() { const n = rand(5, 9); return { n: String(n), edges: randNet(n).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 2700,
+  code: `
+List<List<Integer>> next = new ArrayList<>();
+int[] size, sum;
+
+int[] sumOfDistancesInTree(int n, int[][] edges) {
+    size = new int[n]; sum = new int[n];
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int[] e : edges) {
+        next.get(e[0]).add(e[1]);
+        next.get(e[1]).add(e[0]);
+    }
+    measure(0, -1, 0);                           //@first
+    move(0, -1);
+    return sum;                                  //@done
+}
+
+void measure(int v, int from, int depth) {
+    size[v] = 1;                                 //@size
+    sum[0] += depth;                             //@first
+    for (int u : next.get(v))
+        if (u != from) { measure(u, v, depth + 1); size[v] += size[u]; } //@size
+}
+
+void move(int v, int from) {
+    for (int u : next.get(v)) {
+        if (u == from) continue;
+        sum[u] = sum[v] - size[u] + (sum.length - size[u]); //@move
+        move(u, v);                              //@move
+    }
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n), N = Net(ids, e, { depth: 5.2 }), adj = near(n, e), d0 = hops(adj, 0), size = {}, ans = {}, sub = (v, from) => [v, ...adj[v].filter((u) => u !== from).flatMap((u) => sub(u, v))]; const up = {}; [...d0.keys()].forEach((v) => { up[v] = adj[v].find((u) => d0.get(u) < d0.get(v)) ?? -1; }); ids.forEach((v) => { size[v] = sub(v, up[v]).length; });
+    const scene = (tone, note, home, to, text) => [...N.items((v) => { const [c, o] = tone(v); return [c, o, note(v)]; }, (a, b) => [to != null && [a, b].includes(home) && [a, b].includes(to) ? 'y' : 'm']), to != null && Go('go', `n${home}`, `n${to}`, 'y', { bend: .9, tell: false }), text && Text('t', 0, 0, 4.2, text, 'm', { size: .32, w: 5 })];
+    S.push({ s: scene(() => ['n', {}], (v) => size[v], null, null, 'NUMBER = NODES FROM HERE OUTWARDS'), v: { n }, l: 'size', c: 'n', t: tr('Seen from node 0: how many live behind each node?', 'Node 0 se dekho: har node ke peeche kitne rehte hain?'), m: tr('The number above a node counts the node itself and all behind it.', 'Node ke upar ka number: woh khud aur uske peeche ke sab.') });
+    ans[0] = [...d0.values()].reduce((s, k) => s + k, 0);
+    S.push({ s: scene((v) => [v ? 'n' : 'p', {}], (v) => d0.get(v), null, null, 'NUMBER = DISTANCE FROM NODE 0'), v: { 'sum[0]': ans[0] }, e: n > 1 ? `${[...d0.values()].slice(1).join(' + ')} = ${chip(ans[0], 'g')}` : undefined, l: 'first', c: 'p', q: tr('What is the sum for node 0?', 'Node 0 ka sum kya hai?'), ...Guess(ans[0], ans[0] - 1, n), t: tr(`Node 0: the sum is ${ans[0]}`, `Node 0: sum ${ans[0]} hai`), m: tr('This is the only node we measure by walking to all the others.', 'Sirf isi node ke liye sab tak chal kar naapte hain.') });
+    const walk = (v, from) => adj[v].filter((u) => u !== from).forEach((u) => {
+      const s = size[u], w = ans[v] - s + (n - s), back = sub(u, v);
+      S.push({ s: scene((x) => [x === u ? 'y' : x === v ? 'p' : 'n', { told: x === u ? 'y' : back.includes(x) ? 'g' : x === v ? 'p' : 'r' }], (x) => ans[x], v, u, 'NUMBER = FINISHED SUM'), v: { from: v, to: u, size: s, [`sum[${u}]`]: w }, e: `${chip(ans[v], 'p')} − ${chip(s, 'g')} + ${chip(n - s, 'r')} = ${chip(w, 'y')}`, l: 'move', c: 'y', ...Guess(w, ans[v] - s, ans[v] + n - s), t: tr(`Move from ${v} to ${u}: ${w}`, `${v} se ${u} shift: ${w}`), m: tr(`${s} node${s > 1 ? 's' : ''} (with ${u} itself) get one step nearer, ${n - s} one step further.`, `${s} nodes (${u} khud bhi) ek step paas, ${n - s} ek step door.`) });
+      ans[u] = w; walk(u, v);
+    }); walk(0, -1);
+    const list = ids.map((v) => ans[v]), low = Math.min(...list);
+    S.push({ s: scene((v) => [ans[v] === low ? 'g' : 'n', {}], (v) => ans[v]), v: { answer: `[${list.join(', ')}]` }, l: 'done', c: 'g', t: tr('All sums are known', 'Saare sums pata hain'), m: tr(`Node ${list.indexOf(low)} lives best: only ${low} steps to all the others.`, `Node ${list.indexOf(low)} sabse achhi jagah hai: sab tak sirf ${low} steps.`) });
+    return S;
+  },
+  unit: tr('lines walked', 'lines chale'),
+  slow: { name: tr('A walk from each node', 'Har node se walk'), big: 'O(n²)', grow: (n) => n * n, count: ({ n }) => n * n },
+  fast: { name: tr('Measure once, then move', 'Ek baar naapo, phir shift'), big: 'O(n)', grow: (n) => 2 * n, count: ({ n }) => 2 * n },
+  why: tr('One walk to measure and one walk to move. Each line is used twice.', 'Ek walk naapne ki, ek shift ki. Har line do baar.'),
+});
+</script>
+</body>
+</html>

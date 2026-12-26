@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Minimum in Rotated Sorted Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Minimum in Rotated Sorted Array', time: 'O(log n)', space: 'O(1)',
+  problem: tr('A sorted list was cut and the front part put behind. Find the smallest number in O(log n).', 'Sorted list kaati aur aage ka hissa peeche lagaya. Sabse chhota number O(log n) mein dhoondo.'),
+  idea: {
+    title: tr('Two hills, one cliff', 'Do pahaadi, ek khai'),
+    story: tr('Now the list climbs, falls once like a cliff, and climbs again. The smallest number stands right behind the cliff. Look at the middle and compare it with the <b>last</b> number. If the middle is larger, the cliff must still come: go right. If it is smaller, the way from here to the end climbs without a cliff: the minimum is here or on the left. Half is gone each time.', 'Ab list chadhti hai, ek baar khai ki tarah girti hai, phir chadhti hai. Sabse chhota number khai ke bilkul baad. Beech ko <b>last</b> number se compare karo. Beech bada to khai abhi aage: right jao. Chhota to yahan se end tak bina khai chadhai: minimum yahin ya left. Har baar aadha gaya.'),
+    map: [[tr('mid > right end', 'mid > right end'), '<b class="tb">l = mid + 1</b>'], [tr('mid < right end', 'mid < right end'), '<b class="ta">r = mid</b>'], [tr('One left', 'Ek bacha'), '<b class="tg">nums[l]</b>']],
+    trick: tr('Compare with the <b>right</b> end. It also works if nothing was rotated.', '<b>Right</b> end se compare karo. Rotate na hua ho tab bhi chalta hai.'),
+    when: [tr('Sorted, but shifted', 'Sorted, par shifted'), tr('O(log n) is asked for', 'O(log n) maanga ho')],
+    trap: tr('r = mid <b>− 1</b>. The middle itself can be the minimum.', 'r = mid <b>− 1</b>. Beech khud minimum ho sakta hai.'),
+  },
+  legend: [['y', tr('Middle', 'Beech')], ['b', tr('Right end', 'Right end')], ['g', tr('Minimum', 'Minimum')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('On which side is the minimum?', 'Minimum kis side?'),
+  choices: [[tr('Here or left', 'Yahin ya left'), null, 'a'], [tr('Right', 'Right mein'), null, 'b']],
+  inputs: [{ key: 'nums', label: tr('Rotated sorted list (1 to 11 different numbers)', 'Rotated sorted list (1 se 11 alag numbers)'), value: '9, 12, 15, 18, 2, 4, 5, 7', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 11, -99, 99), drops = a.filter((v, i) => v <= a[(i + a.length - 1) % a.length]).length; if (new Set(a).size < a.length || (a.length > 1 && drops !== 1)) throw bad('Use a sorted list of different numbers that was rotated, like 4, 5, 1, 2.', 'Alag numbers ki sorted list rotate karke daalo, jaise 4, 5, 1, 2.'); return { a }; },
+  random() { const a = shuffle(times(40, (i) => i + 1)).slice(0, rand(7, 10)).sort((x, y) => x - y), k = rand(0, a.length - 1); return { nums: [...a.slice(k), ...a.slice(0, k)].join(', ') }; },
+  cam: { yaw: -.14, pitch: .34 }, pace: 2300,
+  code: `
+public int findMin(int[] nums) {
+    int l = 0, r = nums.length - 1;       //@start
+    while (l < r) {
+        int mid = (l + r) / 2;            //@mid
+        if (nums[mid] > nums[r])          //@cmp
+            l = mid + 1;                  //@right
+        else r = mid;                     //@left
+    }
+    return nums[l];                       //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, scene = (l, r, m, o = {}) => Halves('v', a, l, r, m, { bars: true, c: (i) => (o.end ? 'g' : i === r && m != null ? 'b' : 'n'), ...(o.level ? { level: o.level } : {}) }); let l = 0, r = n - 1;
+    S.push({ s: scene(0, n - 1, null), v: { l, r }, l: 'start', c: 'n', t: tr('The smallest stands behind the cliff', 'Sabse chhota khai ke peeche'), m: tr('If there is no cliff, it is the first one.', 'Khai na ho to pehla hi hai.') });
+    while (l < r) { const m = Math.floor((l + r) / 2), right = a[m] > a[r]; S.push({ s: scene(l, r, m, { level: [a[r], `last: ${a[r]}`] }), v: { l, mid: m, r }, e: `${chip(a[m], 'y')} ${right ? '&gt;' : '&lt;'} ${chip(a[r], 'b')}`, l: ['mid', 'cmp', right ? 'right' : 'left'], c: right ? 'b' : 'a', p: right ? 1 : 0, t: right ? tr(`${a[m]} is larger than ${a[r]}: go right`, `${a[m]} bada hai ${a[r]} se: right jao`) : tr(`${a[m]} is smaller than ${a[r]}: stay left`, `${a[m]} chhota hai ${a[r]} se: left raho`), m: right ? tr('Between them it must fall somewhere. The minimum comes after the middle.', 'Inke beech kahin girna hi hai. Minimum beech ke baad.') : tr('From the middle to the end it only climbs. The middle may be the minimum.', 'Beech se end tak sirf chadhai. Beech khud minimum ho sakta hai.') }); if (right) l = m + 1; else r = m; }
+    S.push({ s: scene(l, l, l, { end: true }).map((b) => (b.id === `v${l}` ? { ...b, c: 'g' } : b)), v: { l, answer: a[l] }, l: 'done', c: 'g', t: tr(`Only one is left: ${a[l]}`, `Ek hi bacha: ${a[l]}`), m: l ? tr(`The list was turned by ${l} place${l > 1 ? 's' : ''}.`, `List ${l} jagah ghumi thi.`) : tr('The list was not turned at all.', 'List ghumi hi nahi thi.') });
+    return S;
+  },
+  unit: tr('numbers compared', 'numbers compare'),
+  slow: { name: tr('Look at all', 'Sabko dekho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Halve each time', 'Har baar aadha'), big: 'O(log n)', grow: (n) => Math.log2(n + 1), count: ({ a }) => Math.max(1, Math.ceil(Math.log2(a.length))) },
+  why: tr('5000 numbers need only 13 comparisons.', '5000 numbers mein sirf 13 comparisons.'),
+});
+</script>
+</body>
+</html>

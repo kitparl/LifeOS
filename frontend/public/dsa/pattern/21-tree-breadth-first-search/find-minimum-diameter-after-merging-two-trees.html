@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Minimum Diameter After Merging Two Trees · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Minimum Diameter After Merging Two Trees', time: 'O(n + m)', space: 'O(n + m)',
+  problem: tr('Join two trees with one new edge so that the longest path in the result is as short as possible.', 'Do trees ko ek nayi edge se jodo, taaki sabse lamba path jitna ho sake chhota rahe.'),
+  idea: {
+    title: tr('Tie two necklaces in the middle', 'Do haar beech se baandho'),
+    story: tr('Hold a tree by its two outermost ends: this is its longest path, the diameter. Where should the new thread go? If you tie it to an end, the path gets very long. Tie it to the middle! From there no node is further than half the diameter. The new longest path is then: half of the one, the thread, half of the other. But an old diameter may still be longer.', 'Tree ko do sabse door ke siron se pakdo: yahi sabse lamba path hai, diameter. Naya dhaaga kahan baandhein? Sire par baandho to path bahut lamba. Beech mein baandho! Wahan se koi node aadhe diameter se door nahi. Naya path: ek ka aadha, dhaaga, doosre ka aadha. Par purana diameter ab bhi bada ho sakta hai.'),
+    map: [[tr('Longest path of a tree', 'Tree ka sabse lamba path'), '<b class="ta">d</b>'], [tr('From the middle to the edge', 'Beech se kinare tak'), '<b class="ty">(d + 1) / 2</b>'], [tr('Path through the new edge', 'Nayi edge wala path'), '<b class="tg">h1 + 1 + h2</b>']],
+    trick: tr('Diameter with two searches: go to the farthest node, and <b>from there</b> to the farthest again.', 'Do search se diameter: sabse door node tak jao, phir <b>wahan se</b> sabse door tak.'),
+    when: [tr('Longest path in a tree', 'Tree ka sabse lamba path'), tr('The best point to join is a centre', 'Jodne ki best jagah center hai')],
+    trap: tr('taking only h1 + 1 + h2. The answer can never be smaller than an <b>old diameter</b>.', 'sirf h1 + 1 + h2 lena. Answer <b>purane diameter</b> se chhota nahi ho sakta.'),
+  },
+  legend: [['a', tr('Longest path', 'Sabse lamba path')], ['y', tr('Middle', 'Beech')], ['g', tr('New edge', 'Nayi edge')]],
+  badge: (i) => ['NODES', i.a.n + i.b.n],
+  ask: tr('How many edges does this path have?', 'Is path mein kitni edges hain?'),
+  inputs: [{ key: 'edges1', label: tr('First tree (1 to 8 nodes from 0)', 'Pehla tree (0 se 1 se 8 nodes)'), value: '0-1, 0-2, 0-3, 2-4, 2-5, 3-6' }, { key: 'edges2', label: tr('Second tree', 'Doosra tree'), value: '0-1, 1-2, 2-3' }],
+  parse(r) { const one = (s, name) => { const e = joins(s, name, 0, 7, 0, 7), n = e.length + 1; if (e.flat().some((v) => v >= n) || hops(near(n, e), 0).size !== n) throw bad(`${name} must be a tree: ${n} nodes 0 to ${n - 1}, all connected.`, `${name} tree hona chahiye: ${n} nodes 0 se ${n - 1}, sab jude hue.`); return { n, e }; }; return { a: one(r.edges1, 'First tree'), b: one(r.edges2, 'Second tree') }; },
+  random: () => ({ edges1: randNet(rand(4, 8)).map((p) => p.join('-')).join(', '), edges2: randNet(rand(3, 7)).map((p) => p.join('-')).join(', ') }),
+  cam: { yaw: -.08, pitch: .74 }, pace: 2800,
+  code: `
+int minimumDiameterAfterMerge(int[][] edges1, int[][] edges2) {
+    int d1 = diameter(edges1), d2 = diameter(edges2); //@start
+    int joined = (d1 + 1) / 2 + 1 + (d2 + 1) / 2; //@join
+    return Math.max(joined, Math.max(d1, d2));   //@done
+}
+
+int diameter(int[][] edges) {
+    List<List<Integer>> near = new ArrayList<>();
+    for (int i = 0; i <= edges.length; i++) near.add(new ArrayList<>());
+    for (int[] e : edges) {
+        near.get(e[0]).add(e[1]);
+        near.get(e[1]).add(e[0]);
+    }
+    int end = farthest(near, 0)[0];              //@first
+    return farthest(near, end)[1];               //@second
+}
+
+int[] farthest(List<List<Integer>> near, int start) {
+    int[] dist = new int[near.size()];
+    Arrays.fill(dist, -1);
+    dist[start] = 0;
+    Queue<Integer> queue = new ArrayDeque<>(List.of(start));
+    int last = start;
+    while (!queue.isEmpty()) {                   //@first,second
+        last = queue.poll();                     //@first,second
+        for (int next : near.get(last)) if (dist[next] < 0) { //@first,second
+            dist[next] = dist[last] + 1;
+            queue.add(next);
+        }
+    }
+    return new int[]{last, dist[last]};          //@first,second
+}`,
+  run({ a, b }) {
+    const S = [], T = [a, b].map((q, k) => { const ids = times(q.n), adj = near(q.n, q.e), d0 = hops(adj, 0), u = [...d0.keys()].at(-1), du = hops(adj, u), v = [...du.keys()].at(-1), back = hops(adj, v), way = [...du.keys()].filter((x) => du.get(x) + back.get(x) === du.get(v)); return { ids, u, v, way, d: du.get(v), d0, du, mid: way[Math.ceil(du.get(v) / 2)], up: [...d0.keys()].filter((x) => { const f = hops(adj, u); return d0.get(x) + f.get(x) === d0.get(u); }), N: Net(ids, q.e, { x: k ? 3.15 : -3.15, width: 5.4, depth: 5, id: k ? 'k' : 'n', space: 1.7 }) }; });
+    const near2 = (w, p, q) => w.includes(p) && w.includes(q);
+    const scene = (o = {}) => [
+      ...T.flatMap((q, k) => { const look = o[k] || {}, half = (v) => o.join && hops(near(q.n ?? q.ids.length, k ? b.e : a.e), q.mid).get(v); return q.N.items((v) => [look.mid === v ? 'y' : look.ends?.includes(v) ? 'a' : (look.path || []).includes(v) ? 'a' : 'n', { ...(look.goal === v ? { told: 'a' } : {}) }, look.dist ? look.dist.get(v) : null], (p, r) => [near2(look.path || [], p, r) ? 'a' : 'm', near2(look.soon || [], p, r) ? { told: 'a' } : {}]); }),
+      o.join && Link('new', `n${T[0].mid}`, `k${T[1].mid}`, 'g', { bend: .7, line: true, flow: true, t: '+1' }),
+      Text('T0', -3.15, .1, 3, `TREE 1${o.d?.[0] != null ? `: ${o.d[0]}` : ''}`, 'm', { size: .36, w: 2 }), Text('T1', 3.15, .1, 3, `TREE 2${o.d?.[1] != null ? `: ${o.d[1]}` : ''}`, 'm', { size: .36, w: 2 }),
+    ];
+    S.push({ s: scene(), v: { nodes: `${a.n} + ${b.n}` }, l: 'start', c: 'n', t: tr('Where shall the new edge go?', 'Nayi edge kahan lagegi?'), m: tr('First we need the longest path of each tree.', 'Pehle har tree ka sabse lamba path chahiye.') });
+    T.forEach((q, k) => {
+      const d = k ? [T[0].d] : [], prev = k ? { 0: { path: T[0].way, mid: T[0].mid } } : {}; if (q.ids.length === 1) { S.push({ s: scene({ ...prev, d }), v: { d: 0 }, l: ['first', 'second'], ch: [], c: 'n', t: tr(`Tree ${k + 1} is a single node`, `Tree ${k + 1} mein ek hi node`), m: tr('Its longest path has 0 edges.', 'Iska sabse lamba path 0 edges ka hai.') }); return; }
+      S.push({ s: scene({ ...prev, [k]: { ends: [0], goal: q.u, soon: q.up }, d }), v: { tree: k + 1, from: 0 }, l: 'first', c: 'a', ...Guess(q.d0.get(q.u), q.d0.get(q.u) + 1, q.d0.get(q.u) - 1), q: tr('How many edges away is the node farthest from 0?', 'Node 0 se sabse door wala node kitni edges door hai?'), t: tr(`From 0 the farthest is ${q.u}`, `0 se sabse door ${q.u}`), m: tr(`It is ${q.d0.get(q.u)} away. This node must be an end of the longest path.`, `Doori ${q.d0.get(q.u)}. Yeh node sabse lambe path ka ek sira zaroor hai.`) });
+      S.push({ s: scene({ ...prev, [k]: { ends: [q.u], goal: q.v, soon: q.way }, d }), v: { tree: k + 1, from: q.u }, l: 'second', c: 'a', ...Guess(q.d, q.d - 1, q.d + 1), q: tr(`Now from ${q.u}: how far is the farthest node?`, `Ab ${q.u} se: sabse door node kitna door?`), t: tr(`Diameter of tree ${k + 1}: ${q.d}`, `Tree ${k + 1} ka diameter: ${q.d}`), m: tr(`From ${q.u} to ${q.v}. The middle is ${q.mid}: from there at most ${Math.ceil(q.d / 2)} edges to any node.`, `${q.u} se ${q.v} tak. Beech ${q.mid} hai: wahan se har node zyada se zyada ${Math.ceil(q.d / 2)} edges door.`) });
+    });
+    const [h1, h2] = T.map((q) => Math.ceil(q.d / 2)), sum = h1 + 1 + h2, best = Math.max(sum, T[0].d, T[1].d), all = { 0: { path: T[0].way, mid: T[0].mid }, 1: { path: T[1].way, mid: T[1].mid }, join: true, d: [T[0].d, T[1].d] };
+    S.push({ s: scene(all), v: { h1, h2, joined: sum }, e: `${chip(h1, 'a')} + 1 + ${chip(h2, 'a')} = ${chip(sum, 'g')}`, l: 'join', c: 'g', ...Guess(sum, sum - 1, T[0].d + T[1].d + 1), q: tr('Join the two middles. How long is the longest path through the new edge?', 'Dono beech jodo. Nayi edge wala sabse lamba path kitna hai?'), t: tr(`Through the new edge: ${sum}`, `Nayi edge se: ${sum}`), m: tr('Half of tree 1, one new edge, half of tree 2. Halves are rounded up.', 'Tree 1 ka aadha, ek nayi edge, tree 2 ka aadha. Aadha upar round hota hai.') });
+    S.push({ s: scene(all), v: { answer: best }, l: 'done', c: 'g', t: tr(`The smallest diameter is ${best}`, `Sabse chhota diameter ${best}`), m: tr(`The largest of ${sum}, ${T[0].d} and ${T[1].d}. ${best === sum ? 'The way through the new edge decides.' : 'An old path is still the longest.'}`, `${sum}, ${T[0].d} aur ${T[1].d} mein sabse bada. ${best === sum ? 'Nayi edge wala path decide karta hai.' : 'Purana path hi sabse lamba hai.'}`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Try every pair of nodes to join', 'Jodne ke liye har jodi try karo'), big: 'O(n · m · (n + m))', grow: (n) => n ** 3 / 4, count: ({ a, b }) => a.n * b.n * (a.n + b.n) },
+  fast: { name: tr('Two searches per tree', 'Har tree mein do search'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => 2 * (a.n + b.n) },
+  why: tr('The middle is always the best place, so nothing has to be tried.', 'Beech hamesha best jagah hai, to kuch try nahi karna padta.'),
+});
+</script>
+</body>
+</html>

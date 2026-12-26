@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Wonderful Substrings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Wonderful Substrings', time: 'O(n · 10)', space: 'O(2¹⁰)',
+  problem: tr('A piece is wonderful if at most one letter in it appears an odd number of times. Count all wonderful pieces.', 'Tukda wonderful hai agar zyada se zyada ek letter odd baar aata ho. Saare wonderful tukde gino.'),
+  idea: {
+    title: tr('Lamps that flip', 'On-off hone wale lamps'),
+    story: tr('Each letter has a lamp. Whenever the letter comes, its lamp flips. Lamp on means: odd so far. Remember the picture of the lamps after each step. What does a piece between two moments do? If both pictures are the same, all letters in it came an even number of times. If they differ in exactly one lamp, one letter is odd. Both are wonderful! So just count equal and nearly equal pictures.', 'Har letter ka ek lamp. Letter aate hi uska lamp ulta hota hai. On matlab: ab tak odd. Har step ke baad lamps ki photo yaad rakho. Do moments ke beech ka tukda? Dono photos same to usme sab letters even baar. Sirf ek lamp alag to ek letter odd. Dono wonderful! To bas same aur lagbhag same photos gino.'),
+    map: [[tr('Picture of the lamps', 'Lamps ki photo'), '<b class="ty">mask ^= 1 &lt;&lt; c</b>'], [tr('Same picture before', 'Wahi photo pehle'), '<b class="tg">seen[mask]</b>'], [tr('One lamp different', 'Ek lamp alag'), '<b class="ta">seen[mask ^ (1 &lt;&lt; k)]</b>']],
+    trick: tr('Even or odd is all that counts. So <b>one bit per letter</b> is enough.', 'Bas even ya odd chahiye. To <b>har letter ka ek bit</b> kaafi.'),
+    when: [tr('Even and odd counts in pieces', 'Tukdon mein even/odd counts'), tr('Few different letters', 'Kam alag letters')],
+    trap: tr('forgetting the picture <b>before</b> the first letter: all lamps off, seen once.', 'pehle letter se <b>pehle</b> ki photo bhoolna: sab lamps off, ek baar dekhi.'),
+  },
+  legend: [['y', tr('Letter now', 'Abhi ka letter')], ['a', tr('Lamp on (odd)', 'Lamp on (odd)')], ['g', tr('Matching picture', 'Match karti photo')]],
+  badge: (i) => ['LENGTH', i.w.length],
+  ask: tr('How many wonderful pieces end here?', 'Yahan kitne wonderful tukde khatam hote hain?'),
+  inputs: [{ key: 'word', label: tr('Word (letters a to j, up to 12)', 'Word (letters a se j, 12 tak)'), value: 'aabbcab' }],
+  parse(r) { const w = letters(r.word, 'Word', 1, 12, /^[a-j]+$/); if (new Set(w).size > 5) throw bad('Use at most 5 different letters, so the picture stays clear.', 'Zyada se zyada 5 alag letters, taaki picture saaf rahe.'); return { w }; },
+  random: () => ({ word: times(rand(5, 9), () => 'abc'[rand(0, 2)]).join('') }),
+  cam: { yaw: -.08, pitch: .36 }, pace: 2800,
+  code: `
+long wonderfulSubstrings(String word) {
+    int[] seen = new int[1024];                  //@init
+    seen[0] = 1;  // all lamps off               //@init
+    int mask = 0;
+    long count = 0;
+    for (char c : word.toCharArray()) {
+        mask ^= 1 << (c - 'a');                  //@flip
+        count += seen[mask];                     //@same
+        for (int k = 0; k < 10; k++)             //@one
+            count += seen[mask ^ (1 << k)];      //@one
+        seen[mask]++;                            //@note
+    }
+    return count;                                //@done
+}`,
+  run({ w }) {
+    const S = [], ls = [...new Set(w)].sort(), n = w.length, g = fit(n, 11, 1.1), seen = new Map([['', 1]]); let on = new Set(), count = 0;
+    const key = (s) => ls.filter((c) => s.has(c)).join(''), diff = (p, q) => ls.filter((c) => p.includes(c) !== q.includes(c)).length;
+    const scene = (i, cur, hit = []) => [
+      ...[...w].map((c, j) => Box(`w${j}`, X(j, n, g), 2.7, -.8, c, j === i ? 'y' : 'n', { w: g - .15, h: .6, d: .6, top: false, o: i !== undefined && j > i ? .45 : 1 })),
+      ...ls.flatMap((c, j) => { const x = X(j, ls.length, 1.3); return [Ball(`l${c}`, x, 1.25, -.5, c, cur.has(c) ? 'a' : 'n', { w: .85, h: .85, d: .85, o: cur.has(c) ? 1 : .6 })]; }), Text('lt', X(0, ls.length, 1.3) - 1.5, 1.6, -.5, 'LAMPS', 'a', { size: .34, w: 1.1 }),
+      ...Dict('d', 'PICTURES', [...seen].map(([k, v]) => [k || 'off', v, 'n', hit.includes(k) ? { told: 'g', key: { told: 'g' } } : {}]), { z: 2.1, x: .9, most: 7 }),
+    ];
+    S.push({ s: scene(undefined, on), v: { count: 0 }, l: 'init', c: 'n', t: tr('All lamps are off', 'Saare lamps off'), m: tr('We note this first picture, too. The drawer shows which lamps are on and how often we saw that.', 'Yeh pehli photo bhi note karo. Drawer dikhata hai kaunse lamps on the aur kitni baar dekha.') });
+    [...w].forEach((c, i) => {
+      on = new Set(on); if (on.has(c)) on.delete(c); else on.add(c); const k = key(on), hit = [...seen.keys()].filter((q) => diff(q, k) < 2), same = seen.get(k) || 0, add = hit.reduce((s, q) => s + seen.get(q), 0); count += add;
+      S.push({ s: scene(i, on, hit), v: { letter: c, mask: k || 'off', count }, e: `${chip(same, 'g')} ${op('same', 'same')} + ${chip(add - same, 'a')} ${op('one lamp off', 'ek lamp alag')} = ${chip(add, 'g')}`, l: ['flip', 'same', 'one', 'note'], c: 'g', ...Guess(add, same || add + 1, add - 1), t: tr(`${add} piece${add > 1 ? 's end' : ' ends'} at place ${i}`, `Jagah ${i} par ${add} tukde`), m: tr(`Lamp ${c} goes ${on.has(c) ? 'on' : 'off'}. Pictures with at most one lamp different: ${hit.map((q) => q || 'off').join(', ')}.`, `Lamp ${c} ${on.has(c) ? 'on' : 'off'} hua. Zyada se zyada ek lamp alag wali photos: ${hit.map((q) => q || 'off').join(', ')}.`) }); seen.set(k, same + 1);
+    });
+    S.push({ s: scene(undefined, on), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} wonderful pieces`, `${count} wonderful tukde`), m: tr(`Out of ${(n * (n + 1)) / 2} pieces in all. We never looked at a piece itself.`, `Kul ${(n * (n + 1)) / 2} tukdon mein se. Kisi tukde ko seedha nahi dekha.`) });
+    return S;
+  },
+  unit: tr('looks', 'nazar'),
+  slow: { name: tr('Check every piece', 'Har tukda check karo'), big: 'O(n² · 10)', grow: (n) => 5 * n * n, count: ({ w }) => 5 * w.length * (w.length + 1) },
+  fast: { name: tr('Compare the pictures', 'Photos compare karo'), big: 'O(n · 10)', grow: (n) => 11 * n, count: ({ w }) => 11 * w.length },
+  why: tr('Each place needs 11 looks, however long the word is.', 'Har jagah 11 nazar, word kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Exclusive Time of Functions · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Exclusive Time of Functions', time: 'O(logs)', space: 'O(logs)',
+  problem: tr('Functions call each other. For how many units did each one really run itself, without waiting for others?', 'Functions ek doosre ko call karte hain. Har ek ne khud kitne unit kaam kiya, doosron ka intezaar chhod kar?'),
+  idea: {
+    title: tr('One pen for all', 'Sabke liye ek pen'),
+    story: tr('There is one pen, and only who holds it can work. A new function takes the pen, and the one before has to wait below it. When it ends, the pen goes back to the one right below. So between two log lines exactly one works: the top of the pile. Look at the clock at each line, and give the time since the last line to the one who held the pen.', 'Ek hi pen hai, jiske paas hai wahi kaam karta hai. Naya function pen le leta hai, pehle wala uske neeche intezaar karta hai. Khatam hone par pen theek neeche wale ko wapas. To do log lines ke beech exactly ek kaam karta hai: pile ka top. Har line par ghadi dekho, aur pichhli line se ab tak ka time pen wale ko do.'),
+    map: [[tr('Holds the pen', 'Pen jiske paas'), '<b class="ta">stack.peek()</b>'], [tr('Time since the last line', 'Pichhli line se time'), '<b class="ty">t - last</b>'], [tr('Its own time', 'Uska apna time'), '<b class="tg">time[id] += …</b>']],
+    trick: tr('An "end 5" means the <b>end of unit 5</b>, so read it as moment 6. Then all lines work the same way.', '"end 5" matlab <b>unit 5 ka end</b>, isliye use moment 6 padho. Phir sab lines ek jaisi hain.'),
+    when: [tr('Calls inside calls', 'Call ke andar call'), tr('Only the top is active', 'Sirf top active hai'), tr('Share out time between events', 'Events ke beech ka time baantna')],
+    trap: tr('taking <b>end minus start</b>. This counts the time of the called functions as well.', '<b>end minus start</b> lena. Usme bulaaye gaye functions ka time bhi gin jata hai.'),
+  },
+  legend: [['a', 'f0'], ['b', 'f1'], ['p', 'f2'], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['LOGS', i.g.length],
+  ask: tr('Who worked since the last line?', 'Pichhli line se kisne kaam kiya?'),
+  inputs: [{ key: 'n', label: tr('Functions n (1 to 3)', 'Functions n (1 se 3)'), value: '3' }, { key: 'logs', label: tr('Logs id:start:t or id:end:t (up to 12)', 'Logs id:start:t ya id:end:t (12 tak)'), value: '0:start:0, 1:start:2, 2:start:3, 2:end:5, 1:end:6, 0:end:8' }],
+  parse(r) {
+    const n = int(r.n, 'n', 1, 3), g = r.logs.split(',').map((x) => x.trim().match(/^(\d+):(start|end):(\d+)$/)), st = [], wrong = () => bad('The logs must fit together: each end belongs to the last start, and time never goes back.', 'Logs sahi hone chahiye: har end aakhri start ka hai, aur time peeche nahi jata.'); let last = 0;
+    if (g.length > 12 || g.includes(null)) throw bad('Use up to 12 logs like 0:start:0, 0:end:3.', '12 tak logs do, jaise 0:start:0, 0:end:3.');
+    const q = g.map((m) => { const o = { id: +m[1], on: m[2] === 'start', t: +m[3], at: +m[3] + (m[2] === 'end' ? 1 : 0) }; if (o.id >= n || o.at < last || (!o.on && st.pop() !== o.id)) throw wrong(); if (o.on) st.push(o.id); last = o.at; return o; });
+    if (st.length || last > 40) throw last > 40 ? bad('The time may go up to 39.', 'Time 39 tak ho sakta hai.') : wrong(); return { n, g: q };
+  },
+  random() { const n = rand(2, 3), out = [], st = []; let t = 0, left = rand(3, 5), id = 0; while (left || st.length) { if (left && (!st.length || Math.random() < .55)) { out.push(`${id}:start:${t}`); st.push(id); id = (id + 1) % n; left--; t += rand(1, 2); } else { out.push(`${st.pop()}:end:${t}`); t += 1 + rand(0, 1); } } return { n: String(n), logs: out.join(', ') }; },
+  cam: { yaw: -.1, pitch: .5 }, pace: 2400,
+  code: `
+int[] exclusiveTime(int n, String[] logs) {
+    int[] time = new int[n];                 //@init
+    Deque<Integer> stack = new ArrayDeque<>(); //@init
+    int last = 0;                            //@init
+    for (String log : logs) {
+        String[] p = log.split(":");
+        int id = Integer.parseInt(p[0]);
+        int t = Integer.parseInt(p[2]);
+        if (p[1].equals("start")) {          //@start
+            if (!stack.isEmpty())            //@start
+                time[stack.peek()] += t - last; //@start
+            stack.push(id);                  //@start
+            last = t;                        //@start
+        } else {                             //@end
+            time[stack.pop()] += t + 1 - last; //@end
+            last = t + 1;                    //@end
+        }
+    }
+    return time;                             //@done
+}`,
+  run({ n, g }) {
+    const S = [], st = [], time = Array(n).fill(0), end = Math.max(1, g.at(-1).at), W = 11, x = (t) => (t / end - .5) * W, tone = (i) => 'abp'[i], bars = []; let last = 0;
+    const scene = (now, bar, pop) => [
+      ...times(n, (i) => Tile(`lane${i}`, 0, 1 + i * .75, W + .2, .66)), ...times(n, (i) => Text(`ln${i}`, -W / 2 - .6, .05, 1 + i * .75, `f${i}`, tone(i), { size: .4 })),
+      ...bars.map((b, i) => Box(`b${i}`, (x(b[1]) + x(b[2])) / 2, 0, 1 + b[0] * .75, b[2] - b[1], tone(b[0]), { w: x(b[2]) - x(b[1]) - .05, h: .26, d: .55, note: true })), bar && Box('new', (x(bar[1]) + x(bar[2])) / 2, 0, 1 + bar[0] * .75, `+${bar[2] - bar[1]}`, tone(bar[0]), { w: x(bar[2]) - x(bar[1]) - .05, h: .4, d: .55, tell: true, note: true }),
+      ...times(end + 1).filter((t) => end < 16 || t % 5 === 0).map((t) => Text(`t${t}`, x(t), 0, 1 + n * .75 - .1, t, 'm', { size: .28 })), now != null && Box('clock', x(now), 0, 1 + (n - 1) * .375, null, 'y', { w: .06, h: .9, d: n * .75, note: true }),
+      ...Pile('p', 'WHO HAS THE PEN', st.map((q, i) => [`q${q[1]}`, `f${q[0]}`, tone(q[0]), i < st.length - 1 ? { o: .5 } : {}]), { x: -3.2, z: -1.4, most: 5, w: 1.6 }), ...time.map((v, i) => Box(`tm${i}`, .8 + i * 1.7, 0, -1.4, v, tone(i), { w: 1.4, h: .5, note: true, top: false, sub: `f${i}` })),
+    ];
+    S.push({ s: scene(0), v: { last: 0 }, l: 'init', c: 'n', t: tr('Nobody has the pen yet', 'Abhi pen kisi ke paas nahi'), m: tr('Each lane belongs to one function. A bar will show when it really worked.', 'Har lane ek function ki hai. Bar dikhayega ki usne asli mein kab kaam kiya.') });
+    g.forEach((q, i) => {
+      const top = st.at(-1), d = q.at - last, who = top?.[0], ch = times(n).map((k) => [`f${k}`, '', tone(k)]), bar = top && d ? [who, last, q.at] : null, below = st.at(-2);
+      S.push({ s: scene(q.at, bar), v: { log: `${q.id}:${q.on ? 'start' : 'end'}:${q.t}`, last: q.at }, e: top ? `f${who}: ${time[who]} + (${q.at} − ${last}) = ${chip(time[who] + d, tone(who))}` : undefined, l: q.on ? 'start' : 'end', c: top ? tone(who) : 'n', ch: top && d && n > 1 ? ch : [], ...(top && d && n > 1 ? { p: who } : {}), t: top && d ? tr(`f${who} worked ${d} unit${d > 1 ? 's' : ''}`, `f${who} ne ${d} unit kaam kiya`) : q.on ? tr(`f${q.id} takes the pen`, `f${q.id} ne pen liya`) : tr(`f${q.id} ends at once`, `f${q.id} turant khatam`), m: q.on ? (top ? tr(`At ${q.at} f${q.id} starts and takes the pen. f${who} waits below.`, `${q.at} par f${q.id} shuru hua aur pen le liya. f${who} neeche intezaar karta hai.`) : tr(`f${q.id} starts at ${q.at}. Before that nobody was working.`, `f${q.id} ${q.at} par shuru. Usse pehle koi kaam nahi kar raha tha.`)) : below ? tr(`End of unit ${q.t} is moment ${q.at}. The pen goes back to f${below[0]}.`, `Unit ${q.t} ka end moment ${q.at} hai. Pen wapas f${below[0]} ko.`) : tr(`End of unit ${q.t} is moment ${q.at}. Nobody is waiting below.`, `Unit ${q.t} ka end moment ${q.at} hai. Neeche koi intezaar mein nahi.`) });
+      if (bar) { bars.push(bar); time[who] += d; } if (q.on) st.push([q.id, i]); else st.pop(); last = q.at;
+    });
+    S.push({ s: scene(null), v: { answer: `[${time.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Own times: ${time.join(', ')}`, `Apna time: ${time.join(', ')}`), m: tr('No two bars overlap, because there was only one pen.', 'Koi do bars overlap nahi karte, kyunki pen ek hi tha.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Ask for every unit who works', 'Har unit poochho kaun kaam karta hai'), big: 'O(time · logs)', grow: (n) => n * n, count: ({ g }) => g.at(-1).at * g.length },
+  fast: { name: tr('Once per log line', 'Har log line par ek baar'), big: 'O(logs)', grow: (n) => n, count: ({ g }) => g.length },
+  why: tr('Between two lines nothing changes, so the whole time in between belongs to one function.', 'Do lines ke beech kuch nahi badalta, isliye poora time ek hi function ka hai.'),
+});
+</script>
+</body>
+</html>

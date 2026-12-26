@@ -63,7 +63,7 @@ char[][] rotateTheBox(char[][] box) {
         Box('floor', 0, base - .2, 0, '', 'm', { w: w + .2, h: .12, d: .95 }), Box('wl', -w / 2 - .12, base - .2, 0, '', 'm', { w: .1, h: H + .2, d: .95, o: .5 }), Box('wr', w / 2 + .12, base - .2, 0, '', 'm', { w: .1, h: H + .2, d: .95, o: .5 }),
         ...items.map((i) => { const [px, py] = pos(i.y, i.x), hot = !turned && i.y === r && i.x === c; return i.v === '#' ? Ball(i.id, px, py + .38, 0, '', hot ? 'y' : 'a', { w: .78, h: .78 }) : Box(i.id, px, py, 0, '✕', 'r', { w: .8, h: .76, d: .7 }); }),
         ...g.flatMap((row, y) => row.map((_, x) => { const [px, py] = pos(y, x); return items.some((i) => i.y === y && i.x === x) ? null : Text(`d${y}_${x}`, px, py + .38, 0, '·', 'm', { size: .5 }); })),
-        !turned && r < m && Pin('C', pos(r, c)[0], pos(r, c)[1] + .8, 0, 'C', 'y'), !turned && r < m && free >= 0 && Pin('F', pos(r, free)[0], pos(r, free)[1] + .8, 0, 'FREE', 'g'),
+        !turned && r < m && Box('row', 0, pos(r, 0)[1] - .04, -.5, '', 'y', { w, h: G - .06, d: .04, o: .3 }), !turned && r < m && Pin('C', pos(r, c)[0], base + H, 0, 'C', 'y'), !turned && r < m && free >= 0 && Pin('F', pos(r, free)[0], base + H, 0, 'FREE', 'g'),
       ];
     };
     const v = () => ({ row: r, c, free });

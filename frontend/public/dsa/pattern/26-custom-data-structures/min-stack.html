@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Min Stack · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Min Stack', time: 'O(1) per call', space: 'O(n)',
+  problem: tr('A stack that also tells its smallest number at any time, in one step.', 'Ek stack jo kabhi bhi apna sabse chhota number ek step mein bata de.'),
+  idea: {
+    title: tr('Each plate has a sticky note', 'Har plate par ek chit'),
+    story: tr('Plates with numbers are stacked. Which is the smallest one? Looking through the whole pile each time is slow. One single note "smallest: 2" is not enough either: if plate 2 is taken off, you no longer know the one before it. So each plate gets its own note: "smallest from here down". If the top plate goes, its note goes with it, and the note below is right again.', 'Number wali plates ka dher. Sabse chhoti kaunsi? Har baar poora dher dekhna slow hai. Ek hi chit "sabse chhota: 2" bhi kaafi nahi: plate 2 hat gayi to usse pehle wala kya tha? Isliye har plate par apni chit: "yahan se neeche tak sabse chhota". Upar ki plate gayi to uski chit bhi gayi, aur neeche wali chit phir sahi hai.'),
+    map: [[tr('Plate', 'Plate'), '<b class="ta">val</b>'], [tr('Its note', 'Uski chit'), '<b class="tg">min(val, note below)</b>'], [tr('Smallest now', 'Abhi sabse chhota'), tr('<b class="ty">note of the top plate</b>', '<b class="ty">upar wali chit</b>')]],
+    trick: tr('Below a plate nothing changes while it lies there. So its note <b>stays true</b>.', 'Plate jab tak hai, neeche kuch nahi badalta. To uski chit <b>sach rehti hai</b>.'),
+    when: [tr('Extra answer about a stack', 'Stack ke baare mein extra jawab'), tr('Undo must bring back the old answer', 'Undo par purana jawab wapas aaye')],
+    trap: tr('keeping only <b>one</b> minimum. After a pop the older one is lost.', 'sirf <b>ek</b> minimum rakhna. Pop ke baad purana kho jata hai.'),
+  },
+  legend: [['a', tr('Plates', 'Plates')], ['g', tr('Notes: smallest so far', 'Chits: ab tak sabse chhota')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Which number is written on the new note?', 'Nayi chit par kaunsa number?'),
+  inputs: [{ key: 'ops', label: tr('Calls: push x, pop, top, getMin (up to 14)', 'Calls: push x, pop, top, getMin (14 tak)'), value: 'push 5, push 3, push 8, getMin, push 2, getMin, pop, getMin, top, pop, pop, getMin', wide: true }],
+  parse(r) { const q = calls(r.ops, 14, { push: [(v) => int(v, 'x', -99, 99)], pop: [], top: [], getMin: [] }); let n = 0, most = 0; for (const [o] of q) { if (o === 'push') most = Math.max(most, ++n); else if (!n) throw bad(`${o} needs at least one number on the stack.`, `${o} ke liye stack mein kam se kam ek number chahiye.`); else if (o === 'pop') n--; } if (most > 7) throw bad('At most 7 numbers at the same time.', 'Ek waqt mein zyada se zyada 7 numbers.'); return { q }; },
+  random() { const out = []; let n = 0; times(rand(9, 13), (i) => { const o = !n || (i < 3 || (n < 6 && Math.random() < .35)) ? 'push' : ['pop', 'pop', 'getMin', 'getMin', 'top'][rand(0, 4)]; if (o === 'push') { n++; out.push(`push ${rand(-5, 20)}`); } else { if (o === 'pop') n--; out.push(o); } }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.14, pitch: .14 }, pace: 2200,
+  code: `
+class MinStack {
+    // {plate, smallest from here down}
+    Deque<int[]> stack = new ArrayDeque<>(); //@init
+
+    public void push(int val) {
+        int min = stack.isEmpty() ? val      //@push
+            : Math.min(val, stack.peek()[1]); //@push
+        stack.push(new int[]{val, min});     //@push
+    }
+    public void pop() {
+        stack.pop();                         //@pop
+    }
+    public int top() {
+        return stack.peek()[0];              //@top
+    }
+    public int getMin() {
+        return stack.peek()[1];              //@min
+    }
+}`,
+  run({ q }) {
+    const S = [], st = [], res = []; let id = 0, n = 0; const most = Math.max(...q.map(([o]) => (o === 'push' ? ++n : o === 'pop' ? n-- : n)), 5), h = Math.min(.56, 3.2 / most);
+    const scene = (o = {}) => [
+      Tile('base', 0, 0, 5.4, 1.2, 'n', { y: .96 }), Text('pt', -1.35, .45, .5, 'PLATE', 'a', { size: .3 }), Text('nt', 1.35, .45, .5, 'NOTE: SMALLEST', 'g', { size: .3 }),
+      ...st.flatMap(([k, v, m], i) => { const top = i === st.length - 1, y = 1 + i * h + (top && o.lift ? .9 : 0), c = top && o.lift ? 'r' : null; return [Box(`p${k}`, -1.35, y, 0, v, c || (top && o.top ? 'y' : v === m ? 'b' : 'a'), { w: 2, h: h - .05, d: .8, top: false }), Box(`m${k}`, 1.35, y, 0, m, c || (top && o.min ? 'y' : 'g'), { w: 1.6, h: h - .05, d: .8, top: false })]; }),
+      o.v != null && Box(`p${id}`, -1.35, 1 + st.length * h, 0, o.v, 'y', { w: 2, h: h - .05, d: .8, top: false }), o.v != null && Box(`m${id}`, 1.35, 1 + st.length * h, 0, o.m, 'g', { w: 1.6, h: h - .05, d: .8, top: false, tell: true }),
+      ...Replies(res, { z: 1.8 }),
+    ];
+    S.push({ s: scene(), v: { size: 0 }, l: 'init', c: 'n', t: tr('Plates left, notes right', 'Left mein plates, right mein chits'), m: tr('A note always lies as high as its plate and leaves together with it.', 'Chit hamesha apni plate jitni height par, aur usi ke saath jati hai.') });
+    for (const [o, v] of q) {
+      const t = st.at(-1);
+      if (o === 'push') { const m = t ? Math.min(v, t[2]) : v; S.push({ s: scene({ v, m }), v: { call: `push(${v})`, min: m }, l: 'push', c: 'y', ...(t && t[2] !== v ? Guess(m, m === v ? t[2] : v) : { ch: [] }), ...(t ? { e: `min(${chip(v, 'y')}, ${chip(t[2], 'g')}) = ${chip(m, 'g')}` } : {}), t: !t ? tr(`${v} is the first, so it is the smallest`, `${v} pehla hai, to wahi sabse chhota`) : v < t[2] ? tr(`${v} is a new smallest`, `${v} naya sabse chhota`) : tr(`The smallest stays ${m}`, `Sabse chhota ${m} hi rehta hai`), m: t ? tr('We compare only with the note right below, not with all plates.', 'Sirf theek neeche wali chit se compare, saari plates se nahi.') : tr('The first note is the number itself.', 'Pehli chit wahi number hai.') }); st.push([id++, v, m]); continue; }
+      if (o === 'pop') { const u = st.at(-2); S.push({ s: scene({ lift: true }), v: { call: 'pop()' }, l: 'pop', c: 'r', ...(u ? Guess(u[2], ...[u[2] === t[2] ? u[2] + 1 : t[2]]) : { ch: [] }), q: tr('What is the smallest number after this pop?', 'Is pop ke baad sabse chhota kaunsa?'), t: tr(`Plate ${t[1]} goes with its note`, `Plate ${t[1]} apni chit ke saath gayi`), m: u ? tr(`The note below shows ${u[2]}. It was written long ago and is right.`, `Neeche wali chit par ${u[2]}. Pehle hi likhi thi aur sahi hai.`) : tr('The stack is empty now.', 'Ab stack khaali hai.') }); st.pop(); continue; }
+      const min = o === 'getMin', r = min ? t[2] : t[1];
+      S.push({ s: scene({ [min ? 'min' : 'top']: true }), v: { call: `${o}()`, result: r }, l: min ? 'min' : 'top', c: 'g', ...(t[1] !== t[2] ? Guess(r, min ? t[1] : t[2]) : { ch: [] }), q: tr(`What does ${o} return?`, `${o} kya deta hai?`), t: tr(`${o}() gives ${r}`, `${o}() deta hai ${r}`), m: min ? tr('Just read the top note.', 'Bas upar wali chit padho.') : tr('Just read the top plate.', 'Bas upar wali plate padho.') }); res.push(r);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('The answer always lay on top', 'Jawab hamesha upar tha'), m: tr('Two numbers per plate, and never a search.', 'Har plate par do numbers, aur kabhi dhoondna nahi.') });
+    return S;
+  },
+  unit: tr('numbers read', 'numbers padhe'),
+  slow: { name: tr('Look through the pile', 'Poora dher dekho'), big: 'O(n)', grow: (n) => n, count({ q }) { let n = 0, k = 0; q.forEach(([o]) => { if (o === 'push') n++; if (o === 'pop') n--; k += o === 'getMin' ? n : 1; }); return k; } },
+  fast: { name: tr('A note on each plate', 'Har plate par chit'), big: 'O(1)', grow: () => 1, count: ({ q }) => q.length },
+  why: tr('Each push does one small comparison. That pays for all later questions.', 'Har push ek chhota compare karta hai. Baad ke saare sawal free.'),
+});
+</script>
+</body>
+</html>

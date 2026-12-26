@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Last Day Where You Can Still Cross · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Last Day Where You Can Still Cross', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Each day one cell is flooded. What is the last day on which you can walk from the top row to the bottom row?', 'Har din ek cell doobta hai. Upar se neeche chal kar jaane ka aakhri din kaunsa?'),
+  idea: {
+    title: tr('Play the film backwards', 'Film ulti chalao'),
+    story: tr('Forwards, land disappears, and groups break apart. Union Find cannot do that, it can only join. So play the film backwards: at the end all is water, and each day back one cell becomes dry again. Now groups only grow together. Watch the top row and the bottom row. The first moment at which one group touches both, there is a way. That is the last day, counted from the front.', 'Aage chalao to zameen gayab hoti hai, groups toot-te hain. Union Find yeh nahi kar sakta, sirf jodta hai. To film ulti chalao: end mein sab paani, aur har din peeche ek cell sookhta hai. Ab groups sirf judte hain. Upar aur neeche ki row dekho. Pehla pal jab ek group dono ko chhoo le, raasta hai. Yahi aakhri din, aage se ginkar.'),
+    map: [[tr('Backwards', 'Ulta'), '<b class="ta">for day = last … 1</b>'], [tr('Top and bottom', 'Upar aur neeche'), tr('<b class="ty">two extra nodes</b>', '<b class="ty">do extra nodes</b>')], [tr('They meet', 'Woh mile'), '<b class="tg">return day − 1</b>']],
+    trick: tr('Two <b>virtual nodes</b>, SKY and GROUND, save you checking whole rows.', 'Do <b>virtual nodes</b>, SKY aur GROUND, poori row check karne se bachate hain.'),
+    when: [tr('Things disappear one by one', 'Cheezein ek ek karke gayab'), tr('"Last day that still works"', '"Aakhri din jab chalta hai"')],
+    trap: tr('the cell of day d is dry only <b>before</b> day d. So the answer is d − 1.', 'din d ka cell sirf din d se <b>pehle</b> sookha tha. To answer d − 1.'),
+  },
+  legend: [['y', tr('Dries now', 'Abhi sookha')], ['a', tr('Tied to the top', 'Upar se juda')], ['b', tr('Tied to the bottom', 'Neeche se juda')]],
+  badge: (i) => ['DAYS', i.c.length],
+  ask: tr('Is there a way from top to bottom now?', 'Kya ab upar se neeche raasta hai?'),
+  choices: [['Not yet', '', 'n'], ['Yes', '', 'g']],
+  inputs: [{ key: 'row', label: tr('Rows (2 to 5)', 'Rows (2 se 5)'), value: '3' }, { key: 'col', label: tr('Columns (2 to 5)', 'Columns (2 se 5)'), value: '3' }, { key: 'cells', label: tr('Order of flooding, every cell once', 'Doobne ka order, har cell ek baar'), value: '1 2, 2 1, 3 3, 2 2, 1 1, 1 3, 2 3, 3 2, 3 1', wide: true }],
+  parse(r) { const m = int(r.row, 'Rows', 2, 5), n = int(r.col, 'Columns', 2, 5), c = table(r.cells, 'Cells', 25, 2, 1, 5); if (c.length !== m * n || c.some((x) => x.length !== 2 || x[0] > m || x[1] > n) || new Set(c.map(String)).size < c.length) throw bad('Every cell of the grid must come exactly once, as "row column" from 1.', 'Grid ka har cell exactly ek baar, "row column" 1 se.'); return { m, n, c }; },
+  random() { const m = rand(3, 4), n = 3; return { row: String(m), col: String(n), cells: shuffle(times(m * n)).map((k) => `${Math.floor(k / n) + 1} ${(k % n) + 1}`).join(', ') }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2300,
+  code: `
+int latestDayToCross(int row, int col, int[][] cells) {
+    int sky = row * col, ground = sky + 1;       //@init
+    int[] up = new int[ground + 1];              //@init
+    for (int i = 0; i < up.length; i++) up[i] = i; //@init
+    boolean[] dry = new boolean[row * col];      //@init
+    int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    for (int day = cells.length; day > 0; day--) { //@back
+        int r = cells[day - 1][0] - 1, c = cells[day - 1][1] - 1;
+        int id = r * col + c;                    //@back
+        dry[id] = true;                          //@back
+        if (r == 0) join(up, id, sky);           //@edge
+        if (r == row - 1) join(up, id, ground);  //@edge
+        for (int[] d : dirs) {                   //@near
+            int x = r + d[0], y = c + d[1];      //@near
+            if (x >= 0 && y >= 0 && x < row && y < col //@near
+                && dry[x * col + y])             //@near
+                join(up, id, x * col + y);       //@near
+        }
+        if (find(up, sky) == find(up, ground)) return day - 1; //@meet
+    }
+    return 0;
+}
+
+void join(int[] up, int a, int b) { up[find(up, a)] = find(up, b); }
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];
+    return x;
+}`,
+  run({ m, n, c }) {
+    const S = [], size = Math.min(1.1, 4.2 / m), B = Board(m, n, { size, z: .15 }), ids = [...times(m * n), 'SKY', 'GROUND'], U = Union(ids), dry = new Set(), z0 = B.at(0, 0)[1] - size, z1 = B.at(m - 1, 0)[1] + size; let way = null;
+    const tone = (v) => (U.find(v) === U.find('SKY') ? 'a' : U.find(v) === U.find('GROUND') ? 'b' : 'n'), id = ([r, q]) => (r - 1) * n + q - 1;
+    const route = () => { const src = times(n).filter((q) => dry.has(q)), from = new Map(src.map((v) => [v, -1])); for (const [v] of from) { if (v >= (m - 1) * n) { const p = []; for (let x = v; x !== -1; x = from.get(x)) p.push(x); return p.reverse(); } const q = v % n; for (const u of [v - n, v + n, q ? v - 1 : -1, q < n - 1 ? v + 1 : -1]) if (dry.has(u) && !from.has(u)) from.set(u, v); } return null; };
+    const scene = (k, meet) => [
+      ...B.cells((r, q) => { const v = r * n + q, day = c.findIndex((x) => id(x) === v) + 1, d = dry.has(v); return [day, v === k ? 'y' : way?.includes(v) ? 'g' : d ? tone(v) : 'n', { h: d || v === k ? .4 : .05, o: d || v === k ? 1 : .35, ...(v === k ? { told: meet ? 'g' : undefined } : {}) }]; }),
+      Box('SKY', 0, 0, z0, 'TOP', way ? 'g' : 'a', { w: n * size, h: .2, d: .6, note: true, ...(meet ? { told: 'g' } : {}) }), Box('GR', 0, 0, z1, 'BOTTOM', way ? 'g' : 'b', { w: n * size, h: .2, d: .6, note: true, ...(meet ? { told: 'g' } : {}) }), ...(way ? way.slice(1).map((v, i) => Link(`w${i}`, `c${Math.floor(way[i] / n)}_${way[i] % n}`, `c${Math.floor(v / n)}_${v % n}`, 'g', { bend: .25 })) : []),
+    ];
+    S.push({ s: scene(), v: { day: c.length }, l: 'init', c: 'n', t: tr(`Day ${c.length}: all is water`, `Din ${c.length}: sab paani`), m: tr('The number says on which day a cell was flooded. We go backwards.', 'Number batata hai cell kis din dooba. Hum ulta chalte hain.') });
+    let ans = 0; for (let day = c.length; day > 0; day--) { const k = id(c[day - 1]), r = Math.floor(k / n), q = k % n, nb = [r ? k - n : -1, r < m - 1 ? k + n : -1, q ? k - 1 : -1, q < n - 1 ? k + 1 : -1].filter((v) => dry.has(v)); const pre = [r === 0 ? 'SKY' : null, r === m - 1 ? 'GROUND' : null, ...nb].filter((v) => v !== null), A = pre.some((v) => tone(v) === 'a'), Z = pre.some((v) => tone(v) === 'b'), meet = A && Z; const s = scene(k, meet); dry.add(k); pre.forEach((v) => U.join(v, k)); S.push({ s, v: { day, cell: `(${c[day - 1].join(', ')})` }, l: [ 'back', r === 0 || r === m - 1 ? 'edge' : null, 'near', meet ? 'meet' : null].filter(Boolean), c: meet ? 'g' : A ? 'a' : Z ? 'b' : 'y', p: meet ? 1 : 0, t: meet ? tr('Top and bottom meet', 'Upar aur neeche mil gaye') : tr(`Cell of day ${day} dries`, `Din ${day} ka cell sookha`), m: meet ? tr(`On day ${day} it was flooded, so the way existed until day ${day - 1}.`, `Din ${day} par dooba, to raasta din ${day - 1} tak tha.`) : A ? tr('It is tied to the top now.', 'Ab upar se juda hai.') : Z ? tr('It is tied to the bottom now.', 'Ab neeche se juda hai.') : tr('It touches neither the top nor the bottom group.', 'Na upar wale group ko chhoota, na neeche wale ko.') }); if (meet) { ans = day - 1; way = route(); break; } }
+    S.push({ s: scene(), v: { answer: ans }, l: 'meet', c: 'g', t: tr(`The last day is ${ans}`, `Aakhri din ${ans}`), m: ans ? tr('All cells of this way are flooded later than that.', 'Is raaste ke saare cells uske baad doobte hain.') : tr('Already the first flood cuts every way.', 'Pehle hi din har raasta kat jata hai.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('Search for a way every day', 'Har din raasta dhoondo'), big: 'O((m · n)²)', grow: (n) => (n * n) / 2, count: ({ m, n }, S) => Math.max(1, m * n * S.at(-1).v.answer) || m * n },
+  fast: { name: tr('Backwards with Union Find', 'Ulta, Union Find ke saath'), big: 'O(m · n)', grow: (n) => 4 * n, count: (_, S) => 4 * (S.length - 2) },
+  why: tr('Binary search over the days with a search each would be O(m · n · log).', 'Dinon par binary search aur har baar search: O(m · n · log).'),
+});
+</script>
+</body>
+</html>

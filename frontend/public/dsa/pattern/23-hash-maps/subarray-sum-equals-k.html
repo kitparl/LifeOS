@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subarray Sum Equals K · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarray Sum Equals K', time: 'O(n)', space: 'O(n)',
+  problem: tr('How many pieces of the list have exactly the sum k? Negative numbers are allowed.', 'List ke kitne tukdon ka sum exactly k hai? Negative numbers bhi ho sakte hain.'),
+  idea: {
+    title: tr('The kilometre counter', 'Kilometre counter'),
+    story: tr('Your car shows the total distance since the start. At each stop you write the number down. How long was a part of the trip? Counter now minus counter then. So, was there a part with exactly k kilometres that ends here? Then the counter must have shown "now minus k" at some earlier stop. Look in your notes how often that was. That is how many pieces end here.', 'Car start se ab tak ki total distance dikhati hai. Har stop par number likh lo. Trip ka ek hissa kitna lamba tha? Counter ab minus counter tab. To kya yahan khatam hone wala exactly k km ka hissa tha? Phir kisi pehle stop par counter "ab minus k" dikha raha hoga. Notes mein dekho kitni baar. Utne tukde yahan khatam hote hain.'),
+    map: [[tr('Counter now', 'Counter ab'), '<b class="ty">sum</b>'], [tr('Needed earlier', 'Pehle chahiye'), '<b class="ta">sum − k</b>'], [tr('How often it was there', 'Kitni baar tha'), '<b class="tg">count += seen</b>']],
+    trick: tr('Write down <b>0 once</b> before the start. Then pieces from the very beginning count too.', 'Start se pehle <b>0 ek baar</b> likho. Tab bilkul shuru wale tukde bhi ginte hain.'),
+    when: [tr('Count pieces with a certain sum', 'Kisi sum ke tukde ginna'), tr('Negative numbers: no sliding window', 'Negative numbers: sliding window nahi')],
+    trap: tr('note the new counter only <b>after</b> looking. With k = 0 you would count an empty piece.', 'naya counter dekhne ke <b>baad</b> likho. k = 0 par khaali tukda gin jaoge.'),
+  },
+  legend: [['y', tr('Counter now', 'Counter ab')], ['g', tr('Fits', 'Fit')], ['a', tr('Notes', 'Notes')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('How many pieces end here with this sum?', 'Yahan khatam hone wale kitne tukdon ka yeh sum hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 11, −20 to 20)', 'Numbers (11 tak, −20 se 20)'), value: '3, 4, 7, 2, -3, 1, 4, 2' }, { key: 'k', label: 'k', value: '7' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 11, -20, 20), k: int(r.k, 'k', -100, 100) }),
+  random: () => ({ nums: randList(rand(6, 9), -2, 4).join(', '), k: String(rand(1, 5)) }),
+  cam: { yaw: -.08, pitch: .28 }, pace: 2500,
+  code: `
+int subarraySum(int[] nums, int k) {
+    Map<Integer, Integer> seen = new HashMap<>(); //@init
+    seen.put(0, 1);                              //@init
+    int sum = 0, count = 0;                      //@init
+    for (int x : nums) {
+        sum += x;                                //@add
+        count += seen.getOrDefault(sum - k, 0);  //@look
+        seen.merge(sum, 1, Integer::sum);        //@note
+    }
+    return count;                                //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, g = fit(n + 1, 11.6, 1.15), pre = [0]; a.forEach((v) => pre.push(pre.at(-1) + v)); const seen = new Map([[0, 1]]); let count = 0; const px = (i) => X(i + 1, n + 1, g);
+    const scene = (i, fits = []) => { const need = i === undefined ? null : pre[i + 1] - k; return [
+      ...a.map((v, j) => Box(`a${j}`, px(j), 2.4, -.5, v, j === i ? 'y' : 'n', { w: g - .16, h: .62, d: .6, top: false, o: i !== undefined && j > i ? .5 : 1, ...(fits.length && j <= i && j >= fits[0] ? { told: 'g' } : {}) })), Text('A', px(-1), 2.6, -.5, 'START', 'm', { size: .28, w: 1 }),
+      ...pre.map((v, j) => (i === undefined && j > (count || S.length ? n : 0) ? null : i !== undefined && j > i + 1 ? null : Ball(`p${j}`, px(j - 1), 1.05, -.5, v, j === i + 1 ? 'y' : 'n', { w: Math.min(.8, g - .15), h: Math.min(.8, g - .15), d: .6, note: true, ...(fits.includes(j) ? { told: 'g' } : {}) }))),
+      ...fits.map((j) => Link(`f${j}`, `p${j}`, `p${i + 1}`, 'g', { bend: -.5, tell: true, line: true })),
+      ...Dict('d', 'NOTES', [...seen].map(([x, c]) => [x, `${c}×`, 'a', x === need ? { told: 'g' } : {}]), { z: 2.5, x: .4, most: 8, w: 1.05 }),
+    ]; };
+    S.push({ s: scene(), v: { sum: 0, count: 0 }, l: 'init', c: 'n', t: tr('The counter starts at 0', 'Counter 0 se shuru'), m: tr('We note 0 once, before the first number.', 'Pehle number se pehle 0 ek baar note.') });
+    a.forEach((x, i) => { const sum = pre[i + 1], need = sum - k, fits = pre.slice(0, i + 1).map((v, j) => (v === need ? j : -1)).filter((j) => j >= 0), c = fits.length; count += c; const s = scene(i, fits); S.push({ s, v: { sum, needed: need, count }, e: `${chip(sum, 'y')} − ${chip(k, 'n')} = ${chip(need, c ? 'g' : 'a')}`, l: ['add', 'look', 'note'], c: c ? 'g' : 'a', ...Guess(c, c + 1, c + 2), t: c ? tr(`${need} was there ${c === 1 ? 'once' : `${c} times`}: +${c}`, `${need} ${c} baar tha: +${c}`) : tr(`${need} was never there`, `${need} kabhi nahi tha`), m: c ? tr(`From ${need} to ${sum} is exactly ${k}. Such a piece: ${a.slice(fits.at(-1), i + 1).join(', ')}.`, `${need} se ${sum} tak exactly ${k}. Aisa tukda: ${a.slice(fits.at(-1), i + 1).join(', ')}.`) : tr(`No piece that ends here has the sum ${k}. We note ${sum}.`, `Yahan khatam hone wale kisi tukde ka sum ${k} nahi. ${sum} note karo.`) }); seen.set(sum, (seen.get(sum) || 0) + 1); });
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: count ? 'g' : 'r', t: tr(`${count} piece${count === 1 ? '' : 's'} with the sum ${k}`, `Sum ${k} wale ${count} tukde`), m: tr('One walk, one look into the notes per number.', 'Ek walk, har number par notes mein ek nazar.') });
+    return S;
+  },
+  unit: tr('sums looked at', 'sum dekhe'),
+  slow: { name: tr('Try each start and end', 'Har start aur end try'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Notes of the counter', 'Counter ke notes'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The past is summed up in one map. We never go back.', 'Poora past ek map mein. Peeche kabhi nahi jaate.'),
+});
+</script>
+</body>
+</html>

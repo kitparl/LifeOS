@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Add Two Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Add Two Numbers', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Two numbers are linked lists with the ones digit first. Add them and return the sum as such a list.', 'Do numbers linked lists hain, ones digit pehle. Jodo aur sum bhi waisi hi list mein do.'),
+  idea: {
+    title: tr('The lists already start where we want', 'Lists wahin se shuru jahan chahiye'),
+    story: tr('In school we add from the right, beginning with the ones. Here the ones are at the head, so just walk along both lists together. In each step add both digits and the carry, hang a new node with the last digit at the end of the result, and carry the rest. A dummy node in front saves you the special case for the first node.', 'School mein right se jodte hain, ones se shuru. Yahan ones head par hain, to dono lists par saath chalo. Har step: dono digits aur carry jodo, last digit ka naya node result ke end mein lagao, baaki carry. Aage ek dummy node pehle node ka special case bacha deta hai.'),
+    map: [[tr('Walk together', 'Saath chalo'), '<b class="ta">l1, l2</b>'], [tr('New node', 'Naya node'), '<b class="tg">sum % 10</b>'], [tr('Carry', 'Carry'), '<b class="tp">sum / 10</b>']],
+    trick: tr('Loop while <b>one of three</b> is left: l1, l2 or the carry.', 'Loop jab tak <b>teen mein se ek</b> bacha: l1, l2 ya carry.'),
+    when: [tr('Two lists side by side', 'Do lists saath saath'), tr('Build a new list', 'Nayi list banana')],
+    trap: tr('stopping when the <b>shorter</b> list ends. The longer one still has digits.', '<b>chhoti</b> list khatam hote hi rukna. Lambi mein digits baaki hain.'),
+  },
+  legend: [['y', tr('Added now', 'Abhi jud rahe')], ['p', tr('Carry', 'Carry')], ['g', tr('Result list', 'Result list')]],
+  badge: (i) => ['NODES', i.a.length + i.b.length],
+  ask: tr('Which value gets the new node?', 'Naye node ki value kya?'),
+  inputs: [{ key: 'l1', label: tr('First list, ones first (up to 8)', 'Pehli list, ones pehle (8 tak)'), value: '2, 4, 3' }, { key: 'l2', label: tr('Second list', 'Doosri list'), value: '5, 6, 9, 9' }],
+  parse(r) { const f = (s, n) => { const l = ints(s, n, 1, 8, 0, 9); if (l.length > 1 && l.at(-1) === 0) throw bad('The last digit is the front of the number, so it cannot be 0.', 'Last digit number ka aage wala hai, to 0 nahi ho sakta.'); return l; }; return { a: f(r.l1, 'First list'), b: f(r.l2, 'Second list') }; },
+  random() { const f = () => { const n = rand(1, 5); return times(n, (i) => rand(i === n - 1 ? 1 : 0, 9)).join(', '); }, k = rand(0, 3); return k ? { l1: f(), l2: f() } : { l1: times(rand(2, 5), () => 9).join(', '), l2: String(rand(1, 9)) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2300,
+  code: `
+public ListNode addTwoNumbers(ListNode l1, ListNode l2) {
+    ListNode dummy = new ListNode(0), tail = dummy; //@start
+    int carry = 0;
+    while (l1 != null || l2 != null || carry > 0) { //@loop
+        int sum = carry;
+        if (l1 != null) { sum += l1.val; l1 = l1.next; } //@add
+        if (l2 != null) { sum += l2.val; l2 = l2.next; } //@add
+        tail.next = new ListNode(sum % 10); //@node
+        tail = tail.next;                 //@node
+        carry = sum / 10;                 //@carry
+    }
+    return dummy.next;                    //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = Math.max(a.length, b.length) + 1, w = n + 1, g = fit(w, 9.5, 1.5), at = (i) => X(i + 1, w, g), bw = Math.min(.85, g - .3), dummy = X(0, w, g);
+    const list = (id, l, y, c, now) => l.flatMap((v, i) => [Box(`${id}${i}`, at(i), y, 0, v, i === now ? 'y' : c, { w: bw, h: .6, d: .5, top: false, o: i < now ? .4 : 1 }), i > 0 && Link(`${id}l${i}`, `${id}${i - 1}`, `${id}${i}`, c, { bend: .01, o: i <= now ? .4 : 1 })]);
+    const scene = (o = {}) => { const { now = -1, out = [], into, over } = o; return [...list('a', a, 2.9, 'a', now), ...list('b', b, 1.9, 'b', now), Text('ta', dummy, 3, 0, 'l1', 'a', { size: .4 }), Text('tb', dummy, 2, 0, 'l2', 'b', { size: .4 }),
+      Box('dm', dummy, .3, 0, 'dummy', 'n', { w: Math.min(.95, g - .2), h: .6, d: .5, top: false, o: o.end ? .2 : .6 }), ...out.flatMap((v, i) => { const t = i === now ? { tell: true } : {}; return [Box(`r${i}`, at(i), .3, 0, v, 'g', { w: bw, h: .6, d: .5, top: false, ...t }), (i > 0 || !o.end) && Link(`rl${i}`, i ? `r${i - 1}` : 'dm', `r${i}`, 'g', { bend: .01, ...t })]; }),
+      into && Box(`c${now}`, at(now), 1.1, 0, '+1', 'p', { w: bw, h: .5, d: .4, top: false }), over && Box(`c${now + 1}`, at(now + 1), 1.1, 0, '+1', 'p', { w: bw, h: .5, d: .4, top: false, tell: true })]; };
+    const num = (l) => [...l].reverse().join(''); let out = [], carry = 0;
+    S.push({ s: scene(), v: { l1: num(a), l2: num(b) }, l: 'start', c: 'n', t: tr(`This means ${num(a)} + ${num(b)}`, `Matlab ${num(a)} + ${num(b)}`), m: tr('The head holds the ones. So we can begin at once.', 'Head mein ones hain. To seedha shuru kar sakte hain.') });
+    for (let i = 0; i < a.length || i < b.length || carry; i++) { const x = a[i], y = b[i], into = carry, sum = (x ?? 0) + (y ?? 0) + into; carry = sum > 9 ? 1 : 0; out = [...out, sum % 10]; const last = x === undefined && y === undefined; S.push({ s: scene({ now: i, out, into, over: carry }), v: { sum, node: sum % 10, carry }, e: `${chip(x ?? '–', 'a')} + ${chip(y ?? '–', 'b')}${into ? ` + ${chip(1, 'p')}` : ''} = ${sum}`, l: last ? ['loop', 'node'] : ['add', 'node', 'carry'], c: carry ? 'p' : 'g', ...Pick(sum % 10, sum > 9 ? 1 : (sum + 1) % 10, (sum + 9) % 10), t: last ? tr('Only the carry is left: one more node', 'Sirf carry bacha: ek aur node') : tr(`Sum ${sum}: new node ${sum % 10}`, `Sum ${sum}: naya node ${sum % 10}`), m: last ? tr('That is why the loop also looks at carry.', 'Isliye loop carry ko bhi dekhta hai.') : x === undefined || y === undefined ? tr(`One list is over, it adds nothing.${carry ? ' Carry 1.' : ''}`, `Ek list khatam, woh kuch nahi jodti.${carry ? ' Carry 1.' : ''}`) : carry ? tr('10 or more: 1 goes on to the next pair.', '10 ya zyada: 1 agle pair mein.') : tr('Both pointers go one node on.', 'Dono pointers ek node aage.') }); }
+    S.push({ s: scene({ now: n, out, end: true }), v: { sum: num(out), answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`The list reads ${num(out)}`, `List ka number: ${num(out)}`), m: tr('We return what comes after the dummy node.', 'Dummy node ke baad wala return karte hain.') });
+    return S;
+  },
+  unit: tr('node steps', 'node steps'),
+  slow: { name: tr('Turn both lists, add, turn back', 'Dono lists ulti, jodo, wapas'), big: 'O(4n)', grow: (n) => 4 * n, count: ({ a, b }) => 4 * Math.max(a.length, b.length) },
+  fast: { name: tr('One walk along both', 'Dono par ek walk'), big: 'O(n)', grow: (n) => n, count: ({ a, b }) => Math.max(a.length, b.length) },
+  why: tr('Converting to int or long would break: a list can have 100 digits.', 'int ya long mein convert karna tootega: list mein 100 digits ho sakte hain.'),
+});
+</script>
+</body>
+</html>

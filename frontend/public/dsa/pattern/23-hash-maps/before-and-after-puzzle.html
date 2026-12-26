@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Before and After Puzzle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Before and After Puzzle', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Join two phrases when the last word of one is the first word of the other. List all results in order, each once.', 'Do phrases jodo jab ek ka aakhri word doosre ka pehla word ho. Saare results order mein, har ek ek baar.'),
+  idea: {
+    title: tr('Dominoes with words', 'Words ke domino'),
+    story: tr('Each phrase is a domino. On its left end is the first word, on its right end the last word. Two dominoes fit if the right end of one equals the left end of the other. Laid together, the shared word is written only once. To find partners quickly, sort the dominoes into drawers by their left end. Then each domino only opens the drawer of its right end.', 'Har phrase ek domino hai. Left side pehla word, right side aakhri word. Do domino tab judte hain jab ek ka right doosre ke left jaisa ho. Jodne par common word ek hi baar likha jata hai. Partner jaldi milne ke liye domino ko left word ke hisaab se drawers mein rakho. Phir har domino sirf apne right word ka drawer kholta hai.'),
+    map: [[tr('Drawer', 'Drawer'), '<b class="ta">first word → phrases</b>'], [tr('My right end', 'Mera right end'), '<b class="ty">last word</b>'], [tr('Never with itself', 'Khud se kabhi nahi'), '<b class="tr">i ≠ j</b>']],
+    trick: tr('The shared word may appear <b>only once</b>: add the second phrase without its first word.', 'Common word <b>ek hi baar</b>: doosra phrase apne pehle word ke bina jodo.'),
+    when: [tr('Chain things by their ends', 'Kinaron se cheezein jodna'), tr('Results sorted, no repeats', 'Result sorted, bina repeat')],
+    trap: tr('a phrase like "a b a" fits <b>itself</b>. That is not allowed.', '"a b a" jaisa phrase <b>khud se</b> judta hai. Yeh allowed nahi.'),
+  },
+  legend: [['y', tr('This phrase', 'Yeh phrase')], ['g', tr('Fits', 'Judta hai')], ['b', tr('Shared word', 'Common word')]],
+  badge: (i) => ['PHRASES', i.a.length],
+  ask: tr('How many partners fit on the right of this phrase?', 'Is phrase ke right mein kitne partner judte hain?'),
+  inputs: [{ key: 'phrases', label: tr('Phrases with commas (1 to 6)', 'Phrases comma se (1 se 6)'), value: 'writing code, code rocks, rocks and writing, code', wide: true }],
+  parse(r) { const a = r.phrases.split(',').map((x) => x.trim().replace(/\s+/g, ' ')); if (a.length > 6 || a.some((x) => !/^[a-z]+( [a-z]+)*$/.test(x) || x.length > 22)) throw bad('Write 1 to 6 phrases with small letters, at most 22 characters each.', '1 se 6 phrases, small letters, har ek max 22 characters.'); return { a }; },
+  random() { const w = shuffle(['sun', 'day', 'tea', 'cup', 'go']).slice(0, 4); return { phrases: times(4, () => shuffle(w).slice(0, rand(1, 3)).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .26 }, pace: 2500,
+  code: `
+List<String> beforeAndAfterPuzzles(String[] phrases) {
+    Map<String, List<Integer>> drawer = new HashMap<>(); //@init
+    for (int i = 0; i < phrases.length; i++) {   //@init
+        String first = phrases[i].split(" ")[0]; //@init
+        drawer.computeIfAbsent(first, k -> new ArrayList<>()).add(i);
+    }
+    TreeSet<String> out = new TreeSet<>();       //@init
+    for (int i = 0; i < phrases.length; i++) {   //@take
+        String p = phrases[i];                   //@take
+        String last = p.substring(p.lastIndexOf(' ') + 1); //@take
+        for (int j : drawer.getOrDefault(last, List.of())) //@open
+            if (i != j)                          //@join
+                out.add(p + phrases[j].substring(last.length())); //@join
+    }
+    return new ArrayList<>(out);                 //@done
+}`,
+  run({ a }) {
+    const S = [], W = a.map((x) => x.split(' ')), out = new Set(), k = a.length;
+    const domino = (id, x, y, z, ws, tones, o = {}) => { const len = ws.map((w) => .42 + w.length * .2), all = len.reduce((p, q) => p + q, 0); let at = x - (o.left ? 0 : all / 2); return ws.map((w, i) => { const b = Box(`${id}_${i}`, at + len[i] / 2, y, z, w, tones(i), { w: len[i] - .04, h: .52, d: .5, top: false, note: true, ...o.box }); at += len[i]; return b; }); };
+    const scene = (i, mates = []) => [
+      ...a.flatMap((_, j) => { const c = j % 2, r = Math.floor(j / 2); return domino(`p${j}`, c ? .6 : -5.4, 3 - r * .75, -.5, W[j], (q) => (j === i ? (q === W[j].length - 1 ? 'b' : 'y') : 'n'), { left: true, box: { o: i !== undefined && j !== i && !mates.includes(j) ? .75 : 1, ...(mates.includes(j) ? { told: 'g' } : {}) } }); }),
+      ...(i === undefined ? [] : mates.slice(0, 2).flatMap((j, m) => domino(`j${m}`, 0, .55 - m * .65, 1 + m * .5, [...W[i], ...W[j].slice(1)], (q) => (q === W[i].length - 1 ? 'b' : q < W[i].length ? 'y' : 'g'), { box: { tell: true } }))),
+      Text('f', 0, 0, 3, `FOUND ${out.size}`, 'g', { size: .38, w: 2 }),
+    ];
+    S.push({ s: scene(), v: { phrases: k }, l: 'init', c: 'n', t: tr('Each phrase is a domino', 'Har phrase ek domino'), m: tr('Drawers are labelled with the first word of each phrase.', 'Drawer par har phrase ka pehla word likha hai.') });
+    a.forEach((p, i) => { const last = W[i].at(-1), mates = a.map((_, j) => j).filter((j) => j !== i && W[j][0] === last), before = out.size, mk = mates.map((j) => p + a[j].slice(last.length)), s = scene(i, mates); mk.forEach((x) => out.add(x)); const dup = mk.length - (out.size - before); S.push({ s, v: { last, partners: mates.length, found: out.size }, l: mates.length ? ['take', 'open', 'join'] : ['take', 'open'], c: mates.length ? 'g' : 'r', ...Guess(mates.length, mates.length + 1, mates.length + 2), t: mates.length ? tr(`"${last}" fits ${mates.length} phrase${mates.length > 1 ? 's' : ''}`, `"${last}" ${mates.length} phrase se judta hai`) : tr(`Nothing starts with "${last}"`, `"${last}" se kuch shuru nahi`), m: mates.length ? tr(`New: "${mk[0]}"${mk.length > 1 ? ` and ${mk.length - 1} more` : ''}.${dup ? ' A repeated result is kept once.' : ''}`, `Naya: "${mk[0]}"${mk.length > 1 ? ` aur ${mk.length - 1}` : ''}.${dup ? ' Repeat result ek hi baar.' : ''}`) : W[i][0] === last ? tr('Only the phrase itself, and that does not count.', 'Sirf yeh phrase khud, aur woh nahi ginta.') : tr('No partner on the right side.', 'Right side ka koi partner nahi.') }); });
+    const ans = [...out].sort((x, y) => (x < y ? -1 : 1)); S.push({ s: [...ans.slice(0, 6).flatMap((x, i) => domino(`z${i}`, 0, 3 - i * .62, -.3, x.split(' '), () => 'g')), ans.length > 6 ? Text('more', 0, 0, 1.6, `+ ${ans.length - 6}`, 'm', { size: .45, w: 1 }) : null, !ans.length && Text('no', 0, 1.6, 0, '[ ]', 'm', { size: .8, w: 2 })], v: { answer: JSON.stringify(ans) }, l: 'done', c: ans.length ? 'g' : 'r', t: tr(`${ans.length} joined phrase${ans.length === 1 ? '' : 's'}`, `${ans.length} jude hue phrases`), m: tr('A TreeSet keeps them sorted and without repeats.', 'TreeSet inhe sorted aur bina repeat rakhta hai.') });
+    return S;
+  },
+  unit: tr('pairs tried', 'jodi try ki'),
+  slow: { name: tr('Try each with each', 'Har ek ko har ek se'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * (a.length - 1) || 1 },
+  fast: { name: tr('Drawers by first word', 'Pehle word ke drawers'), big: 'O(n + hits)', grow: (n) => 2 * n, count: ({ a }) => a.length + a.reduce((s, x, i) => s + a.filter((y, j) => j !== i && y.split(' ')[0] === x.split(' ').at(-1)).length, 0) },
+  why: tr('Only real partners are touched. If all fit together, it is still n².', 'Sirf asli partner chhue. Sab ek doosre se judein to phir bhi n².'),
+});
+</script>
+</body>
+</html>

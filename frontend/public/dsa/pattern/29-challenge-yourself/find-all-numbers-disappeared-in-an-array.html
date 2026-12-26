@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find All Numbers Disappeared in an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find All Numbers Disappeared', time: 'O(n)', space: 'O(1)',
+  problem: tr('n numbers, each from 1 to n. Some come twice, some are missing. List the missing ones without extra space.', 'n numbers, har ek 1 se n. Kuch do baar, kuch missing. Missing wale batao, bina extra space.'),
+  idea: {
+    title: tr('Every number rings a bell', 'Har number ek ghanti bajata hai'),
+    story: tr('There are n rooms, and the numbers go from 1 to n: so each number has <b>its own</b> room. Walk through the list. A 4 goes to room 4 and turns on the light there. At the end the rooms that are still dark have never been called: these numbers are missing. We need no extra list for the lights. A <b>minus sign</b> in front of the number in the room does the job, and the number itself can still be read.', 'n rooms hain, numbers 1 se n: to har number ka <b>apna</b> room. List par chalo. 4 room 4 mein jaakar light on karta hai. End mein jo rooms andhere hain unhe kisi ne nahi bulaya: wahi missing. Lights ke liye extra list nahi: us room ke number ke aage <b>minus</b> laga do, number phir bhi padha ja sakta hai.'),
+    map: [[tr('Read the number', 'Number padho'), '<b class="ty">v = |nums[i]|</b>'], [tr('Its room', 'Uska room'), '<b class="tb">v − 1</b>'], [tr('Light on', 'Light on'), tr('<b class="ta">make it negative</b>', '<b class="ta">negative karo</b>')]],
+    trick: tr('The sign is a <b>free bit</b> in every number.', 'Sign har number mein ek <b>free bit</b> hai.'),
+    when: [tr('Values are 1 to n', 'Values 1 se n'), tr('No extra memory allowed', 'Extra memory mana')],
+    trap: tr('forgetting <b>abs</b>: you may read a number that already has a minus.', '<b>abs</b> bhoolna: jo number padh rahe ho us par minus ho sakta hai.'),
+  },
+  legend: [['y', tr('Being read', 'Padh rahe')], ['b', tr('Its room', 'Uska room')], ['a', tr('Light on', 'Light on')], ['r', tr('Dark: missing', 'Andhera: missing')]],
+  badge: (i) => ['N', i.a.length],
+  ask: tr('Is the light in this room already on?', 'Kya is room ki light pehle se on hai?'),
+  choices: [[tr('No, turn it on', 'Nahi, on karo'), null, 'a'], [tr('Yes, already', 'Haan, pehle se'), null, 'n']],
+  inputs: [{ key: 'nums', label: tr('n numbers, each from 1 to n (up to 10)', 'n numbers, har ek 1 se n (10 tak)'), value: '4, 3, 2, 7, 8, 2, 3, 1', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 10, 1, 10); if (a.some((v) => v > a.length)) throw bad(`With ${a.length} numbers each must be from 1 to ${a.length}.`, `${a.length} numbers hain to har ek 1 se ${a.length} tak.`); return { a }; },
+  random() { const n = rand(6, 9); return { nums: randList(n, 1, n).join(', ') }; },
+  cam: { yaw: -.12, pitch: .28 }, pace: 2200,
+  code: `
+public List<Integer> findDisappearedNumbers(int[] nums) {
+    for (int x : nums) {
+        int room = Math.abs(x) - 1;       //@read
+        if (nums[room] > 0)               //@mark
+            nums[room] = -nums[room];     //@mark
+    }
+    List<Integer> missing = new ArrayList<>();
+    for (int i = 0; i < nums.length; i++)
+        if (nums[i] > 0) missing.add(i + 1); //@done
+    return missing;                       //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.5, 1.35), lit = new Set();
+    const scene = (i, room, o = {}) => [...a.map((v, k) => Box(`v${k}`, X(k, n, g), .25, 0, `${lit.has(k) ? '−' : ''}${v}`, o.end ? (lit.has(k) ? 'a' : 'r') : k === i ? 'y' : lit.has(k) ? 'a' : 'n', { w: g - .22, h: .75, d: .8, top: false, ...(k === room && k !== i ? { told: 'b' } : {}) })), ...times(n, (k) => Tile(`r${k}`, X(k, n, g), 0, g - .06, 1.25, lit.has(k) ? 'a' : o.end ? 'r' : 'n')), ...times(n, (k) => Text(`n${k}`, X(k, n, g), 0, 1.05, `room ${k + 1}`, k === room && o.show ? 'b' : 'm', { size: .28, w: .9 })), ...times(n, (k) => Ball(`l${k}`, X(k, n, g), 1.75, -.35, '', lit.has(k) ? 'y' : 'm', { w: .42, h: .42, d: .42, note: true, o: lit.has(k) ? 1 : .35 })), room !== undefined && Link('go', `v${i}`, `l${room}`, 'b', { bend: 1.1, flow: true, tell: true }), ...(o.end ? times(n).filter((k) => !lit.has(k)).map((k, j, l) => Box(`o${k}`, X(j, l.length, 1.1), -.2, 3.4, k + 1, 'g', { w: .9, h: .55, d: .6, top: false })) : [])];
+    S.push({ s: scene(), v: { n }, l: 'read', c: 'n', t: tr(`${n} numbers, ${n} rooms, all dark`, `${n} numbers, ${n} rooms, sab andhere`), m: tr('A light above a room means: its number was seen.', 'Room ke upar light matlab: uska number dikh gaya.') });
+    a.forEach((v, i) => { const r = v - 1, on = lit.has(r), sc = scene(i, r); if (!on) lit.add(r); const after = !on; S.push({ s: sc, v: { 'nums[i]': `${lit.has(i) && !(after && r === i) ? '−' : ''}${v}`, room: v }, l: after ? ['read', 'mark'] : 'read', c: on ? 'n' : 'a', p: on ? 1 : 0, q: tr(`The number is ${v}. Is the light of room ${v} already on?`, `Number ${v} hai. Room ${v} ki light pehle se on hai?`), t: on ? tr(`Room ${v} is lit already`, `Room ${v} mein light pehle se on`) : tr(`${v} turns on the light of room ${v}`, `${v} ne room ${v} ki light on ki`), m: on ? tr(`So ${v} came a second time. Nothing to do.`, `Yaani ${v} dobara aaya. Kuch karna nahi.`) : r === i ? tr('It is its own room.', 'Yeh apna hi room hai.') : tr(`The ${a[r]} that stands there becomes −${a[r]}. We can still read it.`, `Wahan khada ${a[r]} ab −${a[r]}. Phir bhi padh sakte hain.`) }); });
+    const out = times(n).filter((k) => !lit.has(k)).map((k) => k + 1);
+    S.push({ s: scene(undefined, undefined, { end: true }), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: out.length ? tr(`Dark rooms: ${out.join(', ')}`, `Andhere rooms: ${out.join(', ')}`) : tr('No dark room, nothing is missing', 'Koi andhera room nahi, kuch missing nahi'), m: out.length ? tr('Nobody ever called these numbers.', 'In numbers ko kabhi kisi ne nahi bulaya.') : tr('Every number from 1 to n was there.', '1 se n har number tha.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Search the list for each number', 'Har number ko list mein dhoondo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('Mark, then collect', 'Mark karo, phir jama'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('One walk to mark, one to collect. No second list is needed.', 'Ek walk mark ke liye, ek jama karne ke liye. Doosri list nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum String Length After Removing Substrings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum String Length After Removing Substrings', time: 'O(n)', space: 'O(n)',
+  problem: tr('Delete every "AB" and "CD", also new ones that appear. How short does the text get?', 'Har "AB" aur "CD" hatao, naye bane hue bhi. Text kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('Magnets', 'Magnet'),
+    story: tr('A and B snap together like magnets and are gone, and so do C and D. Only B and D can finish a pair, so only they look back, at the letter just before them. When a pair is gone, the text closes up, and the next letter suddenly stands behind an older one. The pile knows this older letter: it is simply the new top.', 'A aur B magnet ki tarah chipakte hain aur gayab, C aur D bhi. Jodi sirf B aur D poori kar sakte hain, isliye sirf woh peeche dekhte hain, theek pehle wale letter ko. Jodi gayi to text jud jata hai, aur agla letter achanak kisi purane letter ke peeche khada hai. Pile ko yeh purana letter pata hai: woh naya top hai.'),
+    map: [[tr('Text that is left', 'Bacha hua text'), '<b class="ta">stack</b>'], [tr('Finishes a pair', 'Jodi poori karta hai'), tr('<b class="ty">B after A, D after C</b>', '<b class="ty">A ke baad B, C ke baad D</b>')], [tr('Length at the end', 'End mein lambai'), '<b class="tg">stack.size()</b>']],
+    trick: tr('Read the <b>original text once</b>. The pile always shows how the text looks after all deletions so far.', '<b>Original text ek baar</b> padho. Pile hamesha dikhati hai ki ab tak ke saare delete ke baad text kaisa hai.'),
+    when: [tr('Small patterns vanish', 'Chhote patterns gayab hote hain'), tr('A deletion can create a new one', 'Ek delete se naya ban sakta hai'), tr('Only the last letter decides', 'Sirf aakhri letter tay karta hai')],
+    trap: tr('removing all "AB" and then all "CD" just <b>once</b>. "ACDB" needs a second look.', 'saare "AB" aur phir "CD" sirf <b>ek baar</b> hatana. "ACDB" ko doosri nazar chahiye.'),
+  },
+  legend: [['a', tr('Still there', 'Abhi hai')], ['y', tr('New letter', 'Naya letter')], ['r', tr('Pair, gone', 'Jodi, gayab')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('Does the yellow letter finish a pair with the top?', 'Kya peela letter top ke saath jodi banata hai?'),
+  choices: [[tr('No, it stays', 'Nahi, rehta hai'), 'push', 'a'], [tr('Yes, both go', 'Haan, dono gaye'), 'pop', 'r']],
+  inputs: [{ key: 's', label: tr('Capital letters (1 to 14)', 'Bade letters (1 se 14)'), value: 'ACABDBXCD' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 14, /^[A-Z]+$/) }),
+  random() { let s = ''; const n = rand(8, 11), open = []; while (s.length < n) { if (open.length && Math.random() < .5) s += open.pop(); else { const a = 'ACX'[rand(0, 9) < 9 ? rand(0, 1) : 2]; s += a; if (a !== 'X') open.push(a === 'A' ? 'B' : 'D'); } } return { s }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 1900,
+  code: `
+int minLength(String s) {
+    Deque<Character> stack = new ArrayDeque<>(); //@init
+    for (char c : s.toCharArray()) {
+        char top = stack.isEmpty() ? ' ' : stack.peek(); //@stay,pop
+        boolean ab = top == 'A' && c == 'B';     //@stay,pop
+        boolean cd = top == 'C' && c == 'D';     //@stay,pop
+        if (ab || cd)
+            stack.pop();                         //@pop
+        else
+            stack.push(c);                       //@stay
+    }
+    return stack.size();                         //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], gone = new Set();
+    const scene = (now, hit) => [...Chars('c', s, (v, i) => (gone.has(i) || st.includes(i) ? null : [i === now ? 'y' : 'n', { o: i > now ? .6 : 1, ...(i === now && hit ? { told: 'r' } : {}) }])), ...Pile('p', 'TEXT LEFT', st.map((i, k) => [`c${i}`, s[i], 'a', hit && k === st.length - 1 ? { told: 'r' } : {}]), { most: 7 })];
+    S.push({ s: scene(), v: { length: 0 }, l: 'init', c: 'n', t: tr('A waits for B, C waits for D', 'A ko B chahiye, C ko D'), m: tr('We read the text once. The pile is the text that is left.', 'Text ek baar padhte hain. Pile woh text hai jo bacha.') });
+    [...s].forEach((c, i) => {
+      const top = st.at(-1), b = top != null ? s[top] : null, hit = b + c === 'AB' || b + c === 'CD', need = { B: 'A', D: 'C' }[c];
+      S.push({ s: scene(i, hit), v: { c, length: st.length + (hit ? -1 : 1) }, l: hit ? 'pop' : 'stay', c: hit ? 'r' : 'a', p: hit ? 1 : 0, t: hit ? tr(`${b}${c} snaps together and is gone`, `${b}${c} juda aur gayab`) : tr(`${c} stays`, `${c} rehta hai`), m: hit ? (st.length > 1 ? tr(`Now ${s[st.at(-2)]} is on top. The next letter stands right behind it.`, `Ab ${s[st.at(-2)]} upar hai. Agla letter theek uske peeche hai.`) : tr('The pile is empty again.', 'Pile phir khaali hai.')) : need ? tr(`${c} would need ${need} on top, but there is ${b ? b : 'nothing'}.`, `${c} ko upar ${need} chahiye tha, par wahan ${b ? b : 'kuch nahi'} hai.`) : tr(`${c} can never finish a pair, so it just goes on top.`, `${c} kabhi jodi poori nahi karta, isliye bas upar jata hai.`) });
+      if (hit) { gone.add(st.pop()); gone.add(i); } else st.push(i);
+    });
+    S.push({ s: scene(), v: { answer: st.length }, l: 'done', c: 'g', t: tr(`Length ${st.length}`, `Lambai ${st.length}`), m: st.length ? tr(`"${st.map((i) => s[i]).join('')}" has no pair any more.`, `"${st.map((i) => s[i]).join('')}" mein ab koi jodi nahi.`) : tr('Every letter has found its partner.', 'Har letter ko partner mil gaya.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Delete and start again', 'Hatao aur phir se shuru'), big: 'O(n²)', grow: (n) => n * n / 2, count({ s }) { let k = 0, t; do { t = s; k += s.length; s = s.replace(/AB|CD/, ''); } while (t !== s); return k; } },
+  fast: { name: tr('One pile', 'Ek pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter goes on the pile once and comes off at most once.', 'Har letter ek baar pile par jata hai aur zyada se zyada ek baar utarta hai.'),
+});
+</script>
+</body>
+</html>

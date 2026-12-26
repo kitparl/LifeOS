@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vowel Spellchecker · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Vowel Spellchecker', time: 'O(n)', space: 'O(n)',
+  problem: tr('Correct words by three rules in this order: exact match, ignore capitals, ignore vowels. Nothing fits: empty text.', 'Teen rules se words sahi karo, isi order mein: exact, capital ignore, vowel ignore. Kuch fit nahi: khaali text.'),
+  idea: {
+    title: tr('Three glasses, each more blurred', 'Teen chashme, har ek zyada dhundhla'),
+    story: tr('Look at a word through three pairs of glasses. The first one is sharp: you see every letter exactly. Through the second you no longer see capitals. Through the third all vowels look alike, like a star. Prepare a book for each pair with all words as they look through it. Then take the query and try the sharp glasses first, and go to the next only if you find nothing.', 'Word ko teen chashmon se dekho. Pehla saaf: har letter exactly. Doosre se capital nahi dikhte. Teesre se saare vowels ek jaise, star jaise. Har chashme ke liye ek book banao, usme saare words waise jaise us se dikhte hain. Phir query lo, pehle saaf chashma try karo, kuch na mile tab agla.'),
+    map: [[tr('Sharp', 'Saaf'), '<b class="ta">words.contains(q)</b>'], [tr('Without capitals', 'Capital ke bina'), '<b class="tb">lower.get(low)</b>'], [tr('Vowels as stars', 'Vowels star'), '<b class="tp">vowel.get(stars)</b>']],
+    trick: tr('Bring both sides into the <b>same blurred form</b>. Then "similar" becomes "equal".', 'Dono taraf ko <b>same dhundhli form</b> mein lao. Phir "milta julta" ban jata hai "same".'),
+    when: [tr('Search that forgives mistakes', 'Galti maaf karne wali search'), tr('Rules with an order', 'Order wale rules')],
+    trap: tr('several words can look the same. The <b>first</b> of the list must stay: putIfAbsent.', 'kai words same dikh sakte hain. List ka <b>pehla</b> rahe: putIfAbsent.'),
+  },
+  legend: [['g', tr('Exact', 'Exact')], ['a', tr('Without capitals', 'Capital ke bina')], ['p', tr('Without vowels', 'Vowel ke bina')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Which rule finds a word?', 'Kaunsa rule word dhoondta hai?'),
+  choices: [['Exact', '', 'g'], ['Capitals', '', 'a'], ['Vowels', '', 'p'], ['None', '', 'r']],
+  inputs: [{ key: 'wordlist', label: tr('Word list (1 to 6)', 'Word list (1 se 6)'), value: 'KiTe, kite, hare, Hare' }, { key: 'queries', label: tr('Queries (1 to 10)', 'Queries (1 se 10)'), value: 'kite, Kite, HARE, Hear, keti, keet, keto', wide: true }],
+  parse(r) { const f = (s, n, m) => { const a = s.split(',').map((x) => letters(x, n, 1, 7, /^[A-Za-z]+$/)); if (a.length > m) throw bad(`${n}: at most ${m}.`, `${n}: zyada se zyada ${m}.`); return a; }; return { w: f(r.wordlist, 'Word list', 6), q: f(r.queries, 'Queries', 10) }; },
+  random() { const w = shuffle(['Kite', 'hare', 'Moon', 'sun', 'pale', 'Tree']).slice(0, 4), bend = [(x) => x, (x) => x.toUpperCase(), (x) => x.replace(/[aeiou]/gi, 'o'), (x) => `${x}s`]; return { wordlist: w.join(', '), queries: times(6, () => bend[rand(0, 3)](w[rand(0, 3)])).join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2500,
+  code: `
+String[] spellchecker(String[] wordlist, String[] queries) {
+    Set<String> words = new HashSet<>(Arrays.asList(wordlist)); //@init
+    Map<String, String> lower = new HashMap<>(); //@init
+    Map<String, String> vowel = new HashMap<>(); //@init
+    for (String w : wordlist) {                  //@init
+        lower.putIfAbsent(w.toLowerCase(), w);   //@init
+        vowel.putIfAbsent(blur(w), w);           //@init
+    }
+    String[] out = new String[queries.length];
+    for (int i = 0; i < out.length; i++) {
+        String q = queries[i];                   //@take
+        if (words.contains(q)) out[i] = q;       //@exact
+        else if (lower.containsKey(q.toLowerCase())) //@low
+            out[i] = lower.get(q.toLowerCase()); //@low
+        else out[i] = vowel.getOrDefault(blur(q), ""); //@star
+    }
+    return out;                                  //@done
+}
+
+String blur(String s) {
+    return s.toLowerCase().replaceAll("[aeiou]", "*"); //@star
+}`,
+  run({ w, q }) {
+    const S = [], low = (x) => x.toLowerCase(), blur = (x) => low(x).replace(/[aeiou]/g, '*'), u = [...new Set(w)], L = new Map(), B = new Map(), out = []; w.forEach((x) => { if (!L.has(low(x))) L.set(low(x), x); if (!B.has(blur(x))) B.set(blur(x), x); });
+    const rowsOf = [['SHARP', 'g', new Map(u.map((x) => [x, x])), (x) => x], ['NO CAPITALS', 'a', L, low], ['NO VOWELS', 'p', B, blur]], kind = (x) => rowsOf.findIndex(([, , m, f]) => m.has(f(x))), g = fit(Math.max(5, u.length), 8.6, 1.7);
+    const scene = (x) => { const k = x === undefined ? -1 : kind(x); return [
+      ...rowsOf.flatMap(([name, tone, m, f], r) => { const y = 2.75 - r * .8; return [Text(`n${r}`, -4.7, y + .15, -.5, name, tone, { size: .3, w: 1.8 }), ...[...m.keys()].map((key, i) => Box(`r${r}${key}`, -3.1 + i * g + g / 2, y, -.5, key, 'n', { w: g - .12, h: .62, d: .5, top: false, note: true, ...(x !== undefined && r === k && key === f(x) ? { told: tone } : {}) })), x !== undefined && Text(`q${r}`, 5.6, y + .15, -.5, f(x), r === 0 ? 'y' : 'm', { size: .4, w: 1.2, ...(r === k ? { told: tone } : {}) })]; }),
+      x !== undefined && Box('q', -1.4, .1, .4, x, 'y', { w: .8 + x.length * .26, h: .6, d: .7, top: false }), x !== undefined && k >= 0 && Box('a', 2, .1, .4, rowsOf[k][2].get(rowsOf[k][3](x)), rowsOf[k][1], { w: .8 + x.length * .26, h: .6, d: .7, top: false, tell: true }), x !== undefined && k >= 0 && Link('go', 'q', 'a', rowsOf[k][1], { tell: true, flow: true, bend: .01 }),
+      ...out.slice(-7).map((o, i) => { const j = Math.max(0, out.length - 7) + i; return Box(`o${j}`, X(i, 7, 1.55), 0, 2.9, o || '""', o ? 'n' : 'r', { w: 1.42, h: .42, d: .55, top: false, note: true }); }),
+    ]; };
+    S.push({ s: scene(), v: { words: u.length }, l: 'init', c: 'n', t: tr('Three books, three glasses', 'Teen books, teen chashme'), m: tr('Each book holds the words as they look through these glasses.', 'Har book mein words waise jaise us chashme se dikhte hain.') });
+    q.forEach((x) => { const k = kind(x), a = k < 0 ? '' : rowsOf[k][2].get(rowsOf[k][3](x)); S.push({ s: scene(x), v: { query: x, result: a || '""' }, l: k < 0 ? ['take', 'star'] : ['take', ['exact', 'low', 'star'][k]], c: k < 0 ? 'r' : 'gap'[k], p: k < 0 ? 3 : k, t: k < 0 ? tr(`"${x}": nothing fits`, `"${x}": kuch fit nahi`) : tr(`"${x}" → "${a}"`, `"${x}" → "${a}"`), m: k < 0 ? tr(`Even "${blur(x)}" is in no book.`, `"${blur(x)}" bhi kisi book mein nahi.`) : [tr('It is in the list exactly like this.', 'List mein exactly aise hi hai.'), tr(`Without capitals it is "${low(x)}". The first word that looks so is "${a}".`, `Capital ke bina "${low(x)}". Aisa dikhne wala pehla word "${a}".`), tr(`With stars it is "${blur(x)}". The first word that looks so is "${a}".`, `Star ke saath "${blur(x)}". Aisa dikhne wala pehla word "${a}".`)][k] }); out.push(a); });
+    S.push({ s: scene(), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr('All queries are corrected', 'Saari queries sahi'), m: tr('At most three looks per query.', 'Har query par max teen nazar.') });
+    return S;
+  },
+  unit: tr('words compared', 'words compare kiye'),
+  slow: { name: tr('Go through the list three times', 'List teen baar dekho'), big: 'O(q · n)', grow: (n) => 3 * n, count: ({ w, q }) => 3 * w.length * q.length },
+  fast: { name: tr('Three books', 'Teen books'), big: 'O(n + q)', grow: () => 3, count: ({ w, q }) => w.length + 3 * q.length },
+  why: tr('The list is read once. After that its length does not matter.', 'List ek baar padhi. Uske baad length se farak nahi.'),
+});
+</script>
+</body>
+</html>

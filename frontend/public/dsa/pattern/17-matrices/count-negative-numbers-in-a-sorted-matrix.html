@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Negative Numbers in a Sorted Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Negative Numbers in a Sorted Matrix', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('Rows and columns get smaller to the right and downwards. How many numbers are negative?', 'Rows right ki taraf aur columns neeche ki taraf chhote hote hain. Kitne numbers negative hain?'),
+  idea: {
+    title: tr('The shore line', 'Paani ka kinara'),
+    story: tr('Think of heights on a beach. At the top left is dry land, at the bottom right is the sea. Between them runs one shore line, and it looks like a staircase: a row further down is never drier. So walk along the shore. Go row by row and push the line to the left while the number is negative. Everything on the right of the line is under water. You never push the line back.', 'Beach ki heights socho. Top left mein sookhi zameen, bottom right mein samundar. Beech mein ek kinara hai jo seedhi jaisa dikhta hai: neeche ki row kabhi zyada sookhi nahi hoti. To kinare par chalo. Row by row jao aur jab tak number negative hai, line left khiskao. Line ke right mein sab paani ke neeche hai. Line kabhi wapas nahi jati.'),
+    map: [[tr('The shore line', 'Kinara'), '<b class="ty">c</b>'], [tr('Negative?', 'Negative?'), tr('<b class="tb">c--</b>, line goes left', '<b class="tb">c--</b>, line left')], [tr('Under water in this row', 'Is row mein paani ke neeche'), '<b class="tg">n - c</b>']],
+    trick: tr('The next row starts <b>where the last one stopped</b>. All its negatives above are negative here too.', 'Agli row <b>wahin se</b> shuru hoti hai jahan pichhli ruki. Upar jo negative the, yahan bhi hain.'),
+    when: [tr('Rows and columns are both sorted', 'Rows aur columns dono sorted'), tr('Count everything beyond a border', 'Border ke paar sab ginna'), tr('The border only moves one way', 'Border ek hi taraf chalta hai')],
+    trap: tr('starting again at the right end in <b>every row</b>. That is m · n steps in the worst case.', '<b>har row</b> mein right end se dobara shuru karna. Worst case mein m · n steps.'),
+  },
+  legend: [['a', tr('Land (0 or more)', 'Zameen (0 ya zyada)')], ['b', tr('Water (negative)', 'Paani (negative)')], ['y', tr('Shore line', 'Kinara')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many numbers in the yellow row are under water?', 'Peeli row mein kitne numbers paani ke neeche hain?'),
+  inputs: [{ key: 'grid', label: tr('Falling grid, rows with commas (up to 5 × 6)', 'Ghatta hua grid, rows comma se (5 × 6 tak)'), value: '9 6 4 2 -1, 7 5 1 -2 -3, 3 1 -1 -4 -5, 2 -1 -2 -6 -8' }],
+  parse(r) {
+    const g = table(r.grid, 'grid', 5, 6, -100, 100);
+    if (g.some((q, i) => q.some((v, j) => (j && q[j - 1] < v) || (i && g[i - 1][j] < v)))) throw bad('Each row must fall to the right and each column downwards.', 'Har row right ki taraf aur har column neeche ghatna chahiye.');
+    return { g };
+  },
+  random() { const m = rand(3, 5), n = rand(4, 6), g = times(m, () => times(n, () => 0)); g.forEach((q, i) => q.forEach((_, j) => { q[j] = Math.min(j ? q[j - 1] : 12, i ? g[i - 1][j] : 12) - rand(0, 3); })); return { grid: g.map((q) => q.join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .76 }, pace: 2300,
+  code: `
+int countNegatives(int[][] grid) {
+    int n = grid[0].length, count = 0;
+    int c = n;     // the shore line      //@init
+    for (int[] row : grid) {
+        while (c > 0 && row[c - 1] < 0)   //@row
+            c--;                          //@row
+        count += n - c;                   //@row
+    }
+    return count;                         //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, Z = 1.08, B = Board(m, n, { size: Z, x: -.4 }), cut = []; let c = n, count = 0;
+    const edge = (j) => B.at(0, 0)[0] - Z / 2 + j * Z;
+    const scene = (now, to) => [
+      ...B.cells((i, j) => { const done = i < cut.length, wet = done && j >= cut[i]; return [g[i][j], wet ? 'b' : done ? 'a' : i === now ? 'y' : 'n', { h: wet ? .1 : .42, ...(i === now ? { told: j >= to ? 'b' : 'a' } : {}) }]; }),
+      ...cut.map((k, i) => Box(`e${i}`, edge(k), 0, B.at(i, 0)[1], null, 'y', { w: .08, d: Z, h: .6, note: true })), ...cut.slice(1).flatMap((k, i) => (k < cut[i] ? [Box(`f${i}`, (edge(k) + edge(cut[i])) / 2, 0, B.at(i, 0)[1] + Z / 2, null, 'y', { w: (cut[i] - k) * Z, d: .08, h: .6, note: true })] : [])),
+      now != null && Box('line', edge(c), 0, B.at(now, 0)[1], null, 'y', { w: .08, d: Z, h: .6, note: true }), now != null && to < c && Link('push', [edge(c), .75, B.at(now, 0)[1]], [edge(to), .75, B.at(now, 0)[1]], 'y', { flow: true, tell: true }),
+      ...cut.map((k, i) => Text(`k${i}`, edge(n) + .75, .1, B.at(i, 0)[1], n - k, 'b', { size: .5 })), Text('sum', edge(n) + .75, .1, B.at(m - 1, 0)[1] + 1.15, `= ${count}`, 'g', { size: .5, w: 1 }),
+    ];
+    S.push({ s: scene(), v: { c, count }, l: 'init', c: 'n', t: tr('The shore line starts at the right end', 'Kinara right end se shuru hota hai'), m: tr('Nothing is under water yet. We go down row by row.', 'Abhi kuch paani ke neeche nahi. Hum row by row neeche jaate hain.') });
+    g.forEach((q, i) => {
+      let to = c; while (to > 0 && q[to - 1] < 0) to--; const k = n - to, moved = c - to, before = count;
+      S.push({ s: scene(i, to), v: { row: i, c: to, count: count + k }, e: `${before} + ${chip(k, 'b')} = ${chip(before + k, 'g')}`, l: 'row', c: k ? 'b' : 'a', ...Guess(k, n - c === k ? k + 1 : n - c, n - k), t: k ? tr(`Row ${i}: ${k} under water`, `Row ${i}: ${k} paani ke neeche`) : tr(`Row ${i} is completely dry`, `Row ${i} poori sookhi hai`), m: moved ? tr(`The line moves ${moved} to the left. Everything on its right is negative.`, `Line ${moved} left khisakti hai. Uske right mein sab negative hai.`) : k ? tr(`${to ? `${q[to - 1]} is not negative, so the line stays.` : 'The line is at the left end already.'} One look was enough.`, `${to ? `${q[to - 1]} negative nahi, isliye line wahin rehti hai.` : 'Line pehle se left end par hai.'} Ek nazar kaafi thi.`) : tr(`Even the last number, ${q[n - 1]}, is not negative.`, `Aakhri number ${q[n - 1]} bhi negative nahi hai.`) });
+      cut.push(to); count += k; c = to;
+    });
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} number${count === 1 ? ' is' : 's are'} negative`, `${count} number negative hain`), m: tr('The yellow line is the staircase between land and water.', 'Peeli line zameen aur paani ke beech ki seedhi hai.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Look at every number', 'Har number dekho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Walk along the shore', 'Kinare par chalo'), big: 'O(m + n)', grow: (n) => 2 * n, count({ g }) { let c = g[0].length, k = 0; g.forEach((q) => { while (c > 0 && q[c - 1] < 0) { c--; k++; } if (c) k++; }); return k; } },
+  why: tr('The line moves left at most n times in total, plus one look per row.', 'Line kul milakar n baar hi left jati hai, aur har row mein ek nazar.'),
+});
+</script>
+</body>
+</html>

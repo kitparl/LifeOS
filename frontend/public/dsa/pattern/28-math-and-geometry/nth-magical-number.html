@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nth Magical Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Nth Magical Number', time: 'O(log(n · min(a, b)))', space: 'O(1)',
+  problem: tr('A number is magical if a or b divides it. Find the n-th magical number.', 'Number magical hai agar a ya b usko divide kare. n-th magical number dhoondo.'),
+  idea: {
+    title: tr('Do not list them, count them', 'List mat banao, gino'),
+    story: tr('Two frogs jump along a ruler, one with steps of a, the other with steps of b. For any point x you know at once how many marks lie up to there: x / a from the first, x / b from the second. Marks where both land are counted twice, so take them off once: x / lcm. The count only grows with x. So search the first x whose count reaches n by halving.', 'Do mendhak ruler par koodte hain, ek a ke steps se, doosra b ke. Kisi bhi point x tak kitne nishaan hain turant pata: pehle ke x / a, doosre ke x / b. Jahan dono utarte hain woh do baar gine, to ek baar hatao: x / lcm. Count x ke saath sirf badhta hai. To halving se pehla x dhoondo jiska count n tak pahunche.'),
+    map: [[tr('Marks up to x', 'x tak nishaan'), '<b class="ta">x/a + x/b − x/lcm</b>'], [tr('Enough marks?', 'Nishaan kaafi?'), '<b class="ty">count ≥ n</b>'], [tr('Halve', 'Aadha karo'), tr('<b class="tg">binary search on x</b>', '<b class="tg">x par binary search</b>')]],
+    trick: tr('The answer is at most <b>n · min(a, b)</b>: one frog alone gets there.', 'Answer zyada se zyada <b>n · min(a, b)</b>: ek mendhak akela wahan pahunchta hai.'),
+    when: [tr('The n-th of a huge sequence', 'Bahut badi sequence ka n-th'), tr('Counting is easy, listing is not', 'Ginna aasaan, list banana nahi')],
+    trap: tr('using a · b instead of the <b>lcm</b>. For 4 and 6 both land on 12 already, not only on 24.', '<b>lcm</b> ki jagah a · b lena. 4 aur 6 mein dono 12 par hi milte hain, sirf 24 par nahi.'),
+  },
+  legend: [['a', tr('Multiples of a', 'a ke multiples')], ['b', tr('Multiples of b', 'b ke multiples')], ['p', tr('Both', 'Dono')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Are there enough marks up to x?', 'Kya x tak kaafi nishaan hain?'),
+  choices: [[tr('Yes, go left', 'Haan, left'), null, 'g'], [tr('No, go right', 'Nahi, right'), null, 'r']],
+  inputs: [{ key: 'n', label: tr('n (1 to 20)', 'n (1 se 20)'), value: '9' }, { key: 'a', label: tr('a (2 to 12)', 'a (2 se 12)'), value: '4' }, { key: 'b', label: tr('b (2 to 12)', 'b (2 se 12)'), value: '6' }],
+  parse(r) { const i = { n: int(r.n, 'n', 1, 20), a: int(r.a, 'a', 2, 12), b: int(r.b, 'b', 2, 12) }; if (i.n * Math.min(i.a, i.b) > 60) throw bad('n · min(a, b) can be at most 60 here.', 'Yahan n · min(a, b) zyada se zyada 60.'); return i; },
+  random() { const a = rand(2, 9), b = rand(2, 9); return { n: String(rand(3, Math.min(20, Math.floor(60 / Math.min(a, b))))), a: String(a), b: String(b) }; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2400,
+  code: `
+public int nthMagicalNumber(int n, int a, int b) {
+    long lcm = (long) a / gcd(a, b) * b;  //@lcm
+    long lo = 1, hi = (long) n * Math.min(a, b); //@range
+    while (lo < hi) {
+        long x = (lo + hi) / 2;           //@mid
+        long count = x / a + x / b - x / lcm; //@count
+        if (count >= n) hi = x;           //@left
+        else lo = x + 1;                  //@right
+    }
+    return (int) (lo % 1_000_000_007);    //@done
+}
+private int gcd(int a, int b) {
+    return b == 0 ? a : gcd(b, a % b);
+}`,
+  run({ n, a, b }) {
+    const S = [], gcd = (x, y) => (y ? gcd(y, x % y) : x), lcm = (a / gcd(a, b)) * b, top = n * Math.min(a, b), W = 10, at = (x) => -W / 2 + (x / top) * W, cnt = (x) => Math.floor(x / a) + Math.floor(x / b) - Math.floor(x / lcm); let lo = 1, hi = top;
+    const scene = (o = {}) => { const marks = times(top, (i) => i + 1).filter((v) => v % a === 0 || v % b === 0), few = marks.length < 19; return [
+      Box('ruler', 0, 1.35, 0, '', 'n', { w: W + .2, h: .1, d: .4 }), !o.free && Box('range', (at(lo) + at(hi)) / 2, .7, 0, '', 'y', { w: Math.max(.12, at(hi) - at(lo)), h: .12, d: .4 }), !o.free && Text('lo', at(lo), .25, 0, lo, 'y', { size: .34 }), !o.free && hi - lo > top / 12 && Text('hi', at(hi), .25, 0, hi, 'y', { size: .34 }),
+      ...marks.map((v) => { const A = v % a === 0, B = v % b === 0, c = A && B ? 'p' : A ? 'a' : 'b', dim = o.x !== undefined && v > o.x; return Box(`m${v}`, at(v), B && !A ? 1 : 1.45, 0, '', c, { w: .1, h: A && B ? .75 : .45, d: .3, o: dim ? .2 : 1 }); }), ...(few ? marks.map((v) => Text(`t${v}`, at(v), v % a ? .88 : v % lcm ? 2.05 : 2.35, 0, v, v % lcm ? (v % a ? 'b' : 'a') : 'p', { size: .26, o: o.x !== undefined && v > o.x ? .3 : 1 })) : []),
+      o.x !== undefined && Box('x', at(o.x), 3, 0, `x = ${o.x}`, o.end || 'y', { w: 1.5, h: .55, d: .5, top: false }), o.x !== undefined && Link('xl', 'x', [at(o.x), 1.4, .3], o.end || 'y', { bend: .01 })]; };
+    S.push({ s: scene({ free: true }), v: { a, b, lcm }, l: 'lcm', c: 'n', t: tr(`Marks of ${a} above, marks of ${b} below`, `${a} ke nishaan upar, ${b} ke neeche`), m: tr(`Both meet at every ${lcm}, their least common multiple.`, `Dono har ${lcm} par milte hain, yeh inka lcm.`) });
+    S.push({ s: scene(), v: { lo, hi }, l: 'range', c: 'n', t: tr(`The answer lies between 1 and ${top}`, `Answer 1 aur ${top} ke beech`), m: tr(`${Math.min(a, b)} alone makes ${n} marks up to ${top}.`, `${Math.min(a, b)} akela ${top} tak ${n} nishaan banata hai.`) });
+    while (lo < hi) { const x = Math.floor((lo + hi) / 2), c = cnt(x), ok = c >= n, sc = scene({ x }); S.push({ s: sc, v: { x, count: c, n }, e: `${chip(Math.floor(x / a), 'a')} + ${chip(Math.floor(x / b), 'b')} − ${chip(Math.floor(x / lcm), 'p')} = ${c}`, l: ['mid', 'count', ok ? 'left' : 'right'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, q: tr(`We need ${n} marks. Are there enough up to ${x}?`, `${n} nishaan chahiye. ${x} tak kaafi hain?`), t: tr(`Up to ${x} there are ${c} marks`, `${x} tak ${c} nishaan`), m: ok ? tr(`At least ${n}: the answer is ${x} or smaller.`, `Kam se kam ${n}: answer ${x} ya chhota.`) : tr(`Fewer than ${n}: the answer is larger than ${x}.`, `${n} se kam: answer ${x} se bada.`) }); if (ok) hi = x; else lo = x + 1; }
+    S.push({ s: scene({ x: lo, end: 'g' }), v: { answer: lo }, l: 'done', c: 'g', t: tr(`Magical number ${n} is ${lo}`, `Magical number ${n} hai ${lo}`), m: tr('The first x that reaches the count lies exactly on a mark.', 'Pehla x jo count tak pahunche, bilkul ek nishaan par hota hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Go through all numbers', 'Saare numbers dekho'), big: 'O(n · min(a, b))', grow: (n) => 5 * n, count({ n, a, b }) { let c = 0, x = 0; while (c < n) { x++; if (x % a === 0 || x % b === 0) c++; } return x; } },
+  fast: { name: tr('Count and halve', 'Gino aur aadha karo'), big: 'O(log n)', grow: (n) => Math.log2(5 * n + 1), count: ({ n, a, b }) => Math.ceil(Math.log2(n * Math.min(a, b))) },
+  why: tr('For n = one billion about 45 halvings are enough.', 'n = 1 arab ke liye lagbhag 45 halvings kaafi.'),
+});
+</script>
+</body>
+</html>

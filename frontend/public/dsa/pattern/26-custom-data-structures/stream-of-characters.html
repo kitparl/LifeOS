@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stream of Characters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Stream of Characters', time: 'O(L) per letter', space: 'O(letters)',
+  problem: tr('Letters arrive one by one. After each one: does the text end with one of the words?', 'Letters ek ek karke aate hain. Har ek ke baad: kya text kisi word par khatam hota hai?'),
+  idea: {
+    title: tr('Read backwards from the newest', 'Naye letter se ulta padho'),
+    story: tr('You hear a voice spelling letters and must shout as soon as one of your words was just finished. Where did the word begin? You do not know. But you know where it ends: right now. So read backwards from the newest letter. For that, all words are stored backwards in a trie. "cat" becomes the way t, a, c. If the way ends, no word fits.', 'Koi letters bol raha hai aur tumhe chillana hai jaise hi tumhara koi word poora ho. Word shuru kahan hua? Pata nahi. Par khatam kahan hota hai pata hai: abhi. To naye letter se ulta padho. Iske liye saare words trie mein ulte rakhe hain. "cat" banta hai raasta t, a, c. Raasta khatam to koi word nahi.'),
+    map: [[tr('Words stored backwards', 'Words ulte rakhe'), '<b class="ta">trie</b>'], [tr('What was heard', 'Jo suna'), '<b class="ty">stream</b>'], [tr('End of a word on the way', 'Raaste mein word ka end'), '<b class="tg">true</b>']],
+    trick: tr('The end is known, the start is not. So <b>turn everything around</b>.', 'End pata hai, start nahi. To <b>sab ulta kar do</b>.'),
+    when: [tr('Suffix of a growing text', 'Badhte text ka suffix'), tr('Many words at the same time', 'Ek saath bahut words')],
+    trap: tr('keeping the <b>whole</b> stream. Letters older than the longest word are never needed.', '<b>poori</b> stream rakhna. Sabse lambe word se purane letters kabhi nahi chahiye.'),
+  },
+  legend: [['y', tr('Walk backwards', 'Ulta chalna')], ['a', tr('Cube: a word is complete', 'Cube: word poora')], ['g', tr('Found', 'Mila')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Does a word end here?', 'Kya yahan koi word khatam hota hai?'),
+  inputs: [{ key: 'words', label: tr('Words (1 to 5)', 'Words (1 se 5)'), value: 'cat, at, dog, do', wide: true }, { key: 'stream', label: tr('Stream of letters (up to 12)', 'Letters ki stream (12 tak)'), value: 'scatdoga', wide: true }],
+  parse(r) { const w = r.words.split(',').map((x) => x.trim()).filter(Boolean); if (!w.length || w.length > 5 || w.some((x) => !/^[a-z]{1,5}$/.test(x))) throw bad('Use 1 to 5 words with 1 to 5 small letters.', '1 se 5 words, 1 se 5 small letters ke.'); return { w: [...new Set(w)], s: letters(r.stream, 'Stream', 1, 12) }; },
+  random() { const w = shuffle(['cat', 'at', 'tea', 'eat', 'dog', 'do', 'go', 'ten', 'net']).slice(0, 4); let s = 'x'; while (s.length < 8) s += Math.random() < .7 ? w[rand(0, 3)] : 'eatdog'[rand(0, 5)]; return { words: w.join(', '), stream: s.slice(0, 11) }; },
+  cam: { yaw: -.07, pitch: .22 }, pace: 2400,
+  code: `
+class StreamChecker {
+    static class Node { Node[] next = new Node[26]; boolean end; }
+    Node root = new Node();
+    StringBuilder stream = new StringBuilder();
+
+    public StreamChecker(String[] words) {
+        for (String w : words) {
+            Node node = root;                        //@build
+            for (int i = w.length() - 1; i >= 0; i--) { //@build
+                int c = w.charAt(i) - 'a';           //@build
+                if (node.next[c] == null) node.next[c] = new Node();
+                node = node.next[c];                 //@build
+            }
+            node.end = true;                         //@build
+        }
+    }
+    public boolean query(char letter) {
+        stream.append(letter);                       //@add
+        Node node = root;                            //@walk
+        for (int i = stream.length() - 1; i >= 0; i--) { //@walk
+            node = node.next[stream.charAt(i) - 'a']; //@walk
+            if (node == null) return false;          //@stop
+            if (node.end) return true;               //@hit
+        }
+        return false;                                //@over
+    }
+}`,
+  run({ w, s }) {
+    const S = [], rev = w.map((x) => [...x].reverse().join('')), ways = new Set(['', ...rev.flatMap((x) => times(x.length, (i) => x.slice(0, i + 1)))]), res = [], g = fit(s.length, 10, 1);
+    const scene = (n, path = null, hit) => [
+      ...Trie(rev, (p) => { const on = path !== null && p && path.startsWith(p); return ['', p].includes('x') ? null : [on ? 'n' : rev.includes(p) ? 'a' : 'n', { end: rev.includes(p), ...(on ? { told: p === path && hit ? 'g' : 'y' } : { o: path === null || p === '' ? 1 : .5 }) }]; }, { y: 2.1, high: 3.1, edge: (p) => (path && path.startsWith(p) ? ['y', { flow: true }] : ['m']) }),
+      ...Chars('c', s, (v, i) => (i < n ? [i === n - 1 ? 'y' : 'n', path && i >= n - path.length ? { told: hit ? 'g' : 'y' } : {}] : null), { z: 1, gap: g, h: .55, top: false }).filter(Boolean).map((b) => ({ ...b, y: b.y + .55 })), ...Replies(res.map((v) => (v ? '✓' : '✗')), { z: 2.5 }),
+    ];
+    S.push({ s: scene(0), v: { words: w.length }, l: 'build', c: 'n', t: tr('All words, stored backwards', 'Saare words, ulte rakhe'), m: tr(`From the top: ${rev.map((x, i) => `${x} is ${w[i]}`).slice(0, 3).join(', ')}. A cube means: a word is complete.`, `Upar se: ${rev.map((x, i) => `${x} matlab ${w[i]}`).slice(0, 3).join(', ')}. Cube matlab: word poora.`) });
+    for (let i = 0; i < s.length; i++) {
+      let p = '', hit = false, j = i; for (; j >= 0; j--) { if (!ways.has(p + s[j])) break; p += s[j]; if (rev.includes(p)) { hit = true; break; } }
+      S.push({ s: scene(i + 1, p, hit), v: { call: `query(${s[i]})`, way: p || '–', result: hit }, l: ['add', 'walk', hit ? 'hit' : j >= 0 ? 'stop' : 'over'], c: hit ? 'g' : 'n', ch: [['true'], ['false']], p: hit ? 0 : 1, t: hit ? tr(`"${[...p].reverse().join('')}" was just finished`, `"${[...p].reverse().join('')}" abhi poora hua`) : p ? tr(`Backwards ${p}: no word ends`, `Ulta ${p}: koi word poora nahi`) : tr(`No word ends with ${s[i]}`, `Koi word ${s[i]} par khatam nahi`), m: hit ? tr(`From the newest letter back: ${[...p].join(', ')}. The way leads to a cube.`, `Naye letter se ulta: ${[...p].join(', ')}. Raasta cube tak jata hai.`) : j >= 0 ? tr(`${p ? `After ${p} ` : 'At the root '}there is no way with ${s[j]}. So we stop at once.`, `${p ? `${p} ke baad ` : 'Root par '}${s[j]} ka raasta nahi. To turant ruko.`) : tr('The stream is not long enough yet.', 'Stream abhi itni lambi nahi.') }); res.push(hit);
+    }
+    S.push({ s: scene(s.length), v: { answer: `[${res.join(', ')}]` }, l: 'build', c: 'g', t: tr('One short walk per letter', 'Har letter par ek chhoti walk'), m: tr(`Each walk is at most ${Math.max(...w.map((x) => x.length))} letters long, however long the stream gets.`, `Har walk zyada se zyada ${Math.max(...w.map((x) => x.length))} letters, stream kitni bhi lambi ho.`) });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Check each word on its own', 'Har word alag check karo'), big: 'O(words · L)', grow: (n) => 3 * n, count: ({ w, s }) => [...s].reduce((k, _, i) => k + w.reduce((a, x) => a + Math.min(x.length, i + 1), 0), 0) },
+  fast: { name: tr('Trie, read backwards', 'Trie, ulta padho'), big: 'O(L)', grow: () => 4, count({ w, s }) { const rev = w.map((x) => [...x].reverse().join('')); let k = 0; for (let i = 0; i < s.length; i++) { let p = ''; for (let j = i; j >= 0; j--) { p += s[j]; k++; if (!rev.some((x) => x.startsWith(p)) || rev.includes(p)) break; } } return k; } },
+  why: tr('One walk checks all words together, since shared endings share a way.', 'Ek walk saare words saath check karti hai, kyunki same endings ka raasta same.'),
+});
+</script>
+</body>
+</html>

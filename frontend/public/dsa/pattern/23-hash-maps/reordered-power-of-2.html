@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reordered Power of 2 · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reordered Power of 2', time: 'O(log² n)', space: 'O(1)',
+  problem: tr('Can you reorder the digits of n so that a power of 2 comes out? A zero may not stand in front.', 'Kya n ke digits ka order badalkar 2 ki power ban sakti hai? Aage zero nahi.'),
+  idea: {
+    title: tr('Compare bags, not orders', 'Bag compare karo, order nahi'),
+    story: tr('Trying all orders of the digits is endless work. Turn it around: there are only 30 powers of 2 up to a billion. Put the digits of n in a bag, and the digits of each power in a bag too. If two bags hold the same digits equally often, then n can be reordered into this power. The order does not matter any more. And only powers with the same number of digits come into question.', 'Digits ke saare order try karna endless kaam hai. Ulta socho: ek arab tak 2 ki sirf 30 powers hain. n ke digits ek bag mein, har power ke digits bhi bag mein. Do bags mein same digits utni hi baar hon to n ko us power mein badal sakte hain. Order ab matter nahi. Aur sirf utne hi digits wali powers dekhni hain.'),
+    map: [[tr('Bag of n', 'n ka bag'), '<b class="ta">sorted digits</b>'], [tr('Bags of the powers', 'Powers ke bags'), '<b class="tb">1 &lt;&lt; i</b>'], [tr('Same bag', 'Same bag'), '<b class="tg">return true</b>']],
+    trick: tr('<b>Sorting the digits</b> gives each bag one clear name: 46 and 64 both become "46".', '<b>Digits sort karo</b> to har bag ka ek naam: 46 aur 64 dono "46".'),
+    when: [tr('"In any order"', '"Kisi bhi order mein"'), tr('Few targets, many orders', 'Kam targets, bahut orders')],
+    trap: tr('no need to check zeros in front: powers of 2 <b>never start with 0</b>.', 'aage zero check nahi chahiye: 2 ki powers <b>0 se shuru nahi</b> hoti.'),
+  },
+  legend: [['a', tr('Digits of n', 'n ke digits')], ['b', tr('A power of 2', '2 ki power')], ['g', tr('Same bag', 'Same bag')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('Do both bags hold the same digits?', 'Kya dono bags mein same digits hain?'),
+  choices: [['Same', '', 'g'], ['Different', '', 'r']],
+  inputs: [{ key: 'n', label: tr('Number (1 to 1,000,000,000)', 'Number (1 se 1,000,000,000)'), value: '821' }],
+  parse: (r) => ({ n: int(r.n, 'Number', 1, 1000000000) }),
+  random() { let s; do s = Math.random() < .6 ? shuffle([...String(2 ** rand(4, 20))]).join('') : String(rand(10, 9999)); while (s[0] === '0'); return { n: s }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2300,
+  code: `
+boolean reorderedPowerOf2(int n) {
+    String bag = sortDigits(n);                  //@bag
+    for (int i = 0; i < 31; i++)                 //@power
+        if (sortDigits(1 << i).equals(bag))      //@same
+            return true;                         //@yes
+    return false;                                //@no
+}
+
+String sortDigits(int x) {
+    char[] c = String.valueOf(x).toCharArray();  //@bag
+    Arrays.sort(c);                              //@bag
+    return new String(c);                        //@bag
+}`,
+  run({ n }) {
+    const S = [], s = String(n), sort = (x) => [...String(x)].sort().join(''), bag = sort(n), cand = times(31, (i) => 2 ** i).filter((x) => String(x).length === s.length), cnt = (t, d) => [...String(t)].filter((c) => +c === d).length, tall = Math.max(...times(10, (d) => Math.max(cnt(n, d), ...cand.map((x) => cnt(x, d))))), h = Math.min(.42, 1.1 / tall); let hit = null;
+    const bars = (id, t, y, tone, o) => times(10).flatMap((d) => times(cnt(t, d)).map((k) => Box(`${id}${d}_${k}`, X(d, 10, 1), y + k * h, -.4, '', tone, { w: .74, h: h - .06, d: .5, note: true, ...(o ? o(d) : {}) })));
+    const scene = (x) => [
+      ...times(10).map((d) => Text(`d${d}`, X(d, 10, 1), 1.72, -.4, d, 'm', { size: .4, w: .7 })), ...bars('n', n, 2.35, 'a'), Text('N', X(0, 10, 1) - 1, 2.5, -.4, n, 'a', { size: .36, w: 1.5 }),
+      ...(x === undefined ? [] : [...bars('p', x, .3, x === hit ? 'g' : 'b', (d) => (sort(x) === bag ? { told: 'g' } : cnt(x, d) !== cnt(n, d) ? { told: 'r' } : {})), Text('P', X(0, 10, 1) - 1, .45, -.4, x, 'b', { size: .36, w: 1.5 })]),
+      ...cand.map((c, i) => Box(`c${c}`, X(i, cand.length, Math.min(2.1, 11 / cand.length)), 0, 2.2, c, c === hit ? 'g' : c === x ? 'y' : 'n', { w: Math.min(1.95, 11 / cand.length - .15), h: .5, d: .5, top: false, note: true })),
+    ];
+    S.push({ s: scene(), v: { digits: s.length, powers: cand.length }, l: 'bag', c: 'n', t: tr(`The bag of ${n}: ${bag}`, `${n} ka bag: ${bag}`), m: tr(`${cand.length} powers of 2 have ${s.length} digit${s.length > 1 ? 's' : ''}. All others cannot fit.`, `2 ki ${cand.length} powers mein ${s.length} digits. Baaki fit nahi ho sakti.`) });
+    for (const x of cand) { const ok = sort(x) === bag, d = ok ? 0 : times(10).find((q) => cnt(x, q) !== cnt(n, q)); S.push({ s: scene(x), v: { power: x, bag: sort(x) }, l: ok ? ['power', 'same', 'yes'] : ['power', 'same'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${x} has the same bag`, `${x} ka bag same hai`) : tr(`${x} does not fit`, `${x} fit nahi`), m: ok ? tr(`Both are ${bag} when sorted.`, `Sort karne par dono ${bag}.`) : tr(`The digit ${d}: ${cnt(n, d)} in ${n}, but ${cnt(x, d)} in ${x}.`, `Digit ${d}: ${n} mein ${cnt(n, d)}, par ${x} mein ${cnt(x, d)}.`) }); if (ok) { hit = x; break; } }
+    S.push({ s: scene(hit ?? undefined), v: { answer: !!hit }, l: hit ? 'yes' : 'no', c: hit ? 'g' : 'r', t: hit ? tr(`Yes: ${n} → ${hit}`, `Haan: ${n} → ${hit}`) : tr('No power of 2 fits', '2 ki koi power fit nahi'), m: hit ? tr(`${hit} = 2^${Math.log2(hit)}.`, `Yaani ${hit} = 2^${Math.log2(hit)}.`) : tr(`None of the ${cand.length} bags is the same.`, `${cand.length} bags mein se koi same nahi.`) });
+    return S;
+  },
+  unit: tr('numbers tested', 'numbers test kiye'),
+  slow: { name: tr('Try all orders of the digits', 'Digits ke saare order try'), big: 'O(d!)', grow: (n) => Math.min(1e9, times(Math.ceil(Math.log2(n + 1))).reduce((p, i) => p * (i + 1), 1)), count: ({ n }) => times(String(n).length).reduce((p, i) => p * (i + 1), 1) },
+  fast: { name: tr('Compare bags', 'Bags compare'), big: 'O(log n)', grow: (n) => Math.log2(n + 1), count: (_, S) => S.length - 2 },
+  why: tr('The code goes over all 31 powers. The lesson skips the ones with another length.', 'Code saari 31 powers dekhta hai. Lesson alag length wali chhod deta hai.'),
+});
+</script>
+</body>
+</html>

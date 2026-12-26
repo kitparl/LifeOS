@@ -40,7 +40,10 @@ void nextPermutation(int[] nums) {
     int lo = i + 1, hi = n - 1;
     while (lo < hi)
         swap(nums, lo++, hi--);       //@rev
-}                                     //@done`,
+}                                     //@done
+void swap(int[] a, int i, int j) {
+    int t = a[i]; a[i] = a[j]; a[j] = t;
+}`,
   run({ nums }) {
     const S = [], n = nums.length, a = [...nums], ord = a.map((_, i) => i), mn = Math.min(...a), sp = Math.max(1, Math.max(...a) - mn), h = (i) => .7 + ((a[i] - mn) / sp) * 1.1; let i = n - 2, j = -1, piv = -1, tail = false;
     const swap = (p, q) => { [a[p], a[q]] = [a[q], a[p]]; [ord[p], ord[q]] = [ord[q], ord[p]]; };

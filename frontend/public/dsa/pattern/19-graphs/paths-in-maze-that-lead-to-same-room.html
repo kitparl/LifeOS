@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paths in Maze That Lead to Same Room · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Paths in Maze That Lead to Same Room', time: 'O(e · n)', space: 'O(e)',
+  problem: tr('How many triangles of rooms are there: three rooms, all joined to each other?', 'Kitne triangles hain: teen rooms jo sab aapas mein jude hon?'),
+  idea: {
+    title: tr('A friend in common', 'Common dost'),
+    story: tr('Two people become friends. Do they already have a friend in common? Then the three form a triangle, right at this moment. So build the maze corridor by corridor. Before you add a corridor between a and b, count the rooms that are joined to both. Each one closes a new triangle. A triangle is counted once, when its last corridor is built.', 'Do log dost bante hain. Kya unka pehle se koi common dost hai? To teeno isi pal triangle ban gaye. Maze ko ek ek corridor karke banao. a aur b ke beech corridor lagane se pehle gino ki kaunse rooms dono se jude hain. Har ek naya triangle banata hai. Har triangle ek hi baar gina jata hai, apne aakhri corridor par.'),
+    map: [[tr('Rooms next to a', 'a ke padosi'), '<b class="ta">near[a]</b>'], [tr('Next to b as well', 'b ke bhi padosi'), '<b class="tg">near[b].contains(c)</b>'], [tr('One new triangle each', 'Har ek naya triangle'), '<b class="ty">count++</b>']],
+    trick: tr('Count <b>before</b> you add the corridor. Then every triangle appears exactly once.', 'Corridor jodne se <b>pehle</b> gino. Phir har triangle exactly ek baar aata hai.'),
+    when: [tr('Count triangles', 'Triangles ginna'), tr('Common neighbours of two nodes', 'Do nodes ke common padosi'), tr('Edges can come one by one', 'Edges ek ek karke aa sakte hain')],
+    trap: tr('counting over the finished maze. There each triangle is found <b>three times</b>, once per corridor.', 'poore maze par ginna. Wahan har triangle <b>teen baar</b> milta hai, har corridor par ek baar.'),
+  },
+  legend: [['y', tr('New corridor', 'Naya corridor')], ['g', tr('Joined to both', 'Dono se juda')]],
+  badge: (i) => ['CORRIDORS', i.e.length],
+  ask: tr('How many triangles does this corridor close?', 'Yeh corridor kitne triangles banata hai?'),
+  inputs: [{ key: 'n', label: tr('Number of rooms (2 to 8)', 'Kitne rooms (2 se 8)'), value: '5' }, { key: 'corridors', label: tr('Corridors a-b (1 to 12)', 'Corridors a-b (1 se 12)'), value: '1-2, 5-2, 4-1, 2-4, 3-1, 3-4' }],
+  parse(r) { const n = int(r.n, 'n', 2, 8); return { n, e: joins(r.corridors, 'corridors', 1, 12, 1, n) }; },
+  random() { const n = rand(5, 7); return { n: String(n), corridors: randNet(n, rand(2, 5), 1).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .82 }, pace: 2300,
+  code: `
+int numberOfPaths(int n, int[][] corridors) {
+    List<Set<Integer>> near = new ArrayList<>(); //@init
+    for (int i = 0; i <= n; i++) near.add(new HashSet<>()); //@init
+    int count = 0;
+    for (int[] c : corridors) {
+        Set<Integer> a = near.get(c[0]);         //@look
+        Set<Integer> b = near.get(c[1]);         //@look
+        for (int room : a)                       //@look
+            if (b.contains(room)) count++;       //@hit
+        a.add(c[1]);                             //@add
+        b.add(c[0]);                             //@add
+    }
+    return count;                                //@done
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n, (i) => i + 1), N = Net(ids, e, { depth: 5.6 }), nearBy = Object.fromEntries(ids.map((v) => [v, new Set()])), found = []; let count = 0;
+    const scene = (k, both = []) => {
+      const [a, b] = e[k] || [], side = (i) => { const [p, q] = e[i]; return (both.includes(p) && (q === a || q === b)) || (both.includes(q) && (p === a || p === b)); };
+      return [
+        ...N.items((v) => [v === a || v === b ? 'y' : 'n', both.includes(v) ? { told: 'g' } : {}], (_, __, i) => (i < k ? ['a', side(i) ? { told: 'g', flow: true } : {}] : i === k ? ['y', { flow: true }] : k >= e.length ? ['a'] : ['m', { fade: .3, dash: true }])),
+        Text('ct', -4.9, 0, 4, 'TRIANGLES', 'g', { w: 1.8, size: .32 }), ...found.map((t, i) => Box(`f${i}`, -3 + i * fit(found.length, 9, 1.5), 0, 4, t, 'g', { w: fit(found.length, 9, 1.5) - .14, d: .6, h: .42, note: true })),
+      ];
+    };
+    S.push({ s: scene(-1), v: { count: 0 }, l: 'init', c: 'n', t: tr('The maze is not built yet', 'Maze abhi bana nahi'), m: tr('Dashed lines are corridors that come later. We add them one by one.', 'Dashed lines woh corridors hain jo baad mein aayenge. Ek ek karke jodte hain.') });
+    e.forEach(([a, b], k) => {
+      const both = [...nearBy[a]].filter((v) => nearBy[b].has(v)).sort((p, q) => p - q);
+      S.push({ s: scene(k, both), v: { a, b, count: count + both.length }, e: both.length ? `${chip(`${a}–${b}`, 'y')} + ${op('room', 'room')} ${chip(both.join(', '), 'g')}` : undefined, l: both.length ? ['look', 'hit', 'add'] : ['look', 'add'], c: both.length ? 'g' : 'n', ...Guess(both.length, 1, 0), t: both.length ? tr(`${a}–${b} closes ${both.length} triangle${both.length > 1 ? 's' : ''}`, `${a}–${b} ne ${both.length} triangle banaya`) : tr(`${a}–${b} closes nothing`, `${a}–${b} se kuch nahi bana`), m: both.length ? tr(`Room ${both.join(' and ')} was joined to both ${a} and ${b} already.`, `Room ${both.join(' aur ')} pehle se ${a} aur ${b} dono se juda tha.`) : tr(`So far no room is joined to both ${a} and ${b}.`, `Abhi koi room ${a} aur ${b} dono se juda nahi.`) });
+      both.forEach((v) => found.push([a, b, v].sort((p, q) => p - q).join('-'))); count += both.length; nearBy[a].add(b); nearBy[b].add(a);
+    });
+    S.push({ s: scene(e.length), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} triangle${count === 1 ? '' : 's'}`, `${count} triangle`), m: count ? tr('Each one was counted when its third corridor came.', 'Har ek tab gina gaya jab uska teesra corridor aaya.') : tr('No three rooms are all joined to each other.', 'Koi teen rooms aapas mein jude nahi hain.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try all groups of three rooms', 'Teen rooms ke saare groups'), big: 'O(n³)', grow: (n) => (n * n * n) / 6, count: ({ n }) => (n * (n - 1) * (n - 2)) / 6 },
+  fast: { name: tr('Common neighbours per corridor', 'Har corridor par common padosi'), big: 'O(e · n)', grow: (n) => 8 * n, count({ e }) { const d = {}; let k = 0; e.forEach(([a, b]) => { k += 1 + (d[a] || 0); d[a] = (d[a] || 0) + 1; d[b] = (d[b] || 0) + 1; }); return k; } },
+  why: tr('We only look where corridors are. Most groups of three have none.', 'Hum wahin dekhte hain jahan corridors hain. Zyadatar groups mein koi nahi hota.'),
+});
+</script>
+</body>
+</html>

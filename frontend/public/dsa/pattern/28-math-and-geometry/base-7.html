@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Base 7 · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Base 7', time: 'O(log n)', space: 'O(log n)',
+  problem: tr('Write a normal number in base 7: with the digits 0 to 6, where the places are worth 1, 7, 49, …', 'Normal number ko base 7 mein likho: digits 0 se 6, jahan places ki value 1, 7, 49, …'),
+  idea: {
+    title: tr('Pack eggs into boxes of seven', 'Ande saat ke dibbon mein pack karo'),
+    story: tr('You have 100 eggs. Fill boxes of 7: that makes 14 boxes, and 2 eggs are left. These 2 are the last digit. Now pack the 14 boxes into crates of 7: 2 crates, 0 boxes left: next digit 0. Then 2 crates cannot be packed any more: digit 2. Read from the largest to the smallest: 202. Dividing gives the next round, the rest gives the digit.', 'Tumhare paas 100 ande. 7 ke dibbe bharo: 14 dibbe, aur 2 ande bache. Yeh 2 last digit hai. Ab 14 dibbe 7 ke crates mein: 2 crates, 0 dibbe bache: next digit 0. Phir 2 crates pack nahi hote: digit 2. Bade se chhote padho: 202. Divide se next round, bacha hua digit.'),
+    map: [[tr('Left over', 'Bacha hua'), '<b class="ty">n % 7</b>'], [tr('Full boxes', 'Bhare dibbe'), '<b class="ta">n / 7</b>'], [tr('Place', 'Jagah'), tr('<b class="tg">right to left</b>', '<b class="tg">right se left</b>')]],
+    trick: tr('It works for <b>every base</b>: just replace the 7.', '<b>Har base</b> ke liye chalta hai: bas 7 badlo.'),
+    when: [tr('Write a number in another base', 'Number ko doosre base mein likhna'), tr('Rests form the digits', 'Bache hue digits bante hain')],
+    trap: tr('the number <b>0</b>: the loop never runs, so return "0" yourself.', 'number <b>0</b>: loop chalta hi nahi, to khud "0" return karo.'),
+  },
+  legend: [['a', tr('Number to pack', 'Pack karna hai')], ['y', tr('Left over', 'Bacha hua')], ['g', tr('Base 7 digits', 'Base 7 digits')]],
+  badge: (i) => ['NUM', i.x],
+  ask: tr('How many are left over?', 'Kitne bachte hain?'),
+  inputs: [{ key: 'num', label: tr('Number (−10,000,000 to 10,000,000)', 'Number (−10,000,000 se 10,000,000)'), value: '100' }],
+  parse(r) { return { x: int(r.num, 'Number', -1e7, 1e7) }; },
+  random() { return { num: String([rand(8, 342), rand(343, 99999), -rand(8, 2000)][rand(0, 2)]) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2300,
+  code: `
+public String convertToBase7(int num) {
+    if (num == 0) return "0";             //@zero
+    StringBuilder out = new StringBuilder();
+    for (int n = Math.abs(num); n > 0; n /= 7) //@next
+        out.append(n % 7);                //@rest
+    if (num < 0) out.append('-');         //@sign
+    return out.reverse().toString();      //@done
+}`,
+  run({ x }) {
+    const S = [], a = Math.abs(x), ds = [...a.toString(7)].map(Number), w = ds.length;
+    const eggs = (n) => { const r = n % 7, q = Math.floor(n / 7), show = Math.min(q, 5); return [...times(show, (i) => Box(`q${i}`, -3.6 + i * 1.15, 2.5, 0, '7', 'a', { w: .95, h: .8, d: .8, tell: true })), q > 5 && Text('qm', 2, 2.7, 0, `… ${q} × 7`, 'a', { size: .38, tell: true }), ...times(r, (i) => Ball(`e${i}`, 3.4 + (i % 3) * .55, 2.4 + Math.floor(i / 3) * .55, 0, null, 'y', { w: .4, h: .4, d: .4, tell: true }))]; };
+    const scene = (k, o = {}) => [...Digits('d', ds.slice(w - k), { width: w, y: .3, tone: 'g', worth: false, label: x < 0 && o.end ? '−' : null, draw: (p) => (p === k - 1 && o.n !== undefined ? { tell: true, c: 'y' } : {}) }), ...times(w, (p) => Text(`w${p}`, X(w - 1 - p, w, fit(w, 8, 1.05)), -.1, .7, 7 ** p, 'm', { size: w > 6 ? .22 : .3 })), ...(o.n !== undefined ? [Box('n', 0, 3.75, 0, o.n, 'a', { w: 2.2, h: .75, d: .6, top: false }), ...eggs(o.n)] : o.end ? [Box('n', 0, 2.2, 0, x, 'a', { w: 2.2, h: .75, d: .6, top: false })] : [])];
+    S.push({ s: [...scene(0), Box('n', 0, 3.75, 0, a, 'a', { w: 2.2, h: .75, d: .6, top: false })], v: { num: x }, l: a ? 'next' : 'zero', c: 'n', t: tr(`${a} in groups of seven`, `${a} ko saat ke groups mein`), m: x < 0 ? tr('We pack without the minus and put it in front at the end.', 'Minus ke bina pack karte hain, end mein aage laga denge.') : tr('Below: what each place is worth.', 'Neeche: har place ki value.') });
+    let n = a, k = 0; while (n > 0) { const r = n % 7, q = Math.floor(n / 7); k++; S.push({ s: scene(k, { n }), v: { n, 'n / 7': q, 'n % 7': r }, e: `${chip(n, 'a')} = ${q} × 7 + ${chip(r, 'y')}`, l: ['rest', 'next'], c: 'y', ...Pick(r, (r + 1) % 7, r > 1 ? r - 1 : 4), q: tr(`${n} in groups of 7: how many are left over?`, `${n} ko 7 ke groups mein: kitne bachte hain?`), t: tr(`${n} = ${q} × 7 + ${r}`, `${n} = ${q} × 7 + ${r} bacha`), m: q ? tr(`${r} goes to the place worth ${7 ** (k - 1)}. The ${q} groups are packed next.`, `${r} jata hai ${7 ** (k - 1)} wali jagah. Ab ${q} groups pack honge.`) : tr(`${r} is less than 7: this is the first digit, we are done.`, `${r} chhota hai 7 se: yeh pehla digit, ho gaya.`) }); n = q; }
+    const ans = x.toString(7), sum = ds.map((v, i) => `${v}·${7 ** (w - 1 - i)}`).join(' + ');
+    S.push({ s: a ? scene(w, { end: true }) : scene(1, { end: true }), v: { answer: ans }, l: a ? (x < 0 ? ['sign', 'done'] : 'done') : 'zero', c: 'g', t: tr(`${x} is ${ans} in base 7`, `${x} base 7 mein ${ans} hai`), m: w < 5 ? tr(`Check: ${sum} = ${a}.`, `Check karo: ${sum} = ${a}.`) : tr('The first rest is the last digit, so the text is turned around.', 'Pehla bacha hua last digit hai, to text ulta karte hain.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count up in base 7', 'Base 7 mein ek ek ginna'), big: 'O(n)', grow: (n) => n, count: ({ x }) => Math.max(1, Math.abs(x)) },
+  fast: { name: tr('Divide by 7', '7 se divide'), big: 'O(log n)', grow: (n) => Math.log(n + 1) / Math.log(7) + 1, count: ({ x }) => Math.abs(x).toString(7).length },
+  why: tr('Each division makes the number seven times smaller.', 'Har division number ko saat guna chhota karta hai.'),
+});
+</script>
+</body>
+</html>

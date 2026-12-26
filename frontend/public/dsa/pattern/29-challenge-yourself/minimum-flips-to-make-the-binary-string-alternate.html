@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Flips to Make the Binary String Alternate · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Flips to Alternate', time: 'O(n)', space: 'O(1)',
+  problem: tr('You may move the first character to the end for free, and flip a character for 1. How many flips at least until 0 and 1 alternate?', 'Pehla character end mein bhejna free, ek character flip karna 1 ka. 0 aur 1 baari baari ho, kam se kam kitne flips?'),
+  idea: {
+    title: tr('Write it twice, slide a window', 'Do baar likho, window slide karo'),
+    story: tr('Moving the first character to the end is like turning a wheel. Write the string twice in a row, and each turn of the wheel is just a <b>window</b> of length n. Above it write the pattern 0101… and count the places that differ. Those need a flip. Or aim for 1010…: then exactly the <b>other</b> places need one. Sliding by one step changes only two places, so you need not count again.', 'Pehla character end mein bhejna matlab pahiya ghumana. String do baar likho, to har ghumaav bas n length ki <b>window</b> hai. Upar 0101… likho aur alag places gino: unhe flip chahiye. Ya 1010… banao: tab exactly <b>baaki</b> places. Ek step slide se sirf do places badalte hain, phir se ginna nahi.'),
+    map: [[tr('Differs from 0101…', '0101… se alag'), '<b class="tr">diff</b>'], [tr('Differs from 1010…', '1010… se alag'), '<b class="tp">n − diff</b>'], [tr('Flips for this window', 'Is window ke flips'), '<b class="tg">min(diff, n − diff)</b>']],
+    trick: tr('Turning a string = a window over <b>s + s</b>.', 'String ghumana = <b>s + s</b> par window.'),
+    when: [tr('Rotations are free', 'Rotation free hai'), tr('Compare with a fixed pattern', 'Fixed pattern se compare')],
+    trap: tr('forgetting the turn. It helps only when n is <b>odd</b>, but then it does.', 'ghumaav bhoolna. Woh sirf <b>odd</b> n mein madad karta hai, par tab karta hai.'),
+  },
+  legend: [['a', tr('In the window, fits', 'Window mein, sahi')], ['r', tr('Differs from 0101…', '0101… se alag')], ['n', tr('Outside', 'Bahar')]],
+  badge: (i) => ['N', i.s.length],
+  ask: tr('How many flips does this window need?', 'Is window ko kitne flips chahiye?'),
+  inputs: [{ key: 's', label: tr('Text of 0 and 1 (up to 9)', '0 aur 1 ka text (9 tak)'), value: '0011010', wide: true }],
+  parse(r) { return { s: letters(r.s, 'Text', 1, 9, /^[01]+$/) }; },
+  random() { return { s: randList([5, 7, 7, 6][rand(0, 3)], 0, 1).join('') }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2400,
+  code: `
+public int minFlips(String s) {
+    int n = s.length(), diff = 0, best = n; //@start
+    for (int i = 0; i < 2 * n; i++) {
+        if (s.charAt(i % n) - '0' != i % 2) //@in
+            diff++;                       //@in
+        if (i >= n && s.charAt(i - n) - '0' != (i - n) % 2)
+            diff--;                       //@out
+        if (i >= n - 1)                   //@best
+            best = Math.min(best, Math.min(diff, n - diff)); //@best
+    }
+    return best;                          //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(2 * n, 12.5, 1.1), differs = (i) => +s[i % n] !== i % 2, Z = -.2;
+    const scene = (l, o = {}) => { const diff = times(n, (k) => k + l).filter(differs).length; return [Text('pt', -(n * g) - .1, 3.6, Z, 'PATTERN', 'm', { size: .28, w: 1.4 }), Text('st', -(n * g) + .1, 2.2, Z, 'TEXT TWICE', 'm', { size: .28, w: 1.8 }), ...times(2 * n, (i) => { const on = l !== null && i >= l && i < l + n, w = g - .12; return [Box(`p${i}`, X(i, 2 * n, g), 2.8, Z, i % 2, on ? 'y' : 'n', { w, h: .55, d: .4, top: false, note: true, o: on || l === null ? 1 : .3 }), Box(`c${i}`, X(i, 2 * n, g), 1.35, Z, s[i % n], on ? (differs(i) ? 'r' : 'a') : 'n', { w, h: .65, d: .6, top: false, o: on || l === null ? 1 : .3 })]; }).flat(), l !== null && Tile('win', (X(l, 2 * n, g) + X(l + n - 1, 2 * n, g)) / 2, .4, n * g, 1, o.end ? 'g' : 'a'), Link('mid', [0, 1.15, Z], [0, 3.5, Z], 'p', { line: true, dash: true, o: .7 }), ...(l !== null ? [Box('d0', -2, 0, 2.4, `0101…: ${diff}`, diff <= n - diff ? 'g' : 'n', { w: 3.3, h: .55, d: .6, top: false, note: true, tell: !o.end }), Box('d1', 2, 0, 2.4, `1010…: ${n - diff}`, n - diff < diff ? 'g' : 'n', { w: 3.3, h: .55, d: .6, top: false, note: true, tell: !o.end })] : [])]; };
+    S.push({ s: scene(null), v: { n }, l: 'start', c: 'n', t: tr('The text twice, the pattern above', 'Text do baar, upar pattern'), m: tr('Every window of n characters is one position of the wheel.', 'n characters ki har window pahiye ki ek position hai.') });
+    let best = n, where = 0;
+    for (let l = 0; l <= n; l++) {
+      const diff = times(n, (k) => k + l).filter(differs).length, f = Math.min(diff, n - diff), better = f < best; if (better) { best = f; where = l; }
+      const last = l && differs(l - 1), next = l && differs(l + n - 1);
+      S.push({ s: scene(l), v: { diff, 'n − diff': n - diff, best }, e: `min(${chip(diff, 'r')}, ${chip(n - diff, 'p')}) = ${chip(f, 'g')}`, l: l ? ['in', 'out', 'best'] : ['in', 'best'], c: better ? 'g' : 'a', ...Guess(f, Math.max(diff, n - diff), f + 1), q: tr('Red places differ from 0101… How many flips are enough here?', 'Red places 0101… se alag hain. Yahan kitne flips kaafi hain?'), t: better ? tr(`${f} flip${f === 1 ? '' : 's'}: the best so far`, `${f} flip: ab tak best`) : tr(`${f} flip${f === 1 ? '' : 's'}, not better`, `${f} flip, behtar nahi`), m: !l ? tr(`${diff} differ from 0101…, so ${n - diff} differ from 1010… Take the smaller number.`, `0101… se ${diff} alag, to 1010… se ${n - diff}. Chhota number lo.`) : last === next ? tr('One went out, one came in, and the number of red places is the same.', 'Ek gaya, ek aaya, red places utne hi.') : last ? tr('A red one went out: diff goes down by 1.', 'Ek red bahar gaya: diff 1 kam.') : tr('A red one came in: diff goes up by 1.', 'Ek red andar aaya: diff 1 zyada.') });
+    }
+    S.push({ s: scene(where, { end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`${best} flip${best === 1 ? '' : 's'} at least`, `Kam se kam ${best} flips`), m: n % 2 ? tr(`Turned ${where} time${where === 1 ? '' : 's'} for free. With an odd length the turn can put two equal ends apart.`, `${where} baar free mein ghumaya. Odd length mein ghumana kaam aa sakta hai.`) : tr('The length is even: here turning never changes the result.', 'Length even hai: yahan ghumane se result kabhi nahi badalta.') });
+    return S;
+  },
+  unit: tr('characters compared', 'characters compare kiye'),
+  slow: { name: tr('Count again for each turn', 'Har ghumaav par phir gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ s: { length: n } }) => n * n },
+  fast: { name: tr('Slide over s + s', 's + s par slide'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s: { length: n } }) => 2 * n },
+  why: tr('Each step looks at one new and one old character.', 'Har step ek naya aur ek purana character dekhta hai.'),
+});
+</script>
+</body>
+</html>

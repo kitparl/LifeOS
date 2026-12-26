@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jewels and Stones · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Jewels and Stones', time: 'O(j + s)', space: 'O(j)',
+  problem: tr('Some kinds of stones are jewels. How many of your stones are jewels?', 'Kuch kinds ke stones jewels hain. Tumhare kitne stones jewels hain?'),
+  idea: {
+    title: tr('A scanner at the belt', 'Belt par scanner'),
+    story: tr('Your stones run over a belt, and a scanner looks at each one. The scanner knows the kinds that are jewels. It does not go through its list each time, it knows the answer at once, because the kinds are in a set. Jewel? Count one up. Not a jewel? Let it pass. Capital and small letters are different kinds.', 'Stones belt par chalte hain, scanner har ek ko dekhta hai. Scanner ko jewels ke kinds pata hain. Woh har baar list nahi padhta, turant jaanta hai, kyunki kinds set mein hain. Jewel? Ek aur gino. Nahi? Jaane do. Capital aur small letters alag kinds hain.'),
+    map: [[tr('Kinds that are jewels', 'Jewel wale kinds'), '<b class="ta">Set</b>'], [tr('One stone', 'Ek stone'), '<b class="ty">c</b>'], [tr('It is a jewel', 'Jewel hai'), '<b class="tg">count++</b>']],
+    trick: tr('Put the list you <b>ask often</b> into the set, not the one you walk through.', 'Jisse <b>baar baar poochna</b> hai use set mein daalo, jispar chalna hai use nahi.'),
+    when: [tr('Is this one of those?', 'Kya yeh unme se hai?'), tr('Count the hits', 'Hits gino')],
+    trap: tr('"a" and "A" are <b>not the same</b> kind.', '"a" aur "A" <b>same nahi</b> hain.'),
+  },
+  legend: [['y', tr('In the scanner', 'Scanner mein')], ['g', 'Jewel'], ['n', tr('Just a stone', 'Bas stone')]],
+  badge: (i) => ['STONES', i.s.length],
+  ask: tr('Is this stone a jewel?', 'Kya yeh stone jewel hai?'),
+  choices: [['Jewel', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'jewels', label: tr('Jewels (different letters)', 'Jewels (alag letters)'), value: 'aA' }, { key: 'stones', label: tr('Stones (up to 14 letters)', 'Stones (14 letters tak)'), value: 'aAbBcaA' }],
+  parse(r) { const j = letters(r.jewels, 'Jewels', 1, 9, /^[A-Za-z]+$/); if (new Set(j).size < j.length) throw bad('The jewels must be different letters.', 'Jewels alag letters hone chahiye.'); return { j, s: letters(r.stones, 'Stones', 1, 14, /^[A-Za-z]+$/) }; },
+  random: () => ({ jewels: shuffle([...'aAbZ']).slice(0, 2).join(''), stones: times(rand(6, 10), () => 'aAbBzZ'[rand(0, 5)]).join('') }),
+  cam: { yaw: -.1, pitch: .42 }, pace: 1700,
+  code: `
+int numJewelsInStones(String jewels, String stones) {
+    Set<Character> kinds = new HashSet<>();      //@init
+    for (char c : jewels.toCharArray()) kinds.add(c); //@init
+    int count = 0;                               //@init
+    for (char c : stones.toCharArray())          //@scan
+        if (kinds.contains(c)) count++;          //@hit
+    return count;                                //@done
+}`,
+  run({ j, s }) {
+    const S = [], n = s.length, g = 1.05, won = []; const has = (c) => j.includes(c);
+    const scene = (i) => { const at = i ?? (won.length || i === undefined ? 0 : 0); return [
+      ...[...j].map((c, k) => Box(`j${c}`, X(k, j.length, 1.05), 0, -2.2, c, 'g', { w: .9, h: .5, d: .8, note: true, ...(i !== undefined && s[i] === c ? { told: 'y' } : {}) })), Text('J', X(0, j.length, 1.05) - 1.5, .1, -2.2, 'JEWELS', 'g', { size: .32, w: 1.2 }),
+      Tile('belt', 0, .1, 12.5, 1.2, 'n'), ...(i === undefined ? [] : [Tile('scan', 0, .1, 1.35, 1.5, 'y')]),
+      ...[...s].map((c, k) => { if (won.some((x) => x === k)) return null; const p = i === undefined ? X(k, n, fit(n, 12, g)) : (k - at) * g; return Math.abs(p) > 6.2 || (i !== undefined && k < i && false) ? null : Ball(`s${k}`, p, 0, .1, c, k === i ? 'y' : 'n', { w: .82, h: .82, d: .82, note: true, o: i !== undefined && k < i ? .4 : 1, ...(k === i ? { told: has(c) ? 'g' : 'n' } : {}) }); }),
+      ...won.map((k, q) => Ball(`s${k}`, X(q, Math.max(6, won.length), .95), 0, 2.4, s[k], 'g', { w: .78, h: .78, d: .78, note: true })), Text('W', X(0, Math.max(6, won.length), .95) - 1.5, .2, 2.4, `COUNT ${won.length}`, 'g', { size: .36, w: 1.6 }),
+    ]; };
+    S.push({ s: scene(), v: { kinds: j.length }, l: 'init', c: 'n', t: tr('The scanner learns the jewels', 'Scanner jewels seekhta hai'), m: tr('Then the stones pass by one after the other.', 'Phir stones ek ek karke guzarte hain.') });
+    [...s].forEach((c, i) => { const h = has(c), lower = !h && [...j].some((x) => x.toLowerCase() === c.toLowerCase()); S.push({ s: scene(i), v: { stone: c, count: won.length + (h ? 1 : 0) }, l: h ? ['scan', 'hit'] : 'scan', c: h ? 'g' : 'r', p: h ? 0 : 1, t: h ? tr(`"${c}" is a jewel`, `"${c}" jewel hai`) : tr(`"${c}" is just a stone`, `"${c}" bas stone hai`), m: h ? tr(`Number ${won.length + 1}.`, `Number ${won.length + 1}.`) : lower ? tr('Capital and small letters are different kinds.', 'Capital aur small alag kinds hain.') : tr('It is not in the set.', 'Set mein nahi hai.') }); if (h) won.push(i); });
+    S.push({ s: scene(), v: { answer: won.length }, l: 'done', c: 'g', t: tr(`${won.length} jewel${won.length === 1 ? '' : 's'}`, `${won.length} jewels`), m: tr(`${n} stones, ${n} looks into the set.`, `${n} stones, set mein ${n} nazar.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare each stone with each jewel', 'Har stone har jewel se'), big: 'O(j · s)', grow: (n) => 5 * n, count: ({ j, s }) => j.length * s.length },
+  fast: { name: tr('Jewels in a set', 'Jewels set mein'), big: 'O(j + s)', grow: (n) => n, count: ({ j, s }) => j.length + s.length },
+  why: tr('With only a few jewels it hardly matters. With many kinds the set wins clearly.', 'Kam jewels mein farak nahi. Zyada kinds mein set saaf jeet-ta hai.'),
+});
+</script>
+</body>
+</html>

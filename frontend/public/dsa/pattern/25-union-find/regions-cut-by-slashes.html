@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Regions Cut By Slashes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Regions Cut By Slashes', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('Slashes are drawn in the cells of a square. Into how many regions do they cut it?', 'Square ke cells mein slashes hain. Square kitne regions mein kat-ta hai?'),
+  idea: {
+    title: tr('Build fences between posts', 'Khambon ke beech fence'),
+    story: tr('Forget the areas and look at the corners of the cells: these are posts. The border is a fence that already connects all posts at the edge. Each slash is one more fence between two posts. If the two posts were not connected yet, the fence only grows a branch, no new area. But if they were connected already, the fence closes a ring. And each closed ring cuts off exactly one new region.', 'Areas bhool jao, cells ke corners dekho: yeh khambe hain. Border ek fence hai jo kinare ke saare khambe jodta hai. Har slash do khambon ke beech ek aur fence. Dono khambe pehle jude nahi the to bas ek branch badhi, naya area nahi. Par pehle se jude the to fence ek ring band karta hai. Har band ring exactly ek naya region kaat-ta hai.'),
+    map: [[tr('Corners of the cells', 'Cells ke corners'), '<b class="ta">(n+1)² posts</b>'], [tr('A slash', 'Ek slash'), '<b class="ty">join(p, q)</b>'], [tr('Connected already', 'Pehle se jude'), '<b class="tg">regions++</b>']],
+    trick: tr('Counting <b>closed rings</b> is much easier than colouring areas.', '<b>Band rings</b> ginna areas rangne se bahut aasan hai.'),
+    when: [tr('Lines cut an area', 'Lines area kaat-ti hain'), tr('A circle means something new', 'Circle matlab kuch naya')],
+    trap: tr('unite the <b>border posts</b> at the start, and begin with one region.', 'shuru mein <b>border ke khambe</b> jodo, aur ek region se shuru karo.'),
+  },
+  legend: [['a', tr('Tied to the border', 'Border se juda')], ['y', tr('This slash', 'Yeh slash')], ['g', tr('Closes a ring', 'Ring band')]],
+  badge: (i) => ['SIZE', `${i.a.length} × ${i.a.length}`],
+  ask: tr('What does this slash do?', 'Yeh slash kya karta hai?'),
+  choices: [['Only a branch', tr('posts were apart', 'khambe alag the'), 'n'], ['Closes a ring', '+1', 'g']],
+  inputs: [{ key: 'grid', label: tr('Rows of / \\ and dot for empty (up to 4 × 4)', 'Rows: / \\ aur khaali ke liye dot (4 × 4 tak)'), value: './\\, /\\/, \\/.' }],
+  parse(r) { const a = r.grid.split(',').map((x) => [...x.trim()]); if (a.length > 4 || a.some((x) => x.length !== a.length || x.some((c) => !'/\\.'.includes(c)))) throw bad('Use a square with up to 4 rows of / \\ and dots, with commas between them.', '4 rows tak ka square, / \\ aur dot, beech mein comma.'); return { a }; },
+  random() { const n = rand(2, 4); return { grid: times(n, () => times(n, () => '//\\\\.'[rand(0, 4)]).join('')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .95 }, pace: 2300,
+  code: `
+int regionsBySlashes(String[] grid) {
+    int n = grid.length, m = n + 1, regions = 1; //@init
+    int[] up = new int[m * m];                   //@init
+    for (int i = 0; i < m * m; i++) {            //@border
+        int r = i / m, c = i % m;                //@border
+        boolean edge = r == 0 || c == 0 || r == n || c == n;
+        up[i] = edge ? 0 : i;                    //@border
+    }
+    for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++) {
+            char x = grid[r].charAt(c);          //@slash
+            if (x == ' ') continue;              //@slash
+            int p = x == '/' ? r * m + c + 1 : r * m + c; //@posts
+            int q = x == '/' ? (r + 1) * m + c   //@posts
+                             : (r + 1) * m + c + 1; //@posts
+            p = find(up, p); q = find(up, q);    //@posts
+            if (p == q) regions++;               //@ring
+            else up[p] = q;                      //@branch
+        }
+    return regions;                              //@done
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@posts
+    return x;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, m = n + 1, size = Math.min(1.5, 5 / n), at = (r, c) => [X(c, m, size), X(r, m, size)], ids = times(m * m), U = Union(ids), edge = (i) => { const r = Math.floor(i / m), c = i % m; return !r || !c || r === n || c === n; }, done = []; let regions = 1; ids.filter(edge).forEach((i) => U.join(0, i));
+    const areas = () => { const k = 3 * n, w = times(k, (r) => times(k, (c) => { const x = a[Math.floor(r / 3)][Math.floor(c / 3)], i = r % 3, j = c % 3; return (x === '/' && i + j === 2) || (x === '\\' && i === j); })), L = times(k, () => Array(k).fill(-1)); let z = 0; for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) if (!w[r][c] && L[r][c] < 0) { const st = [[r, c]]; L[r][c] = z; while (st.length) { const [p, q] = st.pop(); for (const [x, y] of [[p + 1, q], [p - 1, q], [p, q + 1], [p, q - 1]]) if (x >= 0 && y >= 0 && x < k && y < k && !w[x][y] && L[x][y] < 0) { L[x][y] = z; st.push([x, y]); } } z++; } return L; };
+    const scene = (now, end) => { const L = end ? areas() : null, u = size / 3; return [
+      ...(L ? L.flatMap((x, r) => x.map((v, c) => v >= 0 && Tile(`z${r}_${c}`, X(c, 3 * n, u), X(r, 3 * n, u), u * .98, u * .98, 'agbpry'[v % 6], { o: .9 }))) : times(n * n).map((i) => Tile(`k${i}`, X(i % n, n, size), X(Math.floor(i / n), n, size), size - .05, size - .05, 'n', { o: .5 }))),
+      ...ids.map((i) => Ball(`p${i}`, at(Math.floor(i / m), i % m)[0], -.05, at(Math.floor(i / m), i % m)[1], '', now && now.includes(i) ? 'y' : U.find(i) === U.find(0) ? 'a' : U.size(i) > 1 ? 'b' : 'n', { w: .3, h: .3, d: .3, note: true })),
+      ...times(n).flatMap((i) => [[i, i + 1], [n * m + i, n * m + i + 1], [i * m, (i + 1) * m], [i * m + n, (i + 1) * m + n]].map(([p, q]) => Link(`b${p}_${q}`, `p${p}`, `p${q}`, 'a', { line: true }))),
+      ...done.map(([p, q, ring]) => Link(`s${p}_${q}`, `p${p}`, `p${q}`, ring ? 'g' : U.find(p) === U.find(0) ? 'a' : 'b', { line: true })), now && Link(`s${now[0]}_${now[1]}`, `p${now[0]}`, `p${now[1]}`, 'y', { line: true, told: U.find(now[0]) === U.find(now[1]) ? 'g' : 'y' }),
+      Text('r', 0, .1, (n * size) / 2 + .7, `REGIONS ${regions}`, 'g', { size: .42, w: 2.6 }),
+    ]; };
+    S.push({ s: scene(), v: { posts: m * m, regions: 1 }, l: ['init', 'border'], c: 'n', t: tr('The border is one fence', 'Border ek fence hai'), m: tr('All posts at the edge are connected. Inside is one region.', 'Kinare ke saare khambe jude hain. Andar ek region.') });
+    a.forEach((x, r) => x.forEach((ch, c) => { if (ch === '.') return; const p = ch === '/' ? r * m + c + 1 : r * m + c, q = ch === '/' ? (r + 1) * m + c : (r + 1) * m + c + 1, ring = U.find(p) === U.find(q), s = scene([p, q]); if (ring) regions++; else U.join(p, q); done.push([p, q, ring]); S.push({ s, v: { cell: `(${r}, ${c})`, regions }, l: ['slash', 'posts', ring ? 'ring' : 'branch'], c: ring ? 'g' : 'a', p: ring ? 1 : 0, t: ring ? tr(`A ring closes: ${regions} regions`, `Ring band: ${regions} regions`) : tr('Only a branch', 'Sirf ek branch'), m: ring ? tr('Both posts were connected before. So this fence cuts something off.', 'Dono khambe pehle se jude the. To yeh fence kuch kaat-ta hai.') : tr('The posts were not connected. You can still walk around it.', 'Khambe jude nahi the. Abhi bhi ghoom kar ja sakte ho.') }); }));
+    S.push({ s: scene(null, true), v: { answer: regions }, l: 'done', c: 'g', t: tr(`${regions} region${regions > 1 ? 's' : ''}`, `Total ${regions} regions`), m: regions > 1 ? tr(`1 at the start and ${regions - 1} closed ring${regions > 2 ? 's' : ''}.`, `Shuru mein 1 aur ${regions - 1} band rings.`) : tr('No ring was closed.', 'Koi ring band nahi hui.') });
+    return S;
+  },
+  unit: tr('cells touched', 'cells chhue'),
+  slow: { name: tr('Enlarge 3 × and flood the areas', '3 × bada karke areas bharo'), big: 'O(9 · n²)', grow: (n) => 9 * n, count: ({ a }) => 9 * a.length ** 2 },
+  fast: { name: tr('Count the closed rings', 'Band rings gino'), big: 'O(n²)', grow: (n) => n, count: ({ a }) => a.length ** 2 },
+  why: tr('Here n in the chart is the number of cells. One union per slash.', 'Chart mein n cells ki ginti hai. Har slash par ek union.'),
+});
+</script>
+</body>
+</html>

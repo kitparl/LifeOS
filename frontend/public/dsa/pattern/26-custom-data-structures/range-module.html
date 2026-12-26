@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Range Module · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Range Module', time: 'O(log n) on average', space: 'O(n)',
+  problem: tr('Mark and erase parts of a number line. Ask if a whole part is marked. The right end never belongs to it.', 'Number line ke hisse mark karo aur mitao. Poocho kya poora hissa marked hai. Right end shaamil nahi.'),
+  idea: {
+    title: tr('Snow clearing on a long road', 'Lambi road par paint'),
+    story: tr('A road is painted piece by piece. You do not note each metre, only for each painted piece where it starts and where it ends. New paint that touches old pieces melts with them into one long piece. Scraping off can cut a piece in two. And the question "all painted from 10 to 14?" needs just one look: does one single piece cover it all?', 'Ek road tukdon mein paint hoti hai. Har metre note nahi karte, sirf har painted tukde ka start aur end. Naya paint purane tukdon ko chhue to sab milkar ek lamba tukda. Khurachne se tukda do mein kat sakta hai. Aur sawal "10 se 14 poora painted?" mein bas ek nazar: kya ek hi tukda sab dhakta hai?'),
+    map: [[tr('Painted piece', 'Painted tukda'), '<b class="ta">map: start → end</b>'], [tr('Piece that starts before x', 'x se pehle wala tukda'), '<b class="ty">floorEntry(x)</b>'], [tr('Pieces never touch', 'Tukde kabhi nahi chhute'), tr('<b class="tg">one look is enough</b>', '<b class="tg">ek nazar kaafi</b>')]],
+    trick: tr('Always <b>melt what touches</b>. Then a covered part lies in one single piece.', 'Jo chhue use <b>hamesha mila do</b>. Phir dhaka hissa ek hi tukde mein hota hai.'),
+    when: [tr('Mark and erase ranges', 'Ranges mark aur erase karna'), tr('Numbers up to a billion', 'Numbers arab tak')],
+    trap: tr('erasing from the <b>middle</b>: a left rest and a right rest remain, so two pieces.', '<b>beech</b> se mitana: left aur right dono bachte hain, yaani do tukde.'),
+  },
+  legend: [['a', tr('Painted', 'Painted')], ['y', tr('This call', 'Yeh call')], ['r', tr('Erase', 'Mitao')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Is all of it painted?', 'Kya poora painted hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: addRange l r, removeRange l r, queryRange l r (up to 11)', 'Calls: addRange l r, removeRange l r, queryRange l r (11 tak)'), value: 'addRange 2 8, addRange 14 20, queryRange 3 7, queryRange 6 15, addRange 7 14, queryRange 6 15, removeRange 10 12, queryRange 12 14, queryRange 9 11', wide: true }],
+  parse(r) { const v = (x) => int(x, 'Number', 1, 99), q = calls(r.ops, 11, { addRange: [v, v], removeRange: [v, v], queryRange: [v, v] }); if (q.some((c) => c[1] >= c[2])) throw bad('Left must be smaller than right.', 'Left right se chhota hona chahiye.'); return { q }; },
+  random() { const two = () => { const a = rand(1, 24); return `${a} ${rand(a + 1, Math.min(30, a + 12))}`; }; return { ops: times(rand(8, 10), (i) => `${i < 2 ? 'addRange' : ['addRange', 'removeRange', 'queryRange', 'queryRange'][rand(0, 3)]} ${two()}`).join(', ') }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2600,
+  code: `
+class RangeModule {
+    TreeMap<Integer, Integer> map = new TreeMap<>(); //@init
+
+    public void addRange(int left, int right) {
+        clear(left, right);                  //@add
+        Integer before = map.floorKey(left);
+        if (before != null && map.get(before) == left) //@touch
+            left = before;                   //@touch
+        if (map.containsKey(right))          //@touch
+            right = map.remove(right);       //@touch
+        map.put(left, right);                //@put
+    }
+    public boolean queryRange(int left, int right) {
+        var e = map.floorEntry(left);        //@query
+        return e != null && e.getValue() >= right; //@query
+    }
+    public void removeRange(int left, int right) {
+        clear(left, right);                  //@remove
+    }
+    private void clear(int left, int right) {
+        cutAt(left); cutAt(right);           //@cut
+        map.subMap(left, right).clear();     //@cut
+    }
+    private void cutAt(int x) {              // one piece -> two
+        var e = map.lowerEntry(x);           //@cut
+        if (e == null || e.getValue() <= x) return;
+        map.put(x, e.getValue()); map.put(e.getKey(), x);
+    }
+}`,
+  run({ q }) {
+    const S = [], res = [], L = TimeLine([...new Set(q.flatMap((c) => [c[1], c[2]]))], 11); let l = [];
+    const bar = (id, s, e, y, z, c, o) => ({ ...L.bar(id, [s, e], z, c, o), y });
+    const scene = (o = {}) => [
+      Tile('road', 0, 0, 11.8, .95, 'n', { y: .86 }), ...L.axis(.8).map((b) => ({ ...b, y: .4 })), ...l.map(([s, e]) => bar(`p${s}`, s, e, .9, 0, 'a', { h: .6, top: false, ...((o.hit || []).includes(s) ? { told: 'g' } : {}) })),
+      ...(o.op ? [bar('op', o.op[0], o.op[1], 2.5, 0, o.tone, { h: .5, top: false }), Text('on', L.x((o.op[0] + o.op[1]) / 2), 3.15, 0, o.name, o.tone, { size: .36 }), ...o.op.map((x, i) => Link(`g${i}`, [L.x(x), 2.5, 0], [L.x(x), .9, 0], o.tone, { line: true }))] : []), ...Replies(res, { z: 2.3 }),
+    ];
+    S.push({ s: scene(), v: { pieces: 0 }, l: 'init', c: 'n', t: tr('An empty road', 'Khaali road'), m: tr('For each painted piece we keep only its start and its end.', 'Har painted tukde ka sirf start aur end rakhte hain.') });
+    const show = (a) => a.map((p) => `${p[0]}–${p[1]}`).join(', ');
+    for (const [o, a, b] of q) {
+      const call = `${o}(${a}, ${b})`;
+      if (o === 'queryRange') {
+        const hit = l.find(([s, e]) => s <= a && a < e), ok = !!hit && hit[1] >= b;
+        S.push({ s: scene({ op: [a, b], tone: 'y', name: 'QUERY', hit: ok ? [hit[0]] : [] }), v: { call, result: ok }, l: 'query', c: ok ? 'g' : 'r', ch: [['true'], ['false']], p: ok ? 0 : 1, t: tr(`${a} to ${b}: ${ok ? 'all painted' : 'not all painted'}`, `${a} se ${b}: ${ok ? 'poora painted' : 'poora nahi'}`), m: ok ? tr(`The piece ${hit[0]}–${hit[1]} covers it all.`, `Tukda ${hit[0]}–${hit[1]} sab dhakta hai.`) : hit ? tr(`The piece ${hit[0]}–${hit[1]} ends too early.`, `Tukda ${hit[0]}–${hit[1]} pehle hi khatam ho jata hai.`) : tr(`No piece lies over ${a}, so the answer is certain.`, `${a} par koi tukda nahi, to jawab pakka.`) }); res.push(ok); continue;
+      }
+      if (o === 'addRange') {
+        const eat = l.filter(([s, e]) => s <= b && e >= a), s = Math.min(a, ...eat.map((p) => p[0])), e = Math.max(b, ...eat.map((p) => p[1])), next = [...l.filter((p) => !eat.includes(p)), [s, e]].sort((p, r) => p[0] - r[0]);
+        S.push({ s: scene({ op: [a, b], tone: 'g', name: 'PAINT', hit: eat.map((p) => p[0]) }), v: { call, pieces: next.length }, l: eat.length ? ['add', 'touch', 'put'] : ['add', 'put'], c: 'g', ...Guess(next.length, next.length + 1, ...(next.length > 1 ? [next.length - 1] : [])), q: tr('How many pieces are there afterwards?', 'Uske baad kitne tukde honge?'), t: eat.length ? tr(`Melts into ${s}–${e}`, `Milkar bana ${s}–${e}`) : tr(`A new piece ${a}–${b}`, `Naya tukda ${a}–${b}`), m: eat.length ? tr(`It touches ${show(eat)}. Everything that touches becomes one piece.`, `Yeh ${show(eat)} ko chhuta hai. Jo chhue woh sab ek tukda.`) : tr('It touches no other piece.', 'Kisi aur tukde ko nahi chhuta.') }); l = next; continue;
+      }
+      const hurt = l.filter(([s, e]) => s < b && e > a), next = l.flatMap(([s, e]) => (s < b && e > a ? [[s, a], [b, e]].filter(([x, y]) => x < y) : [[s, e]])), rest = hurt.flatMap(([s, e]) => [[s, a], [b, e]].filter(([x, y]) => x < y));
+      S.push({ s: scene({ op: [a, b], tone: 'r', name: 'ERASE' }), v: { call, pieces: next.length }, l: ['remove', 'cut'], c: 'r', ...Guess(next.length, next.length + 1, ...(next.length ? [next.length - 1] : [2])), q: tr('How many pieces are there afterwards?', 'Uske baad kitne tukde honge?'), t: hurt.length ? tr(`Erase ${a} to ${b}`, `${a} se ${b} tak mitao`) : tr(`Nothing painted from ${a} to ${b}`, `${a} se ${b} mein kuch painted nahi`), m: !hurt.length ? tr('So nothing changes.', 'To kuch nahi badalta.') : rest.length ? tr(`Of ${show(hurt)} there remains ${show(rest)}.`, `${show(hurt)} mein se bacha ${show(rest)}.`) : tr(`${show(hurt)} disappears completely.`, `${show(hurt)} poora gayab.`) }); l = next;
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Pieces instead of single numbers', 'Ek ek number ke bajay tukde'), m: tr('Even for a range up to a billion we store only its two ends.', 'Arab tak ki range ke bhi sirf do ends rakhte hain.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Tick off each number', 'Har number tick karo'), big: 'O(r − l)', grow: (n) => 5 * n, count: ({ q }) => q.reduce((s, c) => s + c[2] - c[1], 0) },
+  fast: { name: tr('Ordered map of pieces', 'Tukdon ka ordered map'), big: 'O(log n)', grow: (n) => 2 * Math.log2(n) + 1, count: ({ q }) => q.length * 2 },
+  why: tr('A piece is found in a sorted map. Each piece is swallowed only once in its life.', 'Tukda sorted map mein milta hai. Har tukda zindagi mein sirf ek baar nigla jata hai.'),
+});
+</script>
+</body>
+</html>

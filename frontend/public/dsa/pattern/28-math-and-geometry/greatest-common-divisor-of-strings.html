@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Greatest Common Divisor of Strings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Greatest Common Divisor of Strings', time: 'O(n + m)', space: 'O(n + m)',
+  problem: tr('Find the longest string that builds both texts by repeating it. Return "" if there is none.', 'Sabse lambi string dhoondo jise repeat karke dono texts bante hain. Koi nahi to "".'),
+  idea: {
+    title: tr('Two walls from the same brick', 'Ek hi eent ki do deewarein'),
+    story: tr('If both texts are made of the same brick, it does not matter which one you write first: s + t and t + s are the same row of bricks. If they differ, there is no common brick. So first compare s + t with t + s. If they match, only the <b>length</b> is left: the brick must fit into both lengths, so take the greatest common divisor of the lengths and cut that much off the front.', 'Agar dono texts same eent se bane hain to pehle kaunsa likho farak nahi: s + t aur t + s same eenton ki row. Alag hain to common eent hai hi nahi. To pehle s + t ko t + s se compare karo. Match ho to sirf <b>length</b> bachi: eent dono lengths mein fit honi chahiye, to lengths ka gcd lo aur aage se utna kaat lo.'),
+    map: [[tr('A common brick exists', 'Common eent hai'), '<b class="ty">s + t == t + s</b>'], [tr('Its length', 'Uski length'), '<b class="ta">gcd(|s|, |t|)</b>'], [tr('The brick', 'Eent'), tr('<b class="tg">front part of s</b>', '<b class="tg">s ka aage ka hissa</b>')]],
+    trick: tr('One text comparison, then it is just <b>numbers</b>.', 'Ek text comparison, phir sirf <b>numbers</b>.'),
+    when: [tr('Text made by repeating', 'Repeat se bana text'), tr('Fits into two lengths', 'Do lengths mein fit')],
+    trap: tr('taking the gcd of the lengths <b>without</b> the check. "AB" and "CD" have gcd 2, but share nothing.', 'check ke <b>bina</b> gcd lena. "AB" aur "CD" ka gcd 2, par common kuch nahi.'),
+  },
+  legend: [['a', tr('First text', 'Pehla text')], ['b', tr('Second text', 'Doosra text')], ['g', tr('The brick', 'Eent')], ['r', tr('Different', 'Alag')]],
+  badge: (i) => ['LENGTHS', `${i.a.length}, ${i.b.length}`],
+  ask: tr('Are both rows the same?', 'Kya dono rows same hain?'),
+  choices: [[tr('Same', 'Same hai'), null, 'g'], [tr('Different', 'Alag hai'), null, 'r']],
+  inputs: [{ key: 'str1', label: tr('First text (up to 9 letters)', 'Pehla text (9 letters tak)'), value: 'ABABAB' }, { key: 'str2', label: tr('Second text', 'Doosra text'), value: 'ABAB' }],
+  parse(r) { const f = (s, n) => letters(s, n, 1, 9, /^[a-z]+$/i).toUpperCase(); return { a: f(r.str1, 'First text'), b: f(r.str2, 'Second text') }; },
+  random() { const w = ['AB', 'ABC', 'A', 'XY', 'AAB'][rand(0, 4)], m = Math.floor(9 / w.length), a = w.repeat(rand(1, m)), b = w.repeat(rand(1, m)); return rand(0, 3) ? { str1: a, str2: b } : { str1: a, str2: `${b.slice(0, -1)}C` }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public String gcdOfStrings(String str1, String str2) {
+    if (!(str1 + str2).equals(str2 + str1)) //@same
+        return "";                        //@same
+    return str1.substring(0,              //@cut
+        gcd(str1.length(), str2.length())); //@cut
+}
+private int gcd(int a, int b) {
+    return b == 0 ? a : gcd(b, a % b);    //@gcd
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length + b.length, g = fit(n, 11, 1), row = (id, s, y, c, o) => [...s].map((ch, i) => Box(`${id}${i}`, X(i, n, g), y, 0, ch, c(i), { w: g - .1, h: .7, d: .5, top: false, ...(o ? o(i) : {}) })), L = a + b, R = b + a, same = L === R, bad1 = [...L].findIndex((c, i) => c !== R[i]);
+    const both = (o = {}) => [...row('l', L, 2.4, (i) => (i < a.length ? 'a' : 'b'), (i) => (o.cmp && !same && i === bad1 ? { told: 'r' } : {})), ...row('r', R, 1.1, (i) => (i < b.length ? 'b' : 'a'), (i) => (o.cmp && !same && i === bad1 ? { told: 'r' } : {})), Text('tl', X(0, n, g) - 1.1, 2.55, 0, 's + t', 'm', { size: .36 }), Text('tr', X(0, n, g) - 1.1, 1.25, 0, 't + s', 'm', { size: .36 }), o.cmp && !same && Link('diff', [X(bad1, n, g), 2.35, .2], [X(bad1, n, g), 1.85, .2], 'r', { bend: .01, tell: true })];
+    const m = Math.max(a.length, b.length), h = fit(m, 10, 1.05), wall = (id, s, y, c, cut, k) => [...s].map((ch, i) => Box(`${id}${i}`, X(i, m, h), y, 0, ch, k ? (Math.floor(i / k) % 2 ? 'g' : 'p') : c, { w: h - .1, h: .75, d: .5, top: false, o: cut !== undefined && i >= cut ? .2 : 1 })), walls = (x, y, k) => [...wall('l', a, 2.4, 'a', x, k), ...wall('r', b, 1, 'b', y, k), Text('tl', X(0, m, h) - .9, 2.55, 0, 's', 'a', { size: .42 }), Text('tr', X(0, m, h) - .9, 1.15, 0, 't', 'b', { size: .42 })];
+    S.push({ s: walls(), v: { s: a.length, t: b.length }, l: 'same', c: 'n', t: tr('Is there one brick for both?', 'Dono ke liye ek hi eent?'), m: tr('It must fill the first row and the second row without a rest.', 'Usse pehli aur doosri row bina kuch bache bharni chahiye.') });
+    S.push({ s: both({ cmp: true }), v: { 's + t': L, 't + s': R }, l: 'same', c: same ? 'g' : 'r', p: same ? 0 : 1, q: tr('We write them in both orders. Are the rows the same?', 'Dono orders mein likhte hain. Rows same hain?'), t: same ? tr('Same: they are made of one brick', 'Same: ek hi eent se bane hain') : tr(`Different at place ${bad1 + 1}: ${L[bad1]} and ${R[bad1]}`, `Jagah ${bad1 + 1} par alag: ${L[bad1]} aur ${R[bad1]}`), m: same ? tr('The order of equal bricks does not matter.', 'Same eenton ka order matter nahi karta.') : tr('With a common brick both rows would be equal.', 'Common eent hoti to dono rows same hoti.') });
+    if (!same) { S.push({ s: both({ cmp: true }), v: { answer: '' }, l: 'same', c: 'r', t: tr('No common brick: ""', 'Common eent nahi: ""'), m: tr('We need not look at any length.', 'Length dekhne ki zaroorat nahi.') }); return S; }
+    let x = a.length, y = b.length;
+    while (y) { const rest = x % y, sw = x < y; S.push({ s: walls(x, y), v: { a: x, b: y, 'a % b': rest }, e: `gcd(${x}, ${y}) → gcd(${y}, ${rest})`, l: 'gcd', c: rest ? 'y' : 'g', ...Pick(rest, rest + 1, rest ? 0 : y), q: tr(`${x} letters in pieces of ${y}: how many are left over?`, `${x} letters, ${y} ke pieces: kitne bache?`), t: tr(`${x} % ${y} = ${rest}`, `${x} % ${y} = ${rest} bacha`), m: rest ? (sw ? tr('The smaller number comes first here, so they just swap.', 'Yahan chhota number pehle tha, to bas swap.') : tr(`The brick must also fit into the rest ${rest}.`, `Eent bache hue ${rest} mein bhi fit honi chahiye.`)) : tr(`No rest: the brick has ${y} letter${y > 1 ? 's' : ''}.`, `Kuch nahi bacha: eent mein ${y} letter.`) }); [x, y] = [y, rest]; }
+    S.push({ s: walls(undefined, undefined, x), v: { length: x, answer: a.slice(0, x) }, l: 'cut', c: 'g', t: tr(`The brick is "${a.slice(0, x)}"`, `Eent hai "${a.slice(0, x)}"`), m: tr(`${a.length / x} of them make s, ${b.length / x} make t.`, `Aise ${a.length / x} se s banta hai, ${b.length / x} se t.`) });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare'),
+  slow: { name: tr('Try each length', 'Har length try karo'), big: 'O(n · (n + m))', grow: (n) => 2 * n * n, count: ({ a, b }) => Math.min(a.length, b.length) * (a.length + b.length) },
+  fast: { name: tr('Swap test and gcd', 'Swap test aur gcd'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('One comparison of the two long rows, then a few divisions.', 'Do lambi rows ka ek comparison, phir kuch divisions.'),
+});
+</script>
+</body>
+</html>

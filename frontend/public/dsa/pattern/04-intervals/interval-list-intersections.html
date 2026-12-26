@@ -48,8 +48,8 @@ List<List<Integer>> intervalIntersection(
     const S = [], pts = [...a.flat(), ...b.flat()], T = TimeLine(pts.length ? pts : [0, 1]), out = []; let i = 0, j = 0;
     const lane = (id, z, t, c) => [Tile(`${id}L`, 0, z, 10.8, 1.2, c, { o: .7 }), Text(`${id}T`, -6.2, .1, z, t, c, { size: .4 })];
     const scene = (end) => [...lane('a', -1.8, 'A', 'a'), ...lane('g', 0, 'BOTH', 'g'), ...lane('b', 1.8, 'B', 'b'), ...T.axis(3),
-      ...a.map((r, k) => T.bar(`a${k}`, r, -1.8, !end && k === i ? 'a' : 'n', { o: k < i || end ? .4 : 1 })), ...b.map((r, k) => T.bar(`b${k}`, r, 1.8, !end && k === j ? 'b' : 'n', { o: k < j || end ? .4 : 1 })), ...out.map((r, k) => T.bar(`g${k}`, r, 0, 'g')),
-      !end && i < a.length && Pin('I', T.x(a[i][1]), .4, -1.8, 'A ENDS', 'a'), !end && j < b.length && Pin('J', T.x(b[j][1]), .4, 1.8, 'B ENDS', 'b')];
+      ...a.map((r, k) => T.bar(`a${k}`, r, -1.8, !end && k === i ? 'a' : 'n', { o: k < i || end ? .4 : 1 })), ...b.map((r, k) => T.bar(`b${k}`, r, 1.8, !end && k === j ? 'b' : 'n', { o: k < j || end ? .4 : 1 })), ...out.map((r, k) => T.bar(`g${k}`, r, 0, 'g', k && (r[1] + r[0] - out[k - 1][0] - out[k - 1][1]) / 2 * (T.x(1) - T.x(0)) < .9 ? { sub: null } : {})),
+      !end && i < a.length && Pin('I', T.x(a[i][1]), .4, -1.8, 'A ENDS', 'a'), !end && j < b.length && Pin('J', T.x(b[j][1]), .1, 2.1, 'B ENDS', 'b')];
     while (i < a.length && j < b.length) {
       const x = a[i], y = b[j], s = Math.max(x[0], y[0]), e = Math.min(x[1], y[1]), hit = s <= e, moveA = x[1] < y[1]; if (hit) out.push([s, e]);
       S.push({ s: scene(), v: { a: x.join('–'), b: y.join('–'), start: s, end: e }, e: `${op('max start')}${chip(s, hit ? 'g' : 'r')}${op(hit ? '≤' : '&gt;')}${chip(e, hit ? 'g' : 'r')}${op('min end')}`, l: ['pair', hit && 'save', moveA ? 'a' : 'b'].filter(Boolean), c: hit ? 'g' : 'n', p: moveA ? 0 : 1,

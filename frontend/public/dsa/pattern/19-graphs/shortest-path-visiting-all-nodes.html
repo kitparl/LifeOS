@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Path Visiting All Nodes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Path Visiting All Nodes', time: 'O(2ⁿ · n)', space: 'O(2ⁿ · n)',
+  problem: tr('Walk through all nodes with as few steps as possible. You may start anywhere and go back.', 'Kam se kam steps mein saare nodes ghoomo. Kahin se bhi shuru, wapas bhi ja sakte ho.'),
+  idea: {
+    title: tr('A postman with a stamp card', 'Stamp card wala postman'),
+    story: tr('In every house the postman gets a stamp on his card. He may walk through a house twice. Is that a waste? Not if his card has more stamps now! So "where am I" is not enough. The full situation is: where am I and which stamps do I have. The same place with the same card is useless. Send out postmen from all houses at once. The first full card wins.', 'Postman ko har ghar par card par stamp milta hai. Ek ghar se do baar guzar sakta hai. Bekaar? Nahi, agar card par ab zyada stamps hain! To "main kahan hu" kaafi nahi. Poori situation: kahan hu aur kaunse stamps hain. Same jagah same card bekaar hai. Saare gharon se ek saath postman bhejo. Pehla poora card jeeta.'),
+    map: [[tr('Where I am', 'Main kahan hu'), '<b class="ty">node</b>'], [tr('The stamp card', 'Stamp card'), '<b class="tg">mask</b> (bits)'], [tr('Same place, same card', 'Same jagah, same card'), '<b class="tr">seen[node][mask]</b>']],
+    trick: tr('Do not mark nodes as seen. Mark <b>node + card</b>. Then going back is allowed when it helps.', 'Node ko seen mat karo, <b>node + card</b> ko karo. Phir wapas jana allowed hai jab kaam aaye.'),
+    when: [tr('Visit everything, n is tiny (≤ 12)', 'Sab visit karo, n chhota (≤ 12)'), tr('Coming back can be useful', 'Wapas aana kaam aa sakta hai'), tr('Fewest steps', 'Kam se kam steps')],
+    trap: tr('a normal walk with "node seen". In a star you must pass the middle <b>many times</b>.', 'normal "node seen" wali walk. Star mein beech wale se <b>kai baar</b> guzarna padta hai.'),
+  },
+  legend: [['y', tr('Postman', 'Postman')], ['g', tr('Stamp', 'Stamp')], ['n', tr('Missing', 'Baaki')]],
+  badge: (i) => ['FULL CARD', i.n],
+  ask: tr('How many stamps can the best card have after this step?', 'Is step ke baad best card par kitne stamps ho sakte hain?'),
+  inputs: [{ key: 'graph', label: tr('Neighbours of node 0, 1, ... (up to 7)', 'Node 0, 1, ... ke padosi (7 tak)'), value: '1 2 3, 0, 0, 0 4, 3' }],
+  parse(r) {
+    const adj = lists(r.graph, 'graph', 1, 7, 6, 0, 6), n = adj.length;
+    if (adj.some((p, i) => p.some((v) => v >= n || v === i || !adj[v].includes(i)) || new Set(p).size < p.length)) throw bad('Lines go both ways: if 0 lists 1, then 1 must list 0.', 'Lines dono taraf hain: 0 mein 1 hai to 1 mein 0 bhi likho.');
+    if (hops(adj, 0).size < n) throw bad('All nodes must be connected.', 'Saare nodes jude hone chahiye.');
+    return { adj, n };
+  },
+  random() { const n = rand(4, 6); return { graph: Object.values(near(n, randNet(n, rand(0, 1)))).map((p) => p.join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .78 }, pace: 2400,
+  code: `
+int shortestPathLength(int[][] graph) {
+    int n = graph.length, full = (1 << n) - 1;
+    boolean[][] seen = new boolean[n][1 << n];
+    Queue<int[]> queue = new ArrayDeque<>();     //@init
+    for (int v = 0; v < n; v++) {
+        queue.add(new int[]{v, 1 << v});         //@init
+        seen[v][1 << v] = true;                  //@init
+    }
+    for (int steps = 0; ; steps++) {
+        for (int k = queue.size(); k > 0; k--) { //@wave
+            int[] x = queue.poll();              //@wave
+            if (x[1] == full) return steps;      //@full
+            for (int u : graph[x[0]]) {          //@wave
+                int card = x[1] | 1 << u;        //@stamp
+                if (seen[u][card]) continue;     //@stamp
+                seen[u][card] = true;            //@stamp
+                queue.add(new int[]{u, card});   //@stamp
+            }
+        }
+    }
+}`,
+  run({ adj, n }) {
+    const S = [], ids = times(n), E = ids.flatMap((v) => adj[v].filter((u) => u > v).map((u) => [v, u])), N = Net(ids, E, { x: -.4, z: -.4, depth: 4.8 }), full = (1 << n) - 1, bits = (m) => ids.filter((v) => m >> v & 1), from = new Map(ids.map((v) => [v * 256 + (1 << v), null])), size = [n], top = [1]; let level = [...from.keys()], end = n === 1 ? 256 * 0 + 1 : null;
+    while (end == null) { const next = []; for (const k of level) for (const u of adj[k >> 8]) { const q = u * 256 + ((k & 255) | 1 << u); if (!from.has(q)) { from.set(q, k); next.push(q); if ((q & 255) === full && end == null) end = q; } } level = next; size.push(next.length); top.push(Math.max(...next.map((k) => bits(k & 255).length))); }
+    const way = []; for (let k = end; k != null; k = from.get(k)) way.unshift(k); const node = (i) => way[i] >> 8, card = (i) => way[i] & 255;
+    const scene = (i, fin) => [
+      ...N.items((v) => [v === node(i) ? 'y' : card(i) >> v & 1 ? 'g' : 'n'], (a, b) => { const go = i && ((a === node(i) && b === node(i - 1)) || (b === node(i) && a === node(i - 1))), used = times(i).some((k) => (node(k) === a && node(k + 1) === b) || (node(k) === b && node(k + 1) === a)); return [go && !fin ? 'y' : used ? 'g' : 'm', { flow: !!go && !fin }]; }),
+      Tile('card', 0, 3.6, n * 1.05 + .3, 1.1, 'g', { t: 'STAMP CARD OF THE BEST POSTMAN' }), ...ids.map((v) => (card(i) >> v & 1 ? Box(`s${v}`, X(v, n, 1.05), 0, 3.6, v, 'g', { h: .42, d: .7, note: true, tell: i > 0 && !(card(i - 1) >> v & 1) }) : Text(`m${v}`, X(v, n, 1.05), 0, 3.6, v, 'm'))),
+      Text('sc', -5.2, .2, 0, `STEP ${i}`, 'a', { size: .5, w: 1.6 }),
+    ];
+    S.push({ s: scene(0), v: { steps: 0, postmen: n }, l: 'init', c: 'n', t: tr(`${n} postmen, one in each house`, `${n} postman, har ghar mein ek`), m: tr(`All walk at the same time. We show the one who will win: he starts at ${node(0)}.`, `Sab ek saath chalte hain. Hum jeetne wale ko dikhate hain: woh ${node(0)} se shuru karta hai.`) });
+    way.slice(1).forEach((_, j) => {
+      const i = j + 1, neu = card(i) !== card(i - 1);
+      S.push({ s: scene(i), v: { steps: i, situations: size[i] }, l: ['wave', 'stamp'], c: neu ? 'g' : 'b', ...Guess(top[i], top[i] - 1, n), t: neu ? tr(`Step ${i}: a new stamp at ${node(i)}`, `Step ${i}: ${node(i)} par naya stamp`) : tr(`Step ${i}: back through ${node(i)}`, `Step ${i}: ${node(i)} se wapas`), m: neu ? tr(`${size[i]} new situations in this wave. The best card has ${top[i]} of ${n} stamps.`, `Is wave mein ${size[i]} nayi situations. Best card par ${n} mein se ${top[i]} stamps.`) : tr(`We were at ${node(i)} before, but now with ${bits(card(i)).length} stamps. So this is a new situation, not a waste. The best card has ${top[i]}.`, `${node(i)} par pehle bhi the, par ab ${bits(card(i)).length} stamps hain. To yeh nayi situation hai, bekaar nahi. Best card par ${top[i]}.`) });
+    });
+    const steps = way.length - 1;
+    S.push({ s: scene(steps, true), v: { answer: steps }, l: 'full', c: 'g', t: tr(`A full card after ${steps} steps`, `${steps} steps mein poora card`), m: tr(`${way.map((k) => k >> 8).join(' → ')}. The waves grow step by step, so nobody was faster.`, `${way.map((k) => k >> 8).join(' → ')}. Waves step by step badhti hain, isliye koi isse tez nahi tha.`) });
+    return S;
+  },
+  unit: tr('situations', 'situations'),
+  slow: { name: tr('Try all orders of the nodes', 'Nodes ke saare orders'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 18); i++) f *= i; return f; }, count: ({ n }) => times(n, (i) => i + 1).reduce((a, b) => a * b, 1) * n },
+  fast: { name: tr('Node + stamp card', 'Node + stamp card'), big: 'O(2ⁿ · n)', grow: (n) => n * 2 ** Math.min(n, 40), count: ({ n }) => n * 2 ** (n - 1) },
+  sizes: [4, 6, 8, 10, 12],
+  why: tr('There are only 2ⁿ cards and n places, and each situation is handled once.', 'Sirf 2ⁿ cards aur n jagah hain, aur har situation ek baar dekhte hain.'),
+});
+</script>
+</body>
+</html>

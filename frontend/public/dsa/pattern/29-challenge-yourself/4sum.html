@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>4Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: '4Sum', time: 'O(n³)', space: 'O(1)',
+  problem: tr('Find all groups of four numbers with the sum target. The same four values count only once.', 'Chaar numbers ke saare groups dhoondo jinka sum target ho. Same chaar values ek hi baar.'),
+  idea: {
+    title: tr('Hold two, squeeze two', 'Do pakdo, do ko squeeze karo'),
+    story: tr('With a sorted list you know the trick for two: one finger left, one right. Sum too small? Move the left one up. Too large? Move the right one down. For four numbers, hold the first two fixed and look for the other two with this trick. Then try the next pair. Sorting has a second use: equal numbers stand side by side, so you can jump over repeats easily.', 'Sorted list mein do ke liye trick pata hai: ek ungli left, ek right. Sum chhota? Left aage. Bada? Right peeche. Chaar ke liye pehle do pakad lo aur baaki do is trick se dhoondo. Phir agla pair. Sort ka doosra faayda: same numbers saath khade, to repeats ko aasaani se jump karo.'),
+    map: [[tr('Hold fixed', 'Pakad ke rakho'), '<b class="tp">a, b</b>'], [tr('Squeeze', 'Squeeze'), '<b class="ta">l →</b> … <b class="tb">← r</b>'], [tr('Same value as before', 'Pehle jaisi value'), tr('<b class="tr">jump over it</b>', '<b class="tr">jump karo</b>')]],
+    trick: tr('3Sum with <b>one more loop</b> around it. It goes on like this for 5Sum.', '3Sum ke bahar <b>ek aur loop</b>. 5Sum bhi aise hi.'),
+    when: [tr('Groups with a fixed sum', 'Fixed sum wale groups'), tr('Every result only once', 'Har result ek hi baar')],
+    trap: tr('int <b>overflow</b>: four numbers of a billion do not fit. Add as long.', 'int <b>overflow</b>: ek ek arab ke chaar numbers fit nahi. long mein jodo.'),
+  },
+  legend: [['p', tr('Held fixed', 'Pakde hue')], ['a', tr('Left finger', 'Left ungli')], ['b', tr('Right finger', 'Right ungli')], ['g', tr('Hit', 'Mil gaya')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('What do we do with this sum?', 'Is sum ke saath kya karein?'),
+  choices: [[tr('Left finger up', 'Left aage'), null, 'a'], [tr('Hit!', 'Mil gaya!'), null, 'g'], [tr('Right finger down', 'Right peeche'), null, 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8, −30 to 30)', 'Numbers (1 se 8, −30 se 30)'), value: '1, 0, -1, 0, -2, 2', wide: true }, { key: 'target', label: tr('Target', 'Target'), value: '0' }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 8, -30, 30), t: int(r.target, 'Target', -120, 120) }; },
+  random() { const a = randList(rand(6, 7), -4, 6); return { nums: a.join(', '), target: String(shuffle(a).slice(0, 4).reduce((x, y) => x + y, 0)) }; },
+  cam: { yaw: -.1, pitch: .3 }, pace: 2300,
+  code: `
+public List<List<Integer>> fourSum(int[] nums, int target) {
+    Arrays.sort(nums);                    //@sort
+    List<List<Integer>> out = new ArrayList<>();
+    int n = nums.length;
+    for (int a = 0; a < n - 3; a++) {
+        if (a > 0 && nums[a] == nums[a - 1]) continue; //@skip
+        for (int b = a + 1; b < n - 2; b++) {
+            if (b > a + 1 && nums[b] == nums[b - 1]) continue; //@skip
+            int l = b + 1, r = n - 1;     //@hold
+            while (l < r) {
+                long sum = (long) nums[a] + nums[b] //@sum
+                         + nums[l] + nums[r]; //@sum
+                if (sum < target) l++;    //@low
+                else if (sum > target) r--; //@high
+                else {
+                    out.add(List.of(nums[a], nums[b], nums[l], nums[r])); //@hit
+                    while (l < r && nums[l] == nums[l + 1]) l++; //@hit
+                    l++;                  //@hit
+                    r--;                  //@hit
+                }
+            }
+        }
+    }
+    return out;                           //@done
+}`,
+  run({ a: raw, t }) {
+    const T = Story(22), a = [...raw].sort((x, y) => x - y), n = a.length, out = [];
+    const scene = (A, B, l, r, o = {}) => { const top = .8; return [...Row('v', a, { z: -.6, gap: Math.min(1.4, 11 / n), c: (i) => (i === A || i === B ? 'p' : i === l ? 'a' : i === r ? 'b' : 'n') }).map((q) => { const i = +q.id.slice(1); return q.k !== 'box' || A === undefined ? q : { ...q, top: false, o: i < A || (i > B && l !== undefined && (i < l || i > r)) ? .35 : 1, ...(o.hit && [A, B, l, r].includes(i) ? { told: 'g' } : {}) }; }), ...[[A, 'A', 'p'], [B, 'B', 'p'], [l, 'L', 'a'], [r, 'R', 'b']].filter(([i]) => i !== undefined).map(([i, k, c]) => Pin(`pin${k}`, X(i, n, Math.min(1.4, 11 / n)), top, -.6, k, c)), ...out.slice(-5).map((q, i) => Box(`o${out.length > 5 ? out.length - 5 + i : i}`, X(i, Math.min(5, Math.max(3, out.length)), 2.5), 0, 2.7, q.join(', '), 'g', { w: 2.3, h: .45, d: .6, top: false, note: true, ...(o.hit && i === Math.min(5, out.length) - 1 ? { tell: true } : {}) }))]; };
+    T.S.push({ s: scene(), v: { target: t }, l: 'sort', c: 'n', t: tr('First sort the numbers', 'Pehle numbers sort karo'), m: n < 4 ? tr('With fewer than four numbers there is no group at all.', 'Chaar se kam numbers mein koi group nahi.') : tr('Hits will be collected in front.', 'Jo milenge woh aage jama honge.') });
+    let looks = 0;
+    for (let A = 0; A < n - 3; A++) { if (A && a[A] === a[A - 1]) { const k = A; T.add(() => ({ s: scene(k), v: { a: a[k] }, l: 'skip', c: 'm', ch: [], t: tr(`A would be ${a[k]} again: jump`, `A phir se ${a[k]}: jump`), m: tr('It would give the same groups once more.', 'Wahi groups dobara milte.') })); continue; }
+      for (let B = A + 1; B < n - 2; B++) { if (B > A + 1 && a[B] === a[B - 1]) { const k = B, q = A; T.add(() => ({ s: scene(q, k), v: { a: a[q], b: a[k] }, l: 'skip', c: 'm', ch: [], t: tr(`B would be ${a[k]} again: jump`, `B phir se ${a[k]}: jump`), m: tr('The pair A, B was tried already.', 'Pair A, B pehle try ho chuka.') })); continue; }
+        let l = B + 1, r = n - 1; while (l < r) { looks++; const sum = a[A] + a[B] + a[l] + a[r], st = sum < t ? 0 : sum > t ? 2 : 1; if (st === 1) out.push([a[A], a[B], a[l], a[r]]); const sc = scene(A, B, l, r, { hit: st === 1 }), q = [a[A], a[B], a[l], a[r]], cnt = out.length; T.add(() => ({ s: sc, v: { sum, target: t, found: cnt }, e: `${q.map((x, i) => chip(x, 'ppab'[i])).join(' + ')} = ${sum}`, l: ['hold', 'sum', ['low', 'hit', 'high'][st]], c: ['a', 'g', 'b'][st], p: st, q: tr(`The sum is ${sum}, the target ${t}. What now?`, `Sum ${sum}, target ${t}. Ab kya?`), t: st === 1 ? tr(`Hit: ${q.join(', ')}`, `Mil gaya: ${q.join(', ')}`) : st ? tr(`${sum} is too large`, `${sum} zyada bada hai`) : tr(`${sum} is too small`, `${sum} zyada chhota hai`), m: st === 1 ? tr('Both fingers move on, over equal numbers.', 'Dono ungliyan aage, same numbers ke paar.') : st ? tr('Only a smaller right number can help.', 'Sirf chhota right number madad karega.') : tr('Only a larger left number can help.', 'Sirf bada left number madad karega.') })); if (st === 0) l++; else if (st === 2) r--; else { while (l < r && a[l] === a[l + 1]) l++; l++; r--; } } } }
+    T.skip(scene(), 'hold');
+    T.S.push({ s: scene(), v: { groups: out.length, answer: JSON.stringify(out) }, l: 'done', c: out.length ? 'g' : 'r', t: out.length ? tr(`${out.length} group${out.length > 1 ? 's' : ''} found`, `${out.length} group mile`) : tr('No group has this sum', 'Kisi group ka yeh sum nahi'), m: tr(`${looks} sums were computed.`, `${looks} sums nikaale.`) });
+    return T.S;
+  },
+  unit: tr('sums', 'sums'),
+  slow: { name: tr('Try all groups of four', 'Chaar ke saare groups try'), big: 'O(n⁴)', grow: (n) => n ** 4 / 24, count: ({ a: { length: n } }) => Math.max(1, (n * (n - 1) * (n - 2) * (n - 3)) / 24) },
+  fast: { name: tr('Hold two, squeeze two', 'Do pakdo, do squeeze'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count({ a, t }) { const s = [...a].sort((x, y) => x - y), n = s.length; let c = 0; for (let A = 0; A < n - 3; A++) if (!A || s[A] !== s[A - 1]) for (let B = A + 1; B < n - 2; B++) if (B === A + 1 || s[B] !== s[B - 1]) for (let l = B + 1, r = n - 1; l < r;) { c++; const v = s[A] + s[B] + s[l] + s[r]; if (v < t) l++; else if (v > t) r--; else { while (l < r && s[l] === s[l + 1]) l++; l++; r--; } } return Math.max(1, c); } },
+  why: tr('The two fingers together make at most n steps, instead of trying all pairs.', 'Dono ungliyan milakar zyada se zyada n steps, saare pairs nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Symmetric Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Symmetric Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('Is the tree its own mirror image?', 'Kya tree apni hi mirror image hai?'),
+  idea: {
+    title: tr('Fold the paper in the middle', 'Kaagaz ko beech se fold karo'),
+    story: tr('Draw the tree on paper and fold it through the root. Which places touch each other? The outer left one meets the outer right one, and the inner left meets the inner right. So always check two places at once. Either both are empty or both have the same value. If one pair is wrong, the tree is not symmetric.', 'Tree kaagaz par banao aur root se fold karo. Kaunsi jagah aapas mein milti hain? Sabse bahar left wali, sabse bahar right wali se. Andar left, andar right se. To hamesha do jagah ek saath check karo. Ya dono khaali, ya dono mein same value. Ek jodi galat to tree symmetric nahi.'),
+    map: [[tr('Two that touch', 'Do jo milte hain'), '<b class="ty">a, b</b>'], [tr('The outer pair', 'Bahar wali jodi'), '<b class="ta">a.left, b.right</b>'], [tr('The inner pair', 'Andar wali jodi'), '<b class="tb">a.right, b.left</b>']],
+    trick: tr('Put children into the queue <b>as pairs</b>: outer with outer, inner with inner.', 'Children ko queue mein <b>jodi mein</b> daalo: bahar bahar ke saath, andar andar ke saath.'),
+    when: [tr('Mirror or same shape', 'Mirror ya same shape'), tr('Walk through two trees at once', 'Do trees ek saath chalna')],
+    trap: tr('comparing left with <b>left</b>. That tests "equal", not "mirrored".', 'left ko <b>left</b> se compare karna. Woh "same" dekhta hai, "mirror" nahi.'),
+  },
+  legend: [['y', tr('This pair', 'Yeh jodi')], ['g', tr('Matches', 'Match')], ['r', tr('Does not match', 'Match nahi')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Do these two places match?', 'Kya yeh do jagah match karti hain?'),
+  choices: [['Match', '', 'g'], ['No match', '', 'r']],
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 15 nodes)', 'Tree, level by level (1 se 15 nodes)'), value: '1, 2, 2, 3, 4, 4, 3' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 15, -100, 100) }),
+  random() { const v = randList(3, 1, 9), x = Math.random() < .5 ? 0 : 1, gone = Math.random() < .5, w = [v[0], v[0], v[1], v[2], v[2], v[1] + (x && !gone ? 1 : 0)]; if (Math.random() < .4) { w[3] = 'null'; w[4] = x && gone ? v[2] : 'null'; } const a = [rand(1, 9), ...w]; while (a.at(-1) === 'null') a.pop(); return { root: a.join(', ') }; },
+  cam: { yaw: -.04, pitch: .24 }, pace: 2300,
+  code: `
+boolean isSymmetric(TreeNode root) {
+    Queue<TreeNode> queue = new LinkedList<>();  //@init
+    queue.add(root.left);                        //@init
+    queue.add(root.right);                       //@init
+    while (!queue.isEmpty()) {
+        TreeNode a = queue.poll(), b = queue.poll(); //@take
+        if (a == null && b == null) continue;    //@empty
+        if (a == null || b == null || a.val != b.val) //@bad
+            return false;                        //@bad
+        queue.add(a.left);  queue.add(b.right);  //@outer
+        queue.add(a.right); queue.add(b.left);   //@inner
+    }
+    return true;                                 //@done
+}`,
+  run({ t }) {
+    const S = [], ok = new Set([t[0]]); let wrong = [], checks = 0;
+    // Both halves get the same number of places, so the middle of the picture is the fold.
+    const half = Math.max(1, t[0].pos, t.length - 1 - t[0].pos), nodes = t.map((n) => { const m = { ...n, me: n }; return m; }), back = new Map(nodes.map((n) => [n.me, n])); nodes.forEach((n) => { n.up = back.get(n.me.up) || null; n.left = back.get(n.me.left) || null; }); const shift = half - t[0].pos; nodes.forEach((n) => { n.pos += shift; });
+    const deep = t.at(-1).dep, gap = Math.min(1.2, 11 / (2 * half + 1)), place = (n) => [(n.me.pos - t[0].pos) * gap, (deep - n.dep) * 1.3 + .45], hole = (up, left) => { const [x, y] = place(back.get(up)); return [x + (left ? -.75 : .75), y - 1.05]; };
+    const scene = (a, b, pa, pb) => [
+      ...nodes.flatMap((n) => { const m = n.me, on = m === a || m === b, [x, y] = place(n); return [Ball(`n${n.id}`, x, y, 0, n.v, wrong.includes(m) ? 'r' : on ? 'y' : ok.has(m) ? 'g' : 'n', { note: true }), n.up && Link(`e${n.id}`, `n${n.up.id}`, `n${n.id}`, 'm', { line: true })]; }),
+      Tile('fold', 0, .3, .08, 4.4, 'p'), Text('ft', 0, 0, 2.3, 'FOLD', 'p', { size: .3 }),
+      pa && !a && Ball('ha', ...hole(...pa), 0, null, 'y', { w: .5, h: .5, d: .5, o: .45, note: true }), pb && !b && Ball('hb', ...hole(...pb), 0, null, 'y', { w: .5, h: .5, d: .5, o: .45, note: true }),
+      (a || pa) && (b || pb) && Link('pair', a ? `n${a.id}` : 'ha', b ? `n${b.id}` : 'hb', 'y', { bend: .7, line: true, dash: true }),
+    ];
+    S.push({ s: scene(), v: { pairs: 1 }, l: 'init', c: 'n', t: tr('Fold the tree through the root', 'Tree ko root se fold karo'), m: tr('Places that would touch must look the same.', 'Jo jagah aapas mein milengi woh same honi chahiye.') });
+    const queue = [[t[0].left, t[0].right, [t[0], true], [t[0], false], '']]; let good = true;
+    while (queue.length && good) {
+      const [a, b, pa, pb, kind] = queue.shift(), empty = !a && !b, fine = empty || (a && b && a.v === b.v); checks++;
+      // A pair of empty places below two leaves is always right, so it gets no step of its own.
+      if (empty && !(pa[0].left || pa[0].right || pb[0].left || pb[0].right) && t.length > 1) continue;
+      const where = kind === 'outer' ? ['Outer pair', 'Bahar wali jodi'] : kind === 'inner' ? ['Inner pair', 'Andar wali jodi'] : ['First pair', 'Pehli jodi'];
+      S.push({ s: scene(a, b, pa, pb), v: { a: a ? a.v : 'null', b: b ? b.v : 'null' }, l: ['take', ...(empty ? ['empty'] : fine ? ['outer', 'inner'] : ['bad'])], c: fine ? 'g' : 'r', p: fine ? 0 : 1, t: tr(`${where[0]}: ${fine ? 'it matches' : 'no match'}`, `${where[1]}: ${fine ? 'match hai' : 'match nahi'}`), m: empty ? tr('Both places are empty. That is fine, too.', 'Dono jagah khaali. Yeh bhi theek hai.') : !a || !b ? tr('One side has a node, the other has nothing.', 'Ek taraf node hai, doosri taraf kuch nahi.') : fine ? tr(`${a.v} = ${b.v}. Next we compare their children, outer with outer and inner with inner.`, `${a.v} = ${b.v}. Aage inke children: bahar bahar se, andar andar se.`) : tr(`${a.v} is not ${b.v}, so we stop at once.`, `${a.v} aur ${b.v} alag hain, turant ruko.`) });
+      if (!fine) { good = false; wrong = [a, b].filter(Boolean); } else if (!empty) { ok.add(a).add(b); queue.push([a.left, b.right, [a, true], [b, false], 'outer'], [a.right, b.left, [a, false], [b, true], 'inner']); }
+    }
+    S.push({ s: scene(), v: { answer: good }, l: 'done', c: good ? 'g' : 'r', t: good ? tr('Yes, it is a mirror image', 'Haan, mirror image hai') : tr('No, it is not symmetric', 'Nahi, symmetric nahi'), m: good ? tr('Every place matches the one it touches.', 'Har jagah apni saamne wali se match karti hai.') : tr('One wrong pair is enough.', 'Ek galat jodi kaafi hai.') });
+    return S;
+  },
+  unit: tr('nodes handled', 'nodes dekhe'),
+  slow: { name: tr('Build the mirror tree, then compare', 'Mirror tree banao, phir compare'), big: 'O(n)', grow: (n) => 2 * n, count: ({ t }) => 2 * t.length },
+  fast: { name: tr('Compare in pairs', 'Jodi mein compare'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('No second tree is built, and the first wrong pair ends it.', 'Doosra tree nahi banta, aur pehli galat jodi par khatam.'),
+});
+</script>
+</body>
+</html>

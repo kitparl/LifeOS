@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Walls and Gates · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Walls and Gates', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Write into each empty room how many steps it is to the nearest gate.', 'Har khaali room mein likho ki sabse paas wala gate kitne steps door hai.'),
+  idea: {
+    title: tr('Open all gates at once', 'Saare gates ek saath kholo'),
+    story: tr('Do not ask each room for its nearest gate. Do it the other way round: open all gates in the same moment and let water flow in. After one second it is in all rooms next to a gate, after two seconds one room further. The first water that arrives comes from the nearest gate. So write down the second and never touch that room again.', 'Har room se paas wala gate mat poochho. Ulta karo: saare gates ek saath kholo aur paani aane do. Ek second baad gate ke paas wale rooms mein, do second baad ek room aur aage. Jo paani pehle aaye woh sabse paas wale gate ka hai. To second likho aur us room ko dobara mat chhuo.'),
+    map: [[tr('All gates together', 'Saare gates saath'), '<b class="tp">queue</b> at the start'], [tr('Dry room next door', 'Bagal ka sookha room'), '<b class="ty">rooms[r][c] == INF</b>'], [tr('One second later', 'Ek second baad'), '<b class="ta">rooms[here] + 1</b>']],
+    trick: tr('Put <b>all</b> starts into the queue before the first step. The waves mix by themselves.', 'Pehle step se pehle <b>saare</b> starts queue mein daalo. Waves apne aap mil jati hain.'),
+    when: [tr('Nearest one of many', 'Kai mein se sabse paas wala'), tr('Several starts at once', 'Ek saath kai starts'), tr('Fire, water, a rumour spreading', 'Aag, paani, khabar failna')],
+    trap: tr('one search <b>per room</b> or per gate. It is right, but it walks the same floor again and again.', '<b>har room</b> ya gate se alag search. Sahi hai, par wahi floor baar baar chalte ho.'),
+  },
+  legend: [['p', tr('Gate', 'Gate')], ['y', tr('Water comes now', 'Paani abhi aaya')], ['a', tr('Has its number', 'Number mil gaya')], ['r', tr('Wall', 'Deewar')]],
+  badge: (i) => ['GATES', i.g.flat().filter((v) => v === 0).length],
+  ask: tr('How many rooms get their number in this second?', 'Is second mein kitne rooms ko number milta hai?'),
+  inputs: [{ key: 'rooms', label: tr('0 gate, -1 wall, INF empty (up to 6 × 7)', '0 gate, -1 deewar, INF khaali (6 × 7 tak)'), value: 'INF -1 0 INF INF, INF INF INF -1 INF, INF -1 INF -1 INF, 0 -1 INF INF INF' }],
+  parse(r) { const g = table(r.rooms.replace(/inf/gi, '9'), 'rooms', 6, 7, -1, 9); if (g.flat().some((v) => v > 0 && v < 9)) throw bad('Use only 0, -1 and INF.', 'Sirf 0, -1 aur INF use karo.'); return { g: g.map((p) => p.map((v) => (v === 9 ? null : v))) }; },
+  random: () => ({ rooms: times(4, () => times(5, () => { const v = Math.random(); return v < .13 ? '0' : v < .33 ? '-1' : 'INF'; }).join(' ')).join(', ') }),
+  cam: { yaw: -.12, pitch: .74 }, pace: 2300,
+  code: `
+void wallsAndGates(int[][] rooms) {
+    int m = rooms.length, n = rooms[0].length, INF = Integer.MAX_VALUE;
+    int[][] step = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    Queue<int[]> queue = new ArrayDeque<>();     //@init
+    for (int r = 0; r < m; r++)                  //@init
+        for (int c = 0; c < n; c++)              //@init
+            if (rooms[r][c] == 0) queue.add(new int[]{r, c}); //@init
+    while (!queue.isEmpty()) {
+        int[] here = queue.poll();               //@wave,done
+        for (int[] d : step) {                   //@wave
+            int r = here[0] + d[0], c = here[1] + d[1]; //@wave
+            if (r < 0 || c < 0 || r == m || c == n) continue;
+            if (rooms[r][c] != INF) continue;    //@wave
+            rooms[r][c] = rooms[here[0]][here[1]] + 1; //@write
+            queue.add(new int[]{r, c});          //@write
+        }
+    }
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: 1.15, z: -.1 }), d = g.map((p) => [...p]), D = [[0, 1], [1, 0], [0, -1], [-1, 0]]; let level = d.flatMap((p, r) => p.flatMap((v, c) => (v === 0 ? [[r, c]] : []))), t = 0;
+    const scene = (fresh = [], end) => [
+      ...B.cells((r, c) => { const v = d[r][c], f = fresh.some((x) => x[0] === r && x[1] === c); return [v == null ? '∞' : v < 0 ? null : v === 0 ? 'G' : v, v == null ? 'n' : v < 0 ? 'r' : v === 0 ? 'p' : 'a', { h: v != null && v < 0 ? .5 : v == null ? .1 : .2 + v * .02, top: true, ...(f ? { told: 'y' } : {}) }]; }),
+      ...fresh.map(([r, c, a, b]) => Link(`w${r}_${c}`, `c${a}_${b}`, `c${r}_${c}`, 'y', { bend: .4, flow: true, tell: true })), Text('t', B.at(0, 0)[0] - 2.1, .1, 0, `SECOND ${t}`, 'a', { size: .42, w: 1.9 }),
+    ];
+    const gates = level.length;
+    S.push({ s: scene(), v: { queue: gates }, l: 'init', c: 'n', t: gates ? tr(`${gates} gate${gates > 1 ? 's open' : ' opens'} at the same moment`, `${gates} gate ek saath khulte hain`) : tr('There is no gate', 'Koi gate nahi hai'), m: gates ? tr('Water starts at every G. A room gets the number of the second in which the water arrives.', 'Har G se paani shuru. Jis second mein paani aaye wahi room ka number.') : tr('Nothing can flow.', 'Kuch beh nahi sakta.') });
+    while (level.length) {
+      const fresh = []; for (const [a, b] of level) for (const [p, q] of D) { const r = a + p, c = b + q; if (d[r]?.[c] === null && !fresh.some((x) => x[0] === r && x[1] === c)) fresh.push([r, c, a, b]); } if (!fresh.length) break; t++;
+      S.push({ s: scene(fresh), v: { second: t, rooms: fresh.length }, l: ['wave', 'write'], c: 'a', ...Guess(fresh.length, fresh.length - 1, fresh.length + 1), t: tr(`Second ${t}: ${fresh.length} room${fresh.length > 1 ? 's' : ''}`, `Second ${t}: ${fresh.length} rooms`), m: tr(`They get the number ${t}. Rooms with a number already are left alone: water was there earlier.`, `Inhe number ${t} milta hai. Jinke paas number hai unhe chhodo: wahan paani pehle aa chuka.`) });
+      fresh.forEach(([r, c]) => { d[r][c] = t; }); level = fresh;
+    }
+    const dry = d.flat().filter((v) => v === null).length;
+    S.push({ s: scene(), v: { answer: JSON.stringify(d.map((p) => p.map((v) => v ?? 2147483647))) }, l: 'done', c: 'g', t: tr('No more water moves', 'Paani ab nahi badhta'), m: dry ? tr(`${dry} room${dry > 1 ? 's stay' : ' stays'} dry: no way leads to a gate, so INF stays there.`, `${dry} rooms sookhe rahe: gate tak raasta nahi, isliye INF hi rahega.`) : tr('Every empty room knows its nearest gate.', 'Har khaali room ko apna paas wala gate pata hai.') });
+    return S;
+  },
+  unit: tr('rooms visited', 'rooms dekhe'),
+  slow: { name: tr('One search per room', 'Har room se ek search'), big: 'O((m·n)²)', grow: (n) => n * n, count: ({ g }) => g.flat().filter((v) => v === null).length * g.flat().length + 1 },
+  fast: { name: tr('All gates at once', 'Saare gates ek saath'), big: 'O(m · n)', grow: (n) => 4 * n, count: ({ g }) => g.flat().length },
+  why: tr('Each room is written once, by the first water that comes.', 'Har room ek baar likha jata hai, pehle aane wale paani se.'),
+});
+</script>
+</body>
+</html>

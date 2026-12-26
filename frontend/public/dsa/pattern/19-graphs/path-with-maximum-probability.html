@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Path with Maximum Probability · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Path with Maximum Probability', time: 'O(e log e)', space: 'O(n + e)',
+  problem: tr('Each road works only with some chance. Which way has the best chance to arrive?', 'Har road ek chance se hi khuli hai. Kis raaste se pahunchne ka chance sabse achha hai?'),
+  idea: {
+    title: tr('Carrying water in a leaking bucket', 'Leak karti balti mein paani'),
+    story: tr('You start with a full bucket. On each road a part of the water is lost: 0.5 means that half of it arrives. Which place gets its final amount first? The one with the fullest bucket on the way. Nobody can come later with more, because on every road the water only gets less. So always follow the fullest bucket.', 'Poori bhari balti se shuru. Har road par kuch paani girta hai: 0.5 matlab aadha pahunchta hai. Kis jagah ka amount pehle final hota hai? Jiski taraf sabse bhari balti ja rahi hai. Baad mein koi zyada nahi laa sakta, kyunki har road par paani sirf kam hota hai. Isliye hamesha sabse bhari balti ko follow karo.'),
+    map: [[tr('Buckets on the way', 'Raaste mein baltiyan'), '<b class="tb">heap</b>'], [tr('The fullest one', 'Sabse bhari'), '<b class="ty">heap.poll()</b>'], [tr('One more road', 'Ek road aur'), '<b class="tg">p * chance</b>']],
+    trick: tr('Same plan as the shortest way, but <b>multiply</b> instead of add and take the <b>largest</b> first.', 'Shortest path wala hi plan, bas jodne ki jagah <b>multiply</b> karo aur <b>sabse bada</b> pehle lo.'),
+    when: [tr('Best product along a way', 'Raaste par best product'), tr('Values only get smaller', 'Values sirf kam hoti hain'), tr('Weighted graph, one start', 'Weighted graph, ek start')],
+    trap: tr('starting with <b>0</b>. Zero times anything is zero, so the start needs <b>1</b>.', '<b>0</b> se shuru karna. Zero guna kuch bhi zero hai, start ko <b>1</b> chahiye.'),
+  },
+  legend: [['y', tr('Fullest bucket', 'Sabse bhari balti')], ['g', tr('Final', 'Final')], ['b', tr('On the way', 'Raaste mein')], ['p', tr('Goal', 'Goal')]],
+  badge: (i) => ['GOAL', i.b],
+  ask: tr('Which node is reached next?', 'Agla kaunsa node pakka hoga?'),
+  inputs: [{ key: 'n', label: tr('Number of nodes (2 to 7)', 'Kitne nodes (2 se 7)'), value: '5' }, { key: 'edges', label: tr('Roads a-b (up to 10)', 'Roads a-b (10 tak)'), value: '0-1, 0-2, 1-2, 1-3, 2-3, 3-4' }, { key: 'succProb', label: tr('Chance of each road, 0 to 1', 'Har road ka chance, 0 se 1'), value: '0.5, 0.9, 0.8, 0.9, 0.4, 0.5' }, { key: 'start_node', label: tr('Start', 'Start'), value: '0' }, { key: 'end_node', label: tr('Goal', 'Goal'), value: '4' }],
+  parse(r) {
+    const n = int(r.n, 'n', 2, 7), e = joins(r.edges, 'edges', 0, 10, 0, n - 1), q = r.succProb.trim() ? r.succProb.split(',').map((v) => v.trim()) : [], a = int(r.start_node, 'start', 0, n - 1), b = int(r.end_node, 'goal', 0, n - 1);
+    if (q.length !== e.length || q.some((v) => !/^(0|1|[01]?\.\d+)$/.test(v) || +v > 1)) throw bad('Give one chance from 0 to 1 for each road, like 0.5.', 'Har road ke liye 0 se 1 tak ek chance do, jaise 0.5.');
+    if (a === b) throw bad('Start and goal must be different.', 'Start aur goal alag hone chahiye.');
+    return { n, e, q: q.map(Number), a, b };
+  },
+  random() { const n = rand(4, 6), e = randNet(Math.random() < .85 ? n : n - 1, 3), [a, b] = shuffle(times(n)); return { n: String(n), edges: e.map((p) => p.join('-')).join(', '), succProb: e.map(() => rand(1, 9) / 10).join(', '), start_node: String(a), end_node: String(b) }; },
+  cam: { yaw: -.08, pitch: .78 }, pace: 2700,
+  code: `
+double maxProbability(int n, int[][] edges, double[] succProb,
+                      int start_node, int end_node) {
+    List<List<double[]>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int i = 0; i < edges.length; i++) {
+        int a = edges[i][0], b = edges[i][1];
+        next.get(a).add(new double[]{b, succProb[i]});
+        next.get(b).add(new double[]{a, succProb[i]});
+    }
+    boolean[] done = new boolean[n];
+    PriorityQueue<double[]> heap =           // {chance, node}
+        new PriorityQueue<>((x, y) -> Double.compare(y[0], x[0]));
+    heap.add(new double[]{1, start_node});   //@init
+    while (!heap.isEmpty()) {
+        double[] best = heap.poll();         //@take,late
+        int v = (int) best[1];
+        if (v == end_node) return best[0];   //@goal
+        if (done[v]) continue;               //@late
+        done[v] = true;                      //@take
+        for (double[] road : next.get(v))    //@send
+            if (!done[(int) road[0]])        //@send
+                heap.add(new double[]{best[0] * road[1], road[0]}); //@send
+    }
+    return 0;                                //@never
+}`,
+  run({ n, e, q, a, b }) {
+    const S = [], ids = times(n), N = Net(ids, e, { depth: 5.4, space: 3.6, z: -.7 }), done = {}, tree = new Set(), f = (v) => +v.toFixed(4); let heap = [{ p: 1, v: a, i: -1, k: 0 }], key = 1, found = null;
+    const scene = (now, way) => { const w = Math.min(1.75, 11 / Math.max(6, heap.length)); return [
+      ...N.items((v) => [v in done ? 'g' : v === b ? 'p' : 'n', { o: way && !way.includes(v) ? .4 : 1, ...(now?.v === v && !(v in done) ? { told: 'y' } : {}) }, v in done ? f(done[v]) : v === b ? 'GOAL' : null], (x, y, i) => [tree.has(i) ? 'g' : heap.some((h) => h.i === i) ? 'b' : 'm', { t: q[i], ...(now?.i === i ? { told: 'y', flow: true } : {}) }]),
+      Tile('ht', 0, 3.7, Math.max(6, heap.length) * w + .2, .95, 'b', { t: 'HEAP: chance → node' }), ...heap.map((h, j) => Box(`h${h.k}`, X(j, Math.max(6, heap.length), w), 0, 3.7, `${f(h.p)} → ${h.v}`, 'b', { w: w - .14, d: .66, h: .4, note: true, ...(now === h ? { told: 'y' } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { heap: `[1 → ${a}]` }, l: 'init', c: 'n', t: tr(`We start at ${a} with a full bucket: 1`, `${a} se poori balti ke saath shuru: 1`), m: tr('The number on a road is the part that arrives at the other side.', 'Road par number batata hai kitna hissa doosri taraf pahunchta hai.') });
+    while (heap.length) {
+      heap.sort((x, y) => y.p - x.p); const h = heap[0], { p, v, i } = h, late = v in done, names = [...new Set(heap.map((x) => x.v))].slice(0, 3), tie = heap.some((x) => x.v !== v && x.p === p), goal = v === b, sent = late || goal ? [] : e.map(([x, y], j) => [x === v ? y : y === v ? x : null, j]).filter(([u]) => u != null && !(u in done) && u !== v);
+      S.push({ s: scene(h), v: { chance: f(p), node: v }, l: goal ? 'take' : late ? ['take', 'late'] : ['take', 'send'], c: late ? 'r' : 'y', ch: names.length > 1 ? names.map((x, j) => [`Node ${x}`, '', 'abp'[j]]) : [], ...(names.length > 1 && !tie ? { p: 0 } : {}), t: late ? tr(`Node ${v} is final already`, `Node ${v} pehle se final hai`) : tr(`${f(p)} is the fullest bucket: node ${v}`, `${f(p)} sabse bhari balti hai: node ${v}`), m: late ? tr(`It got ${f(done[v])} before. ${f(p)} is not better, so we skip it.`, `Use pehle ${f(done[v])} mila tha. ${f(p)} behtar nahi, isliye chhodo.`) : goal ? tr('This is the goal, and all other buckets hold less or the same.', 'Yahi goal hai, aur baaki baltiyon mein kam ya barabar hai.') : sent.length ? tr(`New buckets: ${sent.map(([u, j]) => `${f(p)} × ${q[j]} = ${f(p * q[j])} to ${u}`).join(', ')}.`, `Nayi baltiyan: ${sent.map(([u, j]) => `${f(p)} × ${q[j]} = ${f(p * q[j])}, node ${u} ko`).join(', ')}.`) : tr('All neighbours are final, so nothing new is sent.', 'Saare padosi final hain, kuch naya nahi bheja.') });
+      heap.shift(); if (late) continue; done[v] = p; if (i >= 0) tree.add(i); if (goal) { found = p; break; } sent.forEach(([u, j]) => heap.push({ p: p * q[j], v: u, i: j, k: key++ }));
+    }
+    const way = [b]; if (found != null) for (let v = b; v !== a;) { v = ids.find((u) => [...tree].some((j) => e[j].includes(u) && e[j].includes(v) && Math.abs(done[u] * q[j] - done[v]) < 1e-12) && !way.includes(u) && u in done); if (v == null) break; way.unshift(v); }
+    S.push({ s: scene(null, found == null ? undefined : way), v: { answer: found == null ? 0 : +found.toFixed(7) }, l: found == null ? 'never' : 'goal', c: found == null ? 'r' : 'g', t: found == null ? tr(`No road leads to ${b}`, `${b} tak koi road nahi`) : tr(`Best chance: ${f(found)}`, `Best chance: ${f(found)}`), m: found == null ? tr('All buckets are used up and the goal was never reached. The chance is 0.', 'Saari baltiyan khatam aur goal nahi mila. Chance 0 hai.') : tr(`The bright nodes show the way: ${way.join(' → ')}.`, `Chamakte nodes raasta dikhate hain: ${way.join(' → ')}.`) });
+    return S;
+  },
+  unit: tr('roads looked at', 'roads dekhi'),
+  slow: { name: tr('Go over all roads n times', 'Saari roads n baar dekho'), big: 'O(n · e)', grow: (n) => 4 * n * n, count: ({ n, e }) => 2 * n * e.length },
+  fast: { name: tr('Fullest bucket first', 'Sabse bhari balti pehle'), big: 'O(e log e)', grow: (n) => 4 * n * Math.log2(4 * n), count: ({ n, e }) => 2 * e.length + n },
+  why: tr('A chance is never above 1, so a longer way can never fill the bucket again. The first arrival is the best one.', 'Chance kabhi 1 se zyada nahi, isliye lamba raasta balti wapas nahi bhar sakta. Pehla pahunchna hi best hai.'),
+});
+</script>
+</body>
+</html>

@@ -41,7 +41,7 @@ List<String> findRepeatedDnaSequences(String s) {
     const S = [], a = [...s], seen = [], twice = new Set(), n = a.length;
     const scene = (l, hit, end) => [
       ...Slide('c', a, l, end ? -1 : l + 9, { tone: hit ? 'g' : 'a', pins: !end }).map((b) => (end && b.k === 'box' ? { ...b, o: .7 } : b)),
-      ...seen.map((p, i) => Box(`p${p}`, ((i % 3) - 1) * 4.2, 0, 2.2 + Math.floor(i / 3) * .95, p, twice.has(p) ? 'g' : p === hit ? 'y' : 'p', { w: 3.9, h: .56, d: .6 })),
+      ...seen.map((p, i) => Box(`p${p}`, ((i % 3) - 1) * 4.2, 0, 2.75 + Math.floor(i / 3) * .95, p, twice.has(p) ? 'g' : p === hit ? 'y' : 'p', { w: 3.9, h: .56, d: .6 })),
     ];
     for (let l = 0; l + 10 <= n; l++) {
       const p = s.slice(l, l + 10), old = seen.includes(p), again = twice.has(p);

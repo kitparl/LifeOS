@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Permutations II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Permutations II', time: 'O(n · n!)', space: 'O(n)',
+  problem: tr('The list may contain equal numbers. Find all different orders, each only once.', 'List mein same numbers ho sakte hain. Saare alag orders dhoondo, har ek sirf ek baar.'),
+  idea: {
+    title: tr('Twins must queue in order', 'Twins ko line mein rehna hai'),
+    story: tr('Fill the places from left to right and try each free number. The problem: two equal numbers are like twins. Swap them and the photo looks the same, but you would count it twice. So make a rule: the younger twin may only sit down when the older one already sits. Then each photo can be made in one way only. If the older twin is still free, <b>skip</b> the younger.', 'Places left se right bharo, har free number try karo. Problem: do same numbers twins jaise hain. Unhe badlo to photo same dikhegi, par do baar ginoge. To rule: chhota twin tabhi baithe jab bada baith chuka ho. Phir har photo ek hi tarike se banti hai. Bada twin abhi free hai? To chhote ko <b>skip</b>.'),
+    map: [[tr('Twins side by side', 'Twins saath saath'), '<b class="tp">sort</b>'], [tr('Older twin still free', 'Bada twin abhi free'), '<b class="tr">skip</b>'], [tr('All places filled', 'Saari jagah bhari'), tr('<b class="tg">one new order</b>', '<b class="tg">ek naya order</b>')]],
+    trick: tr('Skip when <b>nums[i] = nums[i−1]</b> and i−1 is not used.', 'Skip jab <b>nums[i] = nums[i−1]</b> aur i−1 use nahi hua.'),
+    when: [tr('All orders, with repeats', 'Saare orders, repeats ke saath'), tr('A set for results is too slow', 'Results ka set slow hai')],
+    trap: tr('forgetting to <b>sort</b>. The rule needs equal numbers next to each other.', '<b>sort</b> bhoolna. Rule ko same numbers saath mein chahiye.'),
+  },
+  legend: [['y', tr('Being tried', 'Try ho raha')], ['a', tr('Chosen so far', 'Ab tak chune')], ['r', tr('Twin rule: skipped', 'Twin rule: skip')], ['g', tr('Complete order', 'Poora order')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('May this number sit here?', 'Kya yeh number yahan baith sakta hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'a'], [tr('No, skip', 'Nahi, skip'), null, 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 4, −10 to 10)', 'Numbers (1 se 4, −10 se 10)'), value: '1, 1, 2', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 4, -10, 10) }; },
+  random() { const x = rand(1, 5), y = x + rand(1, 4); return { nums: shuffle([[x, x, y], [x, y, y], [x, x, y, y], [x, x, x, y]][rand(0, 3)]).join(', ') }; },
+  cam: { yaw: -.06, pitch: .72 }, pace: 2200,
+  code: `
+public List<List<Integer>> permuteUnique(int[] nums) {
+    Arrays.sort(nums);                    //@sort
+    List<List<Integer>> out = new ArrayList<>();
+    fill(nums, new boolean[nums.length], new ArrayList<>(), out);
+    return out;                           //@done
+}
+void fill(int[] a, boolean[] used, List<Integer> row,
+          List<List<Integer>> out) {
+    if (row.size() == a.length) {
+        out.add(new ArrayList<>(row));    //@full
+        return;
+    }
+    for (int i = 0; i < a.length; i++) {
+        if (used[i]) continue;
+        if (i > 0 && a[i] == a[i - 1] && !used[i - 1])
+            continue;                     //@skip
+        used[i] = true;                   //@take
+        row.add(a[i]);                    //@take
+        fill(a, used, row, out);
+        used[i] = false;
+        row.removeLast();
+    }
+}`,
+  run({ a: raw }) {
+    const T = Story(22), a = [...raw].sort((x, y) => x - y), n = a.length, nodes = [{ id: 'q', t: 'start' }], out = [], tried = new Map();
+    const grow = (from, path) => a.forEach((v, i) => { if (path.includes(i)) return; const skip = i > 0 && a[i - 1] === v && !path.includes(i - 1), id = `${from}${i}`; nodes.push({ id, from, t: v, path: [...path, i], skip }); if (!skip) grow(id, [...path, i]); });
+    grow('q', []); const deep = n + 1;
+    const scene = (cur, end) => { const path = cur?.path || [], older = cur?.skip ? path.at(-1) - 1 : -1; return [...Tree(nodes, (q) => { if (q.id === 'q') return { c: cur || end ? 'a' : 'n', w: 1.2 }; const st = tried.get(q.id); if (!st) return null; const on = cur && cur.id.startsWith(q.id), full = q.path.length === n && !q.skip; return { c: st === 'skip' ? 'r' : on ? 'a' : full ? 'g' : 'n', ...(q === cur ? { c: 'y', told: q.skip ? 'r' : full ? 'g' : 'a' } : {}), o: st === 'skip' && q !== cur ? .5 : 1 }; }, { z: -3, dz: Math.min(1.25, 4.4 / deep), width: 12.5, gap: 1.5, edge: (q) => (tried.has(q.id) ? (cur && cur.id.startsWith(q.id) ? { c: q.skip ? 'r' : 'a' } : { o: .5 }) : {}) }), Text('cards', -(n * 1.2) / 2 - 1.1, .2, 2.7, 'NUMBERS', 'm', { size: .3, w: 1.5 }), ...a.map((v, i) => Box(`c${i}`, X(i, n, 1.2), 0, 2.7, v, cur && i === path.at(-1) ? 'y' : path.includes(i) ? 'a' : 'n', { w: .95, h: .5, d: .66, note: true, o: path.includes(i) && i !== path.at(-1) ? .45 : 1, ...(i === older ? { told: 'r' } : {}) }))]; };
+    T.S.push({ s: scene(), v: { sorted: a.join(' ') }, l: 'sort', c: 'n', t: tr('Sorted: equal numbers side by side', 'Sorted: same numbers saath mein'), m: tr('Every level of the tree fills one more place.', 'Tree ka har level ek aur jagah bharta hai.') });
+    for (const q of nodes.slice(1)) {
+      tried.set(q.id, q.skip ? 'skip' : 'ok'); const i = q.path.at(-1), row = q.path.map((k) => a[k]), full = row.length === n && !q.skip, twin = i > 0 && a[i - 1] === a[i]; if (full) out.push(row);
+      const sc = scene(q), before = row.slice(0, -1), cnt = out.length;
+      T.add(() => ({ s: sc, v: { row: `[${(q.skip ? before : row).join(', ')}]`, found: cnt }, e: [...before.map((v) => chip(v, 'a')), chip(a[i], q.skip ? 'r' : full ? 'g' : 'y')].join(' '), l: q.skip ? 'skip' : full ? ['take', 'full'] : 'take', c: q.skip ? 'r' : full ? 'g' : 'a', p: q.skip ? 1 : 0, q: twin ? tr(`${a[i]} is a twin. May it take place ${row.length}?`, `${a[i]} twin hai. Kya jagah ${row.length} le sakta hai?`) : tr(`May ${a[i]} take place ${row.length}?`, `Kya ${a[i]} jagah ${row.length} le sakta hai?`), t: q.skip ? tr(`Skip this ${a[i]}: its older twin is free`, `Yeh ${a[i]} skip: bada twin free hai`) : full ? tr(`Complete: ${row.join(' ')}`, `Poora: ${row.join(' ')}`) : tr(`Place ${row.length}: ${a[i]}`, `Jagah ${row.length}: ${a[i]}`), m: q.skip ? tr('This branch would give exactly the same orders as the one of the older twin.', 'Yeh branch wahi orders deti jo bade twin wali deti hai.') : full ? tr('No other branch can give this order.', 'Koi aur branch yeh order nahi de sakti.') : twin ? tr('The older twin already sits, so the younger may.', 'Bada twin baith chuka, to chhota bhi baith sakta hai.') : tr('It has no older twin that is still waiting.', 'Iska koi bada twin wait nahi kar raha.') }));
+    }
+    T.skip(scene(null, true), 'take');
+    const skips = nodes.filter((q) => q.skip).length;
+    T.S.push({ s: scene(null, true), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr(`${out.length} different order${out.length > 1 ? 's' : ''}`, `${out.length} alag orders`), m: skips ? tr(`${skips} branch${skips > 1 ? 'es were' : ' was'} cut off before it grew.`, `${skips} branch badhne se pehle kaat di.`) : tr('No equal numbers, so nothing had to be skipped.', 'Same numbers nahi, to kuch skip nahi.') });
+    return T.S;
+  },
+  sizes: [2, 3, 4, 6, 8], unit: tr('orders built', 'orders banaye'),
+  slow: { name: tr('Build all, remove repeats', 'Sab banao, repeats hatao'), big: 'n!', grow: (n) => times(n, (i) => i + 1).reduce((x, y) => x * y, 1), count: ({ a }) => times(a.length, (i) => i + 1).reduce((x, y) => x * y, 1) },
+  fast: { name: tr('Skip the younger twin', 'Chhote twin ko skip'), big: tr('each once', 'har ek baar'), grow: (n) => Math.max(1, times(n, (i) => i + 1).reduce((x, y) => x * y, 1) / 2 ** Math.floor(n / 2)), count: ({ a }) => { const f = (k) => times(k, (i) => i + 1).reduce((x, y) => x * y, 1); return f(a.length) / [...countOf(a).values()].reduce((s, c) => s * f(c), 1); } },
+  why: tr('The curve shows a list of pairs of twins: every pair halves the number of orders.', 'Curve twins ke pairs wali list dikhata hai: har pair orders aadhe kar deta hai.'),
+});
+</script>
+</body>
+</html>

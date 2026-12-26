@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Duplicate File in System · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Duplicate File in System', time: 'O(n)', space: 'O(n)',
+  problem: tr('Each entry is a folder with files and their contents. Which files have the same content?', 'Har entry ek folder hai, files aur unke content ke saath. Kin files ka content same hai?'),
+  idea: {
+    title: tr('Sorting the mail', 'Dak chhaantna'),
+    story: tr('Do not compare every file with every other one. Do it like the post office: there is one pigeonhole for each content. Take a file, read its content, and put its path into the pigeonhole with this label. If the label does not exist yet, make a new one. At the end look at the pigeonholes: where two or more paths lie together, the files are the same.', 'Har file ko har doosri se compare mat karo. Post office jaisa karo: har content ka ek khaana. File lo, content padho, aur uska path us label wale khaane mein daalo. Label nahi hai to naya banao. End mein khaane dekho: jahan do ya zyada paths saath hain, woh files same hain.'),
+    map: [[tr('Label of the pigeonhole', 'Khaane ka label'), '<b class="ta">content</b>'], [tr('What lies inside', 'Andar kya hai'), tr('<b class="ty">list of paths</b>', '<b class="ty">paths ki list</b>')], [tr('Result', 'Result'), tr('<b class="tg">lists with 2 or more</b>', '<b class="tg">2 ya zyada wali lists</b>')]],
+    trick: tr('What should be equal becomes the <b>key</b> of the map.', 'Jo same hona chahiye wahi map ki <b>key</b> banta hai.'),
+    when: [tr('Put equal things into groups', 'Same cheezon ke groups'), tr('Find duplicates', 'Duplicates dhoondna')],
+    trap: tr('giving back pigeonholes with only <b>one</b> file. That is no duplicate.', 'sirf <b>ek</b> file wale khaane dena. Woh duplicate nahi.'),
+  },
+  legend: [['y', tr('This file', 'Yeh file')], ['a', tr('Pigeonhole', 'Khaana')], ['g', tr('Duplicates', 'Duplicates')]],
+  badge: (i) => ['FILES', i.f.length],
+  ask: tr('Into which pigeonhole does this file go?', 'Yeh file kis khaane mein jayegi?'),
+  inputs: [{ key: 'paths', label: tr('Folders: dir file(content) file(content), ...', 'Folders: dir file(content) file(content), ...'), value: 'root/a 1.txt(abc) 2.txt(xyz), root/c 3.txt(abc), root/d 4.txt(xyz) 5.txt(new)', wide: true }],
+  parse(r) { const f = r.paths.split(',').flatMap((p) => { const [d, ...x] = p.trim().split(/\s+/); if (!d || !x.length || x.some((q) => !/^[^()]+\([^()]*\)$/.test(q))) throw bad('Write: folder name(content) name(content), and a comma between folders.', 'Likho: folder name(content) name(content), folders ke beech comma.'); return x.map((q) => { const m = q.match(/^(.+)\((.*)\)$/); return { path: `${d}/${m[1]}`, text: m[2] }; }); }); if (f.length > 9 || new Set(f.map((x) => x.text)).size > 6) throw bad('Use at most 9 files with 6 different contents.', 'Zyada se zyada 9 files, 6 alag contents.'); return { f }; },
+  random() { let i = 1; const c = shuffle(['abc', 'xyz', 'new', 'old', 'cat']); return { paths: times(3, (k) => `root/${'abc'[k]} ${times(rand(2, 3), () => `${i++}.txt(${c[rand(0, 3)]})`).join(' ')}`).join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2300,
+  code: `
+List<List<String>> findDuplicate(String[] paths) {
+    Map<String, List<String>> byContent = new HashMap<>(); //@init
+    for (String p : paths) {                     //@read
+        String[] parts = p.split(" ");           //@read
+        for (int i = 1; i < parts.length; i++) { //@read
+            int at = parts[i].indexOf('(');      //@read
+            String name = parts[i].substring(0, at); //@read
+            String content = parts[i].substring(at); //@read
+            byContent.computeIfAbsent(content, k -> new ArrayList<>()) //@put
+                .add(parts[0] + "/" + name);     //@put
+        }
+    }
+    List<List<String>> out = new ArrayList<>();
+    for (List<String> same : byContent.values()) //@pick
+        if (same.size() > 1) out.add(same);      //@pick
+    return out;                                  //@pick
+}`,
+  run({ f }) {
+    const S = [], keys = [...new Set(f.map((x) => x.text))], g = fit(keys.length, 12, 3), hole = new Map(), h = .56;
+    const scene = (now, end) => { const x = now === undefined ? null : f[now]; return [
+      ...keys.flatMap((k, i) => { const l = hole.get(k) || [], px = X(i, keys.length, g), good = end && l.length > 1; return hole.has(k) || (x && x.text === k) ? [Tile(`t${k}`, px, .3, g - .15, 1.2, 'n', hole.has(k) ? {} : { tell: true }), Text(`k${k}`, px, 0, 1.15, k || '""', good ? 'g' : 'm', { size: .4, ...(hole.has(k) ? {} : { tell: true }) }), ...l.map((p, j) => Box(`f${p}`, px, j * h, .3, p, good ? 'g' : 'a', { w: g - .3, h: h - .07, d: .8, top: false, note: true, o: end && !good ? .4 : 1 })), x && x.text === k && Box(`f${x.path}`, px, l.length * h, .3, x.path, 'g', { w: g - .3, h: h - .07, d: .8, top: false, note: true, tell: true })] : []; }),
+      x && Box('now', 0, 0, 3, `${x.path} (${x.text})`, 'y', { w: Math.min(8, 1 + (x.path.length + x.text.length) * .22), h: .5, d: .6, top: false, note: true }),
+    ]; };
+    S.push({ s: scene(), v: { files: f.length }, l: 'init', c: 'n', t: tr('No pigeonholes yet', 'Abhi koi khaana nahi'), m: tr('For each new content we make one.', 'Har naye content ka ek banate hain.') });
+    f.forEach((x, i) => {
+      const known = hole.has(x.text), l = hole.get(x.text) || [], show = (k) => k || '""', others = shuffle(keys.filter((k) => k !== x.text)).map(show); S.push({ s: scene(i), v: { file: x.path, content: show(x.text) }, l: ['read', 'put'], c: known ? 'g' : 'a', ...Pick(show(x.text), ...others), t: known ? tr(`"${x.text}" exists: put it in`, `"${x.text}" hai: usme daalo`) : tr(`New pigeonhole "${x.text}"`, `Naya khaana "${x.text}"`), m: known ? tr(`It lies together with ${l.join(', ')}.`, `Yeh ${l.join(', ')} ke saath hai.`) : tr('This content has not been there before.', 'Yeh content pehle nahi aaya.') }); hole.set(x.text, [...l, x.path]);
+    });
+    const out = [...hole.values()].filter((l) => l.length > 1); S.push({ s: scene(undefined, true), v: { answer: JSON.stringify(out) }, l: 'pick', c: 'g', t: tr(`${out.length} group${out.length === 1 ? '' : 's'} of duplicates`, `Duplicates ke ${out.length} groups`), m: tr('Only pigeonholes with two or more files count.', 'Sirf do ya zyada files wale khaane ginti hain.') });
+    return S;
+  },
+  unit: tr('file comparisons', 'file comparisons'),
+  slow: { name: tr('Compare each file with each other', 'Har file ko har file se'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ f }) => (f.length * (f.length - 1)) / 2 },
+  fast: { name: tr('One pigeonhole per content', 'Har content ka khaana'), big: 'O(n)', grow: (n) => n, count: ({ f }) => f.length },
+  why: tr('For huge files one uses a short fingerprint of the content as the key.', 'Badi files mein content ka chhota fingerprint key banta hai.'),
+});
+</script>
+</body>
+</html>

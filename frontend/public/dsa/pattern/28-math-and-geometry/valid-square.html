@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Square · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Square', time: 'O(1)', space: 'O(1)',
+  problem: tr('Four points in any order. Are they the corners of a square, perhaps a tilted one?', 'Chaar points kisi bhi order mein. Kya square ke corners hain, shayad tirchha?'),
+  idea: {
+    title: tr('Measure with a ruler, forget the angles', 'Scale se naapo, angles bhool jao'),
+    story: tr('Which point is beside which? You do not know, and you need not. Measure all six distances and sort them. In a square there are four equal sides and two equal diagonals that are longer. A diamond has four equal sides as well, but its diagonals differ. So the six numbers alone give the square away. Use squared distances, then no roots are needed.', 'Kaunsa point kiske paas? Pata nahi, aur zaroori bhi nahi. Saari chhe distances naapo aur sort karo. Square mein chaar same sides aur do same diagonals jo lambe hain. Diamond mein bhi chaar same sides, par diagonals alag. To sirf yeh chhe numbers square bata dete hain. Squared distance lo, phir root nahi chahiye.'),
+    map: [[tr('The four smallest', 'Chaar sabse chhote'), tr('<b class="ta">equal sides</b>', '<b class="ta">same sides</b>')], [tr('The two largest', 'Do sabse bade'), tr('<b class="ty">equal diagonals</b>', '<b class="ty">same diagonals</b>')], [tr('Smallest is 0', 'Sabse chhota 0'), tr('<b class="tr">two points are one</b>', '<b class="tr">do points ek hi</b>')]],
+    trick: tr('After <b>sorting</b> the order of the points no longer matters.', '<b>Sort</b> ke baad points ka order matter nahi karta.'),
+    when: [tr('Recognise a shape in any position', 'Kisi bhi position mein shape pehchanna'), tr('Compare lengths without roots', 'Bina root lengths compare')],
+    trap: tr('four times the <b>same point</b>: all distances equal, but no square.', 'chaar baar <b>same point</b>: saari distances same, par square nahi.'),
+  },
+  legend: [['y', tr('Measured now', 'Abhi naapa')], ['a', tr('The four short ones', 'Chaar chhote')], ['b', tr('The two long ones', 'Do lambe')]],
+  badge: () => ['DISTANCES', 6],
+  ask: tr('What is the squared distance?', 'Squared distance kitni hai?'),
+  inputs: ['p1', 'p2', 'p3', 'p4'].map((key, i) => ({ key, label: key, value: ['1, 0', '4, 1', '0, 3', '3, 4'][i] })),
+  parse(r) { return { p: ['p1', 'p2', 'p3', 'p4'].map((k) => ints(r[k], k, 2, 2, -20, 20)) }; },
+  random() { const x = rand(2, 4), y = rand(2, 4), a = rand(1, 3), b = rand(0, 2), k = Math.random(), p = [[x, y], [x + a, y + b], [x - b, y + a], [x + a - b, y + a + b]]; if (k > .6) p[3][0] += 1; const q = shuffle(p); return { p1: q[0].join(', '), p2: q[1].join(', '), p3: q[2].join(', '), p4: q[3].join(', ') }; },
+  cam: { yaw: -.1, pitch: .12 }, pace: 2300,
+  code: `
+public boolean validSquare(int[] p1, int[] p2, int[] p3, int[] p4) {
+    int[][] p = {p1, p2, p3, p4};
+    long[] d = new long[6]; int n = 0;
+    for (int i = 0; i < 4; i++)
+        for (int j = i + 1; j < 4; j++) { //@measure
+            long x = p[i][0] - p[j][0], y = p[i][1] - p[j][1]; //@measure
+            d[n++] = x * x + y * y;       //@measure
+        }
+    Arrays.sort(d);                       //@sort
+    return d[0] > 0                       //@zero
+        && d[0] == d[3]                   //@sides
+        && d[4] == d[5]                   //@diag
+        && d[4] == 2 * d[0];              //@diag
+}`,
+  run({ p }) {
+    const S = [], P = Plane(p, { width: 4.6, height: 4, x: -3 }), pr = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]], d = pr.map(([i, j]) => (p[i][0] - p[j][0]) ** 2 + (p[i][1] - p[j][1]) ** 2), L = 'ABCD', max = Math.max(1, ...d), order = pr.map((_, i) => i).sort((a, b) => d[a] - d[b] || a - b), D = order.map((i) => d[i]);
+    const scene = (n, o = {}) => [...P.grid, ...pr.map(([i, j], k) => (k > n || (k === n && o.end) ? null : P.line(`l${k}`, p[i], p[j], o.sorted ? (order.indexOf(k) < 4 ? 'a' : 'b') : k === n ? 'y' : 'a', { o: o.sorted && o.show && o.show !== (order.indexOf(k) < 4 ? 'a' : 'b') ? .25 : 1 }))), ...p.map((q, i) => P.dot(`p${i}`, q, L[i], 'n')),
+      ...pr.map(([i, j], k) => { if (k > n || (k === n && o.end)) return null; const at = o.sorted ? order.indexOf(k) : k; return Box(`d${k}`, .9 + at * .95, .4, 0, d[k], o.sorted ? (at < 4 ? 'a' : 'b') : k === n ? 'y' : 'n', { w: .8, h: .5 + (d[k] / max) * 2.6, d: .6, top: false, sub: L[i] + L[j], ...(k === n && !o.sorted ? { tell: true } : {}), o: o.show && o.show !== (at < 4 ? 'a' : 'b') ? .3 : 1 }); })];
+    S.push({ s: scene(-1), v: { points: 4 }, l: 'measure', c: 'n', t: tr('Four points, six distances', 'Chaar points, chhe distances'), m: tr('We measure each pair once, no matter who is beside whom.', 'Har jodi ek baar naapte hain, kaun kiske paas hai farak nahi.') });
+    pr.forEach(([i, j], k) => { const x = Math.abs(p[i][0] - p[j][0]), y = Math.abs(p[i][1] - p[j][1]); S.push({ s: scene(k), v: { pair: L[i] + L[j], 'd²': d[k] }, e: `${x}² + ${y}² = ${chip(d[k], 'y')}`, l: 'measure', c: 'y', ...Guess(d[k], (x + y) ** 2 !== d[k] ? (x + y) ** 2 : d[k] + 1, x + y !== d[k] && (x + y) !== (x + y) ** 2 ? x + y : d[k] + 2), t: tr(`${L[i]} to ${L[j]}: ${d[k]}`, `${L[i]} se ${L[j]}: ${d[k]}`), m: tr(`${x} to the side and ${y} up or down.`, `${x} side mein aur ${y} upar ya neeche.`) }); });
+    S.push({ s: scene(5, { sorted: true }), v: { sorted: D.join(' ') }, l: 'sort', c: 'n', ch: [], t: tr('Sorted by length', 'Length se sorted'), m: tr('In a square the first four are the sides, the last two the diagonals.', 'Square mein pehle chaar sides, aakhri do diagonals.') });
+    const yes = { ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]] }, zero = D[0] === 0, sides = !zero && D[0] === D[3], diag = sides && D[4] === D[5] && D[4] === 2 * D[0];
+    S.push({ s: scene(5, { sorted: true, show: 'a' }), v: { 'd[0]': D[0], 'd[3]': D[3] }, l: zero ? 'zero' : ['zero', 'sides'], c: sides ? 'g' : 'r', ...yes, p: sides ? 0 : 1, q: tr('Are the four short ones equal, and not 0?', 'Kya chaar chhote same hain, aur 0 nahi?'), t: zero ? tr('Two points lie on each other', 'Do points ek hi jagah') : sides ? tr(`All four sides are ${D[0]}`, `Chaaron sides ${D[0]}`) : tr(`${D[0]} and ${D[3]} differ`, `${D[0]} aur ${D[3]} alag`), m: sides ? tr('It is a diamond at least. Now the diagonals decide.', 'Kam se kam diamond hai. Ab diagonals decide karenge.') : tr('So it is no square.', 'To square nahi.') });
+    if (sides) S.push({ s: scene(5, { sorted: true, show: 'b' }), v: { 'd[4]': D[4], 'd[5]': D[5], '2 · side': 2 * D[0] }, l: 'diag', c: diag ? 'g' : 'r', ...yes, p: diag ? 0 : 1, q: tr('Are the two diagonals equal?', 'Kya dono diagonals same hain?'), t: diag ? tr(`Both diagonals are ${D[4]}`, `Dono diagonals ${D[4]}`) : tr(`${D[4]} and ${D[5]}: a crooked diamond`, `${D[4]} aur ${D[5]}: tedha diamond`), m: diag ? tr('And exactly twice the squared side, as Pythagoras says.', 'Aur squared side ka exactly double, jaisa Pythagoras kehta hai.') : tr('Equal sides alone are not enough.', 'Sirf same sides kaafi nahi.') });
+    S.push({ s: scene(5, { sorted: true }), v: { answer: diag }, l: 'diag', c: diag ? 'g' : 'r', t: diag ? tr('It is a square: true', 'Square hai: true') : tr('No square: false', 'Square nahi: false'), m: tr('Six numbers were enough, no angle was measured.', 'Chhe numbers kaafi the, koi angle nahi naapa.') });
+    return S;
+  },
+  unit: tr('distances measured', 'distances naapi'),
+  slow: { name: tr('Try all orders of the corners', 'Corners ke saare orders'), big: 'O(24 · 4)', grow: () => 96, count: () => 96 },
+  fast: { name: tr('Measure six distances', 'Chhe distances naapo'), big: 'O(1)', grow: () => 6, count: () => 6 },
+  why: tr('Both take constant time, but six numbers are easier to get right.', 'Dono constant time, par chhe numbers mein galti kam hoti hai.'),
+});
+</script>
+</body>
+</html>

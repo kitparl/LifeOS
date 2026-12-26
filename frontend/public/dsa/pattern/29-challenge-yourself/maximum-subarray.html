@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Subarray · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Subarray', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the connected part of the list with the largest sum.', 'List ka woh lagataar hissa dhoondo jiska sum sabse bada.'),
+  idea: {
+    title: tr('Is the luggage worth carrying?', 'Saamaan uthana faayde ka hai?'),
+    story: tr('You walk from left to right with a bag that holds the sum so far. At each number you decide: take the bag along, or drop it and start fresh here? If the bag is worth more than 0, it helps, so keep it. If it is negative, it only pulls you down: drop it. That is all. On the way remember the best value the bag ever had.', 'Left se right chalo, bag mein ab tak ka sum. Har number par decide karo: bag saath lo, ya chhod kar yahin se naya shuru? Bag 0 se zyada ka to madad karta hai, rakho. Negative to sirf neeche kheenchta hai: chhodo. Bas itna. Raste mein bag ki best value yaad rakho.'),
+    map: [[tr('Bag above 0', 'Bag 0 se upar'), '<b class="tg">bag + v</b>'], [tr('Bag below 0', 'Bag 0 se neeche'), tr('<b class="tr">v, start fresh</b>', '<b class="tr">v, naya shuru</b>')], [tr('Remember', 'Yaad rakho'), '<b class="ty">best = max(best, bag)</b>']],
+    trick: tr('In one line: <b>bag = max(v, bag + v)</b>. Known as Kadane.', 'Ek line mein: <b>bag = max(v, bag + v)</b>. Naam Kadane.'),
+    when: [tr('Best connected part', 'Best lagataar hissa'), tr('Go on or start again', 'Jaari ya naya shuru')],
+    trap: tr('starting best with <b>0</b>. If all numbers are negative, the answer is negative, too.', 'best ko <b>0</b> se shuru karna. Sab negative hon to answer bhi negative.'),
+  },
+  legend: [['y', tr('This number', 'Yeh number')], ['a', tr('In the bag', 'Bag mein')], ['g', tr('Best part', 'Best hissa')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Keep the bag or start fresh?', 'Bag rakhein ya naya shuru?'),
+  choices: [[tr('Keep the bag', 'Bag rakho'), null, 'g'], [tr('Start fresh', 'Naya shuru'), null, 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10, −20 to 20)', 'Numbers (1 se 10, −20 se 20)'), value: '-2, 1, -3, 4, -1, 2, 1, -5, 4', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 10, -20, 20) }; },
+  random() { return { nums: randList(rand(6, 9), -7, 8).join(', ') }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public int maxSubArray(int[] nums) {
+    int bag = nums[0], best = nums[0];    //@start
+    for (int i = 1; i < nums.length; i++) {
+        bag = Math.max(nums[i], bag + nums[i]); //@bag
+        best = Math.max(best, bag);       //@best
+    }
+    return best;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.2, 1.2), big = Math.max(...a.map(Math.abs), 1), mid = 1.9; let bag = a[0], best = a[0], from = 0, win = [0, 0];
+    const bar = (i, c, o) => { const h = .3 + (Math.abs(a[i]) / big) * 1.15; return Box(`v${i}`, X(i, n, g), a[i] < 0 ? mid - h : mid, 0, a[i], c, { w: g - .16, h, d: .6, top: false, ...o }); };
+    const scene = (k, o = {}) => [Box('zero', 0, mid - .02, -.1, '', 'm', { w: n * g + .3, h: .03, d: .7 }), ...a.map((_, i) => bar(i, o.end ? (i >= win[0] && i <= win[1] ? 'g' : 'n') : i === k ? 'y' : i >= (o.old ?? from) && i < k ? 'a' : 'n', o.end && (i < win[0] || i > win[1]) ? { o: .35 } : o.drop && i >= o.old && i < k ? { told: 'n' } : {})), ...(o.end ? [] : [Box('bag', X(Math.max(0, k), n, g), 3.75, 0, o.bag, 'p', { w: 1.1, h: .6, d: .6, top: false, tell: k > 0 }), k > 0 && Box('bagOld', X(k - 1, n, g), 3.75, 0, o.was, o.was < 0 ? 'r' : 'p', { w: 1, h: .5, d: .5, top: false, o: .5 })]), Text('best', 0, -.05, .6, `best = ${o.b ?? best}`, 'g', { size: .42 })];
+    S.push({ s: scene(0, { bag }), v: { bag, best }, l: 'start', c: 'y', t: tr(`The bag starts with ${a[0]}`, `Bag ${a[0]} se shuru`), m: tr('Bars above the line help, bars below the line hurt.', 'Line ke upar wale bars madad karte hain, neeche wale nuksaan.') });
+    for (let i = 1; i < n; i++) { const was = bag, old = from, keep = was + a[i] > a[i], tie = was === 0, pb = best; bag = Math.max(a[i], was + a[i]); if (!keep) from = i; const better = bag > best; if (better) { best = bag; win = [from, i]; } S.push({ s: scene(i, { bag, was, old, drop: !keep, b: pb }), v: { v: a[i], bag, best }, e: `max(${chip(a[i], 'y')}, ${chip(was, 'p')} + ${a[i]}) = ${bag}`, l: ['bag', 'best'], c: keep ? 'g' : 'r', ...(tie ? { ch: [] } : { p: keep ? 0 : 1 }), q: tr(`The bag holds ${was}. Keep it for ${a[i]}?`, `Bag mein ${was}. ${a[i]} ke liye rakhein?`), t: keep ? tr(`${was} helps: ${was} + ${a[i]} = ${bag}`, `${was} madad karta: ${was} + ${a[i]} = ${bag}`) : tr(`${was} does not help: start with ${a[i]}`, `${was} madad nahi: ${a[i]} se shuru`), m: better ? tr(`New best: ${best}.`, `Naya best: ${best} hua.`) : tr(`The best stays ${best}.`, `Best ${best} hi rahega.`) }); }
+    S.push({ s: scene(n, { end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Largest sum: ${best}`, `Sabse bada sum: ${best}`), m: tr(`From place ${win[0]} to place ${win[1]}.`, `Place ${win[0]} se place ${win[1]} tak.`) });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Try all parts', 'Saare hisse try'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Carry the bag (Kadane)', 'Bag le chalo (Kadane)'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One decision per number, and it is never taken back.', 'Har number par ek decision, jo kabhi wapas nahi hota.'),
+});
+</script>
+</body>
+</html>

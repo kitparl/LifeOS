@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>High Five · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'High Five', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Every student has at least five scores. Give the average of the five best ones, rounded down.', 'Har student ke kam se kam paanch scores hain. Best paanch ka average do, neeche round karke.'),
+  idea: {
+    title: tr('Only five fit in the frame', 'Frame mein sirf paanch'),
+    story: tr('Each student has a photo frame with room for five scores. A new score comes in. Is there still room? Put it in. If there are now six, the smallest one falls out. So the frame always holds the five best, in whatever order they came. A small heap is just right for this, because its smallest one always lies on top, ready to leave.', 'Har student ka ek photo frame hai jisme paanch scores aate hain. Naya score aaya. Jagah hai? Daal do. Ab chhe ho gaye to sabse chhota gir jata hai. To frame mein hamesha best paanch rehte hain, chahe jis order mein aayein. Iske liye chhota heap perfect hai, sabse chhota hamesha upar, nikalne ko tayyar.'),
+    map: [[tr('Frame of a student', 'Student ka frame'), '<b class="ta">Map: id → heap</b>'], [tr('Six inside', 'Chhe ho gaye'), '<b class="tr">heap.poll()</b>'], [tr('Average', 'Average'), '<b class="tg">sum / 5</b>']],
+    trick: tr('For the <b>largest</b> five use a heap with the <b>smallest</b> on top.', '<b>Sabse bade</b> paanch ke liye aisa heap jisme <b>sabse chhota</b> upar ho.'),
+    when: [tr('Best k per group', 'Har group ke best k'), tr('Data comes mixed up', 'Data mix hokar aata hai')],
+    trap: tr('dividing by the number of <b>all</b> scores. Only five count.', '<b>saare</b> scores se divide karna. Sirf paanch ginte hain.'),
+  },
+  legend: [['g', tr('Among the best five', 'Best paanch mein')], ['n', tr('Fell out', 'Gir gaya')], ['y', tr('This student', 'Yeh student')]],
+  badge: (i) => ['SCORES', i.a.length],
+  ask: tr('What is the average of the best five?', 'Best paanch ka average kya hai?'),
+  inputs: [{ key: 'items', label: tr('id-score, at least 5 per student', 'id-score, har student ke kam se kam 5'), value: '1-91, 1-92, 2-93, 2-97, 1-60, 2-77, 1-65, 1-87, 1-100, 2-100, 2-76', wide: true }],
+  parse(r) { const a = pairs(r.items, 'Scores', 5, 24, 0, 1000), ids = [...new Set(a.map((x) => x[0]))]; if (ids.length > 4 || a.some((x) => x[1] > 100 || x[0] < 1)) throw bad('Use at most 4 students and scores up to 100.', 'Zyada se zyada 4 students, scores 100 tak.'); if (ids.some((i) => a.filter((x) => x[0] === i).length < 5)) throw bad('Each student needs at least 5 scores.', 'Har student ke kam se kam 5 scores chahiye.'); return { a }; },
+  random: () => ({ items: shuffle([1, 2, 3].flatMap((i) => times(rand(5, 7), () => `${i}-${rand(50, 100)}`))).join(', ') }),
+  cam: { yaw: -.08, pitch: .34 }, pace: 2600,
+  code: `
+int[][] highFive(int[][] items) {
+    Map<Integer, PriorityQueue<Integer>> best = new TreeMap<>(); //@init
+    for (int[] it : items) {
+        PriorityQueue<Integer> heap =            //@add
+            best.computeIfAbsent(it[0], k -> new PriorityQueue<>()); //@add
+        heap.add(it[1]);                         //@add
+        if (heap.size() > 5) heap.poll();        //@drop
+    }
+    int[][] out = new int[best.size()][];
+    int i = 0;
+    for (int id : best.keySet()) {               //@avg
+        int sum = 0;                             //@avg
+        for (int s : best.get(id)) sum += s;     //@avg
+        out[i++] = new int[]{id, sum / 5};       //@avg
+    }
+    return out;                                  //@done
+}`,
+  run({ a }) {
+    const S = [], ids = [...new Set(a.map((x) => x[0]))].sort((x, y) => x - y), of = Object.fromEntries(ids.map((i) => [i, a.map((x, k) => [x[1], k]).filter((x) => a[x[1]][0] === i)])), top = Object.fromEntries(ids.map((i) => [i, new Set([...of[i]].sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, 5).map((x) => x[1]))])), avg = Object.fromEntries(ids.map((i) => [i, Math.floor([...top[i]].reduce((s, k) => s + a[k][1], 0) / 5)])), most = Math.max(...ids.map((i) => of[i].length)), g = fit(most, 7.6, 1.15), dy = Math.min(1.05, 3.6 / ids.length);
+    const scene = (mode, now = -1) => ids.flatMap((id, r) => { const y = (ids.length - 1 - r) * dy + .3, done = mode && r < now, on = r === now; return [
+      Box(`s${id}`, -5.1, y, 0, `ID ${id}`, on ? 'y' : 'p', { w: 1.3, h: dy - .2, d: .6, top: false, note: true }), ...of[id].map(([v, k], j) => { const best = top[id].has(k); return Box(`v${k}`, -3.6 + j * g, y, 0, v, done || (on && best) ? (best ? 'g' : 'n') : 'n', { w: g - .12, h: dy - .2, d: .6, top: false, note: true, o: (done || on) && !best ? .35 : 1 }); }),
+      (done || on) && Box(`a${id}`, -3.6 + most * g + .9, y, 0, avg[id], 'g', { w: 1.2, h: dy - .2, d: .6, top: false, note: true, tell: on })]; });
+    S.push({ s: scene(), v: { students: ids.length }, l: 'init', c: 'n', t: tr('One frame per student', 'Har student ka ek frame'), m: tr('The scores are mixed up in the input. The map brings them to the right student.', 'Input mein scores mix hain. Map unhe sahi student tak pahunchata hai.') });
+    ids.forEach((id, r) => { const list = [...top[id]].map((k) => a[k][1]).sort((x, y) => y - x), sum = list.reduce((x, y) => x + y, 0), out = of[id].filter(([, k]) => !top[id].has(k)).map((x) => x[0]), all = Math.floor(of[id].reduce((s, x) => s + x[0], 0) / of[id].length); S.push({ s: scene(true, r), v: { id, sum, average: avg[id] }, e: `${chip(sum, 'y')} ÷ 5 = ${chip(avg[id], 'g')}`, l: out.length ? ['add', 'drop', 'avg'] : ['add', 'avg'], c: 'g', ...Pick(avg[id], all, avg[id] + 1, avg[id] - 2), t: tr(`Student ${id}: ${avg[id]}`, `Student ${id}: ${avg[id]}`), m: out.length ? tr(`${list.join(' + ')} = ${sum}. ${out.join(' and ')} fell out of the frame.`, `${list.join(' + ')} = ${sum}. ${out.join(' aur ')} frame se gir gaye.`) : tr(`${list.join(' + ')} = ${sum}. Exactly five scores, all count.`, `${list.join(' + ')} = ${sum}. Exactly paanch scores, sab ginte hain.`) }); });
+    S.push({ s: scene(true, ids.length), v: { answer: JSON.stringify(ids.map((i) => [i, avg[i]])) }, l: 'done', c: 'g', t: tr('Sorted by id', 'id ke order mein'), m: tr('A TreeMap keeps the ids in order by itself.', 'TreeMap ids ko khud order mein rakhta hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort all scores', 'Saare scores sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ a }) => Math.round(a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Frames with five places', 'Paanch jagah ke frames'), big: 'O(n log s)', grow: (n) => 2 * n, count: ({ a }) => Math.round(a.length * 2.3) },
+  why: tr('A heap of five needs at most 2 or 3 steps per score. Only the few students are sorted.', 'Paanch ka heap har score par 2-3 steps. Sirf thode students sort hote hain.'),
+});
+</script>
+</body>
+</html>

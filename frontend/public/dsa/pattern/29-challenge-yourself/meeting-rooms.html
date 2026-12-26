@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meeting Rooms · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Meeting Rooms', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Can one person attend all these meetings? One may start exactly when another ends.', 'Kya ek insaan saari meetings attend kar sakta hai? Ek ke khatam hote hi doosri shuru ho sakti hai.'),
+  idea: {
+    title: tr('Put them on one time line', 'Ek time line par rakho'),
+    story: tr('In a messy list you would have to compare each meeting with each other. Sort them by start time, as in a calendar. Now only <b>neighbours</b> can be the first to clash: if a meeting overlaps any later one, it overlaps the very next one, too, because that one starts even earlier. So go through once and check: does the next one start before this one ends?', 'Bikhri list mein har meeting ko har ek se compare karna padta. Start time se sort karo, jaise calendar. Ab sirf <b>padosi</b> pehle takra sakte hain: meeting kisi baad wali se overlap kare to bilkul agli se bhi, kyunki woh aur pehle shuru hoti hai. To ek walk: kya agli iske khatam hone se pehle shuru hoti hai?'),
+    map: [[tr('Sort', 'Sort'), tr('<b class="ta">by the start</b>', '<b class="ta">start se</b>')], [tr('Next starts too early', 'Agli jaldi shuru'), tr('<b class="tr">clash: false</b>', '<b class="tr">takkar: false</b>')], [tr('No clash at all', 'Koi takkar nahi'), '<b class="tg">true</b>']],
+    trick: tr('After sorting, checking <b>neighbours</b> is enough.', 'Sort ke baad sirf <b>padosi</b> check karna kaafi.'),
+    when: [tr('Any overlap at all?', 'Koi bhi overlap?'), tr('Times or ranges', 'Times ya ranges')],
+    trap: tr('using ≤. A meeting that starts <b>exactly</b> at the end of another one is allowed.', '≤ likhna. Doosri ke end par <b>exactly</b> shuru hona allowed hai.'),
+  },
+  legend: [['y', tr('Next meeting', 'Agli meeting')], ['a', tr('The one before', 'Pichhli')], ['r', tr('Clash', 'Takkar')]],
+  badge: (i) => ['MEETINGS', i.v.length],
+  ask: tr('Does it clash with the one before?', 'Kya pichhli se takrati hai?'),
+  choices: [[tr('Clash', 'Takkar'), null, 'r'], [tr('Fits', 'Theek hai'), null, 'g']],
+  inputs: [{ key: 'intervals', label: tr('Meetings start-end (0 to 7, up to 40)', 'Meetings start-end (0 se 7, 40 tak)'), value: '13-15, 8-9, 16-18, 9-11, 14-17', wide: true }],
+  parse(r) { return { v: ranges(r.intervals, 'Meetings', 0, 7, 40, 1) }; },
+  random() { let t = rand(6, 9); const v = times(rand(4, 6), () => { const s = t + rand(0, 2), e = s + rand(1, 3); t = e; return [s, e]; }); if (rand(0, 1)) { const k = rand(1, v.length - 1); v[k] = [v[k][0] - 1, v[k][1]]; if (v[k][0] >= v[k - 1][1]) v[k][0] = v[k - 1][1] - 1; } return { intervals: shuffle(v).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.06, pitch: .16 }, pace: 2200,
+  code: `
+public boolean canAttendMeetings(int[][] intervals) {
+    Arrays.sort(intervals,                //@sort
+        (a, b) -> Integer.compare(a[0], b[0])); //@sort
+    for (int i = 1; i < intervals.length; i++)
+        if (intervals[i][0] < intervals[i - 1][1]) //@cmp
+            return false;                 //@clash
+    return true;                          //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length;
+    if (!n) return [{ s: [Tile('cal', 0, 0, 6, 1.6, 'n', { t: 'CALENDAR' })], v: { meetings: 0 }, l: 'sort', c: 'n', t: tr('An empty calendar', 'Khaali calendar'), m: tr('Nothing can clash.', 'Kuch takra nahi sakta.') }, { s: [Tile('cal', 0, 0, 6, 1.6, 'g', { t: 'CALENDAR' })], v: { answer: true }, l: 'done', c: 'g', t: tr('No meetings: true', 'Koi meeting nahi: true'), m: tr('The loop does not run.', 'Loop chalta hi nahi.') }];
+    const s = v.map((q, i) => ({ q, i })).sort((a, b) => a.q[0] - b.q[0]), T = TimeLine(v.flat(), 10), h = Math.min(.62, 3.4 / n); let done = null;
+    const scene = (order, k, clash, o = {}) => [...order.map(({ q, i }, j) => T.bar(`b${i}`, q, 0, o.end ? (clash && (j === k || j === k - 1) ? 'r' : clash ? 'n' : 'g') : j === k ? 'y' : j === k - 1 ? 'a' : 'n', { y: .3 + (n - 1 - j) * h, h: h - .1, d: .5, top: false, o: k > 0 && (j > k || j < k - 1) ? .45 : 1, ...(clash && !o.end && (j === k || j === k - 1) ? { told: 'r' } : {}) })), ...T.axis(.7), k > 0 && Link('end', [T.x(order[k - 1].q[1]), .3 + n * h + .15, .3], [T.x(order[k - 1].q[1]), .1, .3], 'a', { bend: .01, line: true, dash: true })];
+    S.push({ s: scene(v.map((q, i) => ({ q, i })), -1), v: { meetings: n }, l: 'sort', c: 'n', t: tr('The meetings as they came in', 'Meetings jaise aayi'), m: tr('Here it is hard to see a clash.', 'Yahan takkar dikhna mushkil.') });
+    S.push({ s: scene(s, -1), v: { starts: s.map((x) => x.q[0]).join(' ') }, l: 'sort', c: 'a', ch: [], t: tr('Sorted by start time', 'Start time se sorted'), m: tr('Now it looks like a calendar.', 'Ab calendar jaisa dikhta hai.') });
+    for (let k = 1; k < n; k++) { const p = s[k - 1].q, q = s[k].q, clash = q[0] < p[1]; S.push({ s: scene(s, k, clash), v: { before: p.join('–'), next: q.join('–') }, e: `${chip(q[0], 'y')} ${clash ? '&lt;' : '≥'} ${chip(p[1], 'a')}`, l: clash ? ['cmp', 'clash'] : 'cmp', c: clash ? 'r' : 'g', p: clash ? 0 : 1, t: clash ? tr(`${q[0]} is before ${p[1]}: clash`, `${q[0]} pehle hai ${p[1]} se: takkar`) : q[0] === p[1] ? tr(`Starts exactly at ${p[1]}: fits`, `Exactly ${p[1]} par shuru: theek`) : tr(`${q[0]} is after ${p[1]}: fits`, `${q[0]} baad mein hai ${p[1]} ke: theek`), m: clash ? tr('Nobody can be in two meetings at once.', 'Koi ek saath do meetings mein nahi ho sakta.') : tr('On to the next pair of neighbours.', 'Agle padosi pair par.') }); if (clash) { done = k; break; } }
+    S.push({ s: scene(s, done ?? -1, done !== null, { end: true }), v: { answer: done === null }, l: done === null ? 'done' : 'clash', c: done === null ? 'g' : 'r', t: done === null ? tr('All fit: true', 'Sab fit: true') : tr('One clash is enough: false', 'Ek takkar kaafi: false'), m: tr('Each pair of neighbours was looked at once.', 'Har padosi pair ek hi baar dekha.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs', 'Saare pairs compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ v: { length: n } }) => Math.max(1, (n * (n - 1)) / 2) },
+  fast: { name: tr('Sort, then neighbours', 'Sort, phir padosi'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ v: { length: n } }) => Math.max(1, Math.ceil(n * Math.log2(n + 1))) },
+  why: tr('For 10,000 meetings that is about 130,000 steps instead of 50 million.', '10,000 meetings ke liye lagbhag 130,000 steps, 5 crore nahi.'),
+});
+</script>
+</body>
+</html>

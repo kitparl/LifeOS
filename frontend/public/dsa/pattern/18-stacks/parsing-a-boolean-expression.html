@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parsing A Boolean Expression · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Parsing A Boolean Expression', time: 'O(n)', space: 'O(n)',
+  problem: tr('Work out a text like |(f,&(t,t)). & needs all true, | needs one true, ! turns it around.', '|(f,&(t,t)) jaisa text solve karo. & ko sab true chahiye, | ko ek true, ! ulta karta hai.'),
+  idea: {
+    title: tr('Envelopes with votes', 'Votes wale envelopes'),
+    story: tr('Each operator opens an envelope: & asks "are all for it?", | asks "is anybody for it?", ! turns one vote around. Votes t and f are put into the newest envelope. If a ) comes, this envelope is complete. Count its votes, throw it away, and what remains is one single vote. It goes into the envelope below. So everything shrinks until one vote is left.', 'Har operator ek envelope kholta hai: & poochta hai "kya sab haan?", | poochta hai "kya koi haan?", ! ek vote ulta karta hai. Votes t aur f sabse naye envelope mein jaate hain. ) aaya to envelope poora. Votes gino, envelope phenko, aur ek vote bachta hai. Woh neeche wale envelope mein jata hai. Aise sab chhota hota hai, end mein ek vote.'),
+    map: [[tr('Open envelopes', 'Khule envelopes'), '<b class="ta">stack</b>'], [tr('Votes t and f', 'Votes t aur f'), '<b class="ty">push(c)</b>'], [tr('Envelope complete', 'Envelope poora'), tr('<b class="tg">) → one vote</b>', '<b class="tg">) → ek vote</b>')]],
+    trick: tr('You need only two facts: <b>was there a t, was there an f?</b> With them every operator can be answered.', 'Sirf do baatein chahiye: <b>koi t tha, koi f tha?</b> Isse har operator ka jawab mil jata hai.'),
+    when: [tr('Operators in front, like &( … )', 'Operator aage, jaise &( … )'), tr('Small results go into bigger ones', 'Chhote result bade mein jaate hain'), tr('Work begins at the )', 'Kaam ) par shuru hota hai')],
+    trap: tr('working when the operator comes. At that moment its <b>votes are not there yet</b>.', 'operator aate hi solve karna. Us waqt uske <b>votes aaye hi nahi</b>.'),
+  },
+  legend: [['a', tr('Operator', 'Operator')], ['g', tr('t (true)', 't (true)')], ['r', tr('f (false)', 'f (false)')], ['y', tr('Read now', 'Abhi padh rahe')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('The envelope is complete. Which vote remains?', 'Envelope poora hai. Kaunsa vote bachta hai?'),
+  choices: [['t', tr('true', 'true'), 'g'], ['f', tr('false', 'false'), 'r']],
+  inputs: [{ key: 'expression', label: tr('Expression (up to 24 letters)', 'Expression (24 letters tak)'), value: '|(f,&(t,!(f),t),f)' }],
+  parse(r) {
+    const s = r.expression.replace(/\s/g, ''); let i = 0; const e = (d) => { if (s[i] === 't' || s[i] === 'f') { i++; return true; } const o = s[i++]; if (!'!&|'.includes(o || 'x') || s[i++] !== '(' || d > 5) return false; for (let k = 1; ; k++) { if (!e(d + 1)) return false; const c = s[i++]; if (c === ')') return o !== '!' || k === 1; if (c !== ',') return false; } };
+    if (s.length > 24 || !e(0) || i < s.length) throw bad('Use t, f, !( ), &( , ) and |( , ), for example |(f,t).', 't, f, !( ), &( , ) aur |( , ) use karo, jaise |(f,t).'); return { s };
+  },
+  random() { const v = () => 'tf'[rand(0, 1)], o = () => '&|'[rand(0, 1)]; return { expression: [`${o()}(${v()},${o()}(${v()},${v()}),${v()})`, `!(${o()}(${v()},${v()},${v()}))`, `${o()}(!(${v()}),${o()}(${v()},${v()}))`, `${o()}(${o()}(${v()},${v()}),${o()}(${v()},${v()}))`][rand(0, 3)] }; },
+  cam: { yaw: -.12, pitch: .42 }, pace: 2300,
+  code: `
+boolean parseBoolExpr(String expression) {
+    Deque<Character> stack = new ArrayDeque<>();   //@init
+    for (char c : expression.toCharArray()) {
+        if (c == '(' || c == ',') continue;
+        if (c != ')') {                            //@push
+            stack.push(c);                         //@push
+            continue;                              //@push
+        }
+        boolean anyT = false, anyF = false;        //@work
+        while ("tf".indexOf(stack.peek()) >= 0) { //@work
+            if (stack.pop() == 't') anyT = true;   //@work
+            else anyF = true;                      //@work
+        }
+        char op = stack.pop();                     //@work
+        boolean vote = op == '&' ? !anyF           //@work
+                     : op == '|' ? anyT : anyF;    //@work
+        stack.push(vote ? 't' : 'f');              //@work
+    }
+    return stack.peek() == 't';                    //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], used = new Set(), n = s.length, tone = (c) => (c === 't' ? 'g' : c === 'f' ? 'r' : 'a'); let id = n;
+    const scene = (now, from) => [...Chars('c', s, (v, i) => (used.has(i) ? null : [i <= now && i > now - 6 && i === now ? 'y' : 'n', { o: /[(,)]/.test(v) ? .45 : 1 }])), ...Pile('p', 'PILE', st.map(([c, k], q) => [`c${k}`, c, tone(c), { o: from != null && q < from ? .45 : 1 }]), { most: 7, w: 1.4 }), from != null && Tile('env', 0, -.6, 2.3, 1.7, 'y')];
+    S.push({ s: scene(), v: { pile: 0 }, l: 'init', c: 'n', t: tr('Read until the first )', 'Pehle ) tak padho'), m: tr('Operators and votes go on the pile. Brackets ( and commas say nothing new.', 'Operators aur votes pile par. Bracket ( aur comma kuch naya nahi kehte.') });
+    let run = [];
+    const flush = (i) => { if (!run.length) return; const w = run.map((k) => s[k]); run.forEach((k) => { st.push([s[k], k]); used.add(k); }); S.push({ s: scene(i), v: { pushed: w.join(' '), pile: st.length }, l: 'push', c: 'a', ch: [], t: tr(`On the pile: ${w.join(', ')}`, `Pile par: ${w.join(', ')}`), m: tr('Nothing can be decided yet. The envelope on top is still open.', 'Abhi kuch tay nahi ho sakta. Upar ka envelope khula hai.') }); run = []; };
+    [...s].forEach((c, i) => {
+      if (c === '(' || c === ',') { used.add(i); return; }
+      if (c !== ')') { run.push(i); return; }
+      flush(i); let k = st.length - 1; while (/[tf]/.test(st[k][0])) k--; const o = st[k][0], v = st.slice(k + 1).map((x) => x[0]), T = v.includes('t'), F = v.includes('f'), res = (o === '&' ? !F : o === '|' ? T : F) ? 't' : 'f';
+      S.push({ s: scene(i, k), v: { op: o, anyT: T, anyF: F }, e: `${chip(o, 'a')} ( ${v.map((x) => chip(x, tone(x))).join(' ')} ) = ${chip(res, tone(res))}`, l: 'work', c: tone(res), p: res === 't' ? 0 : 1, t: tr(`${o} of ${v.join(', ')} is ${res}`, `${o} of ${v.join(', ')} = ${res}`), m: o === '&' ? (F ? tr('One f is enough: not all are for it.', 'Ek f kaafi hai: sab haan nahi.') : tr('There is no f, so all are for it.', 'Koi f nahi, isliye sab haan.')) : o === '|' ? (T ? tr('One t is enough.', 'Ek t kaafi hai.') : tr('There is no t, so nobody is for it.', 'Koi t nahi, isliye koi haan nahi.')) : tr(`! turns ${v[0]} into ${res}.`, `! ne ${v[0]} ko ${res} bana diya.`) });
+      st.length = k; st.push([res, id++]); used.add(i);
+    });
+    if (run.length) { st.push([s[run[0]], run[0]]); used.add(run[0]); } const ans = st[0][0] === 't';
+    S.push({ s: scene(), v: { answer: ans }, l: 'done', c: ans ? 'g' : 'r', t: tr(`One vote is left: ${st[0][0]}`, `Ek vote bacha: ${st[0][0]}`), m: tr(`The whole expression is ${ans}.`, `Poora expression ${ans} hai.`) });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Replace the innermost again and again', 'Andar wala baar baar badlo'), big: 'O(n²)', grow: (n) => n * n / 3, count({ s }) { let k = s.length; for (let t = s; /\(/.test(t);) { t = t.replace(/[!&|]\([tf,]*\)/, 't'); k += t.length; } return k; } },
+  fast: { name: tr('One pile', 'Ek pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter goes on the pile once and comes off once.', 'Har letter ek baar pile par jata hai aur ek baar utarta hai.'),
+});
+</script>
+</body>
+</html>

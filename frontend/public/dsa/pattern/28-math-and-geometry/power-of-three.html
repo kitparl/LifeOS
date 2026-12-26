@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Power of Three · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Power of Three', time: 'O(1)', space: 'O(1)',
+  problem: tr('Is n one of 1, 3, 9, 27, 81, …? Try it without a loop.', 'Kya n 1, 3, 9, 27, 81, … mein se ek hai? Bina loop ke try karo.'),
+  idea: {
+    title: tr('A tower built only of threes', 'Sirf teen se bana tower'),
+    story: tr('Each number can be split into prime blocks: 18 = 2 · 3 · 3. A power of three consists <b>only</b> of 3-blocks. Now take the largest power of three an int can hold: 1162261467, that is nineteen 3-blocks. What divides it? Only numbers whose blocks are all found in there, so numbers made of threes only. Hence one division is enough: if n divides the giant, n is a power of three.', 'Har number prime blocks mein tootta hai: 18 = 2 · 3 · 3. Power of three mein <b>sirf</b> 3 ke blocks. Ab int ka sabse bada power of three lo: 1162261467, yani unnees 3 ke blocks. Usko kaun divide karta hai? Sirf woh numbers jinke saare blocks usme hain, yani sirf teen se bane. To ek division kaafi: n giant ko divide kare to power of three.'),
+    map: [[tr('The giant', 'Giant'), '<b class="ta">3¹⁹ = 1162261467</b>'], [tr('Only threes in n', 'n mein sirf teen'), '<b class="tg">giant % n == 0</b>'], [tr('Zero and negative', 'Zero aur negative'), '<b class="tr">n &gt; 0</b>']],
+    trick: tr('It works because 3 is <b>prime</b>. For powers of 4 it would fail.', 'Yeh chalta hai kyunki 3 <b>prime</b> hai. Power of 4 ke liye nahi.'),
+    when: [tr('Power of a prime number', 'Prime number ka power'), tr('No loop allowed', 'Loop allowed nahi')],
+    trap: tr('logarithms: log(243) / log(3) gives <b>4.999…</b> on many machines.', 'logarithm: log(243) / log(3) kai machines par <b>4.999…</b> deta hai.'),
+  },
+  legend: [['a', tr('Threes of the giant', 'Giant ke teen')], ['g', tr('A three of n', 'n ka teen')], ['r', tr('Another block', 'Koi aur block')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Can we split off another three?', 'Kya ek aur teen nikal sakta hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'r']],
+  inputs: [{ key: 'n', label: tr('Number n (32 bits)', 'Number n (32 bits)'), value: '243' }],
+  parse(r) { return { n: int(r.n, 'n', -2147483648, 2147483647) }; },
+  random() { const p = 3 ** rand(1, 12); return { n: String([p, p * 2, p + 6, p, 3 ** rand(1, 19)][rand(0, 4)]) }; },
+  cam: { yaw: -.1, pitch: .18 }, pace: 1900,
+  code: `
+public boolean isPowerOfThree(int n) {
+    return n > 0                          //@pos
+        && 1162261467 % n == 0;           //@div
+}`,
+  run({ n }) {
+    const S = []; let m = n, k = 0;
+    const place = (i, y) => [X(i % 10, 10, 1.02) , y + Math.floor(i / 10) * .8], scene = (c, o = {}) => [...times(19, (i) => { const [x, y] = place(i, .1); return Box(`g${i}`, x, y, -.9, 3, i < c ? 'g' : 'a', { w: .86, h: .62, d: .5, top: false, o: i < c ? 1 : .4 }); }), ...times(c, (i) => { const [x, y] = place(i, .1); return Box(`n${i}`, x, y, .1, 3, 'g', { w: .8, h: .62, d: .5, top: false, ...(i === c - 1 && o.now ? { tell: true } : {}) }); }), o.rest !== undefined && Box('rest', 0, 2.7, 0, o.rest, o.bad ? 'r' : o.rest === 1 ? 'g' : 'y', { w: Math.max(1.3, String(o.rest).length * .32 + .4), h: .85, d: .7, top: false, ...(o.hide ? { t: '' } : {}) })];
+    S.push({ s: scene(0, { rest: n }), v: { n }, l: 'pos', c: 'n', t: tr('Below: the giant, nineteen threes', 'Neeche: giant, unnees teen'), m: tr(`We take ${n} apart and see whether every block finds a partner.`, `${n} ko todte hain aur dekhte hain har block ko partner milta hai ya nahi.`) });
+    if (n <= 0) { S.push({ s: scene(0, { rest: n, bad: true }), v: { answer: false }, l: 'pos', c: 'r', t: tr('Powers of three are always positive: false', 'Power of three hamesha positive: false'), m: n ? tr('Multiplying threes never gives a minus.', 'Teen ko multiply karne se minus nahi aata.') : tr('And 0 would even crash the division.', 'Aur 0 to division hi crash kar deta.') }); return S; }
+    const T = Story(20);
+    while (m % 3 === 0) { const b = m; m /= 3; k++; const c = k, r = m; T.add(() => ({ s: scene(c, { rest: b, now: true }), v: { n: b, threes: c, rest: r }, e: `${chip(b, 'y')} = ${chip(3, 'g')} × ${r}`, l: 'div', c: 'g', p: 0, q: tr(`We have ${b}. Can we split off a three?`, `Humare paas ${b}. Kya ek teen nikal sakta hai?`), t: tr(`${b} = 3 × ${r}: this three has a partner`, `${b} = 3 × ${r}: is teen ko partner mila`), m: tr('It lies on a three of the giant.', 'Yeh giant ke ek teen par baithta hai.') })); }
+    T.skip(scene(k, { rest: m }), 'div'); S.push(...T.S);
+    const ok = m === 1;
+    S.push({ s: scene(k, { rest: m, bad: !ok }), v: { threes: k, rest: m }, l: 'div', c: ok ? 'g' : 'r', ...(k || !ok ? { p: 1, q: tr(`We have ${m}. Can we split off a three?`, `Humare paas ${m}. Kya ek teen nikal sakta hai?`) } : { ch: [] }), t: ok ? tr('Only 1 is left, nothing without a partner', 'Sirf 1 bacha, bina partner kuch nahi') : tr(`${m} is left, and it holds no three`, `${m} bacha, isme koi teen nahi`), m: ok ? tr('All blocks were threes.', 'Saare blocks teen the.') : tr('The giant has no block that fits to it.', 'Giant ke paas iske liye koi block nahi.') });
+    S.push({ s: scene(k, { rest: n, bad: !ok }), v: { 'giant % n': 1162261467 % n, answer: ok }, l: 'div', c: ok ? 'g' : 'r', t: ok ? tr(`${n} divides the giant: true`, `${n} giant ko divide karta hai: true`) : tr(`${n} does not divide the giant: false`, `${n} giant ko divide nahi karta: false`), m: ok ? tr(`${n} is 3 to the power of ${k}.`, `${n} hai 3 ki power ${k}.`) : tr(`The rest is ${1162261467 % n}, one division shows it.`, `Bacha ${1162261467 % n}, ek division se pata chala.`) });
+    return S;
+  },
+  unit: tr('divisions', 'divisions'),
+  slow: { name: tr('Divide by 3 again and again', '3 se baar baar divide'), big: 'O(log n)', grow: (n) => Math.log(n + 1) / Math.log(3) + 1, count({ n }) { let c = 1; for (; n > 0 && n % 3 === 0; n /= 3) c++; return c; } },
+  fast: { name: tr('One division', 'Ek division'), big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('The loop is also fine (at most 20 rounds). This way needs none.', 'Loop bhi theek hai (zyada se zyada 20 rounds). Yahan ek bhi nahi.'),
+});
+</script>
+</body>
+</html>

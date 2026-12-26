@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pairs of Songs With Total Durations Divisible by 60 · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Pairs of Songs With Total Durations Divisible by 60', time: 'O(n)', space: 'O(1)',
+  problem: tr('How many pairs of songs last a whole number of minutes together?', 'Gaanon ki kitni jodi milkar poore minutes ki hoti hai?'),
+  idea: {
+    title: tr('The second hand of a clock', 'Ghadi ki seconds wali sui'),
+    story: tr('Full minutes do not matter: a song of 150 seconds is two full rounds of the clock and 30 seconds more. So mark each song only by where the second hand stops. Two songs fit if the second one takes the hand exactly back to the top. The partner of 20 is 40, the partner of 15 is 45: on the clock it is the point on the opposite side of the vertical line. For each song count how many partners came before.', 'Poore minutes matter nahi: 150 seconds ka gaana ghadi ke do chakkar aur 30 seconds aur. To har gaane ko sirf sui kahan rukti hai se mark karo. Do gaane fit jab doosra sui ko exactly upar wapas laaye. 20 ka partner 40, 15 ka 45: ghadi par khadi line ke doosri taraf wala point. Har gaane ke liye gino kitne partner pehle aaye.'),
+    map: [[tr('Where the hand stops', 'Sui kahan rukti hai'), '<b class="ty">t % 60</b>'], [tr('Partner', 'Partner'), '<b class="ta">(60 − r) % 60</b>'], [tr('Partners before', 'Pehle ke partner'), '<b class="tg">pairs += seen[partner]</b>']],
+    trick: tr('First <b>ask</b> for partners, then add yourself. So no song pairs with itself.', 'Pehle partner <b>poocho</b>, phir khud ko jodo. To koi khud se jodi nahi banata.'),
+    when: [tr('Pairs whose sum is divisible by something', 'Jodi jiska sum kisi se divide ho')],
+    trap: tr('rest <b>0</b> pairs with 0, not with 60. That is what the second % 60 is for.', 'rest <b>0</b> ka partner 0 hai, 60 nahi. Isliye doosra % 60.'),
+  },
+  legend: [['y', tr('This song', 'Yeh gaana')], ['a', tr('Songs before', 'Pehle ke gaane')], ['g', tr('Partners', 'Partner')]],
+  badge: (i) => ['SONGS', i.a.length],
+  ask: tr('How many partners came before?', 'Kitne partner pehle aaye?'),
+  inputs: [{ key: 'time', label: tr('Lengths in seconds (up to 10)', 'Length seconds mein (10 tak)'), value: '30, 20, 150, 100, 40, 90' }],
+  parse: (r) => ({ a: ints(r.time, 'Lengths', 1, 10, 1, 500) }),
+  random: () => ({ time: randList(rand(6, 8), 1, 12).map((x) => x * 15).join(', ') }),
+  cam: { yaw: -.05, pitch: .14 }, pace: 2400,
+  code: `
+int numPairsDivisibleBy60(int[] time) {
+    int[] seen = new int[60];                    //@init
+    int pairs = 0;                               //@init
+    for (int t : time) {
+        int rest = t % 60;                       //@rest
+        pairs += seen[(60 - rest) % 60];         //@ask
+        seen[rest]++;                            //@note
+    }
+    return pairs;                                //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.2), R = 1.5, cy = 2.75, seen = new Map(); let ans = 0; const at = (s, r = R) => [Math.sin((s / 60) * 2 * Math.PI) * r, cy + Math.cos((s / 60) * 2 * Math.PI) * r, -.6];
+    const scene = (i, hits = []) => { const r = i === undefined ? null : a[i] % 60, p = r === null ? null : (60 - r) % 60; return [
+      ...times(12).map((k) => Text(`k${k}`, ...at(k * 5, .95 * R - .45), k * 5, 'm', { size: .24, w: .4 })), Link('axis', [0, cy - R - .1, -.7], [0, cy + R + .1, -.7], 'm', { line: true, dash: true }),
+      ...[...seen].map(([s, l]) => Ball(`b${s}`, ...at(s), l.length > 1 ? `${s} ×${l.length}` : s, 'a', { w: .62, h: .62, d: .5, note: true, ...(hits.length && s === p ? { told: 'g' } : {}) })), r !== null && Ball('now', ...at(r, seen.has(r) ? R + .62 : R), r, 'y', { w: .66, h: .66, d: .5 }), r !== null && Link('hand', [0, cy, -.6], at(r, R - .4), 'y'), r !== null && Link('part', at(r, R - .1), at(p, R - .1), hits.length ? 'g' : 'r', { tell: true, dash: !hits.length, line: true, bend: .01 }),
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 0, 1.9, v, j === i ? 'y' : 'n', { w: g - .15, h: .6, d: .6, top: false, o: i !== undefined && j > i ? .55 : 1, ...(hits.includes(j) ? { told: 'g' } : {}) })), Text('p', -5, 2.2, -.6, `PAIRS ${ans}`, 'g', { size: .42, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { pairs: 0 }, l: 'init', c: 'n', t: tr('A clock with 60 seconds', '60 seconds ki ghadi'), m: tr('Each song is marked where the second hand stops.', 'Har gaana wahan mark hota hai jahan sui rukti hai.') });
+    a.forEach((t, i) => { const r = t % 60, p = (60 - r) % 60, hits = seen.get(p) || [], c = hits.length; S.push({ s: scene(i, hits), v: { length: t, rest: r, partner: p, pairs: ans + c }, l: ['rest', 'ask', 'note'], c: c ? 'g' : 'a', ...Guess(c, c + 1, c + 2), t: c ? tr(`${c} partner${c > 1 ? 's' : ''} at ${p}`, `${p} par ${c} partner`) : tr(`Nobody is at ${p}`, `${p} par koi nahi`), m: c ? tr(`For example ${t} + ${a[hits[0]]} = ${t + a[hits[0]]} = ${(t + a[hits[0]]) / 60} × 60.`, `Jaise ${t} + ${a[hits[0]]} = ${t + a[hits[0]]} = ${(t + a[hits[0]]) / 60} × 60.`) : tr(`${t} stops at ${r}, so it needs a song at ${p}. It is noted for later.`, `${t} ${r} par rukta hai, ${p} wala chahiye. Baad ke liye note.`) }); ans += c; if (!seen.has(r)) seen.set(r, []); seen.get(r).push(i); });
+    S.push({ s: scene(), v: { answer: ans }, l: 'done', c: ans ? 'g' : 'r', t: tr(`${ans} pair${ans === 1 ? '' : 's'}`, `${ans} jodi`), m: tr('Two Sum with rests: ask for the partner, then note yourself.', 'Rest ke saath Two Sum: partner poocho, phir khud ko note karo.') });
+    return S;
+  },
+  unit: tr('pairs looked at', 'jodi dekhi'),
+  slow: { name: tr('Try each pair', 'Har jodi try'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1)) / 2) },
+  fast: { name: tr('60 counters', '60 counters'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One look per song. The 60 counters never grow.', 'Har gaane par ek nazar. 60 counters kabhi nahi badhte.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotting Oranges · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rotting Oranges', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Every minute each rotten orange infects the fresh ones next to it. After how many minutes is no fresh one left? −1 if some stay fresh forever.', 'Har minute sada orange apne paas ke taaze ko sada deta hai. Kitne minute baad koi taaza nahi? Agar kuch hamesha taaze rahein to −1.'),
+  idea: {
+    title: tr('Rings in the water', 'Paani mein rings'),
+    story: tr('Throw several stones into a lake at the same moment. From each one a ring grows, and the rings grow at the same speed. That is what happens here: all rotten oranges start <b>together</b>, and one minute is one ring. Put them all into a queue. Take out everything that is in it now, that is one minute. Whatever they infect waits for the next minute. When the queue brings nothing new, stop and look: is a fresh one left?', 'Jheel mein kai patthar ek saath phenko. Har ek se ring badhti hai, sab same speed se. Yahan bhi: saare sade oranges <b>ek saath</b> shuru, ek minute = ek ring. Sabko queue mein daalo. Abhi jo andar hain sab nikaalo, yeh ek minute. Jinhe sadaya woh agle minute ka wait karein. Kuch naya na ho to ruko: koi taaza bacha?'),
+    map: [[tr('Rotten at the start', 'Shuru mein sade'), tr('<b class="tr">all into the queue</b>', '<b class="tr">sab queue mein</b>')], [tr('One round', 'Ek round'), tr('<b class="ty">1 minute</b>', '<b class="ty">1 minute</b>')], [tr('Fresh ones left', 'Taaze bache'), '<b class="tg">fresh > 0 → −1</b>']],
+    trick: tr('Count the fresh ones. At <b>fresh = 0</b> you are done.', 'Taaze gino. <b>fresh = 0</b> par kaam khatam.'),
+    when: [tr('Something spreads from many places', 'Kai jagah se failta hai'), tr('Everything at the same speed', 'Sab same speed se')],
+    trap: tr('counting one minute too many: the last round infects <b>nobody</b>.', 'ek minute zyada ginna: aakhri round <b>kisi ko</b> nahi sadata.'),
+  },
+  legend: [['g', tr('Fresh', 'Taaza')], ['y', tr('Rots now', 'Ab sadta hai')], ['r', tr('Rotten', 'Sada')], ['n', tr('Empty', 'Khaali')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many oranges rot in this minute?', 'Is minute mein kitne oranges sadenge?'),
+  inputs: [{ key: 'grid', label: tr('0 empty, 1 fresh, 2 rotten, rows by commas (up to 6 × 7)', '0 khaali, 1 taaza, 2 sada, rows comma se (6 × 7 tak)'), value: '2 1 1 0, 1 1 0 1, 0 1 1 1, 1 0 1 2', wide: true }],
+  parse(r) { return { g: table(r.grid, 'Grid', 6, 7, 0, 2) }; },
+  random() { const m = rand(3, 4), n = rand(4, 5), g = times(m, () => times(n, () => [0, 1, 1, 1, 1][rand(0, 4)])); g[rand(0, m - 1)][rand(0, n - 1)] = 2; if (rand(0, 1)) g[rand(0, m - 1)][rand(0, n - 1)] = 2; return { grid: g.map((x) => x.join(' ')).join(', ') }; },
+  cam: { yaw: -.14, pitch: .8 }, pace: 2300,
+  code: `
+public int orangesRotting(int[][] grid) {
+    int m = grid.length, n = grid[0].length, fresh = 0;
+    Queue<int[]> rotten = new ArrayDeque<>();
+    for (int r = 0; r < m; r++)
+        for (int c = 0; c < n; c++) {
+            if (grid[r][c] == 1) fresh++;  //@start
+            if (grid[r][c] == 2) rotten.add(new int[]{r, c}); //@start
+        }
+    int minutes = 0;
+    int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    while (fresh > 0 && !rotten.isEmpty()) { //@loop
+        for (int k = rotten.size(); k > 0; k--) { //@loop
+            int[] o = rotten.poll();
+            for (int[] d : dirs) {
+                int r = o[0] + d[0], c = o[1] + d[1];
+                if (r < 0 || c < 0 || r == m || c == n) continue;
+                if (grid[r][c] != 1) continue;
+                grid[r][c] = 2;           //@rot
+                fresh--;                  //@rot
+                rotten.add(new int[]{r, c}); //@rot
+            }
+        }
+        minutes++;                        //@loop
+    }
+    return fresh == 0 ? minutes : -1;     //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: Math.min(1.25, 6.2 / m, 11 / n) }), when = new Map(), cells = times(m * n), v = (k) => g[Math.floor(k / n)][k % n], nb = (k) => { const r = Math.floor(k / n), c = k % n; return [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < m && b < n).map(([a, b]) => a * n + b); };
+    cells.forEach((k) => v(k) === 2 && when.set(k, 0)); let fresh = cells.filter((k) => v(k) === 1).length, line = [...when.keys()], min = 0;
+    const scene = (o = {}) => [...cells.map((k) => { const [x, z] = B.at(Math.floor(k / n), k % n); return Tile(`t${k}`, x, z, B.size - .06, B.size - .06); }), ...cells.filter((k) => v(k)).map((k) => { const [x, z] = B.at(Math.floor(k / n), k % n), t = when.get(k), now = o.now?.includes(k), d = B.size * .74; return Ball(`o${k}`, x, 0, z, now || t === undefined ? '' : t, now ? 'g' : t !== undefined ? 'r' : o.end ? 'b' : 'g', { w: d, h: d, d, note: true, ...(now ? { told: 'y' } : {}) }); }), ...(o.from || []).map(([a, b], i) => Link(`f${i}`, `o${a}`, `o${b}`, 'r', { flow: true, tell: true, bend: .25 }))];
+    S.push({ s: scene(), v: { fresh, minutes: 0 }, l: 'start', c: 'n', t: line.length ? tr(`${line.length} rotten, ${fresh} fresh`, `${line.length} sade, ${fresh} taaze`) : tr('No rotten orange at all', 'Koi sada orange nahi'), m: tr('The number on a rotten one is the minute it rotted.', 'Sade orange par number: kis minute mein sada.') });
+    while (fresh && line.length) {
+      const next = [], from = []; for (const k of line) for (const q of nb(k)) if (v(q) === 1 && !when.has(q) && !next.includes(q)) { next.push(q); from.push([k, q]); }
+      min++; const spots = line.reduce((s, k) => s + nb(k).filter((q) => v(q)).length, 0), old = fresh; fresh -= next.length;
+      S.push({ s: scene({ now: next, from }), v: { minute: min, fresh }, e: `fresh = ${old} − ${chip(next.length, 'y')} = ${fresh}`, l: ['loop', 'rot'], c: next.length ? 'y' : 'r', ...Guess(next.length, spots, next.length - 1, next.length + 1), q: tr(`Minute ${min}: how many fresh ones rot now?`, `Minute ${min}: ab kitne taaze sadenge?`), t: next.length ? tr(`Minute ${min}: ${next.length} more`, `Minute ${min}: ${next.length} aur`) : tr('Nobody new can be reached', 'Koi naya nahi pahuncha ja sakta'), m: next.length ? fresh ? tr(`Only the ones that rotted in minute ${min - 1} can infect someone new.`, `Sirf minute ${min - 1} mein sade hue hi kisi naye ko sada sakte hain.`) : tr('That was the last fresh one.', 'Yeh aakhri taaza tha.') : tr('The queue runs empty, but fresh ones are left.', 'Queue khaali ho gayi, par taaze bache hain.') });
+      next.forEach((q) => when.set(q, min)); line = next;
+    }
+    S.push({ s: scene({ end: true }), v: { fresh, answer: fresh ? -1 : min }, l: 'done', c: fresh ? 'r' : 'g', t: fresh ? tr(`${fresh} can never rot: −1`, `${fresh} kabhi nahi sadega: −1`) : tr(`Done after ${min} minute${min === 1 ? '' : 's'}`, `${min} minute mein khatam`), m: fresh ? tr('Empty cells cut the orange ones off.', 'Khaali cells ne orange wale ko alag kar diya.') : tr('The largest number on the board is the answer.', 'Board par sabse bada number hi answer.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Scan the whole grid each minute', 'Har minute poora grid scan'), big: 'O((m · n)²)', grow: (n) => (n * n) / 2, count: ({ g }, S) => g.length * g[0].length * Math.max(1, S.length - 1) },
+  fast: { name: tr('Queue, ring by ring', 'Queue, ring by ring'), big: 'O(m · n)', grow: (n) => 2 * n, count: ({ g }) => 2 * g.flat().filter(Boolean).length },
+  why: tr('n is the number of cells. Each orange enters the queue once.', 'n cells ki ginti hai. Har orange queue mein ek baar aata hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>LFU Cache · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'LFU Cache', time: 'O(1) per call', space: 'O(capacity)',
+  problem: tr('A small memory. When it is full, the key that was used least often goes. If tied, the one not used for longer.', 'Chhoti memory. Bhar jaye to jo key sabse kam baar use hui woh jati hai. Tie ho to jo zyada der se use nahi hui.'),
+  idea: {
+    title: tr('A house where use lifts you up', 'Ghar jahan use se upar jate ho'),
+    story: tr('Every new guest moves in on floor 1. Each time you call a guest, it moves up one floor and stands at the right end there. So the floor number is how often it was used. If the house is full and someone new comes, who goes? On the lowest floor with guests, the one at the left end: used least often, and longest ago.', 'Har naya guest floor 1 par aata hai. Jab bhi use bulao, woh ek floor upar jata hai aur wahan right end par khada hota hai. To floor number matlab kitni baar use hua. Ghar full hai aur koi naya aaye to kaun jaye? Sabse neeche wale floor par left end wala: sabse kam aur sabse pehle use hua.'),
+    map: [[tr('Floor', 'Floor'), tr('<b class="ty">how often used</b>', '<b class="ty">kitni baar use</b>')], [tr('Row on a floor', 'Floor ki line'), '<b class="ta">LinkedHashSet</b>'], [tr('Lowest floor with guests', 'Sabse neeche wala bhara floor'), '<b class="tr">min</b>']],
+    trick: tr('A new guest is on floor 1, so <b>min is 1</b> again. No search for the lowest floor.', 'Naya guest floor 1 par, to <b>min phir 1</b>. Lowest floor dhoondna nahi.'),
+    when: [tr('Keep what is used often', 'Jo aksar use ho use rakhna'), tr('Two rules in order: count, then time', 'Do rules: pehle count, phir time')],
+    trap: tr('put on a known key <b>counts as use</b>, too, but throws nobody out.', 'purani key par put bhi <b>use hai</b>, par kisi ko nikaalta nahi.'),
+  },
+  legend: [['a', tr('key: value', 'key: value')], ['y', tr('Used: one floor up', 'Use hua: ek floor upar')], ['r', tr('Must go', 'Jayega')]],
+  badge: (i) => ['CAPACITY', i.cap],
+  ask: tr('On which floor is the key afterwards?', 'Uske baad key kis floor par hai?'),
+  inputs: [{ key: 'capacity', label: tr('Capacity (1 to 5)', 'Capacity (1 se 5)'), value: '3' }, { key: 'ops', label: tr('Calls: put key value, get key (up to 12)', 'Calls: put key value, get key (12 tak)'), value: 'put 1 10, put 2 20, put 3 30, get 1, get 2, get 1, put 4 40, get 3, put 4 44, put 5 50, get 2', wide: true }],
+  parse(r) { const k = (v) => int(v, 'Key', 0, 99), v = (x) => int(x, 'Value', 0, 99); return { cap: int(r.capacity, 'Capacity', 1, 5), q: calls(r.ops, 12, { put: [k, v], get: [k] }) }; },
+  random() { return { capacity: String(rand(2, 4)), ops: times(rand(9, 12), (i) => (i < 2 || Math.random() < .42 ? `put ${i < 2 ? i + 1 : rand(1, 6)} ${rand(10, 99)}` : `get ${rand(1, 4)}`)).join(', ') }; },
+  cam: { yaw: -.12, pitch: .12 }, pace: 2500,
+  code: `
+class LFUCache {
+    int cap, min;
+    Map<Integer, Integer> val = new HashMap<>();
+    Map<Integer, Integer> uses = new HashMap<>();
+    Map<Integer, LinkedHashSet<Integer>> floor = new HashMap<>();
+
+    public LFUCache(int capacity) { cap = capacity; } //@init
+
+    private void enter(int key, int n) {
+        uses.put(key, n);                        //@enter
+        floor.computeIfAbsent(n, k -> new LinkedHashSet<>())
+             .add(key);                          //@enter
+    }
+    private void up(int key) {
+        int n = uses.get(key);                   //@up
+        floor.get(n).remove(key);                //@up
+        if (n == min && floor.get(n).isEmpty()) min++; //@up
+        enter(key, n + 1);                       //@up
+    }
+    public int get(int key) {
+        if (!val.containsKey(key)) return -1;    //@miss
+        up(key);                                 //@hit
+        return val.get(key);                     //@hit
+    }
+    public void put(int key, int value) {
+        if (val.containsKey(key)) up(key);       //@old
+        else {
+            if (val.size() == cap) {             //@full
+                int out = floor.get(min).iterator().next(); //@full
+                floor.get(min).remove(out);      //@full
+                val.remove(out);                 //@full
+            }
+            enter(key, 1); min = 1;              //@new
+        }
+        val.put(key, value);                     //@put
+    }
+}`,
+  run({ cap, q }) {
+    const S = [], res = [], g = Math.min(1.7, 8.5 / cap), use = new Map(); let l = [], top = 3;
+    { let k = []; for (const [o, a] of q) { const e = k.find((c) => c[0] === a); if (e) { e[1]++; k = [...k.filter((c) => c !== e), e]; top = Math.max(top, e[1]); } else if (o === 'put') { if (k.length === cap) { const m = Math.min(...k.map((c) => c[1])); k.splice(k.findIndex((c) => c[1] === m), 1); } k.push([a, 1]); } } }
+    const dy = Math.min(.95, 3.9 / top), x = (i) => (i - (cap - 1) / 2) * g, y = (f) => .55 + (f - 1) * dy, low = () => Math.min(...l.map((c) => c[2]));
+    const scene = (key = null, o = {}) => [
+      ...times(top, (i) => Box(`F${i}`, 0, y(i + 1) - .09, 0, null, 'n', { w: cap * g + .5, h: .07, d: .9 })), ...times(top, (i) => Text(`Fn${i}`, -(cap * g) / 2 - .95, y(i + 1) + .12, 0, `${i + 1}×`, l.length && i + 1 === low() ? 'r' : 'm', { size: .38 })), l.length > 0 && Text('min', (cap * g) / 2 + .95, y(low()) + .12, 0, '← min', 'r', { size: .34 }),
+      ...l.map(([k, v, f]) => Box(`k${k}`, x(l.filter((c) => c[2] === f).findIndex((c) => c[0] === k)), y(f), 0, `${k}: ${v}`, k === key ? 'y' : 'a', { w: g - .3, h: Math.min(.62, dy - .18), d: .6, top: false, ...(o.out === k ? { told: 'r' } : {}) })),
+      o.up && Link('go', `k${key}`, [x(l.filter((c) => c[2] === o.up).length), y(o.up) + .3, 0], 'g', { bend: .4, flow: true, tell: true }), ...Replies(res, { z: 2 }),
+    ];
+    S.push({ s: scene(), v: { min: 0 }, l: 'init', c: 'n', t: tr('Floors: how often a key was used', 'Floors: key kitni baar use hui'), m: tr('On each floor the longest unused key stands on the left.', 'Har floor par sabse der se use na hui key left mein.') });
+    for (const [o, k, v] of q) {
+      const at = l.find((c) => c[0] === k), call = o === 'get' ? `get(${k})` : `put(${k}, ${v})`;
+      if (at) {
+        const f = at[2]; S.push({ s: scene(k, { up: f + 1 }), v: { call, uses: f + 1, ...(o === 'get' ? { result: at[1] } : {}) }, l: o === 'get' ? ['hit', 'up'] : ['old', 'up', 'put'], c: 'g', ...Guess(f + 1, f, f > 1 ? 1 : f + 2), t: o === 'get' ? tr(`get(${k}) gives ${at[1]}, up to floor ${f + 1}`, `get(${k}) deta hai ${at[1]}, floor ${f + 1} par`) : tr(`Value of ${k} becomes ${v}, up to floor ${f + 1}`, `${k} ki value ${v}, floor ${f + 1} par`), m: tr(`It was used ${f} time${f > 1 ? 's' : ''} before. Upstairs it stands on the right, as the newest one.`, `Pehle ${f} baar use hua tha. Upar woh right mein khada hai, sabse naya.`) });
+        l = [...l.filter((c) => c !== at), [k, o === 'get' ? at[1] : v, f + 1]]; if (o === 'get') res.push(at[1]); continue;
+      }
+      if (o === 'get') { S.push({ s: scene(), v: { call, result: -1 }, l: 'miss', c: 'r', ch: [], t: tr(`Key ${k} is not in the house: −1`, `Key ${k} ghar mein nahi: −1`), m: tr('Nobody moves.', 'Koi nahi hilta.') }); res.push(-1); continue; }
+      if (l.length === cap) {
+        const m = low(), row = l.filter((c) => c[2] === m), out = row[0], others = [...row.slice(1), ...l.filter((c) => c[2] !== m)].map((c) => c[0]);
+        S.push({ s: scene(null, { out: out[0] }), v: { call, min: m, out: out[0] }, l: 'full', c: 'r', ...(others.length ? Guess(out[0], ...others.slice(0, 2)) : { ch: [] }), q: tr(`The house is full and ${k} comes. Who must go?`, `Ghar full hai aur ${k} aata hai. Kaun jayega?`), t: tr(`Full: ${out[0]} must go`, `Full: ${out[0]} jayega`), m: row.length > 1 ? tr(`Lowest floor is ${m}, with ${row.map((c) => c[0]).join(', ')}. The left one was not used for the longest time.`, `Sabse neeche floor ${m}, wahan ${row.map((c) => c[0]).join(', ')}. Left wala sabse der se use nahi hua.`) : tr(`It is the only one on the lowest floor with guests, floor ${m}.`, `Sabse neeche bhare floor ${m} par yahi akela hai.`) }); l = l.filter((c) => c !== out);
+      }
+      l = [...l, [k, v, 1]];
+      S.push({ s: scene(k), v: { call, min: 1 }, l: ['new', 'enter', 'put'], c: 'y', ch: [], t: tr(`${k} moves in on floor 1`, `${k} floor 1 par aata hai`), m: tr('Moving in counts as the first use. So the lowest floor with guests is 1 for sure.', 'Aana hi pehla use hai. To sabse neeche bhara floor pakka 1.') });
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('The house sorted itself', 'Ghar khud sorted raha'), m: tr('Each call moved one key by one floor. Nobody was compared with all others.', 'Har call ne ek key ko ek floor hilaya. Kisi ko sabse compare nahi kiya.') });
+    return S;
+  },
+  unit: tr('keys looked at', 'keys dekhi'),
+  slow: { name: tr('Search the smallest counter', 'Sabse chhota counter dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ cap, q }) => q.reduce((s, [o], i) => s + (o === 'put' ? Math.min(cap, i + 1) : 1), 0) },
+  fast: { name: tr('Floors and min', 'Floors aur min'), big: 'O(1)', grow: () => 2, count: ({ q }) => q.length },
+  why: tr('The lowest floor is always known: it is 1 after a new key, and goes up by at most 1 otherwise.', 'Lowest floor hamesha pata hai: nayi key ke baad 1, warna zyada se zyada 1 badhta hai.'),
+});
+</script>
+</body>
+</html>

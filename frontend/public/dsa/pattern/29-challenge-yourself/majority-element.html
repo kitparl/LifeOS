@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Majority Element · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Majority Element', time: 'O(n)', space: 'O(1)',
+  problem: tr('One number fills more than half of the list. Find it, without a map for counting.', 'Ek number list ke aadhe se zyada mein hai. Use dhoondo, bina counting map ke.'),
+  idea: {
+    title: tr('Two different ones leave together', 'Do alag wale saath bahar'),
+    story: tr('Think of a hall full of voters. Whenever two people with <b>different</b> opinions meet, both leave. Each pair takes at most one voter from the biggest group. But this group is more than half, so it has more voters than all others together. It cannot run out: whoever is left at the end must belong to it. We only need to remember the group in the hall and its size.', 'Voters se bhara hall socho. Jab <b>alag</b> opinion wale do log milte hain, dono bahar. Har pair sabse bade group ka zyada se zyada ek voter le jata hai. Par yeh group aadhe se zyada hai, baaki sabse milakar bhi bada. Woh khatam nahi ho sakta: end mein jo bacha wahi group. Yaad sirf hall ka group aur uska size.'),
+    map: [[tr('Hall is empty', 'Hall khaali'), tr('<b class="ty">new leader</b>', '<b class="ty">naya leader</b>')], [tr('Same number', 'Same number'), '<b class="ta">count + 1</b>'], [tr('Different number', 'Alag number'), tr('<b class="tr">both leave</b>', '<b class="tr">dono bahar</b>')]],
+    trick: tr('This is the <b>Boyer–Moore vote</b>. Two variables are enough.', 'Yeh <b>Boyer–Moore vote</b> hai. Do variables kaafi.'),
+    when: [tr('More than half', 'Aadhe se zyada'), tr('No extra memory allowed', 'Extra memory mana')],
+    trap: tr('If it is <b>not sure</b> that a majority exists, count the winner once more at the end.', 'Agar majority <b>pakki nahi</b> hai, to end mein winner ko ek baar gino.'),
+  },
+  legend: [['y', tr('Comes in', 'Andar aata hai')], ['a', tr('In the hall', 'Hall mein')], ['r', tr('Left in pairs', 'Pair mein bahar')], ['g', tr('Majority', 'Majority')]],
+  badge: (i) => ['N', i.a.length],
+  ask: tr('What happens in the hall?', 'Hall mein kya hota hai?'),
+  choices: [[tr('One more inside', 'Andar ek aur'), null, 'a'], [tr('Both leave', 'Dono bahar'), null, 'r'], [tr('New leader', 'Naya leader'), null, 'y']],
+  inputs: [{ key: 'nums', label: tr('Numbers with a majority (1 to 11)', 'Numbers, majority ke saath (1 se 11)'), value: '2, 2, 1, 1, 1, 2, 2', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 11, -999, 999); if (![...countOf(a).values()].some((c) => 2 * c > a.length)) throw bad('No number fills more than half of the list.', 'Koi number aadhe se zyada nahi hai.'); return { a }; },
+  random() { const n = rand(7, 10), m = rand(1, 9), k = Math.floor(n / 2) + 1; return { nums: shuffle([...times(k, () => m), ...times(n - k, () => (m + rand(1, 5)) % 10)]).join(', ') }; },
+  cam: { yaw: -.12, pitch: .24 }, pace: 2200,
+  code: `
+public int majorityElement(int[] nums) {
+    int leader = 0, count = 0;            //@start
+    for (int x : nums) {
+        if (count == 0) leader = x;       //@lead
+        if (x == leader) count++;         //@same
+        else count--;                     //@leave
+    }
+    return leader;                        //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.5, 1.15), hall = [], gone = [];
+    const scene = (k, o = {}) => [...times(n, (i) => Tile(`s${i}`, X(i, n, g), -1.7, g - .08, .9)), ...a.map((v, i) => { const h = hall.indexOf(i), p = gone.findIndex((q) => q.includes(i)); if (o.over === i) return Box(`v${i}`, 1.1, 1.2, .7, v, 'y', { w: .95, h: .62, d: .7, top: false }); if (h >= 0) return Box(`v${i}`, -1.6, h * Math.min(.6, 3 / n), .7, v, o.end ? 'g' : 'a', { w: 1.5, h: Math.min(.6, 3 / n) - .05, d: .8, top: false }); if (p >= 0) return Box(`v${i}`, 3 + (p % 3) * 1.5 + gone[p].indexOf(i) * .64, Math.floor(p / 3) * .62, .7, v, 'r', { w: .58, h: .5, d: .55, top: false, o: o.end || p < gone.length - 1 ? .5 : 1 }); return Box(`v${i}`, X(i, n, g), 0, -1.7, v, i === k ? 'y' : 'n', { w: g - .16, h: .7, d: .7, top: false }); }), Tile('hall', -1.6, .7, 2, 1.3, 'a', { t: 'HALL' }), Tile('out', 4.8, .7, 4.7, 1.3, 'r', { t: 'LEFT IN PAIRS' })];
+    S.push({ s: scene(-1), v: { count: 0 }, l: 'start', c: 'n', t: tr('The hall is empty', 'Hall khaali hai'), m: tr('The numbers come in one after the other.', 'Numbers ek ke baad ek andar aate hain.') });
+    a.forEach((x, k) => {
+      const kind = !hall.length ? 2 : a[hall[0]] === x ? 0 : 1, lead = hall.length ? a[hall[0]] : null, base = scene(k, { over: k }), old = hall.length;
+      if (kind === 1) gone.push([hall.pop(), k]); else hall.push(k);
+      S.push({ s: base, v: { x, leader: lead ?? '–', count: old }, l: [['same'], ['leave'], ['lead', 'same']][kind], c: 'ary'[kind], p: kind, q: old ? tr(`${x} comes in. Inside: ${old} × ${lead}. What happens?`, `${x} aata hai. Andar: ${old} × ${lead}. Kya hoga?`) : tr(`${x} comes in and the hall is empty. What happens?`, `${x} aata hai aur hall khaali hai. Kya hoga?`), t: kind === 2 ? tr(`${x} is the new leader`, `${x} naya leader`) : kind ? tr(`${x} meets ${lead}: both leave`, `${x} ko ${lead} mila: dono bahar`) : tr(`${x} joins its group: now ${old + 1}`, `${x} apne group mein: ab ${old + 1}`), m: kind === 2 ? tr('Nobody is inside, so nobody can object.', 'Andar koi nahi, to koi virodh nahi.') : kind ? tr('A pair of two different numbers. At most one of them is the majority.', 'Do alag numbers ka pair. Inmein zyada se zyada ek majority ka.') : tr('Same number, nobody leaves.', 'Same number, koi bahar nahi.') });
+    });
+    const win = a[hall[0]];
+    S.push({ s: scene(-1, { end: true }), v: { count: hall.length, answer: win }, l: 'done', c: 'g', t: tr(`${win} is still in the hall`, `${win} ab bhi hall mein hai`), m: gone.length ? tr(`${gone.length} pair${gone.length > 1 ? 's' : ''} left. In none of them were two ${win}s, so the others could not remove all of them.`, `${gone.length} pair bahar gaye. Kisi mein do ${win} nahi the, to baaki log sabko nahi hata sakte.`) : tr('Nobody had to leave.', 'Kisi ko jaana nahi pada.') });
+    return S;
+  },
+  unit: tr('numbers remembered', 'numbers yaad rakhe'),
+  slow: { name: tr('Count all in a map', 'Sabko map mein gino'), big: 'O(n) memory', grow: (n) => n / 2, count: ({ a }) => 2 * new Set(a).size },
+  fast: { name: tr('Vote in pairs', 'Pairs mein vote'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both take O(n) time. The gain is memory: only a leader and a count.', 'Dono O(n) time lete hain. Fayda memory mein: sirf leader aur count.'),
+});
+</script>
+</body>
+</html>

@@ -53,7 +53,7 @@ double maxAverageRatio(int[][] classes,
     const S = [], n = start.length, c = start.map((x) => [...x]), gain = ([p, t]) => (p + 1) / (t + 1) - p / t, f = (x, d = 3) => String(+x.toFixed(d)), avg = () => c.reduce((s, [p, t]) => s + p / t, 0) / n; let left = e;
     const ch = () => c.map(([p, t], i) => [`${p}/${t}`, `+${f(gain([p, t]))}`, ['a', 'b', 'p', 'y'][i]]);
     const scene = (end) => { const w = 2; return [
-      ...c.flatMap(([p, t], i) => [Box(`t${i}`, X(i, n, w), 0, 0, null, 'n', { w: 1.2, h: 2.4, o: .22 }), Box(`c${i}`, X(i, n, w), 0, .02, f(p / t, 2), end ? 'g' : ['a', 'b', 'p', 'y'][i], { w: 1.14, h: Math.max(.5, (p / t) * 2.4), sub: `${p}/${t}` }), !end && Text(`g${i}`, X(i, n, w), .1, 1.6, `gain ${f(gain([p, t]))}`, 'g', { size: .32 })]),
+      ...c.flatMap(([p, t], i) => [Box(`t${i}`, X(i, n, w), 0, 0, null, 'n', { w: 1.2, h: 2.4, o: .22 }), Box(`c${i}`, X(i, n, w), 0, .02, f(p / t, 2), end ? 'g' : ['a', 'b', 'p', 'y'][i], { w: 1.14, h: Math.max(.5, (p / t) * 2.4), sub: `${p}/${t}` }), !end && Text(`g${i}`, X(i, n, w), .1, 1.6, `gain ${f(gain([p, t]))}`, 'g', { size: .27 })]),
       ...Array.from({ length: left }, (_, i) => Ball(`x${e - left + i}`, X(i, left, 1), 0, 3, '★', 'y')), Text('avg', 0, 3.1, 0, `average ${f(avg())}`, end ? 'g' : 'm', { size: .42 }),
     ]; };
     S.push({ s: scene(), v: { classes: n, extra: e, average: f(avg()) }, l: ['init', 'gain'], c: 'n', t: tr('How much would one student help?', 'Ek student se kitna fayda hoga?'), m: tr('For every class compute the gain: the ratio with one more student minus the ratio now. All go into a max-heap.', 'Har class ka gain nikalo: ek aur student ke saath ratio minus abhi ka ratio. Sab max-heap mein jate hain.') });

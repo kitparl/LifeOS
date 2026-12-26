@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Closest Node to Path in Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Closest Node to Path in Tree', time: 'O(q · n)', space: 'O(n)',
+  problem: tr('For each question: which node on the path from start to end is closest to the given node?', 'Har sawal ke liye: start se end ke path par kaunsa node diye node ke sabse paas hai?'),
+  idea: {
+    title: tr('The nearest bus stop', 'Sabse paas ka bus stop'),
+    story: tr('A bus drives from start to end. In a tree there is only one route, and every node on it is a stop. You live at some node and want to walk to the nearest stop. So mark all stops of the route. Then start at home and spread out, first one step, then two. The first marked stop you touch is the nearest one.', 'Bus start se end tak jati hai. Tree mein ek hi route hota hai, aur us par har node ek stop hai. Tum kisi node par rehte ho aur sabse paas ke stop tak chalna hai. To route ke saare stops mark karo. Phir ghar se phailo, pehle ek step, phir do. Jo marked stop pehle mile wahi sabse paas hai.'),
+    map: [[tr('Stops of the bus', 'Bus ke stops'), '<b class="ta">onPath</b>'], [tr('Your home', 'Tumhara ghar'), '<b class="ty">node</b>'], [tr('First stop you touch', 'Pehla stop jo mile'), tr('<b class="tg">the answer</b>', '<b class="tg">answer</b>')]],
+    trick: tr('In a tree a node lies on the path exactly if <b>both distances</b> add up to the length of the path.', 'Tree mein node path par tabhi hai jab <b>dono dooriyan</b> jodkar path ki length ho.'),
+    when: [tr('Only one way between two nodes', 'Do nodes ke beech ek hi raasta'), tr('Nearest of several goals', 'Kai goals mein sabse paas')],
+    trap: tr('the node can lie <b>on the path</b> itself. Then it is its own answer.', 'node khud <b>path par</b> ho sakta hai. Phir woh khud answer hai.'),
+  },
+  legend: [['a', tr('Path of the bus', 'Bus ka path')], ['y', tr('Home', 'Ghar')], ['g', tr('Nearest stop', 'Sabse paas ka stop')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Which stop is closest to the yellow node?', 'Peele node ke sabse paas kaunsa stop hai?'),
+  inputs: [{ key: 'n', label: tr('Nodes n (1 to 10)', 'Nodes n (1 se 10)'), value: '8' }, { key: 'edges', label: tr('Edges of the tree', 'Tree ki edges'), value: '0-1, 0-2, 0-3, 1-4, 2-5, 2-6, 6-7' }, { key: 'query', label: tr('Queries: start end node (1 to 4)', 'Queries: start end node (1 se 4)'), value: '5 3 4, 5 3 7, 4 6 2' }],
+  parse(r) { const n = int(r.n, 'n', 1, 10), e = joins(r.edges, 'Edges', 0, 9, 0, n - 1); if (e.length !== n - 1 || hops(near(n, e), 0).size !== n) throw bad(`A tree with ${n} nodes needs ${n - 1} edges that connect everything.`, `${n} nodes ke tree mein ${n - 1} edges chahiye jo sab jodein.`); const q = table(r.query, 'Queries', 4, 3, 0, n - 1); if (q[0].length !== 3) throw bad('Each query has three numbers: start end node.', 'Har query mein teen numbers: start end node.'); return { n, e, q }; },
+  random() { const n = rand(6, 10); return { n: String(n), edges: randNet(n).map((p) => p.join('-')).join(', '), query: times(rand(2, 3), () => shuffle(times(n)).slice(0, 3).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2600,
+  code: `
+int[] closestNode(int n, int[][] edges, int[][] query) {
+    List<List<Integer>> near = new ArrayList<>(); //@init
+    for (int i = 0; i < n; i++) near.add(new ArrayList<>()); //@init
+    for (int[] e : edges) {                      //@init
+        near.get(e[0]).add(e[1]);                //@init
+        near.get(e[1]).add(e[0]);                //@init
+    }
+    int[] out = new int[query.length];
+    for (int i = 0; i < query.length; i++) {
+        int[] a = dist(near, query[i][0]);       //@path
+        int[] b = dist(near, query[i][1]);       //@path
+        int[] c = dist(near, query[i][2]);       //@home
+        int best = -1, length = a[query[i][1]];  //@path
+        for (int v = 0; v < n; v++)              //@pick
+            if (a[v] + b[v] == length            //@path
+                && (best < 0 || c[v] < c[best])) best = v; //@pick
+        out[i] = best;                           //@pick
+    }
+    return out;                                  //@done
+}
+
+int[] dist(List<List<Integer>> near, int start) {
+    int[] d = new int[near.size()];
+    Arrays.fill(d, -1);
+    d[start] = 0;
+    Queue<Integer> queue = new ArrayDeque<>(List.of(start));
+    while (!queue.isEmpty()) {
+        int v = queue.poll();
+        for (int u : near.get(v)) if (d[u] < 0) {
+            d[u] = d[v] + 1;
+            queue.add(u);
+        }
+    }
+    return d;
+}`,
+  run({ n, e, q }) {
+    const S = [], ids = times(n), adj = near(n, e), N = Net(ids, e, { depth: 6, space: 3.4, z: -.9 }), out = [], side = (v) => (ids.some((u) => u !== v && Math.abs(N.at(u)[0] - N.at(v)[0]) < .7 && N.at(v)[1] - N.at(u)[1] > 0 && N.at(v)[1] - N.at(u)[1] < 2.4) ? -.85 : 0);
+    const scene = (o = {}) => [
+      ...N.items((v) => [v === o.home ? 'y' : v === o.goal && o.shown ? 'g' : (o.path || []).includes(v) ? 'a' : 'n', { o: !o.path || o.path.includes(v) || v === o.home || (o.walk || []).includes(v) ? 1 : .6, ...((o.soon || []).includes(v) ? { told: 'a' } : {}), ...(v === o.goal ? { told: 'g' } : {}) }], (a, b) => { const on = (w) => w && w.includes(a) && w.includes(b); return [on(o.path) ? 'a' : 'm', on(o.soon) ? { told: 'a' } : on(o.walk) ? { told: 'y', flow: true } : {}]; }),
+      ...(o.ends || []).filter((v, i, a) => a.indexOf(v) === i).map((v, i) => Pin(`p${i}`, N.at(v)[0] + side(v), side(v) ? .3 : .85, N.at(v)[1], o.ends[0] === o.ends[1] ? 'START = END' : i ? 'END' : 'START', 'a')), o.home != null && !(o.ends || []).includes(o.home) && Pin('ph', N.at(o.home)[0] + side(o.home), side(o.home) ? .3 : .85, N.at(o.home)[1], 'HOME', 'y'),
+      ...q.map(([a, b, c], i) => Box(`q${i}`, X(i, q.length, 2.3), 0, 2.75, i < out.length ? `${a} ${b} ${c} → ${out[i]}` : `${a} ${b} ${c}`, i < out.length ? 'g' : i === out.length && o.path ? 'y' : 'n', { w: 2.1, h: .3, d: .7, note: true })),
+    ];
+    S.push({ s: scene(), v: { queries: q.length }, l: 'init', c: 'n', t: tr('In a tree there is one way between two nodes', 'Tree mein do nodes ke beech ek hi raasta'), m: tr('The boxes in front are the questions: start, end, node.', 'Aage ke boxes sawal hain: start, end, node.') });
+    q.forEach(([a, b, c], i) => {
+      const da = hops(adj, a), db = hops(adj, b), dc = hops(adj, c), len = da.get(b), path = ids.filter((v) => da.get(v) + db.get(v) === len).sort((u, v) => da.get(u) - da.get(v)), goal = [...path].sort((u, v) => dc.get(u) - dc.get(v) || u - v)[0], dg = hops(adj, goal), walk = ids.filter((v) => dc.get(v) + dg.get(v) === dc.get(goal)), near3 = [...path].sort((u, v) => dc.get(u) - dc.get(v)).filter((v) => v !== goal);
+      S.push({ s: scene({ ends: [a, b], path: [a, b], soon: path }), v: { start: a, end: b }, l: 'path', c: 'a', ...Guess(path.length, path.length - 1, path.length + 1), q: tr(`How many stops are on the way from ${a} to ${b}, both ends included?`, `${a} se ${b} tak kitne stops hain, dono sire milakar?`), t: tr(`Question ${i + 1}: the path ${path.join(' – ')}`, `Sawal ${i + 1}: path ${path.join(' – ')}`), m: tr(`For these nodes the way from ${a} plus the way to ${b} is exactly ${len}.`, `In nodes ke liye ${a} se doori plus ${b} tak doori exactly ${len} hai.`) });
+      S.push({ s: scene({ ends: [a, b], path, home: c, goal, walk }), v: { node: c, distance: dc.get(goal) }, l: ['home', 'pick'], c: 'g', ...Pick(goal, ...near3), t: goal === c ? tr(`${c} is on the path itself`, `${c} khud path par hai`) : tr(`From ${c} the first stop is ${goal}`, `${c} se pehla stop ${goal} hai`), m: goal === c ? tr('Distance 0. Nothing can be closer.', 'Doori 0. Isse paas kuch nahi.') : tr(`It is ${dc.get(goal)} away. Every other stop can only be reached through ${goal}.`, `Doori ${dc.get(goal)}. Baaki har stop tak ${goal} se hokar hi jaate hain.`) }); out.push(goal);
+    });
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('All questions are answered', 'Saare sawalon ke jawab'), m: tr('Three simple searches per question.', 'Har sawal ke liye teen simple search.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Search from home to each stop', 'Ghar se har stop tak search'), big: 'O(q · n²)', grow: (n) => n * n, count: ({ n, q }) => q.length * n * n },
+  fast: { name: tr('Three searches per question', 'Har sawal ke teen search'), big: 'O(q · n)', grow: (n) => 3 * n, count: ({ n, q }) => 3 * n * q.length },
+  why: tr('For very many questions there is an even faster way with common ancestors.', 'Bahut saare sawal hon to common ancestor se aur bhi tez tarika hai.'),
+});
+</script>
+</body>
+</html>

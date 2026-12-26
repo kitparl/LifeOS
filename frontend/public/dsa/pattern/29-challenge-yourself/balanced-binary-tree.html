@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Balanced Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Balanced Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Is this tree balanced? At every node, the left and the right side may differ in height by at most 1.', 'Kya yeh tree balanced hai? Har node par left aur right ki height mein zyada se zyada 1 ka farak.'),
+  idea: {
+    title: tr('Report your height to the boss', 'Boss ko height batao'),
+    story: tr('Think of a mobile hanging from the ceiling, or a company: everybody asks the two below "how high is your part?". A node with nothing below says 1. The boss compares the two answers. Differ by more than 1? Alarm! Otherwise he adds 1 for himself to the larger one and reports it up. So the heights come <b>from the bottom</b>, and each is computed once. An alarm goes straight to the top as −1.', 'Company socho: har koi neeche ke do se poochta hai "tumhara part kitna uncha?". Jiske neeche kuch nahi woh 1 kehta hai. Boss dono answers compare karta hai. 1 se zyada farak? Alarm! Warna bade mein apna 1 jodkar upar batata hai. Heights <b>neeche se</b> aati hain, har ek ek baar. Alarm −1 banke seedha upar.'),
+    map: [[tr('Empty side', 'Khaali side'), '<b class="tm">0</b>'], [tr('Difference at most 1', 'Farak max 1'), '<b class="tg">1 + max(l, r)</b>'], [tr('Difference 2 or more', 'Farak 2 ya zyada'), tr('<b class="tr">−1, alarm</b>', '<b class="tr">−1, alarm</b>')]],
+    trick: tr('One number carries two messages: a <b>height</b>, or −1 for "broken".', 'Ek number do baatein: <b>height</b>, ya −1 matlab "toota".'),
+    when: [tr('A rule for every node', 'Har node ka rule'), tr('Parents need results from below', 'Parent ko neeche ka result')],
+    trap: tr('checking only the <b>root</b>. A tree can be crooked further down.', 'sirf <b>root</b> check karna. Tree neeche bhi tedha ho sakta hai.'),
+  },
+  legend: [['y', tr('Compares now', 'Ab compare')], ['g', tr('In balance', 'Balance mein')], ['r', tr('Alarm', 'Alarm')], ['n', tr('Not asked yet', 'Abhi nahi')]],
+  badge: (i) => ['NODES', i.nodes.length],
+  ask: tr('What does this node report?', 'Yeh node kya batata hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (up to 15 nodes, may be empty)', 'Tree, level by level (15 nodes tak, khaali bhi)'), value: '1, 2, 3, 4, 5, null, 6, 7, null, null, null, null, null, null, 8', wide: true }],
+  parse(r) { return { nodes: r.root.trim() ? binary(r.root, 'Tree', 15, -9999, 9999) : [] }; },
+  random() { return { root: randTree(rand(6, 10), 1, 20) }; },
+  cam: { yaw: -.12, pitch: .14 }, pace: 2300,
+  code: `
+public boolean isBalanced(TreeNode root) {
+    return height(root) >= 0;             //@done
+}
+int height(TreeNode n) {
+    if (n == null) return 0;              //@ask
+    int l = height(n.left);               //@ask
+    if (l < 0) return -1;                 //@up
+    int r = height(n.right);              //@ask
+    if (r < 0) return -1;                 //@up
+    if (Math.abs(l - r) > 1) return -1;   //@alarm
+    return 1 + Math.max(l, r);            //@ok
+}`,
+  run({ nodes }) {
+    const S = [], h = new Map(), gap = Math.min(1.1, 12 / Math.max(1, nodes.length));
+    const scene = (at, o = {}) => (nodes.length ? BinaryTree(nodes, (n) => [n === at ? 'y' : h.has(n) ? (h.get(n) < 0 ? 'r' : 'g') : 'n', { ...(n === at ? { told: h.get(n) < 0 ? 'r' : 'g' } : {}), o: h.has(n) || at || o.all ? 1 : .6 }, h.has(n) && n !== at ? h.get(n) : null], (n) => (at && n.up === at && h.has(n) ? [h.get(n) < 0 ? 'r' : 'a', { flow: true }] : ['m', { o: .7 }]), gap) : [Text('null', 0, 1.5, 0, 'null', 'm', { size: .6 })]);
+    S.push({ s: scene(null, { all: true }), v: { nodes: nodes.length }, l: 'ask', c: 'n', t: tr('Everybody asks the two below', 'Har koi neeche ke do se poochta hai'), m: nodes.length ? tr('So the first answers come from the very bottom.', 'To pehle answers sabse neeche se aate hain.') : tr('The tree is empty. Its height is 0.', 'Tree khaali hai. Height 0.') });
+    let stop = null;
+    const go = (n) => {
+      if (!n || stop) return stop ? -1 : 0; const l = go(n.left); if (l < 0) return -1; const r = go(n.right); if (r < 0) return -1; const d = Math.abs(l - r), v = d > 1 ? -1 : 1 + Math.max(l, r); h.set(n, v); const leaf = !n.left && !n.right;
+      S.push({ s: scene(n), v: { left: l, right: r, reports: v }, e: d > 1 ? `|${chip(l, 'a')} − ${chip(r, 'b')}| = ${chip(d, 'r')}` : `1 + max(${chip(l, 'a')}, ${chip(r, 'b')}) = ${chip(v, 'g')}`, l: d > 1 ? 'alarm' : ['ask', 'ok'], c: d > 1 ? 'r' : 'g', ...(d > 1 ? { ch: [[String(1 + Math.max(l, r)), null, 'a'], [tr('−1, alarm', '−1, alarm'), null, 'r'], [String(l + r + 1), null, 'b']].filter((c, i, L) => L.findIndex((x) => x[0] === c[0]) === i), p: 1 } : { ch: [[String(v), null, 'a'], [tr('−1, alarm', '−1, alarm'), null, 'r'], [String(l + r + 2 + (leaf ? 1 : 0)), null, 'b']], p: 0 }), q: tr(`Node ${n.v}: left height ${l}, right height ${r}. What does it report?`, `Node ${n.v}: left height ${l}, right height ${r}. Kya batayega?`), t: d > 1 ? tr(`Node ${n.v}: ${l} against ${r}, alarm!`, `Node ${n.v}: ${l} aur ${r}, alarm!`) : tr(`Node ${n.v} reports ${v}`, `Node ${n.v} batata hai ${v}`), m: d > 1 ? tr(`The difference is ${d}. The rest does not matter any more.`, `Farak ${d} hai. Baaki ab matter nahi karta.`) : leaf ? tr('Nothing below: both sides count 0.', 'Neeche kuch nahi: dono sides 0.') : d ? tr('A difference of 1 is allowed.', '1 ka farak chalta hai.') : tr('Both sides are equally high.', 'Dono sides barabar unchi.') });
+      if (d > 1) stop = n; return v;
+    };
+    if (nodes.length) go(nodes[0]);
+    if (stop && stop.up) { for (let n = stop.up; n; n = n.up) h.set(n, -1); S.push({ s: scene(null, { all: true }), v: { reports: -1 }, l: 'up', c: 'r', ch: [], t: tr('The −1 goes straight to the top', '−1 seedha upar jata hai'), m: tr('Nobody above compares anything any more.', 'Upar koi ab compare nahi karta.') }); }
+    S.push({ s: scene(null, { all: true }), v: { answer: String(!stop) }, l: 'done', c: stop ? 'r' : 'g', t: stop ? tr('Not balanced: false', 'Balanced nahi: false') : tr('Balanced: true', 'Balanced hai: true'), m: stop ? tr(`Node ${stop.v} is out of balance.`, `Node ${stop.v} balance mein nahi.`) : nodes.length ? tr('No node raised an alarm.', 'Kisi node ne alarm nahi diya.') : tr('Nothing there, nothing crooked.', 'Kuch hai hi nahi, to tedha kya.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Measure the height at every node', 'Har node par height naapo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ nodes }) => nodes.reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Report from the bottom', 'Neeche se batao'), big: 'O(n)', grow: (n) => n, count: ({ nodes }) => nodes.length },
+  why: tr('The slow way measures the same nodes again for each of their ancestors.', 'Slow tarika same nodes ko har ancestor ke liye phir naapta hai.'),
+});
+</script>
+</body>
+</html>

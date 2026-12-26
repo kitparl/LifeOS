@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of 1 Bits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of 1 Bits', time: 'O(ones)', space: 'O(1)',
+  problem: tr('Write n in binary. How many ones does it have?', 'n ko binary mein likho. Kitne ones hain?'),
+  idea: {
+    title: tr('Switch off the last lamp each time', 'Har baar last lamp bujhao'),
+    story: tr('Look at what n − 1 does: the lowest 1 becomes 0, and all zeros behind it become 1. 1011<b>000</b> − 1 = 1010<b>111</b>. Everything further left stays the same. Now combine both with AND: on the left nothing changes, and on the right all is 0. So n &amp; (n − 1) switches off exactly one lamp, the lowest one. Count how often you can do this until 0 is left.', 'Dekho n − 1 kya karta hai: sabse neeche ka 1 banta 0, aur uske peeche ke zeros 1. 1011<b>000</b> − 1 = 1010<b>111</b>. Left mein sab same. Ab dono ka AND: left mein kuch nahi badalta, right mein sab 0. To n &amp; (n − 1) exactly ek lamp bujhata hai, sabse neeche wala. Gino kitni baar, jab tak 0 na ho.'),
+    map: [[tr('One less', 'Ek kam'), '<b class="tb">n − 1</b>'], [tr('Lowest 1 goes off', 'Sabse neeche ka 1 band'), '<b class="ty">n &amp; (n − 1)</b>'], [tr('Count', 'Gino'), '<b class="tg">count++</b>']],
+    trick: tr('As many rounds as there are <b>ones</b>, not one per bit.', 'Jitne <b>ones</b> utne rounds, har bit par nahi.'),
+    when: [tr('Count ones', 'Ones ginna'), tr('Is it a power of two? (one single 1)', 'Power of two? (sirf ek 1)')],
+    trap: tr('writing n &amp; 1 without a shift. The loop would <b>never end</b>.', 'bina shift ke n &amp; 1 likhna. Loop <b>kabhi khatam nahi</b> hoga.'),
+  },
+  legend: [['a', tr('On', 'On')], ['r', tr('Goes off now', 'Abhi band')], ['g', tr('Counted', 'Gina hua')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Which lamp goes off?', 'Kaunsa lamp bujhega?'),
+  inputs: [{ key: 'n', label: tr('Number n (1 to 4095)', 'Number n (1 se 4095)'), value: '180' }],
+  parse(r) { return { n: int(r.n, 'n', 1, 4095) }; },
+  random() { return { n: String(rand(20, 1000)) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public int hammingWeight(int n) {
+    int count = 0;                        //@start
+    while (n != 0) {
+        n &= n - 1;                       //@off
+        count++;                          //@count
+    }
+    return count;                         //@done
+}`,
+  run({ n: n0 }) {
+    const S = [], w = Math.max(4, n0.toString(2).length); let n = n0, count = 0;
+    const scene = (v, low, o = {}) => [...Bits('n', v, w, { y: 2.5, label: 'n', worth: true, draw: (p) => (p === low ? { told: 'r' } : {}) }), ...(low !== undefined ? [...Bits('m', v - 1, w, { y: 1.65, tone: 'b', label: 'n − 1', draw: (p) => ({ o: p > low ? .5 : 1 }) }), Box('ln', 0, 1.5, 0, '', 'm', { w: w * fit(w, 8, 1.05) + .3, h: .05, d: .3, tell: true }), ...Bits('r', v & (v - 1), w, { y: .7, tone: 'a', label: '&', draw: () => ({ tell: true }) })] : []), ...times(count, (i) => Ball(`c${i}`, X(i, Math.max(6, count), .7), -.1, 1, null, 'g', { w: .45, h: .45, d: .45, ...(o.fresh && i === count - 1 ? { tell: true } : {}) }))];
+    S.push({ s: scene(n), v: { n, binary: n.toString(2), count }, l: 'start', c: 'n', t: tr('Each 1 is a lamp that is on', 'Har 1 ek jalta lamp hai'), m: tr('We switch them off one by one and count.', 'Ek ek karke bujhate hain aur ginte hain.') });
+    while (n) { const low = Math.log2(n & -n), old = n, on = bitsOf(n, w).map((b, i) => [b, 2 ** (w - 1 - i)]).filter(([b]) => b).map(([, v]) => v); count++; n &= n - 1; S.push({ s: scene(old, low, { fresh: true }), v: { n: old, 'n − 1': old - 1, 'n & (n − 1)': n, count }, l: ['off', 'count'], c: 'r', ...Pick(2 ** low, on[0] === 2 ** low ? null : on[0], on.length > 2 ? on.at(-2) : low < w - 1 && on.length > 1 ? 2 ** (low + 1) : null), q: tr('Which lamp goes off with n & (n − 1)?', 'n & (n − 1) se kaunsa lamp bujhega?'), t: tr(`Lamp ${2 ** low} goes off: ${n} is left`, `Lamp ${2 ** low} band: ${n} bacha`), m: low ? tr('Right of it n − 1 has only ones where n has zeros. Together: all off.', 'Uske right mein n − 1 ke ones, n ke zeros. Saath mein: sab off.') : tr('It was the very last bit.', 'Yeh sabse aakhri bit tha.') }); }
+    S.push({ s: scene(0), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} lamp${count > 1 ? 's were' : ' was'} on`, `${count} lamps on the`), m: tr(`${count} round${count > 1 ? 's' : ''} for ${w} places.`, `${w} places ke liye ${count} rounds.`) });
+    return S;
+  },
+  unit: tr('rounds', 'rounds'),
+  slow: { name: tr('Look at all 32 bits', 'Saare 32 bits dekho'), big: 'O(32)', grow: () => 32, count: () => 32 },
+  fast: { name: tr('Only the ones', 'Sirf ones'), big: 'O(ones)', grow: (n) => Math.min(32, Math.log2(n + 1) / 2), count: ({ n }) => n.toString(2).replaceAll('0', '').length },
+  why: tr('Zeros cost nothing, they are jumped over.', 'Zeros ka koi kharcha nahi, unhe jump kar jate hain.'),
+});
+</script>
+</body>
+</html>

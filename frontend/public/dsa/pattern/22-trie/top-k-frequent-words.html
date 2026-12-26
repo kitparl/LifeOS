@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Top K Frequent Words · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Top K Frequent Words', time: 'O(n log k)', space: 'O(n)',
+  problem: tr('Which k words appear most often? With the same count, the alphabet decides.', 'Kaunse k words sabse zyada baar aate hain? Count same ho to alphabet decide karta hai.'),
+  idea: {
+    title: tr('A podium with k places', 'k jagah wala podium'),
+    story: tr('First count each word, like votes. Then build a podium with only k places. Every word may step on it. If there are too many, the weakest one must go: the one with the fewest votes, and with equal votes the one that comes later in the alphabet. So you never sort all the words. At the end the podium is read from the weakest to the strongest and turned around.', 'Pehle har word gino, vote ki tarah. Phir sirf k jagah ka podium banao. Har word us par chadh sakta hai. Zyada ho jayein to sabse kamzor jaye: jiske vote sabse kam, aur barabar vote mein jo alphabet mein baad mein aata hai. To saare words sort nahi karne padte. End mein podium ko kamzor se strong padhkar ulta karo.'),
+    map: [[tr('Votes', 'Votes'), '<b class="ta">count.merge(w, 1, sum)</b>'], [tr('Podium with k places', 'k jagah ka podium'), tr('<b class="ty">heap, weakest on top</b>', '<b class="ty">heap, kamzor upar</b>')], [tr('Too many', 'Zyada ho gaye'), '<b class="tr">heap.poll()</b>']],
+    trick: tr('The heap holds the <b>weakest on top</b>, because that is the one who has to leave.', 'Heap mein <b>sabse kamzor upar</b>, kyunki usi ko jaana hai.'),
+    when: [tr('The k best of many', 'Bahuton mein se best k'), tr('Two rules for the order', 'Order ke do rules')],
+    trap: tr('the alphabet rule is <b>turned around</b> inside the heap: the later word is the weaker one.', 'heap ke andar alphabet rule <b>ulta</b> hai: baad wala word kamzor hai.'),
+  },
+  legend: [['y', tr('Wants a place', 'Jagah chahiye')], ['a', tr('On the podium', 'Podium par')], ['r', tr('Must leave', 'Jaana hoga')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Who has to leave the podium now?', 'Ab podium se kaun jayega?'),
+  inputs: [{ key: 'words', label: tr('Words (1 to 16)', 'Words (1 se 16)'), value: 'day, sun, day, is, sun, day, sky, is, sun, sky, sea, day', wide: true }, { key: 'k', label: 'k', value: '2' }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'Word', 1, 8)), u = new Set(w).size; if (w.length > 16 || u > 8) throw bad('Use at most 16 words, 8 different ones.', 'Zyada se zyada 16 words, 8 alag.'); return { w, k: int(r.k, 'k', 1, u) }; },
+  random() { const p = shuffle('day sun sky sea is cat dog tea'.split(' ')).slice(0, 5), w = times(rand(9, 14), () => p[Math.min(rand(0, 4), rand(0, 4))]); return { words: w.join(', '), k: String(rand(1, Math.min(3, new Set(w).size))) }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2400,
+  code: `
+List<String> topKFrequent(String[] words, int k) {
+    Map<String, Integer> count = new HashMap<>(); //@count
+    for (String w : words) count.merge(w, 1, Integer::sum); //@count
+    PriorityQueue<String> heap = new PriorityQueue<>((a, b) -> //@rule
+        count.get(a).equals(count.get(b))        //@rule
+            ? b.compareTo(a)                     //@rule
+            : count.get(a) - count.get(b));      //@rule
+    for (String w : count.keySet()) {            //@offer
+        heap.add(w);                             //@offer
+        if (heap.size() > k) heap.poll();        //@poll
+    }
+    LinkedList<String> out = new LinkedList<>();
+    while (!heap.isEmpty()) out.addFirst(heap.poll()); //@out
+    return out;                                  //@out
+}`,
+  run({ w, k }) {
+    const S = [], u = [...new Set(w)], cnt = Object.fromEntries(u.map((x) => [x, w.filter((y) => y === x).length])), worse = (a, b) => cnt[a] - cnt[b] || (a < b ? 1 : -1); let heap = []; const gone = new Set(), top = Math.max(...Object.values(cnt));
+    const g = fit(u.length, 7, 1.35), scene = (now, out, end) => { const line = [...heap, ...(now ? [now] : [])].sort(worse), h2 = .62; return [
+      ...u.flatMap((x, i) => { const px = -2.6 + X(i, u.length, g), on = heap.includes(x); return [Box(`b${x}`, px, 0, 0, cnt[x], end && on ? 'g' : x === now ? 'y' : on ? 'a' : 'n', { w: g - .2, h: .4 + (cnt[x] / top) * 2.1, d: .8, o: gone.has(x) ? .35 : 1, ...(x === out ? { told: 'r' } : {}) }), Text(`n${x}`, px, 0, .85, x, x === now ? 'y' : 'm', { size: .34, w: g - .1 })]; }),
+      Tile('pod', 4.1, 0, 2.6, 1.3, 'n', { t: end ? tr('RESULT', 'RESULT').en : `PODIUM: ${k}` }), ...line.map((x, i) => Box(`h${x}`, 4.1, (end ? i : line.length - 1 - i) * h2, 0, `${x} ${cnt[x]}`, end ? 'g' : x === now ? 'y' : 'a', { w: 2.2, h: h2 - .08, d: .8, top: false, note: true, ...(x === out ? { told: 'r' } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { words: w.length, different: u.length }, l: ['count', 'rule'], c: 'n', t: tr('Count the votes', 'Vote gino'), m: tr(`${w.length} words, but only ${u.length} different ones. The towers show how often each appears.`, `${w.length} words, par sirf ${u.length} alag. Towers dikhate hain kaun kitni baar aaya.`) });
+    u.forEach((x) => {
+      const all = [...heap, x].sort(worse), out = all.length > k ? all[0] : null, tie = out && all[1] && cnt[all[1]] === cnt[out];
+      S.push({ s: scene(x, out), v: { word: x, count: cnt[x] }, l: out ? ['offer', 'poll'] : 'offer', c: out ? 'r' : 'a', ...(out ? Pick(out, ...all.slice(1).reverse()) : { ch: [] }), t: out ? tr(`"${out}" has to leave`, `"${out}" ko jaana hoga`) : tr(`"${x}" gets a free place`, `"${x}" ko khaali jagah mili`), m: out ? tie ? tr(`"${out}" and "${all[1]}" both have ${cnt[out]}. "${out}" comes later in the alphabet, so it is weaker.`, `"${out}" aur "${all[1]}" dono ke ${cnt[out]}. "${out}" alphabet mein baad mein hai, to kamzor.`) : tr(`Only ${k} place${k > 1 ? 's' : ''}, and ${cnt[out]} is the smallest count.`, `Sirf ${k} jagah, aur ${cnt[out]} sabse chhota count hai.`) : tr(`${heap.length + 1} of ${k} places are taken.`, `${k} mein se ${heap.length + 1} jagah bhari.`) });
+      heap.push(x); if (out) { heap = heap.filter((y) => y !== out); gone.add(out); }
+    });
+    const ans = [...heap].sort(worse).reverse();
+    S.push({ s: scene(null, null, true), v: { answer: JSON.stringify(ans) }, l: 'out', c: 'g', t: tr(`Top ${k}: ${ans.join(', ')}`, `Top ${k}: ${ans.join(', ')}`), m: tr('The heap gives the weakest first, so each word is put in front of the list.', 'Heap pehle sabse kamzor deta hai, isliye har word list ke aage lagta hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count each word by searching, sort all', 'Har word dhoondkar gino, sab sort'), big: 'O(n²)', grow: (n) => n * n, count: ({ w }) => w.length * w.length },
+  fast: { name: tr('Map and a heap of size k', 'Map aur k size ka heap'), big: 'O(n log k)', grow: (n) => 2.5 * n, count: ({ w, k }) => Math.round(w.length + new Set(w).size * Math.log2(k + 1)) },
+  why: tr('The podium stays small even when there are thousands of words.', 'Hazaaron words hon tab bhi podium chhota rehta hai.'),
+});
+</script>
+</body>
+</html>

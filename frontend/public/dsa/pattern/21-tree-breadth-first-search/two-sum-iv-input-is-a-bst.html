@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Sum IV - Input is a BST · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Two Sum IV - Input is a BST', time: 'O(n)', space: 'O(n)',
+  problem: tr('Are there two different nodes whose values add up to k?', 'Kya do alag nodes hain jinki values ka sum k ho?'),
+  idea: {
+    title: tr('Find your dance partner', 'Dance partner dhoondo'),
+    story: tr('At a party each guest needs a partner so that both numbers add up to k. A guest with 6 and k = 9 needs a 3. Do not ask everybody in the room. Look at the list at the door: is 3 already there? If so, we are done. If not, write your own 6 on the list. The partner will find you when they come.', 'Party mein har guest ko aisa partner chahiye ki dono numbers ka sum k ho. 6 wale ko k = 9 ke liye 3 chahiye. Sabse mat poocho. Darwaze ki list dekho: 3 pehle se hai? To ho gaya. Nahi to apna 6 list mein likh do. Partner jab aayega, tumhe dhoond lega.'),
+    map: [[tr('A guest', 'Guest'), '<b class="ty">node.val</b>'], [tr('The partner we need', 'Jo partner chahiye'), '<b class="tp">k - node.val</b>'], [tr('The list at the door', 'Darwaze ki list'), '<b class="ta">seen</b>']],
+    trick: tr('Ask first, <b>then</b> write yourself down. So nobody becomes their own partner.', 'Pehle poocho, <b>phir</b> apna naam likho. Isse koi khud ka partner nahi banta.'),
+    when: [tr('Two values with a fixed sum', 'Do values, fixed sum'), tr('Any walk through the tree is fine', 'Tree mein kaise bhi chalo')],
+    trap: tr('k = 10 and one node 5: it needs a <b>second</b> 5, not itself.', 'k = 10 aur ek node 5: use <b>doosra</b> 5 chahiye, khud nahi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('On the list', 'List mein')], ['g', tr('The pair', 'Jodi')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Is the partner of the yellow node on the list?', 'Peele node ka partner list mein hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'root', label: tr('Search tree (1 to 11 nodes)', 'Search tree (1 se 11 nodes)'), value: '10, 5, 14, 2, 7, 12, 19' }, { key: 'k', label: 'k', value: '19' }],
+  parse: (r) => ({ t: searchTree(r.root, 'Tree', 11, -9999, 9999), k: int(r.k, 'k', -99999, 99999) }),
+  random() { const root = randSearchTree(rand(6, 9), 1, 25), v = root.split(', ').filter((x) => x !== 'null').map(Number), [a, b] = shuffle(v); return { root, k: String(Math.random() < .7 ? a + b : a + b + 23) }; },
+  cam: { yaw: -.06, pitch: .3 }, pace: 2200,
+  code: `
+boolean findTarget(TreeNode root, int k) {
+    Set<Integer> seen = new HashSet<>();         //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    queue.add(root);                             //@init
+    while (!queue.isEmpty()) {
+        TreeNode node = queue.poll();            //@take
+        if (seen.contains(k - node.val)) return true; //@found
+        seen.add(node.val);                      //@note
+        if (node.left != null) queue.add(node.left); //@kids
+        if (node.right != null) queue.add(node.right); //@kids
+    }
+    return false;                                //@none
+}`,
+  run({ t, k }) {
+    const S = [], seen = [], spots = new Map(BinaryTree(t, () => ['n'], undefined, 1.15, { y: .9 }).filter((b) => b?.k === 'ball').map((b) => [b.id, b])); let pair = null; const n = t.length, g = fit(Math.max(6, n), 11, 1.15);
+    const scene = (now, mate) => [
+      ...BinaryTree(t, (q) => [pair?.includes(q) ? 'g' : q === now ? 'y' : seen.includes(q) ? 'a' : 'n', { note: true, o: seen.includes(q) || q === now || pair?.includes(q) ? 1 : .55, ...(mate && q === mate ? { told: 'g' } : {}) }], () => ['m'], 1.15, { y: .9 }),
+      Text('st', X(0, Math.max(6, n), g) - g / 2 - .65, .1, 2, 'SEEN', 'a', { size: .32, w: 1 }), ...times(Math.max(6, n)).map((i) => Tile(`t${i}`, X(i, Math.max(6, n), g), 2, g - .1, .85)), ...seen.map((q, i) => Box(`o${q.id}`, X(i, Math.max(6, n), g), 0, 2, q.v, pair?.includes(q) ? 'g' : 'a', { w: g - .2, h: .42, d: .6, top: false, note: true, ...(q === mate ? { told: 'g' } : {}) })),
+      now && Pin('need', spots.get(`n${now.id}`).x, spots.get(`n${now.id}`).y + .85, 0, `needs ${k - now.v}`, 'p'),
+      mate && Link('mate', `n${now.id}`, `n${mate.id}`, 'g', { bend: .4, tell: true, flow: true }),
+    ];
+    S.push({ s: scene(), v: { k }, l: 'init', c: 'n', t: tr(`Two values shall give ${k}`, `Do values ka sum ${k} chahiye`), m: tr('The list is empty. We go through the tree level by level.', 'List khaali hai. Tree mein level by level chalte hain.') });
+    for (const q of t) {
+      const need = k - q.v, mate = seen.find((x) => x.v === need), kids = q.left || q.right;
+      S.push({ s: scene(q, mate), v: { node: q.v, needs: need }, e: `${chip(k, 'p')} − ${chip(q.v, 'y')} = ${chip(need, mate ? 'g' : 'n')}`, l: mate ? ['take', 'found'] : ['take', 'note', ...(kids ? ['kids'] : [])], c: mate ? 'g' : 'n', p: mate ? 0 : 1, t: mate ? tr(`${need} is on the list!`, `${need} list mein hai!`) : tr(`${need} is not on the list`, `${need} list mein nahi`), m: mate ? tr(`${need} + ${q.v} = ${k}.`, `${need} + ${q.v} = ${k}.`) : need === q.v ? tr(`${q.v} would need a second ${q.v}. It writes itself down.`, `${q.v} ko doosra ${q.v} chahiye. Woh apna naam likhta hai.`) : tr(`So ${q.v} writes itself on the list and waits there.`, `To ${q.v} apna naam list mein likhkar wait karta hai.`) });
+      if (mate) { pair = [mate, q]; break; } seen.push(q);
+    }
+    S.push({ s: scene(), v: { answer: !!pair }, l: pair ? 'found' : 'none', c: pair ? 'g' : 'r', t: pair ? tr(`Yes: ${pair.map((q) => q.v).join(' + ')}`, `Haan: ${pair.map((q) => q.v).join(' + ')}`) : tr('No pair', 'Koi jodi nahi'), m: pair ? tr('We could stop before we saw the whole tree.', 'Poora tree dekhe bina ruk sakte the.') : tr('Everybody asked, and nobody found a partner.', 'Sabne poocha, kisi ko partner nahi mila.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare every pair', 'Har jodi compare karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ t }) => (t.length * (t.length - 1)) / 2 },
+  fast: { name: tr('A list of those seen', 'Dekhe huon ki list'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('With two pointers that walk in sorted order the space can even drop to O(h).', 'Sorted order mein chalne wale do pointers se space O(h) tak aa sakta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Vertical Order Traversal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Vertical Order Traversal', time: 'O(n)', space: 'O(n)',
+  problem: tr('List the tree column by column. In a column from top to bottom, in the same row from left to right.', 'Tree ko column by column likho. Column mein upar se neeche, same row mein left se right.'),
+  idea: {
+    title: tr('Letterboxes in a row', 'Letterbox ki line'),
+    story: tr('Below the tree stands a row of letterboxes, one per column. Every node drops into the box right below it. The left child goes one box to the left, the right child one box to the right. If you let the nodes fall level by level, the upper ones are in the box first. So each box is in the right order by itself, and nothing must be sorted.', 'Tree ke neeche letterbox ki line hai, har column ka ek. Har node apne neeche wale box mein girta hai. Left child ek box left, right child ek box right. Nodes ko level by level girao to upar wale pehle box mein aate hain. Har box apne aap sahi order mein hai, sort nahi karna padta.'),
+    map: [[tr('Box of the root', 'Root ka box'), '<b class="ty">col = 0</b>'], [tr('Left child, right child', 'Left child, right child'), '<b class="ta">col - 1</b>, <b class="tb">col + 1</b>'], [tr('All boxes', 'Saare box'), '<b class="tg">Map: col → list</b>']],
+    trick: tr('Go <b>level by level</b>, not deep first. Then top comes before bottom for free.', '<b>Level by level</b> chalo, gehre mein pehle nahi. Phir upar wala apne aap pehle aata hai.'),
+    when: [tr('Columns of a tree', 'Tree ke columns'), tr('The queue carries an extra number', 'Queue ek extra number le jati hai')],
+    trap: tr('using <b>depth-first</b> search. A deep node on the left can then land above a higher one.', '<b>depth-first</b> use karna. Left ka gehra node upar wale se pehle aa sakta hai.'),
+  },
+  legend: [['y', tr('Falls now', 'Abhi girta hai')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('In its box', 'Box mein')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Into which column does the yellow node fall?', 'Peela node kis column mein girega?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 12 nodes)', 'Tree, level by level (1 se 12 nodes)'), value: '3, 9, 8, 4, 0, 1, 7, null, null, null, 2, 5' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 12, -100, 100) }),
+  random() { const n = rand(6, 10), v = shuffle(times(30, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', ') }; },
+  cam: { yaw: -.05, pitch: .22 }, pace: 2200,
+  code: `
+List<List<Integer>> verticalOrder(TreeNode root) {
+    Map<Integer, List<Integer>> boxes = new TreeMap<>(); //@init
+    Map<TreeNode, Integer> col = new HashMap<>(); //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    if (root != null) { queue.add(root); col.put(root, 0); } //@init
+    while (!queue.isEmpty()) {
+        TreeNode node = queue.poll();            //@take
+        int c = col.get(node);                   //@take
+        boxes.computeIfAbsent(c, x -> new ArrayList<>()) //@drop
+            .add(node.val);                      //@drop
+        if (node.left != null) {                 //@kids
+            queue.add(node.left);                //@kids
+            col.put(node.left, c - 1);           //@kids
+        }
+        if (node.right != null) {                //@kids
+            queue.add(node.right);               //@kids
+            col.put(node.right, c + 1);          //@kids
+        }
+    }
+    return new ArrayList<>(boxes.values());      //@done
+}`,
+  run({ t }) {
+    const S = [], L = Lanes(t, { y: 1.75 }), box = new Map(L.cols.map((c) => [c, []])), done = new Set(), most = Math.max(...L.cols.map((c) => t.filter((n) => L.col.get(n) === c).length)), h = Math.min(.42, 1.5 / most);
+    const chipAt = (n, i, o) => { const c = L.col.get(n), size = t.filter((q) => L.col.get(q) === c).length; return Box(`o${n.id}`, L.x(c), (size - 1 - i) * h, 1.9, n.v, 'g', { w: L.gap - .3, h: h - .04, d: .7, top: false, note: true, ...o }); };
+    const scene = (now, start) => [
+      ...L.items((n) => [n === now ? 'y' : done.has(n) ? 'g' : now && done.has(n.up) ? 'a' : 'n', { o: done.has(n) ? .45 : 1 }], (n) => [now && n.up === now ? 'a' : 'm']),
+      ...L.cols.flatMap((c) => [Tile(`t${c}`, L.x(c), 1.9, L.gap - .12, 1.1), !start && Text(`c${c}`, L.x(c), 0, 2.75, c, 'm', { size: .38 }), ...box.get(c).map((n, i) => chipAt(n, i))]),
+      now && chipAt(now, box.get(L.col.get(now)).length, { tell: true }), now && Go('go', `n${now.id}`, [L.x(L.col.get(now)), h * t.filter((q) => L.col.get(q) === L.col.get(now)).length + .15, 1.9], 'g', { bend: .01 }),
+    ];
+    S.push({ s: scene(null), v: { columns: L.cols.length }, l: 'init', c: 'n', t: tr('One box per column', 'Har column ka ek box'), m: tr('The root stands over box 0. We let the nodes fall level by level.', 'Root box 0 ke upar hai. Nodes level by level girte hain.') });
+    t.forEach((n) => {
+      const c = L.col.get(n), pc = n.up && L.col.get(n.up), kids = n.left || n.right, side = n.up && (n.up.left === n ? 'left' : 'right');
+      S.push({ s: scene(n), v: { node: n.v, col: c }, l: ['take', 'drop', ...(kids ? ['kids'] : [])], c: 'g', ...Pick(c, ...(n.up ? [pc, 2 * pc - c] : [c + 1, c - 1])), t: tr(`${n.v} falls into column ${c}`, `${n.v} column ${c} mein`), m: n.up ? tr(`It is the ${side} child of ${n.up.v} (column ${pc}): ${pc} ${side === 'left' ? '− 1' : '+ 1'} = ${c}.`, `${n.up.v} (column ${pc}) ka ${side} child: ${pc} ${side === 'left' ? '− 1' : '+ 1'} = ${c}.`) : tr('The root is column 0 by definition.', 'Root ka column 0 hota hai.') });
+      box.get(c).push(n); done.add(n);
+    });
+    S.push({ s: scene(null), v: { answer: JSON.stringify(L.cols.map((c) => box.get(c).map((n) => n.v))) }, l: 'done', c: 'g', t: tr('Read the boxes from left to right', 'Boxes left se right padho'), m: tr('Each box is already in the right order.', 'Har box pehle se sahi order mein hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Search the tree for each column', 'Har column ke liye tree dekho'), big: 'O(n²)', grow: (n) => n * n / 3, count: ({ t }) => t.length * new Set(Lanes(t).col.values()).size },
+  fast: { name: tr('Let them fall level by level', 'Level by level girao'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Each node is handled once, and no sorting inside a column is needed.', 'Har node ek baar, aur column ke andar sort nahi chahiye.'),
+});
+</script>
+</body>
+</html>

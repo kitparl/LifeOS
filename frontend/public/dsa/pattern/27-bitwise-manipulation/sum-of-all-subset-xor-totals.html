@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of All Subset XOR Totals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of All Subset XOR Totals', time: 'O(n)', space: 'O(1)',
+  problem: tr('Take every subset of the numbers, XOR it, and add up all these results.', 'Numbers ke har subset ka XOR lo aur saare results jodo.'),
+  idea: {
+    title: tr('Exactly half of them glow', 'Exactly aadhe chamakte hain'),
+    story: tr('Look at one lamp only, say the one worth 4, and at one number that has it. Pair up the subsets: each one without this number belongs to the same one with it. The number presses the lamp, so in each pair the lamp glows exactly once. That means: in exactly half of all subsets the lamp is on. This holds for every lamp that occurs in some number.', 'Sirf ek lamp dekho, jaise 4 wala, aur ek number jisme woh hai. Subsets ki jodi banao: bina is number ke aur wahi iske saath. Number lamp dabata hai, to har jodi mein lamp exactly ek baar jalta hai. Matlab: exactly aadhe subsets mein lamp on. Yeh har us lamp ke liye sach hai jo kisi number mein hai.'),
+    map: [[tr('Lamps that occur', 'Jo lamps aate hain'), '<b class="ta">OR</b>'], [tr('Half of the subsets', 'Aadhe subsets'), '<b class="ty">2ⁿ⁻¹</b>'], [tr('The sum', 'Sum'), '<b class="tg">OR &lt;&lt; (n − 1)</b>']],
+    trick: tr('Count per <b>lamp</b>, not per subset.', 'Har <b>lamp</b> gino, har subset nahi.'),
+    when: [tr('Sum over all subsets', 'Saare subsets ka sum'), tr('Bits are independent', 'Bits alag alag chalti hain')],
+    trap: tr('adding the numbers. A lamp in several numbers still counts <b>once</b>: OR, not plus.', 'numbers jodna. Kai numbers mein ho tab bhi lamp <b>ek baar</b>: OR, plus nahi.'),
+  },
+  legend: [['g', tr('Lamp is on', 'Lamp on')], ['n', tr('Lamp is off', 'Lamp off')], ['a', tr('Lamps that occur', 'Jo lamps aate hain')]],
+  badge: (i) => ['SUBSETS', 2 ** i.a.length],
+  ask: tr('In how many subsets is this lamp on?', 'Kitne subsets mein yeh lamp on hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 4, each up to 20)', 'Numbers (1 se 4, har ek 20 tak)'), value: '5, 1, 6' }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 4, 1, 20) }; },
+  random() { return { nums: randList(rand(3, 4), 1, 15).join(', ') }; },
+  cam: { yaw: -.1, pitch: .22 }, pace: 2500,
+  code: `
+public int subsetXORSum(int[] nums) {
+    int or = 0;                           //@init
+    for (int v : nums) or |= v;           //@or
+    return or << (nums.length - 1);       //@half
+}`,
+  run({ a }) {
+    const S = [], n = a.length, N = 2 ** n, subs = times(N, (m) => a.filter((_, i) => (m >> i) & 1)), xr = subs.map((l) => l.reduce((x, v) => x ^ v, 0)), or = a.reduce((x, v) => x | v, 0), w = or.toString(2).length, cols = N > 8 ? 8 : Math.min(4, N), rowsN = N / cols, g = Math.min(2.2, 11.4 / cols); let now = 0, sum = 0;
+    const cards = (o = {}) => subs.map((l, m) => { const on = o.p !== undefined && (xr[m] >> o.p) & 1; return Box(`s${m}`, X(m % cols, cols, g), .35 + (rowsN - 1 - Math.floor(m / cols)) * .95, 0, `${l.length ? l.join(' ') : '–'} → ${xr[m]}`, 'n', { w: g - .14, h: .8, d: .5, top: false, ...(on ? { told: 'g' } : {}) }); });
+    const top = .35 + rowsN * .95 + .75, lamps = (p) => Bits('o', or, w, { y: top - .15, tone: 'a', label: 'OR', gap: .95, worth: true, draw: (q) => (q === p ? { c: 'y' } : {}) });
+    S.push({ s: cards(), v: { subsets: N, 'XOR of all': xr.join(' ') }, l: 'init', c: 'n', t: tr(`All ${N} subsets with their XOR`, `Saare ${N} subsets aur unka XOR`), m: tr('Adding the small numbers would be the slow way: twice the work for each new number.', 'Chhote numbers jodna slow tareeka hai: har naye number se kaam double.') });
+    a.forEach((v, i) => { const next = now | v, fresh = next & ~now; S.push({ s: [...a.map((u, j) => Box(`a${j}`, X(j, n, 1.4), 3.1, 0, u, j === i ? 'y' : 'n', { o: j < i ? .35 : 1 })), ...Bits('v', v, w, { y: 1.9, tone: 'y', label: `${v}` }), ...Bits('o', now, w, { y: .6, tone: 'a', label: `OR = ${now}`, worth: false })], v: { v, OR: `${now} → ${next}` }, e: `${chip(now, 'a')} ${op('OR')} ${chip(v, 'y')} = ${chip(next, 'g')}`, l: 'or', c: 'y', ...Guess(next, now + v !== next ? now + v : next + 1, now !== next ? now : next + 2), q: tr('What is the OR afterwards?', 'Uske baad OR kya hai?'), t: tr(`Which lamps does ${v} have?`, `${v} mein kaunse lamps hain?`), m: fresh ? tr(`New ones: ${bitsOf(fresh, w).flatMap((b, k) => (b ? [2 ** (w - 1 - k)] : [])).join(', ')}. The others stay.`, `Naye: ${bitsOf(fresh, w).flatMap((b, k) => (b ? [2 ** (w - 1 - k)] : [])).join(', ')}. Baaki waise hi.`) : tr('All of them occurred already.', 'Sab pehle hi aa chuke.') }); now = next; });
+    for (let p = w - 1; p >= 0; p--) if ((or >> p) & 1) { sum += (N / 2) * 2 ** p; S.push({ s: [...cards({ p }), ...lamps(p)], v: { lamp: 2 ** p, on: N / 2, sum }, e: `${chip(N / 2, 'g')} · ${chip(2 ** p, 'y')} = ${chip((N / 2) * 2 ** p)}`, l: 'half', c: 'g', ...Guess(N / 2, N / 2 + 1, N), t: tr(`Lamp ${2 ** p} is on in ${N / 2} of ${N}`, `Lamp ${2 ** p} on hai ${N} mein se ${N / 2} mein`), m: tr(`Always exactly half. It adds ${N / 2} times ${2 ** p}.`, `Hamesha exactly aadhe. Yeh ${N / 2} baar ${2 ** p} jodta hai.`) }); }
+    S.push({ s: [...cards(), ...lamps()], v: { answer: or * (N / 2) }, e: `${chip(or, 'a')} · ${chip(N / 2, 'g')} = ${chip(or * (N / 2), 'y')}`, l: 'half', c: 'g', t: tr(`${or} times ${N / 2} is ${or * (N / 2)}`, `${or} times ${N / 2} hai ${or * (N / 2)}`), m: tr('All lamps together are the OR. Moving it left by n − 1 places multiplies by 2ⁿ⁻¹.', 'Saare lamps milkar OR hain. n − 1 jagah left karna matlab 2ⁿ⁻¹ se multiply.') });
+    return S;
+  },
+  unit: tr('numbers combined', 'numbers milaye'),
+  slow: { name: tr('Build each subset', 'Har subset banao'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 40), count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('OR once', 'Ek baar OR'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('With 12 numbers there are 4,096 subsets, but only 12 numbers for the OR.', '12 numbers ke 4,096 subsets, par OR ke liye sirf 12 numbers.'),
+});
+</script>
+</body>
+</html>

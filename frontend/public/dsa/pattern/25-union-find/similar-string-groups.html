@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Similar String Groups · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Similar String Groups', time: 'O(n² · k)', space: 'O(n)',
+  problem: tr('Two words are similar if one swap of two letters makes them equal. How many groups of words are there?', 'Do words similar hain agar do letters ki ek adla-badli se same ho jaayein. Words ke kitne groups hain?'),
+  idea: {
+    title: tr('Friends of friends', 'Dost ke dost'),
+    story: tr('Each word is a person. Two are friends if they are one swap apart. Being in a group means: you are friends with at least one of them, not with all. So "tars" and "arts" can be in the same group although they differ much, because "rats" is friends with both. Compare each new word with all words before. For every friend, merge the groups. At the end count the groups.', 'Har word ek insaan. Do dost hain agar ek swap door. Group mein hona matlab: kam se kam ek se dosti, sabse nahi. To "tars" aur "arts" bahut alag hokar bhi ek group mein, kyunki "rats" dono ka dost. Har naye word ko pehle ke sab words se compare karo. Har dost par groups milao. End mein groups gino.'),
+    map: [[tr('Friends?', 'Dost?'), '<b class="ty">0 or 2 places differ</b>'], [tr('Merge', 'Milao'), '<b class="ta">join(i, j)</b>'], [tr('Groups', 'Groups'), '<b class="tg">n − real merges</b>']],
+    trick: tr('All words are anagrams. So <b>exactly two</b> different places always mean one swap.', 'Saare words anagram hain. To <b>exactly do</b> alag jagah matlab ek swap.'),
+    when: [tr('Similar to at least one', 'Kam se kam ek se similar'), tr('Few words, compare all pairs', 'Kam words, saari jodi compare')],
+    trap: tr('stopping at the <b>first</b> friend. A new word can connect two groups.', '<b>pehle</b> dost par rukna. Naya word do groups jod sakta hai.'),
+  },
+  legend: [['y', tr('New word', 'Naya word')], ['g', tr('Friend', 'Dost')], ['a', tr('Same colour: one group', 'Same rang: ek group')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('How many groups are there now?', 'Ab kitne groups hain?'),
+  inputs: [{ key: 'strs', label: tr('Anagrams (up to 8 words, up to 7 letters)', 'Anagrams (8 words tak, 7 letters tak)'), value: 'tars, arts, star, rats, tsar, sart', wide: true }],
+  parse(r) { const w = r.strs.split(',').map((x) => letters(x, 'Each word', 1, 7)), k = [...w[0]].sort().join(''); if (w.length > 8 || w.some((x) => [...x].sort().join('') !== k)) throw bad('Up to 8 words, and all must have the same letters.', '8 words tak, aur sabme same letters.'); return { w }; },
+  random() { const base = [...'stone'], one = (a) => { const b = [...a], i = rand(0, 4), j = (i + rand(1, 4)) % 5; [b[i], b[j]] = [b[j], b[i]]; return b; }, A = shuffle(base), B = shuffle(base); return { strs: shuffle([A, one(A), one(one(A)), B, one(B), one(A)]).map((x) => x.join('')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2600,
+  code: `
+int numSimilarGroups(String[] strs) {
+    int n = strs.length, groups = n;             //@init
+    int[] up = new int[n];                       //@init
+    for (int i = 0; i < n; i++) up[i] = i;       //@init
+    for (int i = 1; i < n; i++)
+        for (int j = 0; j < i; j++) {            //@pair
+            if (!similar(strs[i], strs[j])) continue; //@pair
+            int a = find(up, i), b = find(up, j); //@join
+            if (a != b) {                        //@join
+                up[a] = b;                       //@join
+                groups--;                        //@join
+            }
+        }
+    return groups;                               //@done
+}
+
+boolean similar(String a, String b) {
+    int diff = 0;                                //@pair
+    for (int k = 0; k < a.length(); k++)         //@pair
+        if (a.charAt(k) != b.charAt(k) && ++diff > 2) return false;
+    return true;                                 //@pair
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];
+    return x;
+}`,
+  run({ w }) {
+    const S = [], n = w.length, L = w[0].length, U = Union(times(n)), seen = [], ties = []; let groups = 0; const diff = (a, b) => [...w[a]].map((c, k) => (c !== w[b][k] ? k : -1)).filter((k) => k >= 0), cols = Math.min(4, Math.max(2, Math.ceil(n / 2))), g = Math.min(.42, 11 / cols / (L + 1.3)), at = (i) => [X(i % cols, cols, 11.2 / cols), i < cols ? 3 : 1.25];
+    const word = (id, t, cx, cy, tone, bad2 = [], o) => [...t].map((c, k) => Box(`${id}_${k}`, cx + X(k, L, g), cy, -.4, c, tone, { w: g - .04, h: .55, d: .5, top: false, note: true, ...(bad2.includes(k) ? { told: 'r' } : {}), ...o }));
+    const scene = (i, fr = []) => [
+      ...times(n).flatMap((j) => { const [x, y] = at(j), on = seen.includes(j); return j === i || !on ? [Text(`q${j}`, x, y + .1, -.4, w[j], j === i ? 'y' : 'm', { size: .34, w: L * .2 })] : [...word(`w${j}`, w[j], x, y, U.tone(j), i !== undefined && fr.includes(j) ? diff(i, j) : []), fr.includes(j) && Text(`f${j}`, x, y + .75, -.4, '✓', 'g', { size: .45, w: .4, tell: true })]; }),
+      ...ties.map(([a, b]) => Link(`t${a}_${b}`, [at(a)[0], at(a)[1] + (at(a)[1] > at(b)[1] ? -.05 : .3), -.6], [at(b)[0], at(b)[1] + (at(b)[1] > at(a)[1] ? -.05 : .3), -.6], U.tone(a), { line: true, bend: .01 })),
+      i !== undefined && word('new', w[i], 0, 0, 'y', [], { z: 1.6, w: .5, h: .6 }).map((x, k) => ({ ...x, x: X(k, L, .56) })), Text('gr', -4.6, .1, 1.6, `GROUPS ${groups}`, 'g', { size: .38, w: 2 }),
+    ].flat();
+    S.push({ s: scene(), v: { words: n }, l: 'init', c: 'n', t: tr('The words come one by one', 'Words ek ek karke aate hain'), m: tr('Each one looks for friends among those before.', 'Har ek pehle walon mein dost dhoondta hai.') });
+    w.forEach((x, i) => { const fr = seen.filter((j) => diff(i, j).length <= 2), gang = new Set(fr.map((j) => U.find(j))), old = groups, s = scene(i, fr); groups += 1 - gang.size; fr.forEach((j) => { if (U.join(j, i)) ties.push([j, i]); }); seen.push(i); S.push({ s, v: { word: x, friends: fr.length, groups }, l: i ? (fr.length ? ['pair', 'join'] : 'pair') : 'init', c: gang.size > 1 ? 'r' : gang.size ? 'g' : 'a', ...Guess(groups, ...[old + 1, old, old - 1].filter((v) => v !== groups && v > 0)), t: !fr.length ? tr(`"${x}" starts a new group: ${groups}`, `"${x}" naya group: ${groups}`) : gang.size > 1 ? tr(`"${x}" connects ${gang.size} groups: ${groups}`, `"${x}" ${gang.size} groups jodta hai: ${groups}`) : tr(`"${x}" joins a group: still ${groups}`, `"${x}" group mein aaya: abhi bhi ${groups}`), m: fr.length ? tr(`Friends: ${fr.slice(0, 3).map((j) => w[j]).join(', ')}. ${diff(i, fr[0]).length ? 'Two letters are swapped.' : 'They are equal.'}`, `Dost: ${fr.slice(0, 3).map((j) => w[j]).join(', ')}. ${diff(i, fr[0]).length ? 'Do letters badle hue.' : 'Bilkul same hain.'}`) : i ? tr('More than two places differ from everyone.', 'Sabse do se zyada jagah alag.') : tr('It is the first one.', 'Yeh pehla hai.') }); });
+    S.push({ s: scene(), v: { answer: groups }, l: 'done', c: 'g', t: tr(`${groups} group${groups > 1 ? 's' : ''}`, `Total ${groups} groups`), m: tr('Each colour is one group.', 'Har rang ek group hai.') });
+    return S;
+  },
+  unit: tr('pairs of words compared', 'words ki jodi compare'),
+  slow: { name: tr('Search again from each word', 'Har word se dobara search'), big: 'O(n³ · k)', grow: (n) => (n * n * n) / 3, count: ({ w }) => Math.max(1, Math.round((w.length ** 3) / 3)) },
+  fast: { name: tr('Each pair once', 'Har jodi ek baar'), big: 'O(n² · k)', grow: (n) => (n * n) / 2, count: ({ w }) => Math.max(1, (w.length * (w.length - 1)) / 2) },
+  why: tr('k is the length of the words. With n and k up to 300 that is 13 million steps.', 'k words ki length hai. n aur k 300 tak: 1.3 crore steps.'),
+});
+</script>
+</body>
+</html>

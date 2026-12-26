@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Integer · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Integer', time: 'O(digits)', space: 'O(1)',
+  problem: tr('Turn the digits of a number around. If the result does not fit into 32 bits, return 0.', 'Number ke digits ulte karo. Result 32 bits mein na aaye to 0 return karo.'),
+  idea: {
+    title: tr('Take from one stack, put on another', 'Ek stack se uthao, doosre par rakho'),
+    story: tr('% 10 gives you the last digit, / 10 cuts it off. On the other side, × 10 makes room at the end and + digit fills it. So digits travel one by one, and the last one becomes the first. The only danger is size: an int ends at 2147483647. So look before you multiply: is the result already larger than 214748364? Then one more digit is too much.', '% 10 last digit deta hai, / 10 use kaat deta hai. Doosri taraf × 10 end mein jagah banata hai aur + digit bharta hai. To digits ek ek karke chalte hain, aakhri pehla banta hai. Khatra sirf size: int 2147483647 par khatam. To multiply se pehle dekho: result pehle se 214748364 se bada? To ek aur digit zyada ho jayega.'),
+    map: [[tr('Last digit', 'Last digit'), '<b class="ty">x % 10, x / 10</b>'], [tr('Put at the end', 'End mein lagao'), '<b class="tg">r · 10 + digit</b>'], [tr('Check first', 'Pehle check'), '<b class="tr">r &gt; MAX / 10</b>']],
+    trick: tr('Check the limit <b>before</b> × 10, not after.', 'Limit <b>× 10 se pehle</b> check karo, baad mein nahi.'),
+    when: [tr('Work with single digits', 'Ek ek digit par kaam'), tr('Overflow must be noticed', 'Overflow pakadna ho')],
+    trap: tr('checking <b>after</b> the overflow. The number has already jumped to a wrong value.', 'overflow ke <b>baad</b> check karna. Number tab tak galat value par jump kar chuka.'),
+  },
+  legend: [['a', tr('Still to take', 'Lena baaki')], ['y', tr('Last digit', 'Last digit')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['x', i.x],
+  ask: tr('What is the result after this digit?', 'Is digit ke baad result kya hai?'),
+  inputs: [{ key: 'x', label: tr('Number x (32 bits)', 'Number x (32 bits)'), value: '-1203' }],
+  parse(r) { return { x: int(r.x, 'x', -2147483648, 2147483647) }; },
+  random() { return { x: String([rand(-99999, 99999), rand(1000000000, 2147483647), rand(1, 99) * 100][rand(0, 2)]) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2100,
+  code: `
+public int reverse(int x) {
+    int r = 0;
+    while (x != 0) {
+        int digit = x % 10;               //@take
+        x /= 10;                          //@take
+        if (r > Integer.MAX_VALUE / 10    //@limit
+                || r < Integer.MIN_VALUE / 10) //@limit
+            return 0;                     //@limit
+        r = r * 10 + digit;               //@put
+    }
+    return r;                             //@done
+}`,
+  run({ x }) {
+    const S = [], neg = x < 0, d = [...String(Math.abs(x))].map(Number), n = d.length, g = fit(n, 9, 1.05), lim = 214748364;
+    const scene = (k, o = {}) => [...d.map((v, i) => { const t = n - 1 - i, moved = t < k, now = t === k - 1 && o.now; return Box(`d${i}`, X(moved ? t : i, n, g), moved ? .7 : 2.6, 0, v, now ? 'y' : moved ? (o.end || 'g') : 'a', { w: g - .15, h: .7, d: .5, top: false }); }),
+      Text('tx', -(n * g) / 2 - .6, 2.75, 0, neg ? 'x  −' : 'x', 'a', { size: .4 }), Text('tr', -(n * g) / 2 - .6, .85, 0, neg ? 'r  −' : 'r', 'g', { size: .4 }), n > 8 && Text('lim', 0, 1.85, 0, `limit: ${lim}`, k > 8 ? 'r' : 'm', { size: .3 })];
+    let r = 0, rest = Math.abs(x), dead = false; const sg = neg ? '-' : '';
+    S.push({ s: scene(0), v: { x, r: 0 }, l: 'take', c: 'n', t: tr('Digits move from the top to the bottom', 'Digits upar se neeche jayenge'), m: tr('The top gives its last digit, the bottom takes it at the end.', 'Upar wala last digit deta hai, neeche wala end mein leta hai.') });
+    for (let k = 1; k <= n && x; k++) {
+      const v = d[n - k];
+      if (r > lim) { dead = true; S.push({ s: scene(k - 1, { end: 'r' }), v: { x: sg + rest, r: sg + r, limit: lim }, l: 'limit', c: 'r', ch: [[tr('Go on', 'Aage badho')], [tr('Stop, return 0', 'Ruko, 0 do')]], p: 1, q: tr(`r is ${r}, the limit is ${lim}. One more digit?`, `r hai ${r}, limit ${lim}. Ek aur digit?`), t: tr('One more digit would not fit', 'Ek aur digit fit nahi hoga'), m: tr(`${r} × 10 is larger than 2147483647.`, `${r} × 10 bada hai 2147483647 se.`) }); break; }
+      const old = r; rest = Math.floor(rest / 10); r = r * 10 + v;
+      S.push({ s: scene(k, { now: true }), v: { digit: sg + v, x: sg + rest, r: sg + r }, e: `${old} × 10 + ${chip(v, 'y')} = ${chip(r, 'g')}`, l: ['take', 'limit', 'put'], c: 'g', ...(k > 1 ? Pick(r, old + v, Number(`${v}${old || ''}`)) : { ch: [] }), t: tr(`Digit ${v}: r becomes ${sg}${r}`, `Digit ${v}: r ban gaya ${sg}${r}`), m: old === 0 && v === 0 ? tr('A zero at the front has no value and disappears.', 'Aage ka zero kuch nahi ginta aur gayab.') : k === 1 ? tr('The last digit is taken first.', 'Last digit sabse pehle.') : tr('× 10 moves all digits one place to the left.', '× 10 saare digits ko ek jagah left karta hai.') });
+    }
+    S.push({ s: scene(dead ? n - 1 : x ? n : 0, { end: dead ? 'r' : 'g' }), v: { answer: dead ? 0 : r ? Number(sg + r) : 0 }, l: dead ? 'limit' : 'done', c: dead ? 'r' : 'g', t: dead ? tr('Too large for an int: 0', 'int ke liye zyada bada: 0') : tr(`Result: ${sg}${r}`, `Result hai ${sg}${r}`), m: tr('In Java % keeps the minus sign, so negative numbers need nothing special.', 'Java mein % minus sign rakhta hai, to negative ke liye alag kuch nahi.') });
+    return S;
+  },
+  unit: tr('digit steps', 'digit steps'),
+  slow: { name: tr('Number → text → turn → number', 'Number → text → ulta → number'), big: 'O(3d)', grow: (n) => 3 * n, count: ({ x }) => 3 * String(Math.abs(x)).length },
+  fast: { name: tr('% 10 and × 10', '% 10 aur × 10'), big: 'O(d)', grow: (n) => n, count: ({ x }) => String(Math.abs(x)).length },
+  why: tr('One walk over at most 10 digits, and no text in memory.', 'Zyada se zyada 10 digits par ek walk, memory mein koi text nahi.'),
+});
+</script>
+</body>
+</html>

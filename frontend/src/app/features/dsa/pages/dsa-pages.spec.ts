@@ -291,6 +291,9 @@ describe('ProblemDetailPageComponent', () => {
     fixture = TestBed.createComponent(ProblemDetailPageComponent);
     fixture.detectChanges();
     http.expectOne(`${api}/me`).flush({ can_edit: false });
+    http
+      .expectOne(`${environment.apiUrl}/preferences/dsa-explainer`)
+      .flush({ key: 'dsa-explainer', value: null, updated_at: null });
     http.expectOne(`${api}/problems/two-sum`).flush(PROBLEM);
     fixture.detectChanges();
   };
@@ -329,7 +332,13 @@ describe('ProblemDetailPageComponent', () => {
   });
 
   it('offers no lesson for a problem without a page', () => {
-    create();
+    http = setup({ slug: 'my-own-problem' });
+    fixture = TestBed.createComponent(ProblemDetailPageComponent);
+    fixture.detectChanges();
+    http.expectOne(`${api}/me`).flush({ can_edit: true });
+    http.expectOne(`${api}/problems/my-own-problem`).flush({ ...PROBLEM, slug: 'my-own-problem' });
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="dsa-detail-edit-link"]')).toBeTruthy();
     expect(el().querySelector('[data-testid="dsa-problem-explain-button"]')).toBeNull();
     http.verify();
   });

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Time Takes to Reach Destination Without Drowning · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Time Takes to Reach Destination Without Drowning', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Walk from S to D while the water spreads by one cell each second. How many seconds do you need?', 'S se D tak chalo jabki paani har second ek cell failta hai. Kitne second lagenge?'),
+  idea: {
+    title: tr('Run from the tide', 'Paani se bhaago'),
+    story: tr('We do not choose a path. We mark all cells where you could be after 1 second, 2 seconds, and so on. The water grows the same way. The water goes first: a cell that gets wet now is lost for you. If your wave touches D, the time is the answer. If your wave dies, there is no way.', 'Hum raasta nahi chunte. Hum saare cells mark karte hain jahan tum 1 second baad ho sakte ho, phir 2 second baad, aise hi. Paani bhi aise hi badhta hai. To map par do lehrein baari baari chalti hain. Paani pehle: jo cell isi second bheega, woh gaya. Tumhari lehar D ko chhoo le to wahi time answer hai. Lehar mar jaye to raasta nahi.'),
+    map: [[tr('Where the water is new', 'Jahan paani naya hai'), '<b class="tb">water</b>'], [tr('Where you could be now', 'Jahan tum ho sakte ho'), '<b class="tg">me</b>'], [tr('One round for both', 'Dono ka ek round'), '<b class="ty">seconds++</b>']],
+    trick: tr('Spread the <b>water first</b>, then yourself. So nobody steps into a cell that floods now.', '<b>Pehle paani</b> failao, phir khud. To koi abhi doobne wale cell mein nahi jata.'),
+    when: [tr('Fewest steps in a grid', 'Grid mein sabse kam steps'), tr('Something else spreads too', 'Kuch aur bhi fail raha hai'), tr('Everything happens in rounds', 'Sab round by round hota hai')],
+    trap: tr('letting water run into <b>D</b>. It never floods, and stones stop the water as well.', 'paani ko <b>D</b> mein jaane dena. Woh kabhi nahi doobta, aur stones paani ko bhi rokte hain.'),
+  },
+  legend: [['b', tr('Water', 'Paani')], ['g', tr('You could be here', 'Tum yahan ho sakte ho')], ['r', tr('Stone', 'Stone')], ['p', 'D']],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('First the water, then you. What happens in this second?', 'Pehle paani, phir tum. Is second mein kya hota hai?'),
+  choices: [[tr('We reach D', 'D pahunch gaye'), '', 'g'], [tr('Still on the way', 'Abhi raaste mein'), '', 'y'], [tr('No dry cell left', 'Sookha cell nahi bacha'), '', 'r']],
+  inputs: [{ key: 'land', label: tr('Map of S D . X * (rows with commas, up to 5 × 6)', 'S D . X * ka map (rows comma se, 5 × 6 tak)'), value: 'D . . . * ., . X . X . ., . . . . S .' }],
+  parse(r) {
+    const g = r.land.split(',').map((q) => q.trim().split(/\s+/)), all = g.flat();
+    if (g.length > 5 || g[0].length > 6 || g.some((q) => q.length !== g[0].length) || all.some((v) => !/^[SDX.*]$/.test(v))) throw bad('Use at most 5 equally long rows with 6 cells: S, D, dot, X or *.', 'Zyada se zyada 5 barabar rows, 6 cells tak: S, D, dot, X ya *.');
+    if (['S', 'D'].some((v) => all.filter((x) => x === v).length !== 1)) throw bad('There must be exactly one S and one D.', 'Exactly ek S aur ek D hona chahiye.');
+    return { g };
+  },
+  random() { const m = rand(3, 5), n = rand(4, 6), g = times(m, () => times(n, () => (Math.random() < .2 ? 'X' : '.'))); g[rand(0, m - 1)][rand(1, n - 2)] = '*'; g[0][0] = 'D'; g[m - 1][n - 1] = 'S'; return { land: g.map((q) => q.join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .78 }, pace: 2600,
+  code: `
+int minimumSeconds(String[][] land) {
+    List<int[]> water = new ArrayList<>();       //@init
+    List<int[]> me = new ArrayList<>();          //@init
+    for (int r = 0; r < land.length; r++)        //@init
+        for (int c = 0; c < land[0].length; c++) { //@init
+            int[] cell = {r, c};                 //@init
+            if (land[r][c].equals("*")) water.add(cell); //@init
+            if (land[r][c].equals("S")) me.add(cell); //@init
+        }
+    for (int sec = 1; !me.isEmpty(); sec++) {    //@go,none
+        water = spread(land, water, "*");        //@go,none
+        me = spread(land, me, "S");              //@go,none
+        if (me == null) return sec;              //@win
+    }
+    return -1;                                   //@none
+}
+
+// one round of a wave; null: it has reached D
+List<int[]> spread(String[][] land, List<int[]> wave, String me) {
+    List<int[]> next = new ArrayList<>();
+    int[] d = {0, 1, 0, -1, 0};
+    for (int[] p : wave)
+        for (int i = 0; i < 4; i++) {
+            int r = p[0] + d[i], c = p[1] + d[i + 1];
+            if (r < 0 || r == land.length) continue;
+            if (c < 0 || c == land[0].length) continue;
+            String at = land[r][c];
+            if (at.equals("D") && me.equals("S")) return null; //@win
+            boolean dry = at.equals("S") && me.equals("*");
+            if (!at.equals(".") && !dry) continue;
+            land[r][c] = me;                     //@go
+            next.add(new int[]{r, c});           //@go
+        }
+    return next;
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, Z = 1.12, B = Board(m, n, { size: Z }), land = g.map((q) => [...q]), when = g.map((q) => q.map((v) => (v === 'S' ? 0 : null))), find = (x) => land.flatMap((q, r) => q.flatMap((v, c) => (v === x ? [[r, c]] : [])));
+    const key = (p) => p.join('_'), around = ([r, c]) => [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([a, b]) => [r + a, c + b]).filter(([a, b]) => land[a]?.[b]);
+    const scene = (sec, { wet = [], step = [], links = [], me = [], win } = {}) => [
+      ...B.cells((r, c) => {
+        const v = land[r][c], k = `${r}_${c}`, w = wet.some((p) => key(p) === k), s = step.some((p) => key(p) === k), here = me.some((p) => key(p) === k), mine = when[r][c] != null && v !== '*';
+        if (v === 'X') return [null, 'r', { h: .75 }]; if (v === 'D') return ['D', win ? 'g' : 'p', { h: .4 }]; if (v === '*') return [null, 'b', { h: .3 }];
+        return [mine ? (when[r][c] || 'S') : null, mine ? 'g' : 'n', { h: .16, o: mine && !here ? .5 : 1, ...(w ? { told: 'b' } : s ? { told: 'g' } : {}) }];
+      }),
+      ...step.map((p) => Text(`s${key(p)}`, B.at(...p)[0], .32, B.at(...p)[1], sec, 'g', { size: .5, tell: true })), ...links.map(([a, b, t]) => Link(`l${key(a)}-${key(b)}`, `c${key(a)}`, `c${key(b)}`, t, { bend: .6, flow: true, tell: true })),
+      Text('sec', 0, .1, B.at(m - 1, 0)[1] + 1.25, `SECOND ${sec}`, 'y', { size: .5, w: 2.6 }),
+    ];
+    let water = find('*'), me = find('S'), sec = 0, answer = -1;
+    S.push({ s: scene(0, { me }), v: { seconds: 0 }, l: 'init', c: 'n', t: tr('You stand on S, the water is orange', 'Tum S par ho, paani orange hai'), m: tr('Each second both waves grow by one cell. The number in a cell tells when you can be there.', 'Har second dono lehrein ek cell badhti hain. Cell ka number batata hai tum wahan kab ho sakte ho.') });
+    while (me.length && answer < 0) {
+      sec++; const flood = new Map(), go = new Map(), links = []; let win = false;
+      water.forEach((p) => around(p).forEach((q) => { const v = land[q[0]][q[1]]; if ((v === '.' || v === 'S') && !flood.has(key(q))) { flood.set(key(q), q); links.push([p, q, 'b']); } }));
+      me.forEach((p) => around(p).forEach((q) => { const v = land[q[0]][q[1]]; if (v === 'D') { if (!win) links.push([p, q, 'g']); win = true; } else if (v === '.' && !flood.has(key(q)) && when[q[0]][q[1]] == null && !go.has(key(q))) { go.set(key(q), q); links.push([p, q, 'g']); } }));
+      const wet = [...flood.values()], step = win ? [] : [...go.values()], k = win ? 0 : step.length ? 1 : 2;
+      S.push({ s: scene(sec, { wet, step, links: win ? links.filter(([, q, t]) => t === 'b' || land[q[0]][q[1]] === 'D') : links, me }), v: { seconds: sec, flooded: wet.length, 'new': step.length }, l: win ? 'win' : k === 1 ? 'go' : 'none', c: ['g', 'y', 'r'][k], p: k, t: [tr(`Second ${sec}: we step onto D`, `Second ${sec}: D par pahunch gaye`), tr(`Second ${sec}: ${step.length} new cell${step.length > 1 ? 's' : ''} for you`, `Second ${sec}: tumhare liye ${step.length} naye cell`), tr(`Second ${sec}: no way on`, `Second ${sec}: aage raasta nahi`)][k], m: [tr('D never floods. Nobody can be faster, because we followed all ways at once.', 'D kabhi nahi doobta. Koi isse fast nahi ho sakta, kyunki hum saare raaste ek saath chale.'), wet.length ? tr(`First the water takes ${wet.length} cell${wet.length > 1 ? 's' : ''}. Then you go to the dry neighbours.`, `Pehle paani ${wet.length} cell leta hai. Phir tum sookhe padosiyon mein jaate ho.`) : tr('The water cannot spread any more. You go to all free neighbours.', 'Paani aur nahi fail sakta. Tum saare khaali padosiyon mein jaate ho.'), tr('Every neighbour is water, a stone, or a cell where you have been already.', 'Har padosi paani hai, stone hai, ya aisa cell jahan tum pehle the.')][k] });
+      wet.forEach(([r, c]) => { land[r][c] = '*'; }); step.forEach(([r, c]) => { when[r][c] = sec; }); water = wet; me = win ? me : step; if (win) answer = sec;
+    }
+    S.push({ s: scene(sec, { me, win: answer > 0 }), v: { answer }, l: answer > 0 ? 'win' : 'none', c: answer > 0 ? 'g' : 'r', t: answer > 0 ? tr(`${answer} second${answer > 1 ? 's' : ''} are enough`, `${answer} second kaafi hain`) : tr('There is no safe way: -1', 'Koi safe raasta nahi: -1'), m: answer > 0 ? tr('The numbers show how your wave went over the map.', 'Numbers dikhate hain tumhari lehar map par kaise chali.') : tr('Your wave has died out before it could touch D.', 'Tumhari lehar D ko chhoone se pehle hi khatam ho gayi.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('Try every path', 'Har raasta try karo'), big: 'O(3^(m · n))', grow: (n) => 3 ** n, count: ({ g }) => 3 ** Math.min(12, g.length * g[0].length - 1) },
+  fast: { name: tr('Two waves', 'Do lehrein'), big: 'O(m · n)', grow: (n) => 2 * n, count: ({ g }) => 2 * g.length * g[0].length },
+  why: tr('Each cell gets wet at most once and is entered by you at most once.', 'Har cell zyada se zyada ek baar bheegta hai aur tum bhi usme ek hi baar jaate ho.'),
+});
+</script>
+</body>
+</html>

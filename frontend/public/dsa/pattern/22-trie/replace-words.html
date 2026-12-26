@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Replace Words · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Replace Words', time: 'O(letters)', space: 'O(root letters)',
+  problem: tr('If a word begins with a root from the list, replace it by the shortest such root.', 'Agar word list ke kisi root se shuru hota hai to use sabse chhote root se badlo.'),
+  idea: {
+    title: tr('Get off at the first station', 'Pehle station par utar jao'),
+    story: tr('Every word of the sentence gets on a train and travels through the trie, letter by letter. The roots are the stations. As soon as the train comes to the first station, the word gets off: it is now this root. The first station is always the shortest root. If the rails end before any station, the word stays as it was.', 'Sentence ka har word train mein baithkar trie mein letter by letter chalta hai. Roots stations hain. Pehla station aate hi word utar jata hai: ab woh yahi root hai. Pehla station hamesha sabse chhota root hai. Station se pehle patri khatam to word waisa hi rehta hai.'),
+    map: [[tr('A station', 'Station'), tr('<b class="tg">a root ends here</b>', '<b class="tg">root yahan khatam</b>')], [tr('Rails end', 'Patri khatam'), '<b class="tr">next == null</b>'], [tr('First station', 'Pehla station'), tr('<b class="ty">the shortest root</b>', '<b class="ty">sabse chhota root</b>')]],
+    trick: tr('Walking letter by letter finds the <b>shortest</b> root first, without comparing lengths.', 'Letter by letter chalne se <b>sabse chhota</b> root pehle milta hai, length compare nahi.'),
+    when: [tr('Shortest prefix from a list', 'List se sabse chhota prefix'), tr('Reduce words to their stem', 'Words ko root tak chhota karna')],
+    trap: tr('going on after the first root to find a <b>longer</b> one. The shortest is wanted.', 'pehle root ke baad <b>lamba</b> dhoondna. Sabse chhota chahiye.'),
+  },
+  legend: [['y', tr('The way of the word', 'Word ka raasta')], ['a', tr('Cube: a root', 'Cube: root')], ['g', tr('Gets off here', 'Yahan utra')]],
+  badge: (i) => ['ROOTS', i.d.length],
+  ask: tr('What does this word become?', 'Yeh word kya ban jata hai?'),
+  inputs: [{ key: 'dictionary', label: tr('Roots (1 to 7)', 'Roots (1 se 7)'), value: 'cat, bat, rat, ba' }, { key: 'sentence', label: tr('Sentence (1 to 9 words)', 'Sentence (1 se 9 words)'), value: 'the cattle was rattled by the battery', wide: true }],
+  parse(r) { const d = r.dictionary.split(',').map((x) => letters(x, 'Root', 1, 7)), w = r.sentence.trim().split(/\s+/).map((x) => letters(x, 'Word', 1, 12)); if (d.length > 7 || w.length > 9) throw bad('At most 7 roots and 9 words.', 'Zyada se zyada 7 roots aur 9 words.'); return { d, w }; },
+  random() { const d = shuffle(['car', 'pla', 'run', 'ca', 'sun', 'play', 'he']).slice(0, 4), w = shuffle(['carpet', 'player', 'running', 'sunny', 'helper', 'cable', 'moon', 'plan', 'dog']).slice(0, 6); return { dictionary: d.join(', '), sentence: w.join(' ') }; },
+  cam: { yaw: -.08, pitch: .36 }, pace: 2400,
+  code: `
+static class Node { Node[] next = new Node[26]; boolean end; }
+
+String replaceWords(String[] dictionary, String sentence) {
+    Node root = new Node();                      //@build
+    for (String w : dictionary) {                //@build
+        Node node = root;                        //@build
+        for (char c : w.toCharArray()) {         //@build
+            if (node.next[c - 'a'] == null)      //@build
+                node.next[c - 'a'] = new Node(); //@build
+            node = node.next[c - 'a'];           //@build
+        }
+        node.end = true;                         //@build
+    }
+    List<String> out = new ArrayList<>();
+    for (String w : sentence.split(" ")) out.add(shorten(root, w)); //@each
+    return String.join(" ", out);                //@done
+}
+
+String shorten(Node node, String w) {
+    for (int i = 0; i < w.length(); i++) {       //@ride
+        node = node.next[w.charAt(i) - 'a'];     //@ride
+        if (node == null) return w;              //@keep
+        if (node.end) return w.substring(0, i + 1); //@off
+    }
+    return w;                                    //@keep
+}`,
+  run({ d, w }) {
+    const S = [], roots = [...new Set(d)], begins = new Set(roots.flatMap((x) => times(x.length + 1, (i) => x.slice(0, i)))), out = [], g = fit(w.length, 12.5, 2.2), wide = Math.min(g - .12, 2);
+    const scene = (k) => { const x = w[k], hit = x && times(x.length, (i) => x.slice(0, i + 1)).find((p) => roots.includes(p)), end = hit ? hit.length : x ? times(x.length + 1).filter((i) => begins.has(x.slice(0, i))).at(-1) : 0, on = (p) => x && x.startsWith(p) && p.length <= end; return [
+      ...Trie(roots, (p) => [on(p) && p ? 'y' : roots.includes(p) ? 'a' : 'n', { end: roots.includes(p), o: !x || on(p) ? 1 : .5, ...(hit === p ? { told: 'g' } : {}) }], { edge: (p) => (on(p) ? ['y', { flow: true }] : ['m']), y: 1.35, high: 3.2, gap: 1.5 }),
+      ...(x ? Chars('x', x, (c, i) => [i < end ? 'y' : 'n', hit && i < end ? { told: 'g' } : {}], { z: 1.1, gap: .72, h: .5, top: false }) : []),
+      ...w.map((v, i) => Box(`w${i}`, X(i, w.length, g), 0, 2.6, i < k || k === undefined ? out[i] ?? v : v, i === k ? 'y' : i < out.length ? (out[i] !== v ? 'g' : 'n') : 'n', { w: wide, h: .4, d: .6, top: false, note: true, o: i < out.length || i === k || !x ? 1 : .6 })),
+    ]; };
+    S.push({ s: scene(-1), v: { roots: roots.length, words: w.length }, l: 'build', c: 'n', t: tr('The roots form the trie', 'Roots ka trie banta hai'), m: tr('A cube is a station. The words of the sentence wait in front.', 'Cube ek station hai. Sentence ke words aage wait karte hain.') });
+    w.forEach((x, k) => {
+      const all = times(x.length, (i) => x.slice(0, i + 1)), hit = all.find((p) => roots.includes(p)), way = all.filter((p) => begins.has(p)).length, longer = all.find((p) => roots.includes(p) && p !== hit), to = hit || x;
+      S.push({ s: scene(k), v: { word: x, becomes: to }, l: hit ? ['each', 'ride', 'off'] : ['each', 'ride', 'keep'], c: hit ? 'g' : 'n', ...Pick(to, hit && hit !== x ? x : null, longer, all[Math.max(0, (hit ? hit.length : Math.min(3, x.length)) - 2)], all[Math.min(x.length - 1, (hit || '').length)]), t: hit ? hit === x ? tr(`"${x}" is itself a root`, `"${x}" khud root hai`) : tr(`"${x}" becomes "${hit}"`, `"${x}" ban gaya "${hit}"`) : tr(`"${x}" stays`, `"${x}" waisa hi`), m: hit ? longer ? tr(`"${longer}" would fit as well, but we get off at the first station.`, `"${longer}" bhi fit hota, par hum pehle station par utarte hain.`) : tr(`After ${hit.length} letter${hit.length > 1 ? 's' : ''} we are at a station.`, `${hit.length} letter ke baad station aa gaya.`) : way ? tr(`"${all[way - 1]}" is on the rails, but then they end without a station.`, `"${all[way - 1]}" tak patri hai, phir bina station khatam.`) : tr(`No root begins with "${x[0]}".`, `"${x[0]}" se koi root shuru nahi hota.`) }); out.push(to);
+    });
+    S.push({ s: scene(), v: { answer: out.join(' ') }, l: 'done', c: 'g', t: tr(`${out.filter((x, i) => x !== w[i]).length} words were replaced`, `${out.filter((x, i) => x !== w[i]).length} words badle`), m: tr(`"${out.join(' ')}"`, `"${out.join(' ')}"`) });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Compare each word with every root', 'Har word ko har root se compare'), big: 'O(w · r · L)', grow: (n) => n * n, count: ({ d, w }) => w.reduce((s, x) => s + d.reduce((q, r) => q + Math.min(r.length, x.length), 0), 0) },
+  fast: { name: tr('One ride through the trie', 'Trie mein ek safar'), big: tr('O(all letters)', 'O(saare letters)'), grow: (n) => 4 * n, count: ({ d, w }) => d.join('').length + w.reduce((s, x) => { let i = 0; const p = (k) => x.slice(0, k); while (i < x.length && d.some((r) => r.startsWith(p(i + 1)))) { i++; if (d.includes(p(i))) break; } return s + Math.min(x.length, i + 1); }, 0) },
+  why: tr('It does not matter how many roots there are. Each word rides only once.', 'Roots kitne hain usse farak nahi. Har word ek hi baar chalta hai.'),
+});
+</script>
+</body>
+</html>

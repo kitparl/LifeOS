@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Word Distance II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Word Distance II', time: 'O(a + b) per question', space: 'O(n)',
+  problem: tr('One list of words, many questions: how close do these two words come to each other?', 'Words ki ek list, bahut sawal: yeh do words sabse paas kitni doori par aate hain?'),
+  idea: {
+    title: tr('Two bus timetables', 'Do bus timetables'),
+    story: tr('You want to change from the red bus to the blue bus with the shortest wait. Nobody compares each red time with each blue time. Put a finger on the first time of both tables. Look at the difference. Then move the finger on the earlier time: only a later one can come closer to the other. The tables, here the places of each word, are written once at the start.', 'Red bus aur blue bus ke beech sabse kam intezaar chahiye. Har red time ko har blue time se koi nahi milata. Dono tables ke pehle time par ungli rakho. Farak dekho. Phir jo pehle wala time hai uski ungli aage badhao: sirf baad wala hi doosre ke paas aa sakta hai. Tables, yahan har word ki jagahein, shuru mein ek baar likhte hain.'),
+    map: [[tr('Timetable', 'Timetable'), '<b class="ta">map: word → places</b>'], [tr('Two fingers', 'Do ungliyan'), '<b class="ty">i, j</b>'], [tr('Smallest gap so far', 'Ab tak sabse kam doori'), '<b class="tg">best</b>']],
+    trick: tr('Move the finger at the <b>smaller place</b>. The other one could only get farther away.', '<b>Chhoti jagah</b> wali ungli badhao. Doosri badhane se doori sirf badhegi.'),
+    when: [tr('Same data, many questions', 'Same data, bahut sawal'), tr('Closest pair of two sorted lists', 'Do sorted lists ka closest pair')],
+    trap: tr('reading the whole word list again for <b>each</b> question.', '<b>har</b> sawal par poori word list phir padhna.'),
+  },
+  legend: [['a', tr('Places of word 1', 'Word 1 ki jagahein')], ['b', tr('Places of word 2', 'Word 2 ki jagahein')], ['g', tr('Best pair', 'Best pair')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Which finger moves on?', 'Kaunsi ungli aage badhegi?'),
+  inputs: [{ key: 'wordsDict', label: tr('Words (2 to 10)', 'Words (2 se 10)'), value: 'red, sun, blue, tea, red, blue, tea, sun, red', wide: true }, { key: 'ops', label: tr('Calls: shortest word1 word2 (up to 3)', 'Calls: shortest word1 word2 (3 tak)'), value: 'shortest red blue, shortest sun tea', wide: true }],
+  parse(r) {
+    const w = r.wordsDict.split(',').map((x) => x.trim()).filter(Boolean); if (w.length < 2 || w.length > 10 || w.some((x) => !/^[a-z]{1,8}$/.test(x))) throw bad('Use 2 to 10 words with 1 to 8 small letters.', '2 se 10 words, 1 se 8 small letters ke.');
+    const t = (v) => v, q = calls(r.ops, 3, { shortest: [t, t] }); if (q.some(([, a, b]) => a === b || !w.includes(a) || !w.includes(b))) throw bad('Ask for two different words of the list.', 'List ke do alag words poocho.'); return { w, q };
+  },
+  random() { const p = shuffle(['red', 'blue', 'sun', 'tea', 'dog']).slice(0, 4), w = shuffle([...p, ...times(5, () => p[rand(0, 3)])]), two = () => shuffle([...new Set(w)]).slice(0, 2).join(' '); return { wordsDict: w.join(', '), ops: `shortest ${two()}, shortest ${two()}` }; },
+  cam: { yaw: -.08, pitch: .28 }, pace: 2300,
+  code: `
+class WordDistance {
+    Map<String, List<Integer>> map = new HashMap<>();
+
+    public WordDistance(String[] wordsDict) {
+        for (int i = 0; i < wordsDict.length; i++)       //@build
+            map.computeIfAbsent(wordsDict[i],            //@build
+                k -> new ArrayList<>()).add(i);          //@build
+    }
+    public int shortest(String word1, String word2) {
+        List<Integer> a = map.get(word1), b = map.get(word2); //@open
+        int i = 0, j = 0, best = Integer.MAX_VALUE;      //@open
+        while (i < a.size() && j < b.size()) {
+            best = Math.min(best,                        //@best
+                Math.abs(a.get(i) - b.get(j)));          //@best
+            if (a.get(i) < b.get(j)) i++;                //@left
+            else j++;                                    //@right
+        }
+        return best;                                     //@done
+    }
+}`,
+  run({ w, q }) {
+    const S = [], n = w.length, g = fit(n, 11.6, 1.35), res = [], x = (i) => X(i, n, g);
+    const scene = (o = {}) => [
+      ...w.map((t, i) => Box(`w${i}`, x(i), 2.5, 0, t, t === o.a ? 'a' : t === o.b ? 'b' : 'n', { w: g - .1, h: .55, d: .5, top: false, o: !o.a || t === o.a || t === o.b ? 1 : .4, ...((o.best || []).includes(i) ? { told: 'g' } : {}) })), ...w.map((_, i) => Text(`n${i}`, x(i), 3.2, 0, i, 'm', { size: .32 })),
+      ...(o.a ? [[o.a, 'a', 1.35, o.i], [o.b, 'b', .35, o.j]].flatMap(([t, c, y, at], k) => [Tile(`T${k}`, 0, 0, n * g, .6, 'n', { y: y - .04 }), ...o.at[k].map((p, m) => Box(`${c}${p}`, x(p), y, 0, p, m < at ? 'n' : c, { w: g - .25, h: .48, d: .45, top: false, o: m < at ? .3 : 1 })), at < o.at[k].length && Pin(`f${k}`, x(o.at[k][at]), y + .5, .2, k ? 'j' : 'i', c)]) : []),
+      ...Replies(res, { z: 2.2 }),
+    ];
+    S.push({ s: scene(), v: { words: n }, l: 'build', c: 'n', t: tr('Write down the places once', 'Jagahein ek baar likho'), m: tr(`Each word gets a list of its places: ${[...new Set(w)].slice(0, 2).map((t) => `${t}: ${w.flatMap((v, i) => (v === t ? [i] : [])).join(', ')}`).join('; ')} …`, `Har word ko uski jagahon ki list: ${[...new Set(w)].slice(0, 2).map((t) => `${t}: ${w.flatMap((v, i) => (v === t ? [i] : [])).join(', ')}`).join('; ')} …`) });
+    for (const [, a, b] of q) {
+      const at = [a, b].map((t) => w.flatMap((v, i) => (v === t ? [i] : []))); let i = 0, j = 0, best = 99, pair = [];
+      S.push({ s: scene({ a, b, at, i, j }), v: { call: `shortest(${a}, ${b})` }, l: 'open', c: 'y', ch: [], t: tr(`Open the lists of ${a} and ${b}`, `${a} aur ${b} ki lists kholo`), m: tr('Both are sorted already, since we wrote them from left to right. One finger on each start.', 'Dono pehle se sorted, kyunki left se right likhi thi. Dono ke start par ek ungli.') });
+      while (i < at[0].length && j < at[1].length) {
+        const p = at[0][i], r = at[1][j], d = Math.abs(p - r), better = d < best; if (better) { best = d; pair = [p, r]; } const left = p < r;
+        S.push({ s: scene({ a, b, at, i, j, best: pair }), v: { i: p, j: r, gap: d, best }, e: `|${chip(p, 'a')} − ${chip(r, 'b')}| = ${chip(d, better ? 'g' : 'n')}`, l: ['best', left ? 'left' : 'right'], c: better ? 'g' : 'n', ...Pick(left ? `i (${p})` : `j (${r})`, left ? `j (${r})` : `i (${p})`), t: better ? tr(`Gap ${d}: the best so far`, `Doori ${d}: ab tak best`) : tr(`Gap ${d}: not better than ${best}`, `Doori ${d}: ${best} se behtar nahi`), m: tr(`${Math.min(p, r)} is smaller, so this finger moves on. ${Math.max(p, r)} stays, a closer partner may still come.`, `${Math.min(p, r)} chhota hai, to yeh ungli aage. ${Math.max(p, r)} rukta hai, paas wala partner aa sakta hai.`) });
+        if (left) i++; else j++;
+      }
+      S.push({ s: scene({ a, b, at, i, j, best: pair }), v: { result: best }, l: 'done', c: 'g', ch: [], t: tr(`Smallest gap: ${best}`, `Sabse kam doori: ${best}`), m: tr(`One list is finished. ${a} and ${b} come closest at ${Math.min(...pair)} and ${Math.max(...pair)}.`, `Ek list khatam. ${a} aur ${b} sabse paas ${Math.min(...pair)} aur ${Math.max(...pair)} par.`) }); res.push(best);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr('Written once, asked many times', 'Ek baar likha, baar baar poocha'), m: tr('Each question reads only the two short lists.', 'Har sawal sirf do chhoti lists padhta hai.') });
+    return S;
+  },
+  unit: tr('places looked at', 'jagahein dekhi'),
+  slow: { name: tr('All words again each time', 'Har baar saare words'), big: 'O(n)', grow: (n) => n, count: ({ w, q }) => w.length * q.length },
+  fast: { name: tr('Two fingers on two lists', 'Do lists par do ungliyan'), big: 'O(a + b)', grow: (n) => n / 5 + 1, count: ({ w, q }) => q.reduce((s, [, a, b]) => s + w.filter((t) => t === a || t === b).length - 1, 0) },
+  why: tr('A rare word has a short list, no matter how long the text is.', 'Kam aane wale word ki list chhoti, text kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

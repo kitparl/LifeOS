@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Convert 1D Array Into 2D Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Convert 1D Array Into 2D Array', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Fill the numbers of a list into m rows with n places, row by row. If they do not fit exactly, return an empty matrix.', 'List ke numbers ko m rows aur n columns mein bharo, row by row. Exactly fit na ho to khaali matrix do.'),
+  idea: {
+    title: tr('A queue gets on a bus', 'Line bus mein chadhti hai'),
+    story: tr('A queue of people gets on a bus with m rows and n seats in each row. They fill the first row from left to right, then the second one. Which seat does person number k get? In front of k sit k people. They fill k / n whole rows, so k sits in the row after them. The rest of the division tells how many are already in this row, and that is the seat.', 'Logon ki line bus mein chadhti hai, jisme m rows aur har row mein n seats hain. Pehle pehli row left se right bharti hai, phir doosri. Banda number k kahan baithega? k se pehle k log hain. Woh k / n poori rows bharte hain, to k uske baad wali row mein. Division ka remainder batata hai is row mein kitne pehle se hain, wahi seat hai.'),
+    map: [[tr('Row', 'Row'), '<b class="ta">k / n</b>'], [tr('Seat in the row', 'Row mein seat'), '<b class="tb">k % n</b>'], [tr('Everybody fits?', 'Sab fit?'), '<b class="tp">m * n == length</b>']],
+    trick: tr('It works backwards too: seat (r, c) belongs to person <b>r * n + c</b>. With this you can treat a matrix like a list.', 'Ulta bhi chalta hai: seat (r, c) par banda <b>r * n + c</b> hai. Isse matrix ko list ki tarah use kar sakte ho.'),
+    when: [tr('A list and a grid with the same content', 'List aur grid, same content'), tr('Number the cells of a grid', 'Grid ke cells ko number dena'), tr('Binary search in a sorted matrix', 'Sorted matrix mein binary search')],
+    trap: tr('dividing by m. Both formulas use <b>n, the number of columns</b>.', 'm se divide karna. Dono formulas mein <b>n, yaani columns</b> lagta hai.'),
+  },
+  legend: [['y', tr('Next in the queue', 'Line mein agla')], ['g', tr('Seated', 'Baith gaya')]],
+  badge: (i) => ['BUS', `${i.m} × ${i.n}`],
+  ask: tr('Which seat does the yellow one get?', 'Peele wale ko kaunsi seat milegi?'),
+  inputs: [{ key: 'original', label: tr('List (1 to 15 numbers)', 'List (1 se 15 numbers)'), value: '7, 3, 9, 1, 8, 4, 6, 2, 5, 11, 12, 10' }, { key: 'm', label: tr('Rows m', 'Rows m'), value: '3' }, { key: 'n', label: tr('Seats per row n', 'Har row mein seats n'), value: '4' }],
+  parse: (r) => ({ a: ints(r.original, 'original', 1, 15, 1, 100000), m: int(r.m, 'm', 1, 6), n: int(r.n, 'n', 1, 8) }),
+  random() { const m = rand(2, 4), n = rand(2, Math.floor(14 / m)), odd = Math.random() < .2 ? 1 : 0; return { original: randList(m * n + odd, 1, 50).join(', '), m: String(m), n: String(n) }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 1900,
+  code: `
+int[][] construct2DArray(int[] original, int m, int n) {
+    if (m * n != original.length)          //@check,bad
+        return new int[0][0];              //@bad
+    int[][] out = new int[m][n];           //@check
+    for (int k = 0; k < original.length; k++)
+        out[k / n][k % n] = original[k];   //@seat
+    return out;                            //@done
+}`,
+  run({ a, m, n }) {
+    const S = [], L = a.length, g = Math.min(.95, 12 / L), z = Math.min(1, 4.4 / m, 10 / n), B = Board(m, n, { z: 1 + (m * z) / 2, size: z }), ok = m * n === L;
+    const scene = (k) => [
+      ...times(m, (r) => Text(`r${r}`, B.at(r, 0)[0] - 1, .1, B.at(r, 0)[1], `row ${r}`, k != null && r === Math.floor(k / n) ? 'a' : 'm', { size: .34, w: 1, ...(k != null ? { c: 'm', told: r === Math.floor(k / n) ? 'a' : 'm' } : {}) })),
+      ...times(m * n, (i) => Tile(`s${i}`, B.at(Math.floor(i / n), i % n)[0], B.at(Math.floor(i / n), i % n)[1], z - .08, z - .08, 'n')),
+      ...a.map((v, i) => (k != null && i < k ? B.box(`p${i}`, Math.floor(i / n), i % n, v, 'g') : Box(`p${i}`, X(i, L, g), 0, -.6, v, i === k ? 'y' : 'n', { w: g - .1, h: .5, d: .7, note: true }))), ...a.map((_, i) => (k == null || i >= k) && Text(`k${i}`, X(i, L, g), 0, .02, i, i === k ? 'y' : 'm', { size: .3 })),
+      k != null && k < L && Link('go', `p${k}`, [B.at(Math.floor(k / n), k % n)[0], .15, B.at(Math.floor(k / n), k % n)[1]], 'g', { bend: .8, flow: true, tell: true }),
+    ].flat();
+    S.push({ s: scene(null), v: { length: L, 'm · n': m * n }, e: `${m} · ${n} = ${chip(m * n, 'p')}${op(ok ? '=' : '≠')}${chip(L, 'y')}`, l: 'check', c: 'n', t: tr(`${L} people, ${m * n} seats`, `${L} log, ${m * n} seats`), m: ok ? tr('Exactly one seat for everybody. Now they get on, in the order of the queue.', 'Sabke liye exactly ek seat. Ab line ke order mein chadhte hain.') : tr('The bus must be exactly full. That is not possible here.', 'Bus exactly bharni chahiye. Yahan possible nahi.') });
+    if (ok) a.forEach((v, k) => {
+      const r = Math.floor(k / n), c = k % n, list = [...new Map([[r, c], [c, r], [Math.floor(k / m), k % m], [r, c + 1], [r + 1, c]].map((p) => [p.join(), p])).values()].slice(0, 3).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      S.push({ s: scene(k), v: { k, row: r, seat: c }, e: `${chip(k, 'y')} ÷ ${n} = ${chip(r, 'a')} ${op('rest', 'baaki')} ${chip(c, 'b')}`, l: 'seat', c: 'g', ch: list.map(([p, q], i) => [tr(`row ${p}, seat ${q}`, `row ${p}, seat ${q}`), '', 'abp'[i]]), p: list.findIndex(([p, q]) => p === r && q === c), t: tr(`Number ${k}: row ${r}, seat ${c}`, `Number ${k}: row ${r}, seat ${c}`), m: c === 0 && k ? tr(`${k} people fill ${r} whole row${r > 1 ? 's' : ''}. So a new row begins.`, `${k} log ${r} poori row bharte hain. Isliye nayi row shuru.`) : tr(`${r} full row${r === 1 ? '' : 's'} before, and ${c} already in this row.`, `Pehle ${r} poori row, aur is row mein ${c} pehle se.`) });
+    });
+    const out = ok ? times(m, (r) => a.slice(r * n, r * n + n)) : [];
+    S.push({ s: scene(ok ? L : null), v: { answer: JSON.stringify(out) }, l: ok ? 'done' : 'bad', c: ok ? 'g' : 'r', t: ok ? tr('The bus is full', 'Bus bhar gayi') : tr('Does not fit: empty matrix', 'Fit nahi: khaali matrix'), m: ok ? tr('Row by row, everybody is in the same order as in the queue.', 'Row by row, sab line wale order mein hi hain.') : tr(`${L} is not ${m} · ${n}, so we return [].`, `${L}, ${m} · ${n} nahi hai, isliye [] return.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Search the first free seat', 'Pehli khaali seat dhoondo'), big: 'O((m · n)²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Calculate the seat', 'Seat calculate karo'), big: 'O(m · n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('A division tells the seat at once. Nobody has to look for a free one.', 'Division seat turant bata deta hai. Kisi ko khaali seat dhoondni nahi padti.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Max Area of Island · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Area of Island', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('1 is land, 0 is water. How many cells has the largest island?', '1 zameen, 0 paani. Sabse bade island mein kitne cells hain?'),
+  idea: {
+    title: tr('Walk over the island and count your steps', 'Island par chalo aur steps gino'),
+    story: tr('You fly over the sea, cell by cell. When you see land, you jump down and walk over the whole island, up, down, left and right. You sink every cell you stand on, so you never count it twice. The number of cells you sank is the area. Then you fly on. An island that is gone will not be found again.', 'Samundar ke upar cell by cell udo. Zameen dikhe to utro aur poore island par chalo: upar, neeche, left, right. Jis cell par khade ho use duba do, taaki dobara na gino. Jitne cells dubaye wahi area. Phir aage udo. Jo island doob gaya woh dobara nahi milega.'),
+    map: [[tr('Land found', 'Zameen mili'), '<b class="ty">grid[r][c] == 1</b>'], [tr('Sink the cell', 'Cell duba do'), '<b class="tb">grid[r][c] = 0</b>'], [tr('Me + my four neighbours', 'Main + mere chaar padosi'), '<b class="tg">1 + area(...) · 4</b>']],
+    trick: tr('Sink the land <b>before</b> you look at the neighbours. Otherwise two cells call each other for ever.', 'Padosi dekhne se <b>pehle</b> zameen dubao. Warna do cells ek doosre ko hamesha bulate rahenge.'),
+    when: [tr('Groups of cells in a grid', 'Grid mein cells ke groups'), tr('Size of a connected part', 'Jude hue hisse ka size'), tr('Fill an area', 'Area bharna')],
+    trap: tr('counting <b>diagonal</b> cells. Two cells that touch only at a corner are two islands.', '<b>tirche</b> cells ginna. Sirf corner par chhune wale cells do alag islands hain.'),
+  },
+  legend: [['g', tr('Land', 'Zameen')], ['y', tr('This island', 'Yeh island')], ['a', tr('Water', 'Paani')], ['b', tr('Counted', 'Gin liya')]],
+  badge: (i) => ['LAND', i.g.flat().filter(Boolean).length],
+  ask: tr('How many cells has the island we just found?', 'Jo island abhi mila usme kitne cells hain?'),
+  inputs: [{ key: 'grid', label: tr('Rows of 0 and 1 (up to 6 × 8)', '0 aur 1 ki rows (6 × 8 tak)'), value: '0 0 1 0 0 1, 0 1 1 0 0 1, 0 1 0 0 0 0, 1 0 0 1 1 1' }],
+  parse: (r) => ({ g: table(r.grid, 'grid', 6, 8, 0, 1) }),
+  random() { const n = rand(5, 6); return { grid: times(rand(4, 5), () => times(n, () => (Math.random() < .48 ? 1 : 0)).join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .74 }, pace: 2500,
+  code: `
+int maxAreaOfIsland(int[][] grid) {
+    int best = 0;                                //@init
+    for (int r = 0; r < grid.length; r++)
+        for (int c = 0; c < grid[0].length; c++)
+            best = Math.max(best, area(grid, r, c)); //@find
+    return best;                                 //@done
+}
+
+int area(int[][] grid, int r, int c) {
+    if (r < 0 || c < 0 || r == grid.length || c == grid[0].length
+            || grid[r][c] == 0) return 0;        //@sink
+    grid[r][c] = 0;                              //@sink
+    return 1 + area(grid, r + 1, c) + area(grid, r - 1, c) //@sink
+             + area(grid, r, c + 1) + area(grid, r, c - 1); //@sink
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: 1.1, z: -.4 }), gone = new Set(), areas = []; let best = 0, win = [];
+    const scene = (isl = [], at, end) => [
+      ...B.cells((r, c) => { const k = `${r}_${c}`, i = isl.indexOf(k); return [i >= 0 ? null : g[r][c] ? null : '', end && win.includes(k) ? 'g' : gone.has(k) ? 'b' : g[r][c] ? 'g' : 'a', { h: gone.has(k) && !(end && win.includes(k)) ? .12 : g[r][c] ? .5 : .06, o: gone.has(k) && !(end && win.includes(k)) ? .45 : g[r][c] ? 1 : .35, ...(k === at ? { c: 'y' } : i >= 0 ? { told: 'y' } : {}) }]; }),
+      ...isl.map((k, i) => { const [r, c] = k.split('_').map(Number), [x, z] = B.at(r, c); return Text(`i${k}`, x, .62, z, i + 1, 'y', { size: .42, tell: true }); }),
+      Text('at', -5, 0, B.at(m - 1, 0)[1] + 1.5, 'AREAS', 'b', { w: 1.2 }), ...areas.map((v, i) => Box(`a${i}`, -3.7 + i * fit(areas.length, 9, 1), 0, B.at(m - 1, 0)[1] + 1.5, v, end && v === best ? 'g' : 'b', { w: fit(areas.length, 9, 1) - .12, h: .42, d: .6, note: true })),
+    ];
+    S.push({ s: scene(), v: { best: 0 }, l: 'init', c: 'n', t: tr('A sea with some islands', 'Samundar mein kuch islands'), m: tr('We fly over it row by row and look for land.', 'Row by row upar udte hain aur zameen dhoondte hain.') });
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) {
+      if (!g[r][c] || gone.has(`${r}_${c}`)) continue;
+      const isl = [], go = (a, b) => { const k = `${a}_${b}`; if (!g[a]?.[b] || isl.includes(k)) return; isl.push(k); go(a + 1, b); go(a - 1, b); go(a, b + 1); go(a, b - 1); }; go(r, c); const k = isl.length, more = k > best;
+      S.push({ s: scene(isl, `${r}_${c}`), v: { r, c, area: k, best: Math.max(best, k) }, e: `max(${chip(best, 'b')}, ${chip(k, 'y')}) = ${chip(Math.max(best, k), 'g')}`, l: ['find', 'sink'], c: more ? 'g' : 'b', ...Guess(k, k - 1 || 3, k + 1), t: tr(`An island of ${k}`, `${k} ka island`), m: more ? tr(`Found at row ${r}, column ${c}. The small numbers show our walk. It is a new record.`, `Row ${r}, column ${c} par mila. Chhote numbers hamari walk dikhate hain. Naya record.`) : tr(`Found at row ${r}, column ${c}. The record stays ${best}. Now we sink it.`, `Row ${r}, column ${c} par mila. Record ${best} hi hai. Ab ise duba do.`) });
+      if (more) { best = k; win = isl; } isl.forEach((q) => gone.add(q)); areas.push(k);
+    }
+    S.push({ s: scene([], null, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`The largest island has ${best} cell${best > 1 ? 's' : ''}`, `Sabse bada island ${best} cells ka hai`) : tr('No land at all: 0', 'Zameen hi nahi: 0'), m: tr(`${areas.length} island${areas.length === 1 ? '' : 's'} found. Each cell was visited once.`, `${areas.length} islands mile. Har cell ek baar dekha.`) });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('A new walk from each land cell', 'Har zameen cell se nayi walk'), big: 'O((m·n)²)', grow: (n) => n * n / 2, count({ g }) { const land = g.flat().filter(Boolean).length; return g.flat().length + land * land; } },
+  fast: { name: tr('Sink what you counted', 'Jo gina use dubao'), big: 'O(m · n)', grow: (n) => n, count: ({ g }) => g.flat().length },
+  why: tr('A cell that was sunk is never counted again.', 'Jo cell doob gaya woh dobara nahi gina jata.'),
+});
+</script>
+</body>
+</html>

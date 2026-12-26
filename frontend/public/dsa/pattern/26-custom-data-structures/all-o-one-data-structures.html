@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>All O'one Data Structure · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: "All O'one Data Structure", time: 'O(1) per call', space: 'O(n)',
+  problem: tr('Count words up and down. Tell at any time one with the highest and one with the lowest count.', 'Words ki ginti upar neeche karo. Kabhi bhi batao sabse zyada aur sabse kam ginti wala koi word.'),
+  idea: {
+    title: tr('Train with numbered wagons', 'Number wale dibbon ki train'),
+    story: tr('Each wagon has a number: the count. All words with this count sit in it. A plus sends a word one wagon ahead, a minus one back. If the wagon needed is missing, hang a new one right there. If a wagon is empty, take it out. So the lowest count is always the first wagon, the highest is always the last, and nobody ever has to search.', 'Har dibbe par number: ginti. Us ginti ke saare words usme baithte hain. Plus word ko ek dibba aage bhejta hai, minus ek peeche. Zaroori dibba na ho to wahin naya jodo. Dibba khaali ho to nikaal do. To sabse kam ginti hamesha pehla dibba, sabse zyada hamesha aakhri, aur dhoondna kabhi nahi.'),
+    map: [[tr('Wagon', 'Dibba'), tr('<b class="ta">node: count + words</b>', '<b class="ta">node: count + words</b>')], [tr('Which wagon is a word in?', 'Word kis dibbe mein?'), '<b class="ty">Map key → node</b>'], [tr('First and last wagon', 'Pehla aur aakhri dibba'), '<b class="tg">min, max</b>']],
+    trick: tr('A count changes only by <b>1</b>. So the new wagon is always the <b>neighbour</b>.', 'Ginti sirf <b>1</b> se badalti hai. To naya dibba hamesha <b>padosi</b>.'),
+    when: [tr('Counters that change by 1', '1 se badalne wale counters'), tr('Smallest and largest count at any time', 'Kabhi bhi sabse kam aur zyada ginti')],
+    trap: tr('leaving <b>empty</b> wagons in the train. Then the first one may have no word.', '<b>khaali</b> dibbe train mein chhodna. Phir pehle mein shayad word hi na ho.'),
+  },
+  legend: [['a', tr('Words in a wagon', 'Dibbe ke words')], ['y', tr('Changes wagon', 'Dibba badalta hai')], ['g', tr('Answer', 'Jawab')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('In which wagon does the word sit afterwards?', 'Uske baad word kis dibbe mein baitha hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: inc word, dec word, getMaxKey, getMinKey (up to 13)', 'Calls: inc word, dec word, getMaxKey, getMinKey (13 tak)'), value: 'inc tea, inc tea, inc sun, getMaxKey, getMinKey, inc tea, inc dog, dec tea, inc sun, dec dog, getMinKey', wide: true }],
+  parse(r) {
+    const w = [(v) => letters(v, 'Word', 1, 5)], q = calls(r.ops, 13, { inc: w, dec: w, getMaxKey: [], getMinKey: [] }), m = {};
+    for (const [o, k] of q) { if (o === 'inc') m[k] = (m[k] || 0) + 1; if (o === 'dec') { if (!m[k]) throw bad(`dec ${k}: this word is not there at that point.`, `dec ${k}: yeh word us waqt hai hi nahi.`); m[k]--; } } if (Object.keys(m).length > 5) throw bad('At most 5 different words.', 'Zyada se zyada 5 alag words.'); return { q };
+  },
+  random() { const p = shuffle(['tea', 'sun', 'dog', 'cat', 'bus']).slice(0, 4), m = {}, out = []; times(rand(9, 12), (i) => { const x = Math.random(), k = p[Math.min(3, Math.floor(Math.random() ** 1.5 * 4))]; if (i < 3 || x < .5) { m[k] = (m[k] || 0) + 1; out.push(`inc ${k}`); } else if (x < .75 && m[k]) { m[k]--; out.push(`dec ${k}`); } else out.push(x < .88 ? 'getMaxKey' : 'getMinKey'); }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.12, pitch: .24 }, pace: 2500,
+  code: `
+class AllOne {
+    static class Node {                          // a wagon
+        int count; Node prev, next;
+        Set<String> words = new LinkedHashSet<>();
+    }
+    Node head = new Node(), tail = new Node();   //@init
+    Map<String, Node> at = new HashMap<>();
+
+    public AllOne() { head.next = tail; tail.prev = head; } //@init
+
+    private void move(String key, int step) {
+        Node from = at.getOrDefault(key, head);  //@from
+        int count = from.count + step;           //@from
+        Node left = step > 0 ? from : from.prev, to = left; //@to
+        if (count > 0 && left.count != count) {  //@to
+            to = left.next;                      //@to
+            if (to == tail || to.count != count) { //@hang
+                Node n = new Node(); n.count = count; //@hang
+                n.prev = left; n.next = to;      //@hang
+                left.next = to.prev = n; to = n; //@hang
+            }
+        }
+        if (count > 0) { to.words.add(key); at.put(key, to); } //@sit
+        else at.remove(key);                     //@gone
+        from.words.remove(key);                  //@sit
+        if (from != head && from.words.isEmpty()) { //@empty
+            from.prev.next = from.next; from.next.prev = from.prev; //@empty
+        }
+    }
+    public void inc(String key) { move(key, 1); }
+    public void dec(String key) { move(key, -1); }
+    public String getMaxKey() {
+        return tail.prev == head ? "" : tail.prev.words.iterator().next(); //@max
+    }
+    public String getMinKey() {
+        return head.next == tail ? "" : head.next.words.iterator().next(); //@min
+    }
+}`,
+  run({ q }) {
+    const S = [], res = [], m = new Map(); let cars = [];
+    const scene = (key = null, o = {}) => { const all = [...new Set([...cars, ...(o.to ? [o.to] : [])])].sort((a, b) => a - b), n = Math.max(3, all.length), g = Math.min(2.5, 10 / n), x = (c) => X(all.indexOf(c), all.length, g), y = 1.15; return [
+      ...all.flatMap((c) => { const l = [...m].filter((e) => e[1] === c).map((e) => e[0]), born = !cars.includes(c); return [Box(`car${c}`, x(c), y - .32, 0, null, born ? 'g' : 'n', { w: g - .5, h: .26, d: 1, tell: born }), Text(`cn${c}`, x(c), y - .85, .3, `count ${c}`, 'm', { size: .34, tell: born }), ...l.map((k, i) => Box(`w${k}`, x(c), y + i * .52, 0, k, k === key ? 'y' : 'a', { w: g - .8, h: .46, d: .7, top: false, ...(k === o.hit ? { told: 'g' } : {}) }))]; }),
+      ...all.slice(1).flatMap((c, i) => (o.to ? [] : [Link(`f${c}`, [x(all[i]) + g / 2 - .24, y - .15, 0], [x(c) - g / 2 + .24, y - .15, 0], 'm', { line: true })])),
+      key && !m.has(key) && Box(`w${key}`, all.length ? x(all[0]) - (o.to === all[0] ? 0 : g) : 0, y + 2.1, 0, key, 'y', { w: g - .8, h: .46, d: .7, top: false }), key && o.to && m.has(key) && Link('go', `w${key}`, [x(o.to), y + .3, 0], 'g', { bend: 1, flow: true, tell: true }), ...Replies(res.map((v) => v || '""'), { z: 2.3 }),
+    ]; };
+    S.push({ s: scene(), v: { words: 0 }, l: 'init', c: 'n', t: tr('A train without wagons', 'Bina dibbon ki train'), m: tr('The wagons will always be ordered by their count.', 'Dibbe hamesha ginti ke order mein honge.') });
+    const refresh = () => { cars = [...new Set(m.values())].sort((a, b) => a - b); };
+    for (const [o, k] of q) {
+      if (o === 'inc' || o === 'dec') {
+        const f = m.get(k) || 0, c = f + (o === 'inc' ? 1 : -1), alone = [...m.values()].filter((v) => v === f).length === 1, born = c > 0 && !cars.includes(c);
+        S.push({ s: scene(k, { to: c || undefined }), v: { call: `${o}(${k})`, count: `${f} → ${c}` }, l: ['from', 'to', ...(born ? ['hang'] : []), c ? 'sit' : 'gone', ...(f && alone ? ['empty'] : [])], c: o === 'inc' ? 'g' : 'b', ...Guess(c || tr('Nowhere', 'Kahin nahi'), c + 1, f || c + 2), t: c ? tr(`${k} moves to wagon ${c}`, `${k} dibba ${c} mein`) : tr(`${k} has count 0 and leaves the train`, `${k} ki ginti 0, train se utarta hai`), m: !c ? tr('A count of 0 means that the word is not there.', 'Ginti 0 matlab word hai hi nahi.') : born && f && alone ? tr(`There was no wagon ${c}, so it is hung in. Wagon ${f} is empty and goes.`, `Dibba ${c} nahi tha, to joda. Dibba ${f} khaali, to hata.`) : born ? tr(`There was no wagon ${c}, so we hang one in right here.`, `Dibba ${c} nahi tha, to yahin ek joda.`) : f && alone ? tr(`Wagon ${c} is the neighbour. Wagon ${f} is empty now and goes.`, `Dibba ${c} padosi hai. Dibba ${f} ab khaali, to hata.`) : tr(`Wagon ${c} is there already.`, `Dibba ${c} pehle se hai.`) });
+        m.delete(k); if (c) m.set(k, c); refresh(); continue;
+      }
+      const max = o === 'getMaxKey', c = max ? cars.at(-1) : cars[0], r = c ? [...m].find((e) => e[1] === c)[0] : '', other = [...m].filter((e) => e[1] !== c).map((e) => e[0]).slice(-2);
+      S.push({ s: scene(null, { hit: r }), v: { call: `${o}()`, result: r || '""' }, l: max ? 'max' : 'min', c: 'g', ...(other.length ? Guess(r, ...other) : { ch: [] }), q: tr(`What does ${o} return?`, `${o} kya deta hai?`), t: r ? tr(`${o}() gives "${r}"`, `${o}() deta hai "${r}"`) : tr('No words: the answer is ""', 'Koi word nahi: jawab ""'), m: !r ? tr('The train has no wagon at all.', 'Train mein koi dibba hi nahi.') : max ? tr(`The last wagon has count ${c}. Any word in it is right.`, `Aakhri dibbe ki ginti ${c}. Usme ka koi bhi word sahi.`) : tr(`The first wagon has count ${c}. Any word in it is right.`, `Pehle dibbe ki ginti ${c}. Usme ka koi bhi word sahi.`) }); res.push(r);
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(res) }, l: 'init', c: 'g', t: tr('Neighbours were enough', 'Padosi hi kaafi the'), m: tr('Each call touched at most three wagons that hang next to each other.', 'Har call ne zyada se zyada teen saath ke dibbe chhue.') });
+    return S;
+  },
+  unit: tr('words looked at', 'words dekhe'),
+  slow: { name: tr('Compare all counters', 'Saare counters compare karo'), big: 'O(n)', grow: (n) => n, count({ q }) { const m = {}; let k = 0; q.forEach(([o, w]) => { if (o === 'inc') m[w] = (m[w] || 0) + 1; if (o === 'dec' && !--m[w]) delete m[w]; k += /^get/.test(o) ? Math.max(1, Object.keys(m).length) : 1; }); return k; } },
+  fast: { name: tr('Ordered wagons', 'Ordered dibbe'), big: 'O(1)', grow: () => 2, count: ({ q }) => q.length },
+  why: tr('Because a count moves by one only, order never has to be searched for.', 'Ginti sirf ek se hilti hai, isliye order kabhi dhoondna nahi padta.'),
+});
+</script>
+</body>
+</html>

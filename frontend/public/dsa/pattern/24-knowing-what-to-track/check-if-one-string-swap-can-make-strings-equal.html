@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Check if One String Swap Can Make Strings Equal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Check if One String Swap Can Make Strings Equal', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can one swap of two letters in one word make both words equal? No swap at all is fine too.', 'Kya ek word mein do letters ki ek adla-badli se dono words same ho sakte hain? Bina badle bhi chalega.'),
+  idea: {
+    title: tr('Exactly two mistakes, crosswise', 'Exactly do galtiyan, cross mein'),
+    story: tr('Lay both words under each other and compare place by place. A swap changes exactly two places. So if the words differ in one place only, a swap cannot help. In three places, it cannot repair all. It must be exactly two places, and then the letters must fit crosswise: what is missing here must stand there. Or the words are equal already, then there is nothing to do.', 'Dono words ek ke neeche ek rakho aur jagah by jagah compare. Swap exactly do jagah badalta hai. To sirf ek jagah alag ho to swap madad nahi karta. Teen jagah ho to sab theek nahi kar sakta. Exactly do jagah chahiye, aur letters cross mein fit: jo yahan kam hai woh wahan ho. Ya words pehle se same, tab kuch nahi karna.'),
+    map: [[tr('Places that differ', 'Alag jagahein'), '<b class="ty">first, second</b>'], [tr('A third one', 'Teesri'), '<b class="tr">return false</b>'], [tr('Crosswise', 'Cross mein'), '<b class="tg">a[i] = b[j], a[j] = b[i]</b>']],
+    trick: tr('Remember only the <b>places</b> of the differences. The swap itself is never made.', 'Sirf differences ki <b>jagah</b> yaad rakho. Swap karna hi nahi hai.'),
+    when: [tr('"At most one change"', '"Max ek badlaav"'), tr('Compare two texts', 'Do texts compare')],
+    trap: tr('exactly <b>one</b> difference is a no, although it looks almost equal.', 'exactly <b>ek</b> difference matlab nahi, chahe lagbhag same dikhe.'),
+  },
+  legend: [['g', tr('Same', 'Same')], ['r', tr('Different', 'Alag')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['LENGTH', i.a.length],
+  ask: tr('Same or different here?', 'Yahan same ya alag?'),
+  choices: [['Same', '', 'g'], ['Different', '', 'r']],
+  inputs: [{ key: 's1', label: tr('First word (up to 12)', 'Pehla word (12 tak)'), value: 'bank' }, { key: 's2', label: tr('Second word, equally long', 'Doosra word, utna hi lamba'), value: 'kanb' }],
+  parse(r) { const a = letters(r.s1, 'First word', 1, 12), b = letters(r.s2, 'Second word', 1, 12); if (a.length !== b.length) throw bad('Both words must be equally long.', 'Dono words barabar lambe hone chahiye.'); return { a, b }; },
+  random() { const w = [...['planet', 'garden', 'school', 'orange'][rand(0, 3)]], b = [...w], i = rand(0, 2), j = rand(3, 5); [b[i], b[j]] = [b[j], b[i]]; if (Math.random() < .4) b[rand(0, 5)] = 'x'; return { s1: w.join(''), s2: b.join('') }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 1900,
+  code: `
+boolean areAlmostEqual(String s1, String s2) {
+    int first = -1, second = -1;                 //@init
+    for (int i = 0; i < s1.length(); i++) {
+        if (s1.charAt(i) == s2.charAt(i)) continue; //@same
+        if (first < 0) first = i;                //@diff
+        else if (second < 0) second = i;         //@diff
+        else return false;                       //@third
+    }
+    if (first < 0) return true;                  //@equal
+    return second >= 0                           //@cross
+        && s1.charAt(first) == s2.charAt(second) //@cross
+        && s1.charAt(second) == s2.charAt(first); //@cross
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.25), D = []; let k = 0;
+    const scene = (i, cross, ok) => [
+      ...times(n).flatMap((j) => { const d = D.includes(j), t = i === j ? 'y' : d ? 'r' : j < k ? 'g' : 'n', o = { w: g - .16, h: .75, d: .6, top: false, o: j > (i ?? n) ? .55 : 1, ...(i === j ? { told: a[j] === b[j] ? 'g' : 'r' } : cross && d ? { told: ok ? 'g' : 'r' } : {}) }; return [Box(`a${j}`, X(j, n, g), 2.4, -.4, a[j], t, o), Box(`b${j}`, X(j, n, g), .6, -.4, b[j], t, o), !(cross && d) && (j < k || i === j) && Link(`l${j}`, [X(j, n, g), 2.38, -.4], [X(j, n, g), 1.4, -.4], a[j] === b[j] ? 'g' : 'r', { line: true, dash: a[j] !== b[j], ...(i === j ? { tell: true } : {}) })]; }),
+      ...(cross ? [Link('x1', [X(D[0], n, g), 2.35, -.4], [X(D[1], n, g), 1.4, -.4], a[D[0]] === b[D[1]] ? 'g' : 'r', { tell: true, bend: .01 }), Link('x2', [X(D[1], n, g), 2.35, -.4], [X(D[0], n, g), 1.4, -.4], a[D[1]] === b[D[0]] ? 'g' : 'r', { tell: true, bend: .01 })] : []),
+      Text('d', 0, 0, .8, `${D.length} DIFFERENT`, D.length ? 'r' : 'm', { size: .38, w: 2.5 }),
+    ];
+    S.push({ s: scene(), v: { different: 0 }, l: 'init', c: 'n', t: tr('Both words under each other', 'Dono words ek ke neeche ek'), m: tr('We compare place by place.', 'Jagah by jagah compare karte hain.') });
+    for (let i = 0; i < n; i++) { const same = a[i] === b[i], third = !same && D.length === 2; S.push({ s: scene(i), v: { i, different: D.length + (same ? 0 : 1) }, l: same ? 'same' : third ? 'third' : 'diff', c: same ? 'g' : 'r', p: same ? 0 : 1, t: same ? tr(`${a[i]} and ${b[i]}: same`, `${a[i]} aur ${b[i]}: same`) : tr(`${a[i]} and ${b[i]}: difference ${D.length + 1}`, `${a[i]} aur ${b[i]}: alag number ${D.length + 1}`), m: same ? tr('Nothing to do here.', 'Yahan kuch nahi karna.') : third ? tr('A third difference. One swap repairs only two places.', 'Teesra difference. Ek swap sirf do jagah theek karta hai.') : tr(`We remember place ${i}.`, `Jagah ${i} yaad rakho.`) }); k = i + 1; if (!same) D.push(i); if (third) break; }
+    let ok = !D.length; if (D.length === 2) { const [x, y] = D; ok = a[x] === b[y] && a[y] === b[x]; S.push({ s: scene(undefined, true, ok), v: { places: D.join(', ') }, l: 'cross', c: ok ? 'g' : 'r', q: tr('Do the letters fit crosswise?', 'Kya letters cross mein fit hain?'), ch: [['Yes', '', 'g'], ['No', '', 'r']], p: ok ? 0 : 1, t: ok ? tr('Crosswise it fits', 'Cross mein fit hai') : tr('Crosswise it does not fit', 'Cross mein fit nahi'), m: tr(`Above ${a[x]} and ${a[y]}, below ${b[x]} and ${b[y]}.`, `Upar ${a[x]} aur ${a[y]}, neeche ${b[x]} aur ${b[y]}.`) }); }
+    S.push({ s: scene(undefined, D.length === 2, ok), v: { answer: ok }, l: D.length > 2 ? 'third' : D.length ? 'cross' : 'equal', c: ok ? 'g' : 'r', t: ok ? tr('Yes, it works', 'Haan, ho sakta hai') : tr('No', 'Nahi'), m: D.length === 0 ? tr('The words are equal already.', 'Words pehle se same hain.') : D.length === 1 ? tr('Only one difference. A swap always changes two places.', 'Sirf ek difference. Swap hamesha do jagah badalta hai.') : D.length > 2 ? tr('Three or more differences are too many.', 'Teen ya zyada differences bahut hain.') : ok ? tr(`Swap places ${D[0]} and ${D[1]} in one word.`, `Ek word mein jagah ${D[0]} aur ${D[1]} badlo.`) : tr('Two differences, but with other letters.', 'Do differences, par letters alag.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare'),
+  slow: { name: tr('Try each swap', 'Har swap try'), big: 'O(n³)', grow: (n) => (n * n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1) * a.length) / 2) },
+  fast: { name: tr('Collect the differences', 'Differences jama karo'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 1 },
+  why: tr('One walk, and it stops at the third difference.', 'Ek walk, aur teesre difference par ruk jata hai.'),
+});
+</script>
+</body>
+</html>

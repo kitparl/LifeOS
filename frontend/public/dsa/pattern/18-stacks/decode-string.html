@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Decode String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Decode String', time: 'O(n + output)', space: 'O(n + output)',
+  problem: tr('3[ab] means ab three times, and it can be nested. Write the text out.', '3[ab] matlab ab teen baar, aur yeh nested ho sakta hai. Poora text likho.'),
+  idea: {
+    title: tr('Put your work aside', 'Kaam side mein rakho'),
+    story: tr('You are writing a letter, and it says: "now write the following 3 times". So you put your sheet aside, note the 3 on it, and take a clean sheet. When the small text is done, you go back to the sheet on top of the pile, and copy the small text 3 times onto it. If there was another order inside, another sheet lies on the pile. The last one put aside is the first one you take back.', 'Tum letter likh rahe ho, aur likha hai: "ab aage wala 3 baar likho". To apna page side mein rakhte ho, uspar 3 note karte ho, aur naya page lete ho. Chhota text ho gaya to pile ke upar wale page par wapas jaate ho, aur chhota text 3 baar copy karte ho. Andar ek aur order ho to ek aur page pile par. Jo aakhir mein rakha woh pehle wapas.'),
+    map: [[tr('Clean sheet: [', 'Naya page: ['), '<b class="ta">push(text, count)</b>'], [tr('Sheet done: ]', 'Page poora: ]'), '<b class="tg">old + text × count</b>'], [tr('A letter', 'Ek letter'), '<b class="ty">text += c</b>']],
+    trick: tr('Put <b>two things</b> aside: the text before the bracket and how often to repeat.', '<b>Do cheezein</b> side mein rakho: bracket se pehle ka text aur kitni baar repeat karna hai.'),
+    when: [tr('Instructions inside instructions', 'Order ke andar order'), tr('Go back to an unfinished job', 'Adhoore kaam par wapas jana'), tr('Brackets change the level', 'Brackets level badalte hain')],
+    trap: tr('reading only one digit. <b>12[a]</b> is twelve times: number = number × 10 + digit.', 'sirf ek digit padhna. <b>12[a]</b> barah baar hai: number = number × 10 + digit.'),
+  },
+  legend: [['a', tr('Put aside', 'Side mein rakha')], ['y', tr('Read now', 'Abhi padh rahe')], ['g', tr('Sheet now', 'Abhi ka page')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What do we do with the yellow part?', 'Peele hisse ka kya karein?'),
+  choices: [[tr('Keep it', 'Yaad rakho'), '', 'p'], [tr('Put the sheet aside', 'Page side mein rakho'), 'push', 'a'], [tr('Write it down', 'Likh do'), 'append', 'y'], [tr('Go back and repeat', 'Wapas jao, repeat'), 'pop', 'g']],
+  inputs: [{ key: 's', label: tr('Coded text (result up to 30 letters)', 'Coded text (result 30 letters tak)'), value: '2[a3[b]]cd' }],
+  parse(r) {
+    const s = r.s.trim(), solve = () => { let o = ''; while (i < s.length && s[i] !== ']') { const m = s.slice(i).match(/^(\d+)\[/); if (m) { i += m[0].length; const q = solve(); if (s[i++] !== ']' || !+m[1]) return null; o += +m[1] > 40 ? 'x'.repeat(99) : q == null ? 'x'.repeat(99) : q.repeat(+m[1]); } else if (/[a-z]/.test(s[i])) o += s[i++]; else return null; if (o.length > 60) return 'x'.repeat(61); } return o; }; let i = 0; const out = solve();
+    if (!s || s.length > 18 || out == null || i < s.length || out.length > 30) throw bad('Use a text like 2[a3[b]]cd, up to 18 letters long and 30 when written out.', 'Text aisa do: 2[a3[b]]cd, 18 letters tak, aur khol kar 30 tak.'); return { s };
+  },
+  random() { const w = () => times(rand(1, 2), () => 'abcde'[rand(0, 4)]).join(''); return { s: [`${rand(2, 3)}[${w()}${rand(2, 3)}[${w()}]]${w()}`, `${w()}${rand(2, 3)}[${w()}]${rand(2, 3)}[${w()}]`, `2[${rand(2, 3)}[${w()}]${w()}]`][rand(0, 2)] }; },
+  cam: { yaw: -.1, pitch: .42 }, pace: 2300,
+  code: `
+String decodeString(String s) {
+    Deque<StringBuilder> texts = new ArrayDeque<>(); //@init
+    Deque<Integer> counts = new ArrayDeque<>();
+    StringBuilder text = new StringBuilder();    //@init
+    int number = 0;
+    for (char c : s.toCharArray()) {
+        if (Character.isDigit(c)) {              //@num
+            number = number * 10 + (c - '0');    //@num
+        } else if (c == '[') {                   //@open
+            texts.push(text);                    //@open
+            counts.push(number);                 //@open
+            text = new StringBuilder();          //@open
+            number = 0;                          //@open
+        } else if (c == ']') {                   //@close
+            String part = text.toString();       //@close
+            text = texts.pop();                  //@close
+            text.append(part.repeat(counts.pop())); //@close
+        } else {
+            text.append(c);                      //@letter
+        }
+    }
+    return text.toString();                      //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], tok = s.match(/\d+|\[|\]|[a-z]+/g); let cur = '', num = 0, lv = 0;
+    const show = (t) => `"${t}"`, sheet = (t) => Math.max(1.3, t.length * .3 + .9);
+    const scene = (now, look) => [
+      ...Chars('c', tok, (v, i) => [i === now ? 'y' : 'n', { o: now != null && i < now ? .35 : 1 }]), Tile('sh', 2.6, -.7, 5.6, 1.3, 'g', { t: 'SHEET NOW' }), Box(`t${lv}`, 2.6, 0, -.7, show(cur), 'g', { w: Math.min(5.4, sheet(cur)), h: .5, d: .8, note: true }),
+      ...Pile('p', 'PUT ASIDE', st.map(([t, k, id], q) => [`t${id}`, `${show(t)}  then ${k} ×`, 'a', { note: true, ...(look === 'pop' && q === st.length - 1 ? { told: 'g' } : {}) }]), { x: -3, z: -.7, w: 4.4, most: 5 }),
+    ];
+    let next = 1; S.push({ s: scene(), v: { text: '""' }, l: 'init', c: 'n', t: tr('A clean sheet', 'Ek saaf page'), m: tr('We read the code from left to right and write on the green sheet.', 'Code left se right padhte hain aur hare page par likhte hain.') });
+    tok.forEach((c, i) => {
+      if (/\d/.test(c)) { S.push({ s: scene(i), v: { number: +c, text: show(cur) }, l: 'num', c: 'p', p: 0, t: tr(`Remember ${c}`, `${c} yaad rakho`), m: tr(`What comes in the next brackets must be written ${c} times.`, `Agle brackets mein jo aayega, use ${c} baar likhna hai.`) }); num = +c; return; }
+      if (c === '[') { S.push({ s: scene(i), v: { number: num, aside: st.length + 1 }, l: 'open', c: 'a', p: 1, t: tr(`Put ${show(cur)} aside with the ${num}`, `${show(cur)} ko ${num} ke saath side mein`), m: tr('A new job begins. We write on a clean sheet and come back later.', 'Naya kaam shuru. Saaf page par likhte hain aur baad mein wapas aayenge.') }); st.push([cur, num, lv]); cur = ''; num = 0; lv = next++; return; }
+      if (c === ']') { const [t, k] = st.at(-1), out = t + cur.repeat(k); S.push({ s: scene(i, 'pop'), v: { text: show(out), aside: st.length - 1 }, e: `${show(t)} + ${chip(k, 'p')} × ${chip(cur || '""', 'g')}`, l: 'close', c: 'g', p: 3, t: tr(`Back: write "${cur}" ${k} times`, `Wapas: "${cur}" ${k} baar likho`), m: tr(`The top sheet was put aside last. Now it says ${show(out)}.`, `Upar ka page sabse aakhir mein rakha tha. Ab uspar ${show(out)} hai.`) }); lv = st.pop()[2]; cur = out; return; }
+      S.push({ s: scene(i), v: { text: show(cur + c) }, l: 'letter', c: 'y', p: 2, t: tr(`Write ${c}`, `${c} likho`), m: tr(`The sheet says ${show(cur + c)} now.`, `Page par ab ${show(cur + c)} hai.`) }); cur += c;
+    });
+    S.push({ s: scene(), v: { answer: cur }, l: 'done', c: 'g', t: tr('All jobs are done', 'Saare kaam ho gaye'), m: tr(`The text is ${show(cur)}.`, `Text hai ${show(cur)}.`) });
+    return S;
+  },
+  unit: tr('letters handled', 'letters sambhale'),
+  slow: { name: tr('Replace the innermost again and again', 'Andar wala baar baar badlo'), big: 'O(d · output)', grow: (n) => n * n / 4, count({ s }) { let k = 0, t; do { t = s; k += s.length; s = s.replace(/(\d+)\[([a-z]*)\]/, (_, a, b) => b.repeat(a)); } while (t !== s); return k; } },
+  fast: { name: tr('Pile of sheets', 'Pages ki pile'), big: 'O(n + output)', grow: (n) => 2 * n, count: ({ s }, S) => s.length + S.at(-1).v.answer.length },
+  why: tr('The whole text is never read again from the start.', 'Poora text kabhi shuru se dobara nahi padha jata.'),
+});
+</script>
+</body>
+</html>

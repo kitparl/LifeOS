@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum One Bit Operations to Make Integers Zero · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum One Bit Operations to Make Integers Zero', time: 'O(bits)', space: 'O(1)',
+  problem: tr('Flip the last bit, or the bit left of the lowest 1. How few flips bring n to 0?', 'Last bit palto, ya sabse neeche wale 1 ke left ka bit. n ko 0 banane mein kam se kam kitne?'),
+  idea: {
+    title: tr('One single road to 0', '0 tak ek hi road'),
+    story: tr('Write down which numbers you can reach from each other. A surprise: there are only two moves, so all numbers lie on one road like stones in a row, and 0 is at one end. The answer is the number of your stone. Where is it? A single bit 2ᵏ alone lies on stone 2ᵏ⁺¹ − 1. If there are more ones behind it, you are not that far: go back by the stone number of the rest.', 'Likho kaunse number ek doosre tak pahunchte hain. Surprise: moves sirf do hain, to saare numbers ek road par pattharon ki tarah hain, ek end par 0. Jawab hai tumhare patthar ka number. Kahan hai? Akela bit 2ᵏ patthar 2ᵏ⁺¹ − 1 par. Uske peeche aur ones hain to itna door nahi: rest ke patthar number jitna peeche jao.'),
+    map: [[tr('Bit 2ᵏ alone', 'Akela bit 2ᵏ'), '<b class="ty">2ᵏ⁺¹ − 1</b>'], [tr('Next 1 behind it', 'Peeche ka agla 1'), tr('<b class="tr">walk back</b>', '<b class="tr">peeche jao</b>')], [tr('And the next one', 'Aur uske baad wala'), tr('<b class="tg">forward again</b>', '<b class="tg">phir aage</b>')]],
+    trick: tr('Plus, minus, plus, minus: one jump per <b>1-bit</b>.', 'Plus, minus, plus, minus: har <b>1-bit</b> par ek jump.'),
+    when: [tr('Gray code', 'Gray code'), tr('Neighbours differ in one bit', 'Padosi ek bit mein alag')],
+    trap: tr('greedy flipping without a plan. Each stone has just two neighbours, <b>one of them leads away</b>.', 'bina plan palatna. Har patthar ke do hi padosi, <b>ek door le jata hai</b>.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['g', 'n'], ['a', tr('Stones already passed', 'Paar kiye patthar')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('On which stone do we land?', 'Kis patthar par pahunchte hain?'),
+  inputs: [{ key: 'n', label: 'n (0 – 15)', value: '6' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 15) }; },
+  random() { return { n: String(rand(3, 15)) }; },
+  cam: { yaw: -.05, pitch: .26 }, pace: 2500,
+  code: `
+public int minimumOneBitOperations(int n) {
+    int stone = 0, sign = 1;              //@init
+    for (int k = 30; k >= 0; k--) {
+        if ((n >> k & 1) == 0) continue;
+        stone += sign * ((1 << (k + 1)) - 1); //@jump
+        sign = -sign;                     //@turn
+    }
+    return stone;                         //@done
+}`,
+  run({ n }) {
+    const S = [], w = Math.max(2, n.toString(2).length), N = 2 ** w, two = N > 8, cols = two ? 8 : N, g = 11.4 / cols, pat = times(N, (j) => j ^ (j >> 1)), goal = pat.indexOf(n), at = (j) => { const row = Math.floor(j / cols), c = row ? cols - 1 - (j % cols) : j % cols; return [X(c, cols, g), two ? 2.2 - row * 1.35 : 1.6]; }, bin = (v) => v.toString(2).padStart(w, '0');
+    const scene = (pos, o = {}) => [
+      ...pat.map((v, j) => Box(`s${j}`, at(j)[0], at(j)[1], 0, bin(v), j === pos ? 'y' : v === n && !o.hide ? 'g' : o.path && j < pos ? 'a' : 'n', { w: g - .22, h: .6, d: .5, top: false, ...(j === o.to ? { told: 'g' } : {}) })), ...pat.map((_, j) => Text(`i${j}`, at(j)[0], at(j)[1] - .32, .1, j, 'm', { size: .28 })), ...times(N - 1, (j) => Link(`r${j}`, `s${j}`, `s${j + 1}`, 'm', { line: true })),
+      o.to !== undefined && Link('go', `s${pos}`, `s${o.to}`, o.to > pos ? 'g' : 'r', { bend: .9, flow: true, tell: true }), ...Bits('n', n, w, { y: 3.9, z: -.3, tone: 'g', label: `n = ${n}`, draw: (p) => (p === o.bit ? { c: 'y' } : {}) }),
+    ];
+    S.push({ s: scene(0), v: { n, binary: bin(n) }, l: 'init', c: 'n', t: tr('One road through all patterns', 'Saare patterns ki ek road'), m: tr('Neighbouring stones differ by one allowed flip. Stone 0 is the pattern of 0, our goal.', 'Padosi patthar ek allowed flip se alag. Patthar 0 par pattern 0, wahi goal.') });
+    let pos = 0, sign = 1;
+    for (let k = w - 1; k >= 0; k--) {
+      const b = (n >> k) & 1; if (!b) continue; const step = 2 ** (k + 1) - 1, to = pos + sign * step, first = pos === 0 && sign === 1;
+      S.push({ s: scene(pos, { to, bit: k }), v: { bit: 2 ** k, jump: `${sign > 0 ? '+' : '−'}${step}`, stone: to }, e: `${chip(pos, 'y')} ${sign > 0 ? '+' : '−'} ${chip(step)} = ${chip(to, 'g')}`, l: ['jump', 'turn'], c: sign > 0 ? 'g' : 'r', ...Guess(to, ...[...new Set([pos - sign * step, sign > 0 ? to - 1 : to + 1])].filter((v) => v >= 0 && v !== to)), t: first ? tr(`Bit ${2 ** k} alone lies on stone ${to}`, `Akela bit ${2 ** k} patthar ${to} par`) : sign > 0 ? tr(`Bit ${2 ** k}: forward by ${step}`, `Bit ${2 ** k}: ${step} aage`) : tr(`Bit ${2 ** k}: back by ${step}`, `Bit ${2 ** k}: ${step} peeche`), m: first ? tr(`To switch this bit off, all ${step} patterns before it must be passed.`, `Yeh bit off karne ko pehle ke saare ${step} patterns paar karne hain.`) : sign > 0 ? tr('The last jump went back too far, since there is another 1.', 'Pichla jump zyada peeche gaya, kyunki ek aur 1 hai.') : tr('With this bit on we are already on the way to 0, so we stand nearer.', 'Yeh bit on hai matlab hum 0 ke raaste par hain, to paas khade hain.') });
+      pos = to; sign = -sign;
+    }
+    if (goal) S.push({ s: scene(goal, { path: true }), v: { stone: goal }, l: 'done', c: 'a', ch: [], t: tr(`Check: walk from stone ${goal} to 0`, `Check: patthar ${goal} se 0 tak chalo`), m: tr(`${times(Math.min(goal, 6), (i) => bin(pat[goal - i])).join(' → ')}${goal > 6 ? ' → …' : ''} → ${bin(0)}`, `Raasta: ${times(Math.min(goal, 6), (i) => bin(pat[goal - i])).join(' → ')}${goal > 6 ? ' → …' : ''} → ${bin(0)}`) });
+    S.push({ s: scene(goal, { path: true }), v: { answer: goal }, l: 'done', c: 'g', t: tr(`${goal} flip${goal === 1 ? '' : 's'}`, `${goal} flips`), m: tr('The road has no short cut, so this is the smallest number.', 'Road par koi short cut nahi, to yahi sabse kam.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Do all flips', 'Saare flips karo'), big: 'O(n)', grow: (n) => 2 * n, count: ({ n }) => Math.max(1, times(16, (j) => j ^ (j >> 1)).indexOf(n)) },
+  fast: { name: tr('Jump by bits', 'Bits se jump'), big: 'O(log n)', grow: (n) => Math.log2(n) + 1, count: ({ n }) => Math.max(1, n.toString(2).length) },
+  why: tr('For a billion the road is over a billion stones long, but there are only 30 bits.', 'Ek arab ke liye road arab se zyada patthar lambi, par bits sirf 30.'),
+});
+</script>
+</body>
+</html>

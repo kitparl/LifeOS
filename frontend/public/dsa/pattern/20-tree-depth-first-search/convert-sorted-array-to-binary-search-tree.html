@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Convert Sorted Array to Binary Search Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Convert Sorted Array to Binary Search Tree', time: 'O(n)', space: 'O(log n)',
+  problem: tr('Build a search tree from a sorted list, as flat as possible.', 'Sorted list se search tree banao, jitna flat ho sake.'),
+  idea: {
+    title: tr('Hold the necklace in the middle', 'Haar ko beech se pakdo'),
+    story: tr('Beads lie in a row, sorted by size. Take the row at the middle bead and lift it. Left and right hang two halves of the same length: that is why it is balanced. All smaller beads hang on the left: that is why it is a search tree. Now do the same with each half: take its middle and lift. Stop when nothing is left.', 'Moti ek row mein size ke order mein hain. Row ko beech wale moti se pakad kar uthao. Left aur right mein barabar aadhe latakte hain: isliye balanced. Saare chhote moti left mein: isliye search tree. Ab har aadhe ke saath wahi karo: beech pakdo, uthao. Kuch na bache to ruko.'),
+    map: [[tr('The bead to lift', 'Kaunsa moti uthana hai'), '<b class="ty">m = (lo + hi) / 2</b>'], [tr('Hangs on the left', 'Left mein latakta hai'), '<b class="ta">lo … m - 1</b>'], [tr('Hangs on the right', 'Right mein latakta hai'), '<b class="tb">m + 1 … hi</b>']],
+    trick: tr('The <b>middle</b> as the root makes both sides equally large. That is all it takes.', '<b>Beech</b> wala root ho to dono side barabar. Bas itna hi.'),
+    when: [tr('Balanced tree from sorted data', 'Sorted data se balanced tree'), tr('Halve again and again', 'Baar baar aadha karna')],
+    trap: tr('inserting the numbers <b>one by one</b>. Sorted input then gives one long line, no tree.', 'numbers ko <b>ek ek karke</b> daalna. Sorted input se ek lambi line banti hai, tree nahi.'),
+  },
+  legend: [['y', tr('Middle', 'Beech')], ['a', tr('Left half', 'Left aadha')], ['b', tr('Right half', 'Right aadha')], ['g', tr('In the tree', 'Tree mein')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Which number becomes the root of this part?', 'Is hisse ka root kaunsa number banega?'),
+  inputs: [{ key: 'nums', label: tr('Sorted different numbers (1 to 11)', 'Sorted alag numbers (1 se 11)'), value: '-10, -3, 0, 5, 9, 12, 20' }],
+  parse(r) { const a = ints(r.nums, 'nums', 1, 11, -9999, 9999); if (a.some((v, i) => i && v <= a[i - 1])) throw bad('The numbers must grow from left to right.', 'Numbers left se right badhne chahiye.'); return { a }; },
+  random: () => ({ nums: shuffle(times(30, (i) => i - 5)).slice(0, rand(5, 9)).sort((a, b) => a - b).join(', ') }),
+  cam: { yaw: -.06, pitch: .32 }, pace: 2400,
+  code: `
+TreeNode sortedArrayToBST(int[] nums) {
+    return build(nums, 0, nums.length - 1);      //@start,done
+}
+
+TreeNode build(int[] nums, int lo, int hi) {
+    if (lo > hi) return null;                    //@none
+    int m = (lo + hi) / 2;                       //@mid
+    TreeNode node = new TreeNode(nums[m]);       //@mid
+    node.left = build(nums, lo, m - 1);          //@half,none
+    node.right = build(nums, m + 1, hi);         //@half,none
+    return node;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, order = [], make = (lo, hi) => { if (lo > hi) return null; const m = (lo + hi) >> 1, q = { id: m, v: a[m] }; order.push({ q, lo, hi, m }); q.left = make(lo, m - 1); q.right = make(m + 1, hi); return q; }, root = make(0, n - 1), T = plant(root), g = fit(n, 11.5, 1.25);
+    const scene = (at) => { const { lo, hi, m } = order[at] || {}; return [
+      ...BinaryTree(T, (q) => { const k = order.findIndex((o) => o.q === q); return at == null || k < at ? ['g', { note: true }] : k === at ? ['y', { note: true, tell: true }] : null; }, (q) => ['m', order[at]?.q === q ? { tell: true } : {}], g, { y: .9 }),
+      ...a.map((v, i) => { const inside = at != null && i >= lo && i <= hi, used = order.slice(0, at ?? n).some((o) => o.m === i); return Box(`a${i}`, X(i, n, g), 0, 1.5, v, used ? 'g' : 'n', { w: g - .16, h: .45, d: .62, top: false, note: true, o: at === -1 || inside ? 1 : .3, ...(inside ? { told: i < m ? 'a' : i > m ? 'b' : 'y' } : {}) }); }),
+      at >= 0 && at != null && Tile('part', (X(lo, n, g) + X(hi, n, g)) / 2, 1.5, (hi - lo + 1) * g, 1, 'p'),
+    ]; };
+    S.push({ s: scene(-1), v: { n }, l: 'start', c: 'n', t: tr('A sorted row of numbers', 'Numbers ki sorted row'), m: tr('We lift it at the middle. Each number hangs right above its own place.', 'Beech se uthate hain. Har number apni jagah ke theek upar latakta hai.') });
+    order.forEach(({ q, lo, hi, m }, at) => {
+      const size = hi - lo + 1; S.push({ s: scene(at), v: { lo, hi, m }, e: size > 1 ? `(${lo} + ${hi}) / 2 = ${chip(m, 'y')}` : undefined, l: size > 1 ? ['mid', 'half'] : ['mid', 'none'], c: 'y', ...Pick(q.v, size > 1 ? a[lo === m ? hi : lo] : null, size > 2 ? a[hi] : null), t: size > 1 ? tr(`The middle is ${q.v}`, `Beech mein ${q.v} hai`) : tr(`${q.v} is alone`, `${q.v} akela hai`), m: size > 1 ? tr(`${m - lo} number${m - lo === 1 ? '' : 's'} go left, ${hi - m} go right.`, `${m - lo} number left, ${hi - m} right jate hain.`) : tr('A part with one number is a leaf.', 'Ek number wala hissa leaf hai.') });
+    });
+    const deep = Math.max(...T.map((q) => q.dep)) + 1;
+    S.push({ s: scene(null), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr(`${n} numbers on ${deep} level${deep > 1 ? 's' : ''}`, `${n} numbers, ${deep} levels`), m: tr('Read the tree from left to right: it is the sorted row again.', 'Tree ko left se right padho: wahi sorted row hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Insert one by one', 'Ek ek karke daalo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Lift at the middle', 'Beech se uthao'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each number is the middle of exactly one part.', 'Har number exactly ek hisse ka beech hota hai.'),
+});
+</script>
+</body>
+</html>

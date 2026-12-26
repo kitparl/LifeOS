@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Basic Calculator · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Basic Calculator', time: 'O(n)', space: 'O(n)',
+  problem: tr('Work out a text like 7-(2+(3-1)), with plus, minus and brackets.', '7-(2+(3-1)) jaisa text solve karo, plus, minus aur brackets ke saath.'),
+  idea: {
+    title: tr('A pocket calculator with a drawer', 'Drawer wala calculator'),
+    story: tr('Without brackets it is easy: keep one sum, and add each number with its sign. Now a bracket opens. You cannot finish the outer sum yet. So write it on a card, together with the sign in front of the bracket, put the card on the pile, and start again with 0. When the bracket closes, the inner sum is just one number. Take the top card: old sum plus sign times inner sum.', 'Brackets na hon to aasan: ek sum rakho, har number uske sign ke saath jodo. Ab bracket khulta hai. Bahar ka sum abhi poora nahi ho sakta. To use card par likho, bracket ke aage wale sign ke saath, pile par rakho, aur 0 se shuru karo. Bracket band hua to andar ka sum bas ek number hai. Upar ka card lo: purana sum + sign × andar ka sum.'),
+    map: [[tr('Sum on this level', 'Is level ka sum'), '<b class="tg">sum</b>'], [tr('Sign before the next number', 'Agle number ka sign'), '<b class="ty">sign = 1 / -1</b>'], [tr('Outer job on hold', 'Bahar ka kaam ruka'), '<b class="ta">push(sum, sign)</b>']],
+    trick: tr('Minus is not an operation. It is just a <b>sign for the next thing</b>, a number or a whole bracket.', 'Minus operation nahi hai. Bas <b>agli cheez ka sign</b> hai, number ho ya poora bracket.'),
+    when: [tr('Brackets of any depth', 'Kitne bhi andar brackets'), tr('Stop, solve something small, go on', 'Ruko, chhota solve karo, aage badho'), tr('Only plus and minus', 'Sirf plus aur minus')],
+    trap: tr('forgetting that a number may have <b>several digits</b>, and that "-(…" starts with a minus.', 'bhoolna ki number mein <b>kai digits</b> ho sakte hain, aur "-(…" minus se shuru hota hai.'),
+  },
+  legend: [['g', tr('Sum now', 'Abhi ka sum')], ['a', tr('Card on hold', 'Ruka hua card')], ['y', tr('Read now', 'Abhi padh rahe')]],
+  badge: (i) => ['PARTS', i.t.length],
+  ask: tr('What do we do with the yellow part?', 'Peele hisse ka kya karein?'),
+  choices: [[tr('Note the sign', 'Sign yaad rakho'), '', 'p'], [tr('Add it to the sum', 'Sum mein jodo'), 'sum += sign * n', 'y'], [tr('Card on the pile', 'Card pile par'), 'push', 'a'], [tr('Take the card back', 'Card wapas lo'), 'pop', 'g']],
+  inputs: [{ key: 's', label: tr('Numbers, + - and ( ) (up to 16 parts)', 'Numbers, + - aur ( ) (16 parts tak)'), value: '7-(2+(3-1))+4' }],
+  parse(r) {
+    const s = r.s.replace(/\s/g, ''), t = s.match(/\d+|[-+()]/g) || []; let i = 0;
+    const part = () => { if (t[i] === '(') { i++; const ok = sum(); return ok && t[i++] === ')'; } return /^\d{1,6}$/.test(t[i++] || ''); }, sum = () => { if (t[i] === '-') i++; if (!part()) return false; while (t[i] === '+' || t[i] === '-') { i++; if (!part()) return false; } return true; };
+    if (/\d\s+\d/.test(r.s) || t.join('') !== s || t.length > 16 || !sum() || i < t.length) throw bad('Use a correct text like 7-(2+3), with at most 16 numbers and signs.', 'Sahi text do, jaise 7-(2+3), zyada se zyada 16 numbers aur signs.'); return { t, s };
+  },
+  random() { const n = () => rand(1, 20), o = () => '+-'[rand(0, 1)]; return { s: [`${n()}${o()}(${n()}${o()}${n()})${o()}${n()}`, `(${n()}${o()}${n()})${o()}(${n()}${o()}${n()})`, `${n()}-(${n()}${o()}(${n()}-${n()}))`, `-(${n()}+${n()})${o()}${n()}`][rand(0, 3)] }; },
+  cam: { yaw: -.1, pitch: .42 }, pace: 2100,
+  code: `
+int calculate(String s) {
+    Deque<Integer> stack = new ArrayDeque<>();
+    int sum = 0, sign = 1, number = 0;     //@init
+    for (char c : s.toCharArray()) {
+        if (Character.isDigit(c)) {        //@num
+            number = number * 10 + (c - '0'); //@num
+            continue;                      //@num
+        }
+        sum += sign * number;              //@num
+        number = 0;                        //@num
+        if (c == '+') sign = 1;            //@sign
+        else if (c == '-') sign = -1;      //@sign
+        else if (c == '(') {               //@open
+            stack.push(sum);               //@open
+            stack.push(sign);              //@open
+            sum = 0;                       //@open
+            sign = 1;                      //@open
+        } else if (c == ')') {             //@close
+            sum = stack.pop() * sum + stack.pop(); //@close
+            sign = 1;                      //@close
+        }
+    }
+    return sum + sign * number;            //@done
+}`,
+  run({ t }) {
+    const S = [], st = []; let sum = 0, sign = 1, lv = 0, next = 1; const sg = (x) => (x > 0 ? '+' : '−');
+    const scene = (now, pop) => [
+      ...Chars('c', t, (v, i) => [i === now ? 'y' : 'n', { o: now != null && i < now ? .35 : 1 }]), Tile('sh', 2.7, -.7, 4.2, 1.3, 'g', { t: 'SUM NOW' }), Box(`t${lv}`, 2.7, 0, -.7, sum, 'g', { w: 1.9, h: .62, d: .8, top: false, note: true }), Text('sg', 4.4, .2, -.7, sg(sign), 'p', { size: .8 }),
+      ...Pile('p', 'ON HOLD', st.map(([a, b, id], q) => [`t${id}`, `${a} ${sg(b)} ( … )`, 'a', { note: true, ...(pop && q === st.length - 1 ? { told: 'g' } : {}) }]), { x: -2.8, z: -.7, w: 3.4, most: 5 }),
+    ];
+    S.push({ s: scene(), v: { sum, sign: '+' }, l: 'init', c: 'n', t: tr('The sum is 0, the sign is plus', 'Sum 0 hai, sign plus'), m: tr('We read from left to right, one part at a time.', 'Left se right padhte hain, ek ek hissa.') });
+    t.forEach((c, i) => {
+      if (c === '+' || c === '-') { const s2 = c === '+' ? 1 : -1; S.push({ s: scene(i), v: { sum, sign: sg(s2) }, l: 'sign', c: 'p', p: 0, t: tr(`${sg(s2)} belongs to the next thing`, `${sg(s2)} agli cheez ka hai`), m: t[i + 1] === '(' ? tr('Next comes a whole bracket. The sign will count for all of it.', 'Aage poora bracket hai. Sign uske sab par lagega.') : tr(`So the next number will be ${s2 > 0 ? 'added' : 'subtracted'}.`, `To agla number ${s2 > 0 ? 'judega' : 'ghatega'}.`) }); sign = s2; return; }
+      if (c === '(') { S.push({ s: scene(i), v: { sum: 0, sign: '+', cards: st.length + 1 }, l: 'open', c: 'a', p: 2, t: tr(`Card: ${sum} ${sg(sign)} ( … )`, `Card: ${sum} ${sg(sign)} ( … )`), m: tr('The outer sum has to wait. Inside the bracket we start with 0 again.', 'Bahar ka sum intezaar karega. Bracket ke andar phir 0 se shuru.') }); st.push([sum, sign, lv]); sum = 0; sign = 1; lv = next++; return; }
+      if (c === ')') { const [a, b] = st.at(-1), v = a + b * sum; S.push({ s: scene(i, true), v: { sum: v, cards: st.length - 1 }, e: `${chip(a, 'a')} ${sg(b)} ${chip(sum < 0 ? `(${sum})` : sum, 'g')} = ${chip(v, 'g')}`, l: 'close', c: 'g', p: 3, t: tr(`The bracket is just ${sum}`, `Bracket bas ${sum} hai`), m: tr(`We take the top card and go on with its sum: now ${v}.`, `Upar ka card lete hain aur uske sum se aage: ab ${v}.`) }); lv = st.pop()[2]; sum = v; sign = 1; return; }
+      const v = sum + sign * +c; S.push({ s: scene(i), v: { sum: v, sign: sg(sign) }, e: `${sum} ${sg(sign)} ${chip(c, 'y')} = ${chip(v, 'g')}`, l: 'num', c: 'y', p: 1, t: tr(`${sum} ${sg(sign)} ${c} is ${v}`, `${sum} ${sg(sign)} ${c} hai ${v}`), m: tr('The sign was noted before, so we only add.', 'Sign pehle hi yaad tha, bas jodna hai.') }); sum = v;
+    });
+    S.push({ s: scene(), v: { answer: sum }, l: 'done', c: 'g', t: tr(`The result is ${sum}`, `Result ${sum} hai`), m: tr('The pile is empty, so no job is on hold.', 'Pile khaali hai, koi kaam ruka nahi.') });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Solve the innermost bracket again and again', 'Andar wala bracket baar baar'), big: 'O(n²)', grow: (n) => n * n / 3, count({ s }) { let k = s.length; for (let t = s; /\(/.test(t);) { t = t.replace(/\([^()]*\)/, '0'); k += t.length; } return k; } },
+  fast: { name: tr('Pile of cards', 'Cards ki pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter is read once, however deep the brackets are.', 'Har letter ek baar padha jata hai, brackets kitne bhi andar hon.'),
+});
+</script>
+</body>
+</html>

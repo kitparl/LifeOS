@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bitwise ORs of Subarrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Bitwise ORs of Subarrays', time: 'O(n · 30)', space: 'O(n · 30)',
+  problem: tr('Take the OR of each piece of the list. How many different results are there?', 'List ke har tukde ka OR lo. Kitne alag results hain?'),
+  idea: {
+    title: tr('Lamps that stay on', 'Lamps jo on rehte hain'),
+    story: tr('A number is a row of lamps, its bits. OR switches lamps on, never off. Look at all pieces that end at the present number. If you make such a piece longer to the left, lamps can only come on. There are at most 30 lamps, so there are at most 31 different pictures, however many pieces there are! So keep only the set of these pictures and pass it on: OR each with the new number, and add the number itself.', 'Number lamps ki row hai, uske bits. OR lamps on karta hai, kabhi off nahi. Woh saare tukde dekho jo abhi wale number par khatam hote hain. Tukda left mein lamba karo to lamps sirf on ho sakte hain. Max 30 lamps, to max 31 alag pictures, tukde kitne bhi hon! To sirf in pictures ka set rakho aur aage do: har ek ko naye number se OR, aur khud number bhi jodo.'),
+    map: [[tr('Pieces that end here', 'Yahan khatam tukde'), '<b class="ta">now = {x} ∪ {x | y}</b>'], [tr('From the last place', 'Pichli jagah se'), '<b class="ty">y in before</b>'], [tr('All results', 'Saare results'), '<b class="tg">all.addAll(now)</b>']],
+    trick: tr('Many pieces, <b>few results</b>. Keep the results, not the pieces.', 'Bahut tukde, <b>kam results</b>. Results rakho, tukde nahi.'),
+    when: [tr('OR or AND over all pieces', 'Saare tukdon par OR ya AND'), tr('Values that only grow', 'Values jo sirf badhti hain')],
+    trap: tr('<b>now</b> and <b>all</b> are two sets. Only now is used for the next step.', '<b>now</b> aur <b>all</b> do sets hain. Agle step mein sirf now.'),
+  },
+  legend: [['y', tr('Number now', 'Yeh number')], ['a', tr('Ends here', 'Yahan khatam')], ['g', tr('New result', 'Naya result')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many different ORs end here?', 'Yahan kitne alag OR khatam hote hain?'),
+  inputs: [{ key: 'arr', label: tr('Numbers (up to 8, 0 to 63)', 'Numbers (8 tak, 0 se 63)'), value: '1, 2, 4, 6, 1' }],
+  parse: (r) => ({ a: ints(r.arr, 'Numbers', 1, 8, 0, 63) }),
+  random: () => ({ arr: randList(rand(4, 6), 1, 15).join(', ') }),
+  cam: { yaw: -.08, pitch: .2 }, pace: 2700,
+  code: `
+int subarrayBitwiseORs(int[] arr) {
+    Set<Integer> all = new HashSet<>();          //@init
+    Set<Integer> before = new HashSet<>();       //@init
+    for (int x : arr) {
+        Set<Integer> now = new HashSet<>();      //@own
+        now.add(x);                              //@own
+        for (int y : before) now.add(x | y);     //@join
+        all.addAll(now);                         //@all
+        before = now;                            //@all
+    }
+    return all.size();                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 9, 1.2), bits = Math.max(2, ...a.map((x) => x.toString(2).length)), all = new Set(); let before = [];
+    const lamp = (id, v, y, tone, o) => [...times(bits).map((b) => { const on = (v >> (bits - 1 - b)) & 1; return Ball(`${id}b${b}`, .6 + b * .62, y, -.4, on ? 1 : 0, on ? tone : 'n', { w: .54, h: .54, d: .5, note: true, o: on ? 1 : .4, ...o }); }), Text(`${id}t`, .6 + bits * .62 + .4, y + .12, -.4, v, tone, { size: .42, w: .8, ...o })];
+    const scene = (i, now = [], fresh = []) => { const dy = Math.min(.62, 2.6 / Math.max(1, now.length)), old = i === undefined ? [] : before; return [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 3.55, -.5, v, j === i ? 'y' : 'n', { w: g - .16, h: .6, d: .55, top: false, o: i !== undefined && j > i ? .5 : 1 })),
+      ...old.map((v, q) => Box(`o${v}`, -4.2, .95 + (old.length - 1 - q) * Math.min(.62, 2.6 / old.length), -.4, v, 'n', { w: 1, h: Math.min(.5, 2.4 / old.length), d: .5, top: false, note: true })), old.length && Text('bt', -4.2, .45, -.4, 'BEFORE', 'm', { size: .3, w: 1.3 }), i !== undefined && Text('or', -2.2, 1.6, -.4, `OR ${a[i]}`, 'y', { size: .46, w: 1.5 }),
+      ...now.flatMap((v, q) => lamp(`n${v}_`, v, .9 + (now.length - 1 - q) * dy, fresh.includes(v) ? 'g' : 'a', { tell: true })), Text('nt', .6 + (bits - 1) * .31, .45, -.4, i === undefined ? '' : 'NOW', 'a', { size: .3, w: 1 }),
+      ...[...all].sort((x, y) => x - y).map((v, q, l) => Box(`r${v}`, X(q, Math.max(6, l.length), Math.min(1, 10 / Math.max(6, l.length))) + .6, 0, 2, v, 'g', { w: Math.min(.88, 10 / Math.max(6, l.length) - .1), h: .46, d: .5, top: false, note: true })), Text('all', X(0, Math.max(6, all.size), Math.min(1, 10 / Math.max(6, all.size))) - .4, .1, 2, 'ALL', 'g', { size: .32, w: .8 }),
+    ]; };
+    S.push({ s: scene(), v: { all: 0 }, l: 'init', c: 'n', t: tr('Nothing collected yet', 'Abhi kuch jama nahi'), m: tr('For each place we find all ORs of the pieces that end there.', 'Har jagah ke liye wahan khatam tukdon ke saare OR.') });
+    a.forEach((x, i) => { const now = [...new Set([x, ...before.map((y) => x | y)])].sort((p, q) => q - p), fresh = now.filter((v) => !all.has(v)), k = now.length; S.push({ s: scene(i, now, fresh), v: { x, now: k, all: all.size + fresh.length }, l: ['own', 'join', 'all'], c: 'a', ...Guess(k, before.length + 1, k + 1), t: tr(`${k} different: ${now.join(', ')}`, `${k} alag: ${now.join(', ')}`), m: tr(`${i + 1} piece${i ? 's end' : ' ends'} here, but only ${k} result${k > 1 ? 's' : ''}. ${fresh.length ? `New: ${fresh.join(', ')}.` : 'None of them is new.'}`, `${i + 1} tukde yahan khatam, par sirf ${k} results. ${fresh.length ? `Naye: ${fresh.join(', ')}.` : 'Koi naya nahi.'}`) }); fresh.forEach((v) => all.add(v)); before = now; });
+    S.push({ s: scene(), v: { answer: all.size }, l: 'done', c: 'g', t: tr(`${all.size} different result${all.size > 1 ? 's' : ''}`, `${all.size} alag results`), m: tr(`From ${(n * (n + 1)) / 2} piece${n > 1 ? 's' : ''} of the list.`, `List ke ${(n * (n + 1)) / 2} tukdon se.`) });
+    return S;
+  },
+  unit: tr('ORs calculated', 'OR kiye'),
+  slow: { name: tr('OR of every piece', 'Har tukde ka OR'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Set of the results', 'Results ka set'), big: 'O(30 · n)', grow: (n) => Math.min(30, n / 2) * n, count({ a }) { let b = new Set(), k = 0; a.forEach((x) => { k += b.size + 1; b = new Set([x, ...[...b].map((y) => x | y)]); }); return k; } },
+  why: tr('For short lists there is little difference. For 50,000 numbers it is 1.5 million against 1.25 billion.', 'Chhoti list mein farak kam. 50,000 numbers par 15 lakh vs 125 crore.'),
+});
+</script>
+</body>
+</html>

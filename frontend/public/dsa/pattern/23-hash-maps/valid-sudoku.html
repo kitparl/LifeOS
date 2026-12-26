@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Sudoku · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Sudoku', time: 'O(81 · 9)', space: 'O(1)',
+  problem: tr('Is any digit twice in a row, a column or a 3 × 3 box? The board does not have to be solvable.', 'Kya koi digit kisi row, column ya 3 × 3 box mein do baar hai? Board solve hona zaroori nahi.'),
+  idea: {
+    title: tr('Each digit has 27 seats', 'Har digit ki 27 seats'),
+    story: tr('Take just one digit, for example all the fives. Each five occupies three things: its row, its column and its box. Put a tick on all three. If one of them already has a tick, two fives meet, and the board is wrong. Do that for the digits 1 to 9. The only hard part is the number of the box: rows 0 to 2 belong to the upper three boxes, and so on.', 'Ek digit lo, jaise saare 5. Har 5 teen cheezein leta hai: apni row, column aur box. Teeno par tick lagao. Kisi par pehle se tick ho to do 5 takra gaye, board galat. 1 se 9 tak har digit ke liye karo. Mushkil sirf box ka number: rows 0 se 2 upar ke teen boxes ki hain, aise hi aage.'),
+    map: [[tr('Row and column', 'Row aur column'), '<b class="ta">rows[r]</b>, <b class="tb">cols[c]</b>'], [tr('Number of the box', 'Box ka number'), '<b class="ty">r / 3 * 3 + c / 3</b>'], [tr('Tick already there', 'Tick pehle se'), '<b class="tr">return false</b>']],
+    trick: tr('<b>r / 3 * 3 + c / 3</b> numbers the boxes 0 to 8. Whole-number division does the work.', '<b>r / 3 * 3 + c / 3</b> boxes ko 0 se 8 number deta hai. Integer division sab karta hai.'),
+    when: [tr('No repeats in several groups', 'Kai groups mein repeat nahi'), tr('Check the rules, do not solve', 'Rules check karo, solve nahi')],
+    trap: tr('checking if it can be <b>solved</b>. Only the digits that are there count.', 'yeh dekhna ki <b>solve</b> hoga ya nahi. Sirf maujood digits dekhne hain.'),
+  },
+  legend: [['y', tr('This digit', 'Yeh digit')], ['g', tr('No clash', 'Takrav nahi')], ['r', tr('Clash', 'Takrav')]],
+  badge: (i) => ['FILLED', i.b.flat().filter((c) => c !== '.').length],
+  ask: tr('Do two of these meet in a row, column or box?', 'Kya inme se do ek row, column ya box mein hain?'),
+  choices: [['No clash', '', 'g'], ['Clash', '', 'r']],
+  inputs: [{ key: 'board', label: tr('9 rows with 9 characters, dots are empty', '9 rows, 9 characters, dot matlab khaali'), value: '53..7.... / 6..195... / .98....6. / 8...6...3 / 4..8.3..1 / 7...2...6 / .6....28. / ...419..5 / ....8..79', wide: true }],
+  parse(r) { const b = r.board.split('/').map((x) => [...x.trim()]); if (b.length !== 9 || b.some((x) => x.length !== 9 || x.some((c) => !/[1-9.]/.test(c)))) throw bad('Write 9 rows with 9 characters (1-9 or a dot), with / between them.', '9 rows likho, 9 characters (1-9 ya dot), beech mein /.'); return { b }; },
+  random() { const m = shuffle([...'123456789']), b = times(9, (r) => times(9, (c) => (Math.random() < .3 ? m[(r * 3 + Math.floor(r / 3) + c) % 9] : '.'))); if (Math.random() < .5) { const r = rand(0, 8), c = rand(0, 8); b[r][c] = m[rand(0, 8)]; } return { board: b.map((x) => x.join('')).join(' / ') }; },
+  cam: { yaw: -.08, pitch: .95 }, pace: 2100,
+  code: `
+boolean isValidSudoku(char[][] board) {
+    for (char d = '1'; d <= '9'; d++) {          //@digit
+        boolean[] rows = new boolean[9], cols = new boolean[9]; //@digit
+        boolean[] boxes = new boolean[9];        //@digit
+        for (int r = 0; r < 9; r++)
+            for (int c = 0; c < 9; c++) {
+                if (board[r][c] != d) continue;  //@look
+                int box = r / 3 * 3 + c / 3;     //@look
+                if (rows[r] || cols[c] || boxes[box]) //@test
+                    return false;                //@bad
+                rows[r] = cols[c] = boxes[box] = true; //@tick
+            }
+    }
+    return true;                                 //@done
+}`,
+  run({ b }) {
+    const S = [], size = .64, B = Board(9, 9, { size }), cells = times(81, (i) => [Math.floor(i / 9), i % 9]), done = new Set(); let clash = null;
+    const find = (d) => { const p = cells.filter(([r, c]) => b[r][c] === d); for (let j = 0; j < p.length; j++) for (let i = 0; i < j; i++) { const [r, c] = p[i], [x, y] = p[j]; if (r === x) return [p[i], p[j], 'row', r]; if (c === y) return [p[i], p[j], 'column', c]; if (Math.floor(r / 3) === Math.floor(x / 3) && Math.floor(c / 3) === Math.floor(y / 3)) return [p[i], p[j], 'box', Math.floor(r / 3) * 3 + Math.floor(c / 3)]; } return null; };
+    const scene = (d, bad2) => { const f = d ? cells.filter(([r, c]) => b[r][c] === d) : []; return [
+      ...times(9).map((k) => { const [x1, z1] = B.at(Math.floor(k / 3) * 3 + 1, (k % 3) * 3 + 1); return Tile(`b${k}`, x1, z1, size * 3 - .04, size * 3 - .04, k % 2 ? 'a' : 'p', { o: .5 }); }),
+      ...B.cells((r, c) => { const v = b[r][c], on = v === d, isBad = clash && clash.slice(0, 2).some(([x, y]) => x === r && y === c), lit = f.some(([x, y]) => x === r || y === c); return [v === '.' ? null : v, isBad ? 'r' : on ? 'y' : done.has(v) ? 'g' : lit ? 'a' : 'n', { h: v === '.' ? .05 : on ? .3 : .14, o: v === '.' ? (lit ? .35 : .25) : !d || on ? 1 : .55, ...(bad2 && bad2.slice(0, 2).some(([x, y]) => x === r && y === c) ? { told: 'r' } : on ? { told: 'g' } : {}) }]; }),
+      bad2 && Link('cl', `c${bad2[0].join('_')}`, `c${bad2[1].join('_')}`, 'r', { bend: .6, tell: true, line: true }),
+    ]; };
+    S.push({ s: scene(), v: { digit: '–' }, l: 'digit', c: 'n', t: tr('We go digit by digit', 'Digit by digit chalte hain'), m: tr('For each digit we tick rows, columns and boxes.', 'Har digit ke liye rows, columns aur boxes par tick.') });
+    for (const d of '123456789') { const n = b.flat().filter((c) => c === d).length, k = find(d); if (!n) continue; S.push({ s: scene(d, k), v: { digit: d, places: n }, l: k ? ['digit', 'look', 'test', 'bad'] : ['digit', 'look', 'test', 'tick'], c: k ? 'r' : 'g', p: k ? 1 : 0, t: k ? tr(`Two ${d}s in the same ${k[2]}`, `Ek hi ${k[2]} mein do ${d}`) : tr(`The ${d} is fine`, `${d} theek hai`), m: k ? tr(`Both are in ${k[2]} ${k[3]}: (${k[0].join(', ')}) and (${k[1].join(', ')}).`, `Dono ${k[2]} ${k[3]} mein: (${k[0].join(', ')}) aur (${k[1].join(', ')}).`) : tr(`${n} place${n > 1 ? 's' : ''}, all in different rows, columns and boxes.`, `${n} jagah, sab alag rows, columns aur boxes mein.`) }); if (k) { clash = k; break; } done.add(d); }
+    S.push({ s: scene(), v: { answer: !clash }, l: clash ? 'bad' : 'done', c: clash ? 'r' : 'g', t: clash ? tr('Not valid', 'Valid nahi') : tr('Valid', 'Valid'), m: clash ? tr('One clash is enough. We do not look at the other digits.', 'Ek takrav kaafi. Baaki digits nahi dekhte.') : tr('No digit meets itself. Whether it can be solved is another question.', 'Koi digit khud se nahi takraya. Solve hoga ya nahi, alag sawal hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs of cells', 'Cells ki saari jodi'), big: 'O(81²)', grow: (n) => (n * n) / 2, count: () => 3240 },
+  fast: { name: tr('Ticks for each digit', 'Har digit ke ticks'), big: 'O(81 · 9)', grow: (n) => 9 * n, count: () => 729 },
+  why: tr('The board always has 81 cells, so both are constant. With ticks for all digits at once 81 looks are enough.', 'Board hamesha 81 cells, to dono constant. Saare digits ke ticks ek saath rakho to 81 nazar kaafi.'),
+});
+</script>
+</body>
+</html>

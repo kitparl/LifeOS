@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of K Consecutive Bit Flips · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Number of K Consecutive Bit Flips', time: 'O(n)', space: 'O(n)',
+  problem: tr('A flip turns k neighbours at once. Make all lamps 1 with as few flips as possible, or say −1.', 'Ek flip k padosiyon ko ek saath palatta hai. Kam se kam flips mein sab 1 karo, ya −1 bolo.'),
+  idea: {
+    title: tr('The leftmost dark lamp decides', 'Sabse left wala bujha lamp'),
+    story: tr('Look at the leftmost lamp that is off. Everything left of it is fine and must not be touched. So only one flip can help it: the one that starts exactly here. There is no choice at all! Do it and go on. To save work, do not repaint k lamps each time. Just count how many flips still reach the present lamp. If their number is odd, the lamp shows the opposite.', 'Sabse left wala bujha lamp dekho. Uske left mein sab theek, chhuna nahi. To sirf ek flip madad kar sakta hai: jo exactly yahan se shuru ho. Koi choice hi nahi! Karo aur aage badho. Kaam bachane ke liye har baar k lamps mat palto. Bas gino kitne flips abhi is lamp tak pahunchte hain. Odd ho to lamp ulta dikhta hai.'),
+    map: [[tr('Flips reaching this lamp', 'Is lamp tak pahunchte flips'), '<b class="ty">active</b>'], [tr('Lamp looks off', 'Lamp off dikhta hai'), tr('<b class="tr">flip from here</b>', '<b class="tr">yahan se flip</b>')], [tr('Flip sticks out', 'Flip bahar nikle'), '<b class="tr">−1</b>']],
+    trick: tr('No choice means <b>greedy is right</b>.', 'Choice nahi matlab <b>greedy sahi hai</b>.'),
+    when: [tr('Flip or add on whole ranges', 'Poori range par flip ya add'), tr('The first problem has only one cure', 'Pehli problem ka ek hi ilaaj')],
+    trap: tr('really flipping k lamps each time. That is <b>n · k</b> steps.', 'har baar sach mein k lamps palatna. Yeh <b>n · k</b> steps hai.'),
+  },
+  legend: [['g', tr('On', 'On')], ['r', tr('Flip starts here', 'Flip yahan se')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Do we start a flip here?', 'Kya yahan se flip shuru karein?'),
+  inputs: [{ key: 'nums', label: tr('Lamps 0 or 1 (1 to 12)', 'Lamps 0 ya 1 (1 se 12)'), value: '0, 0, 0, 1, 0, 1, 1, 0', wide: true }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Lamps', 1, 12, 0, 1); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const n = rand(7, 11), k = rand(2, 3), a = times(n, () => 1); times(rand(2, 5), () => { const s = rand(0, n - k); for (let i = s; i < s + k; i++) a[i] = 1 - a[i]; }); return { nums: a.join(', '), k: String(k) }; },
+  cam: { yaw: -.09, pitch: .3 }, pace: 2300,
+  code: `
+public int minKBitFlips(int[] nums, int k) {
+    int n = nums.length, active = 0, flips = 0; //@init
+    boolean[] start = new boolean[n];     //@init
+    for (int i = 0; i < n; i++) {
+        if (i >= k && start[i - k]) active--; //@end
+        int shows = (nums[i] + active) % 2; //@look
+        if (shows == 1) continue;         //@fine
+        if (i + k > n) return -1;         //@stuck
+        start[i] = true;                  //@flip
+        active++; flips++;                //@flip
+    }
+    return flips;                         //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, g = fit(n, 11.2, 1.2), x = (i) => X(i, n, g), cur = [...a], starts = []; let flips = 0, fail = false;
+    const scene = (i, o = {}) => { const live = starts.filter((s) => s <= i && s + k > i); return [
+      ...cur.map((v, j) => Box(`v${j}`, x(j), .8, 0, v, j === i ? 'y' : v && j < i ? 'g' : v ? 'a' : 'n', { w: g - .16, h: v ? .95 : .45, d: .7, top: false, o: j <= i || i < 0 ? 1 : .75 })), ...a.map((v, j) => Text(`o${j}`, x(j), .1, .6, v, 'm', { size: .3 })), Text('ot', x(0) - g / 2 - .8, .1, .6, 'WAS', 'm', { size: .28 }),
+      ...starts.map((s, j) => Box(`f${s}`, x(s) + ((k - 1) / 2) * g, 2.15 + (j % 3) * .45, 0, `flip ${j + 1}`, live.includes(s) ? 'b' : 'n', { w: k * g - .1, h: .36, d: .5, top: false, o: live.includes(s) ? 1 : .3 })),
+      o.flip && Box(`f${i}`, x(i) + ((k - 1) / 2) * g, 2.15 + (starts.length % 3) * .45, 0, `flip ${starts.length + 1}`, 'r', { w: k * g - .1, h: .36, d: .5, top: false, tell: true }), o.stuck && Box('st', x(i) + ((k - 1) / 2) * g, 2.15, 0, 'too long', 'r', { w: k * g - .1, h: .36, d: .5, top: false, tell: true }),
+    ]; };
+    S.push({ s: scene(-1), v: { k, flips: 0 }, l: 'init', c: 'n', t: tr(`Each flip turns ${k} lamp${k > 1 ? 's' : ''} in a row`, `Har flip ${k} lagataar lamps palatta hai`), m: tr('We go from left to right and never look back.', 'Left se right jate hain, peeche kabhi nahi dekhte.') });
+    for (let i = 0; i < n && !fail; i++) {
+      const act = starts.filter((s) => s + k > i).length, ended = i >= k && starts.includes(i - k), off = !cur[i], no = i + k > n;
+      S.push({ s: scene(i, { flip: off && !no, stuck: off && no }), v: { i, active: act, was: a[i], shows: cur[i], flips: flips + (off && !no ? 1 : 0) }, e: `(${chip(a[i])} + ${chip(act, 'b')}) % 2 = ${chip(cur[i], cur[i] ? 'g' : 'r')}`, l: [...(ended ? ['end'] : []), 'look', !off ? 'fine' : no ? 'stuck' : 'flip'], c: !off ? 'g' : 'r', ch: [[tr('Flip', 'Flip')], [tr('Go on', 'Aage')], ...(no ? [[tr('Impossible', 'Impossible')]] : [])], p: !off ? 1 : no ? 2 : 0, t: !off ? tr('It is on: go on', 'On hai: aage') : no ? tr('Off, but no flip fits any more', 'Off, par ab koi flip fit nahi') : tr(`Off: flip ${i} to ${i + k - 1}`, `Off: ${i} se ${i + k - 1} palto`), m: !off ? act ? tr(`${act} flip${act > 1 ? 's' : ''} still reach${act > 1 ? '' : 'es'} it, and it was ${a[i]} at the start.`, `${act} flip abhi is tak pahunchte hain, aur shuru mein yeh ${a[i]} tha.`) : tr('No flip reaches it, it was on from the start.', 'Koi flip yahan tak nahi, shuru se on tha.') : no ? tr(`A flip needs ${k} places, only ${n - i} are left. So −1.`, `Flip ko ${k} jagah chahiye, sirf ${n - i} bachi. To −1.`) : tr('A flip further left would destroy finished lamps. So it must start here.', 'Aur left ka flip ready lamps bigaad dega. To yahin se shuru.') });
+      if (off && no) fail = true; else if (off) { starts.push(i); flips++; for (let j = i; j < i + k; j++) cur[j] = 1 - cur[j]; }
+    }
+    S.push({ s: scene(fail ? -1 : n), v: { answer: fail ? -1 : flips }, l: fail ? 'stuck' : 'done', c: fail ? 'r' : 'g', t: fail ? tr('Not possible: −1', 'Possible nahi: −1') : tr(`All on with ${flips} flip${flips === 1 ? '' : 's'}`, `${flips} flips mein sab on`), m: fail ? tr('Every flip was forced, so no other way could work either.', 'Har flip majboori thi, to koi aur tareeka bhi nahi chalta.') : tr('Every single flip was forced. So fewer are not possible.', 'Har flip majboori thi. To kam mein nahi ho sakta.') });
+    return S;
+  },
+  unit: tr('lamps touched', 'lamps chhue'),
+  slow: { name: tr('Really turn k lamps each time', 'Har baar k lamps palto'), big: 'O(n · k)', grow: (n) => (n * n) / 4, count: ({ a, k }, S) => a.length + k * S.filter((s) => [].concat(s.l).includes('flip')).length },
+  fast: { name: tr('Count active flips', 'Active flips gino'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('A flip costs one plus at its start and one minus at its end, however long it is.', 'Flip ka kharcha: start par ek plus, end par ek minus, chahe kitna bhi lamba.'),
+});
+</script>
+</body>
+</html>

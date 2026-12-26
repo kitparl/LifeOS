@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simplify Path · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Simplify Path', time: 'O(n)', space: 'O(n)',
+  problem: tr('Make the shortest form of a folder path. One dot stays here, two dots go one folder up.', 'Folder path ko sabse chhota banao. Ek dot yahin rehta hai, do dots ek folder upar.'),
+  idea: {
+    title: tr('Walking through folders', 'Folders mein ghoomna'),
+    story: tr('Follow the path like a person who walks through rooms. A name means: open the door and go one room further in. Two dots mean: go back through the door you came in last. One dot means: stand still. And two slashes are just a stutter. If you are outside already, going back does nothing. The rooms you are in at the end are the answer.', 'Path ko aise follow karo jaise koi kamron mein chal raha ho. Naam matlab: darwaza kholo aur ek kamra andar. Do dots matlab: jis darwaze se aakhir mein aaye wahan se wapas. Ek dot matlab: wahin khade raho. Aur do slash bas haklaahat hai. Pehle se bahar ho to wapas jaana kuch nahi karta. End mein jin kamron mein ho wahi answer.'),
+    map: [[tr('A name', 'Ek naam'), '<b class="ta">push(name)</b>'], [tr('Two dots', 'Do dots'), '<b class="tr">pop()</b>'], [tr('One dot, or nothing', 'Ek dot, ya kuch nahi'), tr('<b class="ty">skip</b>', '<b class="ty">chhodo</b>')]],
+    trick: tr('<b>Split at the slash</b> first. Then a double slash is only an empty part.', 'Pehle <b>slash par split</b> karo. Phir double slash bas ek khaali part hai.'),
+    when: [tr('Step in and step back', 'Andar jao, wapas aao'), tr('"Undo the last one"', '"Aakhri wala undo"'), tr('The rest of the stack is the answer', 'Bacha hua stack hi answer hai')],
+    trap: tr('treating <b>three dots</b> as something special. "..." is a normal folder name.', '<b>teen dots</b> ko special samajhna. "..." ek normal folder ka naam hai.'),
+  },
+  legend: [['a', tr('Folder we are in', 'Jis folder mein hain')], ['y', tr('Part now', 'Abhi ka part')], ['r', tr('We leave it', 'Isse nikle')]],
+  badge: (i) => ['PARTS', i.p.length],
+  ask: tr('What does the yellow part tell us?', 'Peela part kya kehta hai?'),
+  choices: [[tr('Go in', 'Andar jao'), 'push', 'a'], [tr('Go one up', 'Ek upar jao'), 'pop', 'r'], [tr('Do nothing', 'Kuch mat karo'), tr('skip', 'chhodo'), 'n']],
+  inputs: [{ key: 'path', label: tr('Path from the root (up to 9 parts)', 'Root se path (9 parts tak)'), value: '/home/./docs/../pics//cats/' }],
+  parse(r) { const s = r.path.trim(), p = s.split('/').slice(1); if (!/^\/[\w./]*$/.test(s) || p.length > 9 || s.length > 48) throw bad('Start with / and use up to 9 parts of letters, digits, dots and _.', '/ se shuru karo, 9 parts tak: letters, digits, dots aur _.'); return { s, p }; },
+  random() { const w = ['a', 'b', 'docs', 'home', '...', 'src']; return { path: `/${times(rand(5, 7), () => (Math.random() < .5 ? w[rand(0, 5)] : ['..', '.', ''][rand(0, 2)])).join('/')}/` }; },
+  cam: { yaw: -.12, pitch: .42 }, pace: 2100,
+  code: `
+String simplifyPath(String path) {
+    Deque<String> rooms = new ArrayDeque<>();  //@init
+    for (String part : path.split("/")) {
+        if (part.isEmpty() || part.equals(".")) //@skip
+            continue;                          //@skip
+        if (part.equals("..")) rooms.pollLast(); //@up
+        else rooms.addLast(part);              //@in
+    }
+    return "/" + String.join("/", rooms);      //@done
+}`,
+  run({ p }) {
+    const S = [], st = [], used = new Set(), n = p.length, g = fit(n, 12, 1.9), here = () => `/${st.map((i) => p[i]).join('/')}`;
+    const row = (now) => p.flatMap((t, i) => [Tile(`s${i}`, X(i, n, g), 2.1, g - .08, .9), !used.has(i) && Box(`c${i}`, X(i, n, g), 0, 2.1, t || ' ', i === now ? 'y' : 'n', { w: g - .16, h: .5, d: .66, o: now != null && i > now ? .6 : 1 })]);
+    const scene = (now, pop) => [...row(now), ...Pile('p', '/ (ROOT)', st.map((i, q) => [`c${i}`, p[i], 'a', pop && q === st.length - 1 ? { told: 'r' } : {}]), { x: -1.6, most: 6, w: 2.4 }), Text('here', 2.7, .5, -.6, here(), 'g', { size: .44, w: Math.min(6, here().length * .22) })];
+    S.push({ s: scene(), v: { here: '/' }, l: 'init', c: 'n', t: tr('We stand at the root', 'Hum root par khade hain'), m: tr(`The path has ${n} part${n > 1 ? 's' : ''} between the slashes. An empty box is a double slash or the end.`, `Path mein slashes ke beech ${n} parts hain. Khaali box double slash ya end hai.`) });
+    p.forEach((t, i) => {
+      const k = t === '..' ? 1 : t && t !== '.' ? 0 : 2, top = st.length ? p[st.at(-1)] : null, after = k === 0 ? [...st.map((x) => p[x]), t] : k === 1 ? st.slice(0, -1).map((x) => p[x]) : st.map((x) => p[x]);
+      S.push({ s: scene(i, k === 1), v: { part: `"${t}"`, here: `/${after.join('/')}` }, l: ['in', 'up', 'skip'][k], c: 'arn'[k], p: k, t: [tr(`Go into ${t}`, `${t} mein jao`), top ? tr(`Leave ${top}`, `${top} se nikle`) : tr('We are at the root already', 'Hum pehle se root par hain'), tr(t ? 'One dot: stay here' : 'Empty part: nothing to do', t ? 'Ek dot: yahin raho' : 'Khaali part: kuch nahi karna')][k], m: [tr('It goes on top of the pile. We are one folder deeper now.', 'Pile ke upar gaya. Ab hum ek folder aur andar hain.'), top ? tr('Two dots undo the last step in, so the top comes off.', 'Do dots aakhri kadam undo karte hain, isliye top hatta hai.') : tr('There is nothing above the root, so the two dots have no effect.', 'Root ke upar kuch nahi, isliye do dots ka asar nahi.'), t ? tr('A single dot means "this folder".', 'Akela dot matlab "yahi folder".') : tr('Several slashes count as one, and a slash at the end is not needed.', 'Kai slash ek hi gine jaate hain, aur end wala slash nahi chahiye.')][k] });
+      used.add(i); if (k === 0) { st.push(i); } else if (k === 1) st.pop();
+    });
+    S.push({ s: scene(), v: { answer: here() }, l: 'done', c: 'g', t: tr(`Short path: ${here()}`, `Chhota path: ${here()}`), m: tr('Read the pile from the bottom to the top, with one slash before each name.', 'Pile ko neeche se upar padho, har naam se pehle ek slash.') });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Cut out "name/.." again and again', '"naam/.." baar baar kaato'), big: 'O(n²)', grow: (n) => n * n / 4, count: ({ s, p }) => s.length * (1 + p.filter((t) => t === '..').length) },
+  fast: { name: tr('Pile of folders', 'Folders ki pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each part is looked at once. Going up only takes the top folder off.', 'Har part ek baar dekha jata hai. Upar jaana bas top folder hatana hai.'),
+});
+</script>
+</body>
+</html>

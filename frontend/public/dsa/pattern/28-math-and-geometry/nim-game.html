@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nim Game · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Nim Game', time: 'O(1)', space: 'O(1)',
+  problem: tr('A heap of n stones. You start, then take turns: 1, 2 or 3 stones each. Who takes the last stone wins. Can you win for sure?', 'n pattharon ka dher. Tum shuru karte ho, phir baari baari 1, 2 ya 3 patthar. Aakhri uthane wala jeeta. Kya tum pakka jeet sakte ho?'),
+  idea: {
+    title: tr('Leave your friend a bad number', 'Dost ko bura number do'),
+    story: tr('With 1, 2 or 3 stones you take all and win. With 4 you are lost: whatever you take, 1 to 3 are left and your friend takes them. So 4 is a bad number. With 5, 6 or 7 you can hand over exactly 4 to your friend. With 8 you cannot, you always leave 5 to 7. So every fourth number is bad. If your friend takes k, you take 4 − k.', '1, 2 ya 3 patthar par sab uthao aur jeeto. 4 par haar: jo bhi lo, 1 se 3 bachenge aur dost le jayega. To 4 bura number. 5, 6, 7 par dost ko bilkul 4 de sakte ho. 8 par nahi, hamesha 5 se 7 chhodoge. To har chautha number bura. Dost k le to tum 4 − k lo.'),
+    map: [[tr('Winning', 'Jeet'), tr('<b class="tg">some move leads to a bad number</b>', '<b class="tg">koi move bure number par</b>')], [tr('Losing', 'Haar'), tr('<b class="tr">all moves lead to good ones</b>', '<b class="tr">saare moves achhe par</b>')], [tr('Pattern', 'Pattern'), '<b class="ty">n % 4 == 0</b>']],
+    trick: tr('Solve <b>small cases by hand</b>, the pattern shows itself.', '<b>Chhote cases haath se</b> solve karo, pattern khud dikhta hai.'),
+    when: [tr('Two players, both play best', 'Do players, dono best khelein'), tr('Few possible moves', 'Kam moves')],
+    trap: tr('writing a DP or recursion. With n up to two billion it is far <b>too slow</b>.', 'DP ya recursion likhna. n do arab tak ho to bahut <b>slow</b>.'),
+  },
+  legend: [['g', tr('You win from here', 'Yahan se jeet')], ['r', tr('You lose from here', 'Yahan se haar')], ['y', tr('We look at this one', 'Isko dekhte hain')]],
+  badge: (i) => ['STONES', i.n],
+  ask: tr('Do you win if you start here?', 'Yahan se shuru karke jeetoge?'),
+  choices: [[tr('Win', 'Jeet'), null, 'g'], [tr('Lose', 'Haar'), null, 'r']],
+  inputs: [{ key: 'n', label: tr('Stones n (1 to 16)', 'Patthar n (1 se 16)'), value: '8' }],
+  parse(r) { return { n: int(r.n, 'n', 1, 16) }; },
+  random() { return { n: String(rand(4, 14)) }; },
+  cam: { yaw: -.06, pitch: .16 }, pace: 2100,
+  code: `
+public boolean canWinNim(int n) {
+    return n % 4 != 0;                    //@win
+}`,
+  run({ n }) {
+    const S = [], g = fit(n, 11, 1.15), at = (i) => X(i - 1, n, g), lose = (i) => i % 4 === 0;
+    const scene = (k, o = {}) => [...times(n, (q) => { const i = q + 1; return i <= k ? Box(`c${i}`, at(i), .4, 0, i, i === k && !o.end ? 'y' : lose(i) ? 'r' : 'g', { w: g - .14, h: .7, d: .6, top: false, ...(i === k && !o.end ? { told: lose(i) ? 'r' : 'g' } : {}) }) : Tile(`c${i}`, at(i), 0, g - .14, .6, 'n'); }), ...(k && !o.end ? times(Math.min(3, k), (q) => { const to = k - q - 1; return to ? Link(`m${q}`, [at(k), 1.15, 0], [at(to), 1.15, 0], 'n', { bend: .35 + q * .35, t: `−${q + 1}`, told: lose(to) ? 'g' : 'm' }) : Text('all', at(k), 1.45, 0, 'all!', 'y', { size: .4, tell: true }); }) : []), ...(o.game || []).map((c, i) => Ball(`s${i}`, X(i % 8, Math.min(8, n), 1.05), 2.2 + Math.floor(i / 8) * .85, 0, null, c, { w: .62, h: .62, d: .62 }))];
+    S.push({ s: scene(0, { game: times(n, () => 'n') }), v: { n }, l: 'win', c: 'n', t: tr(`${n} stones. We start with small heaps`, `${n} patthar. Chhote dher se shuru`), m: tr('For each heap size we ask: can the player whose turn it is win?', 'Har dher size par: jiski baari hai woh jeet sakta hai?') });
+    for (let k = 1; k <= Math.min(n, 12); k++) S.push({ s: scene(k), v: { stones: k, 'k % 4': k % 4 }, l: 'win', c: lose(k) ? 'r' : 'g', p: lose(k) ? 1 : 0, q: tr(`${k} stone${k > 1 ? 's' : ''}, your turn. Win or lose?`, `${k} patthar, tumhari baari. Jeet ya haar?`), t: lose(k) ? tr(`${k}: every move helps your friend`, `${k}: har move dost ki madad karta hai`) : k < 4 ? tr(`${k}: take all and win`, `${k}: sab uthao aur jeeto`) : tr(`${k}: take ${k % 4} and leave ${k - (k % 4)}`, `${k}: ${k % 4} lo aur ${k - (k % 4)} chhodo`), m: lose(k) ? tr(`You leave ${k - 1}, ${k - 2} or ${k - 3}. From each of these the next player wins.`, `Tum ${k - 1}, ${k - 2} ya ${k - 3} chhodte ho. Har ek se agla player jeetta hai.`) : k < 4 ? tr('Up to 3 stones go in one move.', '3 patthar tak ek move mein.') : tr(`Then your friend sits at the bad number ${k - (k % 4)}.`, `Ab dost bure number ${k - (k % 4)} par hai.`) });
+    const win = !lose(n), first = n % 4, tone = times(n, (i) => (i < first ? 'y' : Math.floor((i - first) / 4) % 2 ? 'b' : 'a'));
+    if (n > 4) S.push({ s: scene(n, { end: true, game: tone }), v: { n, groups: Math.floor(n / 4), rest: first }, l: 'win', c: 'y', ch: [], t: win ? tr(`Take the ${first} yellow, then groups of four`, `${first} peele lo, phir chaar ke groups`) : tr('Only full groups of four', 'Sirf chaar ke poore groups'), m: win ? tr('Your friend takes k, you take 4 − k. You close every group, also the last one.', 'Dost k le, tum 4 − k lo. Har group tum khatam karte ho, aakhri bhi.') : tr('You take k, your friend takes 4 − k and closes every group.', 'Tum k lo, dost 4 − k leta hai aur har group khatam karta hai.') });
+    S.push({ s: scene(n, { end: true, game: tone }), v: { 'n % 4': first, answer: win }, l: 'win', c: win ? 'g' : 'r', t: win ? tr(`${n} % 4 = ${first}: you win, true`, `${n} % 4 = ${first}: jeet, true`) : tr(`${n} % 4 = 0: you lose, false`, `${n} % 4 = 0: haar, false`), m: tr('One line of code, but only after you saw the pattern.', 'Code ki ek line, par pattern dekhne ke baad.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Fill win or lose for each n', 'Har n ke liye jeet haar bharo'), big: 'O(n)', grow: (n) => 3 * n, count: ({ n }) => 3 * n },
+  fast: { name: 'n % 4', big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('The pattern repeats after 4, so one division tells everything.', 'Pattern 4 ke baad repeat, to ek division sab bata deta hai.'),
+});
+</script>
+</body>
+</html>

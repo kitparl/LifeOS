@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Time Based Key-Value Store · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Time Based Key-Value Store', time: 'O(log n) per get', space: 'O(n)',
+  problem: tr('Store values with a time. get(key, t) gives the value that was valid at time t.', 'Values time ke saath rakho. get(key, t) woh value deta hai jo time t par chal rahi thi.'),
+  idea: {
+    title: tr('What was the price that day?', 'Us din price kya tha?'),
+    story: tr('A petrol station changes its price now and then and writes each change on a list: day 1: 90, day 4: 95. A customer asks: what did it cost on day 3? Nothing is written for day 3. So go back to the last change before it: day 1, 90. Since the list is already ordered by day, you need not read it from the front. Open it in the middle and halve it each time.', 'Petrol pump kabhi kabhi price badalta hai aur har change list mein likhta hai: day 1: 90, day 4: 95. Customer poochta hai: day 3 ko kitna tha? Day 3 ka kuch likha nahi. To usse pehle ka aakhri change: day 1, 90. List din ke order mein hai, to shuru se padhna nahi. Beech se kholo aur har baar aadha karo.'),
+    map: [[tr('List of one key', 'Ek key ki list'), '<b class="ta">map.get(key)</b>'], [tr('Last change up to t', 't tak ka aakhri change'), '<b class="tg">time ≤ t</b>'], [tr('No change before t', 't se pehle kuch nahi'), '<b class="tr">""</b>']],
+    trick: tr('Times arrive in order, so each list is <b>sorted for free</b>: binary search.', 'Times order mein aate hain, to har list <b>free mein sorted</b>: binary search.'),
+    when: [tr('Value valid at a moment', 'Kisi waqt ki valid value'), tr('Find the last entry up to x', 'x tak ki aakhri entry dhoondna')],
+    trap: tr('taking the <b>nearest</b> time. A value set later was not valid yet.', '<b>sabse paas</b> ka time lena. Baad mein set hui value tab chalti hi nahi thi.'),
+  },
+  legend: [['a', tr('Value from this time on', 'Is time se yeh value')], ['y', tr('We ask here', 'Yahan poocha')], ['g', tr('The answer', 'Jawab')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('What does get return?', 'get kya deta hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: set key value time, get key time (up to 12)', 'Calls: set key value time, get key time (12 tak)'), value: 'set foo bar 1, get foo 1, get foo 3, set foo cat 4, set joe dog 6, get foo 5, set foo sun 9, get foo 8, get joe 4, get foo 12', wide: true }],
+  parse(r) {
+    const w = (v) => letters(v, 'Word', 1, 5), t = (v) => int(v, 'Time', 1, 99), q = calls(r.ops, 12, { set: [w, w, t], get: [w, t] }), s = q.filter(([o]) => o === 'set');
+    if (s.some((c, i) => i && c[3] <= s[i - 1][3])) throw bad('The times of set must grow from call to call.', 'set ke times har call mein badhne chahiye.');
+    if (new Set(q.map((c) => c[1])).size > 3) throw bad('Use at most 3 different keys.', 'Zyada se zyada 3 alag keys.'); return { q };
+  },
+  random() { const k = ['foo', 'joe'], v = shuffle(['cat', 'dog', 'sun', 'red', 'bus', 'tea', 'map', 'pen']), out = []; let t = 0; times(rand(8, 11), (i) => { if (i < 2 || (Math.random() < .45 && v.length)) out.push(`set ${k[i === 0 ? 0 : rand(0, 1)]} ${v.pop()} ${t += rand(1, 4)}`); else out.push(`get ${k[rand(0, 1)]} ${rand(1, t + 3)}`); }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2400,
+  code: `
+class TimeMap {
+    record Entry(int time, String value) {}
+    Map<String, List<Entry>> map = new HashMap<>();  //@init
+
+    public void set(String key, String value, int timestamp) {
+        map.computeIfAbsent(key, k -> new ArrayList<>()) //@set
+           .add(new Entry(timestamp, value));        //@set
+    }
+    public String get(String key, int timestamp) {
+        List<Entry> list = map.getOrDefault(key, List.of()); //@get
+        int l = 0, r = list.size();                  //@get
+        while (l < r) {                              //@half
+            int mid = (l + r) / 2;                   //@half
+            if (list.get(mid).time() <= timestamp) l = mid + 1; //@half
+            else r = mid;                            //@half
+        }
+        return l == 0 ? "" : list.get(l - 1).value(); //@read
+    }
+}`,
+  run({ q }) {
+    const S = [], keys = [...new Set(q.map((c) => c[1]))], all = [...new Set(q.map((c) => c.at(-1)))], L = TimeLine([0, ...all, Math.max(...all) + 2], 10), end = Math.max(...all) + 2, map = new Map(keys.map((k) => [k, []])), res = [], y = (k) => .3 + (keys.length - 1 - keys.indexOf(k)) * 1.15;
+    const scene = (o = {}) => [
+      ...keys.flatMap((k) => { const l = map.get(k); return [Text(`k${k}`, -5.9, y(k) + .15, 0, k, k === o.key ? 'y' : 'm', { size: .4 }), Tile(`r${k}`, 0, 0, 10.6, .7, 'n', { y: y(k) - .04 }), ...l.map(([t, v], i) => { const to = l[i + 1]?.[0] ?? end, w = L.x(to) - L.x(t); return Box(`${k}${t}`, (L.x(t) + L.x(to)) / 2, y(k), 0, v, 'a', { w: w - .08, h: .55, d: .5, top: false, o: !o.key || o.key === k ? 1 : .35, ...(o.key === k && t === o.hit ? { told: 'g' } : {}) }); })]; }),
+      ...L.axis(.85), o.ask && Pin('ask', L.x(o.ask), y(o.key) + .62, 0, `t = ${o.ask}`, 'y'),
+      o.fresh && Box(`${o.key}${o.fresh[0]}`, (L.x(o.fresh[0]) + L.x(end)) / 2, y(o.key) + .6, 0, o.fresh[1], 'g', { w: L.x(end) - L.x(o.fresh[0]) - .08, h: .5, d: .5, top: false, tell: true }), ...Replies(res.map((s) => s || '""'), { z: 2.6 }),
+    ];
+    S.push({ s: scene(), v: { keys: 0 }, l: 'init', c: 'n', t: tr('One line of time per key', 'Har key ki ek time line'), m: tr('A value is valid from its time until the next one of the same key.', 'Value apne time se usi key ki agli value tak chalti hai.') });
+    for (const [o, k, a, b] of q) {
+      const l = map.get(k);
+      if (o === 'set') { S.push({ s: scene({ key: k, fresh: [b, a] }), v: { call: `set(${k}, ${a}, ${b})` }, l: 'set', c: 'y', ch: [], t: tr(`From time ${b} on, ${k} is "${a}"`, `Time ${b} se ${k} hai "${a}"`), m: l.length ? tr(`"${l.at(-1)[1]}" stays in the list, but ends at ${b}. The new one goes to the back.`, `"${l.at(-1)[1]}" list mein rehti hai, par ${b} par khatam. Nayi peeche judti hai.`) : tr(`The first value of ${k}.`, `${k} ki pehli value.`) }); l.push([b, a]); continue; }
+      const hit = l.filter(([t]) => t <= a).at(-1), later = l.find(([t]) => t > a), r = hit ? hit[1] : '';
+      S.push({ s: scene({ key: k, ask: a, hit: hit?.[0] }), v: { call: `get(${k}, ${a})`, result: r || '""' }, l: ['get', 'half', 'read'], c: hit ? 'g' : 'r', ...Guess(r || '""', ...[...l.map((e) => e[1]).filter((v) => v !== r).slice(-1), ...(hit ? ['""'] : l.length ? [] : ['null'])]), t: tr(`${k} at time ${a}: ${r ? `"${r}"` : 'nothing'}`, `Time ${a} par ${k}: ${r ? `"${r}"` : 'kuch nahi'}`), m: hit ? later ? tr(`Set at ${hit[0]}. "${later[1]}" comes only at ${later[0]}, too late.`, `${hit[0]} par set hui. "${later[1]}" to ${later[0]} par aati hai, der se.`) : tr(`Set at ${hit[0]}, and nothing newer since.`, `${hit[0]} par set hui, uske baad kuch naya nahi.`) : l.length ? tr(`The first value comes only at ${l[0][0]}.`, `Pehli value to ${l[0][0]} par aati hai.`) : tr('This key has never been set.', 'Yeh key kabhi set hi nahi hui.') }); res.push(r);
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(res) }, l: 'init', c: 'g', t: tr('Every value kept its place in time', 'Har value apne time par rahi'), m: tr('Each get halves the list of one key until the last entry up to t is left.', 'Har get ek key ki list aadhi karta jata hai, jab tak t tak ki aakhri entry bache.') });
+    return S;
+  },
+  unit: tr('entries looked at', 'entries dekhi'),
+  slow: { name: tr('Read the list from the front', 'List shuru se padho'), big: 'O(n)', grow: (n) => n, count({ q }) { const m = {}; let s = 1; q.forEach(([o, k]) => { if (o === 'set') m[k] = (m[k] || 0) + 1; else s += m[k] || 0; }); return s; } },
+  fast: { name: tr('Halve the list', 'List aadhi karte jao'), big: 'O(log n)', grow: (n) => Math.log2(n) + 1, count({ q }) { const m = {}; let s = 1; q.forEach(([o, k]) => { if (o === 'set') m[k] = (m[k] || 0) + 1; else s += m[k] ? Math.floor(Math.log2(m[k])) + 1 : 0; }); return s; } },
+  why: tr('200,000 entries need only 18 looks.', '200,000 entries mein sirf 18 baar dekhna.'),
+});
+</script>
+</body>
+</html>

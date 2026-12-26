@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Single Number III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Single Number III', time: 'O(n)', space: 'O(1)',
+  problem: tr('All numbers are there twice, except two that are alone. Find both without extra memory.', 'Saare numbers do baar, sirf do akele. Bina extra memory ke dono dhoondo.'),
+  idea: {
+    title: tr('Two rooms, one door question', 'Do rooms, darwaze par ek sawal'),
+    story: tr('XOR of all numbers cancels the twins. What remains is a mix of the two singles, p ^ q. We cannot unmix it. But each 1 in it is a place where p and q are different. Take one such place as a door question: "Is this lamp on in you?" p and q go into different rooms. Twins always go into the same room and cancel there. So in each room one single is left.', 'Saare numbers ka XOR twins cancel karta hai. Bachta hai dono akelon ka mix, p ^ q. Isse alag nahi kar sakte. Par isme har 1 woh jagah hai jahan p aur q alag hain. Aisi ek jagah ko darwaze ka sawal banao: "Tumme yeh lamp on hai?" p aur q alag rooms mein. Twins hamesha same room mein, wahan cancel. To har room mein ek akela bachta hai.'),
+    map: [[tr('Mix of both', 'Dono ka mix'), '<b class="ty">mix = p ^ q</b>'], [tr('Door question', 'Darwaze ka sawal'), '<b class="ta">bit = mix &amp; −mix</b>'], [tr('Two rooms', 'Do rooms'), '<b class="tg">XOR, XOR</b>']],
+    trick: tr('Split so that the singles are <b>separated</b> and twins stay <b>together</b>.', 'Aise baanto ki akele <b>alag</b> hon aur twins <b>saath</b>.'),
+    when: [tr('Two without a partner', 'Do bina partner'), tr('Turn a problem into two easy ones', 'Ek problem ko do aasaan mein todna')],
+    trap: tr('asking about a lamp that is <b>0</b> in the mix. Then both singles land in the same room.', 'mix mein <b>0</b> wala lamp poochna. Phir dono akele same room mein.'),
+  },
+  legend: [['a', tr('Lamp on', 'Lamp on')], ['b', tr('Lamp off', 'Lamp off')], ['r', tr('Twins cancel', 'Twins cancel')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Into which room does this number go?', 'Yeh number kis room mein jayega?'),
+  inputs: [{ key: 'nums', label: tr('All twice, exactly two once (0 to 63, up to 10)', 'Sab do baar, exactly do akele (0 se 63, 10 tak)'), value: '5, 9, 12, 9, 6, 5, 20, 12', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 2, 10, 0, 63), c = [...countOf(a).values()]; if (c.filter((v) => v === 1).length !== 2 || c.some((v) => v > 2)) throw bad('Exactly two numbers must be alone, all others there twice.', 'Exactly do numbers akele, baaki sab do baar.'); return { a }; },
+  random() { const p = shuffle(times(31, (i) => i + 1)).slice(0, 5); return { nums: shuffle([...p, ...p.slice(2)]).join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2300,
+  code: `
+public int[] singleNumber(int[] nums) {
+    int mix = 0;
+    for (int v : nums) mix ^= v;          //@mix
+    int bit = mix & -mix;  // lowest 1    //@bit
+    int on = 0, off = 0;                  //@rooms
+    for (int v : nums) {
+        if ((v & bit) != 0) on ^= v;      //@on
+        else off ^= v;                    //@off
+    }
+    return new int[]{on, off};            //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, w = Math.max(3, Math.max(...a).toString(2).length), mix = a.reduce((x, v) => x ^ v, 0), low = Math.log2(mix & -mix), g = fit(n, 11, 1.15), room = [[], []]; let done = 0;
+    const scene = (o = {}) => [
+      ...a.map((v, i) => (i < done ? null : Box(`v${i}`, X(i, n, g), 3.2, -.4, v, i === o.now ? 'y' : 'n', { w: g - .2, h: .7, d: .6 }))),
+      ...(o.mix ? Bits('m', mix, w, { y: o.rooms ? 2.1 : 1.8, z: -.2, tone: 'y', label: 'mix', gap: .8, worth: !o.rooms, draw: (p) => (p === low && o.bit ? { told: 'g', c: o.rooms ? 'g' : 'y' } : o.fresh ? { tell: true } : o.rooms ? { o: .4 } : {}) }) : []),
+      ...(o.rooms ? [0, 1].flatMap((k) => { const x = k ? 3 : -3, l = room[k], alive = l.filter((i) => !l.some((j) => j !== i && a[j] === a[i])); return [Tile(`R${k}`, x, .9, 5.3, 2, k ? 'b' : 'a'), Text(`Rt${k}`, x, -.02, 2.4, k ? `lamp ${2 ** low} off` : `lamp ${2 ** low} on`, k ? 'b' : 'a', { size: .36 }), ...l.map((i, j) => Box(`v${i}`, x + X(j, Math.max(4, l.length), Math.min(1.05, 5 / Math.max(4, l.length))), 0, .8, a[i], alive.includes(i) ? (o.end ? 'g' : k ? 'b' : 'a') : 'r', { w: Math.min(.85, 5 / Math.max(4, l.length) - .1), h: .7, d: .6, top: false, o: alive.includes(i) ? 1 : .25 }))]; }) : []),
+      o.to !== undefined && Link('go', `v${o.now}`, [o.to ? 3 : -3, .8, .8], o.to ? 'b' : 'a', { bend: .4, flow: true, tell: true }),
+    ];
+    const [p, q] = [...countOf(a)].filter(([, c]) => c === 1).map(([v]) => v), ones = bitsOf(mix, w).filter(Boolean).length;
+    S.push({ s: scene(), v: { numbers: n }, l: 'mix', c: 'n', t: tr('Twins, and two singles', 'Twins, aur do akele'), m: tr('One XOR over everything is not enough, there are two of them.', 'Sab par ek XOR kaafi nahi, kyunki akele do hain.') });
+    S.push({ s: scene({ mix: true, fresh: true }), v: { mix }, e: `${chip(p, 'a')} ^ ${chip(q, 'b')} = ${chip(mix, 'y')}`, l: 'mix', c: 'y', ...Pick(tr('A mix of both singles', 'Dono akelon ka mix'), tr('The first single', 'Pehla akela'), tr('0', 'Zero (0)')), q: tr('We XOR all numbers. What is left?', 'Saare numbers ka XOR. Kya bachta hai?'), t: tr(`XOR of all: ${mix}`, `Sabka XOR: ${mix}`), m: tr('The twins cancel. Each 1 marks a place where the two singles differ.', 'Twins cancel. Har 1 woh jagah jahan dono akele alag hain.') });
+    S.push({ s: scene({ mix: true, bit: true }), v: { mix, bit: 2 ** low }, l: 'bit', c: 'g', ...Guess(tr(`Lamp ${2 ** low}`, `Lamp ${2 ** low} lo`), ...bitsOf(mix, w).flatMap((b, i) => (b ? [] : [tr(`Lamp ${2 ** (w - 1 - i)}`, `Lamp ${2 ** (w - 1 - i)} lo`)])).slice(0, 2)), q: tr('Which lamp separates the two singles?', 'Kaunsa lamp dono akelon ko alag karta hai?'), t: tr(`Door question: is lamp ${2 ** low} on?`, `Darwaze ka sawal: lamp ${2 ** low} on hai?`), m: ones > 1 ? tr(`Any of the ${ones} ones would do. The lowest is easy to get: mix & −mix.`, `${ones} ones mein se koi bhi chalega. Sabse neeche wala aasaan: mix & −mix.`) : tr('It is the only place where they differ.', 'Yahi ek jagah jahan alag hain.') });
+    a.forEach((v, i) => { const k = (v >> low) & 1 ? 0 : 1, twin = room[k].some((j) => a[j] === v); S.push({ s: scene({ mix: true, bit: true, rooms: true, now: i, to: k }), v: { v, binary: v.toString(2).padStart(w, '0'), on: room[0].reduce((x, j) => x ^ a[j], k ? 0 : v), off: room[1].reduce((x, j) => x ^ a[j], k ? v : 0) }, l: ['rooms', k ? 'off' : 'on'], c: twin ? 'r' : k ? 'b' : 'a', ch: [[tr('Lamp on', 'Lamp on'), null, 'a'], [tr('Lamp off', 'Lamp off'), null, 'b']], p: k, t: tr(`${v} has lamp ${2 ** low} ${k ? 'off' : 'on'}`, `${v} mein lamp ${2 ** low} ${k ? 'off' : 'on'}`), m: twin ? tr('Its twin is in this room already: both cancel.', 'Iska twin isi room mein: dono cancel.') : tr('If it has a twin, the twin must come into the same room.', 'Iska twin hai to woh bhi isi room mein aayega.') }); room[k].push(i); done = i + 1; });
+    const res = room.map((l) => l.reduce((x, j) => x ^ a[j], 0));
+    S.push({ s: scene({ mix: true, bit: true, rooms: true, end: true }), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`One single in each room: ${res.join(' and ')}`, `Har room mein ek akela: ${res.join(' aur ')}`), m: tr('One hard problem became twice the easy one.', 'Ek mushkil problem do baar aasaan wali ban gayi.') });
+    return S;
+  },
+  unit: tr('numbers read', 'numbers padhe'),
+  slow: { name: tr('Search a twin for each', 'Har ek ka twin dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('XOR in two rooms', 'Do rooms mein XOR'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('Two walks over the list and four variables.', 'List par do walks aur chaar variables.'),
+});
+</script>
+</body>
+</html>

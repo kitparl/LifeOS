@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Cycle in a Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Cycle in a Graph', time: 'O(n)', space: 'O(n)',
+  problem: tr('Each node has at most one arrow. How long is the longest circle? (-1: none)', 'Har node ka zyada se zyada ek arrow hai. Sabse lamba circle kitna? (-1: koi nahi)'),
+  idea: {
+    title: tr('Footprints with the time on them', 'Time likhe hue footprints'),
+    story: tr('Walk along the arrows and write the time on the floor at every place. One day you come to a place that has a time already. Is it from this walk? Then you went in a circle, and its length is: time now minus time on the floor. Is it from an older walk? Then somebody has explored all that follows, so you can stop.', 'Arrows ke saath chalo aur har jagah floor par time likho. Kabhi aisi jagah aaoge jahan time pehle se likha hai. Isi walk ka hai? To tum circle mein ghoome, aur lambai hai: abhi ka time minus floor ka time. Purani walk ka hai? To aage ka sab koi dekh chuka hai, ruk jao.'),
+    map: [[tr('The time on the floor', 'Floor par likha time'), '<b class="ta">time[v]</b>'], [tr('When this walk began', 'Yeh walk kab shuru hui'), '<b class="ty">start</b>'], [tr('Length of the circle', 'Circle ki lambai'), '<b class="tg">clock - time[v]</b>']],
+    trick: tr('Let the clock <b>run on</b> between walks. Then "older than start" means "from another walk".', 'Walks ke beech clock ko <b>chalne do</b>. Phir "start se purana" matlab "doosri walk ka".'),
+    when: [tr('One arrow per node', 'Har node ka ek arrow'), tr('Find circles and their length', 'Circle aur uski lambai dhoondo'), tr('Many starts, visit once', 'Kai starts, ek hi visit')],
+    trap: tr('counting the <b>tail</b>. The way into the circle is not part of it, so subtract the time on the floor.', '<b>poonch</b> ko bhi ginna. Circle tak ka raasta uska hissa nahi, isliye floor ka time ghatao.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['a', tr('This walk', 'Yeh walk')], ['n', tr('Older or new', 'Purana ya naya')], ['g', tr('Circle', 'Circle')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('What do we find at the end of this arrow?', 'Is arrow ke end par kya milta hai?'),
+  choices: [['New place', tr('walk on', 'chalte raho'), 'a'], ['Circle!', tr('from this walk', 'isi walk ka'), 'g'], ['Stop', tr('old place or no arrow', 'purani jagah ya no arrow'), 'r']],
+  inputs: [{ key: 'edges', label: tr('Arrow of node 0, 1, ... (-1: none, 2 to 10)', 'Node 0, 1, ... ka arrow (-1: nahi, 2 se 10)'), value: '3, 3, 4, 2, 3, 6, 5, -1' }],
+  parse(r) { const a = ints(r.edges, 'edges', 2, 10, -1, 9); if (a.some((v, i) => v >= a.length || v === i)) throw bad(`Each arrow goes to another node from 0 to ${a.length - 1}, or is -1.`, `Har arrow kisi doosre node 0 se ${a.length - 1} par jaye, ya -1 ho.`); return { a }; },
+  random() { const n = rand(6, 9); return { edges: times(n, (i) => { if (Math.random() < .12) return -1; const v = rand(0, n - 2); return v >= i ? v + 1 : v; }).join(', ') }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 2100,
+  code: `
+int longestCycle(int[] edges) {
+    int n = edges.length, clock = 1, best = -1;
+    int[] time = new int[n];          // 0: not visited yet
+    for (int i = 0; i < n; i++) {
+        int start = clock, v = i;                //@start
+        while (v != -1 && time[v] == 0) {        //@walk,old,circle
+            time[v] = clock++;                   //@walk
+            v = edges[v];                        //@walk
+        }
+        if (v != -1 && time[v] >= start)         //@circle
+            best = Math.max(best, clock - time[v]); //@circle
+    }
+    return best;                                 //@done
+}`,
+  run({ a }) {
+    const n = a.length, ids = times(n), E = a.map((v, i) => [i, v]).filter(([, v]) => v >= 0), N = Net(ids, E, { arrow: true, depth: 5.4 }), time = {}, { S, add, skip } = Story(26); let clock = 1, best = -1, ring = [];
+    const scene = (now, walk = [], circle = [], end) => [
+      ...N.items((v) => [end ? (ring.includes(v) ? 'g' : 'n') : v === now ? 'y' : walk.includes(v) ? 'a' : 'n', { o: end ? (ring.includes(v) ? 1 : .45) : time[v] && !walk.includes(v) ? .5 : 1, ...(circle.includes(v) ? { told: 'g' } : {}) }, time[v] ? `t${time[v]}` : null], (x, y) => { const c = end ? ring : circle, hit = c.includes(x) && c.includes(y); return end ? [hit ? 'g' : 'm', { flow: hit }] : [x === now ? 'y' : walk.includes(x) && walk.includes(y) ? 'a' : 'm', { flow: x === now, ...(hit ? { told: 'g' } : {}) }]; }),
+      ...ids.filter((v) => a[v] < 0).map((v) => Text(`x${v}`, N.at(v)[0], 0, N.at(v)[1] + .85, 'no arrow', 'm', { size: .28, w: 1 })), Text('b', 0, 0, 4.2, best < 0 ? 'NO CIRCLE YET' : `LONGEST: ${best}`, 'g', { size: .4, w: 3 }),
+    ];
+    S.push({ s: scene(), v: { clock: 1, best: -1 }, l: 'start', c: 'n', t: tr('From each node leads at most one arrow', 'Har node se zyada se zyada ek arrow'), m: tr('So there is never a choice. We just follow the arrows and write the time.', 'To kabhi choice nahi hai. Bas arrows follow karo aur time likho.') });
+    for (let i = 0; i < n; i++) {
+      if (time[i]) continue; const start = clock, walk = [i]; let v = i; time[i] = clock++;
+      for (;;) {
+        const u = a[v], at = v, w = [...walk], kind = u < 0 ? 2 : !time[u] ? 0 : time[u] >= start ? 1 : 2, len = kind === 1 ? clock - time[u] : 0, circle = kind === 1 ? walk.slice(walk.indexOf(u)) : [], c = clock, first = walk.length === 1;
+        add(() => ({ s: scene(at, w, circle), v: { v: at, start, clock: c, best: Math.max(best, len || -1) }, e: kind === 1 ? `${c} − ${chip(time[u], 'a')} = ${chip(len, 'g')}` : undefined, l: kind === 0 ? (first ? ['start', 'walk'] : 'walk') : kind === 1 ? 'circle' : 'old', c: 'agr'[kind], p: kind, t: kind === 0 ? tr(`${at} → ${u}: a new place`, `${at} → ${u}: nayi jagah`) : kind === 1 ? tr(`${at} → ${u}: a circle of ${len}`, `${at} → ${u}: ${len} ka circle`) : u < 0 ? tr(`${at} has no arrow`, `${at} ka koi arrow nahi`) : tr(`${at} → ${u}: an older walk was here`, `${at} → ${u}: purani walk yahan thi`), m: kind === 0 ? tr(`Node ${u} has no time yet, so it gets ${c}.`, `Node ${u} par abhi time nahi, use ${c} milega.`) : kind === 1 ? tr(`${u} got time ${time[u]} in this walk, and the clock shows ${c} now.`, `${u} ko isi walk mein time ${time[u]} mila, aur clock ab ${c} dikhati hai.`) : u < 0 ? tr('The walk is over without a circle.', 'Walk bina circle ke khatam.') : tr(`Its time ${time[u]} is before our start ${start}. All that follows is known.`, `Uska time ${time[u]} hamare start ${start} se pehle ka hai. Aage sab pata hai.`) }));
+        if (kind === 1 && len > best) { best = len; ring = circle; } if (kind) break; time[u] = clock++; walk.push(u); v = u;
+      }
+    }
+    skip(scene(), 'walk');
+    if (best < 0) ring = [];
+    S.push({ s: scene(null, [], [], true), v: { answer: best }, l: 'done', c: best < 0 ? 'r' : 'g', t: best < 0 ? tr('There is no circle: -1', 'Koi circle nahi: -1') : tr(`The longest circle has ${best} nodes`, `Sabse lamba circle ${best} nodes ka hai`), m: best < 0 ? tr('Every walk ended at a node without an arrow or on an older walk.', 'Har walk bina arrow wale node ya purani walk par khatam hui.') : tr(`${ring.join(' → ')} → ${ring[0]}. Every node was visited only once.`, `${ring.join(' → ')} → ${ring[0]}. Har node sirf ek baar dekha.`) });
+    return S;
+  },
+  unit: tr('arrows followed', 'arrows follow kiye'),
+  slow: { name: tr('A fresh walk from each node', 'Har node se nayi walk'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a }) => a.reduce((s, _, i) => { const seen = new Set(); let v = i; while (v >= 0 && !seen.has(v)) { seen.add(v); v = a[v]; } return s + seen.size; }, 0) },
+  fast: { name: tr('Times on the floor', 'Floor par time'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('A place with a time on it is never explored again.', 'Jis jagah time likha hai use dobara nahi dekhte.'),
+});
+</script>
+</body>
+</html>

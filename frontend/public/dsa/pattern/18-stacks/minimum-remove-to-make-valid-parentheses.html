@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Remove to Make Valid Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Remove to Make Valid Parentheses', time: 'O(n)', space: 'O(n)',
+  problem: tr('Remove as few brackets as possible so that all the others match.', 'Kam se kam brackets hatao taaki baaki sab match karein.'),
+  idea: {
+    title: tr('Who has no partner?', 'Kiska partner nahi?'),
+    story: tr('At a dance each ( looks for a ) that comes later. A ( stands in the queue and waits. A ) takes the one who came last. If nobody is waiting, this ) is alone and has to go home at once. At the end, everybody who still waits is alone, too. Exactly these people have to leave, and nobody else. But for that we must know who they are, so the pile holds places, not brackets.', 'Dance mein har ( ek ) dhoondta hai jo baad mein aaye. ( line mein ruk kar intezaar karta hai. ) aakhri aane wale ko le jata hai. Koi intezaar mein nahi to yeh ) akela hai, seedha ghar. End mein jo abhi bhi ruke hain woh bhi akele. Bas yahi log jayenge. Isliye pile mein brackets nahi, unki jagah rakhte hain.'),
+    map: [[tr('Waiting (', 'Intezaar mein ('), tr('<b class="ta">stack of places</b>', '<b class="ta">jagah ka stack</b>')], [tr(') without a partner', ') bina partner'), tr('<b class="tr">out at once</b>', '<b class="tr">turant bahar</b>')], [tr('( left at the end', 'End mein bache ('), tr('<b class="tr">out as well</b>', '<b class="tr">woh bhi bahar</b>')]],
+    trick: tr('Mark them with a <b>*</b> while reading and delete all * at the end. So no place moves in between.', 'Padhte hue unhe <b>*</b> bana do aur end mein saare * hatao. To beech mein koi jagah nahi khisakti.'),
+    when: [tr('Repair brackets', 'Brackets theek karna'), tr('You need to know which one is wrong', 'Kaunsa galat hai, yeh chahiye'), tr('Place instead of value on the stack', 'Stack mein value nahi, jagah')],
+    trap: tr('only counting. A counter tells <b>how many</b> ( are too many, but not which ones.', 'sirf ginna. Counter batata hai <b>kitne</b> ( zyada hain, par kaunse, yeh nahi.'),
+  },
+  legend: [['a', tr('Waits', 'Intezaar')], ['g', tr('Has a partner', 'Partner mila')], ['r', tr('Must go', 'Jana hoga')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What do we do with the yellow letter?', 'Peele letter ka kya karein?'),
+  choices: [[tr('Wait for a partner', 'Partner ka intezaar'), 'push', 'a'], [tr('Take a partner', 'Partner le lo'), 'pop', 'g'], [tr('Must go', 'Jana hoga'), '*', 'r'], [tr('Just a letter', 'Bas letter'), '', 'n']],
+  inputs: [{ key: 's', label: tr('Letters and ( ) (1 to 14)', 'Letters aur ( ) (1 se 14)'), value: 'a)b(c(d)e(' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 14, /^[a-z()]+$/) }),
+  random() { const n = rand(8, 11); return { s: times(n, (i) => (Math.random() < .35 ? 'abcde'[i % 5] : '()'[rand(0, 1)])).join('') }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 1900,
+  code: `
+String minRemoveToMakeValid(String s) {
+    char[] a = s.toCharArray();                //@init
+    Deque<Integer> open = new ArrayDeque<>();  //@init
+    for (int i = 0; i < a.length; i++) {       //@skip
+        if (a[i] == '(') open.push(i);         //@wait
+        else if (a[i] == ')') {                //@pair,alone
+            if (open.isEmpty()) a[i] = '*';    //@alone
+            else open.pop();                   //@pair
+        }
+    }
+    for (int i : open) a[i] = '*';             //@rest
+    return new String(a).replace("*", "");     //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], tone = [...s].map((c) => (/[a-z]/.test(c) ? 'n' : null)), n = s.length, g = fit(n), pairs = [];
+    const scene = (now, look, o = {}) => [...Chars('c', s, (v, i) => (o.clean && tone[i] === 'r' ? null : [i === now ? 'y' : tone[i] || (st.includes(i) ? 'a' : 'n'), { o: now != null && i > now ? .55 : 1, ...(i === st.at(-1) && look === 'g' ? { told: 'g' } : {}), ...(o.rest && st.includes(i) ? { told: 'r' } : {}) }]), { idx: true }), ...pairs.map(([a, b]) => Link(`p${a}`, `c${a}`, `c${b}`, 'g', { bend: .5 + (b - a) * .1, line: true, fade: .6 })), look === 'g' && Link('now', `c${st.at(-1)}`, `c${now}`, 'g', { bend: .5 + (now - st.at(-1)) * .1, flow: true, tell: true }), ...(o.clean ? [] : Pile('p', 'WAITING PLACES', st.map((i, k) => [`q${i}`, i, 'a', look === 'g' && k === st.length - 1 ? { told: 'g' } : {}]), { most: 6, z: -1.2 }))];
+    S.push({ s: scene(), v: { waiting: 0 }, l: 'init', c: 'n', t: tr('Who finds a partner?', 'Kise partner milega?'), m: tr('The pile holds the places of the open brackets that wait.', 'Pile mein intezaar karte open brackets ki jagah hai.') });
+    [...s].forEach((c, i) => {
+      const p = c === '(' ? 0 : c !== ')' ? 3 : st.length ? 1 : 2, top = st.at(-1);
+      S.push({ s: scene(i, 'agrn'[p]), v: { i, waiting: st.length + [1, -1, 0, 0][p] }, l: ['wait', 'pair', 'alone', 'skip'][p], c: 'agrn'[p], p, t: [tr(`( waits at place ${i}`, `( jagah ${i} par intezaar`), tr(`) takes the ( from place ${top}`, `) ne jagah ${top} ka ( liya`), tr(') is alone', ') akela hai'), tr(`${c} always stays`, `${c} hamesha rehta hai`)][p], m: [tr('Maybe a ) comes later.', 'Shayad baad mein ) aaye.'), tr('It is the one that opened last, so the pair is nested correctly.', 'Yahi sabse aakhir mein khula tha, isliye jodi sahi nested hai.'), tr('Nobody is waiting on the left. A later ( cannot help it, so it must go.', 'Left mein koi intezaar nahi kar raha. Baad ka ( madad nahi karega, to ise jana hoga.'), tr('Letters are not brackets, so we just go on.', 'Letters bracket nahi hain, aage badho.')][p] });
+      if (p === 0) st.push(i); else if (p === 1) { tone[i] = tone[top] = 'g'; pairs.push([st.pop(), i]); } else if (p === 2) tone[i] = 'r';
+    });
+    S.push({ s: scene(null, null, { rest: true }), v: { waiting: st.length }, l: 'rest', c: st.length ? 'r' : 'g', t: st.length ? tr(`${st.length} still wait${st.length > 1 ? '' : 's'}: out`, `${st.length} abhi bhi intezaar mein: bahar`) : tr('Nobody waits any more', 'Ab koi intezaar mein nahi'), m: st.length ? tr(`No ) comes any more. So ${st.length > 1 ? 'places' : 'place'} ${st.join(', ')} must go as well.`, `Ab koi ) nahi aayega. Jagah ${st.join(', ')} ko bhi jana hoga.`) : tr('Every ( has found its partner.', 'Har ( ko partner mil gaya.') });
+    st.forEach((i) => { tone[i] = 'r'; }); st.length = 0; const out = [...s].filter((_, i) => tone[i] !== 'r').join('');
+    S.push({ s: scene(null, null, { clean: true }), v: { answer: out }, l: 'done', c: 'g', t: out ? tr(`"${out}"`, `"${out}"`) : tr('Nothing is left', 'Kuch nahi bacha'), m: tr(`${n - out.length} removed. Fewer is not possible, because each of them had no partner at all.`, `${n - out.length} hataye. Isse kam nahi ho sakta, kyunki unme se kisi ka partner tha hi nahi.`) });
+    return S;
+  },
+  unit: tr('texts tried', 'texts try kiye'),
+  slow: { name: tr('Try all ways to remove', 'Hatane ke saare tareeke'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** [...s].filter((c) => /[()]/.test(c)).length },
+  fast: { name: tr('Pile of places', 'Jagah ki pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('One walk shows exactly which brackets have no partner.', 'Ek chakkar mein pata chal jata hai kin brackets ka partner nahi.'),
+});
+</script>
+</body>
+</html>

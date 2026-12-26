@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Path in Binary Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Path in Binary Matrix', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('Go from the first to the last cell over 0s, in all 8 directions. How many cells at least?', 'Pehle se aakhri cell tak 0 par chalo, 8 directions mein. Kam se kam kitne cells?'),
+  idea: {
+    title: tr('Rings in the water', 'Paani mein ghere'),
+    story: tr('Drop a stone into the first cell. A ring runs out, one cell per beat, also over the corners. Walls stop it. Every cell notes the beat at which the ring arrives. The ring takes all ways at once, so it cannot miss a short one. When it touches the last cell, the beat is the answer, because the first contact is always the shortest way.', 'Pehle cell mein pathar daalo. Ek ghera bahar badhta hai, har beat ek cell, corners se bhi. Deewar rok deti hai. Har cell woh beat likhta hai jab ghera aaya. Ghera saare raaste ek saath leta hai, isliye chhota raasta chhoot nahi sakta. Aakhri cell chhute hi beat answer hai.'),
+    map: [[tr('The ring now', 'Abhi ka ghera'), '<b class="ta">queue</b>'], [tr('8 neighbours', '8 padosi'), '<b class="ty">dr, dc = -1 … 1</b>'], [tr('Do not come back', 'Wapas mat aao'), '<b class="tr">grid[r][c] = 1</b>']],
+    trick: tr('Turn a visited 0 into a <b>wall</b>. Then you need no extra table for "seen".', 'Dekhe hue 0 ko <b>deewar</b> bana do. Phir "seen" ke liye alag table nahi chahiye.'),
+    when: [tr('Fewest steps in a grid', 'Grid mein kam se kam steps'), tr('Each step costs the same', 'Har step ka cost same'), tr('Moves over corners are allowed', 'Corner se bhi ja sakte hain')],
+    trap: tr('forgetting that the <b>first cell counts</b>, too, and that it can itself be a wall.', 'bhoolna ki <b>pehla cell bhi ginta</b> hai, aur woh khud deewar ho sakta hai.'),
+  },
+  legend: [['y', tr('Ring now', 'Abhi ka ghera')], ['a', tr('Beat of arrival', 'Pahunchne ka beat')], ['r', tr('Wall', 'Deewar')], ['g', tr('Shortest way', 'Sabse chhota raasta')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g.length}`],
+  ask: tr('How many new cells does the ring touch in this beat?', 'Is beat mein ghera kitne naye cells chhuta hai?'),
+  inputs: [{ key: 'grid', label: tr('Square of 0 and 1 (up to 6 × 6)', '0 aur 1 ka square (6 × 6 tak)'), value: '0 0 1 0 0, 1 0 1 0 1, 0 1 0 0 0, 0 1 1 1 0, 0 0 0 1 0' }],
+  parse(r) { const g = table(r.grid, 'grid', 6, 6, 0, 1); if (g.length !== g[0].length) throw bad('Rows and columns must be equally many.', 'Rows aur columns barabar hone chahiye.'); return { g }; },
+  random() { const n = rand(4, 5), g = times(n, () => times(n, () => (Math.random() < .38 ? 1 : 0))); if (Math.random() < .9) g[0][0] = g[n - 1][n - 1] = 0; return { grid: g.map((p) => p.join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2200,
+  code: `
+int shortestPathBinaryMatrix(int[][] grid) {
+    int n = grid.length;
+    if (grid[0][0] == 1) return -1;              //@wall
+    Queue<int[]> queue = new ArrayDeque<>();     //@init
+    queue.add(new int[]{0, 0});                  //@init
+    grid[0][0] = 1;                              //@init
+    for (int cells = 1; !queue.isEmpty(); cells++) {
+        for (int k = queue.size(); k > 0; k--) { //@ring
+            int[] at = queue.poll();             //@ring
+            if (at[0] == n - 1 && at[1] == n - 1) return cells; //@goal
+            for (int r = at[0] - 1; r <= at[0] + 1; r++)     //@ring
+                for (int c = at[1] - 1; c <= at[1] + 1; c++) { //@ring
+                    if (r < 0 || c < 0 || r == n || c == n) continue;
+                    if (grid[r][c] == 1) continue; //@ring
+                    grid[r][c] = 1;              //@mark
+                    queue.add(new int[]{r, c});  //@mark
+                }
+        }
+    }
+    return -1;                                   //@never
+}`,
+  run({ g }) {
+    const S = [], n = g.length, B = Board(n, n, { size: 1.2 }), beat = {}, from = {}, goal = `${n - 1}_${n - 1}`; let level = g[0][0] ? [] : [[0, 0]], k = 1; if (level.length) beat['0_0'] = 1;
+    const scene = (fresh = [], way) => [
+      ...B.cells((r, c) => { const q = `${r}_${c}`, on = way?.includes(q), f = fresh.includes(q); return [beat[q] ?? null, g[r][c] ? 'r' : on ? 'g' : q === goal && !beat[q] ? 'p' : level.some(([a, b]) => a === r && b === c) ? 'y' : beat[q] ? 'a' : 'n', { h: g[r][c] ? .5 : .2, top: true, o: way && !on ? .45 : 1, ...(f ? { told: 'y' } : {}) }]; }),
+      ...fresh.map((q) => Link(`l${q}`, `c${from[q]}`, `c${q}`, 'y', { bend: .3, flow: true, tell: true })), ...(way || []).slice(1).map((q, i) => Link(`w${i}`, `c${way[i]}`, `c${q}`, 'g', { bend: .3, flow: true })),
+      Text('b', B.at(0, 0)[0] - 1.9, .1, 0, `BEAT ${Math.max(...Object.values(beat), 0)}`, 'a', { size: .44, w: 1.5 }),
+    ];
+    if (!level.length) return [{ s: scene(), v: { 'grid[0][0]': 1 }, l: 'wall', c: 'r', t: tr('The first cell is a wall', 'Pehla cell hi deewar hai'), m: tr('We cannot even stand there.', 'Wahan khade bhi nahi ho sakte.') }, { s: scene(), v: { answer: -1 }, l: 'wall', c: 'r', t: tr('No way: -1', 'Koi raasta nahi: -1'), m: tr('Always look at the first cell before you begin.', 'Shuru karne se pehle hamesha pehla cell dekho.') }];
+    S.push({ s: scene(), v: { cells: 1 }, l: 'init', c: 'n', t: tr('The first cell is beat 1', 'Pehla cell beat 1 hai'), m: tr('We count cells, not steps, so we begin with 1.', 'Hum cells ginte hain, steps nahi, isliye 1 se shuru.') });
+    while (!beat[goal]) {
+      const fresh = []; for (const [a, b] of level) for (let r = a - 1; r <= a + 1; r++) for (let c = b - 1; c <= b + 1; c++) { const q = `${r}_${c}`; if (g[r]?.[c] === 0 && !beat[q] && !fresh.includes(q)) { fresh.push(q); from[q] = `${a}_${b}`; } } if (!fresh.length) break; k++;
+      S.push({ s: scene(fresh), v: { cells: k, ring: fresh.length }, l: ['ring', 'mark'], c: fresh.includes(goal) ? 'g' : 'a', ...Guess(fresh.length, fresh.length - 1, fresh.length + 1), t: tr(`Beat ${k}: ${fresh.length} new cell${fresh.length > 1 ? 's' : ''}`, `Beat ${k}: ${fresh.length} naye cells`), m: fresh.includes(goal) ? tr('The last cell is one of them!', 'Aakhri cell unme se ek hai!') : tr('Corners count as neighbours. Cells with a number are not touched again.', 'Corner bhi padosi hai. Number wale cells dobara nahi chhute.') });
+      fresh.forEach((q) => { beat[q] = k; }); level = fresh.map((q) => q.split('_').map(Number));
+    }
+    const hit = beat[goal], way = [goal]; while (hit && from[way[0]]) way.unshift(from[way[0]]);
+    S.push({ s: scene([], hit ? way : undefined), v: { answer: hit || -1 }, l: hit ? 'goal' : 'never', c: hit ? 'g' : 'r', t: hit ? tr(`${hit} cells`, `${hit} cells`) : tr('The ring stops: -1', 'Ghera ruk gaya: -1'), m: hit ? tr('Follow the numbers back from the end, one lower each time, and you see the way.', 'End se numbers ulta follow karo, har baar ek kam, aur raasta dikh jata hai.') : tr('Walls stand all around. The last cell is never touched.', 'Charon taraf deewarein. Aakhri cell kabhi nahi chhuta.') });
+    return S;
+  },
+  unit: tr('cells touched', 'cells chhue'),
+  slow: { name: tr('Try all ways', 'Saare raaste try karo'), big: 'O(7ⁿˣⁿ)', grow: (n) => 7 ** Math.min(n, 60), count: ({ g }) => 3 ** Math.min(18, g.flat().filter((v) => !v).length) },
+  fast: { name: tr('Rings', 'Ghere'), big: 'O(n²)', grow: (n) => 8 * n, count: ({ g }) => 8 * g.flat().filter((v) => !v).length },
+  why: tr('Each free cell joins the ring once and looks at 8 neighbours.', 'Har khaali cell ek baar ghere mein aata hai aur 8 padosi dekhta hai.'),
+});
+</script>
+</body>
+</html>

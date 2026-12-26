@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Palindrome · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Palindrome', time: 'O(n)', space: 'O(1)',
+  problem: tr('How long is the longest palindrome you can build from these letters?', 'In letters se sabse lamba palindrome kitna lamba ban sakta hai?'),
+  idea: {
+    title: tr('Pairs of socks', 'Mojon ki jodi'),
+    story: tr('A palindrome is a mirror: each letter on the left needs its twin on the right. So sort the letters like socks into pairs. Every pair may come in, one to the left end and one to the right end. Single socks stay outside. But the middle of the mirror has room for exactly one single letter! So if any single is left over, add one more.', 'Palindrome ek mirror hai: left ke har letter ko right mein judwa chahiye. To letters ko mojon ki tarah jodi mein baanto. Har jodi andar aa sakti hai, ek left mein ek right mein. Akela moja bahar. Par mirror ke beech mein exactly ek akele letter ki jagah hai! Koi akela bacha ho to ek aur jodo.'),
+    map: [[tr('Pairs of a letter', 'Letter ki jodiyan'), '<b class="ta">count / 2 * 2</b>'], [tr('Single one left over', 'Akela bacha'), '<b class="ty">count % 2 == 1</b>'], [tr('One goes to the middle', 'Ek beech mein'), '<b class="tg">+ 1</b>']],
+    trick: tr('A letter that comes 5 times still gives <b>4</b>. Do not throw it away completely.', '5 baar aane wala letter bhi <b>4</b> deta hai. Use poora mat phenko.'),
+    when: [tr('Only counts matter, not the order', 'Sirf count, order nahi'), tr('Mirror words', 'Mirror words')],
+    trap: tr('adding 1 for <b>every</b> single letter. Only one fits in the middle.', '<b>har</b> akele letter ke liye 1 jodna. Beech mein sirf ek aata hai.'),
+  },
+  legend: [['y', tr('This letter', 'Yeh letter')], ['g', tr('Used in pairs', 'Jodi mein laga')], ['p', tr('Middle', 'Beech')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('How many of these letters can we use in pairs?', 'Inme se kitne letters jodi mein lag sakte hain?'),
+  inputs: [{ key: 's', label: tr('Letters (1 to 16)', 'Letters (1 se 16)'), value: 'abccccddeee' }],
+  parse(r) { const s = letters(r.s, 's', 1, 16, /^[A-Za-z]+$/); if (new Set(s).size > 9) throw bad('Use at most 9 different letters.', 'Zyada se zyada 9 alag letters.'); return { s }; },
+  random: () => ({ s: shuffle([...'abcd'].flatMap((c) => Array(rand(1, 4)).fill(c))).join('') }),
+  cam: { yaw: -.08, pitch: .4 }, pace: 2300,
+  code: `
+int longestPalindrome(String s) {
+    Map<Character, Integer> count = new HashMap<>(); //@count
+    for (char c : s.toCharArray())               //@count
+        count.merge(c, 1, Integer::sum);         //@count
+    int length = 0;
+    boolean single = false;
+    for (int n : count.values()) {
+        length += n / 2 * 2;                     //@pairs
+        if (n % 2 == 1) single = true;           //@single
+    }
+    return length + (single ? 1 : 0);            //@done
+}`,
+  run({ s }) {
+    const S = [], ks = [...new Set(s)], cnt = Object.fromEntries(ks.map((c) => [c, [...s].filter((x) => x === c).length])), total = ks.reduce((a, c) => a + (cnt[c] >> 1) * 2, 0), single = ks.find((c) => cnt[c] % 2), len = total + (single ? 1 : 0), g = fit(ks.length, 11, 1.5), w = fit(Math.max(len, 5), 12, .95), ring = []; let used = 0;
+    ks.forEach((c) => times(cnt[c] >> 1, () => ring.push(c)));
+    const scene = (now, mid) => { const upTo = now === undefined ? ring.length : ks.slice(0, now).reduce((a, c) => a + (cnt[c] >> 1), 0), done = now === undefined ? (mid === undefined ? 0 : ring.length) : upTo; return [
+      ...ks.flatMap((c, i) => times(cnt[c], (j) => { const pair = j < (cnt[c] >> 1) * 2, was = now === undefined ? mid !== undefined : i < now; return Box(`c${c}${j}`, X(i, ks.length, g) + (j % 2 ? .24 : -.24) * Math.min(1, g), Math.floor(j / 2) * .42, -1.6, c, was ? (pair ? 'g' : 'n') : i === now ? 'y' : 'n', { w: .44 * Math.min(1, g), h: .38, d: .6, top: false, note: true, o: was && !pair ? .7 : 1, ...(i === now ? { told: pair ? 'g' : 'n' } : {}) }); })),
+      ...times(len, (i) => Tile(`t${i}`, X(i, len, w), 1.6, w - .08, .85)), ...ring.slice(0, done).flatMap((c, i) => [Box(`l${i}`, X(i, len, w), 0, 1.6, c, 'g', { w: w - .16, h: .45, d: .65, top: false, note: true }), Box(`r${i}`, X(len - 1 - i, len, w), 0, 1.6, c, 'g', { w: w - .16, h: .45, d: .65, top: false, note: true })]),
+      ...(now === undefined ? [] : times(cnt[ks[now]] >> 1).flatMap((k) => { const i = done + k, c = ks[now]; return [Box(`l${i}`, X(i, len, w), 0, 1.6, c, 'g', { w: w - .16, h: .45, d: .65, top: false, note: true, tell: true }), Box(`r${i}`, X(len - 1 - i, len, w), 0, 1.6, c, 'g', { w: w - .16, h: .45, d: .65, top: false, note: true, tell: true })]; })),
+      mid && Box('mid', X((len - 1) / 2, len, w), 0, 1.6, mid, 'p', { w: w - .16, h: .45, d: .65, top: false, note: true }),
+    ]; };
+    S.push({ s: scene(), v: { letters: s.length, different: ks.length }, l: 'count', c: 'n', t: tr('Sort the letters into pairs', 'Letters ko jodi mein baanto'), m: tr('The free places in front show the palindrome that we build from outside to inside.', 'Aage ki khaali jagah palindrome hai, jo bahar se andar banta hai.') });
+    ks.forEach((c, i) => { const n = cnt[c], p = (n >> 1) * 2; used += p; S.push({ s: scene(i), v: { letter: c, count: n, length: used }, l: n % 2 ? ['pairs', 'single'] : 'pairs', c: p ? 'g' : 'n', ...Guess(p, n, n - 1), t: p ? tr(`"${c}": ${p} of ${n}`, `"${c}": ${n} mein se ${p}`) : tr(`"${c}" has no twin`, `"${c}" ka judwa nahi`), m: n % 2 ? p ? tr(`${p >> 1} pair${p > 2 ? 's' : ''} go in, one letter stays outside.`, `${p >> 1} jodi andar, ek letter bahar.`) : tr('A single letter. It could at most stand in the middle.', 'Akela letter. Zyada se zyada beech mein aa sakta hai.') : tr('Everything goes in, half on the left and half on the right.', 'Sab andar, aadhe left aadhe right.') }); });
+    S.push({ s: scene(undefined, single || null), v: { answer: len }, l: 'done', c: 'g', t: tr(`Length ${len}`, `Length ${len}`), m: single ? tr(`${total} letters in pairs and one "${single}" in the middle.`, `${total} letters jodi mein aur ek "${single}" beech mein.`) : tr('Everything is paired, so the middle stays empty.', 'Sab jodi mein, beech khaali.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count each letter by a new search', 'Har letter ko phir se dhoondkar gino'), big: 'O(n · k)', grow: (n) => (n * n) / 2, count: ({ s }) => s.length * new Set(s).size },
+  fast: { name: tr('Count once with a map', 'Map se ek baar gino'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length + new Set(s).size },
+  why: tr('We never build the palindrome. Counting is enough.', 'Palindrome banana nahi padta. Ginna kaafi hai.'),
+});
+</script>
+</body>
+</html>

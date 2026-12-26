@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bulb Switcher · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Bulb Switcher', time: 'O(1)', space: 'O(1)',
+  problem: tr('n bulbs are off. In round i you press every i-th switch. How many are on after n rounds?', 'n bulbs off hain. Round i mein har i-th switch dabao. n rounds ke baad kitne on?'),
+  idea: {
+    title: tr('Who gets pressed an odd number of times?', 'Kaun odd baar dabta hai?'),
+    story: tr('Bulb 12 is pressed in rounds 1, 2, 3, 4, 6 and 12: in its divisors. They come in pairs: 1 with 12, 2 with 6, 3 with 4. So an even count, and the bulb ends off. Only for a square number one divisor is its own partner: 16 has 1, 2, <b>4</b>, 8, 16. An odd count, so it ends on. How many squares are there up to n? 1, 4, 9, …: exactly √n of them.', 'Bulb 12 rounds 1, 2, 3, 4, 6 aur 12 mein dabta hai: apne divisors mein. Yeh pairs mein hain: 1 aur 12, 2 aur 6, 3 aur 4. To count even, bulb off. Sirf square number mein ek divisor khud ka partner: 16 ke 1, 2, <b>4</b>, 8, 16. Odd count, to on. n tak kitne squares? 1, 4, 9, …: bilkul √n.'),
+    map: [[tr('Pressed in round i', 'Round i mein daba'), tr('<b class="ta">i divides the number</b>', '<b class="ta">i number ko divide kare</b>')], [tr('On at the end', 'End mein on'), tr('<b class="ty">odd number of divisors</b>', '<b class="ty">odd divisors</b>')], [tr('That means', 'Matlab'), tr('<b class="tg">square numbers: ⌊√n⌋</b>', '<b class="tg">square numbers: ⌊√n⌋</b>')]],
+    trick: tr('Do not simulate. Ask what <b>one single bulb</b> goes through.', 'Simulate mat karo. Poocho <b>ek bulb</b> ke saath kya hota hai.'),
+    when: [tr('Toggling many times', 'Baar baar toggle'), tr('Divisors in pairs', 'Divisors pairs mein')],
+    trap: tr('really pressing all switches: for n = one billion that takes <b>hours</b>.', 'sach mein saare switch dabana: n = 1 arab ke liye <b>ghante</b> lagenge.'),
+  },
+  legend: [['y', tr('On', 'On')], ['n', tr('Off', 'Off')], ['a', tr('Pressed now', 'Abhi daba')]],
+  badge: (i) => ['BULBS', i.n],
+  ask: tr('This bulb is pressed for the last time. On or off?', 'Yeh bulb aakhri baar daba. On ya off?'),
+  choices: [[tr('On', 'On hai'), null, 'y'], [tr('Off', 'Off hai'), null, 'n']],
+  inputs: [{ key: 'n', label: tr('Bulbs n (0 to 16)', 'Bulbs n (0 se 16)'), value: '10' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 16) }; },
+  random() { return { n: String(rand(5, 16)) }; },
+  cam: { yaw: -.08, pitch: .18 }, pace: 2100,
+  code: `
+public int bulbSwitch(int n) {
+    int root = (int) Math.sqrt(n);        //@root
+    return root;                          //@root
+}`,
+  run({ n }) {
+    const S = [], cols = n > 10 ? 8 : 5, rowsN = Math.ceil(n / cols), g = Math.min(1.35, 10.5 / cols), pos = (i) => [X(i % cols, Math.min(cols, n), g), .7 + (rowsN - 1 - Math.floor(i / cols)) * 1.85], on = times(n, () => false), divs = (v) => times(v, (i) => i + 1).filter((d) => v % d === 0);
+    const scene = (r, o = {}) => times(n, (i) => { const [x, y] = pos(i), v = i + 1, hit = r && v % r === 0, hide = v === r && !o.end; return [Ball(`b${i}`, x, y, 0, v, on[i] ? 'y' : 'n', { w: .8, h: .8, d: .8, ...(hide ? { c: 'n', told: on[i] ? 'y' : 'n' } : {}) }), hit && !o.end && Box(`s${i}`, x, y - .32, .1, '', 'a', { w: .7, h: .12, d: .5 }), o.end && Text(`k${i}`, x, y - .62, .2, `${divs(v).length}×`, on[i] ? 'y' : 'm', { size: .3 })]; }).flat();
+    S.push({ s: n ? scene(0) : [Tile('none', 0, 0, 2, 1, 'n')], v: { n }, l: 'root', c: 'n', t: n ? tr('All bulbs are off', 'Saare bulbs off') : tr('There are no bulbs', 'Koi bulb nahi'), m: tr('Round 1 presses every switch, round 2 every second one, and so on.', 'Round 1 har switch, round 2 har doosra, aur aage.') });
+    for (let r = 1; r <= n; r++) { times(n, (i) => { if ((i + 1) % r === 0) on[i] = !on[i]; }); const d = divs(r), lit = on[r - 1], root = Math.sqrt(r); S.push({ s: scene(r), v: { round: r, [`bulb ${r}`]: `${d.length}×`, on: on.filter(Boolean).length }, l: 'root', c: lit ? 'y' : 'n', p: lit ? 0 : 1, q: tr(`Round ${r}: bulb ${r} was pressed in rounds ${d.join(', ')}. On or off?`, `Round ${r}: bulb ${r} rounds ${d.join(', ')} mein daba. On ya off?`), t: lit ? tr(`Bulb ${r} stays on: ${d.length} presses`, `Bulb ${r} on rehta hai: ${d.length} baar daba`) : tr(`Bulb ${r} stays off: ${d.length} presses`, `Bulb ${r} off rehta hai: ${d.length} baar daba`), m: lit ? (r === 1 ? tr('Only one press. Later rounds do not reach it.', 'Sirf ek press. Baad ke rounds yahan nahi aate.') : tr(`${root} × ${root} = ${r}: this divisor has no partner.`, `${root} × ${root} = ${r}: is divisor ka partner nahi.`)) : tr(`Pairs: ${d.slice(0, d.length / 2).map((x) => `${x} × ${r / x}`).join(', ')}.`, `Pairs dekho: ${d.slice(0, d.length / 2).map((x) => `${x} × ${r / x}`).join(', ')}.`) }); }
+    const c = on.filter(Boolean).length;
+    S.push({ s: n ? scene(0, { end: true }) : [Tile('none', 0, 0, 2, 1, 'n')], v: { '√n': Math.sqrt(n).toFixed(2), answer: c }, l: 'root', c: 'g', t: c ? tr(`On: ${times(c, (i) => (i + 1) ** 2).join(', ')}`, `On hain: ${times(c, (i) => (i + 1) ** 2).join(', ')}`) : tr('Nothing is on', 'Kuch on nahi'), m: tr(`Only the square numbers up to ${n}. There are ${c} of them.`, `Sirf ${n} tak ke square numbers. Kul ${c} hain.`) });
+    return S;
+  },
+  unit: tr('presses', 'presses'),
+  slow: { name: tr('Press all switches', 'Saare switch dabao'), big: 'O(n log n)', grow: (n) => n * Math.log(n + 1), count({ n }) { let c = 0; for (let r = 1; r <= n; r++) c += Math.floor(n / r); return Math.max(1, c); } },
+  fast: { name: tr('Square root', 'Square root'), big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('The square root is one single instruction.', 'Square root ek hi instruction hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Connect All Siblings of a Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Connect All Siblings of a Binary Tree', time: 'O(n)', space: 'O(1)',
+  problem: tr('Put all nodes on one long chain: level after level. The last of a level points to the first of the next.', 'Saare nodes ko ek lambi chain mein jodo: level ke baad level. Level ka aakhri agle level ke pehle par point kare.'),
+  idea: {
+    title: tr('A train that grows while you walk', 'Train jo chalte chalte badhti hai'),
+    story: tr('The root is the first coach of a train. A conductor walks through the train from the front. In each coach the conductor looks for children and couples them to the very end: first the left one, then the right one. The train grows at the back while the conductor walks at the front. When there is no next coach, all nodes are in.', 'Root train ka pehla dibba hai. Conductor aage se train mein chalta hai. Har dibbe mein children dekhta hai aur unhe bilkul end mein jodta hai: pehle left, phir right. Train peeche badhti hai jab conductor aage chalta hai. Jab agla dibba na ho, saare nodes jud gaye.'),
+    map: [[tr('The conductor', 'Conductor'), '<b class="ty">node</b>'], [tr('The last coach', 'Aakhri dibba'), '<b class="ta">tail</b>'], [tr('Couple a child', 'Child ko jodo'), '<b class="tg">tail.next = child</b>']],
+    trick: tr('The chain itself is the <b>queue</b>. Its front is <b>node</b>, its end is <b>tail</b>.', 'Chain hi <b>queue</b> hai. Uska aage <b>node</b>, uska end <b>tail</b>.'),
+    when: [tr('Level order without a queue', 'Queue ke bina level order'), tr('Two pointers on one growing list', 'Badhti list par do pointers')],
+    trap: tr('forgetting to move <b>tail</b>. Then the next child overwrites the last one.', '<b>tail</b> aage na badhana. Phir agla child pichle ko mita deta hai.'),
+  },
+  legend: [['y', tr('Conductor', 'Conductor')], ['a', tr('Last coach', 'Aakhri dibba')], ['g', tr('Coupled now', 'Abhi joda')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Which node is coupled to the tail next?', 'Tail ke saath agla kaunsa node judega?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '100, 50, 200, 25, 75, null, 300, 10' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -1000, 1000) }),
+  random() { const n = rand(6, 10), v = shuffle(times(60, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', ') }; },
+  cam: { yaw: -.06, pitch: .28 }, pace: 2200,
+  code: `
+// the judge has no next field, so we keep it in a map
+List<Integer> connectAllSiblings(TreeNode root) {
+    Map<TreeNode, TreeNode> next = new HashMap<>(); //@init
+    List<Integer> out = new ArrayList<>();       //@init
+    TreeNode tail = root;                        //@init
+    for (TreeNode node = root; node != null; node = next.get(node)) { //@walk
+        out.add(node.val);                       //@walk
+        if (node.left != null) {                 //@left
+            next.put(tail, node.left);           //@left
+            tail = node.left;                    //@left
+        }
+        if (node.right != null) {                //@right
+            next.put(tail, node.right);          //@right
+            tail = node.right;                   //@right
+        }
+    }
+    return out;                                  //@done
+}`,
+  run({ t }) {
+    const S = [], n = t.length, g = fit(n, 11, 1.25); let k = 1;
+    const scene = (node, neu) => { const tail = k - 1; return [
+      ...BinaryTree(t, (q) => [q === node ? 'y' : t.indexOf(q) === tail && node ? 'a' : 'n', { note: true, o: t.indexOf(q) < k ? 1 : .5, ...(q === neu ? { told: 'g' } : {}) }], (q) => (q.up === node ? ['y'] : ['m']), n > 9 ? .95 : 1.1, { y: .9 }),
+      ...times(n).map((i) => Tile(`s${i}`, X(i, n, g), 1.9, g - .1, .85)), ...t.slice(0, k).map((q, i) => Box(`o${q.id}`, X(i, n, g), 0, 1.9, q.v, q === node ? 'y' : i === tail && node ? 'a' : 'n', { w: g - .3, h: .45, d: .6, top: false, note: true })),
+      ...times(k - 1, (i) => Link(`l${i}`, `o${t[i].id}`, `o${t[i + 1].id}`)),
+      neu && Box(`o${neu.id}`, X(k, n, g), 0, 1.9, neu.v, 'g', { w: g - .3, h: .45, d: .6, top: false, note: true, tell: true }), neu && Link(`l${k - 1}`, `o${t[k - 1].id}`, `o${neu.id}`, 'g', { tell: true, flow: true }),
+      node && Pin('pn', X(t.indexOf(node), n, g), .5, 1.9, 'NODE', 'y'), node && tail !== t.indexOf(node) && Pin('pt', X(tail, n, g), .5, 1.9, 'TAIL', 'a'),
+    ]; };
+    S.push({ s: scene(t[0]), v: { node: t[0].v, tail: t[0].v }, l: 'init', c: 'n', t: tr('The train has one coach', 'Train mein ek dibba hai'), m: tr('Node and tail both stand at the root.', 'Node aur tail dono root par hain.') });
+    let bare = [];
+    t.forEach((q, i) => {
+      const kids = [q.left, q.right].filter(Boolean); if (!kids.length) { bare.push(q); if (i < n - 1) return; }
+      const skip = bare.filter((b) => b !== q).map((b) => b.v), before = skip.length ? [` ${skip.join(', ')} had no children.`, ` ${skip.join(', ')} ke children nahi the.`] : ['', ''];
+      if (!kids.length) return; bare = [];
+      kids.forEach((c, j) => { const old = t[k - 1], others = t.filter((x) => x !== c && t.indexOf(x) > k).slice(0, 2).map((x) => x.v); S.push({ s: scene(q, c), v: { node: q.v, tail: c.v }, l: [...(j ? [] : ['walk']), c === q.left ? 'left' : 'right'], c: 'g', ...Pick(c.v, ...others, old.v), t: tr(`${old.v} → ${c.v}`, `${old.v} → ${c.v}`), m: tr(`${c.v} is the ${c === q.left ? 'left' : 'right'} child of ${q.v}. It is the new tail.${j ? '' : before[0]}`, `${c.v}, ${q.v} ka ${c === q.left ? 'left' : 'right'} child hai. Ab yahi tail hai.${j ? '' : before[1]}`) }); k++; });
+    });
+    S.push({ s: scene(null), v: { answer: `[${t.map((q) => q.v).join(', ')}]` }, l: 'done', c: 'g', t: tr('All nodes are on the train', 'Saare nodes train mein'), m: tr('The remaining coaches have no children, so the conductor walks to the end.', 'Baaki dibbon ke children nahi, to conductor end tak chala jata hai.') });
+    return S;
+  },
+  unit: tr('nodes held in an extra queue', 'extra queue mein nodes'),
+  slow: { name: tr('Level order with a queue', 'Queue ke saath level order'), big: 'O(n)', grow: (n) => n / 2, count: ({ t }) => Math.max(...times(5, (d) => t.filter((n) => n.dep === d).length)) },
+  fast: { name: tr('The chain is the queue', 'Chain hi queue hai'), big: 'O(1)', grow: () => 1, count: () => 0 },
+  why: tr('Two pointers are enough, because the wanted chain is already in queue order.', 'Do pointers kaafi hain, kyunki chain khud queue ke order mein hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Making a Large Island · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Making a Large Island', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('You may turn one 0 into land. How large can the largest island get?', 'Ek 0 ko zameen bana sakte ho. Sabse bada island kitna bada ho sakta hai?'),
+  idea: {
+    title: tr('One stone joins the islands', 'Ek pathar islands ko jodta hai'),
+    story: tr('Give each island a name and write down its size. Now stand on a water cell and look at your four neighbours. Which islands do you see? One stone here joins them all: 1 for the stone plus their sizes. But look closely: two neighbours may belong to the same island. Then add it only once. That is why the islands need names.', 'Har island ko naam do aur uska size likho. Ab ek paani cell par khade ho aur chaar padosi dekho. Kaunse islands dikhte hain? Yahan ek pathar sabko jodta hai: pathar ka 1 plus unke sizes. Par dhyan se: do padosi ek hi island ke ho sakte hain. Tab ek hi baar jodo. Isiliye islands ke naam chahiye.'),
+    map: [[tr('Name of an island', 'Island ka naam'), '<b class="ta">grid[r][c] = id</b>'], [tr('Its size', 'Uska size'), '<b class="tg">size[id]</b>'], [tr('Same island seen twice', 'Same island do baar'), tr('<b class="tr">add once</b>', '<b class="tr">ek baar jodo</b>')]],
+    trick: tr('Measure <b>first</b>, then test. The size of an island is looked up, never walked again.', '<b>Pehle</b> naapo, phir test karo. Island ka size dekh lo, dobara mat chalo.'),
+    when: [tr('Change one thing, best result', 'Ek cheez badlo, best result'), tr('Groups that could be joined', 'Groups jo jud sakte hain'), tr('Many questions about the same groups', 'Same groups par kai sawal')],
+    trap: tr('adding the <b>same island twice</b> when the stone touches it on two sides.', '<b>same island do baar</b> jodna jab pathar use do taraf se chhuta hai.'),
+  },
+  legend: [['a', tr('Islands', 'Islands')], ['y', tr('Stone', 'Pathar')], ['g', tr('Best place', 'Best jagah')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g.length}`],
+  ask: tr('How large is the island with a stone on the yellow cell?', 'Peele cell par pathar rakhne se island kitna bada hoga?'),
+  inputs: [{ key: 'grid', label: tr('Square of 0 and 1 (up to 5 × 5)', '0 aur 1 ka square (5 × 5 tak)'), value: '1 1 0 1, 1 0 0 1, 0 1 1 0, 0 1 1 0' }],
+  parse(r) { const g = table(r.grid, 'grid', 5, 5, 0, 1); if (g.length !== g[0].length) throw bad('Rows and columns must be equally many.', 'Rows aur columns barabar hone chahiye.'); return { g }; },
+  random() { const n = 4; return { grid: times(n, () => times(n, () => (Math.random() < .55 ? 1 : 0)).join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .74 }, pace: 2400,
+  code: `
+int largestIsland(int[][] grid) {
+    int n = grid.length, best = 0, id = 2;
+    Map<Integer, Integer> size = new HashMap<>();
+    size.put(0, 0);
+    for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++)
+            if (grid[r][c] == 1) {               //@name
+                size.put(id, paint(grid, r, c, id)); //@name
+                best = Math.max(best, size.get(id++)); //@name
+            }
+    for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++) {
+            if (grid[r][c] != 0) continue;
+            Set<Integer> near = new HashSet<>(List.of(0)); //@stone
+            if (r > 0) near.add(grid[r - 1][c]); //@stone
+            if (c > 0) near.add(grid[r][c - 1]); //@stone
+            if (r < n - 1) near.add(grid[r + 1][c]); //@stone
+            if (c < n - 1) near.add(grid[r][c + 1]); //@stone
+            int sum = 1;                         //@sum
+            for (int i : near) sum += size.get(i); //@sum
+            best = Math.max(best, sum);          //@sum
+        }
+    return best;                                 //@done
+}
+
+int paint(int[][] g, int r, int c, int id) {
+    if (r < 0 || c < 0 || r == g.length || c == g.length || g[r][c] != 1) return 0;
+    g[r][c] = id;                                //@name
+    return 1 + paint(g, r + 1, c, id) + paint(g, r - 1, c, id)
+             + paint(g, r, c + 1, id) + paint(g, r, c - 1, id);
+}`,
+  run({ g }) {
+    const n = g.length, B = Board(n, n, { size: 1.25, z: -.3 }), { S, add, skip } = Story(24), id = {}, size = {}, D = [[0, 1], [1, 0], [0, -1], [-1, 0]], tones = ['a', 'b', 'p', 'r'], name = (i) => 'ABCDEFGHIJKLM'[i]; let count = 0, best = 0, at = null;
+    const scene = (now, touch = [], end) => [
+      ...B.cells((r, c) => { const k = `${r}_${c}`, i = id[k], stone = now === k; return [i != null ? name(i) : g[r][c] ? null : '', stone ? 'y' : i != null ? tones[i % 4] : g[r][c] ? 'g' : 'n', { h: g[r][c] ? .45 : stone ? .6 : .08, top: true, o: end ? (stone || touch.includes(i) ? 1 : .4) : now && !stone && !touch.includes(i) ? .55 : g[r][c] || stone ? 1 : .6 }]; }),
+      ...Object.entries(size).map(([i, v]) => Box(`s${i}`, X(+i, count, 1.6), 0, B.at(n - 1, 0)[1] + 1.8, `${name(i)}: ${v}`, tones[i % 4], { w: 1.42, h: .42, d: .62, note: true, o: now && !touch.includes(+i) ? .4 : 1 })), Text('bt', B.at(0, 0)[0] - 2.1, .1, 0, `BEST ${best}`, 'g', { size: .44, w: 1.6 }),
+    ];
+    S.push({ s: scene(), v: { best: 0 }, l: 'name', c: 'n', t: tr('First give the islands names', 'Pehle islands ko naam do'), m: tr('We walk over each island once, write its letter on the cells and count them.', 'Har island par ek baar chalte hain, cells par letter likhte hain aur ginte hain.') });
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (g[r][c] && id[`${r}_${c}`] == null) { const paint = (a, b) => { const k = `${a}_${b}`; if (!g[a]?.[b] || id[k] != null) return 0; id[k] = count; return 1 + D.reduce((s, [p, q]) => s + paint(a + p, b + q), 0); }; const v = paint(r, c); size[count] = v; best = Math.max(best, v); count++; }
+    if (count) S.push({ s: scene(), v: { islands: count, best }, l: 'name', c: 'a', ch: [], t: tr(`${count} island${count > 1 ? 's' : ''}, all measured`, `${count} islands, sab naap liye`), m: tr('The row in front holds the sizes. Now we try a stone on each water cell.', 'Aage wali row mein sizes hain. Ab har paani cell par pathar try karte hain.') });
+    let bestTouch = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (g[r][c]) continue; const k = `${r}_${c}`, seen = D.map(([p, q]) => id[`${r + p}_${c + q}`]).filter((v) => v != null), touch = [...new Set(seen)], sum = 1 + touch.reduce((s, i) => s + size[i], 0), twice = seen.length > touch.length, more = sum > best, b = best;
+      add(() => ({ s: scene(k, touch), v: { r, c, sum, best: Math.max(b, sum) }, e: `${chip(1, 'y')}${touch.map((i) => ` + ${chip(size[i], tones[i % 4])}`).join('')} = ${chip(sum, more ? 'g' : 'n')}`, l: ['stone', 'sum'], c: more ? 'g' : 'n', ...Guess(sum, twice ? 1 + seen.reduce((s, i) => s + size[i], 0) : sum - 1, sum + 2), t: touch.length ? tr(`A stone here gives ${sum}`, `Yahan pathar se ${sum}`) : tr('A stone alone in the water: 1', 'Paani mein akela pathar: 1'), m: twice ? tr(`Careful: ${seen.length} land cells around, but only ${touch.length} different island${touch.length > 1 ? 's' : ''}: ${touch.map(name).join(', ')}.`, `Dhyan se: aas paas ${seen.length} zameen cells, par alag islands sirf ${touch.length}: ${touch.map(name).join(', ')}.`) : touch.length ? tr(`It touches ${touch.map(name).join(', ')}. ${more ? 'That is a new record.' : `The record stays ${b}.`}`, `Yeh ${touch.map(name).join(', ')} ko chhuta hai. ${more ? 'Naya record.' : `Record ${b} hi hai.`}`) : tr(`It touches no island. The record stays ${Math.max(b, 1)}.`, `Koi island nahi chhuta. Record ${Math.max(b, 1)} hai.`) }));
+      if (more) { best = sum; at = k; bestTouch = touch; }
+    }
+    skip(scene(), 'stone');
+    S.push({ s: scene(at, at ? bestTouch : [0], true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The largest possible island: ${best}`, `Sabse bada possible island: ${best}`), m: at ? tr('The yellow stone is the best place. All bright islands become one.', 'Peela pathar best jagah hai. Saare chamakte islands ek ban jate hain.') : tr('There is no water cell, everything is land already.', 'Paani hai hi nahi, sab pehle se zameen hai.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('Turn each 0 and measure again', 'Har 0 badlo aur dobara naapo'), big: 'O(n⁴)', grow: (n) => n * n / 2, count: ({ g }) => g.flat().filter((v) => !v).length * g.flat().length + 1 },
+  fast: { name: tr('Names and sizes first', 'Pehle naam aur sizes'), big: 'O(n²)', grow: (n) => 5 * n, count: ({ g }) => 5 * g.flat().length },
+  why: tr('One walk measures everything. After that each water cell needs only four looks.', 'Ek walk sab naap leti hai. Phir har paani cell ko sirf chaar nazar chahiye.'),
+});
+</script>
+</body>
+</html>

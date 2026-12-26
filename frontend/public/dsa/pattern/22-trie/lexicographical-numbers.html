@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lexicographical Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Lexicographical Numbers', time: 'O(n)', space: 'O(1)',
+  problem: tr('List 1 to n in dictionary order: 1, 10, 11, 12, ..., 2, 20, ...', '1 se n tak dictionary order mein likho: 1, 10, 11, 12, ..., 2, 20, ...'),
+  idea: {
+    title: tr('Chapters of a book', 'Kitaab ke chapters'),
+    story: tr('Think of the numbers as chapters: chapter 1 contains 10 to 19, chapter 10 contains 100 to 109. You read a book like this: first the title of the chapter, then go inside, and when you are through, on to the next one. So from a number first try to go deeper: put a 0 behind it. If that is too large, take the next one, +1. If a chapter is finished, step out first.', 'Numbers ko chapters socho: chapter 1 mein 10 se 19, chapter 10 mein 100 se 109. Kitaab aise padhte ho: pehle chapter ka title, phir andar jao, khatam ho to agla. To kisi number se pehle andar jaane ki koshish: peeche 0 lagao. Bahut bada ho to agla lo, +1. Chapter khatam ho to pehle bahar aao.'),
+    map: [[tr('Go inside', 'Andar jao'), '<b class="ta">cur * 10</b>'], [tr('Next chapter', 'Agla chapter'), '<b class="tg">cur + 1</b>'], [tr('Chapter finished', 'Chapter khatam'), '<b class="ty">cur / 10</b>']],
+    trick: tr('No tree is built. The number itself tells you <b>where in the tree</b> you are.', 'Koi tree nahi banta. Number khud batata hai tum <b>tree mein kahan</b> ho.'),
+    when: [tr('Dictionary order of numbers', 'Numbers ka dictionary order'), tr('A trie of digits', 'Digits ka trie'), tr('O(1) extra space', 'O(1) extra space')],
+    trap: tr('after 19 comes 2, not 20. So at a <b>9</b> step out before you add 1.', '19 ke baad 2, 20 nahi. To <b>9</b> par +1 se pehle bahar aao.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Listed', 'Likh diya')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('Which number comes next?', 'Agla number kaunsa hai?'),
+  inputs: [{ key: 'n', label: tr('n (1 to 20)', 'n (1 se 20)'), value: '13' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 20) }),
+  random: () => ({ n: String(rand(9, 18)) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2000,
+  code: `
+List<Integer> lexicalOrder(int n) {
+    List<Integer> out = new ArrayList<>();
+    int cur = 1;                                 //@init
+    while (out.size() < n) {
+        out.add(cur);                            //@add
+        if (cur * 10 <= n) {                     //@deep
+            cur *= 10;                           //@deep
+        } else {
+            while (cur % 10 == 9 || cur == n) cur /= 10; //@up
+            cur++;                               //@next
+        }
+    }
+    return out;                                  //@done
+}`,
+  run({ n }) {
+    const S = [], ids = times(n, (i) => String(i + 1)), out = [], g = fit(n, 12.4, 1.1);
+    const scene = (cur, prev) => [
+      ...Trie(ids, (p) => { const v = +p; return [p === '' ? 'n' : out.includes(v) ? 'g' : 'n', { t: p === '' ? '' : p, o: p === '' ? .4 : out.includes(v) || v === cur ? 1 : .6, ...(v === cur && p ? { told: 'y' } : {}) }]; }, { y: 1.1, high: 3, width: 12, edge: (p) => [out.includes(+p) ? 'g' : 'm'] }),
+      ...times(n).map((i) => Tile(`s${i}`, X(i, n, g), 2, g - .08, .8, i < out.length ? 'g' : 'n')), ...out.map((v, i) => Box(`o${v}`, X(i, n, g), 0, 2, v, 'g', { w: g - .14, h: .36, d: .6, top: false, note: true })),
+      prev && cur && Link('go', `t${prev}`, `t${cur}`, 'y', { bend: .35, flow: true, tell: true }),
+    ];
+    S.push({ s: scene(), v: { n }, l: 'init', c: 'n', t: tr('Each number is a chapter', 'Har number ek chapter hai'), m: tr('10 to 19 lie inside chapter 1. We read the title first, then the inside.', '10 se 19 chapter 1 ke andar hain. Pehle title, phir andar.') });
+    let cur = 1, prev = null;
+    while (out.length < n) {
+      const deep = prev && cur === prev * 10, up = prev && !deep && cur !== prev + 1, alt = prev ? [prev + 1, prev * 10].filter((x) => x !== cur && x <= Math.max(20, n + 9)) : [10, 2];
+      S.push({ s: scene(cur, prev), v: { cur, listed: out.length + 1 }, l: [...(prev ? [deep ? 'deep' : up ? 'up' : 'next'] : []), ...(up ? ['next'] : []), 'add'], c: 'g', ...Pick(cur, ...alt, out.length > 2 ? cur + 2 : null), t: !prev ? tr('We begin with 1', '1 se shuru') : deep ? tr(`Go inside: ${prev} × 10 = ${cur}`, `Andar jao: ${prev} × 10 = ${cur}`) : up ? tr(`Step out, then next: ${cur}`, `Bahar aao, phir agla: ${cur}`) : tr(`Next chapter: ${cur}`, `Agla chapter: ${cur}`), m: !prev ? tr('The smallest first digit.', 'Sabse chhota pehla digit.') : deep ? tr(`${cur} is not larger than ${n}, so it comes directly after ${prev}.`, `${cur}, ${n} se bada nahi, to ${prev} ke turant baad.`) : up ? tr(`${prev} was the last one in this chapter. Out to ${Math.floor(prev / 10)}, then plus 1.`, `${prev} is chapter ka aakhri tha. Bahar ${Math.floor(prev / 10)} par, phir plus 1.`) : tr(`${prev * 10} would be larger than ${n}, so we do not go inside.`, `${prev * 10}, ${n} se bada hota, to andar nahi jaate.`) });
+      out.push(cur); prev = cur; if (cur * 10 <= n) cur *= 10; else { while (cur % 10 === 9 || cur === n) cur = Math.floor(cur / 10); cur++; }
+    }
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('Dictionary order', 'Dictionary order'), m: tr('It is a walk through the digit tree, without ever building the tree.', 'Yeh digit tree ka walk hai, bina tree banaye.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort the numbers as texts', 'Numbers ko text bana kar sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ n }) => Math.round(n * Math.log2(n + 1)) },
+  fast: { name: tr('Walk through the chapters', 'Chapters mein chalo'), big: 'O(n)', grow: (n) => 1.1 * n, count: ({ n }) => n },
+  why: tr('Each number costs one step on average, and no extra list of texts is needed.', 'Har number average ek step, aur texts ki extra list nahi chahiye.'),
+});
+</script>
+</body>
+</html>

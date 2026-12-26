@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N-Repeated Element in Size 2N Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'N-Repeated Element in Size 2N Array', time: 'O(n)', space: 'O(n)',
+  problem: tr('Of 2n numbers, one fills exactly half. All others appear only once. Which one is it?', '2n numbers mein ek number exactly aadhi jagah leta hai. Baaki sab ek baar. Woh kaunsa hai?'),
+  idea: {
+    title: tr('The first face you see twice', 'Pehla chehra jo do baar dikhe'),
+    story: tr('You stand at the entrance of a party. Every guest is there once, except for one joker who walks in again and again. You do not have to count how often each one comes. The first face that you see for the second time must be the joker, because nobody else ever comes twice. So remember the faces and stop at the first repeat.', 'Tum party ke entrance par ho. Har guest ek baar aata hai, bas ek joker baar baar aata hai. Ginna nahi hai ki kaun kitni baar aaya. Jo chehra pehli baar doosri dafa dikhe wahi joker, kyunki aur koi do baar nahi aata. To chehre yaad rakho aur pehle repeat par ruko.'),
+    map: [[tr('Faces seen', 'Dekhe chehre'), '<b class="ta">seen</b>'], [tr('Seen for the second time', 'Doosri baar dikha'), '<b class="tg">!seen.add(x)</b>'], [tr('No counting', 'Ginti nahi'), '<b class="ty">return x</b>']],
+    trick: tr('Use what the task promises: only <b>one</b> value repeats. Then a set is enough.', 'Jo sawal promise karta hai use karo: sirf <b>ek</b> value repeat hoti hai. To set kaafi.'),
+    when: [tr('Find the only one that repeats', 'Eklauta repeat dhoondna')],
+    trap: tr('counting everything first. It works, but it reads the whole list <b>for nothing</b>.', 'pehle sab ginna. Chalta hai, par poori list <b>bekaar</b> padhta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Seen', 'Dekha')], ['g', tr('The repeated one', 'Repeat wala')]],
+  badge: (i) => ['SIZE', i.a.length],
+  ask: tr('Have we seen this number?', 'Kya yeh number dekha hai?'),
+  choices: [['New', '', 'a'], ['Seen', tr('this is it', 'yahi hai'), 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers (4 to 14, one fills half)', 'Numbers (4 se 14, ek aadhe bharta hai)'), value: '5, 1, 7, 3, 9, 3, 3, 3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 4, 14, 0, 9999), n = a.length / 2; if (a.length % 2 || new Set(a).size !== n + 1 || !a.some((x) => a.filter((y) => y === x).length === n)) throw bad('Half of the numbers must be the same one, all others different.', 'Aadhe numbers same ho, baaki sab alag.'); return { a }; },
+  random() { const n = rand(3, 6), v = shuffle(times(20, (i) => i + 1)).slice(0, n + 1); return { nums: shuffle([...v, ...Array(n - 1).fill(v[0])]).join(', ') }; },
+  cam: { yaw: -.08, pitch: .42 }, pace: 1900,
+  code: `
+int repeatedNTimes(int[] nums) {
+    Set<Integer> seen = new HashSet<>();         //@init
+    for (int x : nums)                           //@each
+        if (!seen.add(x)) return x;              //@test
+    return -1;  // cannot happen
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.6, 1.2), seen = []; let hit = null;
+    const scene = (i, end) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), .6, -.7, v, end && v === hit ? 'g' : j === i ? 'y' : j < (i ?? 0) ? 'a' : 'n', { w: g - .14, h: .75, d: .85, o: i !== undefined && j > i ? .5 : 1, ...(i !== undefined && seen.includes(a[i]) && v === a[i] && j <= i ? { told: 'g' } : {}) })),
+      Text('N', X(0, 7, 1.15) - 1.4, .1, 1.9, 'SEEN', 'a', { size: .34, w: 1.1 }), ...times(Math.max(7, seen.length)).map((k) => Tile(`t${k}`, X(k, 7, 1.15), 1.9, 1.05, .9)), ...seen.map((v, k) => Box(`s${v}`, X(k, 7, 1.15), 0, 1.9, v, end && v === hit ? 'g' : 'a', { w: .92, h: .5, d: .6, top: false, note: true, ...(i !== undefined && v === a[i] ? { told: 'g' } : {}) })),
+      i !== undefined && seen.includes(a[i]) && Link('tw', `a${a.indexOf(a[i])}`, `a${i}`, 'g', { bend: .8, tell: true }),
+    ];
+    S.push({ s: scene(), v: { size: n }, l: 'init', c: 'n', t: tr(`${n} numbers, one of them ${n / 2} times`, `${n} numbers, ek ${n / 2} baar`), m: tr('All others are there only once.', 'Baaki sab sirf ek baar.') });
+    for (let i = 0; i < n; i++) { const x = a[i], old = seen.includes(x); S.push({ s: scene(i), v: { x, seen: seen.length + (old ? 0 : 1) }, l: ['each', 'test'], c: old ? 'g' : 'a', p: old ? 1 : 0, t: old ? tr(`${x} for the second time`, `${x} doosri baar`) : tr(`${x} is new`, `${x} naya hai`), m: old ? tr('Nobody else ever repeats. We can stop.', 'Aur koi repeat nahi hota. Ruk sakte hain.') : tr('Remember it and go on.', 'Yaad rakho aur aage.') }); if (old) { hit = x; break; } seen.push(x); }
+    S.push({ s: scene(undefined, true), v: { answer: hit }, l: 'test', c: 'g', t: tr(`It is ${hit}`, `Yeh ${hit} hai`), m: tr(`We looked at ${S.length - 1} of ${n} numbers.`, `${n} mein se ${S.length - 1} numbers dekhe.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare each with all before', 'Har ek ko pichle sabse'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: (_, S) => { const k = S.length - 2; return (k * (k - 1)) / 2; } },
+  fast: { name: tr('Remember faces', 'Chehre yaad rakho'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('It mostly ends early, because half of the list is the same number.', 'Aksar jaldi khatam, kyunki aadhi list ek hi number hai.'),
+});
+</script>
+</body>
+</html>

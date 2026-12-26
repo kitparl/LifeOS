@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Two Sum', time: 'O(n)', space: 'O(n)',
+  problem: tr('Two numbers of the list add up to the target. At which places are they?', 'List ke do numbers ka sum target hai. Kaunsi places par?'),
+  idea: {
+    title: tr('Look for the missing half', 'Missing half dhoondo'),
+    story: tr('You hold a 7 and need 9 in total. Then there is only one number that helps: a 2. So do not try all partners. Ask your notebook: did a 2 come by before, and where? If yes, you are done. If not, write down "7 is at place 1", so that a later 2 can find it. Each number is looked up once and written down once.', 'Haath mein 7, total 9 chahiye. To sirf ek number kaam ka: 2. Saare partners try mat karo. Notebook se poocho: 2 pehle aaya tha, kahan? Haan to khatam. Nahi to likho "7 place 1 par", taaki baad wala 2 use dhoond le. Har number ek baar dekha, ek baar likha.'),
+    map: [[tr('Missing', 'Missing'), '<b class="ty">target − v</b>'], [tr('Notebook', 'Notebook'), tr('<b class="ta">number → place</b>', '<b class="ta">number → place</b>')], [tr('Found', 'Mil gaya'), tr('<b class="tg">both places</b>', '<b class="tg">dono places</b>')]],
+    trick: tr('First <b>ask</b>, then write. So a number never finds itself.', 'Pehle <b>poocho</b>, phir likho. To number khud ko nahi paata.'),
+    when: [tr('Two that fit together', 'Do jo saath fit hon'), tr('The list is not sorted', 'List sorted nahi')],
+    trap: tr('writing all numbers down first. With target 6 a <b>single 3</b> would pair with itself.', 'pehle saare likh dena. Target 6 mein <b>akela 3</b> khud se pair ban jayega.'),
+  },
+  legend: [['y', tr('In your hand', 'Haath mein')], ['a', tr('In the notebook', 'Notebook mein')], ['g', tr('The pair', 'Pair')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('Is the missing number in the notebook?', 'Kya missing number notebook mein hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (2 to 8, −99 to 99)', 'Numbers (2 se 8, −99 se 99)'), value: '11, 7, 15, 3, 2', wide: true }, { key: 'target', label: tr('Target', 'Target'), value: '9' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 2, 8, -99, 99), t = int(r.target, 'Target', -198, 198); let c = 0; a.forEach((x, i) => a.forEach((y, j) => { if (i < j && x + y === t) c++; })); if (c !== 1) throw bad(`There must be exactly one pair with the sum ${t}. Here: ${c}.`, `Sum ${t} wala exactly ek pair ho. Yahan: ${c}.`); return { a, t }; },
+  random() { for (;;) { const a = shuffle(times(20, (i) => i + 1)).slice(0, rand(5, 7)), [x, y] = a.slice(-3), t = x + y; let c = 0; a.forEach((p, i) => a.forEach((q, j) => { if (i < j && p + q === t) c++; })); if (c === 1) return { nums: a.join(', '), target: String(t) }; } },
+  cam: { yaw: -.1, pitch: .36 }, pace: 2300,
+  code: `
+public int[] twoSum(int[] nums, int target) {
+    Map<Integer, Integer> place = new HashMap<>(); //@start
+    for (int i = 0; i < nums.length; i++) {
+        int missing = target - nums[i];   //@miss
+        if (place.containsKey(missing))   //@ask
+            return new int[]{place.get(missing), i}; //@found
+        place.put(nums[i], i);            //@write
+    }
+    return new int[0];
+}`,
+  run({ a, t }) {
+    const S = [], n = a.length, g = fit(n, 10, 1.35), seen = new Map();
+    const scene = (k, o = {}) => [...a.flatMap((v, i) => [Box(`v${i}`, X(i, n, g), 1.2, -1, v, i === k ? 'y' : i < k ? 'a' : 'n', { w: g - .18, h: .75, d: .6, top: false, ...(o.hit !== undefined && (i === o.hit || i === k) ? { told: 'g' } : i < k ? { o: .55 } : {}) }), Text(`i${i}`, X(i, n, g), .75, -.6, i, 'm', { size: .32 })]), k >= 0 && Box('need', X(k, n, g), 2.6, -1, `? ${t - a[k]}`, 'p', { w: 1.35, h: .6, d: .5, top: false, o: .9 }), k >= 0 && Link('lk', 'need', `v${k}`, 'p', { bend: .01, line: true }),
+      ...Dict('d', 'place', [...seen].map(([v, i]) => [v, i, 'a', o.hit === i ? { told: 'g', key: { told: 'g' } } : {}]), { z: 1.7, most: Math.max(4, n - 1), w: 1.15 })];
+    S.push({ s: scene(-1), v: { target: t }, l: 'start', c: 'n', t: tr(`We need two numbers with the sum ${t}`, `Do numbers chahiye jinka sum ${t}`), m: tr('In front the notebook: a number and its place. It is empty.', 'Aage notebook: number aur uski place. Abhi khaali.') });
+    for (let i = 0; i < n; i++) { const need = t - a[i], hit = seen.get(need); S.push({ s: scene(i, hit !== undefined ? { hit } : {}), v: { i, v: a[i], missing: need }, e: `${t} − ${chip(a[i], 'y')} = ${chip(need, 'p')}`, l: hit !== undefined ? ['miss', 'ask', 'found'] : ['miss', 'ask', 'write'], c: hit !== undefined ? 'g' : 'n', p: hit !== undefined ? 0 : 1, q: tr(`We have ${a[i]}, so ${need} is missing. Is it in the notebook?`, `Humare paas ${a[i]}, to ${need} chahiye. Notebook mein hai?`), t: hit !== undefined ? tr(`${need} is there: place ${hit}`, `${need} mil gaya: place ${hit}`) : tr(`${need} is not there yet`, `${need} abhi nahi hai`), m: hit !== undefined ? tr(`${a[hit]} + ${a[i]} = ${t}.`, `${a[hit]} + ${a[i]} = ${t} hua.`) : tr(`Write down: ${a[i]} is at place ${i}.`, `Likho: ${a[i]} place ${i} par.`) }); if (hit !== undefined) { S.push({ s: scene(i, { hit }), v: { answer: `[${hit}, ${i}]` }, l: 'found', c: 'g', t: tr(`Places ${hit} and ${i}`, `Places ${hit} aur ${i}`), m: tr('The first of the two waited in the notebook.', 'Pair ka pehla notebook mein wait kar raha tha.') }); break; } seen.set(a[i], i); }
+    return S;
+  },
+  unit: tr('looks', 'looks'),
+  slow: { name: tr('Try all pairs', 'Saare pairs try'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Notebook (HashMap)', 'Notebook (HashMap)'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The notebook answers at once, however many numbers are in it.', 'Notebook turant jawab deti hai, kitne bhi numbers hon.'),
+});
+</script>
+</body>
+</html>

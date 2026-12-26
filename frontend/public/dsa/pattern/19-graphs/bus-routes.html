@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bus Routes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Bus Routes', time: 'O(s)', space: 'O(s)',
+  problem: tr('Each bus drives in a circle. How many buses at least from the first stop to the last?', 'Har bus apne circle mein chalti hai. Pehle stop se aakhri tak kam se kam kitni buses?'),
+  idea: {
+    title: tr('Change the bus', 'Bus badalna'),
+    story: tr('You sit in a bus. The number of stops does not matter, only how often you change. So think in buses: with one ticket you can get off at every stop of that bus. From all these stops, which new buses can you take? They need a second ticket. And so on, until a bus stops at your goal. A bus you have been on brings nothing new, so never take it twice.', 'Tum bus mein ho. Kitne stops, isse farak nahi, sirf kitni baar bus badli. To buses mein socho: ek ticket mein us bus ke har stop par utar sakte ho. In stops se kaunsi nayi buses milti hain? Unke liye doosra ticket. Aise hi jab tak koi bus goal par na ruke. Jis bus mein baith chuke woh kuch naya nahi deti, dobara mat lo.'),
+    map: [[tr('Which buses stop here', 'Yahan kaunsi buses rukti hain'), '<b class="ta">busesAt[stop]</b>'], [tr('Bus we were on already', 'Jis bus mein baith chuke'), '<b class="tr">taken[bus]</b>'], [tr('Tickets so far', 'Ab tak ke tickets'), '<b class="tg">rides</b>']],
+    trick: tr('Go in waves of <b>buses</b>, not of stops. One wave is one more ticket.', '<b>Buses</b> ki waves mein chalo, stops ki nahi. Ek wave matlab ek ticket aur.'),
+    when: [tr('Fewest changes', 'Kam se kam badalna'), tr('Groups that share members', 'Groups jinme common members'), tr('Shortest way, all steps cost 1', 'Shortest raasta, har step ka cost 1')],
+    trap: tr('joining each stop with the <b>next</b> stop. That counts stops, not buses.', 'har stop ko <b>agle</b> stop se jodna. Woh stops ginta hai, buses nahi.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['a', tr('Can be reached', 'Pahunch sakte')], ['p', tr('Goal', 'Goal')], ['g', tr('Bus used', 'Bus li')]],
+  badge: (i) => ['BUSES', i.r.length],
+  ask: tr('How many new buses can we take from this stop?', 'Is stop se kitni nayi buses le sakte hain?'),
+  inputs: [{ key: 'routes', label: tr('Stops of each bus (up to 6 buses)', 'Har bus ke stops (6 buses tak)'), value: '1 2 7, 3 6 7, 2 4 5, 6 8 9' }, { key: 'source', label: tr('Start stop', 'Start stop'), value: '1' }, { key: 'target', label: tr('Goal stop', 'Goal stop'), value: '8' }],
+  parse(r) { const g = lists(r.routes, 'routes', 1, 6, 7, 0, 99); if (g.some((p) => !p.length || new Set(p).size < p.length)) throw bad('Every bus needs stops, each only once.', 'Har bus ke stops chahiye, har ek sirf ek baar.'); return { r: g, a: int(r.source, 'source', 0, 99), b: int(r.target, 'target', 0, 99) }; },
+  random() { const k = rand(3, 5), r = times(k, () => shuffle(times(11, (i) => i + 1)).slice(0, rand(2, 4))); return { routes: r.map((p) => p.join(' ')).join(', '), source: String(r[0][0]), target: String(r[k - 1].at(-1)) }; },
+  cam: { yaw: -.1, pitch: .78 }, pace: 2500,
+  code: `
+int numBusesToDestination(int[][] routes, int source, int target) {
+    Map<Integer, List<Integer>> busesAt = new HashMap<>();
+    for (int b = 0; b < routes.length; b++)
+        for (int s : routes[b])
+            busesAt.computeIfAbsent(s, x -> new ArrayList<>()).add(b);
+    boolean[] taken = new boolean[routes.length];
+    Map<Integer, Integer> rides = new HashMap<>(); //@init
+    Queue<Integer> queue = new ArrayDeque<>();   //@init
+    rides.put(source, 0); queue.add(source);     //@init
+    while (!queue.isEmpty()) {
+        int stop = queue.poll();                 //@stop,done
+        if (stop == target) return rides.get(stop); //@done
+        for (int bus : busesAt.getOrDefault(stop, List.of())) { //@stop
+            if (taken[bus]) continue;            //@stop
+            taken[bus] = true;                   //@ride
+            for (int s : routes[bus])            //@ride
+                if (rides.putIfAbsent(s, rides.get(stop) + 1) == null) //@ride
+                    queue.add(s);                //@ride
+        }
+    }
+    return -1;                                   //@never
+}`,
+  run({ r, a, b }) {
+    const S = [], m = Math.max(...r.map((p) => p.length)), Bd = Board(r.length, m, { x: .6, z: -.3 }), rides = new Map([[a, 0]]), taken = {}, queue = [a], from = {}; let hit = false;
+    const col = 'agbpyr', scene = (now, fresh = [], way) => [
+      ...r.flatMap((p, i) => [Tile(`T${i}`, .6 + X((p.length - 1) / 2, m, 1.1), Bd.at(i, 0)[1], p.length * 1.1 + .1, 1, taken[i] ? 'g' : 'n', fresh.includes(i) ? { told: 'g' } : {}), Text(`b${i}`, Bd.at(i, 0)[0] - 1.35, .1, Bd.at(i, 0)[1], `BUS ${i}`, taken[i] ? 'g' : 'm', { size: .36, w: 1.2 }), taken[i] && Text(`t${i}`, Bd.at(i, p.length - 1)[0] + 1.25, .1, Bd.at(i, 0)[1], `ticket ${taken[i]}`, 'g', { size: .32, w: 1.3 }),
+        ...p.map((s, c) => Bd.box(`${i}_${c}`, i, c, s, way ? (way.includes(s) ? 'g' : 'n') : s === now ? 'y' : s === b ? 'p' : rides.has(s) ? 'a' : 'n', { h: .3, top: true, o: way && !way.includes(s) ? .5 : 1, ...(fresh.includes(i) && !rides.has(s) ? { told: 'a' } : {}) }))]),
+      Text('qt', -4.7, 0, Bd.at(r.length - 1, 0)[1] + 1.5, 'QUEUE', 'a', { w: 1.4 }), ...queue.slice(0, 9).map((s, i) => Box(`q${s}`, -3.3 + i * .95, 0, Bd.at(r.length - 1, 0)[1] + 1.5, s, 'a', { w: .8, d: .6, h: .42, note: true })),
+    ];
+    S.push({ s: scene(), v: { stop: a, rides: 0 }, l: 'init', c: 'n', t: tr(`From stop ${a} to stop ${b}`, `Stop ${a} se stop ${b} tak`), m: tr('One row is one bus with its stops. The same number in two rows is the same stop: there you can change.', 'Ek row ek bus hai, apne stops ke saath. Do rows mein same number same stop hai: wahan bus badal sakte ho.') });
+    while (queue.length) {
+      const s = queue[0]; if (s === b) { hit = true; break; } queue.shift(); const k = rides.get(s), fresh = r.map((p, i) => (p.includes(s) && !taken[i] ? i : -1)).filter((i) => i >= 0), all = r.filter((p) => p.includes(s)).length, neu = [...new Set(fresh.flatMap((i) => r[i]))].filter((q) => !rides.has(q));
+      S.push({ s: scene(s, fresh), v: { stop: s, rides: k }, l: fresh.length ? ['stop', 'ride'] : 'stop', c: fresh.length ? 'g' : 'n', ...Guess(fresh.length, all, fresh.length ? 0 : 1), t: fresh.length ? tr(`Stop ${s}: take bus ${fresh.join(' and ')}`, `Stop ${s}: bus ${fresh.join(' aur ')} lo`) : tr(`Stop ${s} brings no new bus`, `Stop ${s} se koi nayi bus nahi`), m: fresh.length ? neu.length ? tr(`That is ticket ${k + 1}. We can now get off at ${neu.join(', ')}.`, `Yeh ticket ${k + 1} hai. Ab ${neu.join(', ')} par utar sakte hain.`) : tr(`That is ticket ${k + 1}, but we know all its stops.`, `Yeh ticket ${k + 1} hai, par uske saare stops pehle se pata hain.`) : tr('All buses that stop here were used already.', 'Yahan rukne wali saari buses pehle hi le chuke.') });
+      fresh.forEach((i) => { taken[i] = k + 1; r[i].forEach((q) => { if (!rides.has(q)) { rides.set(q, k + 1); from[q] = s; queue.push(q); } }); });
+    }
+    const way = [b]; while (hit && way[0] !== a) way.unshift(from[way[0]]);
+    S.push({ s: scene(null, [], hit ? way : undefined), v: { answer: hit ? rides.get(b) : -1 }, l: hit ? 'done' : 'never', c: hit ? 'g' : 'r', t: hit ? tr(`${rides.get(b)} bus${rides.get(b) === 1 ? '' : 'es'}`, `${rides.get(b)} bus`) : tr(`No way to stop ${b}`, `Stop ${b} tak koi raasta nahi`), m: hit ? a === b ? tr('We are there already, no bus is needed.', 'Hum pehle se wahin hain, bus nahi chahiye.') : tr(`One best way: ${way.join(' → ')}. Each arrow is one bus.`, `Ek best raasta: ${way.join(' → ')}. Har arrow ek bus hai.`) : tr('The queue is empty. No bus we can take stops there, so the answer is -1.', 'Queue khaali hai. Hamari koi bus wahan nahi rukti, isliye answer -1.') });
+    return S;
+  },
+  unit: tr('stops looked at', 'stops dekhe'),
+  slow: { name: tr('Ride the same bus again and again', 'Wahi bus baar baar lena'), big: 'O(s²)', grow: (n) => n * n / 4, count: ({ r }) => r.reduce((s, p) => s + p.length * p.length, 0) * 2 },
+  fast: { name: tr('Each bus only once', 'Har bus sirf ek baar'), big: 'O(s)', grow: (n) => 2 * n, count: ({ r }) => r.flat().length },
+  why: tr('With the mark "taken", the stops of a bus are read only one time. s is the number of all stops.', '"taken" mark se ek bus ke stops sirf ek baar padhe jate hain. s sab stops ki ginti hai.'),
+});
+</script>
+</body>
+</html>

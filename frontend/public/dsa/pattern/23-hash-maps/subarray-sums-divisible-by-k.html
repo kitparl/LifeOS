@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subarray Sums Divisible by K · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subarray Sums Divisible by K', time: 'O(n + k)', space: 'O(k)',
+  problem: tr('How many pieces of the list have a sum that k divides without rest?', 'List ke kitne tukdon ka sum k se poora divide hota hai?'),
+  idea: {
+    title: tr('A clock with k hours', 'k ghante wali ghadi'),
+    story: tr('Take a clock with only k hours. Each number turns the hand forward, a negative one turns it back. When the hand points to the same hour as at some earlier moment, it has made only full rounds in between. So the sum in between is a multiple of k. For each stop count: how often was the hand already at this hour? So many pieces end here.', 'Sirf k ghante wali ghadi lo. Har number sui ko aage ghumata hai, negative peeche. Jab sui kisi pehle waqt wale ghante par ho, to beech mein sirf poore chakkar lage. To beech ka sum k ka multiple hai. Har stop par gino: sui is ghante par pehle kitni baar thi? Utne tukde yahan khatam hote hain.'),
+    map: [[tr('Position of the hand', 'Sui ki position'), '<b class="ty">hand = sum mod k</b>'], [tr('Visits to this hour', 'Is ghante par visits'), '<b class="ta">seen[hand]</b>'], [tr('Pieces that end here', 'Yahan khatam tukde'), '<b class="tg">count += seen[hand]</b>']],
+    trick: tr('An <b>array of size k</b> is enough as the map: there are only k rests.', 'Map ki jagah <b>k size ka array</b> kaafi: rest sirf k hain.'),
+    when: [tr('Sum divisible by k', 'Sum k se divide'), tr('Same rest = full rounds', 'Same rest = poore chakkar')],
+    trap: tr('in Java <b>-1 % 5 is -1</b>, not 4. Add k and take the rest again.', 'Java mein <b>-1 % 5 = -1</b>, 4 nahi. k jodkar phir rest lo.'),
+  },
+  legend: [['y', tr('Hand now', 'Sui ab')], ['a', tr('Visits', 'Visits')], ['g', tr('Pieces', 'Tukde')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('How many pieces end here?', 'Yahan kitne tukde khatam hote hain?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 12, −50 to 50)', 'Numbers (12 tak, −50 se 50)'), value: '4, 5, 0, -2, -3, 1' }, { key: 'k', label: 'k (2 – 10)', value: '5' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 12, -50, 50), k: int(r.k, 'k', 2, 10) }),
+  random: () => ({ nums: randList(rand(6, 9), -5, 9).join(', '), k: String(rand(3, 6)) }),
+  cam: { yaw: -.06, pitch: .2 }, pace: 2500,
+  code: `
+int subarraysDivByK(int[] nums, int k) {
+    int[] seen = new int[k];                     //@init
+    seen[0] = 1;                                 //@init
+    int hand = 0, count = 0;                     //@init
+    for (int x : nums) {
+        hand = ((hand + x) % k + k) % k;         //@turn
+        count += seen[hand];                     //@look
+        seen[hand]++;                            //@note
+    }
+    return count;                                //@done
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.15), seen = Array(k).fill(0), hs = [0]; seen[0] = 1; let count = 0, hand = 0; const R = 1.35, cx = -2.6, cy = 1.95, pos = (h, r = R) => [cx + Math.sin((h / k) * 2 * Math.PI) * r, cy + Math.cos((h / k) * 2 * Math.PI) * r, -.6];
+    const scene = (i, h, old, fits = []) => [
+      ...times(k).map((q) => Ball(`h${q}`, ...pos(q), q, i === undefined && q === h ? 'y' : 'n', { w: .62, h: .62, d: .5, note: true, ...(i !== undefined && q === h ? { tell: false, told: 'y' } : q === old ? { o: .8 } : {}) })),
+      Link('hand', [cx, cy, -.6], pos(h, .95), 'y', { tell: i !== undefined }), i !== undefined && Link('old', [cx, cy, -.6], pos(old, .95), 'm', { dash: true, line: true }),
+      ...times(k).map((q) => Box(`s${q}`, 2.9 + X(q, k, Math.min(.85, 6 / k)), .9, -.6, seen[q], q === h && i !== undefined ? 'a' : seen[q] ? 'a' : 'n', { w: Math.min(.78, 6 / k - .06), h: .35 + seen[q] * Math.min(.4, 2 / (n + 1)), d: .5, top: false, note: true, ...(i !== undefined && q === h && seen[q] ? { told: 'g' } : {}) })), ...times(k).map((q) => Text(`q${q}`, 2.9 + X(q, k, Math.min(.85, 6 / k)), .5, -.6, q, i === undefined && q === h ? 'y' : 'm', { size: .32, w: .6, ...(i !== undefined && q === h ? { told: 'y' } : {}) })), Text('vs', 2.9, 3.6, -.6, 'VISITS', 'a', { size: .32, w: 1.5 }),
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 0, 1.6, v, j === i ? 'y' : 'n', { w: g - .15, h: .58, d: .6, top: false, o: i !== undefined && j > i ? .55 : 1, ...(fits.length && j >= fits[0] && j <= i ? { told: 'g' } : {}) })),
+    ];
+    S.push({ s: scene(undefined, 0), v: { hand: 0, count: 0 }, l: 'init', c: 'n', t: tr('The hand is at 0', 'Sui 0 par hai'), m: tr('That is already one visit at hour 0.', 'Yeh ghante 0 par ek visit hai.') });
+    a.forEach((x, i) => { const old = hand; hand = (((hand + x) % k) + k) % k; const c = seen[hand], fits = hs.map((v, j) => (v === hand ? j : -1)).filter((j) => j >= 0); count += c; S.push({ s: scene(i, hand, old, fits), v: { x, hand, count }, e: `${chip(old, 'n')} ${x < 0 ? '−' : '+'} ${chip(Math.abs(x), 'n')} → ${chip(hand, 'y')}`, l: ['turn', 'look', 'note'], c: c ? 'g' : 'a', ...Guess(c, c + 1, c + 2), t: c ? tr(`Hour ${hand} was visited ${c === 1 ? 'once' : `${c} times`}: +${c}`, `Ghanta ${hand} ${c} baar dekha: +${c}`) : tr(`Hour ${hand} for the first time`, `Ghanta ${hand} pehli baar`), m: c ? tr(`Such a piece: ${a.slice(fits.at(-1), i + 1).join(', ')}, sum ${a.slice(fits.at(-1), i + 1).reduce((p, q) => p + q, 0)}.`, `Aisa tukda: ${a.slice(fits.at(-1), i + 1).join(', ')}, sum ${a.slice(fits.at(-1), i + 1).reduce((p, q) => p + q, 0)}.`) : tr('No full rounds yet that end here.', 'Yahan khatam hone wala poora chakkar abhi nahi.') }); seen[hand]++; hs.push(hand); });
+    S.push({ s: scene(undefined, hand), v: { answer: count }, l: 'done', c: count ? 'g' : 'r', t: tr(`${count} piece${count === 1 ? '' : 's'}`, `${count} tukde`), m: tr('Same as "sum equals k", only with rests in place of sums.', '"Sum equals k" jaisa, bas sum ki jagah rest.') });
+    return S;
+  },
+  unit: tr('sums looked at', 'sum dekhe'),
+  slow: { name: tr('Try each start and end', 'Har start aur end try'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Visits per hour', 'Har ghante ki visits'), big: 'O(n + k)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One turn and one look per number.', 'Har number par ek turn aur ek nazar.'),
+});
+</script>
+</body>
+</html>

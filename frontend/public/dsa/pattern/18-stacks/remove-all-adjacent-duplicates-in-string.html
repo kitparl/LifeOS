@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove All Adjacent Duplicates In String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove All Adjacent Duplicates In String', time: 'O(n)', space: 'O(n)',
+  problem: tr('Two equal letters side by side disappear. Go on until no such pair is left.', 'Do same letters saath hon to gayab ho jaate hain. Tab tak karo jab tak koi jodi na bache.'),
+  idea: {
+    title: tr('Candy crush', 'Candy crush'),
+    story: tr('Two equal candies touch and pop! Then the neighbours slide together, and maybe they pop as well. You do not have to search the row again. Build the result letter by letter: a new letter can only touch the last one. Equal? Both are gone, and the one below is the last one again. Different? It stays on top.', 'Do same candy chhuye aur pop! Phir padosi paas aate hain, shayad woh bhi pop. Row dobara dhoondne ki zaroorat nahi. Result ek ek letter se banao: naya letter sirf aakhri letter ko chhoo sakta hai. Same? Dono gaye, aur neeche wala phir aakhri. Alag? Upar rehta hai.'),
+    map: [[tr('The candies that are left', 'Bachi hui candies'), '<b class="ta">result</b>'], [tr('The only one it can touch', 'Sirf isko chhoo sakta hai'), tr('<b class="ty">last letter</b>', '<b class="ty">aakhri letter</b>')], [tr('Pop!', 'Pop!'), '<b class="tr">setLength(len - 1)</b>']],
+    trick: tr('A <b>StringBuilder is a stack</b>: append is push, setLength is pop. At the end it is the answer.', '<b>StringBuilder hi stack hai</b>: append push hai, setLength pop. End mein wahi answer hai.'),
+    when: [tr('Neighbours cancel each other', 'Padosi ek doosre ko hatate hain'), tr('Removing creates new neighbours', 'Hatane se naye padosi bante hain'), tr('Only the end matters', 'Sirf end matter karta hai')],
+    trap: tr('deleting inside the string. Each time <b>all letters behind</b> it move, that is n² for a long string.', 'string ke beech se delete karna. Har baar <b>peeche ke saare letters</b> khisakte hain, lambi string mein n².'),
+  },
+  legend: [['a', tr('Result so far', 'Ab tak ka result')], ['y', tr('New letter', 'Naya letter')], ['r', 'Pop!']],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('Compare with the top of the pile. What happens?', 'Pile ke top se compare karo. Kya hoga?'),
+  choices: [[tr('It stays', 'Rehta hai'), 'append', 'a'], [tr('Pop! Both are gone', 'Pop! Dono gaye'), 'setLength', 'r']],
+  inputs: [{ key: 's', label: tr('Small letters (1 to 14)', 'Chhote letters (1 se 14)'), value: 'cabbacdda' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 14) }),
+  random() { let s = 'abc'[rand(0, 2)]; const n = rand(7, 11); while (s.length < n) s += Math.random() < .45 ? s.at(-1) : 'abcd'[rand(0, 3)]; return { s }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 1900,
+  code: `
+String removeDuplicates(String s) {
+    StringBuilder result = new StringBuilder(); //@init
+    for (char c : s.toCharArray()) {
+        int len = result.length();            //@stay,pop
+        if (len > 0 && result.charAt(len - 1) == c) //@stay,pop
+            result.setLength(len - 1);        //@pop
+        else
+            result.append(c);                 //@stay
+    }
+    return result.toString();                 //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], gone = new Set(), word = () => st.map((i) => s[i]).join('');
+    const scene = (now, hit) => [...Chars('c', s, (v, i) => (gone.has(i) || st.includes(i) ? null : [i === now ? 'y' : 'n', { o: i > now ? .6 : 1, ...(i === now && hit ? { told: 'r' } : {}) }])), ...Pile('p', 'RESULT', st.map((i, k) => [`c${i}`, s[i], 'a', hit && k === st.length - 1 ? { told: 'r' } : {}]), { most: 7 })];
+    S.push({ s: scene(), v: { result: '""' }, l: 'init', c: 'n', t: tr('The result is empty', 'Result khaali hai'), m: tr('We add letter by letter. The pile shows the result from the bottom to the top.', 'Ek ek letter jodte hain. Pile result dikhati hai, neeche se upar.') });
+    [...s].forEach((c, i) => {
+      const top = st.at(-1), hit = top != null && s[top] === c, below = st.length > 1 ? s[st.at(-2)] : null;
+      S.push({ s: scene(i, hit), v: { c, result: `"${hit ? word().slice(0, -1) : word() + c}"` }, l: hit ? 'pop' : 'stay', c: hit ? 'r' : 'a', p: hit ? 1 : 0, t: hit ? tr(`${c} meets ${c}: pop!`, `${c} mila ${c} se: pop!`) : tr(`${c} stays`, `${c} rehta hai`), m: hit ? (below ? tr(`Both disappear. Now ${below} is on top again and can meet the next letter.`, `Dono gayab. Ab ${below} phir se upar hai aur agle letter se mil sakta hai.`) : tr('Both disappear, and the pile is empty again.', 'Dono gayab, aur pile phir khaali.')) : top == null ? tr('There is nobody it could touch.', 'Chhoone ke liye koi nahi hai.') : tr(`On top lies ${s[top]}, a different letter.`, `Upar ${s[top]} hai, alag letter.`) });
+      if (hit) { gone.add(st.pop()); gone.add(i); } else st.push(i);
+    });
+    S.push({ s: scene(), v: { answer: word() }, l: 'done', c: 'g', t: word() ? tr(`"${word()}" is left`, `"${word()}" bacha`) : tr('Nothing is left', 'Kuch nahi bacha'), m: tr(`${gone.size} of ${s.length} letters have popped, in one walk.`, `${s.length} mein se ${gone.size} letters pop hue, ek hi chakkar mein.`) });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Search from the start each time', 'Har baar shuru se dhoondo'), big: 'O(n²)', grow: (n) => n * n / 2, count({ s }) { let k = 0; for (;;) { const m = s.match(/(.)\1/); k += m ? m.index + 2 : s.length; if (!m) return k; s = s.slice(0, m.index) + s.slice(m.index + 2); } } },
+  fast: { name: tr('Build the result as a pile', 'Result ko pile ki tarah banao'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter is added once and removed at most once.', 'Har letter ek baar judta hai aur zyada se zyada ek baar hatta hai.'),
+});
+</script>
+</body>
+</html>

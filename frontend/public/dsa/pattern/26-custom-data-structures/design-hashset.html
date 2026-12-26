@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design HashSet · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design HashSet', time: 'O(1) on average', space: 'O(n)',
+  problem: tr('Build a set of numbers yourself: add, remove, and "is it in there?". No ready-made set.', 'Numbers ka set khud banao: add, remove, aur "andar hai kya?". Ready-made set nahi.'),
+  idea: {
+    title: tr('Sort letters by the last digit', 'Last digit se chitthiyan rakho'),
+    story: tr('A post office has 10 drawers, 0 to 9. A parcel with number 1024 goes into drawer 4, by its last digit. Someone asks for parcel 77? Open only drawer 7 and look at the few numbers in it. If it is not there, it is nowhere. The other 9 drawers stay closed. More drawers mean fewer parcels in each one.', 'Post office mein 10 drawers, 0 se 9. Parcel 1024 drawer 4 mein, last digit se. Koi parcel 77 pooche? Sirf drawer 7 kholo aur uske thode numbers dekho. Wahan nahi to kahin nahi. Baaki 9 drawers band. Drawers zyada to har ek mein parcels kam.'),
+    map: [[tr('Which drawer?', 'Kaunsa drawer?'), '<b class="ty">key % 10</b>'], [tr('Inside a drawer', 'Drawer ke andar'), tr('<b class="ta">a small list</b>', '<b class="ta">chhoti list</b>')], [tr('Same number again', 'Wahi number phir'), tr('<b class="tr">is ignored</b>', '<b class="tr">ignore hota hai</b>')]],
+    trick: tr('<b>A rule instead of a search</b>: the number itself names its drawer.', '<b>Dhoondne ke bajay rule</b>: number khud apna drawer batata hai.'),
+    when: [tr('"Have I seen this before?"', '"Kya yeh pehle dekha hai?"'), tr('How a HashSet works inside', 'HashSet andar se kaise chalta hai')],
+    trap: tr('adding <b>without looking</b>. Then a number lies there twice and remove leaves one.', '<b>bina dekhe</b> add karna. Phir number do baar hoga aur remove ek chhod dega.'),
+  },
+  legend: [['y', tr('Open drawer', 'Khula drawer')], ['a', tr('Numbers inside', 'Andar ke numbers')], ['g', tr('Our number', 'Hamara number')]],
+  badge: () => ['DRAWERS', 10],
+  ask: tr('Which drawer do we open?', 'Kaunsa drawer kholein?'),
+  inputs: [{ key: 'ops', label: tr('Calls: add key, remove key, contains key (up to 12)', 'Calls: add key, remove key, contains key (12 tak)'), value: 'add 7, add 1024, add 34, contains 34, contains 77, add 34, remove 1024, contains 1024, contains 7', wide: true }],
+  parse(r) { const k = [(v) => int(v, 'Key', 0, 1000000)]; return { q: calls(r.ops, 12, { add: k, remove: k, contains: k }) }; },
+  random() { const p = randList(4, 1, 99); p.push(p[0] + 10, p[1] + 20); return { ops: times(10, (i) => (i < 4 ? `add ${p[[0, 4, 1, 2][i]]}` : `${['add', 'contains', 'contains', 'remove'][rand(0, 3)]} ${p[rand(0, 5)]}`)).join(', ') }; },
+  cam: { yaw: -.1, pitch: .22 }, pace: 2300,
+  code: `
+class MyHashSet {
+    static final int SIZE = 10;  // in real life e.g. 1009 //@init
+    List<Integer>[] drawers = new List[SIZE];  //@init
+
+    private List<Integer> open(int key) {
+        int d = key % SIZE;                    //@open
+        if (drawers[d] == null) drawers[d] = new ArrayList<>();
+        return drawers[d];                     //@open
+    }
+    public void add(int key) {
+        List<Integer> l = open(key);
+        if (!l.contains(key)) l.add(key);      //@add
+    }
+    public void remove(int key) {
+        open(key).remove((Integer) key);       //@remove
+    }
+    public boolean contains(int key) {
+        return open(key).contains(key);        //@has
+    }
+}`,
+  run({ q }) {
+    const S = [], N = 10, dr = times(N, () => []), res = [], x = (d) => X(d, N, 1.18), y = 1;
+    const scene = (key, o = {}) => { const d = key === undefined ? -1 : key % N; return [
+      ...dr.flatMap((l, i) => [Tile(`d${i}`, x(i), 0, 1.08, 1, 'n', { y: y - .04, ...(i === d ? { told: 'y' } : {}) }), Text(`dn${i}`, x(i), y - .5, 0, i, 'm', { size: .42, ...(i === d ? { told: 'y' } : {}) }), ...l.map((k, j) => Box(`k${k}`, x(i), y + j * .48, 0, k, 'a', { w: 1, h: .42, d: .6, top: false, ...(k === key ? { told: o.gone ? 'r' : 'g' } : {}) }))]),
+      key !== undefined && Text('key', 0, 3.7, 0, `${key} % 10`, 'y', { size: .5 }), o.fresh && Box(`k${key}`, x(d), y + dr[d].length * .48, 0, key, 'g', { w: 1, h: .42, d: .6, top: false, tell: true }), ...Replies(res, { z: 2.1 }),
+    ]; };
+    S.push({ s: scene(), v: { drawers: N }, l: 'init', c: 'n', t: tr('Ten drawers', 'Das drawers'), m: tr('The rest after dividing by 10 is the last digit. It names the drawer.', '10 se divide ka remainder matlab last digit. Wahi drawer ka number.') });
+    for (const [o, k] of q) {
+      const d = k % N, l = dr[d], has = l.includes(k), base = { e: `${chip(k, 'y')} % 10 = ${chip(d, 'g')}`, v: { call: `${o}(${k})`, drawer: d }, ...Guess(d, (d + 1) % 10, (d + 4) % 10) };
+      if (o === 'add') { S.push({ ...base, s: scene(k, { fresh: !has }), l: ['open', 'add'], c: has ? 'n' : 'g', t: has ? tr(`${k} is in drawer ${d} already`, `${k} pehle se drawer ${d} mein`) : tr(`Put ${k} into drawer ${d}`, `${k} drawer ${d} mein rakho`), m: has ? tr('A set keeps each number once, so nothing happens.', 'Set har number ek baar rakhta hai, to kuch nahi hota.') : l.length ? tr(`${l.join(', ')} ${l.length > 1 ? 'are' : 'is'} there already. That is fine, they share the drawer.`, `${l.join(', ')} pehle se wahan. Koi baat nahi, drawer share karte hain.`) : tr('This drawer was empty.', 'Yeh drawer khaali tha.') }); if (!has) l.push(k); continue; }
+      if (o === 'remove') { S.push({ ...base, s: scene(k, { gone: true }), l: ['open', 'remove'], c: has ? 'r' : 'n', t: has ? tr(`Take ${k} out of drawer ${d}`, `${k} ko drawer ${d} se nikaalo`) : tr(`${k} is not there: nothing to do`, `${k} hai hi nahi: kuch nahi`), m: tr('Whatever else lies in the drawer stays.', 'Drawer mein baaki sab rehta hai.') }); dr[d] = l.filter((v) => v !== k); continue; }
+      S.push({ ...base, s: scene(k), v: { ...base.v, result: has }, l: ['open', 'has'], c: has ? 'g' : 'r', t: tr(`Is ${k} there? ${has}`, `${k} hai? ${has}`), m: has ? tr(`Drawer ${d} holds ${l.length} number${l.length > 1 ? 's' : ''}, and it is one of them.`, `Drawer ${d} mein ${l.length} number, unme yeh hai.`) : l.length ? tr(`Drawer ${d} holds only ${l.join(', ')}. The other drawers need no look.`, `Drawer ${d} mein sirf ${l.join(', ')}. Baaki drawers dekhna nahi.`) : tr(`Drawer ${d} is empty, so ${k} is nowhere.`, `Drawer ${d} khaali, to ${k} kahin nahi.`) }); res.push(has);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('One drawer per call', 'Har call mein ek drawer'), m: tr('The set never searched more than one tenth of its places.', 'Set ne kabhi das mein se ek se zyada jagah nahi dekhi.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('One long list', 'Ek lambi list'), big: 'O(n)', grow: (n) => n, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, x]) => { k += Math.max(1, s.size); if (o === 'add') s.add(x); if (o === 'remove') s.delete(x); }); return k; } },
+  fast: { name: tr('Open one drawer', 'Ek drawer kholo'), big: 'O(1)', grow: () => 1.5, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, x]) => { k += Math.max(1, [...s].filter((y) => y % 10 === x % 10).length); if (o === 'add') s.add(x); if (o === 'remove') s.delete(x); }); return k; } },
+  why: tr('With as many drawers as numbers, about one number lies in each.', 'Drawers numbers jitne hon to har ek mein karib ek number.'),
+});
+</script>
+</body>
+</html>

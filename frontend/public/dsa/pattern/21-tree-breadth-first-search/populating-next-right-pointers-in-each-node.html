@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Populating Next Right Pointers in Each Node · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Populating Next Right Pointers in Each Node', time: 'O(n)', space: 'O(1)',
+  problem: tr('In a perfect tree each node gets a pointer to its right neighbour. No queue allowed.', 'Perfect tree mein har node ko right neighbour ka pointer do. Queue allowed nahi.'),
+  idea: {
+    title: tr('Neighbours hold hands', 'Neighbours haath pakadte hain'),
+    story: tr('All people on one floor shall hold hands from left to right. Who can arrange it? The floor above, because it already holds hands! A parent first joins its own two children. Then it leans over to the parent on its right, and joins its own right child with that one\'s left child. So each finished floor is the walkway for the next.', 'Ek floor ke sab log left se right haath pakdein. Kaun karwaye? Upar wala floor, kyunki woh pehle se haath pakde hai! Parent pehle apne do children ko jodta hai. Phir right wale parent ki taraf jhukta hai, aur apne right child ko uske left child se jodta hai. Har poora floor agle ka raasta hai.'),
+    map: [[tr('Brother and sister', 'Bhai behen'), '<b class="tg">left.next = right</b>'], [tr('Across to the neighbour', 'Neighbour ke paar'), '<b class="tb">right.next = next.left</b>'], [tr('One floor down', 'Ek floor neeche'), '<b class="ta">first = first.left</b>']],
+    trick: tr('The pointers of the level above <b>are</b> your queue. So no extra space is needed.', 'Upar wale level ke pointers hi tumhari <b>queue</b> hain. Extra space nahi chahiye.'),
+    when: [tr('Work on levels with O(1) space', 'O(1) space mein levels'), tr('The tree is perfect', 'Tree perfect hai')],
+    trap: tr('joining only brothers and sisters. The gap <b>between two families</b> stays open.', 'sirf bhai behen ko jodna. <b>Do families ke beech</b> gap reh jata hai.'),
+  },
+  legend: [['y', tr('Parent at work', 'Kaam karta parent')], ['g', tr('Same parent', 'Same parent')], ['b', tr('Across families', 'Families ke paar')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Who does the purple node point to?', 'Purple node kis par point karega?'),
+  inputs: [{ key: 'root', label: tr('Perfect tree with 1, 3, 7 or 15 different values', 'Perfect tree: 1, 3, 7 ya 15 alag values'), value: '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15' }],
+  parse(r) { const t = binary(r.root, 'Tree', 15, -1000, 1000); if (![1, 3, 7, 15].includes(t.length) || /null/.test(r.root)) throw bad('A perfect tree has 1, 3, 7 or 15 nodes and no null.', 'Perfect tree mein 1, 3, 7 ya 15 nodes, null nahi.'); return { t }; },
+  random: () => ({ root: shuffle(times(40, (i) => i + 1)).slice(0, [7, 15][rand(0, 1)]).join(', ') }),
+  cam: { yaw: -.06, pitch: .24 }, pace: 2200,
+  code: `
+// the judge has no next field, so we keep it in a map
+List<String> connect(TreeNode root) {
+    Map<TreeNode, TreeNode> next = new HashMap<>(); //@init
+    List<String> out = new ArrayList<>();        //@init
+    for (TreeNode first = root; first != null; first = first.left) { //@down
+        for (TreeNode p = first; p != null; p = next.get(p)) { //@walk
+            out.add(p.val + "");                 //@walk
+            if (p.left == null) continue;        //@walk
+            next.put(p.left, p.right);           //@pair
+            TreeNode right = next.get(p);        //@cross
+            if (right != null)                   //@cross
+                next.put(p.right, right.left);   //@cross
+        }
+        out.add("#");                            //@down
+    }
+    return out;                                  //@done
+}`,
+  run({ t }) {
+    const S = [], next = new Map(), levels = times(t.at(-1).dep + 1, (d) => t.filter((n) => n.dep === d)), gap = t.length > 7 ? .82 : 1.25;
+    const scene = (p, from, to) => [
+      ...BinaryTree(t, (n) => [n === p ? 'y' : n === from ? 'p' : 'n', { note: true, w: .7, h: .7, d: .7, o: !p || n === p || n === from || n === next.get(p) || n.up === p || n.up === next.get(p) ? 1 : .6, ...(n === to ? { told: 'g' } : {}) }], (n) => [n.up === p ? 'y' : 'm'], gap),
+      ...[...next].map(([a, b]) => Link(`x${a.id}`, `n${a.id}`, `n${b.id}`, a.up === b.up ? 'g' : 'b')),
+      from && Link(`x${from.id}`, `n${from.id}`, `n${to.id}`, from.up === to.up ? 'g' : 'b', { flow: true, tell: true }),
+    ];
+    S.push({ s: scene(), v: { floor: 1 }, l: 'init', c: 'n', t: tr('The root has no neighbour', 'Root ka koi neighbour nahi'), m: tr('Level 1 is finished. From there we join level 2, from level 2 we join level 3.', 'Level 1 tayyar. Wahan se level 2 jodte hain, level 2 se level 3.') });
+    levels.slice(0, -1).forEach((l, d) => l.forEach((p, i) => {
+      const add = (a, b, tag, title, text) => { const other = levels[d + 1].filter((n) => n !== a && n !== b), k = levels[d + 1].indexOf(a); S.push({ s: scene(p, a, b), v: { p: p.v, floor: d + 2 }, l: i || tag === 'cross' ? tag : ['down', 'walk', tag], c: tag === 'pair' ? 'g' : 'b', ...Pick(b.v, other[Math.min(k + 1, other.length - 1)]?.v, p.v), t: title, m: text }); next.set(a, b); };
+      add(p.left, p.right, 'pair', tr(`${p.v} joins its two children`, `${p.v} apne do children jodta hai`), tr(`${p.left.v} → ${p.right.v}. They have the same parent.`, `${p.left.v} → ${p.right.v}. Dono ka parent same hai.`));
+      if (l[i + 1]) add(p.right, l[i + 1].left, 'cross', tr(`${p.v} reaches over to ${l[i + 1].v}`, `${p.v} haath badhata hai ${l[i + 1].v} tak`), tr(`Along its own pointer to ${l[i + 1].v}, and there to the left child: ${p.right.v} → ${l[i + 1].left.v}.`, `Apne pointer se ${l[i + 1].v} tak, wahan left child: ${p.right.v} → ${l[i + 1].left.v}.`));
+    }));
+    S.push({ s: scene(), v: { answer: JSON.stringify(levels.flatMap((l) => [...l.map((n) => String(n.v)), '#'])) }, l: 'done', c: 'g', t: tr('Every level is a chain', 'Har level ek chain hai'), m: tr('A # marks the end of a level. No queue was needed.', '# level ka end dikhata hai. Queue ki zaroorat nahi padi.') });
+    return S;
+  },
+  unit: tr('nodes held in memory at once', 'memory mein ek saath nodes'),
+  slow: { name: tr('A queue holds a whole level', 'Queue mein poora level'), big: 'O(n)', grow: (n) => n / 2, count: ({ t }) => (t.length + 1) / 2 },
+  fast: { name: tr('Walk on the level above', 'Upar wale level par chalo'), big: 'O(1)', grow: () => 3, count: () => 3 },
+  why: tr('Both need O(n) time. But in a perfect tree the last level alone holds half of all nodes.', 'Time dono ka O(n). Par perfect tree mein aakhri level hi aadhe nodes ka hota hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Non-overlapping Intervals · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Non-overlapping Intervals', time: 'O(n log n)', space: 'O(1)',
+  problem: tr('Remove as few intervals as possible so that the rest do not overlap. Touching at a point is fine.', 'Kam se kam intervals hatao taaki baaki overlap na karein. Ek point par touch theek hai.'),
+  idea: {
+    title: tr('Take the one that ends first', 'Jo pehle khatam ho use lo'),
+    story: tr('Turn the question around: how many can you <b>keep</b>? Think of one room and many wishes. Whichever wish you accept, the room is taken until its end. So accept the one that <b>ends first</b>, it leaves the most time for the others. Then drop all that start before this end, and accept the next one that ends first. What you dropped is the answer.', 'Sawal ulta karo: kitne <b>rakh</b> sakte ho? Ek room aur bahut si requests. Jo bhi lo, room uske end tak busy. To woh lo jo <b>sabse pehle khatam</b> ho, baaki ke liye sabse zyada time bachta hai. Phir jo is end se pehle shuru hon unhe chhodo, aur agla sabse pehle khatam hone wala lo. Jo chhode wahi answer.'),
+    map: [[tr('Sort', 'Sort'), tr('<b class="ta">by the end</b>', '<b class="ta">end se</b>')], [tr('Starts at or after the end', 'End par ya baad shuru'), tr('<b class="tg">keep, new end</b>', '<b class="tg">rakho, naya end</b>')], [tr('Starts before it', 'Usse pehle shuru'), tr('<b class="tr">remove</b>', '<b class="tr">hatao</b>')]],
+    trick: tr('Sort by the <b>end</b>, not by the start.', '<b>End</b> se sort karo, start se nahi.'),
+    when: [tr('As many as possible in one room', 'Ek room mein zyada se zyada'), tr('Remove as few as possible', 'Kam se kam hatana')],
+    trap: tr('sorting by start or length. A <b>long</b> one that starts first would block all others.', 'start ya length se sort karna. Pehle shuru hone wala <b>lamba</b> sabko block karega.'),
+  },
+  legend: [['y', tr('We look at this one', 'Isko dekhte hain')], ['g', tr('Kept', 'Rakha')], ['r', tr('Removed', 'Hataya')]],
+  badge: (i) => ['INTERVALS', i.v.length],
+  ask: tr('Keep this interval or remove it?', 'Is interval ko rakhein ya hatayein?'),
+  choices: [[tr('Keep', 'Rakho'), null, 'g'], [tr('Remove', 'Hatao'), null, 'r']],
+  inputs: [{ key: 'intervals', label: tr('Intervals start-end (1 to 7, up to 30)', 'Intervals start-end (1 se 7, 30 tak)'), value: '1-9, 2-4, 4-7, 3-5, 8-11, 6-8', wide: true }],
+  parse(r) { return { v: ranges(r.intervals, 'Intervals', 1, 7, 30, 1) }; },
+  random() { return { intervals: times(rand(5, 7), () => { const s = rand(0, 12); return `${s}-${s + rand(1, 6)}`; }).join(', ') }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public int eraseOverlapIntervals(int[][] intervals) {
+    Arrays.sort(intervals,                //@sort
+        (a, b) -> Integer.compare(a[1], b[1])); //@sort
+    int end = Integer.MIN_VALUE, removed = 0; //@sort
+    for (int[] v : intervals)
+        if (v[0] >= end) end = v[1];      //@keep
+        else removed++;                   //@drop
+    return removed;                       //@done
+}`,
+  run({ v }) {
+    const S = [], n = v.length, s = v.map((q, i) => ({ q, i })).sort((a, b) => a.q[1] - b.q[1]), T = TimeLine(v.flat(), 10), h = Math.min(.6, 3.6 / n), state = {}; let end = null, removed = 0;
+    const scene = (order, k, o = {}) => [...order.map(({ q, i }, j) => ({ ...T.bar(`b${i}`, q, 0, j === k ? 'y' : state[i] || 'n', { y: .3 + (n - 1 - j) * h, h: h - .1, d: .5, top: false, o: state[i] === 'r' ? .25 : 1, ...(o.told && j === k ? { told: o.told } : {}) }) })), ...T.axis(.7), end !== null && Link('end', [T.x(o.e ?? end), .2 + n * h + .2, .3], [T.x(o.e ?? end), .1, .3], 'g', { bend: .01, line: true, dash: true })];
+    const raw = v.map((q, i) => ({ q, i }));
+    S.push({ s: scene(raw, -1), v: { intervals: n }, l: 'sort', c: 'n', t: tr('Many bars, one room', 'Bahut saare bars, ek room'), m: tr('Which ones can stay together?', 'Kaunse saath reh sakte hain?') });
+    S.push({ s: scene(s, -1), v: { ends: s.map((x) => x.q[1]).join(' ') }, l: 'sort', c: 'a', ch: [], t: tr('Sorted by the end', 'End se sorted'), m: tr('The one that ends first is on top.', 'Jo pehle khatam hota hai woh sabse upar.') });
+    s.forEach(({ q, i }, k) => { const keep = end === null || q[0] >= end, old = end, sc = scene(s, k, { told: keep ? 'g' : 'r' }); if (keep) end = q[1]; else removed++; state[i] = keep ? 'g' : 'r'; S.push({ s: sc, v: { interval: q.join('–'), end: old ?? '–', removed }, l: keep ? 'keep' : 'drop', c: keep ? 'g' : 'r', p: keep ? 0 : 1, t: keep ? tr(`${q.join('–')} fits: keep it`, `${q.join('–')} fit hai: rakho`) : tr(`${q.join('–')} starts before ${old}: remove`, `${q.join('–')} shuru ${old} se pehle: hatao`), m: keep ? tr(`The room is taken until ${end}.`, `Room ${end} tak busy.`) : tr(`The one we kept ends earlier or at the same time, so it is the better choice.`, `Jo rakha hai woh pehle ya saath khatam hota hai, to wahi behtar.`) }); });
+    S.push({ s: scene(s, -1), v: { kept: n - removed, answer: removed }, l: 'done', c: 'g', t: tr(`${removed} must go, ${n - removed} stay`, `${removed} hate, ${n - removed} rahe`), m: tr('Ending early is never a disadvantage.', 'Jaldi khatam hona kabhi nuksaan nahi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all subsets', 'Saare subsets try'), big: 'O(2ⁿ · n)', grow: (n) => 2 ** Math.min(n, 60) * n, count: ({ v }) => 2 ** v.length * v.length },
+  fast: { name: tr('Sort by end and walk', 'End se sort aur walk'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1) + n, count: ({ v }) => Math.ceil(v.length * Math.log2(v.length + 1)) + v.length },
+  why: tr('After sorting there is one comparison per interval.', 'Sort ke baad har interval par ek comparison.'),
+});
+</script>
+</body>
+</html>

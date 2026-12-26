@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Build Binary Tree from Preorder and Inorder Traversal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Build Binary Tree from Preorder and Inorder Traversal', time: 'O(n)', space: 'O(n)',
+  problem: tr('You get two lists of the same tree. Rebuild the tree.', 'Same tree ki do lists milti hain. Tree dobara banao.'),
+  idea: {
+    title: tr('One list names the boss, the other the teams', 'Ek list boss batati hai, doosri teams'),
+    story: tr('The pre-order list always says the boss first. The in-order list has the boss in the middle: all on his left are the left team, all on his right the right team. So take the next name of the first list. Find it in the second list. Now you know the two teams. Do the same with the left team, then with the right one.', 'Pre-order list hamesha pehle boss batati hai. In-order list mein boss beech mein hai: uske left wale left team, right wale right team. To pehli list ka agla naam lo. Doosri list mein dhoondo. Ab do teams pata hain. Yahi left team ke saath karo, phir right ke saath.'),
+    map: [[tr('The next boss', 'Agla boss'), '<b class="ty">preorder[next++]</b>'], [tr('His place in the middle', 'Beech mein uski jagah'), '<b class="ta">place.get(boss)</b>'], [tr('Teams', 'Teams'), '<b class="tg">lo … m-1</b>, <b class="tb">m+1 … hi</b>']],
+    trick: tr('Build the <b>left team completely first</b>. Then the next name in the first list is just the right boss.', '<b>Pehle poori left team</b> banao. Phir pehli list ka agla naam seedha right boss hai.'),
+    when: [tr('Rebuild a tree from two walks', 'Do walks se tree banana'), tr('One order gives the root', 'Ek order root deta hai'), tr('The other splits left and right', 'Doosra left aur right baantta hai')],
+    trap: tr('searching the boss in the list <b>each time</b>. A map of the places finds it at once.', 'boss ko list mein <b>har baar</b> dhoondna. Jagah ka map turant bata deta hai.'),
+  },
+  legend: [['y', tr('Boss now', 'Abhi ka boss')], ['a', tr('Left team', 'Left team')], ['b', tr('Right team', 'Right team')], ['g', tr('Built', 'Ban gaya')]],
+  badge: (i) => ['NODES', i.pre.length],
+  ask: tr('How many nodes are in the left team of the yellow boss?', 'Peele boss ki left team mein kitne nodes hain?'),
+  inputs: [{ key: 'preorder', label: tr('Pre-order: node, left, right (1 to 9)', 'Pre-order: node, left, right (1 se 9)'), value: '3, 9, 8, 20, 15, 7' }, { key: 'inorder', label: tr('In-order: left, node, right', 'In-order: left, node, right'), value: '9, 8, 3, 15, 20, 7' }],
+  parse(r) {
+    const pre = ints(r.preorder, 'preorder', 1, 9, -999, 999), ino = ints(r.inorder, 'inorder', 1, 9, -999, 999); let k = 0;
+    if (pre.length !== ino.length || new Set(pre).size < pre.length || new Set([...pre, ...ino]).size > pre.length) throw bad('Both lists need the same different numbers.', 'Dono lists mein wahi alag alag numbers hone chahiye.');
+    const ok = (lo, hi) => { if (lo > hi) return true; const m = ino.indexOf(pre[k]); if (m < lo || m > hi) return false; k++; return ok(lo, m - 1) && ok(m + 1, hi); };
+    if (!ok(0, ino.length - 1)) throw bad('These two lists do not come from the same tree.', 'Yeh do lists ek hi tree ki nahi hain.');
+    return { pre, ino };
+  },
+  random() { const n = rand(5, 8), t = binary(randTree(n, 1, 1), 'Tree', 9, 1, 1), v = shuffle(times(20, (i) => i + 1)); t.forEach((q, i) => { q.v = v[i]; }); const pre = [], walk = (q) => { if (q) { pre.push(q.v); walk(q.left); walk(q.right); } }; walk(t[0]); return { preorder: pre.join(', '), inorder: [...t].sort((a, b) => a.pos - b.pos).map((q) => q.v).join(', ') }; },
+  cam: { yaw: -.06, pitch: .4 }, pace: 2800,
+  code: `
+int next = 0;
+Map<Integer, Integer> place = new HashMap<>();
+
+TreeNode buildTree(int[] preorder, int[] inorder) {
+    for (int i = 0; i < inorder.length; i++)     //@init
+        place.put(inorder[i], i);                //@init
+    return build(preorder, 0, inorder.length - 1); //@done
+}
+
+TreeNode build(int[] preorder, int lo, int hi) {
+    if (lo > hi) return null;                    //@none
+    TreeNode boss = new TreeNode(preorder[next++]); //@boss
+    int m = place.get(boss.val);                 //@split
+    boss.left = build(preorder, lo, m - 1);      //@split,none
+    boss.right = build(preorder, m + 1, hi);     //@split,none
+    return boss;
+}`,
+  run({ pre, ino }) {
+    const S = [], n = pre.length, node = (v) => ({ id: v, v, left: null, right: null }); let k = 0; const info = [], make = (lo, hi) => { if (lo > hi) return null; const q = node(pre[k]), at = k++, m = ino.indexOf(q.v); info[at] = { q, lo, hi, m }; q.left = make(lo, m - 1); q.right = make(m + 1, hi); return q; }, root = make(0, n - 1), T = plant(root), g = fit(n, 10.5, 1.15);
+    const scene = (at) => { const i = info[at] || {}, team = (j) => (j < i.lo || j > i.hi || at == null ? null : j < i.m ? 'a' : j > i.m ? 'b' : 'y'); return [
+      ...BinaryTree(T, (q) => { const j = pre.indexOf(q.v); return at == null || j < at ? ['g', { note: true }] : j === at ? ['y', { note: true }] : null; }, () => ['m'], g, { y: 1.1 }),
+      Text('pt', X(0, n, g) - 1.35, 0, 1.5, 'PRE', 'm', { size: .32, w: .9 }), ...pre.map((v, j) => Box(`p${j}`, X(j, n, g), 0, 1.5, v, j === at ? 'y' : 'n', { w: g - .14, h: .4, d: .5, top: false, o: at == null || j < at ? .35 : 1, note: true })),
+      Text('it', X(0, n, g) - 1.35, 0, 3.1, 'IN', 'm', { size: .32, w: .9 }), ...ino.map((v, j) => Box(`i${j}`, X(j, n, g), 0, 3.1, v, 'n', { w: g - .14, h: .4, d: .5, top: false, o: at != null && !team(j) ? .3 : 1, note: true, ...(team(j) ? { told: team(j) } : {}) })),
+    ]; };
+    S.push({ s: scene(-1).map((q) => (q && q.k === 'box' ? { ...q, o: 1 } : q)), v: { next: 0 }, l: 'init', c: 'n', t: tr('Two lists, one tree', 'Do lists, ek tree'), m: tr('PRE says each boss before his teams. IN has each boss between his two teams.', 'PRE har boss ko uski teams se pehle batati hai. IN mein har boss apni do teams ke beech hai.') });
+    info.forEach(({ q, lo, hi, m }, at) => {
+      const L = ino.slice(lo, m), R = ino.slice(m + 1, hi + 1), alone = lo === hi;
+      S.push({ s: scene(at), v: { boss: q.v, lo, hi, m }, l: alone ? ['boss', 'none'] : ['boss', 'split'], c: 'y', ...Guess(L.length, R.length, L.length ? 0 : 1), t: alone ? tr(`${q.v} is alone in its team`, `${q.v} apni team mein akela hai`) : tr(`Boss ${q.v}: ${L.length} left, ${R.length} right`, `Boss ${q.v}: ${L.length} left, ${R.length} right`), m: alone ? tr('No teams below it. We go on with the next name in PRE.', 'Neeche koi team nahi. PRE ke agle naam par jao.') : tr(`In IN, ${L.length ? `${L.join(', ')} stand${L.length === 1 ? 's' : ''} left of ${q.v}` : `nobody stands left of ${q.v}`}${R.length ? ` and ${R.join(', ')} right` : ''}.`, `IN mein ${q.v} ke left ${L.length ? L.join(', ') : 'koi nahi'}${R.length ? ` aur right ${R.join(', ')}` : ''}.`) });
+    });
+    S.push({ s: scene(null), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr('The tree is back', 'Tree wapas ban gaya'), m: tr('Each name of PRE was a boss exactly once.', 'PRE ka har naam exactly ek baar boss bana.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Search the boss each time', 'Boss ko har baar dhoondo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ pre, ino }) => pre.reduce((s, v) => s + ino.indexOf(v) + 1, 0) + pre.length },
+  fast: { name: tr('Map of places', 'Jagah ka map'), big: 'O(n)', grow: (n) => 2 * n, count: ({ pre }) => 2 * pre.length },
+  why: tr('The map is filled once. Then each boss is found in one look.', 'Map ek baar bharta hai. Phir har boss ek nazar mein mil jata hai.'),
+});
+</script>
+</body>
+</html>

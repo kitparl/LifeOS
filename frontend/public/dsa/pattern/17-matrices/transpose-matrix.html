@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Transpose Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Transpose Matrix', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Make the rows into columns: flip the matrix over its main diagonal.', 'Rows ko columns banao: matrix ko main diagonal par palto.'),
+  idea: {
+    title: tr('The timetable, read the other way', 'Timetable ulta padhna'),
+    story: tr('A timetable has one row per day and one column per lesson. Now somebody wants one row per lesson and one column per day. Nothing changes in the content: the entry for "Tuesday, lesson 3" now stands under "lesson 3, Tuesday". So you just swap the two numbers that say where something stands. The table may change its shape by this: 2 rows with 3 columns become 3 rows with 2 columns.', 'Timetable mein har din ki ek row aur har period ka ek column hai. Ab kisi ko har period ki row aur har din ka column chahiye. Andar ka data same hai: "Tuesday, period 3" wali entry ab "period 3, Tuesday" par hai. Bas jagah batane wale do numbers swap karo. Isse table ka shape badal sakta hai: 2 rows 3 columns se 3 rows 2 columns.'),
+    map: [[tr('Old place', 'Purani jagah'), '<b class="ty">[r][c]</b>'], [tr('New place', 'Nayi jagah'), '<b class="tg">[c][r]</b>'], [tr('New shape', 'Naya shape'), '<b class="ta">new int[n][m]</b>']],
+    trick: tr('Cells with r = c do not move. Everything else jumps to the <b>other side of the diagonal</b>.', 'Jahan r = c hai woh cells nahi hilte. Baaki sab <b>diagonal ke doosri taraf</b> jaate hain.'),
+    when: [tr('Rows and columns must change roles', 'Rows aur columns ka role badalna'), tr('You need columns, but rows are handy', 'Column chahiye, par row aasan hai'), tr('First half of rotating a picture', 'Photo ghumane ka pehla hissa')],
+    trap: tr('making the result with the <b>same shape</b>. It needs n rows and m columns.', 'result <b>same shape</b> ka banana. Usme n rows aur m columns chahiye.'),
+  },
+  legend: [['y', tr('Row we read', 'Row jo padh rahe')], ['g', tr('Becomes a column', 'Column ban jati hai')]],
+  ask: tr('Where does this number go?', 'Yeh number kahan jayega?'),
+  badge: (i) => ['SHAPE', `${i.g.length} × ${i.g[0].length}`],
+  inputs: [{ key: 'matrix', label: tr('Matrix, rows with commas (up to 5 × 5)', 'Matrix, rows comma se (5 × 5 tak)'), value: '1 2 3 4, 5 6 7 8, 9 10 11 12' }],
+  parse: (r) => ({ g: table(r.matrix, 'matrix', 5, 5, -999, 999) }),
+  random() { const n = rand(2, 5); return { matrix: times(rand(2, 4), () => randList(n, 1, 30).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .86 }, pace: 2500,
+  code: `
+int[][] transpose(int[][] matrix) {
+    int m = matrix.length, n = matrix[0].length;
+    int[][] out = new int[n][m];           //@new
+    for (int r = 0; r < m; r++)            //@row
+        for (int c = 0; c < n; c++)        //@row
+            out[c][r] = matrix[r][c];      //@row
+    return out;                            //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, z = Math.min(1, 5 / Math.max(m, n)), A = Board(m, n, { x: -3.1, size: z }), T = Board(n, m, { x: 3.1, size: z });
+    const scene = (now, upTo) => [
+      Tile('ta', -3.1, 0, n * z + .1, m * z + .1, 'n', { t: `${m} ROWS, ${n} COLUMNS` }), Tile('tb', 3.1, 0, m * z + .1, n * z + .1, 'g', { t: `${n} ROWS, ${m} COLUMNS` }),
+      ...g.flatMap((x, r) => x.map((v, c) => A.box(`a${r}_${c}`, r, c, v, r === now ? 'y' : 'n', { o: r < upTo && r !== now ? .55 : 1 }))),
+      ...g.flatMap((x, r) => (r <= upTo ? x.map((v, c) => T.box(`t${r}_${c}`, c, r, v, r === now ? 'g' : 'n', r === now ? { tell: true } : {})) : [])),
+      ...(now != null ? g[now].map((_, c) => Link(`l${c}`, `a${now}_${c}`, [T.at(c, now)[0], .25, T.at(c, now)[1]], 'g', { bend: .8, flow: true, tell: true })) : []),
+    ];
+    S.push({ s: scene(null, -1), v: { m, n }, l: 'new', c: 'n', t: tr(`${m} × ${n} becomes ${n} × ${m}`, `${m} × ${n} ban jata hai ${n} × ${m}`), m: tr('The new table on the right has one row for each old column.', 'Right wali nayi table mein har purane column ki ek row hai.') });
+    g.forEach((x, r) => {
+      const c = n - 1, all = [...new Map([[`${c},${r}`, [c, r]], [`${r},${c}`, [r, c]], [`${n - 1 - c},${r}`, [n - 1 - c, r]], [`${c},${r + 1}`, [c, r + 1]]])].slice(0, 3).sort((p, q) => (p[0] < q[0] ? -1 : 1));
+      S.push({ s: scene(r, r), v: { r, row: x.join(' ') }, e: `[${chip(r, 'y')}][${c}] → [${c}][${chip(r, 'g')}]`, l: 'row', c: 'g', q: tr(`${x[c]} stands in row ${r}, column ${c}. Where does it go?`, `${x[c]} row ${r}, column ${c} mein hai. Kahan jayega?`), ch: all.map(([, [a, b]], i) => [tr(`row ${a}, column ${b}`, `row ${a}, column ${b}`), '', 'abp'[i]]), p: all.findIndex(([k]) => k === `${c},${r}`), t: tr(`Row ${r} becomes column ${r}`, `Row ${r} ban gayi column ${r}`), m: tr('Read it from left to right, write it from top to bottom.', 'Left se right padho, upar se neeche likho.') });
+    });
+    S.push({ s: scene(null, m), v: { answer: JSON.stringify(times(n, (c) => g.map((x) => x[c]))) }, l: 'done', c: 'g', t: tr('Rows and columns have changed roles', 'Rows aur columns ne role badal liya'), m: tr('Each number has the same neighbours as before, only turned over.', 'Har number ke padosi wahi hain, bas palte hue.') });
+    return S;
+  },
+  unit: tr('cells copied', 'cells copy kiye'),
+  slow: { name: tr('Search the place for each', 'Har ek ki jagah dhoondo'), big: 'O((m · n)²)', grow: (n) => n ** 4, count: ({ g }) => (g.length * g[0].length) ** 2 },
+  fast: { name: tr('Swap the two indices', 'Do index swap karo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('The new place is known at once, so each cell is touched only once.', 'Nayi jagah turant pata hai, isliye har cell sirf ek baar chhute hain.'),
+});
+</script>
+</body>
+</html>

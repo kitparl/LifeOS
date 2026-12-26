@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Number of Visible Points · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Number of Visible Points', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('You stand at one place and see an angle of fixed width. You may turn. How many points can you see at once?', 'Ek jagah khade ho aur fixed chaudai ka angle dikhta hai. Ghoom sakte ho. Ek saath kitne points?'),
+  idea: {
+    title: tr('Turn around like a lighthouse', 'Lighthouse ki tarah ghoomo'),
+    story: tr('How far a point is does not matter, only in which direction it lies. So replace each point by its angle on the compass and sort these. Now turn slowly: the beam covers a stretch of this sorted list. If a new point comes in at the front and the beam gets too wide, the last ones drop out at the back. Since the circle goes on after 360°, write all angles a second time behind, plus 360.', 'Point kitna door hai farak nahi, sirf kis direction mein. To har point ko compass ke angle se badlo aur sort karo. Ab dheere ghoomo: beam is sorted list ka ek hissa dhakti hai. Aage se naya point aaye aur beam zyada chaudi ho to peeche wale nikal jate hain. Circle 360° ke baad chalta rehta hai, to saare angles dobara peeche likho, plus 360.'),
+    map: [[tr('Direction of a point', 'Point ki direction'), '<b class="ta">atan2(dy, dx)</b>'], [tr('The beam', 'Beam'), tr('<b class="ty">window l … r</b>', '<b class="ty">window l se r</b>')], [tr('At my own place', 'Meri hi jagah par'), tr('<b class="tg">always visible</b>', '<b class="tg">hamesha dikhta</b>')]],
+    trick: tr('A question in the plane becomes a <b>sliding window</b> on a line.', 'Plane ka sawal line par <b>sliding window</b> ban jata hai.'),
+    when: [tr('Only the direction counts', 'Sirf direction matter kare'), tr('A window on a circle', 'Circle par window')],
+    trap: tr('the jump from <b>359° to 0°</b>. That is why the list is written twice.', '<b>359° se 0°</b> ka jump. Isliye list do baar likhte hain.'),
+  },
+  legend: [['y', tr('The beam', 'Beam')], ['g', tr('Seen now', 'Abhi dikhe')], ['a', tr('My place', 'Meri jagah')]],
+  badge: (i) => ['ANGLE', `${i.angle}°`],
+  ask: tr('How many points are in the beam?', 'Beam mein kitne points?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 7, 0 to 12)', 'Points x y (1 se 7, 0 se 12)'), value: '7 4, 6 6, 3 6, 1 3, 5 1, 6 2', wide: true }, { key: 'angle', label: tr('Angle (0 to 359)', 'Angle (0 se 359)'), value: '90' }, { key: 'location', label: tr('My place x, y', 'Meri jagah x, y'), value: '4, 3' }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 7, 0, 12, true), angle: int(r.angle, 'Angle', 0, 359), me: ints(r.location, 'My place', 2, 2, 0, 12) }; },
+  random() { return { points: randPoints(rand(5, 7), 0, 7), angle: String([30, 45, 60, 90, 120][rand(0, 4)]), location: '3, 3' }; },
+  cam: { yaw: -.08, pitch: .1 }, pace: 2300,
+  code: `
+public int visiblePoints(int[][] points, int angle, int[] location) {
+    int same = 0;
+    List<Double> dirs = new ArrayList<>();
+    for (int[] p : points) {
+        int dx = p[0] - location[0], dy = p[1] - location[1];
+        if (dx == 0 && dy == 0) same++;
+        else dirs.add(Math.toDegrees(Math.atan2(dy, dx))); //@dir
+    }
+    Collections.sort(dirs);               //@sort
+    int n = dirs.size(), best = 0, l = 0;
+    for (int i = 0; i < n; i++) dirs.add(dirs.get(i) + 360); //@twice
+    for (int r = 0; r < dirs.size(); r++) {
+        while (dirs.get(r) - dirs.get(l) > angle + 1e-9) l++; //@drop
+        best = Math.max(best, r - l + 1); //@best
+    }
+    return best + same;                   //@done
+}`,
+  run({ p, angle, me }) {
+    const T = Story(20), same = p.filter((q) => q[0] === me[0] && q[1] === me[1]).length, l0 = p.map((q, i) => ({ i, q, a: (Math.atan2(q[1] - me[1], q[0] - me[0]) * 180) / Math.PI })).filter((o) => o.q[0] !== me[0] || o.q[1] !== me[1]).sort((x, y) => x.a - y.a || x.i - y.i), n = l0.length, D = [...l0, ...l0.map((o) => ({ ...o, a: o.a + 360, again: true }))];
+    const P = Plane([...p, me], { width: 9, height: 3.3, y: 1.9 }), far = Math.max(1, ...p.map((q) => Math.hypot(q[0] - me[0], q[1] - me[1]))), g = fit(2 * n, 11, 1.1), deg = (v) => Math.round(v), ray = (id, a, c, o) => P.line(id, me, [me[0] + Math.cos((a * Math.PI) / 180) * far, me[1] + Math.sin((a * Math.PI) / 180) * far], c, o);
+    const scene = (o = {}) => { const live = o.r !== undefined ? D.slice(o.l, o.r + 1) : []; return [...P.grid, ...(o.r !== undefined ? [ray('r1', D[o.l].a, 'y', { tell: true }), ray('r2', D[o.l].a + angle, 'y', { tell: true, dash: true })] : []), P.dot('me', me, null, 'a', { w: .6, h: .6, d: .6, ...(same ? { t: `+${same}` } : {}) }), ...l0.map((d, k) => P.dot(`p${d.i}`, d.q, k + 1, o.r !== undefined && d.i === D[o.r].i ? 'y' : 'n', live.some((e) => e.i === d.i) ? { told: 'g' } : {})), ...(o.list ? D.slice(0, o.list > 1 ? 2 * n : n).map((d, k) => Box(`d${k}`, X(k, 2 * n, g), .25, 1, `${deg(d.a)}°`, k === o.r ? 'y' : 'n', { w: g - .08, h: .5, d: .5, top: false, sub: String((k % n) + 1), ...(o.r !== undefined && k >= o.l && k <= o.r ? { told: 'g' } : {}), o: d.again ? .75 : 1 })) : [])]; };
+    T.S.push({ s: scene(), v: { angle, me: me.join(', ') }, l: 'dir', c: 'n', t: tr('Only the directions matter', 'Sirf directions matter karti hain'), m: same ? tr(`${same} point${same > 1 ? 's lie' : ' lies'} exactly at my place, always visible. I add it at the end.`, `${same} point bilkul meri jagah par, hamesha dikhta hai. End mein jodte hain.`) : tr('For each point we compute the angle, seen from my place.', 'Har point ka angle meri jagah se nikaalte hain.') });
+    let best = 0, keep = [0, 0];
+    if (n) {
+      T.S.push({ s: scene({ list: 1 }), v: { points: n }, l: ['dir', 'sort'], c: 'n', ch: [], t: tr('Angles, sorted', 'Angles, sorted'), m: tr('The numbers are now in the order in which the beam meets them.', 'Ab numbers usi order mein jisme beam unhe milti hai.') });
+      T.S.push({ s: scene({ list: 2 }), v: { entries: 2 * n }, l: 'twice', c: 'b', ch: [], t: tr('The same once more, plus 360°', 'Wahi ek baar aur, plus 360°'), m: tr('So the beam can turn past the end of the circle without a special case.', 'To beam circle ke end ke paar bhi bina special case ghoom sakti hai.') });
+      let l = 0; for (let r = 0; r < 2 * n; r++) { const old = l; while (D[r].a - D[l].a > angle + 1e-9) l++; const c = r - l + 1, better = c > best; if (better) { best = c; keep = [l, r]; } const L = l, B = best, out = l - old; T.add(() => ({ s: scene({ list: 2, l: L, r }), v: { newest: `${deg(D[r].a)}°`, oldest: `${deg(D[L].a)}°`, seen: c, best: B }, l: out ? ['drop', 'best'] : 'best', c: better ? 'g' : 'n', ...Pick(c, c + 1, c > 1 ? c - 1 : null), t: out ? tr(`Point ${(r % n) + 1} comes in, ${out} drop${out > 1 ? '' : 's'} out`, `Point ${(r % n) + 1} aaya, ${out} nikla`) : tr(`Point ${(r % n) + 1} comes in, nobody drops out`, `Point ${(r % n) + 1} aaya, koi nahi nikla`), m: tr(`The beam from ${deg(D[L].a)}° to ${deg(D[r].a)}° is at most ${angle}° wide. Seen: ${c}.${better ? ' New best.' : ''}`, `${deg(D[L].a)}° se ${deg(D[r].a)}° ki beam zyada se zyada ${angle}° chaudi. Dikhe: ${c}.${better ? ' Naya best.' : ''}`) })); }
+      T.skip(scene({ list: 2 }), 'best');
+    }
+    T.S.push({ s: n ? scene({ list: 2, l: keep[0], r: keep[1] }) : scene(), v: { answer: best + same }, l: 'done', c: 'g', t: tr(`${best + same} at once`, `Ek saath ${best + same}`), m: same ? tr(`${best} in the beam and ${same} at my own place.`, `Beam mein ${best} aur meri jagah par ${same}.`) : tr('Each point entered and left the beam at most twice.', 'Har point zyada se zyada do baar aaya aur gaya.') });
+    return T.S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Start at each point, test all', 'Har point se shuru, sab check'), big: 'O(n²)', grow: (n) => n * n, count: ({ p }) => p.length ** 2 },
+  fast: { name: tr('Sort and slide', 'Sort aur slide'), big: 'O(n log n)', grow: (n) => n * Math.log2(n) + 4 * n, count: ({ p: { length: n } }) => Math.ceil(n * Math.log2(n)) + 4 * n },
+  why: tr('With few points both are similar. With 100,000 the window needs about 2 million steps instead of 10 billion.', 'Thode points mein dono barabar. 100,000 par window ko karib 20 lakh steps, 10 arab ke bajay.'),
+});
+</script>
+</body>
+</html>

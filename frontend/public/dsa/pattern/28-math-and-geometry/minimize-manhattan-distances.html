@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimize Manhattan Distances · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimize Manhattan Distances', time: 'O(n)', space: 'O(1)',
+  problem: tr('Remove one point so that the largest street distance |x1 − x2| + |y1 − y2| of the others is as small as possible.', 'Ek point hatao taaki baaki ki sabse badi street doori |x1 − x2| + |y1 − y2| sabse kam ho.'),
+  idea: {
+    title: tr('Two shadows instead of the plane', 'Plane ke bajay do shadows'),
+    story: tr('In a city you walk along streets, not diagonally. To find the farthest pair you would compare all with all. But give each point two numbers: s = x + y and d = x − y. The street distance of two points is the larger of their gaps in s and in d. So the farthest pair is one of the ends on the s-line or on the d-line. To make it smaller, one of these ends must go. That is at most 4 candidates.', 'City mein streets par chalte hain, tirchha nahi. Sabse door jodi ke liye sabko sabse compare karna padta. Par har point ko do numbers do: s = x + y aur d = x − y. Do points ki street doori s aur d ke farak mein se bada wala hai. To sabse door jodi s-line ya d-line ke ends hain. Kam karna hai to inhi ends mein se ek jaye. Zyada se zyada 4 candidates.'),
+    map: [[tr('Two shadows', 'Do shadows'), '<b class="ta">s = x + y, d = x − y</b>'], [tr('Largest distance', 'Sabse badi doori'), '<b class="ty">max(range s, range d)</b>'], [tr('Who may go?', 'Kaun ja sakta hai?'), tr('<b class="tr">only the 4 ends</b>', '<b class="tr">sirf 4 ends</b>')]],
+    trick: tr('Removing a point in the <b>middle</b> changes nothing.', '<b>Beech</b> ka point hatane se kuch nahi badalta.'),
+    when: [tr('Manhattan distance', 'Manhattan distance'), tr('Largest gap between any two', 'Kinhi do ke beech sabse bada gap')],
+    trap: tr('taking the ends of <b>x and y</b>. The ends of s and d decide.', '<b>x aur y</b> ke ends lena. s aur d ke ends decide karte hain.'),
+  },
+  legend: [['a', 's = x + y'], ['b', 'd = x − y'], ['r', tr('Taken away', 'Hataya')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('What is the largest distance then?', 'Tab sabse badi doori kitni?'),
+  inputs: [{ key: 'points', label: tr('Points x y (3 to 7, 1 to 30)', 'Points x y (3 se 7, 1 se 30)'), value: '3 10, 5 15, 10 2, 4 4, 8 9', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 3, 7, 1, 30, true) }; },
+  random() { return { points: randPoints(rand(4, 6), 1, 14) }; },
+  cam: { yaw: -.1, pitch: .12 }, pace: 2600,
+  code: `
+int[][] p;
+public int minimumDistance(int[][] points) {
+    p = points;
+    int[] ends = ends(-1);                //@ends
+    int best = Integer.MAX_VALUE;
+    for (int e : ends) {                  //@try
+        int[] q = ends(e);                //@try
+        best = Math.min(best, Math.max(s(q[1]) - s(q[0]), //@best
+                                       d(q[3]) - d(q[2]))); //@best
+    }
+    return best;                          //@done
+}
+private int s(int i) { return p[i][0] + p[i][1]; } //@shadow
+private int d(int i) { return p[i][0] - p[i][1]; } //@shadow
+private int[] ends(int skip) {   // s min, s max, d min, d max
+    int f = skip == 0 ? 1 : 0; int[] e = {f, f, f, f};
+    for (int i = 0; i < p.length; i++) {
+        if (i == skip) continue;
+        if (s(i) < s(e[0])) e[0] = i;     //@ends
+        if (s(i) > s(e[1])) e[1] = i;     //@ends
+        if (d(i) < d(e[2])) e[2] = i;
+        if (d(i) > d(e[3])) e[3] = i;
+    }
+    return e;
+}`,
+  run({ p }) {
+    const S = [], n = p.length, P = Plane(p, { width: 4.6, height: 3.7, x: -3.1 }), s = p.map((q) => q[0] + q[1]), d = p.map((q) => q[0] - q[1]), L = 'ABCDEFG';
+    const ends = (skip) => { const f = skip === 0 ? 1 : 0, e = [f, f, f, f]; for (let i = 0; i < n; i++) { if (i === skip) continue; if (s[i] < s[e[0]]) e[0] = i; if (s[i] > s[e[1]]) e[1] = i; if (d[i] < d[e[2]]) e[2] = i; if (d[i] > d[e[3]]) e[3] = i; } return e; };
+    const row = (id, v, y, c, skip, shown, e) => { const lo = Math.min(...v), hi = Math.max(...v), u = 4.6 / Math.max(1, hi - lo), x = (k) => .9 + (k - lo) * u, lift = (i) => v.slice(0, i).filter((w, j) => j !== skip && Math.abs(w - v[i]) * u < .42).length * .44, [a, b] = e; return [Box(`${id}ln`, 3.2, y - .3, -.1, null, c, { w: 5.2, h: .06, d: .2 }), Text(`${id}t`, 3.2, y - .85, 0, id === 's' ? 's = x + y' : 'd = x − y', c, { size: .32 }), ...v.map((k, i) => (i < shown ? Ball(`${id}${i}`, x(k), y + lift(i), 0, L[i], i === skip ? 'r' : i === a || i === b ? c : 'n', { w: .42, h: .42, d: .42, o: i === skip ? .35 : 1 }) : null)), shown === n && Text(`${id}g`, 3.2, y + 1.05, 0, `${v[b]} − ${v[a] < 0 ? `(${v[a]})` : v[a]} = ${v[b] - v[a]}`, c, { size: .32, ...(skip >= 0 ? { tell: true } : {}) })]; };
+    const scene = (skip = -1, shown = n) => { const e = ends(skip); return [...P.grid, ...p.map((q, i) => P.dot(`p${i}`, q, L[i], i === skip ? 'r' : i === shown ? 'y' : 'n', { o: i === skip ? .35 : 1 })), ...row('s', s, 3.7, 'a', skip, shown, [e[0], e[1]]), ...row('d', d, .95, 'b', skip, shown, [e[2], e[3]])]; };
+    S.push({ s: scene(-1, 0), v: { points: n }, l: 'shadow', c: 'n', t: tr('Each point gets two shadows', 'Har point ke do shadows'), m: tr('Right: one line for the sums, one for the differences.', 'Right mein: ek line sum ki, ek difference ki.') });
+    p.forEach((q, i) => S.push({ s: scene(-1, i), v: { point: `${L[i]} (${q.join(', ')})`, s: s[i], d: d[i] }, e: `${q[0]} + ${q[1]} = ${chip(s[i], 'a')}, ${q[0]} − ${q[1]} = ${chip(d[i], 'b')}`, l: 'shadow', c: 'y', ...Guess(`${s[i]}, ${d[i]}`, `${d[i]}, ${s[i]}`, `${q[0]}, ${q[1]}`), q: tr('Which two numbers does this point get, s and d?', 'Is point ko kaunse do numbers, s aur d?'), t: tr(`${L[i]} goes to ${s[i]} and ${d[i]}`, `${L[i]} jata hai ${s[i]} aur ${d[i]} par`), m: tr('Sum on the upper line, difference on the lower one.', 'Sum upar wali line par, difference neeche wali par.') }));
+    const e0 = ends(-1), max = (e) => Math.max(s[e[1]] - s[e[0]], d[e[3]] - d[e[2]]), all = max(e0);
+    S.push({ s: scene(), v: { 'gap s': s[e0[1]] - s[e0[0]], 'gap d': d[e0[3]] - d[e0[2]] }, l: 'ends', c: 'n', ch: [], t: tr(`With all points: ${all}`, `Saare points ke saath: ${all}`), m: tr(`The coloured ends make the largest gaps. Only removing one of them can help.`, `Rang wale ends sabse bade gaps banate hain. Unme se ek hatane se hi farak padega.`) });
+    let best = 1e9; for (const k of [...new Set(e0)]) { const e = ends(k), m = max(e), better = m < best; if (better) best = m; S.push({ s: scene(k), v: { without: L[k], max: m, best }, l: ['try', 'best'], c: better ? 'g' : 'n', ...Guess(m, m === all ? m + 3 : all, m + 1), t: tr(`Without ${L[k]}: ${m}`, `${L[k]} ke bina: ${m}`), m: tr(`Gaps ${s[e[1]] - s[e[0]]} and ${d[e[3]] - d[e[2]]}. The larger one counts.${better ? ' Best so far.' : ''}`, `Gaps ${s[e[1]] - s[e[0]]} aur ${d[e[3]] - d[e[2]]}. Bada wala ginta hai.${better ? ' Ab tak best.' : ''}`) }); }
+    S.push({ s: scene(), v: { answer: best }, l: 'done', c: 'g', t: tr(`From ${all} down to ${best}`, `${all} se ghatkar ${best}`), m: tr('Only the ends had to be tried, no matter how many points there are.', 'Sirf ends try karne pade, points kitne bhi hon.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Each without, all pairs', 'Har ek ke bina, saari jodiyan'), big: 'O(n³)', grow: (n) => n ** 3 / 2, count: ({ p: { length: n } }) => (n * (n - 1) * (n - 2)) / 2 },
+  fast: { name: tr('Ends of two lines', 'Do lines ke ends'), big: 'O(n)', grow: (n) => 5 * n, count: ({ p }) => 5 * p.length },
+  why: tr('Five walks over the points are always enough.', 'Points par paanch walks hamesha kaafi.'),
+});
+</script>
+</body>
+</html>

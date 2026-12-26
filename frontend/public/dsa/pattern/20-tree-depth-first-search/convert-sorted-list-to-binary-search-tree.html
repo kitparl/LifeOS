@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Convert Sorted List to Binary Search Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Convert Sorted List to Binary Search Tree', time: 'O(n)', space: 'O(log n)',
+  problem: tr('Build a flat search tree from a sorted linked list. You can only go forward in it.', 'Sorted linked list se flat search tree banao. List mein sirf aage ja sakte ho.'),
+  idea: {
+    title: tr('Fill the seats in reading order', 'Seats ko padhne ke order mein bharo'),
+    story: tr('In a list you cannot jump to the middle. But the shape of the tree depends only on how many nodes there are. So first put up the empty seats of a balanced tree. Now walk through the seats in the order left, node, right. This is exactly the sorted order! So every seat simply takes the next node of the list. No jumping is needed.', 'List mein beech par jump nahi kar sakte. Par tree ki shape sirf is par depend karti hai ki kitne nodes hain. To pehle balanced tree ki khaali seats lagao. Ab seats par left, node, right ke order mein chalo. Yahi sorted order hai! To har seat list ka agla node le leti hai. Jump ki zaroorat nahi.'),
+    map: [[tr('How many seats?', 'Kitni seats?'), '<b class="ta">size of the list</b>'], [tr('Left part first', 'Pehle left hissa'), '<b class="tb">build(lo, m - 1)</b>'], [tr('Then take the next node', 'Phir agla node lo'), '<b class="tg">head = head.next</b>']],
+    trick: tr('Build in <b>in-order</b>: the list is read once from front to end, never backwards.', '<b>In-order</b> mein banao: list ek baar aage se peeche padhi jati hai, kabhi ulta nahi.'),
+    when: [tr('Balanced tree from a list', 'List se balanced tree'), tr('Data comes in sorted order, one by one', 'Data sorted order mein ek ek karke aata hai')],
+    trap: tr('searching the <b>middle</b> of the list for each part. That walks the list again and again.', 'har hisse ke liye list ka <b>beech</b> dhoondna. Isse list baar baar chalni padti hai.'),
+  },
+  legend: [['y', tr('Next of the list', 'List ka agla')], ['n', tr('Empty seat', 'Khaali seat')], ['g', tr('Seated', 'Baith gaya')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('On which level does the yellow node sit (root = 0)?', 'Peela node kis level par baithta hai (root = 0)?'),
+  inputs: [{ key: 'head', label: tr('Sorted different numbers (1 to 11)', 'Sorted alag numbers (1 se 11)'), value: '-10, -3, 0, 5, 9, 12, 20' }],
+  parse(r) { const a = ints(r.head, 'head', 1, 11, -9999, 9999); if (a.some((v, i) => i && v <= a[i - 1])) throw bad('The numbers must grow from left to right.', 'Numbers left se right badhne chahiye.'); return { a }; },
+  random: () => ({ head: shuffle(times(30, (i) => i - 5)).slice(0, rand(5, 9)).sort((a, b) => a - b).join(', ') }),
+  cam: { yaw: -.06, pitch: .32 }, pace: 2200,
+  code: `
+ListNode next;
+
+TreeNode sortedListToBST(ListNode head) {
+    int n = 0;
+    for (ListNode x = head; x != null; x = x.next) n++; //@count
+    next = head;                                 //@count
+    return build(0, n - 1);                      //@done
+}
+
+TreeNode build(int lo, int hi) {
+    if (lo > hi) return null;
+    int m = (lo + hi) / 2;
+    TreeNode left = build(lo, m - 1);            //@left
+    TreeNode node = new TreeNode(next.val);      //@take
+    next = next.next;                            //@take
+    node.left = left;                            //@take
+    node.right = build(m + 1, hi);
+    return node;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, make = (lo, hi) => { if (lo > hi) return null; const m = (lo + hi) >> 1; return { id: m, v: a[m], left: make(lo, m - 1), right: make(m + 1, hi) }; }, root = make(0, n - 1), T = plant(root), at = (i) => T.find((q) => q.id === i), g = fit(n, 11.5, 1.2);
+    const scene = (k) => [
+      ...BinaryTree(T, (q) => [q.id < k ? 'g' : 'n', { note: true, o: q.id < k ? 1 : .6, ...(q.id >= k ? { t: null } : {}), ...(q.id === k ? { told: 'y' } : {}) }], (q) => ['m'], g, { y: 1 }),
+      ...a.map((v, i) => Ball(`l${i}`, X(i, n, g), 0, 1.8, v, i < k ? 'g' : i === k ? 'y' : 'n', { note: true, w: .8, h: .8, d: .8, o: i < k ? .3 : 1 })), ...a.slice(1).map((_, i) => Link(`a${i}`, `l${i}`, `l${i + 1}`)), k >= 0 && k < n && Go('go', `l${k}`, `n${k}`, 'y', { bend: .3, tell: true }),
+    ];
+    S.push({ s: scene(-1), v: { n }, l: 'count', c: 'n', t: tr(`${n} nodes, so ${n} empty seats`, `${n} nodes, to ${n} khaali seats`), m: tr('The shape is known before we look at a single value.', 'Ek bhi value dekhe bina shape pata hai.') });
+    a.forEach((v, i) => { const q = at(i); S.push({ s: scene(i), v: { next: v, level: q.dep }, l: q.left ? 'take' : ['left', 'take'], c: 'g', ...Guess(q.dep, 1, 0), t: tr(`${v} takes the next seat, on level ${q.dep}`, `${v} agli seat leta hai, level ${q.dep} par`), m: q.right ? tr('Its left part is complete. After it comes its right part.', 'Uska left hissa poora hai. Uske baad right hissa.') : i < n - 1 ? tr('Nothing hangs on its right, so we go up to the next empty seat.', 'Uske right mein kuch nahi, to upar agli khaali seat par.') : tr('That was the last node of the list.', 'Yeh list ka aakhri node tha.') }); });
+    S.push({ s: scene(n), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr('All seats are taken', 'Saari seats bhar gayi'), m: tr('The list was read exactly once, and the tree is balanced.', 'List exactly ek baar padhi, aur tree balanced hai.') });
+    return S;
+  },
+  unit: tr('list steps', 'list steps'),
+  slow: { name: tr('Find the middle for each part', 'Har hisse ka beech dhoondo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1) / 2, count: ({ a }) => { const f = (m) => (m < 1 ? 0 : m + f(m >> 1) + f(m - 1 - (m >> 1))); return f(a.length); } },
+  fast: { name: tr('Fill in reading order', 'Padhne ke order mein bharo'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('One walk to count and one to fill.', 'Ek walk ginne ki, ek bharne ki.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Cost to Make at Least One Valid Path in a Grid · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Cost to Make at Least One Valid Path in a Grid', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Arrows lead through a grid. Turn as few as possible to get to the last cell.', 'Arrows grid mein raasta dikhate hain. Kam se kam palto aur aakhri cell tak pahuncho.'),
+  idea: {
+    title: tr('Moving walkways', 'Chalne wali belts'),
+    story: tr('Every tile is a moving belt. It carries you for free in its own direction. Any other direction costs 1 coin. You want to spend little, so first ride everywhere you can for free. Only when no free ride is left, pay one coin. That is a line with two ends: free places go to the front, paid ones to the back.', 'Har tile ek chalti belt hai. Apni direction mein free le jati hai. Kisi aur direction ke liye 1 coin. Kam kharch karna hai, to pehle jahan free mein ja sakte ho jao. Jab free khatam ho tab ek coin do. Yeh do siron wali line hai: free wale aage, paid wale peeche.'),
+    map: [[tr('Along the arrow', 'Arrow ke saath'), '<b class="tg">addFirst, +0</b>'], [tr('Another direction', 'Doosri direction'), '<b class="tb">addLast, +1</b>'], [tr('Next place', 'Agli jagah'), '<b class="ty">pollFirst()</b>']],
+    trick: tr('When steps cost only <b>0 or 1</b>, a line with two ends replaces the heap.', 'Jab step ka cost sirf <b>0 ya 1</b> ho, to heap ki jagah do siron wali line kaafi.'),
+    when: [tr('Steps cost 0 or 1', 'Step ka cost 0 ya 1'), tr('Change as few things as possible', 'Kam se kam cheezein badlo'), tr('Cheapest way in a grid', 'Grid mein sabse sasta raasta')],
+    trap: tr('fixing the cost when a cell <b>enters</b> the line. A cheaper way may come later, so fix it when it leaves.', 'cell ke line mein <b>aate</b> hi cost final karna. Sasta raasta baad mein aa sakta hai, nikalte waqt final karo.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Cost is final', 'Cost final')], ['b', tr('In the line', 'Line mein')], ['p', tr('Goal', 'Goal')]],
+  badge: (i) => ['CELLS', i.g.length * i.g[0].length],
+  ask: tr('How many coins does the yellow cell cost?', 'Peele cell tak kitne coins lage?'),
+  inputs: [{ key: 'grid', label: tr('1 right, 2 left, 3 down, 4 up (up to 5 × 5)', '1 right, 2 left, 3 neeche, 4 upar (5 × 5 tak)'), value: '1 1 3 4, 3 2 2 1, 1 1 4 2' }],
+  parse: (r) => ({ g: table(r.grid, 'grid', 5, 5, 1, 4) }),
+  random() { const n = rand(3, 4); return { grid: times(3, () => randList(n, 1, 4).join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .86 }, pace: 2100,
+  code: `
+int minCost(int[][] grid) {
+    int m = grid.length, n = grid[0].length;
+    int[][] step = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+    boolean[][] done = new boolean[m][n];
+    Deque<int[]> line = new ArrayDeque<>();      //@init
+    line.add(new int[]{0, 0, 0});                //@init
+    while (true) {
+        int[] x = line.pollFirst();              //@take
+        int r = x[0], c = x[1], cost = x[2];
+        if (done[r][c]) continue;                //@take
+        done[r][c] = true;                       //@take
+        if (r == m - 1 && c == n - 1) return cost; //@goal
+        for (int d = 0; d < 4; d++) {
+            int a = r + step[d][0], b = c + step[d][1];
+            if (a < 0 || b < 0 || a == m || b == n) continue;
+            if (d + 1 == grid[r][c])             //@free
+                line.addFirst(new int[]{a, b, cost}); //@free
+            else
+                line.addLast(new int[]{a, b, cost + 1}); //@paid
+        }
+    }
+}`,
+  run({ g }) {
+    const m = g.length, n = g[0].length, D = [[0, 1], [0, -1], [1, 0], [-1, 0]], A = '→←↓↑', B = Board(m, n, { size: 1.25, z: -.3 }), cost = {}, from = {}, { S, add, skip } = Story(27), K = (r, c) => `${r}_${c}`; let line = [[0, 0, 0, null]], ans = 0;
+    const scene = (now, way) => { const front = B.at(m - 1, 0)[1] + 1.8, list = line.filter((x, i) => !(K(x[0], x[1]) in cost) && line.findIndex((y) => y[0] === x[0] && y[1] === x[1]) === i).slice(0, 9); return [
+      ...B.cells((r, c) => { const k = K(r, c), on = way?.includes(k); return [k in cost ? `${A[g[r][c] - 1]} ${cost[k]}` : A[g[r][c] - 1], on ? 'g' : now && now[0] === r && now[1] === c ? 'y' : k in cost ? 'g' : r === m - 1 && c === n - 1 ? 'p' : line.some((x) => K(x[0], x[1]) === k) ? 'b' : 'n', { o: way && !on ? .4 : 1, top: true, h: .25 }]; }),
+      now?.[3] && Link('go', `c${now[3]}`, `c${K(now[0], now[1])}`, 'y', { bend: .6, flow: true }),
+      ...(way || []).slice(1).map((k, i) => { const [r, c] = way[i].split('_').map(Number), [a, b] = k.split('_').map(Number), free = D[g[r][c] - 1][0] === a - r && D[g[r][c] - 1][1] === b - c; return Link(`w${i}`, `c${way[i]}`, `c${k}`, free ? 'g' : 'r', { bend: .35, t: free ? null : '+1' }); }),
+      Text('lt', -5, 0, front, 'LINE', 'b', { w: 1 }), ...list.map((x, i) => Box(`q${K(x[0], x[1])}`, -3.7 + i * 1.02, 0, front, x[2], 'b', { w: .88, d: .6, h: .42, note: true, ...(i === 0 && now ? { c: 'y', tell: true } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { line: '[0]' }, l: 'init', c: 'n', t: tr('From the top left to the purple cell', 'Top left se purple cell tak'), m: tr('Going along an arrow is free. Any other step costs 1 coin. The cost will appear beside the arrow.', 'Arrow ke saath chalna free. Koi aur step 1 coin ka. Cost arrow ke bagal mein aayega.') });
+    while (line.length) {
+      const x = line[0], [r, c, k, p] = x, key = K(r, c); if (key in cost) { line.shift(); continue; }
+      const goal = r === m - 1 && c === n - 1, near4 = D.map(([a, b], d) => [r + a, c + b, d]).filter(([a, b]) => g[a]?.[b] && !(K(a, b) in cost)), free = near4.find(([, , d]) => d + 1 === g[r][c]), paid = near4.filter((q) => q !== free), was = p == null ? null : cost[p];
+      add(() => ({ s: scene(x), v: { r, c, cost: k }, e: was == null ? undefined : `${chip(was, 'g')} + ${k - was} = ${chip(k, 'y')}`, l: goal ? ['take', 'goal'] : free ? ['take', 'free', 'paid'] : ['take', 'paid'], c: k === was ? 'g' : 'b', ...(was == null ? {} : Guess(k, k ? k - 1 : 2, k + 1)), t: was == null ? tr('The start costs nothing', 'Start free hai') : k === was ? tr(`A free ride: still ${k}`, `Free ride: abhi bhi ${k}`) : tr(`No free ride is left: pay 1, now ${k}`, `Free ride khatam: 1 do, ab ${k}`), m: goal ? tr('This is the goal, so we are done.', 'Yahi goal hai, ho gaya.') : free ? tr(`Its arrow ${A[g[r][c] - 1]} leads to a new cell: that one goes to the front of the line.`, `Uska arrow ${A[g[r][c] - 1]} naye cell par jata hai: woh line mein sabse aage.`) : paid.length ? tr(`Its arrow ${A[g[r][c] - 1]} brings nothing new. The other neighbours wait at the back for ${k + 1}.`, `Uska arrow ${A[g[r][c] - 1]} kuch naya nahi deta. Baaki padosi ${k + 1} mein peeche rukte hain.`) : tr('All its neighbours are done.', 'Uske saare padosi ho chuke.') }));
+      line.shift(); cost[key] = k; from[key] = p; if (goal) { ans = k; break; } paid.forEach(([a, b]) => line.push([a, b, k + 1, key])); if (free) line.unshift([free[0], free[1], k, key]);
+    }
+    const way = []; for (let k = K(m - 1, n - 1); k; k = from[k]) way.unshift(k);
+    skip(scene(), 'take'); S.push({ s: scene(null, way), v: { answer: ans }, l: 'goal', c: 'g', t: tr(`${ans} arrow${ans === 1 ? '' : 's'} must be turned`, `${ans} arrows paltne hain`), m: tr('Green steps follow an arrow. At each red step we turn the arrow for one coin.', 'Hare steps arrow ke saath hain. Har laal step par ek coin mein arrow palto.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Try all paths', 'Saare raaste try karo'), big: 'O(4ᵐⁿ)', grow: (n) => 4 ** Math.min(n, 60), count: ({ g }) => 3 ** Math.min(20, g.length * g[0].length - 1) },
+  fast: { name: tr('Line with two ends', 'Do siron wali line'), big: 'O(m · n)', grow: (n) => 5 * n, count: ({ g }) => 4 * g.length * g[0].length },
+  why: tr('Each cell is taken from the line once with its final cost and looks at four neighbours.', 'Har cell ek baar final cost ke saath nikalta hai aur chaar padosi dekhta hai.'),
+});
+</script>
+</body>
+</html>

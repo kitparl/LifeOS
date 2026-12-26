@@ -51,7 +51,7 @@ ListNode insert(ListNode head, int insertVal) {
 }`,
   run({ a, v }) {
     const S = [], n = a.length, L = [...a, v], next = [...a.map((_, i) => (i + 1) % n), undefined]; let cur = 0;
-    const scene = (end) => { const order = end ? walk(next, n ? 0 : n) : null, ring = LoopAt(end ? n + 1 : n, 0), at = (i) => (end ? ring(order.indexOf(i)) : i === n ? [0, 0] : ring(i)); return Wires(L, next, at, { far: 99, tone: (i) => (i === n ? 'b' : end ? 'g' : i === cur ? 'a' : 'n'), wire: (i) => (end ? 'g' : i === cur ? 'y' : 'm'), pins: [n > 0 && ['HEAD', 0, 'n'], !end && ['CUR', cur, 'a']] }); };
+    const scene = (end) => { const order = end ? walk(next, n ? 0 : n) : null, ring = LoopAt(end ? n + 1 : n, 0), at = (i) => (end ? ring(order.indexOf(i)) : i === n ? [0, -.55] : ring(i)); return Wires(L, next, at, { far: 99, tone: (i) => (i === n ? 'b' : end ? 'g' : i === cur ? 'a' : 'n'), wire: (i) => (end ? 'g' : i === cur ? 'y' : 'm'), pins: [n > 0 && ['HEAD', 0, 'n'], !end && ['CUR', cur, 'a']] }); };
     if (!n) {
       next[0] = 0;
       S.push({ s: Wires([v], [0], () => [0, 0], { tone: () => 'g' }), v: { answer: `[${v}]` }, l: 'empty', c: 'g', t: tr('The ring is empty', 'Ring khaali hai'), m: tr(`The new node ${v} points to itself. That is the smallest possible ring.`, `Naya node ${v} khud par point karta hai. Yahi sabse chhoti ring hai.`) });

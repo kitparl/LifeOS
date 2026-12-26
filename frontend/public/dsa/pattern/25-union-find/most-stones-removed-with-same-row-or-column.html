@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Most Stones Removed with Same Row or Column · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Most Stones Removed with Same Row or Column', time: 'O(n)', space: 'O(n)',
+  problem: tr('You may remove a stone if another one is in its row or column. How many can you remove at most?', 'Stone tab hata sakte ho jab uski row ya column mein doosra ho. Max kitne hata sakte ho?'),
+  idea: {
+    title: tr('Pull a sweater apart', 'Sweater udhedo'),
+    story: tr('Stones in the same row or column are tied together, like a net. Take one such net. If you always begin at its end, you can remove stone after stone, until only one is left. That last one has no partner any more. So each net leaves exactly one stone. You do not have to find the clever order, you only have to count the nets: answer = stones − nets.', 'Same row ya column ke stones ek jaal ki tarah bandhe hain. Ek jaal lo. Hamesha kinare se shuru karo to ek ek stone hata sakte ho, jab tak ek bache. Aakhri ka koi partner nahi. To har jaal exactly ek stone chhodta hai. Smart order dhoondna nahi, sirf jaal gino: answer = stones − jaal.'),
+    map: [[tr('A stone', 'Ek stone'), tr('<b class="ty">ties its row to its column</b>', '<b class="ty">row ko column se jodta hai</b>')], [tr('Nets', 'Jaal'), '<b class="ta">groups</b>'], [tr('Answer', 'Answer'), '<b class="tg">stones − groups</b>']],
+    trick: tr('Unite <b>rows and columns</b>, not stones with stones. Then each stone is one step.', '<b>Rows aur columns</b> jodo, stones ko stones se nahi. Phir har stone ek step.'),
+    when: [tr('Sharing something makes a group', 'Kuch share karna = group'), tr('One per group must stay', 'Har group ka ek bachega')],
+    trap: tr('row 1 and column 1 are <b>two different things</b>. Shift the columns, for example by 10001.', 'row 1 aur column 1 <b>do alag cheezein</b>. Columns shift karo, jaise 10001 se.'),
+  },
+  legend: [['y', tr('This stone', 'Yeh stone')], ['a', tr('Same colour: one net', 'Same rang: ek jaal')], ['g', tr('Stays', 'Bachta hai')]],
+  badge: (i) => ['STONES', i.a.length],
+  ask: tr('How many nets are there now?', 'Ab kitne jaal hain?'),
+  inputs: [{ key: 'stones', label: tr('Stones: row column (up to 10, 0 to 6)', 'Stones: row column (10 tak, 0 se 6)'), value: '0 0, 0 2, 1 3, 3 1, 4 1, 1 5, 3 2', wide: true }],
+  parse(r) { const a = table(r.stones, 'Stones', 10, 2, 0, 6); if (a.some((x) => x.length !== 2) || new Set(a.map(String)).size < a.length) throw bad('Write each stone as "row column", no stone twice.', 'Har stone "row column", koi do baar nahi.'); return { a }; },
+  random: () => ({ stones: shuffle(times(30)).slice(0, rand(5, 8)).map((k) => `${Math.floor(k / 6)} ${k % 6}`).join(', ') }),
+  cam: { yaw: -.12, pitch: .75 }, pace: 2300,
+  code: `
+int removeStones(int[][] stones) {
+    Map<Integer, Integer> up = new HashMap<>();  //@init
+    int nets = 0;                                //@init
+    for (int[] s : stones) {
+        int row = s[0], col = s[1] + 10001;      //@stone
+        if (up.putIfAbsent(row, row) == null) nets++; //@new
+        if (up.putIfAbsent(col, col) == null) nets++; //@new
+        int a = find(up, row), b = find(up, col); //@tie
+        if (a != b) {                            //@tie
+            up.put(a, b);                        //@tie
+            nets--;                              //@tie
+        }
+    }
+    return stones.length - nets;                 //@done
+}
+
+int find(Map<Integer, Integer> up, int x) {
+    while (up.get(x) != x) x = up.get(x);        //@tie
+    return x;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, m = Math.max(...a.map((x) => x[0])) + 1, w = Math.max(...a.map((x) => x[1])) + 1, size = Math.min(1.15, 4.6 / m, 8 / w), B = Board(m, w, { size, z: .2 }), ids = [...times(m, (r) => `r${r}`), ...times(w, (c) => `c${c}`)], U = Union(ids), used = new Set(), placed = []; let nets = 0;
+    const lines = () => placed.flatMap(([r, c], i) => placed.slice(0, i).filter(([x, y], j) => (x === r && !placed.some(([p, q], k) => k !== j && p === r && Math.abs(q - c) < Math.abs(y - c) && (q - c) * (y - c) > 0)) || (y === c && !placed.some(([p, q], k) => k !== j && q === c && Math.abs(p - r) < Math.abs(x - r) && (p - r) * (x - r) > 0))).map(([x, y]) => Link(`l${r}_${c}_${x}_${y}`, `s${r}_${c}`, `s${x}_${y}`, U.tone(`r${r}`), { line: true, bend: .01 })));
+    const scene = (i, end) => { const now = i === undefined ? null : a[i]; return [
+      ...B.cells((r, c) => ['', now && (now[0] === r || now[1] === c) ? 'y' : 'n', { h: .05, o: now && (now[0] === r || now[1] === c) ? .55 : .3 }]).map((b) => ({ ...b, id: `k${b.id}` })),
+      ...a.map(([r, c], j) => { const [x, z] = B.at(r, c), on = placed.some(([p, q]) => p === r && q === c), keep = end && placed.findIndex(([p]) => U.find(`r${p}`) === U.find(`r${r}`)) === j; return Ball(`s${r}_${c}`, x, .06, z, end ? (keep ? '✓' : '') : '', j === i ? 'y' : keep ? 'g' : on ? U.tone(`r${r}`) : 'n', { w: size * .6, h: size * .6, d: size * .6, o: j === i || on ? (end && !keep ? .35 : 1) : .3, note: true }); }), ...lines(),
+      ...times(m).map((r) => Text(`rt${r}`, B.at(r, 0)[0] - size * .9, .1, B.at(r, 0)[1], r, used.has(`r${r}`) ? U.tone(`r${r}`) : 'm', { size: .38, w: .5 })), ...times(w).map((c) => Text(`ct${c}`, B.at(0, c)[0], .1, B.at(0, 0)[1] - size * .9, c, used.has(`c${c}`) ? U.tone(`c${c}`) : 'm', { size: .38, w: .5 })),
+    ]; };
+    S.push({ s: scene(), v: { stones: n }, l: 'init', c: 'n', t: tr('The stones come one by one', 'Stones ek ek karke aate hain'), m: tr('Each one ties its row and its column together.', 'Har ek apni row aur column ko baandhta hai.') });
+    a.forEach(([r, c], i) => { const R = `r${r}`, C = `c${c}`, kr = used.has(R), kc = used.has(C), same = kr && kc && U.find(R) === U.find(C), old = nets; nets += !kr && !kc ? 1 : kr && kc && !same ? -1 : 0; const s = scene(i); used.add(R); used.add(C); U.join(R, C); placed.push([r, c]); S.push({ s, v: { stone: `(${r}, ${c})`, nets }, l: kr && kc ? ['stone', 'tie'] : ['stone', 'new', 'tie'], c: nets > old ? 'a' : nets < old ? 'r' : 'g', ...Guess(nets, ...[old + 1, old, old - 1].filter((v) => v !== nets && v > 0)), t: nets > old ? tr(`A new net: ${nets}`, `Naya jaal: ${nets}`) : nets < old ? tr(`Two nets become one: ${nets}`, `Do jaal ek ho gaye: ${nets}`) : tr(`It belongs to a net: still ${nets}`, `Purane jaal ka hai: abhi bhi ${nets}`), m: !kr && !kc ? tr(`Nobody was in row ${r} or column ${c}.`, `Row ${r} aur column ${c} mein koi nahi tha.`) : same ? tr('Its row and column were tied already.', 'Row aur column pehle se bandhe the.') : kr && kc ? tr(`Row ${r} and column ${c} belonged to different nets.`, `Row ${r} aur column ${c} alag jaal ke the.`) : tr(`It shares ${kr ? `row ${r}` : `column ${c}`} with a stone.`, `${kr ? `Row ${r}` : `Column ${c}`} kisi stone ke saath share karta hai.`) }); });
+    S.push({ s: scene(undefined, true), v: { answer: n - nets }, e: `${chip(n, 'n')} − ${chip(nets, 'a')} = ${chip(n - nets, 'g')}`, l: 'done', c: 'g', t: tr(`${n - nets} stone${n - nets === 1 ? '' : 's'} can go`, `${n - nets} stones hat sakte hain`), m: tr(`Each of the ${nets} net${nets > 1 ? 's' : ''} keeps one stone.`, `${nets} jaal, har ek mein ek stone bachta hai.`) });
+    return S;
+  },
+  unit: tr('pairs looked at', 'jodi dekhi'),
+  slow: { name: tr('Compare each stone with each', 'Har stone ko har stone se'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1)) / 2) },
+  fast: { name: tr('Tie rows to columns', 'Rows ko columns se baandho'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('One union per stone instead of one per pair.', 'Har jodi ki jagah har stone par ek union.'),
+});
+</script>
+</body>
+</html>

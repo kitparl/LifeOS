@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Multiply Strings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Multiply Strings', time: 'O(m · n)', space: 'O(m + n)',
+  problem: tr('Two long numbers are given as text. Multiply them without turning them into a number.', 'Do lambe numbers text mein hain. Unhe number banaye bina multiply karo.'),
+  idea: {
+    title: tr('Every pair has its column', 'Har pair ka apna column'),
+    story: tr('On paper you multiply each digit of one number with each digit of the other. The only hard part is <b>where</b> to write the result. The digit i places from the right and the digit j places from the right belong to the column i + j. Think of coins: tens times hundreds are thousands. So first drop all products into their columns. Then clean up once from right to left: leave one digit, push the rest to the left.', 'Kaagaz par ek number ka har digit doosre ke har digit se guna. Mushkil sirf: result <b>kahan</b> likhein. Right se i jagah wala aur j jagah wala digit column i + j mein. Sikke socho: tens guna hundreds = thousands. To pehle saare products apne columns mein daalo. Phir right se left ek baar safai: ek digit chhodo, baaki left.'),
+    map: [[tr('Digit i and digit j', 'Digit i aur digit j'), tr('<b class="ty">column i + j</b>', '<b class="ty">column i + j</b>')], [tr('Stays in the column', 'Column mein rehta'), '<b class="tg">sum % 10</b>'], [tr('Goes to the left', 'Left jata hai'), '<b class="tp">sum / 10</b>']],
+    trick: tr('m digits times n digits: never more than <b>m + n</b> digits.', 'm digits guna n digits: kabhi <b>m + n</b> se zyada digits nahi.'),
+    when: [tr('Numbers with hundreds of digits', 'Saikdon digits ke numbers'), tr('Results pile up in columns', 'Results columns mein jama')],
+    trap: tr('zeros at the front, and <b>0 × anything</b>, which must give just "0".', 'aage ke zeros, aur <b>0 × kuch bhi</b>, jo sirf "0" dena chahiye.'),
+  },
+  legend: [['y', tr('Digits multiplied now', 'Ab guna wale digits')], ['a', tr('Collected in the column', 'Column mein jama')], ['p', tr('Pushed left', 'Left gaya')], ['g', tr('Final digit', 'Final digit')]],
+  badge: (i) => ['DIGITS', `${i.a.length} × ${i.b.length}`],
+  ask: tr('What comes here?', 'Yahan kya aayega?'),
+  inputs: [{ key: 'num1', label: tr('First number (1 to 4 digits)', 'Pehla number (1 se 4 digits)'), value: '123' }, { key: 'num2', label: tr('Second number (1 to 3 digits)', 'Doosra number (1 se 3 digits)'), value: '45' }],
+  parse(r) { const one = (s, name, most) => { const t = letters(s, name, 1, most, /^\d+$/); if (t.length > 1 && t[0] === '0') throw bad(`${name} must not start with 0.`, `${name} 0 se shuru na ho.`); return t; }; return { a: one(r.num1, 'First number', 4), b: one(r.num2, 'Second number', 3) }; },
+  random() { return { num1: String(rand(12, 999)), num2: String(rand(12, 99)) }; },
+  cam: { yaw: -.1, pitch: .16 }, pace: 2400,
+  code: `
+public String multiply(String num1, String num2) {
+    int m = num1.length(), n = num2.length();
+    int[] col = new int[m + n];           //@start
+    for (int i = m - 1; i >= 0; i--)
+        for (int j = n - 1; j >= 0; j--)
+            col[i + j + 1] += (num1.charAt(i) - '0') //@put
+                            * (num2.charAt(j) - '0'); //@put
+    for (int k = m + n - 1; k > 0; k--) {
+        col[k - 1] += col[k] / 10;        //@clean
+        col[k] %= 10;                     //@clean
+    }
+    StringBuilder out = new StringBuilder();
+    for (int d : col)
+        if (d > 0 || out.length() > 0) out.append(d); //@done
+    return out.length() == 0 ? "0" : out.toString(); //@done
+}`,
+  run({ a, b }) {
+    const S = [], A = [...a].map(Number), B = [...b].map(Number), m = A.length, n = B.length, W = m + n, g = fit(W, 9, 1.35), col = times(W, () => []), num = times(W, () => 0), at = (p) => X(W - 1 - p, W, g);
+    const scene = (i, j, o = {}) => [...Digits('a', A, { width: W, gap: g, y: 4.35, tone: 'n', label: '', draw: (p) => (p === i ? { c: 'y' } : {}) }), ...Digits('b', B, { width: W, gap: g, y: 3.55, tone: 'n', draw: (p) => (p === j ? { c: 'y' } : {}) }), Text('x', at(W - 1) - g * .9, 3.7, 0, '×', 'm', { size: .5 }), Box('ln', 0, 3.42, 0, null, 'm', { w: W * g + .2, h: .05, d: .3 }), ...times(W, (p) => Tile(`t${p}`, at(p), 0, g - .08, 1, p === o.k ? 'y' : 'n', { t: ['ones', 'tens', 'hundreds', '1000s', '10⁴', '10⁵', '10⁶'][p] })), ...(o.nums ? times(W, (p) => (o.lead?.(p) ? null : Box(`n${p}`, at(p), .1, 0, num[p], p < o.k || o.end ? 'g' : p === o.k ? 'y' : 'a', { w: g - .2, h: .8, d: .7, top: false }))) : col.flatMap((l, p) => l.map((q, h) => Box(`c${q.id}`, at(p), h * Math.min(.62, 2.9 / Math.max(1, Math.min(m, n))), 0, q.v, q.id === o.fresh ? 'y' : 'a', { w: g - .2, h: Math.min(.56, 2.7 / Math.max(1, Math.min(m, n))), d: .7, top: false, ...(q.id === o.fresh ? { tell: true } : {}) })))), ...(o.push ? [Box('push', at(o.k + 1), 1.55, 0, `+${o.push}`, 'p', { w: g - .2, h: .55, d: .5, top: false, tell: true }), Link('pl', [at(o.k), .95, 0], [at(o.k + 1), 1.55, 0], 'p', { flow: true, tell: true, bend: .3 })] : [])];
+    S.push({ s: scene(), v: { columns: W }, l: 'start', c: 'n', t: tr(`${m} + ${n} digits: ${W} columns`, `${m} + ${n} digits: ${W} columns`), m: tr('Ones on the right, then tens, hundreds and so on.', 'Ones right mein, phir tens, hundreds, aage.') });
+    S[0].t = tr(`${W} empty columns`, `${W} khaali columns`);
+    let id = 0; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+      const x = A.at(-1 - i), y = B.at(-1 - j), p = i + j; col[p].push({ id: `${id}`, v: x * y }); num[p] += x * y; const names = times(W, (q) => [tr('ones', 'ones'), tr('tens', 'tens'), tr('hundreds', 'hundreds'), tr('thousands', 'thousands'), tr('10⁴', '10⁴'), tr('10⁵', '10⁵'), tr('10⁶', '10⁶')][q].en);
+      S.push({ s: scene(i, j, { fresh: `${id}`, k: undefined }), v: { i, j, 'i + j': p }, e: `${chip(x, 'y')} × ${chip(y, 'y')} = ${chip(x * y, 'a')}`, l: 'put', c: 'a', ch: names.map((t, q) => [t, null, 'apgbyrm'[q]]).filter((_, q) => (q >= p - 1 && q <= p + 1) || (!p && q < 3)), p: p ? 1 : 0, q: tr(`${x} × ${y} = ${x * y}. Into which column?`, `${x} × ${y} = ${x * y}. Kis column mein?`), t: tr(`${x * y} goes to the ${names[p]}`, `${x * y} jata hai ${names[p]} mein`), m: tr(`Place ${i} and place ${j} from the right: column ${p}.`, `Right se jagah ${i} aur jagah ${j}: column ${p}.`) }); id++;
+    }
+    S.push({ s: scene(undefined, undefined, { nums: true, k: -1 }), v: { sums: [...num].reverse().join(' ') }, l: 'put', c: 'a', ch: [], t: tr('Add up each column', 'Har column jodo'), m: tr('Some sums have two digits or more. Now we clean up from the right.', 'Kuch sums do ya zyada digit ke hain. Ab right se safai.') });
+    for (let k = 0; k < W - 1; k++) { const v = num[k], c = Math.floor(v / 10), sc = scene(undefined, undefined, { nums: true, k, push: c }); S.push({ s: sc, v: { column: k, stays: v % 10, pushed: c }, e: `${v} = ${chip(c, 'p')} · 10 + ${chip(v % 10, 'g')}`, l: 'clean', c: c ? 'p' : 'g', ...Guess(c, v % 10, c + 1), q: tr(`This column holds ${v}. How much goes to the left?`, `Is column mein ${v}. Left kitna jayega?`), t: c ? tr(`${v}: keep ${v % 10}, push ${c}`, `${v}: ${v % 10} rakho, ${c} bhejo`) : tr(`${v} is one digit, it stays`, `${v} ek digit hai, rehta hai`), m: c ? tr(`Ten here are worth one in the next column.`, `Yahan ke das = agle column ka ek.`) : tr('Nothing to push.', 'Kuch bhejna nahi.') }); num[k] = v % 10; num[k + 1] += c; }
+    const text = [...num].reverse().join('').replace(/^0+(?=.)/, '');
+    S.push({ s: scene(undefined, undefined, { nums: true, end: true, k: 99, lead: (p) => p >= text.length }), v: { answer: text }, l: 'done', c: 'g', t: tr(`The product is ${text}`, `Product ${text} hai`), m: text.length < W ? tr('Zeros at the front are not written.', 'Aage ke zeros nahi likhte.') : tr('All columns were needed.', 'Saare columns lage.') });
+    return S;
+  },
+  unit: tr('digit steps', 'digit steps'),
+  slow: { name: tr('Add num1 again and again', 'num1 baar baar jodo'), big: 'O(num2 · m)', grow: (n) => 10 ** Math.min(n, 12), count: ({ a, b }) => Math.max(1, Number(b)) * a.length },
+  fast: { name: tr('Each digit with each digit', 'Har digit har digit ke saath'), big: 'O(m · n)', grow: (n) => n * n, count: ({ a, b }) => a.length * b.length + a.length + b.length },
+  why: tr('m and n are the numbers of digits. Adding again and again grows with the number itself.', 'm aur n digits ki ginti hain. Baar baar jodna number ke saath hi badhta hai.'),
+});
+</script>
+</body>
+</html>

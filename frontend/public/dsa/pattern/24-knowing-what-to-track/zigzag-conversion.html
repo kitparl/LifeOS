@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zigzag Conversion · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Zigzag Conversion', time: 'O(n)', space: 'O(n)',
+  problem: tr('Write the text in a zigzag over some rows, then read it row by row.', 'Text ko kuch rows par zigzag mein likho, phir row by row padho.'),
+  idea: {
+    title: tr('An elevator that never stops', 'Lift jo kabhi rukti nahi'),
+    story: tr('Imagine an elevator that goes from the top floor to the bottom and back up, again and again. At each floor one letter gets off, exactly in the order of the text. At the bottom and at the top the elevator turns around. In the end each floor reads out its letters, from top to bottom. So you do not need the zigzag picture at all: one list per floor and a direction.', 'Ek lift socho jo upar se neeche aur phir upar jati rehti hai. Har floor par ek letter utarta hai, text ke order mein. Sabse neeche aur sabse upar lift palat-ti hai. End mein har floor apne letters padhta hai, upar se neeche. To zigzag picture ki zaroorat hi nahi: har floor ki ek list aur direction.'),
+    map: [[tr('A floor', 'Ek floor'), '<b class="ta">rows[r]</b> (StringBuilder)'], [tr('Top or bottom', 'Sabse upar ya neeche'), '<b class="ty">step = −step</b>'], [tr('Read out', 'Padho'), '<b class="tg">all rows joined</b>']],
+    trick: tr('Forget the gaps between the letters. Only the <b>row</b> of each letter matters.', 'Letters ke beech ke gaps bhool jao. Sirf har letter ki <b>row</b> matter karti hai.'),
+    when: [tr('Patterns that go back and forth', 'Aage peeche jaane wale patterns')],
+    trap: tr('with <b>one row</b> there is no turning. Return the text as it is.', '<b>ek row</b> ho to palatna nahi. Text waise hi return karo.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Going down', 'Neeche')], ['b', tr('Going up', 'Upar')]],
+  badge: (i) => ['ROWS', i.k],
+  ask: tr('In which row does this letter land?', 'Yeh letter kis row mein jayega?'),
+  inputs: [{ key: 's', label: tr('Text (up to 16)', 'Text (16 tak)'), value: 'PAYPALISHIRING' }, { key: 'numRows', label: tr('Rows (1 to 6)', 'Rows (1 se 6)'), value: '3' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 16, /^[A-Za-z,.]+$/), k: int(r.numRows, 'Rows', 1, 6) }),
+  random: () => ({ s: ['ZIGZAGPATTERN', 'JAVAISFUN', 'ELEVATORRIDE'][rand(0, 2)], numRows: String(rand(2, 5)) }),
+  cam: { yaw: -.05, pitch: .14 }, pace: 1600,
+  code: `
+String convert(String s, int numRows) {
+    if (numRows == 1) return s;                  //@one
+    StringBuilder[] rows = new StringBuilder[numRows]; //@init
+    Arrays.setAll(rows, i -> new StringBuilder()); //@init
+    int r = 0, step = 1;                         //@init
+    for (char c : s.toCharArray()) {
+        rows[r].append(c);                       //@put
+        if (r == 0) step = 1;                    //@turn
+        if (r == numRows - 1) step = -1;         //@turn
+        r += step;                               //@move
+    }
+    return String.join("", rows);                //@done
+}`,
+  run({ s, k }) {
+    const S = [], n = s.length, at = []; let r = 0, x = 0, st = 1; for (let i = 0; i < n; i++) { at.push([r, x, st]); if (k > 1) { if (r === 0) st = 1; if (r === k - 1) st = -1; } at[i][2] = r === 0 ? 1 : r === k - 1 ? (i ? 1 : 1) : st; if (k === 1) x++; else { r += st; if (st < 0) x++; } if (k === 2 && st > 0 && r === 1) x += 0; }
+    const W = Math.max(...at.map((q) => q[1])) + 1, dy = Math.min(.95, 3.6 / k), g = Math.min(1.25, 10 / W), rows2 = times(k, (q) => at.map((c, i) => [c, i]).filter((c) => c[0][0] === q).map((c) => c[1])), order = rows2.flat(), px = (i) => X(at[i][1], W, g), py = (q) => .9 + (k - 1 - q) * dy, og = fit(n, 11.4, .8);
+    const w = Math.min(.8, g - .08), scene = (i, read = 0) => [
+      ...times(k).flatMap((q) => [Box(`f${q}`, 0, py(q) - .06, -.65, '', 'n', { w: W * g + .4, h: .05, d: .5, o: .5 }), Text(`n${q}`, -(W * g) / 2 - .75, py(q) + .1, -.6, q, i !== undefined && q === at[i][0] ? 'm' : 'm', { size: .4, w: .5, ...(i !== undefined && q === at[i][0] ? { told: 'y' } : {}) })]),
+      ...[...s].map((c, j) => (i === undefined ? S.length > 0 : j <= i) && Box(`c${j}`, px(j), py(at[j][0]), -.6, c, j === i ? 'y' : order.indexOf(j) < read ? 'g' : at[j][0] > 0 && at[j][0] < k - 1 && at[j][2] < 0 ? 'b' : 'a', { w, h: dy - .18, d: .5, top: false, ...(j === i ? { tell: true } : {}) })),
+      ...(i ? [Go('go', `c${i - 1}`, `c${i}`, 'y', { bend: .01 })] : []),
+      ...(read ? order.slice(0, read).map((j, q) => Box(`o${j}`, X(q, n, og), 0, 1.3, s[j], 'g', { w: og - .1, h: .55, d: .5, top: false, note: true })) : [...s].map((c, j) => (i === undefined || j >= i) && Box(`q${j}`, X(j, n, og), 0, 1.3, c, j === i ? 'y' : 'n', { w: og - .1, h: .55, d: .5, top: false, note: true }))),
+    ];
+    S.push({ s: scene(), v: { rows: k, letters: n }, l: k === 1 ? 'one' : 'init', c: 'n', t: k === 1 ? tr('Only one row', 'Sirf ek row') : tr('The elevator starts at the top', 'Lift upar se shuru'), m: k === 1 ? tr('There is no zigzag. The text stays as it is.', 'Koi zigzag nahi. Text waisa hi.') : tr('One letter gets off at each floor.', 'Har floor par ek letter utarta hai.') });
+    if (k > 1) for (let i = 0; i < n; i++) { const q = at[i][0], end = q === 0 || q === k - 1; S.push({ s: scene(i), v: { letter: s[i], row: q }, l: end ? ['put', 'turn', 'move'] : ['put', 'move'], c: q === 0 ? 'a' : q === k - 1 ? 'b' : 'y', ...Guess(q, q + 1 < k ? q + 1 : q - 1, q - 1), t: tr(`${s[i]} gets off at row ${q}`, `${s[i]} row ${q} par utarta hai`), m: end ? (q === 0 ? tr('At the top: from here it goes down.', 'Sabse upar: yahan se neeche.') : tr('At the bottom: the elevator turns around.', 'Sabse neeche: lift palat-ti hai.')) : at[i][2] < 0 || (i && at[i - 1][0] > q) ? tr('On the way up.', 'Upar jaate hue.') : tr('On the way down.', 'Neeche jaate hue.') }); }
+    if (k > 1) for (let q = 0, c = 0; q < k; q++) { c += rows2[q].length; if (rows2[q].length) S.push({ s: scene(undefined, c), v: { row: q, text: rows2[q].map((j) => s[j]).join('') }, l: 'done', c: 'g', ch: [], t: tr(`Row ${q}: ${rows2[q].map((j) => s[j]).join('')}`, `Row number ${q}: ${rows2[q].map((j) => s[j]).join('')}`), m: tr('Read from left to right and hang it on the result.', 'Left se right padho aur result mein jodo.') }); }
+    S.push({ s: scene(undefined, n), v: { answer: order.map((j) => s[j]).join('') }, l: k === 1 ? 'one' : 'done', c: 'g', t: tr(`Result: ${order.map((j) => s[j]).join('')}`, `Result yeh: ${order.map((j) => s[j]).join('')}`), m: tr('Each letter was put down only once.', 'Har letter ek hi baar rakha.') });
+    return S;
+  },
+  unit: tr('cells touched', 'cells chhue'),
+  slow: { name: tr('Really draw the grid', 'Sach mein grid banao'), big: 'O(n · rows)', grow: (n) => (n * n) / 4, count: ({ s, k }) => s.length + k * Math.ceil(s.length / Math.max(1, 2 * k - 2)) * Math.max(1, k - 1) },
+  fast: { name: tr('One list per row', 'Har row ki ek list'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s }) => 2 * s.length },
+  why: tr('Each letter is written once and read once.', 'Har letter ek baar likha aur ek baar padha.'),
+});
+</script>
+</body>
+</html>

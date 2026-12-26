@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Subarray With Maximum Bitwise AND · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Subarray With Maximum Bitwise AND', time: 'O(n)', space: 'O(1)',
+  problem: tr('Which piece of the list has the largest AND of all its numbers? Give the length of the longest such piece.', 'List ke kis tukde ka AND sabse bada hai? Aise sabse lambe tukde ki length do.'),
+  idea: {
+    title: tr('AND can only lose', 'AND sirf ghatata hai'),
+    story: tr('Imagine each number as a set of lamps. AND keeps only lamps that are on in all of them. So with every new number lamps can go off, but never on. The largest value is therefore the largest number on its own. Can a longer piece keep it? Only if every number in it is this same largest number. So the hard question becomes easy: how long is the longest row of the maximum?', 'Har number ko lamps ka set samjho. AND sirf woh lamps rakhta hai jo sabme on hain. To har naye number se lamps off ho sakte hain, on kabhi nahi. Isliye sabse badi value sabse bada number akela hai. Lamba tukda use rakh sakta hai? Sirf jab usme har number wahi maximum ho. To sawal aasaan: maximum ki sabse lambi lagataar line kitni?'),
+    map: [[tr('Largest AND', 'Sabse bada AND'), '<b class="tg">max(nums)</b>'], [tr('Row right now', 'Abhi ki line'), '<b class="ty">run</b>'], [tr('Another number', 'Koi aur number'), '<b class="tr">run = 0</b>']],
+    trick: tr('Understand AND first, then <b>no AND is needed</b> in the code.', 'Pehle AND samjho, phir code mein <b>AND chahiye hi nahi</b>.'),
+    when: [tr('Longest row of equal values', 'Same values ki sabse lambi line'), tr('An operation that only shrinks', 'Operation jo sirf ghatata hai')],
+    trap: tr('counting <b>all</b> maximums. They must stand next to each other.', '<b>saare</b> maximum ginna. Woh ek saath lagataar hone chahiye.'),
+  },
+  legend: [['g', tr('Longest row', 'Sabse lambi line')], ['y', tr('Now', 'Abhi')], ['a', tr('Maximum', 'Maximum')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How long is the row of the maximum now?', 'Maximum ki line ab kitni lambi hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 12, each up to 63)', 'Numbers (1 se 12, har ek 63 tak)'), value: '7, 6, 7, 7, 3, 7, 7, 7, 2', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 12, 1, 63) }; },
+  random() { const m = rand(5, 30); return { nums: times(rand(7, 11), () => (Math.random() < .6 ? m : rand(1, m - 1))).join(', ') }; },
+  cam: { yaw: -.1, pitch: .25 }, pace: 2100,
+  code: `
+public int longestSubarray(int[] nums) {
+    int max = 0;
+    for (int v : nums) max = Math.max(max, v); //@max
+    int run = 0, best = 0;                //@init
+    for (int v : nums) {
+        run = v == max ? run + 1 : 0;     //@run
+        best = Math.max(best, run);       //@best
+    }
+    return best;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, max = Math.max(...a), w = Math.max(3, max.toString(2).length), g = fit(n, 11, 1.2); let run = 0, best = 0, end = 0;
+    const bars = (i, o = {}) => a.map((v, j) => { const top = o.show && v === max, inRun = o.run && j > i - o.run && j <= i, win = o.done && j > end - best && j <= end; return Box(`v${j}`, X(j, n, g), .6, 0, v, win ? 'g' : j === i ? 'y' : top ? 'a' : 'n', { w: g - .15, h: .5 + (v / max) * 1.4, d: .7, o: i === undefined || j <= i || o.done ? 1 : .4, ...(inRun ? { told: 'g' } : {}) }); });
+    const other = a.find((v) => v !== max) ?? max, both = max & other;
+    S.push({ s: [...Bits('p', max, w, { y: 2.8, tone: 'a', label: `max ${max}` }), ...Bits('q', other, w, { y: 1.7, tone: 'b', label: `with ${other}` }), ...Bits('r', both, w, { y: .5, tone: 'g', label: `AND ${both}` })], v: { max, other, and: both }, e: `${chip(max, 'a')} ${op('AND')} ${chip(other, 'b')} = ${chip(both, 'g')}`, l: 'max', c: 'n', t: tr('AND keeps only what both have', 'AND sirf woh rakhta hai jo dono mein hai'), m: other === max ? tr(`Only equal numbers keep all ${max}.`, `Sirf same numbers poora ${max} rakhte hain.`) : tr(`${max} together with ${other} shrinks to ${both}. Only ${max} with ${max} keeps ${max}.`, `${max} ke saath ${other} to ${both} reh jata hai. Sirf ${max} ke saath ${max} se ${max} rehta hai.`) });
+    S.push({ s: bars(undefined, { show: true }), v: { max }, l: ['max', 'init'], c: 'a', ch: [], t: tr(`So look for a row of ${max}`, `To ${max} ki line dhoondo`), m: tr('The largest number is the largest AND. We walk once and count neighbours.', 'Sabse bada number hi sabse bada AND. Ek baar chalo aur padosi gino.') });
+    a.forEach((v, i) => { const next = v === max ? run + 1 : 0, better = next > best; if (better) { best = next; end = i; } S.push({ s: [...bars(i, { show: true, run: next }), next > 0 && Box('mark', (X(i - next + 1, n, g) + X(i, n, g)) / 2, .4, 0, null, 'g', { w: next * g - .05, h: .14, d: 1, tell: true })], v: { v, run: next, best }, l: better ? ['run', 'best'] : 'run', c: better ? 'g' : v === max ? 'y' : 'r', ...Pick(next, next + 1, next ? 0 : run > 1 ? run : null), t: v === max ? tr(`${max} again: row of ${next}`, `Phir ${max}: line ${next}`) : tr(`${v} breaks the row: back to 0`, `${v} line todta hai: wapas 0`), m: v === max ? better ? tr(`That is the longest row so far.`, `Yeh ab tak ki sabse lambi line.`) : tr(`Not longer than ${best}.`, `${best} se lambi nahi.`) : tr(`With ${v} the AND would drop to ${max & v}.`, `${v} ke saath AND gir kar ${max & v} ho jata.`) }); run = next; });
+    S.push({ s: bars(n, { show: true, done: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Longest row of ${max}: ${best}`, `${max} ki sabse lambi line: ${best}`), m: tr('We never computed an AND, understanding it was enough.', 'AND kabhi calculate nahi kiya, samajhna kaafi tha.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('AND of each piece', 'Har tukde ka AND'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Row of the maximum', 'Maximum ki line'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('One walk for the maximum, one for the row.', 'Ek walk maximum ke liye, ek line ke liye.'),
+});
+</script>
+</body>
+</html>

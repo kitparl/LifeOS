@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smallest Rectangle Enclosing Black Pixels · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Smallest Rectangle Enclosing Black Pixels', time: 'O(m log n + n log m)', space: 'O(1)',
+  problem: tr('All black pixels hang together. You know one of them. How big is the smallest rectangle around all of them?', 'Saare black pixels jude hue hain. Ek tumhe pata hai. Sabko gherne wala sabse chhota rectangle kitna bada hai?'),
+  idea: {
+    title: tr('The shadow on the wall', 'Deewar par chhaya'),
+    story: tr('Each column with a black pixel throws a shadow on the lower edge. As the pixels hang together, the shadow has no holes. So from the known pixel to the left it is shadow, shadow, then only light. That is a sorted line, and binary search finds its end. Do this four times: left, right, top and bottom.', 'Black pixel wala har column neeche kinare par chhaya banata hai. Pixels jude hain, isliye chhaya mein gap nahi. To pata pixel se left mein chhaya, chhaya, phir sirf light. Yeh sorted line hai, uska end binary search se milta hai. Chaar baar karo: left, right, top, bottom.'),
+    map: [[tr('Any black in this line?', 'Is line mein black hai?'), '<b class="ty">has(mid)</b>'], [tr('Shadow of the columns', 'Columns ki chhaya'), '<b class="tb">left … right</b>'], [tr('Shadow of the rows', 'Rows ki chhaya'), '<b class="ta">top … bottom</b>']],
+    trick: tr('The known pixel is <b>surely in the shadow</b>. So each search has one good end and one open end.', 'Pata pixel <b>pakka chhaya mein</b> hai. Isliye har search ka ek end sahi, ek khula.'),
+    when: [tr('One connected shape in a grid', 'Grid mein ek judi hui shape'), tr('Only its outer borders matter', 'Sirf bahar ke borders chahiye'), tr('One point of it is known', 'Uska ek point pata hai')],
+    trap: tr('using this when the pixels are <b>not connected</b>. Then the shadow has holes and the search can miss a part.', 'pixels <b>jude na hon</b> tab bhi yeh karna. Tab chhaya mein gap hote hain aur search kuch chhod sakti hai.'),
+  },
+  legend: [['p', tr('Black pixel', 'Black pixel')], ['y', tr('Line we look at', 'Line jo dekh rahe')], ['g', tr('Border found', 'Border mil gaya')]],
+  badge: (i) => ['KNOWN', `${i.x}, ${i.y}`],
+  ask: tr('Look at the yellow line. Is there a black pixel in it?', 'Peeli line dekho. Kya usme black pixel hai?'),
+  choices: [[tr('Yes: go on outwards', 'Haan: aur bahar dekho'), tr('shadow', 'chhaya'), 'p'], [tr('No: come back', 'Nahi: wapas andar'), tr('light', 'light'), 'n']],
+  inputs: [{ key: 'image', label: tr('Rows of 0 and 1 (up to 6 × 9)', '0 aur 1 ki rows (6 × 9 tak)'), value: '00000000 / 00011000 / 00010000 / 00111110 / 00000100 / 00000000' }, { key: 'x', label: tr('Row x', 'Row x'), value: '3' }, { key: 'y', label: tr('Column y', 'Column y'), value: '4' }],
+  parse(r) {
+    const g = r.image.split('/').map((q) => [...q.trim()]); if (g.length > 6 || !g[0].length || g[0].length > 9 || g.some((q) => q.length !== g[0].length || q.some((v) => v !== '0' && v !== '1'))) throw bad('image: at most 6 equally long rows with 9 pixels, like 010 / 110.', 'image: zyada se zyada 6 barabar rows, 9 pixels tak, jaise 010 / 110.');
+    const x = int(r.x, 'x', 0, g.length - 1), y = int(r.y, 'y', 0, g[0].length - 1); if (g[x][y] !== '1') throw bad(`Pixel ${x}, ${y} must be black (1).`, `Pixel ${x}, ${y} black (1) hona chahiye.`);
+    const seen = new Set(), go = (a, b) => { if (g[a]?.[b] !== '1' || seen.has(`${a}_${b}`)) return; seen.add(`${a}_${b}`); go(a + 1, b); go(a - 1, b); go(a, b + 1); go(a, b - 1); }; go(x, y);
+    if (seen.size < g.flat().filter((v) => v === '1').length) throw bad('All black pixels must hang together.', 'Saare black pixels jude hone chahiye.'); return { g, x, y };
+  },
+  random() { const m = rand(4, 6), n = rand(6, 9), g = times(m, () => times(n, () => 0)); let a = rand(1, m - 2), b = rand(2, n - 3); const x = a, y = b; for (let k = 0; k < 12; k++) { g[a][b] = 1; const [p, q] = [[0, 1], [1, 0], [0, -1], [-1, 0]][rand(0, 3)]; if (g[a + p]?.[b + q] !== undefined) { a += p; b += q; } } return { image: g.map((q) => q.join('')).join(' / '), x: String(x), y: String(y) }; },
+  cam: { yaw: -.08, pitch: .82 }, pace: 2300,
+  code: `
+int minArea(char[][] image, int x, int y) {
+    int left = edge(image, y, -1, false);      //@b0
+    int right = edge(image, y, image[0].length, false); //@b1
+    int top = edge(image, x, -1, true);        //@b2
+    int bottom = edge(image, x, image.length, true); //@b3
+    return (right - left + 1) * (bottom - top + 1); //@done
+}
+
+// in: a line with black, out: a line without
+int edge(char[][] image, int in, int out, boolean row) {
+    while (Math.abs(in - out) > 1) {
+        int mid = (in + out) / 2;              //@yes,no
+        if (has(image, mid, row)) in = mid;    //@yes
+        else out = mid;                        //@no
+    }
+    return in;                                 //@b0,b1,b2,b3
+}
+
+boolean has(char[][] image, int k, boolean row) {
+    int n = row ? image[0].length : image.length;
+    for (int i = 0; i < n; i++)                //@yes,no
+        if ((row ? image[k][i] : image[i][k]) == '1') //@yes,no
+            return true;                       //@yes
+    return false;                              //@no
+}`,
+  run({ g, x, y }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, Z = Math.min(1, 8.4 / n), B = Board(m, n, { size: Z, x: .3, z: -.5 }), found = [null, null, null, null], shade = [Array(n).fill(null), Array(m).fill(null)]; shade[0][y] = shade[1][x] = true;
+    const has = (k, row) => (row ? g[k] : g.map((q) => q[k])).includes('1');
+    const scene = (line, span) => [
+      ...B.cells((r, c) => { const on = line && (line.row ? r === line.k : c === line.k), known = r === x && c === y; return [known ? 'x' : null, g[r][c] === '1' ? 'p' : on ? 'y' : 'n', { h: g[r][c] === '1' ? .4 : on ? .22 : .1, o: line && !on ? .5 : 1 }]; }),
+      line && Tile('line', line.row ? B.at(0, (n - 1) / 2)[0] : B.at(0, line.k)[0], line.row ? B.at(line.k, 0)[1] : B.at((m - 1) / 2, 0)[1], line.row ? n * Z + .2 : Z + .04, line.row ? Z + .04 : m * Z + .2, 'y'),
+      ...shade.flatMap((q, a) => q.map((v, i) => { const now = line && +line.row === a && line.k === i, lim = span && +span.row === a && (i === span.in || i === span.out), tone = v ? (a ? 'a' : 'b') : v === false ? 'n' : 'n', done = found[a * 2] === i || found[a * 2 + 1] === i, pos = a ? [B.at(i, 0)[0] - Z * 1.1, B.at(i, 0)[1]] : [B.at(m - 1, i)[0], B.at(m - 1, i)[1] + Z * 1.1]; return Box(`${'cr'[a]}${i}`, pos[0], 0, pos[1], v == null && !now ? '' : v === false ? '0' : v ? '1' : '?', done ? 'g' : now ? 'y' : tone, { w: Z - .14, d: Z - .14, h: v ? .3 : .1, note: true, o: v == null && !now ? .4 : lim || now || done ? 1 : .7 }); })),
+      ...(found.every((v) => v != null) ? frame() : []),
+    ];
+    const frame = () => { const [l, r, t, b] = found, x0 = B.at(0, l)[0] - Z / 2, x1 = B.at(0, r)[0] + Z / 2, z0 = B.at(t, 0)[1] - Z / 2, z1 = B.at(b, 0)[1] + Z / 2, w = (id, a, c, d, e) => Box(id, a, 0, c, null, 'g', { w: d, d: e, h: .55, note: true, o: .85 }); return [w('ft', (x0 + x1) / 2, z0, x1 - x0, .07), w('fb', (x0 + x1) / 2, z1, x1 - x0, .07), w('fl', x0, (z0 + z1) / 2, .07, z1 - z0), w('fr', x1, (z0 + z1) / 2, .07, z1 - z0)]; };
+    S.push({ s: scene(), v: { x, y }, l: 'b0', c: 'n', t: tr(`We know one black pixel: row ${x}, column ${y}`, `Ek black pixel pata hai: row ${x}, column ${y}`), m: tr('In front lies the shadow of the columns, on the left the shadow of the rows. Only one cell of each is known.', 'Saamne columns ki chhaya hai, left mein rows ki. Dono ka sirf ek cell pata hai.') });
+    const names = [['left', 'left'], ['right', 'right'], ['top', 'top'], ['bottom', 'bottom']];
+    [[y, -1, false], [y, n, false], [x, -1, true], [x, m, true]].forEach(([from, end, row], k) => {
+      let a = from, b = end; const what = row ? ['row', 'row'] : ['column', 'column'];
+      while (Math.abs(a - b) > 1) {
+        const mid = Math.trunc((a + b) / 2), yes = has(mid, row), p = a, q = b;
+        add(() => ({ s: scene({ k: mid, row }, { in: p, out: q, row }), v: { 'in': yes ? mid : p, out: yes ? q : mid, mid }, l: yes ? 'yes' : 'no', c: yes ? 'p' : 'n', p: yes ? 0 : 1, t: yes ? tr(`Column ${mid} has black`.replace('Column', row ? 'Row' : 'Column'), `${row ? 'Row' : 'Column'} ${mid} mein black hai`) : tr(`${row ? 'Row' : 'Column'} ${mid} is empty`, `${row ? 'Row' : 'Column'} ${mid} khaali hai`), m: yes ? tr(`We look for the ${names[k][0]} border. It is at ${what[0]} ${mid} or further out.`, `Hum ${names[k][1]} border dhoondte hain. Woh ${what[1]} ${mid} par ya aur bahar hai.`) : tr(`We look for the ${names[k][0]} border. The shadow has no holes, so it is further inside.`, `Hum ${names[k][1]} border dhoondte hain. Chhaya mein gap nahi hota, isliye woh aur andar hai.`) }));
+        shade[+row][mid] = yes; if (yes) a = mid; else b = mid;
+      }
+      found[k] = a; for (let i = Math.min(a, from); i <= Math.max(a, from); i++) shade[+row][i] = true;
+      add(() => ({ s: scene(), v: { [names[k][0]]: a }, l: `b${k}`, c: 'g', ch: [], t: tr(`The ${names[k][0]} border is ${what[0]} ${a}`, `${names[k][1]} border: ${what[1]} ${a}`), m: Math.abs(b - end) < 1 ? tr('The shadow goes right up to the edge of the picture.', 'Chhaya picture ke kinare tak jati hai.') : tr(`${what[0] === 'row' ? 'Row' : 'Column'} ${a} has black, and ${what[0]} ${b} has none. So the shadow ends here.`, `${row ? 'Row' : 'Column'} ${a} mein black hai, ${what[1]} ${b} mein nahi. Chhaya yahin khatam.`) }));
+    });
+    skip(scene(), 'b3'); const [l, r, t, b] = found, w = r - l + 1, h = b - t + 1;
+    S.push({ s: scene(), v: { answer: w * h }, e: `${chip(w, 'b')} × ${chip(h, 'a')} = ${chip(w * h, 'g')}`, l: 'done', c: 'g', t: tr(`Area ${w * h}`, `Area ${w * h}`), m: tr(`The rectangle is ${w} wide and ${h} high. We never looked for the shape itself, only for its two shadows.`, `Rectangle ${w} chauda aur ${h} ooncha hai. Humne shape nahi, sirf uski do chhaya dekhi.`) });
+    return S;
+  },
+  unit: tr('pixels looked at', 'pixels dekhe'),
+  slow: { name: tr('Look at every pixel', 'Har pixel dekho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Four binary searches', 'Chaar binary search'), big: 'O(m log n + n log m)', grow: (n) => 4 * n * Math.log2(n), count({ g, x, y }) { const m = g.length, n = g[0].length; let k = 0; [[y, -1, 0], [y, n, 0], [x, -1, 1], [x, m, 1]].forEach(([a, b, row]) => { while (Math.abs(a - b) > 1) { const mid = Math.trunc((a + b) / 2), line = row ? g[mid] : g.map((q) => q[mid]), i = line.indexOf('1'); k += i < 0 ? line.length : i + 1; if (i < 0) b = mid; else a = mid; } }); return k; } },
+  why: tr('In a small picture it makes little difference. With 1000 × 1000 pixels it is about 40,000 looks instead of a million.', 'Chhoti picture mein zyada fark nahi. 1000 × 1000 pixels mein 10 lakh ki jagah lagbhag 40,000 baar dekhna hai.'),
+});
+</script>
+</body>
+</html>

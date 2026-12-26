@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Evaluate Division · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Evaluate Division', time: 'O((e + q) · log v)', space: 'O(v)',
+  problem: tr('You know some quotients like a / b = 2. What are other quotients? Unknown ones give −1.', 'Kuch quotients pata hain jaise a / b = 2. Baaki quotients kya? Pata nahi to −1.'),
+  idea: {
+    title: tr('Exchange rates', 'Currency exchange rate'),
+    story: tr('Think of currencies: 1 euro is 2 marks, 1 mark is 3 francs. Then you also know euro to franc. The easy way: choose one currency in each group as the measure and write down for all others how much of it they are worth. Then a / c is simply the worth of a divided by the worth of c. When a new rate links two groups, convert the second one with one factor. Two groups without a link cannot be compared.', 'Currency socho: 1 euro = 2 mark, 1 mark = 3 franc. To euro se franc bhi pata. Aasan tarika: har group mein ek currency ko measure chuno aur baaki sab ki uski value likho. Phir a / c = a ki value ÷ c ki value. Naya rate do groups jode to doosre ko ek factor se convert karo. Bina link ke do groups compare nahi hote.'),
+    map: [[tr('The measure', 'Measure'), '<b class="ta">boss</b> = 1'], [tr('Worth of x', 'x ki value'), '<b class="ty">rate(x) = x / boss</b>'], [tr('Query', 'Query'), '<b class="tg">rate(c) / rate(d)</b>']],
+    trick: tr('Comparing everyone with <b>one common measure</b> replaces all pairs.', 'Sabko <b>ek common measure</b> se compare karo, saari jodi ki zaroorat nahi.'),
+    when: [tr('Ratios or differences in a chain', 'Chain mein ratio ya difference'), tr('Union Find with weights', 'Weight wala Union Find')],
+    trap: tr('x / x is 1, but only if x was <b>ever seen</b>. Otherwise −1.', 'x / x = 1, par sirf agar x <b>kabhi dekha</b> ho. Warna −1.'),
+  },
+  legend: [['g', tr('Measure (worth 1)', 'Measure (value 1)')], ['a', tr('Same colour: one group', 'Same rang: ek group')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['RATES', i.e.length],
+  ask: tr('What is this quotient?', 'Yeh quotient kitna hai?'),
+  inputs: [{ key: 'equations', label: tr('Pairs: a b means a / b (up to 6)', 'Jodi: a b matlab a / b (6 tak)'), value: 'a b, b c, x y' }, { key: 'values', label: tr('Their values', 'Unki values'), value: '2, 3, 4' }, { key: 'queries', label: tr('Queries (up to 7)', 'Queries (7 tak)'), value: 'a c, c a, x x, a x, y x, a w', wide: true }],
+  parse(r) {
+    const f = (s, m) => { const l = s.split(',').map((p) => p.trim().split(/\s+/)); if (l.length > m || l.some((p) => p.length !== 2 || p.some((x) => !/^[a-z]{1,4}$/.test(x)))) throw bad(`Up to ${m} pairs of short names, like a b, b c.`, `${m} jodi tak, chhote naam, jaise a b, b c.`); return l; }, e = f(r.equations, 6), v = r.values.split(',').map(Number), q = f(r.queries, 7);
+    if (v.length !== e.length || v.some((x) => !(x > 0 && x <= 20))) throw bad('One value from above 0 to 20 for each pair.', 'Har jodi ki ek value, 0 se zyada, 20 tak.');
+    const w = new Map(), adj = {}; e.forEach(([a, b], i) => { (adj[a] ??= []).push([b, 1 / v[i]]); (adj[b] ??= []).push([a, v[i]]); }); for (const s of Object.keys(adj)) if (!w.has(s)) { w.set(s, 1); const st = [s]; while (st.length) { const x = st.pop(); for (const [y, k] of adj[x]) { const z = w.get(x) * k; if (!w.has(y)) { w.set(y, z); st.push(y); } else if (Math.abs(w.get(y) - z) > 1e-6 * z) throw bad('The values contradict each other.', 'Values ek doosre se mel nahi khaati.'); } } }
+    return { e, v, q };
+  },
+  random() { const n = shuffle([...'abcdef']), k = rand(2, 3), e = [...times(k, (i) => [n[i], n[i + 1]]), [n[4], n[5]]]; return { equations: e.map((p) => p.join(' ')).join(', '), values: e.map(() => [2, 3, 4, .5][rand(0, 3)]).join(', '), queries: times(5, () => `${n[rand(0, 5)]} ${n[rand(0, 5)]}`).join(', ') }; },
+  cam: { yaw: -.06, pitch: .2 }, pace: 2700,
+  code: `
+Map<String, String> up = new HashMap<>();
+Map<String, Double> rate = new HashMap<>();  // x / up(x)
+
+double[] calcEquation(String[][] equations, double[] values,
+                      String[][] queries) {
+    for (int i = 0; i < values.length; i++) {
+        String a = equations[i][0], b = equations[i][1]; //@rate
+        String x = find(a), y = find(b);         //@rate
+        if (!x.equals(y)) {                      //@link
+            up.put(y, x);                        //@link
+            rate.put(y, rate.get(a) / values[i] / rate.get(b)); //@link
+        }
+    }
+    double[] out = new double[queries.length];
+    for (int i = 0; i < out.length; i++) {
+        String c = queries[i][0], d = queries[i][1]; //@ask
+        out[i] = !up.containsKey(c) || !up.containsKey(d) //@none
+              || !find(c).equals(find(d))        //@none
+            ? -1 : rate.get(c) / rate.get(d);    //@calc
+    }
+    return out;                                  //@done
+}
+
+String find(String x) {
+    if (up.putIfAbsent(x, x) == null) rate.put(x, 1.0); //@rate
+    String p = up.get(x);
+    if (p.equals(x)) return x;
+    String boss = find(p);                       //@rate
+    rate.put(x, rate.get(x) * rate.get(p));      //@rate
+    up.put(x, boss);                             //@rate
+    return boss;
+}`,
+  run({ e, v, q }) {
+    const S = [], ids = [...new Set(e.flat())], U = Union(ids), W = new Map(ids.map((x) => [x, 1])), seen = new Set(), out = [], num = (x) => String(+x.toFixed(4)).replace('-', '−'), n = ids.length, wide = Math.max(...ids.map((x) => x.length));
+    const groups = () => { const m = new Map(); ids.filter((x) => seen.has(x)).forEach((x) => { const b = U.find(x); if (!m.has(b)) m.set(b, []); m.get(b).push(x); }); return [...m].map(([b, l]) => [b, [b, ...l.filter((x) => x !== b).sort((p, r) => W.get(r) - W.get(p))]]); };
+    const scene = (now = [], extra = [], ok) => { const G = groups(), cells = G.reduce((s, x) => s + x[1].length, 0) + Math.max(0, G.length - 1) * .6, g = Math.min(1.55, 11 / Math.max(1, cells)); let p = 0; return [
+      ...G.flatMap(([b, l], k) => { if (k) p += .6; const x0 = p; p += l.length; return [Box(`g${b}`, (x0 + (l.length - 1) / 2 - (cells - 1) / 2) * g, .68, -.4, '', U.tone(b), { w: l.length * g, h: .1, d: 1, o: .7 }), ...l.flatMap((x, i) => { const px = (x0 + i - (cells - 1) / 2) * g, h = .5 + Math.max(0, Math.min(1.7, .45 + Math.log2(W.get(x)) * .22)); return [Box(`v${x}`, px, .8, -.4, x, now.includes(x) ? 'y' : x === b ? 'g' : U.tone(b), { w: g - .2, h, d: .8, top: false, ...(ok !== undefined && now.includes(x) ? { told: ok ? 'g' : 'r' } : {}) }), Text(`w${x}`, px, h + 1.15, -.4, num(W.get(x)), x === b ? 'g' : 'm', { size: .4, w: 1 })]; })]; }),
+      ...extra, ...(out.length ? [Text('ot', -5.4, .1, 2, 'RESULTS', 'm', { size: .28, w: 1.2 }), ...out.map((r, i) => Box(`o${i}`, X(i, Math.max(6, q.length), 1.4) + .5, 0, 2, num(r), r < 0 ? 'r' : 'g', { w: 1.25, h: .45, d: .55, top: false, note: true }))] : []),
+    ]; };
+    S.push({ s: [...e.map(([a, b], i) => Box(`e${i}`, X(i, e.length, 2.1), .8, 0, `${a} / ${b} = ${num(v[i])}`, 'n', { w: 1.95, h: .6, d: .5, top: false, note: true }))], v: { rates: e.length }, l: 'rate', c: 'n', t: tr('These rates are known', 'Yeh rates pata hain'), m: tr('Each group will get one measure with the worth 1.', 'Har group ko ek measure milega jiski value 1.') });
+    e.forEach(([a, b], i) => { const na = !seen.has(a), nb = !seen.has(b), x = U.find(a), y = U.find(b); seen.add(a); seen.add(b); let how = 0; if (x === y) how = 0; else { const f = W.get(a) / v[i] / W.get(b), big = U.join(x, y); if (big[0] === x) { ids.filter((z) => U.find(z) === x && (z === y || U.path(z).includes(y))).forEach((z) => W.set(z, W.get(z) * f)); } else { ids.filter((z) => U.find(z) === y && (z === x || U.path(z).includes(x))).forEach((z) => W.set(z, W.get(z) / f)); } how = na && nb ? 1 : na || nb ? 2 : 3; } S.push({ s: scene([a, b], [Text('eq', 0, 3.6, -.4, `${a} / ${b} = ${num(v[i])}`, 'y', { size: .5, w: 3 })]), v: { rate: `${a}/${b}`, value: num(v[i]) }, l: how ? ['rate', 'link'] : 'rate', c: 'a', ch: [], t: [tr('Nothing new', 'Kuch naya nahi'), tr(`${a} and ${b} start a group`, `${a} aur ${b} naya group`), tr(`${na ? a : b} joins the group`, `${na ? a : b} group mein aaya`), tr('Two groups are linked', 'Do groups jud gaye')][how], m: [tr('Both are in the same group, the rate fits.', 'Dono same group mein, rate fit hai.'), tr(`${U.find(a)} is the measure. The number above is the worth.`, `${U.find(a)} measure hai. Upar ka number value hai.`), tr(`Its worth is ${num(W.get(na ? a : b))} times ${U.find(a)}.`, `Iski value ${U.find(a)} ki ${num(W.get(na ? a : b))} guna.`), tr('One whole group was converted with one factor.', 'Poora ek group ek factor se convert hua.')][how] }); });
+    q.forEach(([c, d]) => { const known = seen.has(c) && seen.has(d), same = known && U.find(c) === U.find(d), r = same ? W.get(c) / W.get(d) : -1, s = scene([c, d], [Text('eq', 0, 3.6, -.4, `${c} / ${d} = ?`, 'y', { size: .5, w: 3, c: 'y' })], same); const L = { ch: [...new Set([num(r), same ? num(1 / r) : '1', same ? '−1' : '0'])] }; const choice = L.ch.length < 2 ? { ch: [] } : Pick(num(r), ...L.ch.filter((z) => z !== num(r))); S.push({ s, v: { query: `${c}/${d}`, result: num(r) }, ...(same ? { e: `${chip(num(W.get(c)), 'y')} ÷ ${chip(num(W.get(d)), 'y')} = ${chip(num(r), 'g')}` } : {}), l: same ? ['ask', 'calc'] : ['ask', 'none'], c: same ? 'g' : 'r', ...choice, t: tr(`${c} / ${d} = ${num(r)}`, `Yaani ${c} / ${d} = ${num(r)}`), m: same ? tr(`Both are measured with ${U.find(c)}, so we divide their worths.`, `Dono ${U.find(c)} se naape, to values divide karo.`) : !known ? tr(`${seen.has(c) ? d : c} was never seen. So −1.`, `${seen.has(c) ? d : c} kabhi dekha nahi. To −1.`) : tr('They are in different groups. Nothing links them, so −1.', 'Alag groups mein hain. Koi link nahi, to −1.') }); out.push(r); });
+    S.push({ s: scene(), v: { answer: `[${out.map((x) => +x.toFixed(6)).join(', ')}]` }, l: 'done', c: 'g', t: tr('All queries are answered', 'Saari queries ho gayi'), m: tr('Two looks and one division each.', 'Har ek mein do nazar aur ek divide.') });
+    return S;
+  },
+  unit: tr('rates looked at', 'rates dekhe'),
+  slow: { name: tr('Search a way for each query', 'Har query par raasta dhoondo'), big: 'O(q · e)', grow: (n) => (n * n) / 2, count: ({ e, q }) => q.length * e.length },
+  fast: { name: tr('One measure per group', 'Har group ka ek measure'), big: 'O((e + q) · log v)', grow: (n) => 3 * n, count: ({ e, q }) => e.length + 2 * q.length },
+  why: tr('With at most 20 equations both are quick. Union Find wins with many queries.', 'Max 20 equations mein dono tez. Bahut queries par Union Find jeet-ta hai.'),
+});
+</script>
+</body>
+</html>

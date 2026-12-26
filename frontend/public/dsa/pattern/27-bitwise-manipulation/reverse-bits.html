@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reverse Bits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reverse Bits', time: 'O(32)', space: 'O(1)',
+  problem: tr('A number has 32 switches. Read them from back to front: which number is that?', 'Number ke 32 switches. Unhe peeche se aage padho: kaunsa number bana?'),
+  idea: {
+    title: tr('In the mirror', 'Aaine mein'),
+    story: tr('Write a word on glass and look at it from behind: the last letter is first. Here the word has 32 places, numbered 0 to 31 from the right. What stands at place 0 goes to place 31, place 1 to place 30, and so on. Only the ones matter: for each switch that is on, switch on the partner place in the new number.', 'Kaanch par word likho aur peeche se dekho: aakhri letter pehla. Yahan word ki 32 jagahein, right se 0 se 31. Jagah 0 wala jagah 31 par, 1 wala 30 par, aise hi. Sirf ones zaroori: jo switch on hai, uske liye naye number mein partner jagah on karo.'),
+    map: [[tr('Is switch i on?', 'Switch i on hai?'), '<b class="ta">(n &gt;&gt; i) &amp; 1</b>'], [tr('Partner place', 'Partner jagah'), '<b class="ty">31 − i</b>'], [tr('Switch it on', 'On karo'), '<b class="tg">result |= 1L &lt;&lt; (31 − i)</b>']],
+    trick: tr('Place and partner always add up to <b>31</b>.', 'Jagah aur partner ka sum hamesha <b>31</b>.'),
+    when: [tr('Read or move single bits', 'Ek ek bit padhna ya hilana'), tr('Mirror a fixed number of places', 'Fixed jagahon ko ulta karna')],
+    trap: tr('stopping when n becomes 0. The <b>zeros in front</b> count as well, all 32.', 'n 0 hote hi rukna. <b>Aage ke zeros</b> bhi ginte hain, poore 32.'),
+  },
+  legend: [['a', tr('Ones of n', 'n ke ones')], ['g', tr('At its mirror place', 'Mirror jagah par')], ['y', tr('Now', 'Abhi')]],
+  badge: () => ['BITS', 32],
+  ask: tr('Where does this bit go?', 'Yeh bit kahan jata hai?'),
+  inputs: [{ key: 'n', label: tr('n (0 to 4294967295)', 'n (0 se 4294967295)'), value: '43261596', wide: true }],
+  parse(r) { return { n: int(r.n, 'n', 0, 4294967295) }; },
+  random() { return { n: String(times(rand(3, 8), () => 2 ** rand(0, 31)).filter((v, i, a) => a.indexOf(v) === i).reduce((s, v) => s + v, 0)) }; },
+  cam: { yaw: -.03, pitch: .2 }, pace: 2300,
+  code: `
+public long reverseBits(long n) {
+    long result = 0;                      //@init
+    for (int i = 0; i < 32; i++) {        //@loop
+        if (((n >> i) & 1) == 1)          //@read
+            result |= 1L << (31 - i);     //@set
+    }
+    return result;                        //@done
+}`,
+  run({ n }) {
+    const S = [], B = bitsOf(n, 32).reverse(), g = .365, x = (p) => X(31 - p, 32, g) + (3.5 - Math.floor(p / 4) - 0) * .06; let res = 0;
+    const scene = (from, to, done) => [
+      ...B.flatMap((b, p) => { const up = p >= from, now = up && p < to, q = 31 - p; return [Tile(`a${p}`, x(p), 0, g - .05, .5, 'n', { y: 2.06 }), Tile(`z${p}`, x(p), 0, g - .05, .5, 'n', { y: .56 }), Box(`b${p}`, x(up ? p : q), up ? 2.1 : .6, 0, b, up ? (now ? 'y' : b ? 'a' : 'n') : b ? 'g' : 'n', { w: g - .06, h: .6, d: .4, top: false, note: true })]; }),
+      ...[31, 24, 16, 8, 0].flatMap((p) => [Text(`ta${p}`, x(p), 3.05, 0, p, 'm', { size: .26 }), Text(`tz${p}`, x(p), .15, 0, p, 'm', { size: .26 })]),
+      ...(to - from === 1 ? [Link('go', [x(from), 2.05, .1], [x(31 - from), 1.25, .1], 'y', { flow: true, tell: true })] : to > from ? [Link('go', [x(from), 2.05, .1], [x(31 - from), 1.25, .1], 'y', { tell: true }), Link('go2', [x(to - 1), 2.05, .1], [x(32 - to), 1.25, .1], 'y', { tell: true })] : []),
+      Text('n', 0, 3.6, 0, done ? '' : `n = ${n}`, 'a', { size: .4 }), done && Text('r', 0, 1.7, 0, `${res}`, 'g', { size: .5 }),
+    ];
+    S.push({ s: scene(0, 0), v: { n }, l: 'init', c: 'n', t: tr('32 switches, place 0 is on the right', '32 switches, jagah 0 right mein'), m: tr('Below, the new number is still empty. Each switch moves to its mirror place.', 'Neeche naya number abhi khaali. Har switch apni mirror jagah par jata hai.') });
+    const cuts = [0, 1, 2, 3, 4, 8, 12, 16, 20, 24, 28, 32];
+    cuts.slice(0, -1).forEach((from, j) => {
+      const to = cuts[j + 1], ones = times(to - from, (k) => from + k).filter((p) => B[p]); ones.forEach((p) => { res += 2 ** (31 - p); });
+      if (to - from === 1) S.push({ s: scene(from, to), v: { i: from, bit: B[from], result: res }, e: `31 − ${chip(from, 'y')} = ${chip(31 - from, 'g')}`, l: B[from] ? ['read', 'set'] : 'read', c: B[from] ? 'g' : 'n', ...Guess(tr(`Place ${31 - from}`, `Jagah ${31 - from}`), tr(`Place ${32 - from}`, `Jagah ${32 - from}`), tr(`Place ${from}`, `Jagah ${from} par`)), t: tr(`Place ${from} goes to place ${31 - from}`, `Jagah ${from} jata hai jagah ${31 - from} par`), m: B[from] ? tr('It is on, so we switch on the partner.', 'Yeh on hai, to partner on karte hain.') : tr('It is off. The new number starts with zeros, so there is nothing to do.', 'Yeh off hai. Naya number zeros se shuru, to kuch nahi karna.') });
+      else S.push({ s: scene(from, to), v: { i: `${from}–${to - 1}`, ones: ones.length, result: res }, l: ['loop', 'read', 'set'], c: ones.length ? 'g' : 'n', ...Guess(tr(`To ${32 - to}–${31 - from}`, `${32 - to}–${31 - from} par`), tr(`To ${from}–${to - 1}`, `${from}–${to - 1} par`)), q: tr(`Where do places ${from} to ${to - 1} go?`, `Jagah ${from} se ${to - 1} kahan jati hain?`), t: tr(`Places ${from} to ${to - 1} in the same way`, `Jagah ${from} se ${to - 1} bhi waise hi`), m: ones.length ? tr(`${ones.map((p) => `${p} → ${31 - p}`).join(', ')} are switched on. Their order turns around, too.`, `${ones.map((p) => `${p} → ${31 - p}`).join(', ')} on hote hain. Unka order bhi ulta.`) : tr('All four are off, so nothing is switched on.', 'Chaaron off, to kuch on nahi hota.') });
+    });
+    S.push({ s: scene(32, 32, true), v: { answer: res }, l: 'done', c: 'g', t: tr(`The mirrored number: ${res}`, `Mirror wala number: ${res}`), m: tr(`${B.filter(Boolean).length} switches are on, just as many as before. Only their places changed.`, `${B.filter(Boolean).length} switches on, utne hi jitne pehle. Sirf jagah badli.`) });
+    return S;
+  },
+  unit: tr('places handled', 'jagahein'),
+  slow: { name: tr('Make a text, turn it, read it back', 'Text banao, ulta karo, wapas padho'), big: 'O(3 · 32)', grow: () => 96, count: () => 96 },
+  fast: { name: tr('Straight to the mirror place', 'Seedha mirror jagah'), big: 'O(32)', grow: () => 32, count: () => 32 },
+  why: tr('Always exactly 32 looks and no extra memory, no matter how large n is.', 'Hamesha exactly 32 baar dekhna aur extra memory nahi, n kitna bhi bada ho.'),
+});
+</script>
+</body>
+</html>

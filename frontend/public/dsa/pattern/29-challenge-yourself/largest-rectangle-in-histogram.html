@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Largest Rectangle in Histogram · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Largest Rectangle in Histogram', time: 'O(n)', space: 'O(n)',
+  problem: tr('Bars stand side by side, each 1 wide. Find the largest rectangle that fits inside them.', 'Bars saath saath, har ek 1 chauda. Inke andar sabse bada rectangle dhoondo.'),
+  idea: {
+    title: tr('How far can this bar stretch?', 'Yeh bar kitna fail sakta hai?'),
+    story: tr('The best rectangle is as high as some bar. So for each bar ask: how far can it stretch left and right until a <b>lower</b> bar stops it? Keep a stack of bars that are still waiting, always rising. When a lower bar comes, the taller ones on top are finished: the new bar is their right border, and the one below in the stack is their left border. Take them off and compute the area.', 'Best rectangle kisi bar jitna ooncha hota hai. To har bar ke liye: left right kitna faile jab tak koi <b>chhota</b> bar na roke? Wait kar rahe bars ka stack rakho, hamesha badhta. Chhota bar aaye to upar ke lambe khatam: naya bar unka right border, stack mein neeche wala left border. Hatao aur area nikaalo.'),
+    map: [[tr('Higher than the top', 'Top se ooncha'), tr('<b class="ta">push, wait</b>', '<b class="ta">push, wait</b>')], [tr('Lower than the top', 'Top se neecha'), tr('<b class="tr">pop, measure</b>', '<b class="tr">pop, naapo</b>')], [tr('Width', 'Width'), tr('<b class="ty">between both borders</b>', '<b class="ty">dono borders ke beech</b>')]],
+    trick: tr('Put a bar of height <b>0</b> at the end. It empties the stack.', 'End mein height <b>0</b> ka bar lagao. Stack khaali ho jata hai.'),
+    when: [tr('Next smaller on both sides', 'Dono taraf agla chhota'), tr('Largest area under bars', 'Bars ke neeche sabse bada area')],
+    trap: tr('measuring the width only from the bar itself. It also reaches <b>left</b> over higher bars.', 'width sirf bar se naapna. Woh <b>left</b> mein oonche bars par bhi failta hai.'),
+  },
+  legend: [['a', tr('Waiting', 'Wait kar raha')], ['y', tr('New bar', 'Naya bar')], ['r', tr('Measured', 'Naapa')], ['g', tr('Largest', 'Sabse bada')]],
+  badge: (i) => ['BARS', i.h.length],
+  ask: tr('What area does the finished bar get?', 'Khatam hue bar ka area?'),
+  inputs: [{ key: 'heights', label: tr('Heights (1 to 9, 0 to 12)', 'Heights (1 se 9, 0 se 12)'), value: '2, 1, 5, 6, 2, 3', wide: true }],
+  parse(r) { return { h: ints(r.heights, 'Heights', 1, 9, 0, 12) }; },
+  random() { return { heights: randList(rand(5, 8), 1, 8).join(', ') }; },
+  cam: { yaw: -.1, pitch: .16 }, pace: 2400,
+  code: `
+public int largestRectangleArea(int[] heights) {
+    Deque<Integer> wait = new ArrayDeque<>(); //@start
+    int best = 0, n = heights.length;
+    for (int i = 0; i <= n; i++) {
+        int h = i == n ? 0 : heights[i];  //@bar
+        while (!wait.isEmpty() && heights[wait.peek()] >= h) { //@pop
+            int high = heights[wait.pop()]; //@pop
+            int left = wait.isEmpty() ? -1 : wait.peek(); //@area
+            best = Math.max(best, high * (i - left - 1)); //@area
+        }
+        wait.push(i);                     //@push
+    }
+    return best;                          //@done
+}`,
+  run({ h }) {
+    const T = Story(24), n = h.length, g = Math.min(1.3, 10.5 / (n + 1)), at = (i) => X(i, n + 1, g), u = 3.4 / Math.max(1, ...h), st = []; let best = 0, win = null;
+    const scene = (i, o = {}) => [...h.map((v, k) => Box(`b${k}`, at(k), .1, 0, v, k === i ? 'y' : st.includes(k) ? 'a' : 'n', { w: g - .08, h: Math.max(.08, v * u), d: .7, top: false, o: o.end ? .5 : k < i && !st.includes(k) && k !== o.pop ? .3 : 1, ...(k === o.pop ? { told: 'r' } : {}) })), i === n && !o.end && Box('zero', at(n), .1, 0, 0, 'y', { w: g - .08, h: .3, d: .7, top: false }), o.rect && Box('rect', (at(o.rect[0]) + at(o.rect[1])) / 2, .1, .42, o.rect[2] * (o.rect[1] - o.rect[0] + 1), o.end ? 'g' : 'r', { w: (o.rect[1] - o.rect[0] + 1) * g - .04, h: Math.max(.08, o.rect[2] * u), d: .06, o: .6, top: false, ...(o.end ? {} : { tell: true }) }), ...times(n, (k) => Text(`i${k}`, at(k), -.35, .5, k, st.includes(k) ? 'a' : 'm', { size: .3 }))];
+    T.S.push({ s: scene(-1), v: { bars: n }, l: 'start', c: 'n', t: tr('Which rectangle is the largest?', 'Kaunsa rectangle sabse bada?'), m: tr('Teal bars will be the ones that still wait for a lower bar.', 'Teal bars woh honge jo abhi chhote bar ka wait kar rahe hain.') });
+    for (let i = 0; i <= n; i++) { const v = i === n ? 0 : h[i]; let popped = false;
+      while (st.length && h[st.at(-1)] >= v) { const k = st.pop(), left = st.length ? st.at(-1) : -1, wide = i - left - 1, area = h[k] * wide, better = area > best; popped = true; if (better) { best = area; win = [left + 1, i - 1, h[k]]; } const sc = scene(i, { pop: k, rect: [left + 1, i - 1, h[k]] }), bst = best, end = i === n; T.add(() => ({ s: sc, v: { bar: k, height: h[k], width: wide, best: bst }, e: `${h[k]} × ${wide} = ${chip(area, better ? 'g' : 'r')}`, l: ['pop', 'area'], c: better ? 'g' : 'r', ...Pick(area, wide > 1 ? h[k] : h[k] * 2, h[k] * (wide + 1)), q: tr(`Bar ${k} (height ${h[k]}) is stopped by place ${i}. How large is its rectangle?`, `Bar ${k} (height ${h[k]}) place ${i} par ruka. Rectangle kitna bada?`), t: tr(`Bar ${k}: ${h[k]} high, ${wide} wide`, `Bar ${k}: height ${h[k]}, width ${wide}`), m: h[k] === v ? tr('Equal height: its full width is found by the later bar.', 'Same height: poori width baad wala bar nikaalega.') : left < 0 ? tr(`${end ? 'The end' : `The ${v}`} stops it on the right. On the left nothing is lower.`, `Right mein ${end ? 'end' : v} rokta hai. Left mein koi chhota nahi.`) : tr(`${end ? 'The end' : `The ${v}`} stops it on the right, bar ${left} on the left.`, `Right mein ${end ? 'end' : v} rokta hai, left mein bar ${left}.`) })); }
+      if (i < n) { st.push(i); const sc = scene(i), w = st.map((k) => h[k]).join(' '); T.add(() => ({ s: sc, v: { bar: i, height: v, waiting: w }, l: ['bar', 'push'], c: 'a', ch: [], t: tr(`Bar ${i} waits`, `Bar ${i} wait karta hai`), m: popped ? tr('All bars that were not lower are gone from the stack.', 'Jo chhote nahi the woh stack se gaye.') : tr('It is higher than the ones before, so nobody is stopped.', 'Yeh pichhle se ooncha hai, to koi nahi ruka.') })); } }
+    T.skip(scene(-1), 'pop');
+    T.S.push({ s: scene(-1, { end: true, rect: win }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Largest rectangle: ${best}`, `Sabse bada rectangle: ${best}`), m: win ? tr(`${win[2]} high, from bar ${win[0]} to bar ${win[1]}.`, `Height ${win[2]}, bar ${win[0]} se bar ${win[1]} tak.`) : tr('All bars are flat.', 'Saare bars flat hain.') });
+    return T.S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Stretch each bar by hand', 'Har bar ko haath se failao'), big: 'O(n²)', grow: (n) => n * n, count: ({ h }) => h.length ** 2 },
+  fast: { name: tr('Stack of waiting bars', 'Wait karte bars ka stack'), big: 'O(n)', grow: (n) => 2 * n, count: ({ h }) => 2 * h.length },
+  why: tr('Each bar goes onto the stack once and comes off once.', 'Har bar stack par ek baar jata hai aur ek baar utarta hai.'),
+});
+</script>
+</body>
+</html>

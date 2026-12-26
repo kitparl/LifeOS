@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rank Teams by Votes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rank Teams by Votes', time: 'O(v · t + t² log t)', space: 'O(t²)',
+  problem: tr('Each vote ranks all teams. Order them by first places, on a tie by second places and so on, at last by name.', 'Har vote saari teams ko rank karta hai. First places se order, tie par second places, aise hi, end mein naam se.'),
+  idea: {
+    title: tr('Medal table at the Olympics', 'Olympics ka medal table'),
+    story: tr('You know the medal table: first the gold medals count. If two countries have the same number of gold, silver decides, then bronze. Only if everything is equal, the alphabet decides. Exactly this happens here. Make a table: one row for each team, one column for each place, and count. Then sort the rows, and compare them column by column from left to right.', 'Medal table pata hai: pehle gold medals. Do countries ke gold barabar to silver, phir bronze. Sab barabar ho tabhi alphabet. Yahan bilkul yahi hai. Table banao: har team ki ek row, har place ka ek column, aur gino. Phir rows sort karo, left se right column by column compare karke.'),
+    map: [[tr('Medal table', 'Medal table'), '<b class="ta">count[team][place]</b>'], [tr('Compare', 'Compare'), tr('<b class="ty">first column that differs</b>', '<b class="ty">pehla alag column</b>')], [tr('All equal', 'Sab barabar'), '<b class="tp">A before B</b>']],
+    trick: tr('Each vote already names all teams. So <b>votes[0]</b> is your list of teams.', 'Har vote mein saari teams hain. To <b>votes[0]</b> hi teams ki list.'),
+    when: [tr('Sort by several rules in order', 'Kai rules se order mein sort'), tr('Rank from many opinions', 'Kai logon ki raay se rank')],
+    trap: tr('more is better here: compare the counts <b>downwards</b>, the names upwards.', 'yahan zyada behtar: counts <b>ulta</b> compare karo, naam seedha.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Ranked', 'Rank mila')], ['b', tr('Decides', 'Decide karta')]],
+  badge: (i) => ['VOTES', i.w.length],
+  ask: tr('Which team comes next?', 'Agli team kaunsi?'),
+  inputs: [{ key: 'votes', label: tr('Votes (up to 8, up to 6 teams)', 'Votes (8 tak, 6 teams tak)'), value: 'ABC, ACB, ABC, ACB, ACB', wide: true }],
+  parse(r) { const w = r.votes.split(',').map((x) => letters(x, 'Each vote', 1, 6, /^[A-Z]+$/)), key = [...w[0]].sort().join(''); if (w.length > 8 || new Set(w[0]).size < w[0].length || w.some((x) => [...x].sort().join('') !== key)) throw bad('Up to 8 votes, and each must name the same teams once.', '8 votes tak, aur har ek mein wahi teams ek ek baar.'); return { w }; },
+  random: () => ({ votes: times(rand(3, 5), () => shuffle([...'ABCD']).join('')).join(', ') }),
+  cam: { yaw: -.1, pitch: .9 }, pace: 2200,
+  code: `
+String rankTeams(String[] votes) {
+    int n = votes[0].length();                   //@init
+    int[][] count = new int[26][n];              //@init
+    for (String v : votes)                       //@vote
+        for (int i = 0; i < n; i++)              //@vote
+            count[v.charAt(i) - 'A'][i]++;       //@vote
+    List<Character> teams = new ArrayList<>();   //@sort
+    for (char c : votes[0].toCharArray()) teams.add(c); //@sort
+    teams.sort((a, b) -> {                       //@sort
+        for (int i = 0; i < n; i++)              //@cmp
+            if (count[a - 'A'][i] != count[b - 'A'][i]) //@cmp
+                return count[b - 'A'][i] - count[a - 'A'][i]; //@cmp
+        return a - b;                            //@name
+    });
+    StringBuilder out = new StringBuilder();
+    for (char c : teams) out.append(c);          //@done
+    return out.toString();                       //@done
+}`,
+  run({ w }) {
+    const S = [], n = w[0].length, T = [...w[0]].sort(), C = Object.fromEntries(T.map((t) => [t, Array(n).fill(0)])), out = []; const cw = Math.min(1.2, 6.4 / n), dz = Math.min(.85, 4 / n), rz = (r) => -.6 + X(r, n, dz), cx = (c) => X(c, n, cw) + .4;
+    const row = (t, r, cell, tone) => [Box(`t${t}`, cx(0) - cw - .1, 0, rz(r), t, tone, { w: .85, d: dz - .1, h: .22 }), ...C[t].map((v, c) => { const [k, o] = cell(c, v); return Box(`c${t}${c}`, cx(c), 0, rz(r), v, k, { w: cw - .1, d: dz - .1, h: .12 + (v / w.length) * .16, note: true, ...o }); })];
+    const scene = (order, cell, tone, extra = []) => [...order.flatMap((t, r) => row(t, r, (c, v) => cell(t, c, v), tone(t))), ...times(n).map((c) => Text(`h${c}`, cx(c), .1, rz(0) - dz * .9, `${c + 1}.`, 'm', { size: .36, w: .7 })), ...extra];
+    const ballot = (v, tone) => [...v].map((t, i) => Box(`v${i}`, cx(i), 0, 2.5, t, tone, { w: cw - .1, d: .7, h: .22, note: true }));
+    S.push({ s: scene(T, () => ['n'], () => 'n'), v: { teams: n, votes: w.length }, l: 'init', c: 'n', t: tr('One row per team, one column per place', 'Har team ki row, har place ka column'), m: tr('We count how often a team was put in each place.', 'Ginte hain team kitni baar kis place par rakhi gayi.') });
+    w.forEach((v, i) => { [...v].forEach((t, k) => C[t][k]++); S.push({ s: scene(T, (t, c) => (v[c] === t ? ['y'] : [C[t][c] ? 'a' : 'n']), () => 'n', ballot(v, 'y')), v: { vote: v, number: i + 1 }, l: 'vote', c: 'y', ch: [], t: tr(`Vote ${i + 1}: ${v}`, `Vote number ${i + 1}: ${v}`), m: tr(`${v[0]} gets a first place${n > 1 ? `, ${v[1]} a second` : ''}.`, `${v[0]} ko first place${n > 1 ? `, ${v[1]} ko second` : ''}.`) }); });
+    const cmp = (a, b) => { for (let i = 0; i < n; i++) if (C[a][i] !== C[b][i]) return C[b][i] - C[a][i]; return a < b ? -1 : 1; }, R = [...T].sort(cmp);
+    R.forEach((t, i) => { const rest = T.filter((x) => !out.includes(x)), order = [...out, ...rest], riv = R[i + 1], d = riv ? C[t].findIndex((v, k) => v !== C[riv][k]) : -1; S.push({ s: scene(order, (x, c) => [out.includes(x) ? 'g' : C[x][c] ? 'a' : 'n', out.includes(x) ? { o: .7 } : c === d && (x === t || x === riv) ? { told: x === t ? 'g' : 'b' } : {}], (x) => (out.includes(x) ? 'g' : 'y')), v: { rank: i + 1, team: t }, l: d < 0 && riv ? ['sort', 'cmp', 'name'] : ['sort', 'cmp'], c: 'g', ...Pick(t, ...rest.filter((x) => x !== t)), t: tr(`Rank ${i + 1}: ${t}`, `Rank number ${i + 1}: ${t}`), m: !riv ? tr('Only one team is left.', 'Sirf ek team bachi.') : d < 0 ? tr(`${t} and ${riv} are equal everywhere. The alphabet decides.`, `${t} aur ${riv} har jagah barabar. Alphabet decide karta hai.`) : tr(`Before ${riv}: place ${d + 1} decides, ${C[t][d]} against ${C[riv][d]}.${d ? ' All before is a tie.' : ''}`, `${riv} se pehle: place ${d + 1} decide karta hai, ${C[t][d]} vs ${C[riv][d]}.${d ? ' Usse pehle tie.' : ''}`) }); out.push(t); });
+    S.push({ s: scene(R, (t, c, v) => [v ? 'g' : 'n'], () => 'g'), v: { answer: out.join('') }, l: 'done', c: 'g', t: tr(`The ranking is ${out.join('')}`, `Ranking hai ${out.join('')}`), m: tr('The rows are sorted like a medal table.', 'Rows medal table ki tarah sorted.') });
+    return S;
+  },
+  unit: tr('looks', 'nazar'),
+  slow: { name: tr('Count again for each comparison', 'Har compare par dobara gino'), big: 'O(t² · v · t)', grow: (n) => n * n * 5, count: ({ w }) => w[0].length ** 2 * w.length },
+  fast: { name: tr('One table, then sort', 'Ek table, phir sort'), big: 'O(v · t + t² log t)', grow: (n) => 8 * n, count: ({ w }) => w.length * w[0].length + Math.round(w[0].length ** 2 * Math.log2(w[0].length + 1)) },
+  why: tr('With at most 26 teams the sorting is tiny. The votes decide the time.', 'Max 26 teams, to sort chhota. Time votes se tay hota hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Triplets That Can Form Two Arrays of Equal XOR · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Triplets That Can Form Two Arrays of Equal XOR', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Cut a piece of the list into two parts with the same XOR. In how many ways is that possible?', 'List ke ek tukde ko do hisson mein kaato jinka XOR same ho. Kitne tareeke?'),
+  idea: {
+    title: tr('Equal parts cancel each other', 'Same parts cancel ho jate hain'),
+    story: tr('If the left part and the right part have the same XOR, both together give 0. And the other way round: if a whole piece gives 0, then you may cut it wherever you like, both parts are always equal! So look only for pieces with XOR 0. Write a stone in front of each number with the XOR up to there. Two stones with the same value: in between is 0.', 'Left part aur right part ka XOR same ho to dono milkar 0. Aur ulta bhi: poora tukda 0 de to kahin bhi kaato, dono parts hamesha same! To sirf XOR 0 wale tukde dhoondo. Har number se pehle ek patthar jisme wahan tak ka XOR. Do pattharon par same value: beech mein 0.'),
+    map: [[tr('Stone', 'Patthar'), '<b class="ta">p[i]</b>'], [tr('Same value twice', 'Same value do baar'), '<b class="tg">XOR = 0</b>'], [tr('Places to cut', 'Kaatne ki jagahein'), '<b class="ty">k − i − 1</b>']],
+    trick: tr('A piece of m numbers has <b>m − 1</b> places to cut, and all of them count.', 'm numbers ke tukde mein <b>m − 1</b> jagah kaat sakte ho, aur sab ginti hain.'),
+    when: [tr('Two parts must be equal under XOR', 'Do parts XOR mein same'), tr('Prefix values that repeat', 'Prefix values jo repeat ho')],
+    trap: tr('counting a zero piece only <b>once</b>. Each place to cut is its own way.', 'zero tukde ko sirf <b>ek baar</b> ginna. Har kaatne ki jagah alag tareeka hai.'),
+  },
+  legend: [['a', tr('Stones: XOR so far', 'Patthar: ab tak ka XOR')], ['g', tr('Same value', 'Same value')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many new ways end at this stone?', 'Is patthar par kitne naye tareeke khatam?'),
+  inputs: [{ key: 'arr', label: tr('Numbers (1 to 9, each up to 99)', 'Numbers (1 se 9, har ek 99 tak)'), value: '2, 3, 1, 6, 7, 1', wide: true }],
+  parse(r) { return { a: ints(r.arr, 'Numbers', 1, 9, 1, 99) }; },
+  random() { return { arr: randList(rand(5, 8), 1, 7).join(', ') }; },
+  cam: { yaw: -.07, pitch: .28 }, pace: 2500,
+  code: `
+public int countTriplets(int[] arr) {
+    int n = arr.length, ways = 0;
+    int[] p = new int[n + 1];             //@init
+    for (int k = 1; k <= n; k++) {
+        p[k] = p[k - 1] ^ arr[k - 1];     //@stone
+        for (int i = 0; i < k; i++)
+            if (p[i] == p[k])             //@same
+                ways += k - i - 1;        //@cuts
+    }
+    return ways;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, P = [0], g = fit(n + 1, 11.5, 1.5), x = (i) => X(i, n, g), px = (i) => x(i) - g / 2; let ways = 0; a.forEach((v) => P.push(P.at(-1) ^ v));
+    const scene = (k, same = []) => [
+      ...a.map((v, i) => Box(`v${i}`, x(i), 1.9, 0, v, i === k - 1 ? 'y' : 'n', { w: g - .45, h: .7, d: .6, o: i < k || k < 0 ? 1 : .4 })), ...P.slice(0, k < 0 ? n + 1 : k + 1).map((v, i) => Box(`p${i}`, px(i), .7, .3, v, i === k ? 'y' : 'a', { w: g - .3, h: .6, d: .4, top: false, ...(i === k && k ? { tell: true } : {}), ...(same.includes(i) ? { told: 'g' } : {}) })),
+      ...same.map((i, j) => Box(`span${i}`, (px(i) + px(k)) / 2, 2.95 + j * .5, 0, `${k - i - 1}`, 'g', { w: (k - i) * g - .15, h: .38, d: .4, top: false, tell: true })), Text('xt', px(0) - g / 2 - .6, .9, .3, 'XOR', 'm', { size: .32 }),
+    ];
+    S.push({ s: scene(0), v: { ways: 0 }, l: 'init', c: 'n', t: tr('The first stone says 0', 'Pehle patthar par 0'), m: tr('A stone stands before each number and shows the XOR of all numbers left of it.', 'Har number se pehle ek patthar, uske left ke saare numbers ka XOR.') });
+    for (let k = 1; k <= n; k++) {
+      const same = times(k, (i) => i).filter((i) => P[i] === P[k]), add = same.reduce((s, i) => s + k - i - 1, 0); ways += add;
+      S.push({ s: scene(k, same), v: { stone: P[k], new: add, ways }, e: `${chip(P[k - 1], 'a')} ^ ${chip(a[k - 1], 'y')} = ${chip(P[k], same.length ? 'g' : 'a')}`, l: same.length ? ['stone', 'same', 'cuts'] : 'stone', c: same.length ? 'g' : 'n', ...Guess(add, add ? 0 : 1, add + 1 + (add ? 0 : 1)), t: same.length ? tr(`Stone ${P[k]} was there before: ${add} way${add === 1 ? '' : 's'}`, `Patthar ${P[k]} pehle bhi tha: ${add} tareeke`) : tr(`Stone ${P[k]} is new`, `Patthar ${P[k]} naya hai`), m: same.length ? tr(`Zero piece${same.length > 1 ? 's' : ''}: ${same.map((i) => `${a.slice(i, k).join(' ')}, ${k - i - 1} cut${k - i - 1 === 1 ? '' : 's'}`).slice(0, 2).join('; ')}${same.length > 2 ? ' …' : ''}.`, `Zero tukde: ${same.map((i) => `${a.slice(i, k).join(' ')}, ${k - i - 1} jagah`).slice(0, 2).join('; ')}${same.length > 2 ? ' …' : ''}.`) : tr('No piece that ends here gives 0.', 'Yahan khatam hone wala koi tukda 0 nahi deta.') });
+    }
+    S.push({ s: scene(-1), v: { answer: ways }, l: 'done', c: 'g', t: tr(`${ways} way${ways === 1 ? '' : 's'} in total`, `Kul ${ways} tareeke`), m: tr('We never compared two parts, only equal stones.', 'Do parts kabhi compare nahi kiye, sirf same patthar.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Try all i, j, k', 'Saare i, j, k try karo'), big: 'O(n³)', grow: (n) => (n * n * n) / 6, count: ({ a }) => Math.max(1, ((a.length + 1) * a.length * (a.length - 1)) / 6) },
+  fast: { name: tr('Compare stones', 'Patthar compare karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  why: tr('The cut in the middle is never tried, it is only counted.', 'Beech ka cut kabhi try nahi, sirf gina.'),
+});
+</script>
+</body>
+</html>

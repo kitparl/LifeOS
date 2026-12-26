@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Finding MK Average · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Finding MK Average', time: 'O(log m) per number', space: 'O(m)',
+  problem: tr('Of the last m numbers drop the k smallest and the k largest. Give the average of the rest, rounded down.', 'Aakhri m numbers mein se k sabse chhote aur k sabse bade hatao. Baaki ka average do, neeche round karke.'),
+  idea: {
+    title: tr('Judges at figure skating', 'Skating ke judges'),
+    story: tr('At figure skating, the lowest and the highest marks do not count, only the middle ones. Here new marks keep coming and only the last m are valid. Sorting everything again each time is too much. So keep three groups: LOW, MIDDLE, HIGH. A new mark enters, the group that is too full passes one on to its neighbour. The sum of MIDDLE is carried along.', 'Skating mein sabse kam aur sabse zyada marks nahi ginte, sirf beech wale. Yahan naye marks aate rehte hain aur sirf aakhri m valid. Har baar sab sort karna zyada hai. To teen groups: LOW, MIDDLE, HIGH. Naya mark aata hai, jo group zyada bhar jaye woh ek padosi ko deta hai. MIDDLE ka sum saath chalta hai.'),
+    map: [[tr('k smallest', 'k sabse chhote'), '<b class="tr">low</b>'], [tr('The ones that count', 'Jo ginte hain'), '<b class="tg">mid, sum</b>'], [tr('k largest', 'k sabse bade'), '<b class="tb">high</b>']],
+    trick: tr('Only the <b>edges</b> between the groups move: one step per new number.', 'Sirf groups ke <b>kinare</b> hilte hain: har naye number par ek step.'),
+    when: [tr('Average without extremes', 'Extremes ke bina average'), tr('Sorted window over a stream', 'Stream par sorted window')],
+    trap: tr('the number that leaves is the <b>oldest</b>, not the smallest. It can be in any group.', 'jo jata hai woh <b>sabse purana</b> hai, sabse chhota nahi. Kisi bhi group mein ho sakta hai.'),
+  },
+  legend: [['r', 'LOW'], ['g', 'MIDDLE'], ['b', 'HIGH']],
+  badge: (i) => ['m, k', `${i.m}, ${i.k}`],
+  ask: tr('In which group does the new number end up?', 'Naya number kis group mein pahunchta hai?'),
+  inputs: [{ key: 'm', label: 'm (3 – 7)', value: '5' }, { key: 'k', label: tr('k (2k smaller than m)', 'k (2k m se chhota)'), value: '1' }, { key: 'ops', label: tr('Calls: addElement num, calculateMKAverage (up to 13)', 'Calls: addElement num, calculateMKAverage (13 tak)'), value: 'addElement 7, addElement 2, calculateMKAverage, addElement 9, addElement 4, addElement 6, calculateMKAverage, addElement 1, calculateMKAverage, addElement 8, calculateMKAverage', wide: true }],
+  parse(r) { const m = int(r.m, 'm', 3, 7), k = int(r.k, 'k', 1, 3); if (2 * k >= m) throw bad('2k must be smaller than m, or nothing is left.', '2k m se chhota ho, warna kuch nahi bachta.'); return { m, k, q: calls(r.ops, 13, { addElement: [(v) => int(v, 'num', 1, 99)], calculateMKAverage: [] }) }; },
+  random() { const m = rand(4, 6), k = m > 4 ? rand(1, 2) : 1, a = randList(m + rand(2, 3), 1, 20); return { m: String(m), k: String(k), ops: a.flatMap((v, i) => [`addElement ${v}`, ...(i >= m - 1 ? ['calculateMKAverage'] : [])]).slice(0, 13).join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2600,
+  code: `
+class MKAverage {
+    int m, k, id = 0; long sum = 0;              // sum of mid
+    Deque<int[]> last = new ArrayDeque<>();      //@init
+    TreeSet<int[]> low = group(), mid = group(), high = group(); //@init
+
+    static TreeSet<int[]> group() {              // by value, then age
+        return new TreeSet<>((a, b) -> a[0] != b[0] ? a[0] - b[0] : a[1] - b[1]);
+    }
+    public MKAverage(int m, int k) { this.m = m; this.k = k; } //@init
+
+    private void toMid(int[] e) { mid.add(e); sum += e[0]; }
+    private int[] offMid(int[] e) { mid.remove(e); sum -= e[0]; return e; }
+
+    public void addElement(int num) {
+        int[] e = {num, id++};
+        last.add(e); low.add(e);                 //@enter
+        if (low.size() > k) {                    //@pass
+            toMid(low.pollLast());               //@pass
+            high.add(offMid(mid.last()));        //@pass
+        }
+        if (high.size() > k) toMid(high.pollFirst()); //@pass
+        if (last.size() > m) {                   //@old
+            int[] old = last.poll();             //@old
+            if (low.remove(old)) low.add(offMid(mid.first())); //@old
+            else if (high.remove(old)) high.add(offMid(mid.last())); //@old
+            else offMid(old);                    //@old
+        }
+    }
+    public int calculateMKAverage() {
+        return last.size() < m ? -1 : (int) (sum / (m - 2 * k)); //@avg
+    }
+}`,
+  run({ m, k, q }) {
+    const S = [], res = [], g = fit(m + 1, 10.5, 1.5); let last = [], id = 0;
+    const order = (l) => [...l].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const zone = (l) => { const s = order(l), n = s.length, hi = Math.min(k, Math.max(0, n - k)); return new Map(s.map(([i], j) => [i, j < Math.min(k, n) ? 'r' : j >= n - hi ? 'b' : 'g'])); };
+    const scene = (l, o = {}) => { const s = order(l), z = zone(l), x = (i) => X(i, m + 1, g); return [
+      Tile('T', 0, 0, (m + 1) * g + .1, 1.1, 'n', { y: 1.51 }), Text('Ts', X(0, m + 1, g) - g / 2 - .9, 1.75, 0, 'SORTED', 'm', { size: .3 }), ...s.map(([i, v], j) => Box(`s${i}`, x(j), 1.55, 0, v, i === o.fresh ? 'n' : z.get(i), { w: g - .25, h: .85, d: .75, ...(i === o.fresh ? { told: z.get(i) } : {}), ...(i === o.old ? { o: .4 } : {}) })),
+      ...['r', 'g', 'b'].map((c, i) => { const at = s.map(([v], j) => [z.get(v), j]).filter((e) => e[0] === c).map((e) => e[1]); return at.length > 0 && !o.old && !(o.fresh !== undefined) && Text(`z${c}`, (x(at[0]) + x(at.at(-1))) / 2, 2.75, 0, ['LOW', 'MIDDLE', 'HIGH'][i], c, { size: .34 }); }),
+      Text('Tq', X(0, m + 1, g) - g / 2 - .9, .65, 0, 'LAST m', 'm', { size: .3 }), ...l.map(([i, v], j) => Box(`q${i}`, x(j), .45, 0, v, i === o.fresh ? 'y' : i === o.old ? 'r' : 'n', { w: g - .35, h: .5, d: .5, top: false })), ...Replies(res, { z: 2.4 }),
+    ]; };
+    const sum = (l) => { const z = zone(l); return l.reduce((s, [i, v]) => s + (z.get(i) === 'g' ? v : 0), 0); }, name = { r: 'LOW', g: 'MIDDLE', b: 'HIGH' };
+    S.push({ s: scene(last), v: { m, k }, l: 'init', c: 'n', t: tr('Three empty groups', 'Teen khaali groups'), m: tr(`LOW and HIGH hold ${k} number${k > 1 ? 's' : ''} each. Only the ${m - 2 * k} in the MIDDLE will count.`, `LOW aur HIGH mein ${k} ${k} number. Sirf MIDDLE ke ${m - 2 * k} ginenge.`) });
+    for (const [o, v] of q) {
+      if (o === 'addElement') {
+        const e = [id++, v], more = [...last, e], old = more.length > m ? more[0] : null, next = old ? more.slice(1) : more, zn = zone(more).get(e[0]), before = zone(last), moved = last.filter(([i]) => before.get(i) !== zone(more).get(i));
+        S.push({ s: scene(more, { fresh: e[0] }), v: { call: `addElement(${v})` }, l: moved.length ? ['enter', 'pass'] : 'enter', c: 'y', ...(last.length >= 2 * k ? { ch: [[name.r, null, 'r'], [name.g, null, 'g'], [name.b, null, 'b']], p: 'rgb'.indexOf(zn) } : { ch: [] }), t: tr(`${v} comes into ${name[zn]}`, `${v} aata hai ${name[zn]} mein`), m: moved.length ? tr(`That group was full, so ${moved.map((c) => c[1]).join(' and ')} moved${moved.length > 1 ? '' : ' one group on'}.`, `Woh group full tha, to ${moved.map((c) => c[1]).join(' aur ')} ek group aage gaya.`) : tr('The sorted order decides the group, not the time of arrival.', 'Group sorted order se tay hota hai, aane ke time se nahi.') });
+        if (old) { const zo = zone(more).get(old[0]); S.push({ s: scene(more, { old: old[0] }), v: { out: old[1], sum: sum(next) }, l: 'old', c: 'r', ch: [], t: tr(`Too many: the oldest, ${old[1]}, leaves`, `Zyada ho gaye: sabse purana ${old[1]} jata hai`), m: zo === 'g' ? tr('It was in the MIDDLE, so only the sum gets smaller.', 'MIDDLE mein tha, to sirf sum kam hota hai.') : tr(`It was in ${name[zo]}. The nearest number of the MIDDLE takes its place.`, `${name[zo]} mein tha. MIDDLE ka sabse paas wala number uski jagah leta hai.`) }); }
+        last = next; continue;
+      }
+      if (last.length < m) { S.push({ s: scene(last), v: { call: o, result: -1 }, l: 'avg', c: 'r', ch: [], t: tr(`Only ${last.length} of ${m} numbers: −1`, `${m} mein se sirf ${last.length} numbers: −1`), m: tr('Not enough numbers have come yet.', 'Abhi kaafi numbers nahi aaye.') }); res.push(-1); continue; }
+      const s = sum(last), c = m - 2 * k, r = Math.floor(s / c), all = Math.floor(last.reduce((a, e) => a + e[1], 0) / m);
+      S.push({ s: scene(last), v: { sum: s, count: c, result: r }, e: `${chip(s, 'g')} / ${chip(c)} = ${chip(r, 'y')}`, l: 'avg', c: 'g', ...Guess(r, all !== r ? all : r + 1, r + 2), q: tr('What is the average of the MIDDLE?', 'MIDDLE ka average kya hai?'), t: tr(`Middle sum ${s} by ${c}: ${r}`, `Middle ka sum ${s}, ${c} se divide: ${r}`), m: tr(`Only ${order(last).slice(k, m - k).map((e) => e[1]).join(', ')} count. The sum was ready, we just divide and round down.`, `Sirf ${order(last).slice(k, m - k).map((e) => e[1]).join(', ')} ginte hain. Sum taiyaar tha, bas divide aur neeche round.`) }); res.push(r);
+    }
+    S.push({ s: scene(last), v: { answer: `[${res.join(', ')}]` }, l: 'avg', c: 'g', t: tr('Never sorted from scratch', 'Kabhi shuru se sort nahi kiya'), m: tr('Each new number moved at most a few neighbours over an edge.', 'Har naye number ne zyada se zyada kuch padosiyon ko kinare ke paar kiya.') });
+    return S;
+  },
+  unit: tr('numbers moved', 'numbers hilaye'),
+  slow: { name: tr('Sort the last m each time', 'Har baar aakhri m sort'), big: 'O(m log m)', grow: (n) => n * Math.log2(n), count: ({ m, q }) => Math.ceil(q.filter(([o]) => o !== 'addElement').length * m * Math.log2(m)) + 1 },
+  fast: { name: tr('Three groups', 'Teen groups'), big: 'O(log m)', grow: (n) => 3 * Math.log2(n) + 1, count: ({ q }) => q.filter(([o]) => o === 'addElement').length * 3 + 1 },
+  why: tr('For a small m sorting is fine. For m = 100,000 three groups need about 50 steps instead of over a million.', 'Chhote m par sort theek. m = 100,000 par teen groups ko karib 50 steps, sort ko 10 lakh se zyada.'),
+});
+</script>
+</body>
+</html>

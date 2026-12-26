@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Profit in Job Scheduling · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Profit in Job Scheduling', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Each job has a start, an end and a pay. You can do only one job at a time. How much can you earn at most?', 'Har job ka start, end aur paisa. Ek waqt mein ek hi job. Zyada se zyada kitna kama sakte ho?'),
+  idea: {
+    title: tr('A diary of the best amounts', 'Best paison ki diary'),
+    story: tr('Look at the jobs in the order in which they <b>end</b>. Keep a diary: "until time 6 you can have 120". For each job there are only two ways. Leave it: the amount stays as it was. Take it: you get its pay, plus the best amount you could have had when it <b>starts</b>. This is one look into the diary: the last entry not later than the start. If taking it is better, write a new line. The last line is the answer.', 'Jobs ko <b>end</b> ke order mein dekho. Diary rakho: "time 6 tak 120 ho sakte hain". Har job ke do hi raaste. Chhodo: amount wahi. Lo: uska paisa, plus uske <b>start</b> tak ka best amount. Yeh diary mein ek nazar hai: start tak ki aakhri entry. Lena behtar? Nayi line likho. Aakhri line answer.'),
+    map: [[tr('Leave it', 'Chhodo'), tr('<b class="tm">last entry</b>', '<b class="tm">aakhri entry</b>')], [tr('Take it', 'Lo'), tr('<b class="ty">pay</b> + <b class="tb">entry at its start</b>', '<b class="ty">paisa</b> + <b class="tb">start wali entry</b>')], [tr('Taking is better', 'Lena behtar'), tr('<b class="tg">new line in the diary</b>', '<b class="tg">diary mein nayi line</b>')]],
+    trick: tr('The diary is sorted by time, so the entry is found by <b>halving</b>.', 'Diary time se sorted hai, to entry <b>aadha karke</b> milti hai.'),
+    when: [tr('Intervals with a value', 'Value wale intervals'), tr('Take it or leave it', 'Lo ya chhodo')],
+    trap: tr('always taking the best paid job, or the one that ends first. Both can be <b>wrong</b>.', 'hamesha sabse mehnga, ya jaldi khatam wala job lena. Dono <b>galat</b> ho sakte hain.'),
+  },
+  legend: [['y', tr('This job', 'Yeh job')], ['b', tr('Entry it can use', 'Kaam ki entry')], ['g', tr('Best plan so far', 'Ab tak best plan')]],
+  badge: (i) => ['JOBS', i.j.length],
+  ask: tr('What is the best amount now?', 'Ab best amount kya hai?'),
+  inputs: [{ key: 'startTime', label: tr('Start times (1 to 7 jobs, 1 to 30)', 'Start times (1 se 7 jobs, 1 se 30)'), value: '1, 2, 3, 4, 6' }, { key: 'endTime', label: tr('End times', 'End times'), value: '3, 5, 10, 6, 9' }, { key: 'profit', label: tr('Pay', 'Paisa'), value: '20, 20, 100, 70, 60' }],
+  parse(r) { const s = ints(r.startTime, 'Start times', 1, 7, 1, 30), e = ints(r.endTime, 'End times', 1, 7, 1, 40), p = ints(r.profit, 'Pay', 1, 7, 1, 9999); if (e.length !== s.length || p.length !== s.length) throw bad('All three lists need the same length.', 'Teeno lists barabar lambi honi chahiye.'); if (s.some((x, i) => x >= e[i])) throw bad('Each job must end after it starts.', 'Har job start ke baad khatam ho.'); return { j: s.map((x, i) => ({ id: i, s: x, e: e[i], p: p[i] })) }; },
+  random() { const n = rand(4, 6), s = randList(n, 1, 10); return { startTime: s.join(', '), endTime: s.map((x) => x + rand(1, 5)).join(', '), profit: times(n, () => 10 * rand(1, 9)).join(', ') }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2600,
+  code: `
+public int jobScheduling(int[] startTime, int[] endTime,
+                         int[] profit) {
+    Integer[] jobs = new Integer[profit.length];
+    Arrays.setAll(jobs, i -> i);
+    Arrays.sort(jobs, Comparator.comparingInt(i -> endTime[i])); //@sort
+    TreeMap<Integer, Integer> diary = new TreeMap<>();
+    diary.put(0, 0);                      //@sort
+    for (int j : jobs) {
+        int before = diary.floorEntry(startTime[j]).getValue(); //@look
+        int take = before + profit[j];    //@look
+        if (take > diary.lastEntry().getValue()) //@take
+            diary.put(endTime[j], take);  //@take
+    }
+    return diary.lastEntry().getValue();  //@done
+}`,
+  run({ j }) {
+    const S = [], jobs = [...j].sort((a, b) => a.e - b.e), n = jobs.length, L = TimeLine(jobs.flatMap((q) => [q.s, q.e]), 10), lane = jobs.map((_, i) => -3 + i * Math.min(.8, 4.4 / n)), zEnd = -3 + n * Math.min(.8, 4.4 / n), diary = [[0, 0, []]];
+    const scene = (k, o = {}) => { const plan = diary.at(-1)[2]; return [...jobs.map((q, i) => L.bar(`j${q.id}`, [q.s, q.e], lane[i], i === k ? 'y' : plan.includes(q.id) ? 'g' : 'n', { t: q.p, sub: undefined, h: .34, d: Math.min(.62, 3.4 / n), note: true, top: true, o: i <= k || k < 0 || o.end ? (o.end && !plan.includes(q.id) ? .35 : 1) : .5, ...(k === i && o.took ? { told: 'g' } : {}) })), ...L.axis(zEnd + .35), k >= 0 && !o.end && Link('st', [L.x(jobs[k].s), .06, -3.5], [L.x(jobs[k].s), .06, zEnd + .1], 'b', { line: true, dash: true }), ...Dict('d', 'DIARY', diary.map(([t, v]) => [`t${t}`, v, o.use === t ? 'b' : 'n', { ...(o.fresh === t ? { tell: true, c: 'g' } : {}), ...(o.end && t === diary.at(-1)[0] ? { c: 'g' } : {}) }]), { z: 2.9, w: 1.35, most: Math.max(5, Math.min(8, n + 1)) }).map((b) => (b.t && /^t\d+$/.test(b.t) ? { ...b, t: `until ${b.t.slice(1)}` } : b))]; };
+    S.push({ s: scene(-1), v: { jobs: n }, l: 'sort', c: 'n', t: tr('Jobs sorted by their end', 'Jobs end ke order mein'), m: tr('The number on a bar is its pay. The diary begins with 0.', 'Bar par number uska paisa. Diary 0 se shuru.') });
+    jobs.forEach((q, k) => {
+      const old = diary.at(-1), use = [...diary].reverse().find(([t]) => t <= q.s), take = use[1] + q.p, better = take > old[1]; if (better) { if (old[0] === q.e) diary.pop(); diary.push([q.e, take, [...use[2], q.id]]); } const now = better ? take : old[1];
+      const sc = scene(k, { use: use[0], took: better, ...(better ? { fresh: q.e } : {}) });
+      S.push({ s: sc, v: { pay: q.p, before: use[1], take, leave: old[1] }, e: `max(${chip(q.p, 'y')} + ${chip(use[1], 'b')}, ${chip(old[1], 'm')}) = ${chip(now, 'g')}`, l: better ? ['look', 'take'] : 'look', c: better ? 'g' : 'm', ...Pick(now, old[1] + q.p, better ? old[1] : take, q.p), q: tr(`This job runs ${q.s} to ${q.e} and pays ${q.p}. Best so far: ${old[1]}. And now?`, `Yeh job ${q.s} se ${q.e}, paisa ${q.p}. Ab tak best ${old[1]}. Aur ab?`), t: better ? tr(`Take it: ${q.p} + ${use[1]} = ${take}`, `Lo: ${q.p} + ${use[1]} = ${take}`) : tr(`Leave it: ${take} does not beat ${old[1]}`, `Chhodo: ${take}, ${old[1]} se zyada nahi`), m: use[0] ? tr(`It starts at ${q.s}. The last entry not after that is "until ${use[0]}": ${use[1]}.`, `${q.s} par shuru. Us tak ki aakhri entry "until ${use[0]}": ${use[1]}.`) : tr(`Nothing useful has ended by time ${q.s}, so before it there is 0.`, `Time ${q.s} tak kaam ka kuch khatam nahi, to pehle 0.`) });
+    });
+    const win = diary.at(-1), names = win[2].map((id) => j[id]);
+    S.push({ s: scene(n, { end: true }), v: { answer: win[1] }, l: 'done', c: 'g', t: tr(`At most ${win[1]}`, `Zyada se zyada ${win[1]}`), m: tr(`Green plan: ${names.map((q) => `${q.s}–${q.e}`).join(', ')}.`, `Green plan: ${names.map((q) => `${q.s}–${q.e}`).join(', ')} wale jobs.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all sets of jobs', 'Jobs ke saare sets try'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ j }) => j.length * 2 ** j.length },
+  fast: { name: tr('Sort, then use the diary', 'Sort, phir diary'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n + 1), count: ({ j: { length: n } }) => Math.ceil(2 * n * Math.log2(n + 1)) },
+  why: tr('Each job needs one look into a sorted diary: log n steps.', 'Har job ko sorted diary mein ek nazar: log n steps.'),
+});
+</script>
+</body>
+</html>

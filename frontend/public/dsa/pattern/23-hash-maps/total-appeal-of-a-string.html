@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Total Appeal of A String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Total Appeal of A String', time: 'O(n)', space: 'O(1)',
+  problem: tr('The appeal of a piece is its number of different letters. Add the appeals of all pieces.', 'Tukde ki appeal = usme kitne alag letters. Saare tukdon ki appeal jodo.'),
+  idea: {
+    title: tr('A new letter joins every piece', 'Naya letter har tukde mein judta hai'),
+    story: tr('Look at all pieces that end at the present place. Now one more letter comes. Every one of them gets longer by it, and one new piece starts. Which of them become richer? Only the ones that do not have this letter yet: those that start after its last appearance. So take the old total and add the distance to the last same letter. That is all!', 'Un saare tukdon ko dekho jo abhi yahan khatam hote hain. Ek letter aur aaya. Har tukda usse lamba hua, aur ek naya shuru hua. Kaun ameer hua? Sirf woh jisme yeh letter abhi nahi tha: jo iske pichle aane ke baad shuru hote hain. To purana total lo aur pichle same letter tak ki doori jodo. Bas!'),
+    map: [[tr('All pieces that end here', 'Yahan khatam hone wale tukde'), '<b class="ty">cur</b>'], [tr('Last same letter', 'Pichla same letter'), '<b class="ta">last[c]</b>'], [tr('Pieces that gain one', 'Jinhe ek mila'), '<b class="tg">cur += i - last</b>']],
+    trick: tr('Do not ask "what is the appeal of this piece?" but "<b>how many pieces gain</b> from this letter?"', '"Is tukde ki appeal kya?" nahi, "<b>kitne tukdon ko faayda</b> hua?" poocho.'),
+    when: [tr('Sum over all pieces', 'Saare tukdon ka sum'), tr('Count each letter\'s share', 'Har letter ka hissa gino')],
+    trap: tr('use <b>long</b>. With 100,000 letters the sum is far beyond int.', '<b>long</b> lo. 1 lakh letters mein sum int se bahut bada.'),
+  },
+  legend: [['y', tr('New letter', 'Naya letter')], ['g', tr('Gain one', 'Ek mila')], ['n', tr('Have it already', 'Pehle se hai')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How many pieces gain a new letter?', 'Kitne tukdon ko naya letter mila?'),
+  inputs: [{ key: 's', label: tr('Text (1 to 9 letters)', 'Text (1 se 9 letters)'), value: 'abbca' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 9) }),
+  random: () => ({ s: times(rand(4, 7), () => 'abcd'[rand(0, 3)]).join('') }),
+  cam: { yaw: -.08, pitch: .26 }, pace: 2700,
+  code: `
+long appealSum(String s) {
+    int[] last = new int[26];                    //@init
+    Arrays.fill(last, -1);                       //@init
+    long cur = 0, total = 0;                     //@init
+    for (int i = 0; i < s.length(); i++) {
+        int c = s.charAt(i) - 'a';
+        cur += i - last[c];                      //@gain
+        last[c] = i;                             //@note
+        total += cur;                            //@sum
+    }
+    return total;                                //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 9, 1.05), h = Math.min(.5, 3.2 / n), last = {}; let cur = 0, total = 0;
+    const scene = (i, prev) => [
+      ...[...s].map((c, j) => Box(`s${j}`, -1.2 + X(j, n, g), 0, 1.5, c, j === i ? 'y' : j === prev ? 'a' : 'n', { w: g - .12, h: .55, d: .7, top: false, o: i !== undefined && j > i ? .4 : 1 })),
+      ...(i === undefined ? [] : times(i + 1, (k) => { const a = new Set(s.slice(k, i + 1)).size, w = (i - k + 1) * g - .12; return [Box(`p${k}`, -1.2 + (X(k, n, g) + X(i, n, g)) / 2, .4 + k * h, -.6, s.slice(k, i + 1), 'n', { w, h: h - .07, d: .5, top: false, note: true, ...(k > prev ? { told: 'g' } : {}) }), Text(`q${k}`, -1.2 + X(n - 1, n, g) + 1.1, .4 + k * h + .1, -.6, a, 'm', { size: .4, tell: true, ...(k > prev ? { c: 'g' } : {}) })]; }).flat()), i !== undefined && Text('qt', -1.2 + X(n - 1, n, g) + 1.1, .4 + (i + 1) * h + .15, -.6, 'APPEAL', 'm', { size: .26, w: .9, tell: true }),
+      Box('tot', 4.9, 0, .2, `Σ ${total}`, 'g', { w: 1.7, h: .7, d: .8 }),
+    ];
+    S.push({ s: scene(), v: { total: 0 }, l: 'init', c: 'n', t: tr('We grow the pieces letter by letter', 'Tukde letter by letter badhate hain'), m: tr('At each place we see all pieces that end there.', 'Har jagah woh saare tukde dekhte hain jo wahan khatam hote hain.') });
+    [...s].forEach((c, i) => {
+      const p = last[c] ?? -1, gain = i - p, old = cur; cur += gain; const sc = scene(i, p); total += cur;
+      S.push({ s: sc, v: { letter: c, cur, total }, e: `${chip(old, 'n')} + ${chip(gain, 'g')} = ${chip(cur, 'y')}`, l: ['gain', 'note', 'sum'], c: 'g', ...Guess(gain, i + 1, gain - 1), t: tr(`"${c}" is new for ${gain} piece${gain > 1 ? 's' : ''}`, `"${c}" ${gain} tukdon ke liye naya`), m: p < 0 ? tr(`It appears for the first time, so all ${i + 1} pieces gain. Together they now have ${cur}.`, `Pehli baar aaya, to saare ${i + 1} tukdon ko mila. Ab milakar ${cur}.`) : tr(`The last "${c}" was at place ${p}. Pieces that start there or earlier have it already. Together: ${cur}.`, `Pichla "${c}" jagah ${p} par tha. Wahan ya pehle shuru hone walon mein pehle se hai. Milakar: ${cur}.`) }); last[c] = i;
+    });
+    S.push({ s: scene(), v: { answer: total }, l: 'done', c: 'g', t: tr(`Total appeal: ${total}`, `Total appeal: ${total}`), m: tr('One addition per letter instead of looking at every piece.', 'Har tukda dekhne ki jagah har letter par ek addition.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Look at every piece', 'Har tukda dekho'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length + 1)) / 2 },
+  fast: { name: tr('Count who gains', 'Gino kisko mila'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('With 100,000 letters that is 5 billion pieces against 100,000 steps.', '1 lakh letters mein 5 arab tukde, aur yahan 1 lakh steps.'),
+});
+</script>
+</body>
+</html>

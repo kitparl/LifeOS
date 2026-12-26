@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loud and Rich · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Loud and Rich', time: 'O(n + r)', space: 'O(n + r)',
+  problem: tr('We know some facts "a is richer than b", and how loud everybody is. For each person: who is the quietest among all who are at least as rich?', 'Kuch facts pata hain "a, b se ameer hai", aur kaun kitna loud hai. Har person ke liye: utne hi ya zyada ameer logon mein sabse quiet kaun?'),
+  idea: {
+    title: tr('Ask only the ones just above you', 'Sirf apne theek upar walon se poocho'),
+    story: tr('You want the quietest person among all who are richer. You do not have to visit all of them. Ask only those just above you: "Who is the quietest you know of?" They have already asked the ones above them. So you compare a few names and yourself. And once you know your answer, write it down: the next one who asks gets it at once.', 'Tumhe saare ameer logon mein sabse quiet chahiye. Sabke paas jaana zaruri nahi. Sirf theek upar walon se poocho: "Tumhe pata sabse quiet kaun?" Woh apne upar walon se pooch chuke. Tum bas kuch naam aur khud ko compare karo. Answer likh lo: agla poochega to turant milega.'),
+    map: [[tr('Start with yourself', 'Khud se shuru'), '<b class="ty">best[x] = x</b>'], [tr('Ask the richer ones', 'Ameer walon se poocho'), '<b class="ta">ask(r)</b>'], [tr('Quieter? Take that name', 'Zyada quiet? Wahi naam'), '<b class="tg">best[x] = q</b>']],
+    trick: tr('Turn the facts around: from each person <b>to the richer</b> ones.', 'Facts ko ulta karo: har person se <b>ameer</b> ki taraf.'),
+    when: [tr('Best one among all above me', 'Mere upar sabmein best'), tr('Chains without circles', 'Chains, bina circle')],
+    trap: tr('the answer is the <b>person</b>, not the loudness.', 'answer <b>person</b> hai, loudness nahi.'),
+  },
+  legend: [['y', tr('Asks now', 'Ab poochta hai')], ['a', tr('Just above, answers', 'Theek upar, batata hai')], ['g', tr('Knows the answer', 'Answer pata')]],
+  badge: (i) => ['PEOPLE', i.q.length],
+  ask: tr('Who is the quietest here?', 'Yahan sabse quiet kaun?'),
+  inputs: [{ key: 'richer', label: tr('Facts richer-poorer', 'Facts ameer-gareeb'), value: '1-0, 2-1, 3-1, 3-7, 4-3, 5-3, 6-3', wide: true }, { key: 'quiet', label: tr('Loudness of person 0, 1, … (each of 0 to n − 1 once)', 'Person 0, 1, … ki loudness (0 se n − 1 ek ek baar)'), value: '3, 2, 5, 4, 6, 1, 7, 0', wide: true }],
+  parse(r) { const q = ints(r.quiet, 'Loudness', 1, 8, 0, 7), n = q.length; if (new Set(q).size < n || q.some((v) => v >= n)) throw bad(`Loudness must contain each number from 0 to ${n - 1} once.`, `Loudness mein 0 se ${n - 1} har number ek baar.`); const e = rules(r.richer, 'Facts', 0, 14, 0, n - 1), adj = near(n, e, true), st = {}, loop = (v) => st[v] === 1 || (!st[v] && ((st[v] = 1), adj[v].some(loop) || ((st[v] = 2), false))); if (times(n).some(loop)) throw bad('The facts go in a circle: nobody can be richer than himself.', 'Facts circle mein hain: koi khud se ameer nahi ho sakta.'); return { e, q }; },
+  random() { const n = rand(5, 7); return { richer: randRules(n, n + 1, 0, false).map((p) => p.join('-')).join(', '), quiet: shuffle(times(n)).join(', ') }; },
+  cam: { yaw: -.12, pitch: .82 }, pace: 2500,
+  code: `
+int[] quiet, best;
+List<Integer>[] rich;
+public int[] loudAndRich(int[][] richer, int[] quiet) {
+    int n = quiet.length;
+    this.quiet = quiet;
+    best = new int[n];
+    rich = new List[n];
+    for (int x = 0; x < n; x++) rich[x] = new ArrayList<>();
+    for (int[] r : richer) rich[r[1]].add(r[0]); //@build
+    Arrays.fill(best, -1);                //@build
+    for (int x = 0; x < n; x++) ask(x);   //@done
+    return best;                          //@done
+}
+int ask(int x) {
+    if (best[x] >= 0) return best[x];
+    best[x] = x;                          //@self
+    for (int r : rich[x]) {               //@ask
+        int q = ask(r);                   //@ask
+        if (quiet[q] < quiet[best[x]]) best[x] = q; //@ask
+    }
+    return best[x];
+}`,
+  run({ e, q }) {
+    const S = [], n = q.length, G = Graph(times(n), e, { width: 11, depth: 6.2 }), up = near(n, e.map(([a, b]) => [b, a]), true), best = {}, order = [];
+    const visit = (x) => { if (order.includes(x)) return; up[x].forEach(visit); order.push(x); };
+    times(n).forEach(visit);
+    const scene = (x, end) => [...G.items((v) => [v === x ? 'y' : x !== undefined && up[x].includes(v) ? 'a' : best[v] !== undefined ? 'g' : 'n', { w: .74, h: .74, d: .74 }], (a, b) => (b === x ? ['a', { flow: true }] : ['m', x !== undefined ? { o: .4 } : {}])), ...times(n, (v) => { const [px, pz] = G.at(v); return Text(`q${v}`, G.level(v) ? px : px - .95, G.level(v) ? .85 : .2, pz, `loud ${q[v]}`, v === x || (x !== undefined && up[x].includes(v)) ? 'y' : 'm', { size: .29, w: .8 }); }), ...times(n, (v) => { const [px, pz] = G.at(v); return best[v] === undefined ? null : Box(`b${v}`, px, 0, pz + .68, `best ${best[v]}`, v === x || end ? 'g' : 'n', { w: 1.05, h: .16, d: .44, note: true, ...(v === x ? { tell: true } : {}) }); })];
+    S.push({ s: scene(), v: { people: n, facts: e.length }, l: 'build', c: 'n', t: tr('Arrows run from richer to poorer', 'Arrows ameer se gareeb ki taraf'), m: tr('The small number says how loud a person is. Smaller is quieter.', 'Chhota number batata hai kaun kitna loud. Kam matlab zyada quiet.') });
+    for (const x of order) {
+      const names = [...new Set([x, ...up[x].map((r) => best[r])])], b = names.reduce((s, v) => (q[v] < q[s] ? v : s)), from = up[x].find((r) => best[r] === b); best[x] = b;
+      const list = names.sort((s, t) => q[s] - q[t]);
+      S.push({ s: scene(x), v: { x, best: b }, e: names.map((v) => `${v}: ${chip(`loud ${q[v]}`, v === b ? 'g' : 'n')}`).join(' &nbsp; '), l: up[x].length ? ['self', 'ask'] : 'self', c: 'g', ...(up[x].length ? Pick(b, ...list.filter((v) => v !== b)) : { ch: [] }), q: tr(`Person ${x} compares itself with the names from above. Who is the quietest?`, `Person ${x} khud ko upar se aaye naamon se compare karta hai. Sabse quiet kaun?`), t: up[x].length ? tr(`Person ${x}: the quietest is ${b}`, `Person ${x}: sabse quiet ${b} hai`) : tr(`Nobody is known to be richer than ${x}`, `${x} se ameer koi pata nahi`), m: !up[x].length ? tr('So the answer is the person itself.', 'To answer woh khud hai.') : b === x ? tr('No name from above is quieter, so it stays itself.', 'Upar se koi zyada quiet nahi, to khud hi.') : from === b ? tr(`${b} stands just above and is quieter.`, `${b} theek upar hai aur zyada quiet.`) : tr(`${from} had already found ${b} further up. No need to walk there again.`, `${from} ne ${b} ko aur upar pehle hi dhoond liya tha. Dobara jaana nahi.`) });
+    }
+    const out = times(n, (v) => best[v]);
+    S.push({ s: scene(undefined, true), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('Everybody knows the answer', 'Sabko answer pata hai'), m: tr('Each person was asked in full only once, each arrow used once.', 'Har person se poora sirf ek baar poocha, har arrow ek baar.') });
+    return S;
+  },
+  unit: tr('people visited', 'log dekhe'),
+  slow: { name: tr('Climb up again for each person', 'Har person ke liye phir se upar'), big: 'O(n · r)', grow: (n) => (n * n) / 2, count: ({ e, q }) => { const up = near(q.length, e.map(([a, b]) => [b, a]), true); return times(q.length).reduce((s, v) => s + hops(up, v).size, 0) + e.length; } },
+  fast: { name: tr('Remember the answers', 'Answers yaad rakho'), big: 'O(n + r)', grow: (n) => 2 * n, count: ({ e, q }) => q.length + e.length },
+  why: tr('r is the number of facts. Every fact is used exactly once.', 'r facts ki ginti hai. Har fact exactly ek baar use hota hai.'),
+});
+</script>
+</body>
+</html>

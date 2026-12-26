@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palindrome Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Palindrome Pairs', time: 'O(n · L²)', space: 'O(letters)',
+  problem: tr('Which two different words, written one behind the other, read the same forwards and backwards?', 'Kaunse do alag words ek ke peeche ek likhne par aage peeche same padhte hain?'),
+  idea: {
+    title: tr('Find the mirror half', 'Mirror wala aadha dhoondo'),
+    story: tr('Take the word "lls". What must stand in front of it? Cut it: "ll" is already a mirror by itself, only the "s" has no partner. So a mirrored "s" must stand in front: "s" + "lls". Do this for each cut. One part must be a mirror by itself, and the other part, turned around, must be in the list. Looking up the turned word takes only one step.', '"lls" lo. Iske aage kya chahiye? Kaato: "ll" khud mirror hai, sirf "s" ka partner nahi. To aage ulta "s" chahiye: "s" + "lls". Har cut par yahi karo. Ek hissa khud mirror ho, aur doosra hissa, ulta karke, list mein ho. Ulta word dhoondna ek hi step hai.'),
+    map: [[tr('Cut a word', 'Word kaato'), '<b class="ta">left | right</b>'], [tr('Left is a mirror', 'Left mirror hai'), tr('<b class="tg">put reversed right in front</b>', '<b class="tg">ulta right aage lagao</b>')], [tr('Right is a mirror', 'Right mirror hai'), tr('<b class="tb">put reversed left behind</b>', '<b class="tb">ulta left peeche lagao</b>')]],
+    trick: tr('Store each word <b>turned around</b> once, with its number. Then each question is one look.', 'Har word ko ek baar <b>ulta</b> karke number ke saath rakho. Phir har sawal ek nazar.'),
+    when: [tr('Pairs of words with a rule', 'Rule wali word pairs'), tr('Half is known, look up the rest', 'Aadha pata, baaki dhoondo')],
+    trap: tr('counting a pair <b>twice</b>. The cut behind the last letter belongs to one of the two cases only.', 'pair <b>do baar</b> ginna. Aakhri letter ke baad ka cut sirf ek case mein aata hai.'),
+  },
+  legend: [['y', tr('This word', 'Yeh word')], ['p', tr('Mirror by itself', 'Khud mirror')], ['g', tr('Partner', 'Partner')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('In how many ways does the yellow word get a partner?', 'Peele word ko kitni tarah partner milta hai?'),
+  inputs: [{ key: 'words', label: tr('Different words (1 to 7)', 'Alag words (1 se 7)'), value: 'abcd, dcba, lls, s, sssll', wide: true }],
+  parse(r) { const w = r.words.split(',').map((x) => (x.trim() ? letters(x, 'Word', 1, 7) : '')); if (w.length > 7 || new Set(w).size < w.length) throw bad('Use 1 to 7 different words.', '1 se 7 alag words daalo.'); return { w }; },
+  random() { const s = new Set(); while (s.size < 5) { const x = times(rand(1, 4), () => 'abc'[rand(0, 2)]).join(''); s.add(x); if (Math.random() < .5 && s.size < 5) s.add([...x].reverse().join('')); } return { words: shuffle([...s]).join(', ') }; },
+  cam: { yaw: -.08, pitch: .62 }, pace: 2800,
+  code: `
+List<List<Integer>> palindromePairs(String[] words) {
+    Map<String, Integer> turned = new HashMap<>(); //@store
+    for (int i = 0; i < words.length; i++)       //@store
+        turned.put(new StringBuilder(words[i]).reverse().toString(), i); //@store
+    List<List<Integer>> out = new ArrayList<>();
+    for (int i = 0; i < words.length; i++) {     //@word
+        String w = words[i];                     //@word
+        for (int cut = 0; cut <= w.length(); cut++) { //@cut
+            String left = w.substring(0, cut), right = w.substring(cut); //@cut
+            Integer a = turned.get(right), b = turned.get(left); //@cut
+            if (mirror(left) && a != null && a != i) //@front
+                out.add(List.of(a, i));          //@front
+            if (cut < w.length() && mirror(right) && b != null && b != i) //@behind
+                out.add(List.of(i, b));          //@behind
+        }
+    }
+    return out;                                  //@done
+}
+
+boolean mirror(String s) {
+    for (int i = 0, j = s.length() - 1; i < j; )
+        if (s.charAt(i++) != s.charAt(j--)) return false;
+    return true;
+}`,
+  run({ w }) {
+    const S = [], turn = (s) => [...s].reverse().join(''), mir = (s) => s === turn(s), out = [], g = fit(w.length, 12.5, 2.2), show = (s) => s || '""';
+    const find = (i) => { const x = w[i], o = []; for (let c = 0; c <= x.length; c++) { const L = x.slice(0, c), R = x.slice(c), a = w.indexOf(turn(R)), b = w.indexOf(turn(L)); if (mir(L) && a >= 0 && a !== i) o.push({ pair: [a, i], front: true, c }); if (c < x.length && mir(R) && b >= 0 && b !== i) o.push({ pair: [i, b], c }); } return o; };
+    const scene = (i, f = []) => { const x = w[i], most = Math.max(1, ...f.map((q) => (w[q.pair[0]] + w[q.pair[1]]).length)), s = fit(Math.max(9, most), 10.5, .85); return [
+      ...w.map((v, k) => Box(`w${k}`, X(k, w.length, g), 0, 2.7, `${k}: ${show(v)}`, k === i ? 'y' : 'n', { w: g - .14, h: .4, d: .6, note: true, ...(f.some((q) => q.pair.includes(k) && k !== i) ? { told: 'g' } : {}) })),
+      x !== undefined && [...x].map((c, k) => Box(`x${k}`, X(k, x.length, .95), 0, 1.35, c, 'y', { w: .8, h: .45, d: .7 })),
+      ...f.slice(0, 4).flatMap((q, r) => { const A = w[q.pair[0]], t = A + w[q.pair[1]]; return [...t].map((c, k) => { const mine = q.front ? k >= A.length : k < A.length, own = q.front ? k - A.length : k, self = mine && (q.front ? own < q.c : own >= q.c); return Box(`r${r}_${k}`, X(k, t.length, s), 0, -.1 - r * 1.05, c, !mine ? 'g' : self ? 'p' : 'y', { w: s - .1, h: .3, d: .75, tell: true, note: true }); }); }),
+    ].flat(); };
+    S.push({ s: scene(), v: { words: w.length }, l: 'store', c: 'n', t: tr('Keep every word turned around, too', 'Har word ulta karke bhi rakho'), m: tr('Then "is the mirror of this part in the list?" is one single look.', 'Phir "is hisse ka mirror list mein hai?" ek hi nazar hai.') });
+    w.forEach((x, i) => {
+      const f = find(i), q = f[0]; S.push({ s: scene(i, f), v: { word: show(x), cuts: x.length + 1, partners: f.length }, l: f.length ? ['word', 'cut', ...(f.some((z) => z.front) ? ['front'] : []), ...(f.some((z) => !z.front) ? ['behind'] : [])] : ['word', 'cut'], c: f.length ? 'g' : 'n', ...Guess(f.length, 1, 0), t: f.length ? tr(`${show(x)}: ${f.map((z) => `[${z.pair.join(', ')}]`).join(' ')}`, `${show(x)}: ${f.map((z) => `[${z.pair.join(', ')}]`).join(' ')}`) : tr(`${show(x)}: no partner`, `${show(x)}: partner nahi`), m: q ? tr(`${show(w[q.pair[0]])} + ${show(w[q.pair[1]])} = ${w[q.pair[0]] + w[q.pair[1]]}. ${q.c && q.c < x.length ? 'The purple part is a mirror by itself.' : 'The two are mirrors of each other or need no more.'}`, `${show(w[q.pair[0]])} + ${show(w[q.pair[1]])} = ${w[q.pair[0]] + w[q.pair[1]]}. ${q.c && q.c < x.length ? 'Purple hissa khud mirror hai.' : 'Dono ek doosre ke mirror hain, ya aur kuch nahi chahiye.'}`) : tr(`We tried ${x.length + 1} cut${x.length ? 's' : ''}. The missing part was never in the list.`, `${x.length + 1} cuts try kiye. Chahiye wala hissa list mein nahi tha.`) }); out.push(...f.map((z) => z.pair));
+    });
+    S.push({ s: scene(), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr(`${out.length} pair${out.length === 1 ? '' : 's'}`, `${out.length} pairs`), m: tr('Each pair is written as [front word, back word].', 'Har pair [aage wala word, peeche wala word] hai.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Join every pair and test it', 'Har pair jodkar test karo'), big: 'O(n² · L)', grow: (n) => n * n * 4, count: ({ w }) => w.reduce((s, a, i) => s + w.reduce((q, b, j) => q + (i === j ? 0 : a.length + b.length), 0), 0) },
+  fast: { name: tr('Cut and look up', 'Kaato aur dekho'), big: 'O(n · L²)', grow: (n) => 12 * n, count: ({ w }) => w.reduce((s, a) => s + a.length * (a.length + 1), 0) },
+  why: tr('With thousands of short words, L² is tiny against n.', 'Hazaaron chhote words mein L², n ke saamne bahut chhota hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Parentheses', time: 'O(n)', space: 'O(n)',
+  problem: tr('Is every bracket closed by the right partner and in the right order?', 'Kya har bracket sahi partner se aur sahi order mein band hota hai?'),
+  idea: {
+    title: tr('Boxes inside boxes', 'Dabbe ke andar dabbe'),
+    story: tr('You open a box, and inside it another one, and another one. Now which lid has to go on first? The one of the box you opened last. So put each opening bracket on a pile. When a closing bracket comes, look only at the top of the pile. If it is the partner, both are done. If not, somebody is closing the wrong box.', 'Tum ek dabba kholte ho, uske andar ek aur, phir ek aur. Ab kaunsa dhakkan pehle lagega? Jo dabba sabse aakhir mein khola. Isliye har opening bracket ko pile par rakho. Closing bracket aaye to sirf pile ka top dekho. Partner hai to dono khatam. Nahi hai to koi galat dabba band kar raha hai.'),
+    map: [[tr('Boxes still open', 'Abhi khule dabbe'), '<b class="ta">stack</b>'], [tr('Opened last', 'Aakhri mein khola'), '<b class="ty">stack.peek()</b>'], [tr('Everything closed', 'Sab band'), '<b class="tg">stack.isEmpty()</b>']],
+    trick: tr('Push the <b>closing partner</b> you are waiting for. Then you only compare two equal letters.', '<b>Jis closing ka intezaar</b> hai wahi push karo. Phir bas do same letters compare karne hain.'),
+    when: [tr('Things nested in each other', 'Cheezein ek doosre ke andar'), tr('Last opened, first closed', 'Aakhri khula, pehla band'), tr('Matching pairs in a text', 'Text mein jodiyan milana')],
+    trap: tr('forgetting the <b>rest on the pile</b>. "(((" has no wrong bracket, but it is not valid.', '<b>pile par bacha hua</b> bhoolna. "(((" mein galat bracket nahi, phir bhi valid nahi.'),
+  },
+  legend: [['a', tr('Still open', 'Abhi khula')], ['y', tr('Bracket now', 'Abhi ka bracket')], ['r', tr('Wrong', 'Galat')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What happens with the yellow bracket?', 'Peele bracket ka kya hoga?'),
+  choices: [[tr('Put it on the pile', 'Pile par rakho'), tr('it opens', 'khulta hai'), 'a'], [tr('Take the top off', 'Top hatao'), tr('partners', 'partner hain'), 'g'], [tr('Stop: wrong', 'Ruko: galat'), 'return false', 'r']],
+  inputs: [{ key: 's', label: tr('Brackets (1 to 14)', 'Brackets (1 se 14)'), value: '{[()()]}[' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 14, /^[()[\]{}]+$/) }),
+  random() { const make = (d) => { const [a, b] = ['()', '[]', '{}'][rand(0, 2)]; return a + (d && Math.random() < .7 ? make(d - 1) : '') + b + (d && Math.random() < .4 ? make(d - 1) : ''); }; let s = make(3).slice(0, 12); if (Math.random() < .4) { const i = rand(0, s.length - 1); s = s.slice(0, i) + ')]}'[rand(0, 2)] + s.slice(i + 1); } return { s }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 2000,
+  code: `
+boolean isValid(String s) {
+    Deque<Character> stack = new ArrayDeque<>(); //@init
+    for (char c : s.toCharArray()) {
+        if (c == '(') stack.push(')');       //@open
+        else if (c == '[') stack.push(']');  //@open
+        else if (c == '{') stack.push('}');  //@open
+        else if (stack.isEmpty() || stack.pop() != c) //@close,wrong
+            return false;                    //@wrong
+    }
+    return stack.isEmpty();                  //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], mate = { '(': ')', '[': ']', '{': '}' }, gone = new Set(), tone = { '(': 'a', '[': 'b', '{': 'p' }; let ok = true;
+    const scene = (now, look, end) => [
+      ...Chars('c', s, (v, i) => (gone.has(i) || st.includes(i) ? null : [i === now ? 'y' : end && i >= now ? 'r' : 'n', { o: now != null && i > now ? .6 : 1 }])),
+      ...Pile('p', 'OPEN', st.map((i, k) => [`c${i}`, s[i], end && k >= 0 && now == null ? 'r' : tone[s[i]], look && k === st.length - 1 ? { told: look } : {}]), { most: 7 }),
+      st.length > 0 && Text('want', 2.2, st.length * .47 - .2, -.6, `waits for ${mate[s[st.at(-1)]]}`, 'm', { size: .34, w: 1.8 }),
+    ];
+    S.push({ s: scene(), v: { open: 0 }, l: 'init', c: 'n', t: tr('Nothing is open yet', 'Abhi kuch khula nahi'), m: tr('We read from left to right. Brackets that are open go on the pile.', 'Left se right padhte hain. Khule brackets pile par jaate hain.') });
+    for (let i = 0; i < s.length && ok; i++) {
+      const c = s[i], top = st.at(-1);
+      if (mate[c]) { S.push({ s: scene(i), v: { c, open: st.length + 1 }, l: 'open', c: 'a', p: 0, t: tr(`${c} opens`, `${c} khulta hai`), m: tr(`It lies on top now. The next closing bracket must be ${mate[c]}.`, `Ab yeh sabse upar hai. Agla closing bracket ${mate[c]} hona chahiye.`) }); st.push(i); continue; }
+      ok = top != null && mate[s[top]] === c;
+      S.push({ s: scene(i, ok ? 'g' : 'r'), v: { c, open: ok ? st.length - 1 : st.length }, e: top == null ? undefined : `${chip(s[top], 'a')} ${chip(c, 'y')}`, l: ok ? 'close' : 'wrong', c: ok ? 'g' : 'r', p: ok ? 1 : 2, t: ok ? tr(`${c} closes ${s[top]}`, `${c} ne ${s[top]} ko band kiya`) : tr(`${c} has no partner`, `${c} ka partner nahi`), m: ok ? tr('The top of the pile is its partner. Both are done.', 'Pile ka top iska partner hai. Dono khatam.') : top == null ? tr('The pile is empty, so nothing is open that it could close.', 'Pile khaali hai, band karne ko kuch khula nahi.') : tr(`On top lies ${s[top]}, and that one needs ${mate[s[top]]} first.`, `Upar ${s[top]} hai, usko pehle ${mate[s[top]]} chahiye.`) });
+      if (ok) { gone.add(st.pop()).add(i); } else { S.push({ s: scene(i, null, true), v: { answer: false }, l: 'wrong', c: 'r', t: tr('Not valid', 'Valid nahi'), m: tr('One wrong bracket is enough. We do not have to read the rest.', 'Ek galat bracket kaafi hai. Baaki padhne ki zaroorat nahi.') }); return S; }
+      if (gone.has(i)) continue;
+    }
+    ok = !st.length; S.push({ s: scene(null, null, true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Valid: the pile is empty', 'Valid: pile khaali hai') : tr('Not valid: something is still open', 'Valid nahi: abhi kuch khula hai'), m: ok ? tr('Every bracket has found its partner.', 'Har bracket ko partner mil gaya.') : tr(`${st.length} bracket${st.length > 1 ? 's' : ''} never got closed.`, `${st.length} bracket kabhi band nahi hue.`) });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Delete pairs again and again', 'Baar baar jodi hatao'), big: 'O(n²)', grow: (n) => n * n / 2, count({ s }) { let k = 0, t; do { t = s; k += s.length; s = s.replace(/\(\)|\[\]|\{\}/g, ''); } while (t !== s); return k; } },
+  fast: { name: tr('One pile', 'Ek pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each bracket goes on the pile once and comes off once.', 'Har bracket ek baar pile par jata hai aur ek baar utarta hai.'),
+});
+</script>
+</body>
+</html>

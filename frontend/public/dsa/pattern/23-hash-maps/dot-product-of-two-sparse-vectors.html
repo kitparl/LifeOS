@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dot Product of Two Sparse Vectors · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Dot Product of Two Sparse Vectors', time: 'O(a + b)', space: 'O(1)',
+  problem: tr('Two long lists consist mostly of zeros. Only the others are given as index and value. Multiply place by place and add up.', 'Do lambi lists mein zyada-tar zero hain. Sirf baaki index aur value ke saath diye hain. Jagah jagah multiply karke jodo.'),
+  idea: {
+    title: tr('Two people walk down the same street', 'Do log ek hi gali mein'),
+    story: tr('Two postmen walk along the same street. Each has letters only for a few houses. Something happens only where both have a letter for the same house. So compare their next house numbers. Different? Then the one with the smaller number goes on, because the other one will never come back to it. Equal? Multiply, add it, and both go on.', 'Do postmen ek hi gali mein chalte hain. Har ek ke paas kuch hi gharon ki chitthi hai. Kaam tabhi hota hai jab dono ke paas ek hi ghar ki ho. To unke agle ghar number compare karo. Alag? Chhote number wala aage badhe, kyunki doosra wahan kabhi wapas nahi aayega. Same? Multiply karo, jodo, dono aage.'),
+    map: [[tr('Next house of each', 'Dono ka agla ghar'), '<b class="ta">i</b>, <b class="tb">j</b>'], [tr('Same house', 'Same ghar'), '<b class="tg">sum += v1 * v2</b>'], [tr('Different houses', 'Alag ghar'), tr('<b class="ty">smaller one moves</b>', '<b class="ty">chhota aage badhe</b>')]],
+    trick: tr('A zero in one list makes the product 0. So only places in <b>both</b> lists matter.', 'Ek list mein zero to product 0. To sirf <b>dono</b> lists wali jagah matter karti hai.'),
+    when: [tr('Lists with mostly zeros', 'Zyada-tar zero wali lists'), tr('Two sorted lists, find equal ones', 'Do sorted lists, common dhoondo')],
+    trap: tr('building the full lists again. They can be <b>100,000</b> long with only 3 numbers.', 'poori list phir banana. Woh <b>1 lakh</b> lambi ho sakti hai, numbers sirf 3.'),
+  },
+  legend: [['a', 'vec1'], ['b', 'vec2'], ['g', tr('Same index', 'Same index')]],
+  badge: (i) => ['PAIRS', i.a.length + i.b.length],
+  ask: tr('What happens now?', 'Ab kya hota hai?'),
+  choices: [[tr('Multiply', 'Multiply'), tr('same index', 'same index'), 'g'], [tr('vec1 moves', 'vec1 aage'), tr('its index is smaller', 'index chhota'), 'a'], [tr('vec2 moves', 'vec2 aage'), tr('its index is smaller', 'index chhota'), 'b']],
+  inputs: [{ key: 'vec1', label: 'vec1 (index-value)', value: '0-1, 3-2, 4-3, 9-5' }, { key: 'vec2', label: 'vec2 (index-value)', value: '3-3, 4-2, 6-7, 9-2' }],
+  parse(r) { const f = (s, n) => { const a = pairs(s, n, 0, 8, 0, 100000); if (a.some((x, i) => i && x[0] <= a[i - 1][0])) throw bad(`${n}: the indices must grow.`, `${n}: index badhte hue hone chahiye.`); return a; }; return { a: f(r.vec1, 'vec1'), b: f(r.vec2, 'vec2') }; },
+  random() { const f = () => shuffle(times(12)).slice(0, rand(3, 6)).sort((x, y) => x - y).map((i) => `${i}-${rand(1, 9)}`).join(', '); return { vec1: f(), vec2: f() }; },
+  cam: { yaw: -.08, pitch: .24 }, pace: 2200,
+  code: `
+int dotProduct(int[][] vec1, int[][] vec2) {
+    int i = 0, j = 0, sum = 0;                   //@init
+    while (i < vec1.length && j < vec2.length) {
+        int a = vec1[i][0], b = vec2[j][0];      //@look
+        if (a == b)                              //@same
+            sum += vec1[i++][1] * vec2[j++][1];  //@same
+        else if (a < b) i++;                     //@one
+        else j++;                                //@two
+    }
+    return sum;                                  //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = Math.max(a.length, b.length, 1), g = fit(n + 1, 11, 1.45); let i = 0, j = 0, sum = 0; const hits = [];
+    const row = (l, z, id, k, tone) => l.flatMap(([x, v], q) => { const px = X(q, n, g), hit = hits.some((h) => h[id === 'a' ? 0 : 1] === q); return [Box(`${id}v${q}`, px, z, 0, v, hit ? 'g' : q === k ? 'y' : tone, { w: g - .2, h: .5, d: .7, top: false, note: true, o: q < k && !hit ? .4 : 1 }), Box(`${id}i${q}`, px, z + .54, 0, x, 'n', { w: g - .2, h: .4, d: .7, top: false, note: true, o: q < k && !hit ? .4 : 1 })]; });
+    const scene = (now) => [...row(a, 2.75, 'a', i, 'a'), ...row(b, .2, 'b', j, 'b'), Text('A', X(0, n, g) - g / 2 - .8, 3.05, 0, 'vec1', 'a', { size: .42, w: .9 }), Text('B', X(0, n, g) - g / 2 - .8, .5, 0, 'vec2', 'b', { size: .42, w: .9 }), now && i < a.length && Pin('pi', X(i, n, g), 3.8, 0, 'i', 'a'), now && j < b.length && Pin('pj', X(j, n, g), 1.25, 0, 'j', 'b'), Text('s', 0, 0, 1.9, `SUM ${sum}`, 'g', { size: .5, w: 2 }), Text('e', X(n - 1, n, g) + g / 2 + .8, 3.4, 0, 'INDEX', 'm', { size: .26, w: .8 }), Text('f', X(n - 1, n, g) + g / 2 + .8, 2.9, 0, 'VALUE', 'm', { size: .26, w: .8 })];
+    S.push({ s: scene(), v: { sum: 0 }, l: 'init', c: 'n', t: tr('Index on top, value below', 'Upar index, neeche value'), m: tr('All places that are missing here are zeros.', 'Jo jagah yahan nahi woh sab zero hain.') });
+    while (i < a.length && j < b.length) {
+      const [x, v] = a[i], [y, w] = b[j], k = x === y ? 0 : x < y ? 1 : 2; const s = scene(true); if (!k) sum += v * w;
+      S.push({ s, v: { i: x, j: y, sum }, e: k ? `${chip(x, 'a')} ${k === 1 ? '&lt;' : '&gt;'} ${chip(y, 'b')}` : `${chip(v, 'a')} × ${chip(w, 'b')} = ${chip(v * w, 'g')}`, l: ['look', ['same', 'one', 'two'][k]], c: 'gab'[k], p: k, t: [tr(`Both at index ${x}: add ${v * w}`, `Dono index ${x} par: ${v * w} jodo`), tr(`Index ${x} is not in vec2`, `Index ${x} vec2 mein nahi`), tr(`Index ${y} is not in vec1`, `Index ${y} vec1 mein nahi`)][k], m: k ? tr(`The other one is already at ${k === 1 ? y : x}. So this product is 0.`, `Doosra pehle hi ${k === 1 ? y : x} par hai. To yeh product 0.`) : tr('Then both go on to their next pair.', 'Phir dono apni agli jodi par.') }); if (!k) hits.push([i, j]); if (k !== 2) i++; if (k !== 1) j++;
+    }
+    const s = scene(); S.push({ s, v: { answer: sum }, l: 'done', c: 'g', t: tr(`Dot product: ${sum}`, `Dot product: ${sum}`), m: hits.length ? tr(`${hits.map(([p, q]) => `${a[p][1]}·${b[q][1]}`).join(' + ')} = ${sum}. One list is over, so nothing more can match.`, `${hits.map(([p, q]) => `${a[p][1]}·${b[q][1]}`).join(' + ')} = ${sum}. Ek list khatam, to aur match nahi.`) : tr('No index is in both lists.', 'Koi index dono mein nahi.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Go through all places', 'Saari jagah dekho'), big: tr('O(length)', 'O(length)'), grow: (n) => 10 * n, count: ({ a, b }) => Math.max(a.at(-1)?.[0] ?? 0, b.at(-1)?.[0] ?? 0) + 1 },
+  fast: { name: tr('Walk along both lists', 'Dono lists ke saath chalo'), big: 'O(a + b)', grow: (n) => n, count: (_, S) => Math.max(1, S.length - 2) },
+  why: tr('The zeros are never touched. For very different sizes, a map or binary search is even better.', 'Zeros chhue hi nahi jate. Size bahut alag ho to map ya binary search aur behtar.'),
+});
+</script>
+</body>
+</html>

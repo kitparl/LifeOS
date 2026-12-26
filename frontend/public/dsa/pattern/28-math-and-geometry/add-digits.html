@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Add Digits · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Add Digits', time: 'O(1)', space: 'O(1)',
+  problem: tr('Add up the digits of a number, then the digits of the result, until one digit is left. Which one?', 'Number ke digits jodo, phir result ke digits, jab tak ek digit na bache. Kaunsa?'),
+  idea: {
+    title: tr('A clock with nine hours', 'Nau ghante wali ghadi'),
+    story: tr('Look at 38. The 3 stands for 3 tens: 30 = 27 + 3. If you count it only as 3, you have dropped 27, that is three times nine. So adding digits only ever throws away <b>nines</b>. On a clock with nine hours that is a number of full turns, and the hand stays where it is! So you can read the answer at once: turn the hand n steps, and see where it stops.', '38 dekho. 3 matlab 3 tens: 30 = 27 + 3. Use sirf 3 gino to 27 hata diya, yani teen baar nau. To digits jodna sirf <b>nau</b> hatata hai. Nau ghante wali ghadi par yeh poore chakkar hain, aur sui wahin rehti hai! To answer turant: sui ko n steps ghumao, jahan ruke.'),
+    map: [[tr('Digit sum', 'Digit sum'), tr('<b class="ta">n minus some nines</b>', '<b class="ta">n minus kuch nau</b>')], [tr('Hand on the clock', 'Ghadi ki sui'), tr('<b class="ty">does not move</b>', '<b class="ty">hilti nahi</b>')], [tr('Formula', 'Formula'), '<b class="tg">1 + (n − 1) % 9</b>']],
+    trick: tr('This is why a number is divisible by 9 if its <b>digit sum</b> is.', 'Isiliye number 9 se divide hota hai jab uska <b>digit sum</b> ho.'),
+    when: [tr('Digit sums again and again', 'Baar baar digit sum'), tr('Something that never changes', 'Kuch jo kabhi nahi badalta')],
+    trap: tr('writing just <b>n % 9</b>. For 9, 18, 27 that gives 0, but the answer is 9.', 'sirf <b>n % 9</b> likhna. 9, 18, 27 ke liye 0 aata hai, par answer 9.'),
+  },
+  legend: [['a', tr('Digits', 'Digits')], ['y', tr('Hand of the clock', 'Ghadi ki sui')], ['g', tr('Answer', 'Answer')]],
+  badge: (i) => ['NUM', i.n],
+  ask: tr('What is the sum of the digits?', 'Digits ka sum kya hai?'),
+  inputs: [{ key: 'num', label: tr('Number (0 to 2147483647)', 'Number (0 se 2147483647)'), value: '9875' }],
+  parse(r) { return { n: int(r.num, 'Number', 0, 2147483647) }; },
+  random() { return { num: String([rand(10, 999), rand(1000, 999999), rand(1, 99) * 9][rand(0, 2)]) }; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2300,
+  code: `
+public int addDigits(int num) {
+    if (num == 0) return 0;               //@zero
+    return 1 + (num - 1) % 9;             //@clock
+}`,
+  run({ n }) {
+    const S = [], R = 1.75, cy = 1.95, ang = (h) => Math.PI / 2 - (h * 2 * Math.PI) / 9, at = (h, r) => [2.7 + Math.cos(ang(h)) * r, cy + Math.sin(ang(h)) * r];
+    const scene = (v, o = {}) => { const h = v ? 1 + ((v - 1) % 9) : 0, d = [...String(v)].map(Number), g = Math.min(1, 5 / d.length); return [...times(9, (i) => { const [x, y] = at(i + 1, R); return Ball(`h${i + 1}`, x, y - .3, 0, i + 1, i + 1 === h && o.hand ? (o.end ? 'g' : 'y') : 'n', { w: .62, h: .62, d: .62 }); }), Ball('mid', 2.7, cy - .12, 0, null, 'n', { w: .24, h: .24, d: .24 }), o.hand && h > 0 && Link('hand', [2.7, cy, .1], [...at(h, R - .45), .1], o.end ? 'g' : 'y', { bend: .01 }), ...d.map((x, i) => Box(`d${i}`, -3 + X(i, d.length, g), 2.2, 0, x, o.end ? 'g' : 'a', { w: g - .1, h: .8, d: .6, top: false })), o.sum !== undefined && Box('sum', -3, .7, 0, o.sum, 'y', { w: 1.6, h: .75, d: .6, top: false, tell: true }), o.sum !== undefined && Link('dn', [-3, 2.1, .1], [-3, 1.55, .1], 'y', { bend: .01, tell: true })]; };
+    S.push({ s: scene(n), v: { num: n }, l: n ? 'clock' : 'zero', c: 'n', t: tr('A number and a clock with nine hours', 'Ek number aur nau ghante wali ghadi'), m: tr('First we add digits the slow way and watch the hand.', 'Pehle slow tareeke se digits jodte hain aur sui dekhte hain.') });
+    if (n) {
+      const stop = 1 + ((n - 1) % 9); S.push({ s: scene(n, { hand: true }), v: { num: n, turns: Math.floor((n - 1) / 9), hour: stop }, l: 'clock', c: 'y', ch: [], t: tr(`${n} steps on the clock end at ${stop}`, `Ghadi par ${n} steps ${stop} par rukte hain`), m: tr(`${Math.floor((n - 1) / 9)} full turns, they do not matter.`, `${Math.floor((n - 1) / 9)} poore chakkar, unka koi farak nahi.`) });
+      let v = n; while (v > 9) { const d = [...String(v)].map(Number), s = d.reduce((x, y) => x + y, 0), lost = v - s; S.push({ s: scene(v, { hand: true, sum: s }), v: { num: v, sum: s, lost, 'lost / 9': lost / 9 }, e: `${d.map((x) => chip(x, 'a')).join(' + ')} = ${chip(s, 'y')}`, l: 'clock', c: 'y', ...Pick(s, s + 1, s > 9 ? s - 9 : s + 9), t: tr(`Digit sum ${s}: we dropped ${lost}`, `Digit sum ${s}: humne ${lost} hataya`), m: tr(`${lost} = ${lost / 9} × 9: full turns only. The hand stays at ${stop}.`, `${lost} = ${lost / 9} × 9: sirf poore chakkar. Sui ${stop} par hi rehti hai.`) }); v = s; }
+      S.push({ s: scene(v, { hand: true, end: true }), v: { '(num − 1) % 9': (n - 1) % 9, answer: v }, l: 'clock', c: 'g', t: tr(`One digit is left: ${v}`, `Ek digit bacha: ${v}`), m: tr(`The hand has pointed at it from the beginning: 1 + ${n - 1} % 9 = ${v}.`, `Sui shuru se isi par thi: 1 + ${n - 1} % 9 = ${v}.`) });
+    } else S.push({ s: scene(0, { end: true }), v: { answer: 0 }, l: 'zero', c: 'g', t: tr('0 stays 0', '0 hi rehta hai 0'), m: tr('The only number that never reaches the clock.', 'Akela number jo ghadi tak nahi pahunchta.') });
+    return S;
+  },
+  unit: tr('digits added', 'digits jode'),
+  slow: { name: tr('Add digits in rounds', 'Rounds mein digits jodo'), big: 'O(log n)', grow: (n) => Math.log10(n + 1) + 2, count({ n }) { let c = 0; while (n > 9) { const d = [...String(n)]; c += d.length; n = d.reduce((x, y) => x + Number(y), 0); } return Math.max(1, c); } },
+  fast: { name: tr('One rest of 9', 'Ek baar % 9'), big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('The hand never moves, so nothing has to be repeated.', 'Sui hilti hi nahi, to repeat karne ki zaroorat nahi.'),
+});
+</script>
+</body>
+</html>

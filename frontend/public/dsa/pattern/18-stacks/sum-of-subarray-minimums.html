@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Subarray Minimums · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Subarray Minimums', time: 'O(n)', space: 'O(n)',
+  problem: tr('Take the smallest number of every piece, and add all of them up.', 'Har tukde ka sabse chhota number lo, aur sabko jodo.'),
+  idea: {
+    title: tr('Where am I the smallest?', 'Main kahan sabse chhota hoon?'),
+    story: tr('Do not go through the pieces, go through the numbers. Ask each number: in how many pieces are you the smallest? It is the king of a land that reaches to the left and to the right until somebody smaller stands there. A piece may start anywhere in the left part and end anywhere in the right part. So the count is left × right, and the number adds itself that many times.', 'Tukdon par nahi, numbers par chalo. Har number se poochho: tum kitne tukdon mein sabse chhote ho? Woh apne ilaake ka raja hai jo left aur right jata hai jab tak koi chhota na mile. Tukda left hisse mein kahin se shuru, right hisse mein kahin khatam. To ginti left × right hai, aur number utni baar judta hai.'),
+    map: [[tr('Starts I can choose', 'Kitne starts'), '<b class="ta">i - left</b>'], [tr('Ends I can choose', 'Kitne ends'), '<b class="tb">right - i</b>'], [tr('I add', 'Main jodta hoon'), '<b class="tg">value × starts × ends</b>']],
+    trick: tr('When a number is <b>popped</b>, both borders are known: the new number on the right, the next on the pile on the left.', 'Number <b>pop</b> hote hi dono border pata hain: right mein naya number, left mein pile ka agla.'),
+    when: [tr('Sum over all pieces', 'Saare tukdon ka sum'), tr('Smallest or biggest of each piece', 'Har tukde ka sabse chhota ya bada'), tr('Count each number’s share', 'Har number ka hissa ginna')],
+    trap: tr('counting <b>equal numbers twice</b>. Stop on one side at equal ones, on the other side go past them.', '<b>barabar numbers do baar</b> ginna. Ek taraf barabar par ruko, doosri taraf unke paar jao.'),
+  },
+  legend: [['y', tr('Smallest here', 'Yahan sabse chhota')], ['a', tr('Starts', 'Starts')], ['b', tr('Ends', 'Ends')], ['r', tr('Smaller: border', 'Chhota: border')]],
+  badge: (i) => ['PIECES', (i.a.length * (i.a.length + 1)) / 2],
+  ask: tr('In how many pieces is the yellow number the smallest?', 'Peela number kitne tukdon mein sabse chhota hai?'),
+  inputs: [{ key: 'arr', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '3, 1, 2, 4, 2, 5' }],
+  parse: (r) => ({ a: ints(r.arr, 'arr', 1, 9, 1, 30000) }),
+  random: () => ({ arr: randList(rand(5, 8), 1, 9).join(', ') }),
+  cam: { yaw: -.1, pitch: .4 }, pace: 2600,
+  code: `
+int sumSubarrayMins(int[] arr) {
+    long sum = 0;                              //@init
+    int n = arr.length;
+    Deque<Integer> stack = new ArrayDeque<>(); //@init
+    for (int right = 0; right <= n; right++) {
+        while (!stack.isEmpty() && (right == n //@pop
+                || arr[stack.peek()] >= arr[right])) { //@pop
+            int i = stack.pop();               //@pop
+            int left = stack.isEmpty() ? -1 : stack.peek(); //@pop
+            sum += (long) arr[i] * (i - left) * (right - i); //@pop
+        }
+        stack.push(right);
+    }
+    return (int) (sum % 1_000_000_007);        //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, st = [], done = new Set(), g = fit(n + 2, 9.6, 1.2), x = (i) => -1.2 + X(i, n, g); let sum = 0; const big = Math.max(...a) > 999;
+    const scene = (i, left, right) => { const on = i != null; return [
+      ...Bars('b', a, (_, k) => [k === i ? 'y' : on && (k === left || k === right) ? 'r' : on && k > left && k < i ? 'a' : on && k > i && k < right ? 'b' : 'n', { o: on && (k < left || k > right) ? .3 : done.has(k) && !on ? .5 : 1 }], { x: -1.2, width: g * n }),
+      on && Tile('L', (x(left + 1) + x(i)) / 2, 1.5, (i - left) * g - .06, .5, 'a', { t: `${i - left} START${i - left > 1 ? 'S' : ''}` }), on && Tile('R', (x(i) + x(right - 1)) / 2, 2.5, (right - i) * g - .06, .5, 'b', { t: `${right - i} END${right - i > 1 ? 'S' : ''}` }),
+      ...(on ? [[left, 'wl'], [right, 'wr']].filter(([k]) => k === -1 || k === n).map(([k, id]) => Box(id, k < 0 ? x(0) - g * .62 : x(n - 1) + g * .62, 0, 0, null, 'r', { w: .1, h: 1.4, d: .9, note: true })) : []),
+      ...Pile('p', 'STACK', st.map((k) => [`s${k}`, a[k], k === i ? 'y' : 'a']), { x: 5.2, z: 0, most: 6, w: big ? 1.7 : 1.3 }), Text('sum', 5.2, 0, 2.2, `SUM ${sum}`, 'g', { size: .4, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { sum }, l: 'init', c: 'n', t: tr(`${(n * (n + 1)) / 2} pieces, but only ${n} number${n > 1 ? 's' : ''}`, `${(n * (n + 1)) / 2} tukde, par sirf ${n} number`), m: tr('A number leaves the stack when something not bigger comes. At that moment we count its pieces.', 'Number stack se tab nikalta hai jab koi aaye jo bada nahi. Usi waqt uske tukde ginte hain.') });
+    for (let r = 0; r <= n; r++) {
+      while (st.length && (r === n || a[st.at(-1)] >= a[r])) {
+        const i = st.at(-1), left = st.length > 1 ? st.at(-2) : -1, p = i - left, q = r - i, add = a[i] * p * q;
+        S.push({ s: scene(i, left, r), v: { i, left, right: r, sum: sum + add }, e: `${chip(a[i], 'y')} × ${chip(p, 'a')} × ${chip(q, 'b')} = ${chip(add, 'g')}`, l: 'pop', c: 'g', ...Guess(p * q, p + q, p * q > 1 ? p * q - 1 : 3), t: tr(`${a[i]} is the smallest in ${p * q} piece${p * q > 1 ? 's' : ''}`, `${a[i]} ${p * q} tukdon mein sabse chhota`), m: tr(`${p} way${p > 1 ? 's' : ''} to start, ${q} way${q > 1 ? 's' : ''} to end. ${r === n ? 'On the right the row ends.' : `On the right ${a[r]} stops it.`} ${left < 0 ? 'On the left nobody is smaller.' : `On the left ${a[left]} stops it.`}`, `${p} tareeke shuru karne ke, ${q} khatam karne ke. ${r === n ? 'Right mein row khatam.' : `Right mein ${a[r]} rokta hai.`} ${left < 0 ? 'Left mein koi chhota nahi.' : `Left mein ${a[left]} rokta hai.`}`) });
+        sum += add; done.add(i); st.pop();
+      }
+      if (r < n) st.push(r);
+    }
+    S.push({ s: scene(), v: { answer: sum % 1000000007 }, l: 'done', c: 'g', t: tr(`The sum is ${sum}`, `Sum ${sum} hai`), m: tr('Each piece was counted exactly once: at its smallest number.', 'Har tukda exactly ek baar gina gaya: apne sabse chhote number par.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Go through all pieces', 'Saare tukde dekho'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a: { length: n } }) => (n * (n + 1)) / 2 },
+  fast: { name: tr('Each number counts its pieces', 'Har number apne tukde gine'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('With 30,000 numbers there are 450 million pieces, but each number is popped only once.', '30,000 numbers se 45 crore tukde bante hain, par har number ek hi baar pop hota hai.'),
+});
+</script>
+</body>
+</html>

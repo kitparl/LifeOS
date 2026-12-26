@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Spaces Cleaning Robot Cleaned · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Spaces Cleaning Robot Cleaned', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('A robot starts at the top left, facing right. It drives straight on and turns right at every obstacle. How many spaces does it clean?', 'Robot top left se shuru, right ki taraf. Seedha chalta hai aur har rukawat par right mudta hai. Kitni jagah saaf karta hai?'),
+  idea: {
+    title: tr('A robot without a brain', 'Bina dimaag ka robot'),
+    story: tr('The robot never stops. So when can we stop counting? Not at a clean space: it may cross its old track and then go somewhere new. But if it stands on the same space and also faces the same way as before, everything will repeat. So remember for every space in which directions the robot was there.', 'Robot kabhi nahi rukta. To hum ginna kab rok sakte hain? Saaf jagah par nahi: woh purana rasta kaat kar nayi jagah ja sakta hai. Par wahi jagah ho aur mooh bhi usi taraf, to sab repeat hoga. Isliye har jagah ke liye yaad rakho robot kis kis direction mein tha.'),
+    map: [[tr('Where it stands and faces', 'Kahan hai, mooh kidhar'), '<b class="ty">r, c, d</b>'], [tr('Seen like this before?', 'Aise pehle dekha?'), '<b class="tp">seen[r][c] & 1 << d</b>'], [tr('First visit', 'Pehli baar'), '<b class="tg">clean++</b>']],
+    trick: tr('Four directions are four <b>bits</b> of one number. If the number is 0, the space is still dirty.', 'Chaar directions ek number ke chaar <b>bits</b> hain. Number 0 ho to jagah abhi gandi hai.'),
+    when: [tr('Something moves by fixed rules', 'Kuch fixed rules se chalta hai'), tr('"It runs for ever"', '"Hamesha chalta rehta hai"'), tr('Find out when it repeats', 'Pata karna kab repeat hota hai')],
+    trap: tr('stopping at a space that is <b>already clean</b>. The direction belongs to the state too.', '<b>pehle se saaf</b> jagah par ruk jaana. Direction bhi state ka hissa hai.'),
+  },
+  legend: [['y', tr('Robot', 'Robot')], ['g', tr('Clean', 'Saaf')], ['r', tr('Object', 'Saamaan')]],
+  badge: (i) => ['ROOM', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many new spaces does it clean until the next bump?', 'Agli takkar tak kitni nayi jagah saaf karega?'),
+  inputs: [{ key: 'room', label: tr('Room: 0 empty, 1 object (up to 5 × 6)', 'Room: 0 khaali, 1 saamaan (5 × 6 tak)'), value: '0 0 0 0 1, 1 0 0 0 0, 0 0 1 0 0, 0 0 0 0 1' }],
+  parse(r) { const g = table(r.room, 'room', 5, 6, 0, 1); if (g[0][0]) throw bad('The first space must be empty (0), because the robot starts there.', 'Pehli jagah khaali (0) honi chahiye, robot wahin se shuru hota hai.'); return { g }; },
+  random() { const m = rand(3, 5), n = rand(4, 6), g = times(m, () => times(n, () => (Math.random() < .2 ? 1 : 0))); g[0][0] = g[0][1] = 0; return { room: g.map((q) => q.join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2200,
+  code: `
+int numberOfCleanRooms(int[][] room) {
+    int m = room.length, n = room[0].length;
+    int[][] seen = new int[m][n];              //@init
+    int[] dr = {0, 1, 0, -1}, dc = {1, 0, -1, 0};
+    int r = 0, c = 0, d = 0, clean = 0;        //@init
+    while ((seen[r][c] & 1 << d) == 0) {       //@run,again
+        if (seen[r][c] == 0) clean++;          //@run
+        seen[r][c] |= 1 << d;                  //@run
+        int a = r + dr[d], b = c + dc[d];      //@run
+        if (a < 0 || a == m || b < 0 || b == n
+                || room[a][b] == 1)
+            d = (d + 1) % 4;                   //@run
+        else { r = a; c = b; }                 //@run
+    }
+    return clean;                              //@again
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(20), m = g.length, n = g[0].length, Z = 1.1, B = Board(m, n, { size: Z }), D = [[0, 1], [1, 0], [0, -1], [-1, 0]], seen = g.map((q) => q.map(() => 0)), w = [['right', 'right'], ['down', 'neeche'], ['left', 'left'], ['up', 'upar']]; let r = 0, c = 0, d = 0, clean = 0;
+    const scene = (run = []) => {
+      const [x, z] = B.at(r, c), [dr, dc] = D[d], e = run.at(-1), fresh = (i, j) => !seen[i][j] && run.some((p) => p[0] === i && p[1] === j);
+      return [
+        ...B.cells((i, j) => [null, g[i][j] ? 'r' : seen[i][j] ? 'g' : 'n', { h: g[i][j] ? .75 : .12, ...(fresh(i, j) ? { told: 'g' } : {}) }]),
+        Ball('bot', x, .14, z, null, 'y', { w: .62, h: .62, d: .62, note: true }), Link('nose', [x, .8, z], [x + dc * .75, .8, z + dr * .75], 'y'),
+        run.length > 1 && Link('way', [x, .6, z], [B.at(...e)[0], .6, B.at(...e)[1]], 'y', { bend: .01, flow: true, tell: true }),
+        Text('cnt', 0, .1, B.at(m - 1, 0)[1] + 1.25, `CLEAN ${clean}`, 'g', { size: .5, w: 2.4 }),
+      ];
+    };
+    S.push({ s: scene(), v: { r, c, d: '→', clean }, l: 'init', c: 'n', t: tr('The robot is switched on', 'Robot chalu hua'), m: tr('It faces right. Low cells are free, the red ones are objects.', 'Mooh right ki taraf hai. Neeche wale cells khaali hain, laal wale saamaan hain.') });
+    while (!(seen[r][c] & (1 << d))) {
+      const run = [], [dr, dc] = D[d]; let a = r, b = c, bump = false, known = false;
+      for (;;) { run.push([a, b]); const p = a + dr, q = b + dc; if (g[p]?.[q] !== 0) { bump = true; break; } a = p; b = q; if (seen[a][b] & (1 << d)) { known = true; break; } }
+      const fresh = run.filter(([i, j]) => !seen[i][j]).length, before = clean, moves = run.length - 1, wall = g[a + dr]?.[b + dc] === undefined;
+      add(() => ({ s: scene(run), v: { r: a, c: b, d: '→↓←↑'[bump ? (d + 1) % 4 : d], clean: before + fresh }, l: 'run', c: fresh ? 'g' : 'a', ...Guess(fresh, run.length, fresh ? fresh - 1 : 2), t: moves ? tr(`Drives ${w[d][0]}: ${fresh} new space${fresh === 1 ? '' : 's'}`, `${w[d][1]} chala: ${fresh} nayi jagah`) : tr(`Cannot go ${w[d][0]}: ${fresh} new space${fresh === 1 ? '' : 's'}`, `${w[d][1]} nahi ja sakta: ${fresh} nayi jagah`), m: known ? tr('Here it was before, facing the same way. From now on everything repeats.', 'Yahan pehle bhi tha, mooh bhi isi taraf. Ab se sab repeat hoga.') : wall ? tr('The wall stops it, so it turns right.', 'Deewar rokti hai, isliye right mudta hai.') : tr('An object stops it, so it turns right.', 'Saamaan rokta hai, isliye right mudta hai.') }));
+      run.forEach(([i, j]) => { if (!known || i !== a || j !== b) { if (!seen[i][j]) clean++; seen[i][j] |= 1 << d; } }); r = a; c = b; if (bump) d = (d + 1) % 4;
+    }
+    skip(scene(), 'run');
+    S.push({ s: scene(), v: { answer: clean }, l: 'again', c: 'g', t: tr(`Same space, same direction: ${clean} clean`, `Wahi jagah, wahi direction: ${clean} saaf`), m: tr(`The robot has been in row ${r}, column ${c} and faced ${w[d][0]} already. It drives in a circle now.`, `Robot row ${r}, column ${c} mein pehle bhi ${w[d][1]} dekh raha tha. Ab bas chakkar lagayega.`) });
+    return S;
+  },
+  unit: tr('robot moves simulated', 'robot moves chalaye'),
+  slow: { name: tr('Run very long, to be safe', 'Bahut der chalao, safe side'), big: 'O((m · n)²)', grow: (n) => n ** 4, count: ({ g }) => (g.length * g[0].length) ** 2 },
+  fast: { name: tr('Stop at a known state', 'Dekhi hui state par ruko'), big: 'O(m · n)', grow: (n) => 4 * n * n, count: ({ g }) => 4 * g.length * g[0].length },
+  why: tr('There are only 4 directions per space, so the robot must repeat itself after 4 · m · n moves.', 'Har jagah sirf 4 directions hain, isliye 4 · m · n moves ke baad robot repeat karega hi.'),
+});
+</script>
+</body>
+</html>

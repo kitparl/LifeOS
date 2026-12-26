@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set Matrix Zeros · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Set Matrix Zeros', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('If a cell is 0, its whole row and its whole column become 0. Do it in place.', 'Koi cell 0 hai to uski poori row aur poora column 0 ho jaye. Usi matrix mein karo.'),
+  idea: {
+    title: tr('Notes on the doors', 'Darwaze par note'),
+    story: tr('In a hotel, if one room has a water leak, the whole floor and everything above and below it must be closed. If you close rooms while you search, you soon see closed rooms everywhere and no longer know where the leaks were. So first only write notes: one at the start of the floor, one at the top of the column. The first row and the first column are your notepad. Then go around once more and close every room with a note.', 'Hotel ke ek kamre mein paani leak hai to poora floor aur upar neeche ke sab kamre band karne hain. Dhoondte dhoondte hi band karoge to har jagah band kamre dikhenge aur pata nahi chalega leak kahan tha. Isliye pehle sirf note likho: ek floor ke shuru mein, ek column ke upar. Pehli row aur pehla column hi notepad hai. Phir ek chakkar aur, jiske liye note hai woh kamra band.'),
+    map: [[tr('Note for the row', 'Row ka note'), '<b class="tp">matrix[r][0] = 0</b>'], [tr('Note for the column', 'Column ka note'), '<b class="tp">matrix[0][c] = 0</b>'], [tr('Close the room', 'Kamra band karo'), tr('if <b class="tr">one of both</b> is 0', 'agar <b class="tr">koi ek</b> 0 hai')]],
+    trick: tr('Row 0 and column 0 share the corner cell. So the first column gets <b>its own flag</b>, col0.', 'Row 0 aur column 0 ka corner cell ek hi hai. Isliye pehle column ko <b>alag flag</b> milta hai, col0.'),
+    when: [tr('Change a grid because of its old values', 'Purani values dekh kar grid badalna'), tr('"In place", no second matrix', '"In place", doosri matrix nahi'), tr('One mark per row and per column is enough', 'Har row aur column ka ek nishaan kaafi hai')],
+    trap: tr('writing zeros <b>while still searching</b>. New zeros look like old ones, and soon everything is 0.', '<b>dhoondte dhoondte</b> zero likhna. Naye zero purane jaise dikhte hain aur sab 0 ho jata hai.'),
+  },
+  legend: [['p', tr('Notepad', 'Notepad')], ['y', tr('Row now', 'Abhi ki row')], ['r', tr('Zero', 'Zero')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many notes does this row write at the top?', 'Yeh row upar kitne notes likhti hai?'),
+  inputs: [{ key: 'matrix', label: tr('Matrix, rows with commas (up to 5 × 6)', 'Matrix, rows comma se (5 × 6 tak)'), value: '4 7 1 3, 2 0 5 6, 8 9 3 1, 5 2 6 0' }],
+  parse: (r) => ({ g: table(r.matrix, 'matrix', 5, 6, -99, 99) }),
+  random() { const m = rand(3, 5), n = rand(4, 5), g = times(m, () => randList(n, 1, 9)); for (let k = rand(1, 3); k > 0; k--) g[rand(0, m - 1)][rand(0, n - 1)] = 0; return { matrix: g.map((x) => x.join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .86 }, pace: 2600,
+  code: `
+void setZeroes(int[][] matrix) {
+    int m = matrix.length, n = matrix[0].length;
+    boolean col0 = false;                 //@init
+    for (int r = 0; r < m; r++) {
+        if (matrix[r][0] == 0) col0 = true; //@note
+        for (int c = 1; c < n; c++)       //@note
+            if (matrix[r][c] == 0) {      //@note
+                matrix[r][0] = 0;         //@note
+                matrix[0][c] = 0;         //@note
+            }
+    }
+    for (int r = m - 1; r >= 0; r--) {    //@close
+        for (int c = n - 1; c > 0; c--)   //@close
+            if (matrix[r][0] == 0 || matrix[0][c] == 0) //@close
+                matrix[r][c] = 0;         //@close,done
+        if (col0) matrix[r][0] = 0;       //@close
+    }
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, M = g.map((x) => [...x]), B = Board(m, n, { size: 1.15 }); let col0 = false;
+    const scene = (now, notes = [], fresh = []) => [
+      ...B.cells((r, c) => { const z = M[r][c] === 0; return [M[r][c], z ? 'r' : r === now ? 'y' : r === 0 || c === 0 ? 'p' : 'n', { h: z ? .34 : .2, ...(fresh.some((q) => q[0] === r && q[1] === c) ? { told: 'r' } : {}) }]; }),
+      now != null && Pin('row', B.at(now, 0)[0] - 1.35, .1, B.at(now, 0)[1], `ROW ${now}`, 'y'),
+      ...notes.map(([a, b], i) => Link(`t${i}`, `c${a[0]}_${a[1]}`, `c${b[0]}_${b[1]}`, 'p', { bend: .9, flow: true, tell: true })),
+      Text('flag', 0, .1, B.at(m - 1, 0)[1] + 1.3, `col0 = ${col0}`, col0 ? 'r' : 'm', { size: .42, w: 2.6 }),
+    ];
+    S.push({ s: scene(), v: { col0 }, l: 'init', c: 'n', t: tr('Purple cells are our notepad', 'Purple cells hamara notepad hain'), m: tr('First we only write notes. No other cell is changed yet, so we can still see which zeros are real.', 'Pehle sirf notes likhte hain. Baaki koi cell nahi badalta, isliye asli zeros abhi bhi dikhte hain.') });
+    for (let r = 0; r < m; r++) {
+      const z = times(n).filter((c) => c && M[r][c] === 0), first = M[r][0] === 0, notes = [...(z.length && r ? [[[r, z[0]], [r, 0]]] : []), ...(r ? z.map((c) => [[r, c], [0, c]]) : z.length ? [[[0, z[0]], [0, 0]]] : [])];
+      S.push({ s: scene(r, notes), v: { r, zeros: z.length, col0: col0 || first }, l: 'note', c: z.length || first ? 'p' : 'n', ...Guess(z.length, z.length + 1, z.length - 1), t: z.length ? tr(`Row ${r}: note for column ${z.join(', ')}`, `Row ${r}: column ${z.join(', ')} ka note`) : tr(first ? `Row ${r}: only the first cell is 0` : `Row ${r} has no zero`, first ? `Row ${r}: sirf pehla cell 0 hai` : `Row ${r} mein zero nahi`), m: z.length ? tr(`Write 0 at the start of the row and at the top of the column.${first ? ' The first cell is 0 too, so col0 = true.' : ''}`, `Row ke shuru mein aur column ke upar 0 likho.${first ? ' Pehla cell bhi 0 hai, isliye col0 = true.' : ''}`) : first ? tr('That is already a note for the row. For the first column we remember col0 = true.', 'Row ka note pehle se hai. Pehle column ke liye col0 = true yaad rakho.') : tr('Nothing to write down here.', 'Yahan kuch nahi likhna.') });
+      if (first) col0 = true; z.forEach((c) => { M[r][0] = 0; M[0][c] = 0; });
+    }
+    for (let r = m - 1; r >= 0; r--) {
+      const row = M[r][0] === 0, hit = times(n).filter((c) => (c ? row || M[0][c] === 0 : col0)), fresh = hit.filter((c) => M[r][c] !== 0).map((c) => [r, c]), all = times(n).filter((c) => hit.includes(c) || M[r][c] === 0).length;
+      S.push({ s: scene(r, [], fresh), v: { r, rowNote: row, col0 }, l: 'close', c: 'r', q: tr('Read the notes. How many zeros will this row have?', 'Notes padho. Is row mein kitne zeros honge?'), ...Guess(all, all - 1, n), t: row ? tr(`Row ${r} has a note`, `Row ${r} par note hai`) : tr(`Row ${r}: look at the notes on top`, `Row ${r}: upar ke notes dekho`), m: r === 0 ? tr('The notepad comes last. That is why we go from the bottom to the top.', 'Notepad sabse aakhir mein. Isliye neeche se upar jaate hain.') : row ? tr('Its first cell is 0, so everything from column 1 on becomes 0.', 'Iska pehla cell 0 hai, isliye column 1 se aage sab 0.') : tr(`Only the columns with a 0 on top become 0. That makes ${all} zero${all === 1 ? '' : 's'}.`, `Sirf jin columns ke upar 0 hai woh 0 bante hain. Kul ${all} zero.`) });
+      hit.forEach((c) => { M[r][c] = 0; });
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(M) }, l: 'done', c: 'g', t: tr('Done: rows and columns are 0', 'Ho gaya: rows aur columns 0 hain'), m: tr('We needed no second matrix, only one extra flag.', 'Doosri matrix nahi lagi, sirf ek extra flag.') });
+    return S;
+  },
+  unit: tr('extra cells of memory', 'extra memory cells'),
+  slow: { name: tr('Copy the matrix', 'Matrix ki copy'), big: 'O(m · n) space', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Notes inside the matrix', 'Matrix ke andar notes'), big: 'O(1) space', grow: () => 1, count: () => 1 },
+  why: tr('Both read every cell. The difference is the memory: a copy, or a single flag.', 'Dono har cell padhte hain. Farq memory ka hai: ek copy, ya sirf ek flag.'),
+});
+</script>
+</body>
+</html>

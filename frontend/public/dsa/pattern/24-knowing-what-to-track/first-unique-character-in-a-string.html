@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>First Unique Character in a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'First Unique Character in a String', time: 'O(n)', space: 'O(1)',
+  problem: tr('At which place is the first letter that occurs only once? If there is none: −1.', 'Pehla letter jo sirf ek baar aata hai kis jagah hai? Koi nahi to −1.'),
+  idea: {
+    title: tr('Read twice', 'Do baar padho'),
+    story: tr('While reading for the first time you cannot know if a letter comes again later. So do not decide anything yet, only count: one tally mark for each letter. Then go back to the start and read a second time. Now you know all numbers. The first letter with exactly one mark is the answer, and you can stop there.', 'Pehli baar padhte waqt pata nahi ki letter baad mein phir aayega ya nahi. To abhi kuch decide mat karo, sirf gino: har letter ka ek nishaan. Phir shuru se dobara padho. Ab saari ginti pata hai. Pehla letter jiska exactly ek nishaan ho wahi answer, aur wahin ruk jao.'),
+    map: [[tr('First reading', 'Pehli baar'), '<b class="ta">count[c]++</b>'], [tr('Second reading', 'Doosri baar'), '<b class="ty">count[c] == 1 ?</b>'], [tr('First hit', 'Pehla hit'), '<b class="tg">return i</b>']],
+    trick: tr('Walk over the <b>word</b> the second time, not over the counters. The word knows the order.', 'Doosri baar <b>word</b> par chalo, counters par nahi. Order word ko pata hai.'),
+    when: [tr('First thing that is unique', 'Pehli unique cheez'), tr('You must know the future first', 'Pehle aage ka pata ho')],
+    trap: tr('return the <b>place</b>, not the letter.', '<b>jagah</b> return karo, letter nahi.'),
+  },
+  legend: [['a', tr('Count', 'Ginti')], ['y', tr('Now', 'Abhi')], ['g', tr('Only once', 'Sirf ek baar')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('Does this letter occur only once?', 'Kya yeh letter sirf ek baar aata hai?'),
+  choices: [['Only once', tr('stop here', 'yahin ruko'), 'g'], ['More often', tr('go on', 'aage'), 'r']],
+  inputs: [{ key: 's', label: tr('Letters (up to 14)', 'Letters (14 tak)'), value: 'loveleetcode' }],
+  parse: (r) => ({ s: letters(r.s, 'Letters', 1, 14) }),
+  random: () => ({ s: times(rand(8, 12), () => 'aabbccde'[rand(0, 7)]).join('') }),
+  cam: { yaw: -.08, pitch: .28 }, pace: 1900,
+  code: `
+int firstUniqChar(String s) {
+    int[] count = new int[26];                   //@count
+    for (char c : s.toCharArray()) count[c - 'a']++; //@count
+    for (int i = 0; i < s.length(); i++)         //@again
+        if (count[s.charAt(i) - 'a'] == 1)       //@again
+            return i;                            //@hit
+    return -1;                                   //@none
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 11.4, 1.05), C = countOf(s); let ans = -1, seen = 0;
+    const scene = (i, end) => [
+      ...Tally('c', C, (c, j) => [i !== undefined && c === s[i] && j < 0 ? 'y' : end && ans >= 0 && c === s[ans] ? 'g' : j < 0 ? 'n' : 'a', i !== undefined && c === s[i] && j >= 0 ? { told: C.get(c) === 1 ? 'g' : 'r' } : {}], { y: 1.3, z: -.6 }),
+      ...[...s].map((c, j) => Box(`s${j}`, X(j, n, g), 0, 1.4, c, end && j === ans ? 'g' : j === i ? 'y' : 'n', { w: g - .14, h: .6, d: .6, top: false, o: j < seen && j !== i ? .45 : 1, ...(j === i ? { told: C.get(c) === 1 ? 'g' : 'r' } : {}) })), ...[...s].map((_, j) => Text(`i${j}`, X(j, n, g), 0, 2.25, j, 'm', { size: .28 })),
+    ];
+    S.push({ s: scene(), v: { letters: n, kinds: C.size }, l: 'count', c: 'n', t: tr('First reading: only count', 'Pehli baar: sirf gino'), m: tr('Each block is one time the letter occurs.', 'Har block matlab letter ek baar aaya.') });
+    for (let i = 0; i < n; i++) { const c = C.get(s[i]), ok = c === 1; seen = i; S.push({ s: scene(i), v: { i, letter: s[i], count: c }, l: ok ? ['again', 'hit'] : 'again', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${s[i]} is there only once`, `${s[i]} sirf ek baar`) : tr(`${s[i]} is there ${c} times`, `${s[i]} ${c} baar hai`), m: ok ? tr('It is the first one like that, so we stop.', 'Aisa pehla hai, to ruk jaate hain.') : tr('Not unique. Go on to the next place.', 'Unique nahi. Agli jagah.') }); if (ok) { ans = i; break; } }
+    S.push({ s: scene(undefined, true), v: { answer: ans }, l: ans < 0 ? 'none' : 'hit', c: ans < 0 ? 'r' : 'g', t: ans < 0 ? tr('No letter is unique: −1', 'Koi letter unique nahi: −1') : tr(`"${s[ans]}" at place ${ans}`, `"${s[ans]}" jagah ${ans} par`), m: tr('Two readings, that is all.', 'Do baar padha, bas.') });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Search the whole word for each letter', 'Har letter ke liye poora word'), big: 'O(n²)', grow: (n) => n * n, count: (i, S) => i.s.length * (S.length - 2) },
+  fast: { name: tr('Count, then read again', 'Gino, phir dobara padho'), big: 'O(n)', grow: (n) => 2 * n, count: (i, S) => i.s.length + S.length - 2 },
+  why: tr('26 counters, no matter how long the word is.', '26 counters, word kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

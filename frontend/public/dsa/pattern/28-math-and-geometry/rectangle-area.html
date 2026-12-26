@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rectangle Area · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rectangle Area', time: 'O(1)', space: 'O(1)',
+  problem: tr('Two straight rectangles may overlap. How much floor do they cover together?', 'Do seedhe rectangles overlap ho sakte hain. Dono milkar kitna floor dhakte hain?'),
+  idea: {
+    title: tr('Two carpets on the floor', 'Floor par do carpets'),
+    story: tr('Two carpets lie on the floor, partly on each other. Add both areas. But the piece where they lie double was counted twice, so take it away once. How large is this piece? Its width goes from the later left edge to the earlier right edge. The height in the same way. If one of the two is negative, the carpets do not touch and there is nothing to take away.', 'Floor par do carpets, thode ek ke upar ek. Dono area jodo. Par jahan double hain woh do baar gina, to ek baar ghatao. Woh hissa kitna? Width: baad wale left edge se pehle wale right edge tak. Height bhi waise hi. Dono mein se koi negative ho to carpets milte hi nahi, kuch ghatana nahi.'),
+    map: [[tr('Both carpets', 'Dono carpets'), '<b class="ta">areaA + areaB</b>'], [tr('Double piece', 'Double hissa'), '<b class="tr">w · h</b>'], [tr('Covered', 'Dhaka hua'), '<b class="tg">A + B − w · h</b>']],
+    trick: tr('<b>max(0, …)</b> takes care of carpets that do not meet.', '<b>max(0, …)</b> un carpets ka khayal rakhta hai jo milte nahi.'),
+    when: [tr('Union of two areas', 'Do areas ka union'), tr('Something was counted twice', 'Kuch do baar gin liya')],
+    trap: tr('two <b>negative</b> sides: multiplied they are positive again. So cut each one at 0.', 'do <b>negative</b> sides: multiply karke phir positive. To har ek ko 0 par kaato.'),
+  },
+  legend: [['a', 'A'], ['b', 'B'], ['r', tr('Counted twice', 'Do baar gina')]],
+  badge: () => ['RECTANGLES', 2],
+  ask: tr('What do we get?', 'Kitna milta hai?'),
+  inputs: [{ key: 'a', label: tr('A: x1, y1, x2, y2', 'A: x1, y1, x2, y2 likho'), value: '-3, 0, 3, 4' }, { key: 'b', label: tr('B: x1, y1, x2, y2', 'B: x1, y1, x2, y2 likho'), value: '0, -1, 9, 2' }],
+  parse(r) { const q = ['a', 'b'].map((k) => ints(r[k], k.toUpperCase(), 4, 4, -30, 30)); if (q.some((v) => v[0] > v[2] || v[1] > v[3])) throw bad('x1 must not be larger than x2, and y1 not larger than y2.', 'x1 x2 se bada na ho, aur y1 y2 se bada na ho.'); return { a: q[0], b: q[1] }; },
+  random() { const one = () => { const x = rand(-3, 4), y = rand(-1, 2); return [x, y, x + rand(2, 5), y + rand(1, 4)].join(', '); }; return { a: one(), b: one() }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2500,
+  code: `
+public int computeArea(int ax1, int ay1, int ax2, int ay2,
+                       int bx1, int by1, int bx2, int by2) {
+    int a = (ax2 - ax1) * (ay2 - ay1);    //@a
+    int b = (bx2 - bx1) * (by2 - by1);    //@b
+    int w = Math.min(ax2, bx2) - Math.max(ax1, bx1); //@w
+    int h = Math.min(ay2, by2) - Math.max(ay1, by1); //@h
+    int both = Math.max(0, w) * Math.max(0, h); //@both
+    return a + b - both;                  //@done
+}`,
+  run({ a, b }) {
+    const S = [], P = Plane([[a[0], a[1]], [a[2], a[3]], [b[0], b[1]], [b[2], b[3]]]), A = (a[2] - a[0]) * (a[3] - a[1]), B = (b[2] - b[0]) * (b[3] - b[1]), L = Math.max(a[0], b[0]), R = Math.min(a[2], b[2]), D = Math.max(a[1], b[1]), U = Math.min(a[3], b[3]), w = R - L, h = U - D, both = Math.max(0, w) * Math.max(0, h), num = (v) => (v < 0 ? `(${v})` : v);
+    const mid = (r, t, c, id, o) => { const p = P.at([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]); return Text(id, p[0], p[1] - .15, .15, t, c, { size: .5, ...o }); };
+    const scene = (k) => [...P.grid, P.rect('ra', ...a, 'a', { o: k === 1 ? .6 : .3 }), P.rect('rb', ...b, 'b', { o: k === 2 ? .6 : .3 }), k > 0 && (!both || k < 3) && mid(a, `A ${A}`, 'a', 'ta', k === 1 ? { tell: true } : {}), k > 1 && (!both || k < 3) && mid(b, `B ${B}`, 'b', 'tb', k === 2 ? { tell: true } : {}), k > 2 && w > 0 && P.line('w', [L, D], [R, D], 'y', {}), k > 3 && h > 0 && w > 0 && P.line('h', [L, D], [L, U], 'y', { line: true }), k > 3 && both > 0 && P.rect('both', L, D, R, U, 'r', { o: .85, z: .02, t: both, ...(k === 4 ? { tell: true } : {}) })];
+    S.push({ s: scene(0), v: { A: a.join(' '), B: b.join(' ') }, l: 'a', c: 'n', t: tr('Two carpets on the floor', 'Floor par do carpets'), m: tr('We want the covered floor, each spot counted once.', 'Dhaka hua floor chahiye, har jagah ek baar gini.') });
+    S.push({ s: scene(1), v: { a: A }, e: `${a[2] - a[0]} · ${a[3] - a[1]} = ${chip(A, 'a')}`, l: 'a', c: 'a', ...Guess(A, A + 2, 2 * (a[2] - a[0] + a[3] - a[1]) !== A ? 2 * (a[2] - a[0] + a[3] - a[1]) : A + 5), q: tr('What is the area of A?', 'A ka area kitna?'), t: tr(`Carpet A: ${A}`, `Carpet A ka: ${A}`), m: tr(`${a[2] - a[0]} wide and ${a[3] - a[1]} high.`, `${a[2] - a[0]} chauda aur ${a[3] - a[1]} ooncha.`) });
+    S.push({ s: scene(2), v: { a: A, b: B }, e: `${b[2] - b[0]} · ${b[3] - b[1]} = ${chip(B, 'b')}`, l: 'b', c: 'b', ...Guess(B, B + 2, 2 * (b[2] - b[0] + b[3] - b[1]) !== B ? 2 * (b[2] - b[0] + b[3] - b[1]) : B + 5), q: tr('What is the area of B?', 'B ka area kitna?'), t: tr(`Carpet B: ${B}`, `Carpet B ka: ${B}`), m: tr(`${b[2] - b[0]} wide and ${b[3] - b[1]} high.`, `${b[2] - b[0]} chauda aur ${b[3] - b[1]} ooncha.`) });
+    S.push({ s: scene(3), v: { w }, e: `min(${a[2]}, ${b[2]}) − max(${a[0]}, ${b[0]}) = ${chip(w, w > 0 ? 'y' : 'r')}`, l: 'w', c: w > 0 ? 'y' : 'r', ...Guess(w, w + 2, w - 2), q: tr('How wide is the common piece? Negative means a gap.', 'Common hissa kitna chauda? Negative matlab gap.'), t: w > 0 ? tr(`Common width: ${w}`, `Common width hai ${w}`) : tr(`No common width: ${w}`, `Common width nahi: ${w}`), m: tr(`From the later left edge ${L} to the earlier right edge ${R}.`, `Baad wale left edge ${L} se pehle wale right edge ${R} tak.`) });
+    S.push({ s: scene(4), v: { w, h, both }, e: `max(0, ${w}) · max(0, ${h}) = ${chip(both, both ? 'r' : 'n')}`, l: ['h', 'both'], c: both ? 'r' : 'n', ...Guess(both, w * h !== both ? w * h : both + 2, both ? 0 : 4), q: tr(`The common height is ${h}. How much was counted twice?`, `Common height ${h} hai. Kitna do baar gina?`), t: both ? tr(`Counted twice: ${both}`, `Do baar gina: ${both}`) : tr('Nothing was counted twice', 'Kuch do baar nahi gina'), m: both ? tr(`Height from ${D} to ${U}, so ${w} times ${h}.`, `Height ${D} se ${U}, to ${w} times ${h}.`) : tr('A side of 0 or less means no common area.', 'Side 0 ya kam matlab koi common area nahi.') });
+    S.push({ s: scene(5), v: { answer: A + B - both }, e: `${chip(A, 'a')} + ${chip(B, 'b')} − ${chip(both, 'r')} = ${chip(A + B - both, 'g')}`, l: 'done', c: 'g', t: tr(`Covered: ${A + B - both}`, `Dhaka hua: ${A + B - both}`), m: tr(`Both areas, minus the double piece once${num(both) ? '' : ', here 0'}.`, `Dono areas, minus double hissa ek baar${num(both) ? '' : ', yahan 0'}.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count the small squares', 'Chhote squares gino'), big: 'O(area)', grow: (n) => n * n, count: ({ a, b }) => Math.max(1, (Math.max(a[2], b[2]) - Math.min(a[0], b[0])) * (Math.max(a[3], b[3]) - Math.min(a[1], b[1]))) },
+  fast: { name: 'A + B − w · h', big: 'O(1)', grow: () => 8, count: () => 8 },
+  why: tr('A formula does not care how large the carpets are.', 'Formula ko farak nahi carpets kitne bade hain.'),
+});
+</script>
+</body>
+</html>

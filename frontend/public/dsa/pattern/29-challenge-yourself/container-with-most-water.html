@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Container With Most Water · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Container With Most Water', time: 'O(n)', space: 'O(1)',
+  problem: tr('Pick two walls so that the most water fits between them. The lower wall limits the height.', 'Do deewarein chuno jinke beech sabse zyada paani aaye. Chhoti deewar height tay karti hai.'),
+  idea: {
+    title: tr('Give up the lower wall', 'Chhoti deewar chhodo'),
+    story: tr('Start with the widest tank: the first and the last wall. From now on each tank gets narrower, so only a higher water level can help. The level depends on the lower wall. If you move the <b>higher</b> wall inwards, the lower one still limits you, and the tank is narrower: never better. So all tanks with this lower wall are done. Move the <b>lower</b> one and hope for a higher wall.', 'Sabse chaude tank se shuru: pehli aur aakhri deewar. Ab har tank patla hoga, to sirf ooncha level madad karega. Level chhoti deewar tay karti hai. <b>Badi</b> deewar andar laaye to chhoti phir bhi limit, aur tank patla: kabhi behtar nahi. To is chhoti deewar ke saare tanks khatam. <b>Chhoti</b> ko hatao aur oonchi ki umeed karo.'),
+    map: [[tr('Water', 'Paani'), '<b class="ta">(r − l) · min(h[l], h[r])</b>'], [tr('Left is lower', 'Left chhoti'), '<b class="ty">l++</b>'], [tr('Right is lower', 'Right chhoti'), '<b class="ty">r--</b>']],
+    trick: tr('Each step rules out <b>many pairs</b> at once.', 'Har step ek saath <b>bahut pairs</b> hata deta hai.'),
+    when: [tr('Best pair from both ends', 'Dono ends se best pair'), tr('The smaller one decides', 'Chhota wala decide kare')],
+    trap: tr('moving the <b>higher</b> wall. You could walk past the best tank.', '<b>badi</b> deewar hatana. Best tank chhoot sakta hai.'),
+  },
+  legend: [['y', tr('The two walls', 'Dono deewarein')], ['a', tr('Water', 'Paani')], ['g', tr('Best tank', 'Best tank')]],
+  badge: (i) => ['WALLS', i.h.length],
+  ask: tr('Which wall do we give up?', 'Kaunsi deewar chhodein?'),
+  choices: [[tr('Left wall', 'Left deewar'), null, 'a'], [tr('Right wall', 'Right deewar'), null, 'b']],
+  inputs: [{ key: 'height', label: tr('Heights (2 to 10, 0 to 12)', 'Heights (2 se 10, 0 se 12)'), value: '1, 8, 6, 2, 5, 4, 8, 3, 7', wide: true }],
+  parse(r) { return { h: ints(r.height, 'Heights', 2, 10, 0, 12) }; },
+  random() { return { height: randList(rand(6, 9), 1, 9).join(', ') }; },
+  cam: { yaw: -.1, pitch: .16 }, pace: 2300,
+  code: `
+public int maxArea(int[] height) {
+    int l = 0, r = height.length - 1, best = 0; //@start
+    while (l < r) {
+        int low = Math.min(height[l], height[r]); //@water
+        best = Math.max(best, (r - l) * low); //@water
+        if (height[l] < height[r]) l++;   //@left
+        else r--;                         //@right
+    }
+    return best;                          //@done
+}`,
+  run({ h }) {
+    const S = [], n = h.length, g = Math.min(1.25, 11 / n), u = 3.5 / Math.max(1, ...h), at = (i) => X(i, n, g); let l = 0, r = n - 1, best = 0, win = [0, n - 1];
+    const scene = (a, b, o = {}) => { const low = Math.min(h[a], h[b]); return [...h.map((v, i) => Box(`w${i}`, at(i), 0, 0, '', i === a || i === b ? (o.end ? 'g' : 'y') : 'n', { w: .22, h: Math.max(.06, v * u), d: .9, o: i < a || i > b ? .2 : 1 })), ...h.map((v, i) => Text(`t${i}`, at(i), v * u + .2, .2, v, i === a || i === b ? 'y' : 'm', { size: .36 })), low > 0 && Box('water', (at(a) + at(b)) / 2, 0, 0, (b - a) * low, o.end ? 'g' : 'a', { w: at(b) - at(a) - .24, h: low * u, d: .75, o: .5, top: false })]; };
+    S.push({ s: scene(0, n - 1), v: { l: 0, r: n - 1 }, l: 'start', c: 'n', t: tr('The widest tank first', 'Pehle sabse chauda tank'), m: tr(`Width ${n - 1}, water up to the lower wall ${Math.min(h[0], h[n - 1])}.`, `Width ${n - 1}, paani chhoti deewar ${Math.min(h[0], h[n - 1])} tak.`) });
+    while (l < r) { const low = Math.min(h[l], h[r]), area = (r - l) * low, better = area > best, left = h[l] < h[r], tie = h[l] === h[r]; if (better) { best = area; win = [l, r]; } S.push({ s: scene(l, r), v: { width: r - l, low, water: area, best }, e: `${r - l} × ${low} = ${chip(area, better ? 'g' : 'a')}`, l: ['water', left ? 'left' : 'right'], c: better ? 'g' : 'n', ...(tie ? { ch: [] } : { p: left ? 0 : 1 }), q: tr(`Left ${h[l]}, right ${h[r]}. Which one do we give up?`, `Left ${h[l]}, right ${h[r]}. Kaunsi chhodein?`), t: better ? tr(`Water ${area}: new best`, `Paani ${area}: naya best`) : tr(`Water ${area}, best stays ${best}`, `Paani ${area}, best ${best} hi`), m: tie ? tr(`Both are ${low} high. It does not matter which one goes.`, `Dono ${low} oonchi. Koi bhi jaye, farak nahi.`) : tr(`${low} is the lower one. With it no narrower tank can hold more.`, `${low} chhoti hai. Iske saath koi patla tank zyada nahi le sakta.`) }); if (left) l++; else r--; }
+    S.push({ s: scene(...win, { end: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Most water: ${best}`, `Sabse zyada paani: ${best}`), m: tr(`Walls ${win[0]} and ${win[1]}, distance ${win[1] - win[0]}.`, `Deewarein ${win[0]} aur ${win[1]}, distance ${win[1] - win[0]}.`) });
+    return S;
+  },
+  unit: tr('tanks measured', 'tanks naape'),
+  slow: { name: tr('Measure all pairs', 'Saare pairs naapo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ h }) => (h.length * (h.length - 1)) / 2 },
+  fast: { name: tr('Two pointers', 'Two pointers'), big: 'O(n)', grow: (n) => n, count: ({ h }) => h.length - 1 },
+  why: tr('One wall is given up per step, so there are only n − 1 tanks.', 'Har step ek deewar jati hai, to sirf n − 1 tanks.'),
+});
+</script>
+</body>
+</html>

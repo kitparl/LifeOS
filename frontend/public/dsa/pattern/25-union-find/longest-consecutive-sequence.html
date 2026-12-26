@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Consecutive Sequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Consecutive Sequence', time: 'O(n)', space: 'O(n)',
+  problem: tr('Which is the longest run like 4, 5, 6, 7 whose numbers are all in the list? The order in the list does not matter.', 'List mein 4, 5, 6, 7 jaisa sabse lamba silsila kitna? List ka order matter nahi karta.'),
+  idea: {
+    title: tr('Train wagons find each other', 'Train ke dibbe judte hain'),
+    story: tr('Each number is a wagon. It can be hooked only to the wagon just before it and the one just after it. Let the wagons arrive one by one, in any order. When 5 arrives, it asks: is 4 here? Is 6 here? If so, hook them together. Sometimes one wagon connects two long trains at once. Each train knows its length, so after every arrival you only compare with the record.', 'Har number ek dibba hai. Woh sirf apne theek pehle aur theek baad wale dibbe se judta hai. Dibbe ek ek karke aate hain, kisi bhi order mein. 5 aata hai to poochta hai: 4 yahan hai? 6 yahan hai? Haan to jodo. Kabhi ek dibba do lambi trains ko ek saath jodta hai. Har train ko apni length pata hai, to bas record se compare karo.'),
+    map: [[tr('A train', 'Ek train'), tr('<b class="ta">group with a boss</b>', '<b class="ta">boss wala group</b>')], [tr('Hook on', 'Jodo'), '<b class="tg">join(x, x − 1), join(x, x + 1)</b>'], [tr('Length', 'Length'), '<b class="ty">size[boss]</b>']],
+    trick: tr('Only <b>two neighbours</b> come into question. The map finds them in one step.', 'Sirf <b>do padosi</b> ho sakte hain. Map ek step mein dhoondta hai.'),
+    when: [tr('Things in any order grow together', 'Kisi bhi order mein cheezein judti hain'), tr('Sorting is too slow', 'Sorting slow hai')],
+    trap: tr('a number that comes <b>twice</b> must not make the train longer.', '<b>do baar</b> aaya number train ko lamba na kare.'),
+  },
+  legend: [['y', tr('Arrives', 'Aata hai')], ['g', tr('Hooked now', 'Abhi juda')], ['a', tr('Trains', 'Trains')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How long is its train now?', 'Ab iski train kitni lambi?'),
+  inputs: [{ key: 'nums', label: tr('Numbers in any order (up to 12)', 'Numbers kisi bhi order mein (12 tak)'), value: '8, 3, 5, 20, 4, 7, 1, 6, 21' }],
+  parse: (r) => ({ a: r.nums.trim() ? ints(r.nums, 'Numbers', 1, 12, -999, 999) : [] }),
+  random: () => ({ nums: shuffle(times(16, (i) => i + 1)).slice(0, rand(8, 10)).join(', ') }),
+  cam: { yaw: -.08, pitch: .3 }, pace: 2200,
+  code: `
+int longestConsecutive(int[] nums) {
+    Map<Integer, Integer> up = new HashMap<>();  //@init
+    Map<Integer, Integer> size = new HashMap<>(); //@init
+    int best = 0;                                //@init
+    for (int x : nums) {
+        if (up.containsKey(x)) continue;         //@twice
+        up.put(x, x);                            //@come
+        size.put(x, 1);                          //@come
+        for (int y : new int[]{x - 1, x + 1})    //@hook
+            if (up.containsKey(y)) {             //@hook
+                int a = find(up, x), b = find(up, y); //@hook
+                up.put(b, a);                    //@hook
+                size.merge(a, size.get(b), Integer::sum); //@hook
+            }
+        best = Math.max(best, size.get(find(up, x))); //@best
+    }
+    return best;                                 //@done
+}
+
+int find(Map<Integer, Integer> up, int x) {
+    while (up.get(x) != x) {                     //@hook
+        up.put(x, up.get(up.get(x)));            //@hook
+        x = up.get(x);                           //@hook
+    }
+    return x;
+}`,
+  run({ a }) {
+    const S = [], V = [...new Set(a)].sort((x, y) => x - y), n = a.length, U = Union(V), here = new Set(), px = {}; let p = 0, best = 0, win = null; V.forEach((v, i) => { if (i) p += v === V[i - 1] + 1 ? 1 : 1.45; px[v] = p; }); const g = Math.min(1.1, 11 / (p + 1)), at = (v) => (px[v] - p / 2) * g, qg = fit(n, 11, 1.1);
+    const scene = (i, end) => { const x = i === undefined ? undefined : a[i], dup = here.has(x), m = x === undefined || dup ? [] : [x - 1, x + 1].filter((y) => here.has(y)), gang = new Set(m.map((y) => U.find(y))); return [
+      ...a.map((v, j) => (i !== undefined ? j >= i : !S.length) && Box(`q${j}`, X(j, n, qg), 2.1, -.8, v, j === i ? 'y' : 'n', { w: qg - .15, h: .6, d: .6, top: false, o: i !== undefined && j > i ? .6 : 1 })),
+      Link('rail', [-(p * g) / 2 - .9, .02, 1], [(p * g) / 2 + .9, .02, 1], 'm', { line: true, dash: true }),
+      ...V.filter((v) => here.has(v)).map((v) => Box(`v${v}`, at(v), 0, 1, v, end && v >= win[0] && v <= win[1] ? 'g' : U.tone(v), { w: g - .16, h: .8, d: .8, top: false, ...(gang.has(U.find(v)) || (dup && v === x) ? { told: dup ? 'r' : 'g' } : {}) })),
+      ...V.filter((v) => here.has(v) && here.has(v + 1)).map((v) => Box(`h${v}`, at(v) + g / 2, .25, 1, '', 'n', { w: .22, h: .16, d: .3, note: true })), x !== undefined && !dup && Box(`v${x}`, at(x), 0, 1, x, 'g', { w: g - .16, h: .8, d: .8, top: false, tell: true }), x !== undefined && !dup && Go('go', `q${i}`, `v${x}`, 'y', { bend: .2 }),
+      Text('b', 0, 0, 2.2, `BEST ${best}`, 'g', { size: .4, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { best: 0 }, l: 'init', c: 'n', t: tr('The rail is empty', 'Patri khaali hai'), m: tr('The wagons come in the order of the list.', 'Dibbe list ke order mein aate hain.') });
+    a.forEach((x, i) => { if (here.has(x)) { S.push({ s: scene(i), v: { x, length: U.size(x), best }, l: 'twice', c: 'r', ...Guess(U.size(x), U.size(x) + 1, U.size(x) - 1), t: tr(`${x} is here already`, `${x} pehle se yahan hai`), m: tr(`It changes nothing. Its train stays ${U.size(x)} long.`, `Kuch nahi badalta. Train ${U.size(x)} lambi hi.`) }); return; } const m = [x - 1, x + 1].filter((y) => here.has(y)), sz = m.map((y) => U.size(y)), L = 1 + sz.reduce((s, q) => s + q, 0), s = scene(i), more = L > best; here.add(x); m.forEach((y) => U.join(y, x)); if (more) { best = L; let l = x, h = x; while (here.has(l - 1)) l--; while (here.has(h + 1)) h++; win = [l, h]; } S.push({ s, v: { x, length: L, best }, ...(m.length ? { e: `${chip(1, 'y')} + ${sz.map((q) => chip(q, 'a')).join(' + ')} = ${chip(L, 'g')}` } : {}), l: m.length ? ['come', 'hook', 'best'] : ['come', 'best'], c: m.length ? 'g' : 'a', ...Guess(L, L + 1, L - 1 || L + 2), t: m.length === 2 ? tr(`${x} connects two trains: ${L}`, `${x} do trains jodta hai: ${L}`) : m.length ? tr(`${x} hooks on to ${m[0]}: ${L}`, `${x} ${m[0]} se juda: ${L}`) : tr(`${x} stands alone`, `${x} akela khada hai`), m: m.length ? (more ? tr('That is a new record.', 'Naya record.') : tr(`The record stays ${best}.`, `Record ${best} hi.`)) : tr(`Neither ${x - 1} nor ${x + 1} is here yet.`, `Na ${x - 1}, na ${x + 1} abhi yahan.`) }); });
+    S.push({ s: scene(undefined, !!win), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`The longest train has ${best} wagon${best === 1 ? '' : 's'}`, `Sabse lambi train ${best} dibbe`), m: win ? tr(`From ${win[0]} to ${win[1]}.`, `Yaani ${win[0]} se ${win[1]}.`) : tr('The list is empty.', 'List khaali hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort first', 'Pehle sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1) + n, count: ({ a }) => Math.max(1, Math.round(a.length * Math.log2(a.length + 1) + a.length)) },
+  fast: { name: tr('Ask two neighbours', 'Do padosi se poocho'), big: 'O(n)', grow: (n) => 3 * n, count: ({ a }) => Math.max(1, 3 * a.length) },
+  why: tr('For short lists sorting is as fast. The difference grows with n.', 'Chhoti list mein sort utna hi tez. Farak n ke saath badhta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Contiguous Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Contiguous Array', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find the longest piece with as many zeros as ones.', 'Sabse lamba tukda dhoondo jisme zeros aur ones barabar hon.'),
+  idea: {
+    title: tr('Hiking up and down', 'Upar neeche chadhai'),
+    story: tr('Go for a hike: each 1 leads one step up, each 0 one step down. When are there as many ups as downs? When you are at the same height again! So write down for each height where you were there first. Whenever you reach a height that you know, the way since then has equal zeros and ones. The first place is best, because it gives the longest way.', 'Hike par chalo: har 1 ek step upar, har 0 ek step neeche. Upar aur neeche barabar kab? Jab phir usi height par ho! To har height ke liye likho wahan pehli baar kab the. Jab bhi jaani-pehchani height aaye, tab se ab tak zeros aur ones barabar. Pehli jagah best hai, sabse lamba raasta deti hai.'),
+    map: [[tr('Height', 'Height'), '<b class="ty">1 → +1, 0 → −1</b>'], [tr('First time at this height', 'Is height par pehli baar'), '<b class="ta">first.get(height)</b>'], [tr('Length of the way', 'Raaste ki length'), '<b class="tg">i - first</b>']],
+    trick: tr('Turn 0 into <b>−1</b>. Then "equally many" becomes "the sum is 0".', '0 ko <b>−1</b> banao. Phir "barabar" ka matlab "sum 0".'),
+    when: [tr('Equal numbers of two things', 'Do cheezein barabar'), tr('Longest piece with sum 0', 'Sum 0 wala sabse lamba tukda')],
+    trap: tr('forgetting that you <b>start at height 0</b>, before the first step.', 'bhoolna ki shuru mein hi <b>height 0</b> par ho, pehle step se pehle.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('First time here', 'Pehli baar yahan')], ['g', tr('Balanced way', 'Barabar raasta')]],
+  badge: (i) => ['LENGTH', i.a.length],
+  ask: tr('At which height are we after this step?', 'Is step ke baad kis height par hain?'),
+  inputs: [{ key: 'nums', label: tr('Zeros and ones (up to 14)', 'Zeros aur ones (14 tak)'), value: '1, 1, 0, 1, 0, 0, 0, 1, 0' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 14, 0, 1) }),
+  random: () => ({ nums: randList(rand(7, 11), 0, 1).join(', ') }),
+  cam: { yaw: -.06, pitch: .2 }, pace: 2300,
+  code: `
+int findMaxLength(int[] nums) {
+    Map<Integer, Integer> first = new HashMap<>(); //@init
+    first.put(0, -1);                            //@init
+    int height = 0, best = 0;                    //@init
+    for (int i = 0; i < nums.length; i++) {
+        height += nums[i] == 1 ? 1 : -1;         //@step
+        Integer at = first.putIfAbsent(height, i); //@look
+        if (at != null)                          //@known
+            best = Math.max(best, i - at);       //@known
+    }
+    return best;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, hs = [0]; a.forEach((v) => hs.push(hs.at(-1) + (v ? 1 : -1))); const lo = Math.min(...hs), hi = Math.max(...hs), g = fit(n + 1, 11.5, 1.1), u = Math.min(.65, 2.8 / Math.max(1, hi - lo)), first = new Map([[0, -1]]); let best = 0, win = null;
+    const px = (i) => X(i + 1, n + 1, g), py = (h) => 1 + (h - lo) * u;
+    const scene = (i, at, end) => { const upTo = i === undefined ? (end ? n - 1 : -1) : i; return [
+      ...times(n + 1, (k) => k - 1).filter((k) => k <= upTo).map((k) => { const f = first.get(hs[k + 1]) === k, inWay = at !== undefined && k > at && k <= i, w = end && win && k > win[0] && k <= win[1]; return Ball(`b${k}`, px(k), py(hs[k + 1]), 0, hs[k + 1], k === i ? 'y' : w ? 'g' : f ? 'a' : 'n', { w: Math.min(.6, g - .2), h: Math.min(.6, g - .2), d: .5, note: true, ...(k === i ? { tell: true } : inWay ? { told: 'g' } : {}) }); }),
+      ...times(n).filter((k) => k <= upTo).map((k) => Link(`l${k}`, `b${k - 1}`, `b${k}`, end && win && k > win[0] && k <= win[1] ? 'g' : 'm', { line: true, ...(k === i ? { tell: true } : {}), ...(at !== undefined && k > at ? { told: 'g' } : {}) })),
+      ...a.map((v, k) => Box(`a${k}`, px(k), 0, 1.6, v, k === i ? 'y' : end && win && k > win[0] && k <= win[1] ? 'g' : 'n', { w: g - .14, h: .45, d: .6, top: false, note: true, o: i !== undefined && k > i ? .5 : 1, ...(at !== undefined && k > at && k <= i ? { told: 'g' } : {}) })), at !== undefined && Link('same', `b${at}`, `b${i}`, 'g', { bend: .5, dash: true, line: true, tell: true }),
+      Text('b', -4.6, 3.6, -.4, `BEST ${best}`, 'g', { size: .42, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { height: 0, best: 0 }, l: 'init', c: 'n', t: tr('We start at height 0', 'Height 0 se shuru'), m: tr('1 leads up, 0 leads down.', '1 upar, 0 neeche.') });
+    a.forEach((v, i) => { const h = hs[i + 1], at = first.get(h), len = at === undefined ? 0 : i - at, more = len > best; const s = scene(i, at); if (more) { best = len; win = [at, i]; } S.push({ s, v: { i, height: h, best }, l: at === undefined ? ['step', 'look'] : ['step', 'look', 'known'], c: at === undefined ? 'a' : 'g', ...Pick(h, h + (v ? -2 : 2), hs[i]), t: at === undefined ? tr(`Height ${h} for the first time`, `Height ${h} pehli baar`) : tr(`Height ${h} again: length ${len}`, `Height ${h} phir: length ${len}`), m: at === undefined ? tr(`We note height ${h} at place ${i}.`, `Height ${h} jagah ${i} par note karo.`) : tr(`We were here ${at < 0 ? 'at the start' : `after place ${at}`}. ${len / 2} zero${len > 2 ? 's' : ''} and ${len / 2} one${len > 2 ? 's' : ''} since then.${more ? ' New best.' : ` The best stays ${best}.`}`, `Yahan ${at < 0 ? 'shuru mein' : `jagah ${at} ke baad`} the. Tab se ${len / 2} zeros aur ${len / 2} ones.${more ? ' Naya best.' : ` Best ${best} hi.`}`) }); if (at === undefined) first.set(h, i); });
+    S.push({ s: scene(undefined, undefined, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`The longest piece has length ${best}`, `Sabse lamba tukda ${best}`), m: best ? tr(`Places ${win[0] + 1} to ${win[1]}: start and end have the same height.`, `Jagah ${win[0] + 1} se ${win[1]}: start aur end ki height same.`) : tr('We never came back to a height.', 'Kisi height par wapas nahi aaye.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Check every piece', 'Har tukda check karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: tr('Remember the heights', 'Heights yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One step and one look per number.', 'Har number par ek step aur ek nazar.'),
+});
+</script>
+</body>
+</html>

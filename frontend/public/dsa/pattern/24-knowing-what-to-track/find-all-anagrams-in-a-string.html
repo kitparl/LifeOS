@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find All Anagrams in a String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find All Anagrams in a String', time: 'O(n)', space: 'O(1)',
+  problem: tr('At which places of s does a piece start that has exactly the letters of p, in any order?', 's mein kin jagahon se aisa tukda shuru hota hai jisme exactly p ke letters hon, kisi bhi order mein?'),
+  idea: {
+    title: tr('A window with a shopping list', 'Shopping list wali window'),
+    story: tr('The word p is a shopping list: two a, one b. Put a window over s that is exactly as wide as p. What lies in it is your basket. Is the basket exactly the list? Then note where it starts. Now move the window by one: one letter comes in on the right, one goes out on the left. All others stay, so you do not have to count them again.', 'Word p ek shopping list hai: do a, ek b. s par exactly p jitni window rakho. Jo andar hai woh tumhari tokri. Tokri exactly list jaisi? To start note karo. Ab window ek aage: ek letter right se andar, ek left se bahar. Baaki sab wahi, to dobara ginna nahi.'),
+    map: [[tr('Shopping list', 'Shopping list'), '<b class="ta">need[]</b>'], [tr('Basket', 'Tokri'), '<b class="ty">have[]</b>'], [tr('Both equal', 'Dono same'), '<b class="tg">out.add(start)</b>']],
+    trick: tr('The window has a <b>fixed width</b>. So "nothing missing" also means "nothing too much".', 'Window ki <b>width fixed</b> hai. To "kuch kam nahi" matlab "kuch zyada bhi nahi".'),
+    when: [tr('Pieces of fixed length', 'Fixed length ke tukde'), tr('Order inside does not matter', 'Andar ka order matter nahi')],
+    trap: tr('if p is <b>longer than s</b>, there is no window at all.', 'p <b>s se lamba</b> ho to koi window hi nahi.'),
+  },
+  legend: [['y', tr('Window', 'Window')], ['a', tr('List', 'List')], ['g', tr('Anagram', 'Anagram')]],
+  badge: (i) => ['LIST', i.p],
+  ask: tr('Is this window an anagram of p?', 'Kya yeh window p ka anagram hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 's', label: tr('Text s (up to 14)', 'Text s (14 tak)'), value: 'cbaebabacd' }, { key: 'p', label: tr('Word p (up to 6)', 'Word p (6 tak)'), value: 'abc' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 14), p: letters(r.p, 'Word', 1, 6) }),
+  random() { const p = ['ab', 'aab', 'abc'][rand(0, 2)]; return { p, s: times(rand(8, 11), () => 'aabbc'[rand(0, 4)]).join('') }; },
+  cam: { yaw: -.08, pitch: .28 }, pace: 2100,
+  code: `
+List<Integer> findAnagrams(String s, String p) {
+    int[] need = new int[26], have = new int[26]; //@init
+    for (char c : p.toCharArray()) need[c - 'a']++; //@init
+    List<Integer> out = new ArrayList<>();       //@init
+    for (int i = 0; i < s.length(); i++) {
+        have[s.charAt(i) - 'a']++;               //@in
+        int start = i - p.length() + 1;          //@in
+        if (start > 0) have[s.charAt(start - 1) - 'a']--; //@out
+        if (start >= 0 && Arrays.equals(need, have)) //@same
+            out.add(start);                      //@hit
+    }
+    return out;                                  //@done
+}`,
+  run({ s, p }) {
+    const S = [], n = s.length, m = p.length, g = fit(n, 11.4, 1.05), need = countOf(p), kinds = [...new Set([...p, ...s])].sort(), out = [], full = (c) => new Map(kinds.map((k) => [k, c.get(k) || 0])), most = m, L = full(need), tg = fit(kinds.length, 5.2, .8);
+    const scene = (a, ok) => { const H = a === undefined ? new Map(kinds.map((k) => [k, 0])) : full(countOf(s.slice(a, a + m))); return [
+      ...Tally('n', L, (k, j) => [j < 0 ? 'n' : 'a'], { x: -3, y: 1.35, z: -.6, gap: tg, most, high: 1.5 }), ...Tally('h', H, (k, j) => [j < 0 ? 'n' : 'y', j >= 0 ? { told: j < L.get(k) ? 'g' : 'r' } : H.get(k) < L.get(k) ? { told: 'r' } : {}], { x: 3, y: 1.35, z: -.6, gap: tg, most, high: 1.5 }), Text('tn', -3, 3.1, -.6, 'LIST', 'a', { size: .32, w: 1 }), Text('th', 3, 3.1, -.6, 'WINDOW', 'y', { size: .32, w: 1.4 }),
+      ...[...s].map((c, j) => { const inW = a !== undefined && j >= a && j < a + m; return Box(`s${j}`, X(j, n, g), 0, 1.5, c, inW ? 'y' : 'n', { w: g - .14, h: .6, d: .6, top: false, o: a === undefined || inW ? 1 : .5, ...(inW ? { told: ok ? 'g' : 'y' } : {}) }); }),
+      ...out.map((k) => Text(`o${k}`, X(k, n, g), .02, 2.35, `▲${k}`, 'g', { size: .34, w: .8 })),
+    ]; };
+    S.push({ s: scene(), v: { window: m }, l: 'init', c: 'n', t: tr(`The list needs ${m} letter${m > 1 ? 's' : ''}`, `List mein ${m} letters`), m: m > n ? tr('The text is shorter than that. No window fits.', 'Text usse chhota hai. Koi window fit nahi.') : tr(`So the window is ${m} wide. It starts on the left.`, `To window ${m} chaudi. Left se shuru.`) });
+    for (let a = 0; a + m <= n; a++) { const H = countOf(s.slice(a, a + m)), miss = kinds.find((k) => (H.get(k) || 0) < (L.get(k) || 0)), ok = !miss; S.push({ s: scene(a, ok), v: { start: a, window: s.slice(a, a + m) }, l: a ? ['in', 'out', 'same', ...(ok ? ['hit'] : [])] : ['in', 'same', ...(ok ? ['hit'] : [])], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`"${s.slice(a, a + m)}" is an anagram`, `"${s.slice(a, a + m)}" anagram hai`) : tr(`"${s.slice(a, a + m)}": ${miss} is missing`, `"${s.slice(a, a + m)}": ${miss} kam hai`), m: a ? tr(`${s[a + m - 1]} came in, ${s[a - 1]} went out.`, `${s[a + m - 1]} andar aaya, ${s[a - 1]} bahar gaya.`) : tr('This is the first full window.', 'Yeh pehli poori window hai.') }); if (ok) out.push(a); }
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: out.length ? 'g' : 'r', t: tr(`${out.length} place${out.length === 1 ? '' : 's'} found`, `${out.length} jagah mili`), m: tr('Only two letters changed at each move.', 'Har move par sirf do letters badle.') });
+    return S;
+  },
+  unit: tr('letters counted', 'letters gine'),
+  slow: { name: tr('Count each window anew', 'Har window dobara gino'), big: 'O(n · m)', grow: (n) => (n * n) / 4, count: ({ s, p }) => Math.max(1, (s.length - p.length + 1) * p.length) },
+  fast: { name: tr('One in, one out', 'Ek andar, ek bahar'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s, p }) => Math.max(1, 2 * s.length - p.length) },
+  why: tr('Comparing the counters costs 26 looks at most, a fixed number.', 'Counters compare karna max 26 nazar, fixed number.'),
+});
+</script>
+</body>
+</html>

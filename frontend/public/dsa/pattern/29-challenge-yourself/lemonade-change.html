@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lemonade Change · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Lemonade Change', time: 'O(n)', space: 'O(1)',
+  problem: tr('A lemonade costs 5. Customers pay one after the other with a 5, 10 or 20 note. You start without change. Can you give everybody the right change?', 'Lemonade 5 ka hai. Customers ek ke baad ek 5, 10 ya 20 ka note dete hain. Shuru mein change nahi. Kya sabko sahi change de sakte ho?'),
+  idea: {
+    title: tr('Keep your fives', 'Paanch ke note bachao'),
+    story: tr('Think of the cash box. For a 10 you must give back a 5, there is no choice. For a 20 you owe 15, and now you have a choice: 10 + 5, or three fives. Which is wiser? A ten can help <b>only</b> with a 20. A five helps with everybody. So get rid of the ten first, and keep the fives as long as you can. If even three fives are missing, nobody could have done it better.', 'Cash box socho. 10 par 5 wapas dena hi hai, choice nahi. 20 par 15 dena hai, ab choice hai: 10 + 5, ya teen 5. Kaunsa samajhdari? 10 ka note <b>sirf</b> 20 mein kaam aata hai. 5 ka sabmein. To pehle 10 nikaalo, 5 bachao. Teen 5 bhi na hon to koi bhi behtar nahi kar sakta tha.'),
+    map: [[tr('Pays with 5', '5 deta hai'), tr('<b class="ta">keep it</b>', '<b class="ta">rakh lo</b>')], [tr('Pays with 10', '10 deta hai'), tr('<b class="tb">give 5</b>', '<b class="tb">5 do</b>')], [tr('Pays with 20', '20 deta hai'), tr('<b class="tp">10 + 5</b>, else 5 + 5 + 5', '<b class="tp">10 + 5</b>, warna 5 + 5 + 5')]],
+    trick: tr('Give away the note that is <b>least useful</b> later.', 'Woh note do jo baad mein <b>sabse kam</b> kaam aaye.'),
+    when: [tr('One choice is never worse', 'Ek choice kabhi buri nahi'), tr('Decide at once, in order', 'Turant faisla, order mein')],
+    trap: tr('thinking of the <b>total</b> money. 20 in the box does not help if it is two tens.', '<b>total</b> paisa sochna. Box mein do 10 hon to 20 bhi kaam nahi aata.'),
+  },
+  legend: [['a', '5'], ['b', '10'], ['p', '20'], ['r', tr('Given back', 'Wapas diya')]],
+  badge: (i) => ['CUSTOMERS', i.a.length],
+  ask: tr('What change do we give?', 'Kya change denge?'),
+  inputs: [{ key: 'bills', label: tr('Notes 5, 10, 20 (1 to 12)', 'Notes 5, 10, 20 (1 se 12)'), value: '5, 5, 5, 10, 5, 20, 20, 10', wide: true }],
+  parse(r) { const a = ints(r.bills, 'Notes', 1, 12, 5, 20); if (a.some((x) => ![5, 10, 20].includes(x))) throw bad('Only notes of 5, 10 and 20.', 'Sirf 5, 10 aur 20 ke notes.'); return { a }; },
+  random() { return { bills: [5, 5, ...times(rand(5, 8), () => [5, 5, 10, 10, 20][rand(0, 4)])].join(', ') }; },
+  cam: { yaw: -.12, pitch: .24 }, pace: 2300,
+  code: `
+public boolean lemonadeChange(int[] bills) {
+    int five = 0, ten = 0;                //@start
+    for (int bill : bills) {
+        if (bill == 5) five++;            //@five
+        else if (bill == 10) {            //@ten
+            five--;                       //@ten
+            ten++;                        //@ten
+        } else if (ten > 0) {             //@best
+            ten--;                        //@best
+            five--;                       //@best
+        } else five -= 3;                 //@three
+        if (five < 0) return false;       //@fail
+    }
+    return true;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.5, 1.2), box = { 5: [], 10: [], 20: [] }, tone = { 5: 'a', 10: 'b', 20: 'p' }, at = { 5: -3.6, 10: -.9, 20: 1.8 };
+    const CH = [[tr('Nothing', 'Kuch nahi')], ['5'], ['10 + 5'], ['5 + 5 + 5'], [tr('Not possible', 'Mumkin nahi'), null, 'r']];
+    const scene = (k, o = {}) => [...times(n, (i) => Tile(`s${i}`, X(i, n, g), -1.9, g - .08, .9, i === k ? 'y' : 'n')), ...a.map((v, i) => { const col = [5, 10, 20].find((c) => box[c].includes(i)), out = o.back?.indexOf(i) ?? -1; if (out >= 0 && o.done) return Box(`v${i}`, 4.9, out * .5, .6, v, 'r', { w: 1.5, h: .42, d: .8, top: false }); if (col) return Box(`v${i}`, at[col], box[col].indexOf(i) * .5, .6, v, out >= 0 ? tone[v] : tone[v], { w: 1.9, h: .42, d: .8, top: false, ...(out >= 0 ? { told: 'r' } : {}) }); return i < k || o.gone?.has(i) ? null : Box(`v${i}`, X(i, n, g), 0, -1.9, v, i === k ? 'y' : tone[v], { w: g - .18, h: .62, d: .7, top: false, o: i === k || k < 0 ? 1 : .7 }); }), ...[5, 10, 20].map((c) => Tile(`t${c}`, at[c], .6, 2.3, 1.3, tone[c], { t: `NOTES OF ${c}` })), Tile('back', 4.9, .6, 1.9, 1.3, 'r', { t: 'GIVEN BACK' })];
+    const gone = new Set();
+    S.push({ s: scene(-1), v: { five: 0, ten: 0 }, l: 'start', c: 'n', t: tr('The cash box is empty', 'Cash box khaali hai'), m: tr('Notes that customers bring are all we can give back later.', 'Customers jo notes laate hain, wahi baad mein wapas de sakte hain.') });
+    for (let k = 0; k < n; k++) {
+      const x = a[k], f = box[5].length, t = box[10].length, kind = x === 5 ? 0 : x === 10 ? (f ? 1 : 4) : t && f ? 2 : f > 2 ? 3 : 4, back = [[], [5], [10, 5], [5, 5, 5], []][kind], left = { 5: [...box[5]], 10: [...box[10]] }, give = back.map((c) => left[c].pop());
+      const now = scene(k, { back: give, gone });
+      S.push({ s: now, v: { pays: x, five: f, ten: t }, e: x === 5 ? chip('5 − 5 = 0', 'a') : `${x} − 5 = ${chip(x - 5, 'r')}${back.length ? ` = ${back.map((c) => chip(c, tone[c])).join(' + ')}` : ''}`, l: kind === 4 ? 'fail' : ['five', 'ten', 'best', 'three'][kind], c: kind === 4 ? 'r' : 'g', ch: CH.filter((_, i) => i === kind || (x === 5 ? i < 2 : x === 10 ? i === 1 || i === 4 : i > 1)).slice(0, 4), p: CH.filter((_, i) => i === kind || (x === 5 ? i < 2 : x === 10 ? i === 1 || i === 4 : i > 1)).indexOf(CH[kind]), q: x === 5 ? tr('This customer pays with 5. What goes back?', 'Yeh customer 5 deta hai. Kya wapas?') : tr(`Pays with ${x}, we owe ${x - 5}. What is wise?`, `${x} deta hai, ${x - 5} wapas dena hai. Samajhdari kya?`), t: kind === 4 ? tr(`${x - 5} cannot be paid back`, `${x - 5} wapas nahi de sakte`) : kind ? tr(`Give back ${back.join(' + ')}`, `Wapas do ${back.join(' + ')}`) : tr('Exactly right, no change', 'Bilkul sahi, change nahi'), m: kind === 4 ? tr(`In the box: ${f} × 5 and ${t} × 10. We kept every five we could, so no other way helps.`, `Box mein: ${f} × 5 aur ${t} × 10. Har 5 bachaya tha, to koi aur tarika bhi nahi.`) : kind === 3 ? tr('There is no ten, so three fives must go.', '10 ka note nahi, to teen 5 dene padenge.') : kind === 2 ? tr('The ten goes first. It can only ever help with a 20.', 'Pehle 10 jayega. Woh sirf 20 mein kaam aata hai.') : kind ? tr('There is no other way to give back 5.', '5 wapas dene ka aur tarika nahi.') : tr('One more five in the box, that is always good.', 'Box mein ek aur 5, hamesha accha.') });
+      if (kind === 4) { S.push({ s: scene(k, { gone }), v: { answer: 'false' }, l: 'fail', c: 'r', t: tr(`Customer ${k + 1} gets no change: false`, `Customer ${k + 1} ko change nahi: false`), m: tr('Everybody before was served.', 'Usse pehle sabko mil gaya.') }); return S; }
+      back.forEach((c) => gone.add(box[c].pop())); box[x].push(k);
+    }
+    S.push({ s: scene(n, { gone }), v: { five: box[5].length, ten: box[10].length, answer: 'true' }, l: 'done', c: 'g', t: tr('Everybody got the right change: true', 'Sabko sahi change mila: true'), m: tr(`Left in the box: ${box[5].length} × 5, ${box[10].length} × 10, ${box[20].length} × 20.`, `Box mein bacha: ${box[5].length} × 5, ${box[10].length} × 10, ${box[20].length} × 20.`) });
+    return S;
+  },
+  unit: tr('decisions checked', 'faisle check kiye'),
+  slow: { name: tr('Try both ways for each 20', 'Har 20 par dono tarike'), big: 'O(2ⁿ)', grow: (n) => 2 ** (n / 2), count: ({ a }) => a.length * 2 ** a.filter((x) => x === 20).length },
+  fast: { name: tr('Always the ten first', 'Hamesha pehle 10'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One look at each customer, and only two counts to remember.', 'Har customer ek baar, sirf do counts yaad.'),
+});
+</script>
+</body>
+</html>

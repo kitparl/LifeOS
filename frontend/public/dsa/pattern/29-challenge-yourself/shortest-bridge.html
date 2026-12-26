@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Bridge · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Bridge', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('There are exactly two islands. How many water cells must become land at least to connect them?', 'Exactly do islands hain. Unhe jodne ko kam se kam kitne paani cells land banane honge?'),
+  idea: {
+    title: tr('Let one island grow', 'Ek island ko badhne do'),
+    story: tr('First you must know which land belongs to which island. Find any land cell and paint its whole island. Now let this painted island grow into the water, one ring at a time, like a wave. Ring 1 are all cells that need one filled cell, ring 2 need two. The first time the wave touches the <b>other</b> island, the number of rings so far is the shortest bridge.', 'Pehle jaano kaunsi land kis island ki. Koi land cell dhoondo aur uska poora island paint karo. Ab is island ko paani mein badhne do, ek baar mein ek ring, jaise lehar. Ring 1 matlab ek cell bharna, ring 2 matlab do. Lehar jab pehli baar <b>doosre</b> island ko chhue, tab tak ke rings hi sabse chhota bridge.'),
+    map: [[tr('Paint one island', 'Ek island paint'), '<b class="ta">DFS</b>'], [tr('Grow ring by ring', 'Ring by ring badho'), '<b class="ty">BFS</b>'], [tr('Touches the other', 'Doosre ko chhua'), tr('<b class="tg">number of rings</b>', '<b class="tg">rings ki ginti</b>')]],
+    trick: tr('All cells of the island start <b>at the same time</b>.', 'Island ke saare cells <b>ek saath</b> shuru karte hain.'),
+    when: [tr('Shortest way between two areas', 'Do areas ke beech sabse chhota raasta'), tr('Growing ring by ring', 'Ring by ring badhna')],
+    trap: tr('starting the wave from <b>one</b> cell only. The best bridge may begin elsewhere on the coast.', 'lehar sirf <b>ek</b> cell se shuru karna. Best bridge kinare par kahin aur se ho sakta hai.'),
+  },
+  legend: [['a', tr('First island', 'Pehla island')], ['b', tr('Second island', 'Doosra island')], ['y', tr('New ring', 'Nayi ring')], ['g', tr('Bridge', 'Bridge')]],
+  badge: (i) => ['GRID', `${i.g.length} × ${i.g.length}`],
+  ask: tr('Does the wave touch the other island now?', 'Kya lehar ab doosre island ko chhooti hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('Not yet', 'Abhi nahi'), null, 'y']],
+  inputs: [{ key: 'grid', label: tr('Square grid with 0 and 1, rows by commas (2 to 6)', 'Square grid 0 aur 1, rows comma se (2 se 6)'), value: '1 1 0 0 0, 1 0 0 0 0, 0 0 0 0 0, 0 0 0 0 1, 0 0 0 1 1', wide: true }],
+  parse(r) { const g = table(r.grid, 'Grid', 6, 6, 0, 1), n = g.length; if (n < 2 || g[0].length !== n) throw bad('The grid must be a square, 2 × 2 to 6 × 6.', 'Grid square hona chahiye, 2 × 2 se 6 × 6.'); const seen = new Set(); let k = 0; const go = (r, c) => { if (r < 0 || c < 0 || r >= n || c >= n || !g[r][c] || seen.has(r * n + c)) return false; seen.add(r * n + c); go(r + 1, c); go(r - 1, c); go(r, c + 1); go(r, c - 1); return true; }; times(n, (r) => times(n, (c) => { if (go(r, c)) k++; })); if (k !== 2) throw bad(`There must be exactly two islands. Here: ${k}.`, `Exactly do islands chahiye. Yahan: ${k}.`); return { g }; },
+  random() { const n = rand(5, 6), g = times(n, () => times(n, () => 0)); g[0][0] = 1; if (rand(0, 1)) g[0][1] = 1; if (rand(0, 1)) g[1][0] = 1; g[n - 1][n - 1] = 1; if (rand(0, 1)) g[n - 2][n - 1] = 1; if (rand(0, 1)) g[n - 1][n - 2] = 1; return { grid: g.map((r) => r.join(' ')).join(', ') }; },
+  cam: { yaw: -.16, pitch: .84 }, pace: 2300,
+  code: `
+public int shortestBridge(int[][] grid) {
+    int n = grid.length;
+    Queue<int[]> wave = new ArrayDeque<>();
+    for (int i = 0; wave.isEmpty(); i++)
+        paint(grid, i / n, i % n, wave);  //@paint
+    int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int ring = 0; ; ring++)          //@ring
+        for (int k = wave.size(); k > 0; k--) { //@ring
+            int[] q = wave.poll();
+            for (int[] d : dirs) {
+                int r = q[0] + d[0], c = q[1] + d[1];
+                if (r < 0 || c < 0 || r == n || c == n) continue;
+                if (grid[r][c] == 1) return ring; //@touch
+                if (grid[r][c] == 0) {    //@grow
+                    grid[r][c] = 2;       //@grow
+                    wave.add(new int[]{r, c}); //@grow
+                }
+            }
+        }
+}
+void paint(int[][] g, int r, int c, Queue<int[]> wave) {
+    if (r < 0 || c < 0 || r == g.length || c == g.length
+            || g[r][c] != 1) return;
+    g[r][c] = 2;                          //@paint
+    wave.add(new int[]{r, c});            //@paint
+    paint(g, r + 1, c, wave);
+    paint(g, r - 1, c, wave);
+    paint(g, r, c + 1, wave);
+    paint(g, r, c - 1, wave);
+}`,
+  run({ g }) {
+    const S = [], n = g.length, B = Board(n, n, { size: Math.min(1.15, 6 / n) }), near4 = (k) => { const r = Math.floor(k / n), c = k % n; return [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < n).map(([a, b]) => a * n + b); }, land = (k) => g[Math.floor(k / n)][k % n] === 1;
+    const first = times(n * n).find(land), one = new Set([first]); for (const k of one) for (const q of near4(k)) if (land(q)) one.add(q);
+    const ringOf = new Map([...one].map((k) => [k, 0])), from = new Map();
+    const scene = (o = {}) => B.cells((r, c) => { const k = r * n + c, ring = ringOf.get(k), isNew = o.fresh?.includes(k), t = one.has(k) || land(k) ? '' : ring && !isNew ? ring : ''; return [isNew ? ring : t, o.path?.includes(k) ? 'g' : one.has(k) ? (o.paint === false ? 'm' : 'a') : land(k) ? (o.paint === false ? 'm' : 'b') : isNew ? 'y' : ring ? 'p' : 'n', { h: land(k) ? .55 : .14, top: true, ...(o.touch === k ? { told: 'g' } : {}), ...(o.path && !o.path.includes(k) && !land(k) ? { o: .5 } : {}) }]; });
+    S.push({ s: scene({ paint: false }), v: { n }, l: 'paint', c: 'n', t: tr('Two islands in the water', 'Paani mein do islands'), m: tr('In the grid both are just ones. The code cannot tell them apart yet.', 'Grid mein dono sirf ones. Code abhi farak nahi kar sakta.') });
+    S.push({ s: scene(), v: { painted: one.size }, l: 'paint', c: 'a', ch: [], t: tr('Paint the first island completely', 'Pehla island poora paint karo'), m: tr(`${one.size} cell${one.size > 1 ? 's' : ''}. All of them are the start of the wave.`, `${one.size} cell. Sab lehar ki shuruaat hain.`) });
+    let line = [...one], ring = 0, hit = null, goal = null;
+    while (hit === null) { for (const k of line) for (const q of near4(k)) if (hit === null && land(q) && !one.has(q)) { hit = k; goal = q; } S.push({ s: scene({ fresh: ring ? line : [], ...(hit !== null ? { touch: goal } : {}) }), v: { ring, 'cells in it': line.length }, l: hit !== null ? 'touch' : ['ring', 'grow'], c: hit !== null ? 'g' : 'y', p: hit !== null ? 0 : 1, q: ring ? tr(`Ring ${ring} is filled. Does it touch the orange island?`, `Ring ${ring} bhar gayi. Kya orange island ko chhooti hai?`) : tr('Does the teal island touch the orange one already?', 'Kya teal island pehle se orange ko chhoota hai?'), t: hit !== null ? tr(`Ring ${ring} touches the other island`, `Ring ${ring} doosre island ko chhooti hai`) : tr(`Ring ${ring}: only water around`, `Ring ${ring}: charon taraf sirf paani`), m: hit !== null ? tr('No shorter bridge exists, or an earlier ring would have touched it.', 'Isse chhota bridge nahi, warna pehle ki ring chhoo leti.') : tr('Every free neighbour of this ring forms the next one.', 'Is ring ke har khaali padosi se agli ring banti hai.') }); if (hit !== null) break; ring++; const next = []; for (const k of line) for (const q of near4(k)) if (!land(q) && !ringOf.has(q)) { ringOf.set(q, ring); from.set(q, k); next.push(q); } line = next; }
+    const path = []; for (let k = hit; !one.has(k); k = from.get(k)) path.push(k);
+    S.push({ s: scene({ path }), v: { answer: ring }, l: 'touch', c: 'g', t: tr(`Bridge of ${ring} cell${ring > 1 ? 's' : ''}`, `${ring} cell ka bridge`), m: tr('Green: one shortest bridge, followed back from the touching cell.', 'Green: ek sabse chhota bridge, chhoone wale cell se peeche.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Distance of all land pairs', 'Saare land pairs ka distance'), big: 'O(n⁴)', grow: (n) => n ** 4 / 4, count: ({ g }) => { const l = g.flat().filter(Boolean).length; return Math.max(1, Math.floor((l * l) / 4)) * g.length; } },
+  fast: { name: tr('Paint, then one wave', 'Paint, phir ek lehar'), big: 'O(n²)', grow: (n) => 2 * n * n, count: ({ g }) => 2 * g.length ** 2 },
+  why: tr('Each cell is painted or flooded only once.', 'Har cell sirf ek baar paint ya flood hota hai.'),
+});
+</script>
+</body>
+</html>

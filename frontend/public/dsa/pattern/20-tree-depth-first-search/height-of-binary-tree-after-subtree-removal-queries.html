@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Height of Binary Tree After Subtree Removal Queries · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Height of Binary Tree After Subtree Removal Queries', time: 'O(n + q)', space: 'O(n)',
+  problem: tr('For each query cut off one subtree. How high is the rest? Then it is put back.', 'Har query mein ek subtree kaato. Baaki kitna ooncha? Phir wapas jodo.'),
+  idea: {
+    title: tr('Two photographers', 'Do photographers'),
+    story: tr('One photographer walks around the tree from left to right, one from right to left. Before each node both note the deepest point they have seen so far. When a node is cut off, the rest of the tree is exactly: the way down to it, all that lies left of it, all that lies right of it. The first one has seen the left part, the second one the right part. The larger note is the answer.', 'Ek photographer tree ke left se right chalta hai, doosra right se left. Har node se pehle dono likhte hain ki ab tak sabse gehra kitna dekha. Node kaato to bacha hua tree: us tak ka raasta, uske left ka sab, uske right ka sab. Pehle ne left dekha, doosre ne right. Bada note answer hai.'),
+    map: [[tr('Seen before v, from the left', 'v se pehle dekha, left se'), '<b class="ta">fromLeft</b>'], [tr('Seen before v, from the right', 'v se pehle dekha, right se'), '<b class="tb">fromRight</b>'], [tr('Height without v', 'v ke bina height'), '<b class="tg">max of both</b>']],
+    trick: tr('Write the note <b>before</b> you enter a node. Then nothing of its subtree is in it.', 'Node mein jaane se <b>pehle</b> note likho. Phir uske subtree ka kuch bhi usme nahi hota.'),
+    when: [tr('Everything except one part', 'Ek hisse ko chhod kar sab'), tr('Many questions, one tree', 'Kai sawal, ek tree'), tr('Best from the left and from the right', 'Left aur right se best')],
+    trap: tr('measuring the tree again for <b>each query</b>. With 10,000 queries that is far too slow.', '<b>har query</b> par tree dobara naapna. 10,000 queries mein bahut slow.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Already seen', 'Dekh liya')], ['r', tr('Cut off', 'Kaat diya')], ['g', tr('Deepest of the rest', 'Baaki mein sabse gehra')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('What is the note at the yellow node: the deepest level seen so far?', 'Peele node par note kya hai: ab tak ka sabse gehra level?'),
+  inputs: [{ key: 'root', label: tr('Tree with the values 1 to n (2 to 9 nodes)', '1 se n values wala tree (2 se 9 nodes)'), value: '5, 8, 9, 2, 1, 3, 7, 4, 6' }, { key: 'queries', label: tr('Nodes to cut (1 to 4, not the root)', 'Kaatne wale nodes (1 se 4, root nahi)'), value: '3, 2, 8' }],
+  parse(r) { const t = binary(r.root, 'Tree', 9, 1, 9), n = t.length; if (n < 2 || new Set(t.map((x) => x.v)).size < n || t.some((x) => x.v > n)) throw bad('Use at least 2 nodes with the values 1 to n, each once.', 'Kam se kam 2 nodes, values 1 se n, har ek ek baar.'); const q = ints(r.queries, 'queries', 1, 4, 1, n); if (q.includes(t[0].v)) throw bad('The root cannot be cut off.', 'Root ko nahi kaat sakte.'); return { t, q }; },
+  random() { const n = rand(6, 9), v = shuffle(times(n, (i) => i + 1)); let i = 0; const root = randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', '); return { root, queries: shuffle(v.slice(1)).slice(0, 3).join(', ') }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+int[] note = new int[100001];                    // per node value
+int deepest;
+
+int[] treeQueries(TreeNode root, int[] queries) {
+    walk(root, 0, true);                         //@left
+    deepest = 0;                                 //@right
+    walk(root, 0, false);                        //@right
+    int[] answer = new int[queries.length];
+    for (int i = 0; i < queries.length; i++)     //@ask
+        answer[i] = note[queries[i]];            //@ask
+    return answer;                               //@done
+}
+
+void walk(TreeNode node, int depth, boolean leftFirst) {
+    if (node == null) return;
+    note[node.val] = Math.max(note[node.val], deepest); //@left,right
+    deepest = Math.max(deepest, depth);          //@left,right
+    walk(leftFirst ? node.left : node.right, depth + 1, leftFirst);
+    walk(leftFirst ? node.right : node.left, depth + 1, leftFirst);
+}`,
+  run({ t, q }) {
+    const { S, add, skip } = Story(16), L = new Map(), R = new Map(); let seen = new Set();
+    const pass = (M, a, b, on) => { let deep = 0; const go = (n) => { if (!n) return; on?.(n, deep); M.set(n, deep); seen.add(n); deep = Math.max(deep, n.dep); go(n[a]); go(n[b]); }; go(t[0]); };
+    const scene = (now, look, side) => [...BinaryTree(t, (n) => look(n), (n) => [now?.cut?.includes(n) ? 'r' : 'm', now?.cut?.[0] === n ? { dash: true } : {}], 1.35, { y: .3 }), side && Text('side', 0, .1, 2, side, 'm', { size: .34, w: 5 })];
+    const both = (n) => `${L.get(n)} | ${R.get(n)}`;
+    S.push({ s: scene(null, () => ['n', { note: true }], 'WALK 1: LEFT SIDE FIRST'), v: { deepest: 0 }, l: 'left', c: 'n', t: tr('Walk 1 goes from left to right', 'Walk 1 left se right jati hai'), m: tr('Before we enter a node, we write down the deepest level that we have seen so far.', 'Node mein jaane se pehle likhte hain ki ab tak sabse gehra level kaunsa dekha.') });
+    pass(L, 'left', 'right', (n, deep) => { const had = new Set(seen), notes = new Map(L); add(() => ({ s: scene(null, (x) => [x === n ? 'y' : had.has(x) ? 'a' : 'n', { note: true, o: had.has(x) || x === n ? 1 : .55 }, notes.has(x) ? notes.get(x) : ''], 'WALK 1: LEFT SIDE FIRST'), v: { node: n.v, depth: n.dep, deepest: deep }, l: 'left', c: 'a', ...Guess(deep, n.dep, deep + 1), t: tr(`Note for ${n.v}: ${deep}`, `${n.v} ka note: ${deep}`), m: n.up ? tr(`Everything seen before ${n.v} reaches level ${deep}. The subtree of ${n.v} is not in it.`, `${n.v} se pehle jo dekha woh level ${deep} tak jata hai. ${n.v} ka subtree usme nahi hai.`) : tr('Nothing was seen before the root.', 'Root se pehle kuch nahi dekha.') })); });
+    skip(scene(null, (x) => ['a', { note: true }, L.get(x)], 'WALK 1: LEFT SIDE FIRST'), 'left'); seen = new Set(); pass(R, 'right', 'left');
+    S.push({ s: scene(null, (x) => ['a', { note: true }, both(x)], 'NOTE OF WALK 1 | NOTE OF WALK 2'), v: { deepest: Math.max(...t.map((n) => n.dep)) }, l: 'right', c: 'b', ch: [], t: tr('Walk 2 does the same from the right', 'Walk 2 wahi right se karti hai'), m: tr('Now each node has two notes: what lies left of it, and what lies right of it. The larger one counts.', 'Ab har node ke do notes hain: left mein kya hai, aur right mein kya. Bada wala ginta hai.') });
+    const ans = q.map((v) => { const n = t.find((x) => x.v === v), a = L.get(n), b = R.get(n), h = Math.max(a, b), cut = [], go = (x) => { if (x) { cut.push(x); go(x.left); go(x.right); } }; go(n); const far = t.find((x) => !cut.includes(x) && x.dep === h);
+      S.push({ s: scene({ cut }, (x) => [cut.includes(x) ? 'r' : 'n', { note: true, o: cut.includes(x) ? .4 : 1, ...(x === far ? { told: 'g' } : {}) }, x === n ? both(x) : ''], `CUT ${v}`), v: { cut: v, left: a, right: b }, e: `max(${chip(a, 'a')}, ${chip(b, 'b')}) = ${chip(h, 'g')}`, l: 'ask', c: 'g', q: tr(`Node ${v} is cut off. How high is the rest?`, `Node ${v} kaat diya. Baaki kitna ooncha?`), ...Guess(h, Math.min(a, b), h + 1), t: tr(`Without ${v} the height is ${h}`, `${v} ke bina height ${h}`), m: tr(`We only read the two notes. The deepest node that is left is ${far.v}.`, `Bas do notes padhe. Bacha hua sabse gehra node ${far.v} hai.`) }); return h; });
+    S.push({ s: scene(null, (x) => ['g', { note: true }, Math.max(L.get(x), R.get(x))], 'ANSWER FOR EACH NODE'), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('All queries answered', 'Saari queries ka answer mila'), m: tr('Two walks prepared the answers of all nodes. A query is just one look.', 'Do walks ne saare nodes ke answers taiyaar kiye. Query bas ek nazar hai.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Measure again for each query', 'Har query par dobara naapo'), big: 'O(n · q)', grow: (n) => n * n / 4, count: ({ t, q }) => t.length * q.length },
+  fast: { name: tr('Two walks with notes', 'Notes ke saath do walks'), big: 'O(n + q)', grow: (n) => 2.25 * n, count: ({ t, q }) => 2 * t.length + q.length },
+  why: tr('The work is done once before the queries. That pays off when many of them come.', 'Kaam queries se pehle ek baar hota hai. Zyada queries hon to bahut faayda.'),
+});
+</script>
+</body>
+</html>

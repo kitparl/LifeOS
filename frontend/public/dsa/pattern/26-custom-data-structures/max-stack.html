@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Max Stack · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Stack', time: 'O(log n) per call', space: 'O(n)',
+  problem: tr('A stack that can also show its largest number and take it out, even from the middle.', 'Ek stack jo apna sabse bada number dikha sake aur nikaal bhi sake, beech se bhi.'),
+  idea: {
+    title: tr('One card in two lists', 'Ek card do lists mein'),
+    story: tr('Each player has a number card. The same players stand in two lists: one by arrival, one by size. "Who came last?" The end of list one. "Who is the largest?" The end of list two. When someone leaves, strike the name out in both lists. If two are equally large, the one who came later counts as larger.', 'Har player ke paas ek number card. Wahi players do lists mein: ek aane ke order mein, ek size ke order mein. "Aakhri kaun aaya?" List ek ka end. "Sabse bada kaun?" List do ka end. Koi jaye to dono lists se naam kaato. Do barabar hon to baad mein aane wala bada maana jata hai.'),
+    map: [[tr('By arrival', 'Aane ka order'), '<b class="ta">byTime</b>'], [tr('By size', 'Size ka order'), '<b class="ty">byValue</b>'], [tr('Someone leaves', 'Koi jata hai'), tr('<b class="tr">delete in both</b>', '<b class="tr">dono se hatao</b>')]],
+    trick: tr('Give each number its <b>arrival number</b>. Then it can be found in both lists.', 'Har number ko <b>aane ka number</b> do. Phir dono lists mein mil jata hai.'),
+    when: [tr('Same data in two orders', 'Same data do orders mein'), tr('Remove the largest from the middle', 'Beech se sabse bada hatana')],
+    trap: tr('the trick of Min Stack is not enough here: after popMax the <b>notes above</b> would be wrong.', 'Min Stack wali trick yahan kaafi nahi: popMax ke baad <b>upar ki chits</b> galat hoti.'),
+  },
+  legend: [['a', tr('Stack: by arrival', 'Stack: aane ka order')], ['b', tr('By size', 'Size ka order')], ['y', tr('This one', 'Yeh wala')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Which number is returned?', 'Kaunsa number return hota hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: push x, pop, top, peekMax, popMax (up to 13)', 'Calls: push x, pop, top, peekMax, popMax (13 tak)'), value: 'push 5, push 9, push 2, push 9, push 4, peekMax, popMax, top, popMax, pop, peekMax', wide: true }],
+  parse(r) { const q = calls(r.ops, 13, { push: [(v) => int(v, 'x', -99, 99)], pop: [], top: [], peekMax: [], popMax: [] }); let n = 0, most = 0; for (const [o] of q) { if (o === 'push') most = Math.max(most, ++n); else if (!n) throw bad(`${o} needs at least one number on the stack.`, `${o} ke liye stack mein kam se kam ek number chahiye.`); else if (/^pop/.test(o)) n--; } if (most > 7) throw bad('At most 7 numbers at the same time.', 'Ek waqt mein zyada se zyada 7 numbers.'); return { q }; },
+  random() { const out = []; let n = 0; times(rand(9, 12), (i) => { const o = !n || i < 4 || (n < 6 && Math.random() < .25) ? 'push' : ['pop', 'top', 'peekMax', 'popMax', 'popMax'][rand(0, 4)]; if (o === 'push') { n++; out.push(`push ${rand(1, 12)}`); } else { if (/^pop/.test(o)) n--; out.push(o); } }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.12, pitch: .16 }, pace: 2400,
+  code: `
+class MaxStack {
+    int id = 0;   // arrival number, grows
+    TreeMap<Integer, Integer> byTime = new TreeMap<>(); //@init
+    TreeSet<int[]> byValue = new TreeSet<>((a, b) -> //@init
+        a[0] != b[0] ? Integer.compare(a[0], b[0]) : a[1] - b[1]);
+
+    public void push(int x) {
+        byTime.put(id, x);                       //@push
+        byValue.add(new int[]{x, id++});         //@push
+    }
+    public int pop() {
+        var last = byTime.pollLastEntry();       //@pop
+        byValue.remove(new int[]{last.getValue(), last.getKey()}); //@pop
+        return last.getValue();                  //@pop
+    }
+    public int top() {
+        return byTime.lastEntry().getValue();    //@top
+    }
+    public int peekMax() {
+        return byValue.last()[0];                //@peek
+    }
+    public int popMax() {
+        int[] max = byValue.pollLast();          //@popmax
+        byTime.remove(max[1]);                   //@popmax
+        return max[0];                           //@popmax
+    }
+}`,
+  run({ q }) {
+    const S = [], res = []; let st = [], id = 0, n = 0; const most = Math.max(5, ...q.map(([o]) => (o === 'push' ? ++n : /^pop/.test(o) ? n-- : n))), h = Math.min(.56, 3.3 / most), g = Math.min(1.1, 6.2 / most), bx = (i) => -.6 + i * g, sorted2 = (l) => [...l].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const scene = (o = {}) => { const by = sorted2(st); return [
+      Tile('st', -3.4, 0, 1.9, 1.1, 'n', { y: .96 }), Text('stt', -3.4, .5, .3, 'STACK', 'a', { size: .32 }), ...st.map(([k, v], i) => Box(`s${k}`, -3.4, 1 + i * h, 0, v, k === o.now ? (o.gone ? 'a' : 'y') : 'a', { w: 1.5, h: h - .05, d: .75, top: false, ...(k === o.now ? { told: o.gone ? 'r' : 'g' } : {}) })),
+      Tile('by', bx((most - 1) / 2), 0, most * g + .2, 1.1, 'n', { y: .96 }), Text('byt', bx((most - 1) / 2), .5, .3, 'BY SIZE →', 'b', { size: .32 }), ...by.map(([k, v], i) => Box(`b${k}`, bx(i), 1, 0, v, 'b', { w: g - .18, h: .75, d: .7, top: false, ...(k === o.now ? { told: o.gone ? 'r' : 'g' } : {}) })),
+      o.now !== undefined && st.some(([k]) => k === o.now) && Link('go', `s${o.now}`, `b${o.now}`, 'y', { bend: .8, tell: true }),
+      o.fresh !== undefined && Box(`s${id}`, -3.4, 1 + st.length * h, 0, o.fresh, 'g', { w: 1.5, h: h - .05, d: .75, top: false }), o.fresh !== undefined && Box(`b${id}`, bx(sorted2([...st, [id, o.fresh]]).findIndex((c) => c[0] === id)) - (st.length ? g / 2 : 0), 2.1, 0, o.fresh, 'g', { w: g - .18, h: .75, d: .7, top: false, tell: true }), ...Replies(res, { z: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { size: 0 }, l: 'init', c: 'n', t: tr('The same numbers in two orders', 'Wahi numbers, do orders'), m: tr('Left the pile as they came, right a row sorted by size.', 'Left mein aane ka dher, right mein size se sorted line.') });
+    for (const [o, v] of q) {
+      const by = sorted2(st), last = st.at(-1), max = by.at(-1);
+      if (o === 'push') { const smaller = st.filter((c) => c[1] <= v).length; S.push({ s: scene({ fresh: v }), v: { call: `push(${v})`, size: st.length + 1 }, l: 'push', c: 'y', ...(st.length ? Pick(smaller, smaller + 1, smaller ? smaller - 1 : 2) : { ch: [] }), q: tr(`How many numbers stand left of ${v} in the sorted row?`, `Sorted line mein ${v} ke left mein kitne numbers?`), t: tr(`${v} goes into both`, `${v} dono mein jata hai`), m: st.some((c) => c[1] === v) ? tr(`An equal ${v} is there. The new one stands right of it, so it leaves first.`, `Barabar ${v} pehle se hai. Naya uske right mein, to pehle jayega.`) : tr('On top of the pile, and at its sorted place in the row.', 'Dher ke upar, aur line mein apni sorted jagah par.') }); st = [...st, [id++, v]]; continue; }
+      const useMax = /Max/.test(o), c = useMax ? max : last, gone = /^pop/.test(o), wrong = useMax ? last[1] : max[1];
+      S.push({ s: scene({ now: c[0], gone }), v: { call: `${o}()`, result: c[1] }, l: { pop: 'pop', top: 'top', peekMax: 'peek', popMax: 'popmax' }[o], c: gone ? 'r' : 'g', ...(wrong !== c[1] ? Guess(c[1], wrong) : { ch: [] }), t: tr(`${o}() gives ${c[1]}`, `${o}() deta hai ${c[1]}`), m: !gone ? useMax ? tr('The right end of the sorted row.', 'Sorted line ka right end.') : tr('The top of the pile.', 'Dher ka top.') : useMax ? c === last ? tr('It lies on top, too. Removed from both.', 'Yeh dher mein bhi top par. Dono se hataya.') : tr('Taken out of the middle of the pile as well. The ones above sink down.', 'Dher ke beech se bhi nikaala. Upar wale neeche aate hain.') : tr('Taken off the pile, and from its place in the sorted row.', 'Dher se hataya, aur sorted line se bhi.') });
+      res.push(c[1]); if (gone) st = st.filter((x) => x !== c);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Both lists always hold the same', 'Dono lists mein hamesha wahi'), m: tr('Each question reads one end, each removal happens in both.', 'Har sawal ek end padhta hai, har removal dono mein.') });
+    return S;
+  },
+  unit: tr('numbers touched', 'numbers chhue'),
+  slow: { name: tr('Search the whole pile', 'Poora dher dhoondo'), big: 'O(n)', grow: (n) => n, count({ q }) { let n = 0, k = 0; q.forEach(([o]) => { if (o === 'push') n++; k += /Max/.test(o) ? 2 * n : 1; if (/^pop/.test(o)) n--; }); return k; } },
+  fast: { name: tr('Two sorted trees', 'Do sorted trees'), big: 'O(log n)', grow: (n) => 2 * Math.log2(n) + 1, count({ q }) { let n = 0, k = 0; q.forEach(([o]) => { if (o === 'push') n++; k += o === 'top' || o === 'peekMax' ? 1 : Math.ceil(Math.log2(n + 1)); if (/^pop/.test(o)) n--; }); return k; } },
+  why: tr('A balanced tree with 100,000 numbers is only about 17 levels deep.', '100,000 numbers ka balanced tree sirf karib 17 levels gehra.'),
+});
+</script>
+</body>
+</html>

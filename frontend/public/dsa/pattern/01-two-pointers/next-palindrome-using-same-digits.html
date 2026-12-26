@@ -41,6 +41,9 @@ String nextPalindrome(String num) {
     for (int k = 0; k < half; k++)
         a[a.length - 1 - k] = a[k];      //@mirror
     return new String(a);                //@done
+}
+void swap(char[] a, int i, int j) {
+    char t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ num }) {
     const S = [], n = num.length, h = n >> 1, a = [...num], ord = a.map((_, i) => i), G = 1.08; let i = h - 2, j = -1, piv = -1, stale = false, look = -1;

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flipping an Image · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flipping an Image', time: 'O(n²)', space: 'O(1)',
+  problem: tr('Mirror each row of a black and white picture, then turn 0 into 1 and 1 into 0.', 'Black and white picture ki har row ulti karo, phir 0 ko 1 aur 1 ko 0.'),
+  idea: {
+    title: tr('Two jobs in one look', 'Ek nazar mein do kaam'),
+    story: tr('Take the left and the right end of a row. Swap them and change both colours. Now look closely. If they are different, say 1 and 0, then swapping gives 0 and 1, and changing colours gives 1 and 0 again. Nothing happened! Only if both are equal, there is something to do: both change. So one comparison replaces both jobs.', 'Row ka left aur right end lo. Unhe swap karo aur dono ka color badlo. Ab dhyan se dekho. Alag hain, jaise 1 aur 0, to swap se 0 aur 1, aur color badalne se phir 1 aur 0. Kuch hua hi nahi! Sirf dono same hon tab kaam hai: dono badlo. To ek compare dono kaam karta hai.'),
+    map: [[tr('Two ends', 'Do ends'), '<b class="ty">l, r</b>'], [tr('Different', 'Alag'), tr('<b class="ta">leave them</b>', '<b class="ta">chhod do</b>')], [tr('Equal', 'Same'), tr('<b class="tg">flip both</b>', '<b class="tg">dono palto</b>')]],
+    trick: tr('Different ends: swap and flip <b>cancel each other</b>.', 'Alag ends: swap aur flip <b>ek doosre ko cancel</b> karte hain.'),
+    when: [tr('Mirror in place', 'Jagah par hi ulta karna'), tr('Two steps that can be one', 'Do steps jo ek ho sakte hain')],
+    trap: tr('flipping the <b>middle</b> one twice when l and r meet.', 'l aur r milne par <b>beech</b> wale ko do baar palatna.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Done', 'Ho gaya')], ['a', tr('1 not done yet', '1 abhi baaki')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g.length}`],
+  ask: tr('What do we do with these two?', 'In dono ka kya karein?'),
+  inputs: [{ key: 'image', label: tr('Square picture of 0 and 1, rows with commas (1 to 5)', '0 aur 1 ki square picture, rows comma se (1 se 5)'), value: '1 1 0 0, 1 0 0 1, 0 1 1 1, 1 0 1 0', wide: true }],
+  parse(r) { const g = table(r.image, 'Picture', 5, 5, 0, 1); if (g.length !== g[0].length) throw bad('The picture must be a square.', 'Picture square honi chahiye.'); return { g }; },
+  random() { const n = rand(3, 5); return { image: times(n, () => randList(n, 0, 1).join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .85 }, pace: 2100,
+  code: `
+public int[][] flipAndInvertImage(int[][] image) {
+    for (int[] row : image) {
+        int l = 0, r = row.length - 1;    //@row
+        while (l <= r) {
+            if (row[l] == row[r]) {       //@same
+                row[l] = 1 - row[l];      //@flip
+                row[r] = row[l];          //@flip
+            }                             //@keep
+            l++; r--;
+        }
+    }
+    return image;                         //@done
+}`,
+  run({ g }) {
+    const S = [], n = g.length, a = g.map((r) => [...r]), B = Board(n, n, { size: Math.min(1.1, 5.2 / n), z: .1 }), done = new Set();
+    const scene = (r, l, q) => [...B.cells((i, j) => { const on = i === r && (j === l || j === q); return [a[i][j], on ? 'y' : done.has(`${i}_${j}`) ? (a[i][j] ? 'g' : 'n') : a[i][j] ? 'a' : 'n', { h: a[i][j] ? .5 : .15, top: true, o: done.has(`${i}_${j}`) || on ? 1 : .6 }]; }), ...(r >= 0 && l < q ? [Link('go', `c${r}_${l}`, `c${r}_${q}`, 'y', { bend: .5, line: true })] : []), r >= 0 && Text('row', B.at(r, 0)[0] - 1.2, .1, B.at(r, 0)[1], `row ${r}`, 'y', { size: .34 })];
+    S.push({ s: scene(-1), v: { size: n }, l: 'row', c: 'n', t: tr('High means 1, flat means 0', 'Ooncha matlab 1, flat matlab 0'), m: tr('In each row we look at both ends and move towards the middle.', 'Har row mein dono ends dekhte hain aur beech ki taraf badhte hain.') });
+    for (let r = 0; r < n; r++) for (let l = 0, q = n - 1; l <= q; l++, q--) {
+      const x = a[r][l], y = a[r][q], same = x === y, mid = l === q;
+      S.push({ s: scene(r, l, q), v: { row: r, l, r: q, values: `${x}, ${y}` }, l: same ? ['same', 'flip'] : ['same', 'keep'], c: same ? 'g' : 'n', ch: [[tr('Flip', 'Palto')], [tr('Leave them', 'Chhod do')]], p: same ? 0 : 1, t: mid ? tr(`Middle: ${x} becomes ${1 - x}`, `Beech: ${x} se ${1 - x}`) : same ? tr(`Both are ${x}: make both ${1 - x}`, `Dono ${x}: dono ${1 - x} karo`) : tr('Different: nothing to do', 'Alag: kuch nahi karna'), m: mid ? tr('It is its own mirror partner, so it is only flipped, once.', 'Yeh khud apna mirror partner, to sirf ek baar palta.') : same ? tr('Swapping equal ones changes nothing, so only the colour change remains.', 'Same ko swap karne se kuch nahi badalta, to sirf color badalna bacha.') : tr(`Swap gives ${y}, ${x}. Flip gives ${1 - y}, ${1 - x}. That is what we had.`, `Swap se ${y}, ${x}. Flip se ${1 - y}, ${1 - x}. Wahi jo pehle tha.`) });
+      if (same) { a[r][l] = 1 - x; a[r][q] = 1 - x; } done.add(`${r}_${l}`).add(`${r}_${q}`);
+    }
+    S.push({ s: scene(-1), v: { answer: JSON.stringify(a) }, l: 'done', c: 'g', t: tr('Mirrored and flipped', 'Ulti bhi, palti bhi'), m: tr('Each cell was looked at once and no second picture was needed.', 'Har cell ek baar dekha, doosri picture nahi lagi.') });
+    return S;
+  },
+  unit: tr('cells handled', 'cells'),
+  slow: { name: tr('Mirror all, then flip all', 'Pehle sab ulta, phir sab palto'), big: 'O(2 n²)', grow: (n) => 2 * n * n, count: ({ g }) => 2 * g.length ** 2 },
+  fast: { name: tr('Compare the ends', 'Ends compare karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ g }) => g.length * Math.ceil(g.length / 2) },
+  why: tr('One look decides about two cells at once.', 'Ek nazar do cells ka faisla karti hai.'),
+});
+</script>
+</body>
+</html>

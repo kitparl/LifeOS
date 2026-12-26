@@ -57,7 +57,7 @@ int findRotateSteps(String ring, String key) {
         ...[...a].map((x, i) => Ball(`r${i}`, at(i)[0], 0, at(i)[1], x, i === p ? 'y' : end && C.at(-1).get(i) === b ? 'g' : old.has(i) && !end ? 'b' : done.includes(i) ? 'a' : 'n', { w: 1, h: 1, note: true, o: i === p || old.has(i) || done.includes(i) || end || k < 0 ? 1 : .5, ...(i === q && q !== p ? { told: 'g' } : {}) })),
         ...[...a].map((_, i) => Link(`e${i}`, `r${i}`, `r${(i + 1) % n}`, 'm', { line: true, fade: .5 })), Text('top', at(0)[0], .1, at(0)[1] + .95, 'START', 'p', { size: .36 }),
         ...(way.length > 1 ? way.slice(1).map((w, i) => Link(`w${i}`, `r${way[i]}`, `r${w}`, 'g', { flow: true, tell: true, bend: .35 })) : []),
-        ...[...old].filter(() => !end).map(([i, v]) => Text(`c${i}`, at(i)[0] - .1, .85, at(i)[1], v, 'b', { size: .5 })), ...(end ? [...C.at(-1)] : done.map((i) => [i, now.get(i)])).map(([i, v]) => Text(`d${i}`, at(i)[0] + .1, .85, at(i)[1], v, 'g', { size: .5 })),
+        ...[...old].filter(() => !end).map(([i, v]) => Text(`c${i}`, at(i)[0] - .32, .85, at(i)[1], v, 'b', { size: .5 })), ...(end ? [...C.at(-1)] : done.map((i) => [i, now.get(i)])).map(([i, v]) => Text(`d${i}`, at(i)[0] + .32, .85, at(i)[1], v, 'g', { size: .5 })),
         p != null && Text('new', at(p)[0] + .75, .85, at(p)[1], C[k + 1].get(p), 'g', { size: .75, tell: true }),
         ...[...key].map((c, i) => Box(`k${i}`, X0 + 2 + X(i, key.length, .95), 0, 0, c, i === k ? 'y' : i < k || end ? 'g' : 'n', { w: .84, h: .5, d: .8, note: true })), Text('kt', X0 + 2, .1, -1.1, 'KEY', 'm', { size: .42 }),
       ]; };

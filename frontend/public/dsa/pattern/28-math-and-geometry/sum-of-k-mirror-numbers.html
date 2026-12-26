@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of k-Mirror Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of k-Mirror Numbers', time: 'O(tried · digits)', space: 'O(digits)',
+  problem: tr('A k-mirror number is a palindrome in base 10 and also in base k. Add up the n smallest ones.', 'k-mirror number base 10 mein bhi palindrome hai aur base k mein bhi. n sabse chhote jodo.'),
+  idea: {
+    title: tr('Build palindromes, do not search them', 'Palindrome banao, dhoondo mat'),
+    story: tr('Few numbers are palindromes, so do not test all of them. Build them: take a half like 31 and mirror it. Without repeating the middle you get 313, with it 3113. If you do this for all halves of one length, first odd then even, they come out in <b>rising order</b>. Only one test is left: write the number in base k, and look whether it is a palindrome there, too.', 'Bahut kam numbers palindrome hain, to sabko test mat karo. Banao: 31 jaisa half lo aur mirror karo. Beech repeat kiye bina 313, repeat karke 3113. Ek length ke saare halves, pehle odd phir even, to numbers <b>badhte order</b> mein nikalte hain. Bas ek test: number base k mein likho, dekho wahan bhi palindrome hai ya nahi.'),
+    map: [[tr('Half', 'Half'), '<b class="ta">31</b>'], [tr('Mirror it', 'Mirror karo'), '<b class="ty">313, 3113</b>'], [tr('Test in base k', 'Base k mein test'), '<b class="tg">1001 ✓</b>']],
+    trick: tr('Six digits: 900 palindromes instead of <b>900,000</b> numbers.', 'Chhe digits: 900 palindromes, <b>900,000</b> numbers nahi.'),
+    when: [tr('Two conditions, one is rare', 'Do conditions, ek rare'), tr('Produce candidates in order', 'Candidates order mein banana')],
+    trap: tr('all <b>even</b> lengths after all odd ones. The order must be 1, 2, 3, 4 digits.', 'saari <b>even</b> lengths odd ke baad. Order 1, 2, 3, 4 digits hona chahiye.'),
+  },
+  legend: [['a', tr('The half', 'Half')], ['b', tr('Mirrored', 'Mirror kiya')], ['g', tr('k-mirror number', 'k-mirror number')], ['r', tr('Does not fit', 'Match nahi')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Is it a palindrome in base k, too?', 'Kya base k mein bhi palindrome hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'r']],
+  inputs: [{ key: 'k', label: tr('Base k (2 to 9)', 'Base k (2 se 9)'), value: '2' }, { key: 'n', label: tr('How many n (1 to 9)', 'Kitne n (1 se 9)'), value: '7' }],
+  parse(r) { return { k: int(r.k, 'k', 2, 9), n: int(r.n, 'n', 1, 9) }; },
+  random() { return { k: String(rand(2, 9)), n: String(rand(4, 9)) }; },
+  cam: { yaw: -.06, pitch: .12 }, pace: 2100,
+  code: `
+public long kMirror(int k, int n) {
+    long sum = 0;
+    for (long lo = 1; ; lo *= 10)
+        for (int odd = 1; odd >= 0; odd--) //@order
+            for (long half = lo; half < lo * 10; half++) {
+                long p = mirror(half, odd == 1); //@build
+                if (!isMirror(p, k)) continue; //@test
+                sum += p;                 //@add
+                if (--n == 0) return sum; //@add
+            }
+}
+private long mirror(long half, boolean odd) {
+    long p = half;
+    for (long h = odd ? half / 10 : half; h > 0; h /= 10) //@build
+        p = p * 10 + h % 10;              //@build
+    return p;
+}
+private boolean isMirror(long p, int k) {
+    long back = 0;
+    for (long x = p; x > 0; x /= k)       //@test
+        back = back * k + x % k;          //@test
+    return back == p;                     //@test
+}`,
+  run({ k, n }) {
+    const S = [], T = Story(20), found = []; let sum = 0, skipped = 0, tried = 0;
+    const scene = (o = {}) => { const { p, half, ok } = o, d = p ? [...String(p)] : [], b = p ? [...p.toString(k)] : [], g10 = 1, gk = fit(Math.max(1, b.length), 9, .95), bad = b.findIndex((c, i) => c !== b[b.length - 1 - i]); return [
+      ...d.map((c, i) => Box(`d${i}`, X(i, d.length, g10), 3, 0, c, i < half ? 'a' : 'b', { w: .86, h: .68, d: .5, top: false })), ...b.map((c, i) => Box(`k${i}`, X(i, b.length, gk), 1.75, 0, c, 'n', { w: gk - .1, h: .62, d: .5, top: false, told: ok ? 'g' : i === bad || i === b.length - 1 - bad ? 'r' : 'n' })), p && Text('t10', -5, 3.15, 0, 'base 10', 'm', { size: .36 }), p && Text('tk', -5, 1.9, 0, `base ${k}`, 'm', { size: .36 }),
+      ...found.map((v, i) => Box(`f${i}`, X(i, Math.max(found.length, 5), 1.15), .3, 0, v, 'g', { w: 1.05, h: .6, d: .5, top: false, ...(i === found.length - 1 && ok && !o.end ? { tell: true } : {}) }))]; };
+    S.push({ s: scene({ p: 313, half: 2, ok: k === 2 }), v: { k, n }, l: 'build', c: 'n', t: tr('For example: the half 31 gives 313', 'Jaise: half 31 deta hai 313'), m: tr(`Below it in base ${k}. It must be a mirror there, too.`, `Neeche base ${k} mein. Wahan bhi mirror hona chahiye.`) });
+    const pal = (s) => s === [...s].reverse().join('');
+    outer: for (let lo = 1; ; lo *= 10) for (const odd of [true, false]) for (let h = lo; h < lo * 10; h++) {
+      const s = String(h), p = Number(s + [...s].reverse().join('').slice(odd ? 1 : 0)), base = p.toString(k), ok = pal(base); tried++;
+      if (!ok && (skipped++, p > 99 || skipped % 4 !== 1)) continue;
+      const was = skipped; if (ok) { found.push(p); sum += p; skipped = 0; }
+      const snap = scene({ p, half: s.length, ok }), total = sum, cnt = found.length;
+      T.add(() => ({ s: snap, v: { number: p, [`base ${k}`]: base, found: `${cnt} / ${n}`, sum: total }, l: ok ? ['build', 'test', 'add'] : p < 100 && p > 9 ? ['order', 'build', 'test'] : ['build', 'test'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, q: tr(`${p} is ${base} in base ${k}. A palindrome, too?`, `${p} base ${k} mein ${base}. Yeh bhi palindrome?`), t: ok ? tr(`${p}: mirror number ${cnt}`, `${p}: mirror number ${cnt} mila`) : tr(`${p} does not work`, `${p} nahi chalega`), m: ok ? (was > 1 ? tr(`Before it ${was} palindromes failed. Sum: ${total}.`, `Isse pehle ${was} palindromes fail hue. Sum: ${total}.`) : tr(`The sum is ${total} now.`, `Sum ab ${total} hai.`)) : tr('A palindrome in base 10 only.', 'Sirf base 10 mein palindrome.') }));
+      if (found.length === n) break outer;
+    }
+    T.skip(scene({ end: true, ok: true }), 'test'); S.push(...T.S);
+    S.push({ s: scene({ end: true, ok: true }), v: { tried, answer: sum }, l: 'add', c: 'g', t: tr(`Sum of the ${n} smallest: ${sum}`, `${n} sabse chhote ka sum: ${sum}`), m: tr(`Only ${tried} numbers were tested, not ${found.at(-1)}.`, `Sirf ${tried} numbers test hue, ${found.at(-1)} nahi.`) });
+    return S;
+  },
+  unit: tr('numbers tested', 'numbers test'),
+  slow: { name: tr('Test every number', 'Har number test'), big: 'O(largest)', grow: (n) => n * n, count({ k, n }) { let c = 0; for (let v = 1; ; v++) { const p = (s) => s === [...s].reverse().join(''); if (p(String(v)) && p(v.toString(k)) && ++c === n) return v; } } },
+  fast: { name: tr('Build palindromes', 'Palindromes banao'), big: 'O(√largest)', grow: (n) => 2 * n, count({ k, n }) { let c = 0, t = 0; for (let v = 1; ; v++) { const p = (s) => s === [...s].reverse().join(''); if (p(String(v))) { t++; if (p(v.toString(k)) && ++c === n) return t; } } } },
+  why: tr('The half has only half the digits, so only a square root of all numbers is tried.', 'Half mein aadhe digits, to saare numbers ka sirf square root try hota hai.'),
+});
+</script>
+</body>
+</html>

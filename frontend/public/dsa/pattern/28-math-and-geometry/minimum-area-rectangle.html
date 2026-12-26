@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Area Rectangle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Area Rectangle', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Which four points form the smallest rectangle with straight sides? Give its area, or 0.', 'Kaunse chaar points sabse chhota seedha rectangle banate hain? Uska area do, ya 0.'),
+  idea: {
+    title: tr('Two corners are enough', 'Do corners kaafi hain'),
+    story: tr('You hold two opposite corners of a picture frame. Then you know exactly where the other two must be: one shares its x with the first and its y with the second, the other the opposite. So you need not try four points. Take each pair as opposite corners, and just ask a set: are the other two there?', 'Photo frame ke do opposite corners pakdo. Phir baaki do kahan honge pakka pata hai: ek ka x pehle wala aur y doosre wala, doosre ka ulta. To chaar points try nahi karne. Har jodi ko opposite corners maano, aur set se poocho: baaki do hain kya?'),
+    map: [[tr('Opposite corners', 'Opposite corners'), '<b class="ty">(x1, y1), (x2, y2)</b>'], [tr('The other two', 'Baaki do'), '<b class="ta">(x1, y2), (x2, y1)</b>'], [tr('Are they there?', 'Hain kya?'), '<b class="tg">set.contains</b>']],
+    trick: tr('The <b>diagonal</b> fixes the whole rectangle.', '<b>Diagonal</b> poora rectangle tay karta hai.'),
+    when: [tr('Straight rectangles from points', 'Points se seedhe rectangles'), tr('Two known parts give the rest', 'Do parts se baaki mil jaye')],
+    trap: tr('pairs with the <b>same x or y</b>. They are a side, not a diagonal: area 0.', '<b>same x ya y</b> wali jodi. Woh side hai, diagonal nahi: area 0.'),
+  },
+  legend: [['y', tr('Diagonal', 'Diagonal')], ['a', tr('Other corners', 'Baaki corners')], ['g', tr('Smallest so far', 'Ab tak sabse chhota')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('Are the other two corners there?', 'Kya baaki do corners hain?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 8, up to 20)', 'Points x y (1 se 8, 20 tak)'), value: '1 1, 1 3, 3 1, 3 3, 6 1, 6 3, 4 2', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 8, 0, 20) }; },
+  random() { const x = shuffle([1, 2, 4, 5, 7, 8]).slice(0, 3), y = shuffle([1, 2, 3, 5]).slice(0, 2); return { points: shuffle([...new Set([...x.flatMap((a) => y.map((b) => `${a} ${b}`)), `${rand(1, 8)} ${rand(1, 5)}`])]).slice(0, 7).join(', ') }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2100,
+  code: `
+public int minAreaRect(int[][] points) {
+    Set<Integer> set = new HashSet<>();
+    for (int[] p : points) set.add(p[0] * 40001 + p[1]); //@set
+    int best = Integer.MAX_VALUE;
+    for (int[] a : points)
+        for (int[] b : points) {
+            if (a[0] >= b[0] || a[1] == b[1]) continue; //@pair
+            if (set.contains(a[0] * 40001 + b[1]) //@ask
+             && set.contains(b[0] * 40001 + a[1])) //@ask
+                best = Math.min(best, (b[0] - a[0]) //@area
+                    * Math.abs(b[1] - a[1])); //@area
+        }
+    return best == Integer.MAX_VALUE ? 0 : best; //@done
+}`,
+  run({ p }) {
+    const T = Story(20), P = Plane([...p, [0, 0]]), has = (x, y) => p.some((q) => q[0] === x && q[1] === y); let best = 0, win = null;
+    const scene = (o = {}) => { const box = (id, a, b, c, op) => P.rect(id, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), c, op); return [
+      ...P.grid, win && box('win', ...win, 'g', { o: .28 }), o.a && P.line('di', o.a, o.b, 'y'), o.a && box('box', o.a, o.b, 'y', { o: .18, tell: true }), ...(o.a ? [[o.a[0], o.b[1]], [o.b[0], o.a[1]]].map((c, i) => (has(...c) ? null : P.dot(`no${i}`, c, '?', 'r', { o: .5 }))) : []),
+      ...p.map((q, i) => { const main = o.a && (q === o.a || q === o.b), other = o.a && ((q[0] === o.a[0] && q[1] === o.b[1]) || (q[0] === o.b[0] && q[1] === o.a[1])); return P.dot(`p${i}`, q, null, main ? 'y' : o.done && win && [win[0][0], win[1][0]].includes(q[0]) && [win[0][1], win[1][1]].includes(q[1]) ? 'g' : 'n', { sub: q.join(', '), ...(other ? { told: 'a' } : {}) }); }),
+    ]; };
+    T.S.push({ s: scene(), v: { points: p.length }, l: 'set', c: 'n', t: tr('All points go into a set', 'Saare points set mein'), m: tr('Then "is there a point at (x, y)?" takes only one look.', 'Phir "(x, y) par point hai?" ek hi nazar mein.') });
+    for (const a of p) for (const b of p) {
+      if (a[0] >= b[0] || a[1] === b[1]) continue;
+      const c = [a[0], b[1]], d = [b[0], a[1]], miss = [c, d].filter((q) => !has(...q)), area = (b[0] - a[0]) * Math.abs(b[1] - a[1]), ok = !miss.length, better = ok && (!best || area < best), old = best;
+      T.add(() => ({ s: scene({ a, b }), v: { corners: `${a.join(',')} | ${b.join(',')}`, area: ok ? area : '–', best: better ? area : old || '–' }, l: ok ? ['pair', 'ask', 'area'] : ['pair', 'ask'], c: better ? 'g' : ok ? 'a' : 'r', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: ok ? 0 : 1, t: ok ? tr(`Both there: ${b[0] - a[0]} × ${Math.abs(b[1] - a[1])} = ${area}`, `Dono hain: ${b[0] - a[0]} × ${Math.abs(b[1] - a[1])} = ${area}`) : tr(`Nothing at (${miss[0].join(', ')})`, `(${miss[0].join(', ')}) par kuch nahi`), m: ok ? better ? tr('The smallest rectangle so far.', 'Ab tak ka sabse chhota rectangle.') : tr(`Not smaller than ${old}.`, `${old} se chhota nahi.`) : tr('One missing corner is enough: no rectangle.', 'Ek corner gayab, bas: rectangle nahi.') }));
+      if (better) { best = area; win = [a, b]; }
+    }
+    T.skip(scene(), 'pair');
+    T.S.push({ s: scene({ done: true }), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`Smallest area: ${best}`, `Sabse chhota area: ${best}`) : tr('No rectangle at all: 0', 'Koi rectangle nahi: 0'), m: tr('Each pair was asked once. Three or four points never had to be tried.', 'Har jodi ek baar. Teen ya chaar points kabhi try nahi kiye.') });
+    return T.S;
+  },
+  unit: tr('groups tried', 'groups try kiye'),
+  slow: { name: tr('Try four points each', 'Chaar chaar points'), big: 'O(n⁴)', grow: (n) => n ** 4 / 24, count: ({ p: { length: n } }) => Math.max(1, (n * (n - 1) * (n - 2) * (n - 3)) / 24) },
+  fast: { name: tr('Diagonals and a set', 'Diagonals aur set'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ p: { length: n } }) => Math.max(1, (n * (n - 1)) / 2) },
+  why: tr('For 500 points: 125,000 pairs instead of 2.5 billion groups of four.', '500 points: 125,000 jodiyan, 2.5 arab chaar ke groups ke bajay.'),
+});
+</script>
+</body>
+</html>

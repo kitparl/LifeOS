@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Visible People in a Queue · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Visible People in a Queue', time: 'O(n)', space: 'O(n)',
+  problem: tr('People stand in a line and look to the right. How many can each one see?', 'Log line mein khade hain aur right dekhte hain. Har ek kitnon ko dekh sakta hai?'),
+  idea: {
+    title: tr('Hidden behind big shoulders', 'Bade kandhon ke peeche chhupe'),
+    story: tr('Start at the right end, where nobody stands in front. Keep the people who can still be seen from the left. A new person looks along them: first the short ones, one after the other, each a bit taller. The first one who is taller than me I can see too, but nobody behind. And all the short ones I just saw are now hidden behind me for everybody further left. So they can go.', 'Right end se shuru karo, jahan saamne koi nahi. Un logon ko rakho jo left se abhi dikh sakte hain. Naya insaan unhe dekhta hai: pehle chhote, ek ek karke, har agla thoda lamba. Pehla jo mujhse lamba hai woh bhi dikhta hai, par uske peeche koi nahi. Aur jo chhote maine dekhe woh left walon ke liye ab mere peeche chhup gaye. Unhe hata do.'),
+    map: [[tr('Still visible people', 'Abhi dikhne wale log'), '<b class="ta">stack</b>'], [tr('Shorter than me', 'Mujhse chhota'), tr('<b class="tg">seen +1, pop</b>', '<b class="tg">dikha +1, pop</b>')], [tr('First taller one', 'Pehla lamba'), tr('<b class="tb">seen +1, stop</b>', '<b class="tb">dikha +1, ruko</b>')]],
+    trick: tr('Go <b>from right to left</b>. Then everybody you may look at is already in the stack.', '<b>Right se left</b> jao. Phir jise dekh sakte ho woh pehle se stack mein hai.'),
+    when: [tr('Who can see whom?', 'Kaun kisko dekh sakta hai?'), tr('Tall ones hide the small ones', 'Lambe chhoton ko chhupate hain'), tr('Next bigger element, with a count', 'Agla bada element, ginti ke saath')],
+    trap: tr('forgetting the <b>+1 for the taller one</b> at the end. You cannot look past them, but you do see them.', 'end mein <b>lambe wale ka +1</b> bhoolna. Uske paar nahi dekh sakte, par woh khud dikhta hai.'),
+  },
+  legend: [['y', tr('Looks to the right', 'Right dekhta hai')], ['g', tr('Is seen', 'Dikhta hai')], ['a', tr('Still visible', 'Abhi dikh sakta hai')]],
+  badge: (i) => ['PEOPLE', i.a.length],
+  ask: tr('How many people does the yellow one see?', 'Peela kitne logon ko dekhta hai?'),
+  inputs: [{ key: 'heights', label: tr('Different heights (1 to 10)', 'Alag alag heights (1 se 10)'), value: '10, 6, 8, 5, 11, 9' }],
+  parse(r) { const a = ints(r.heights, 'heights', 1, 10, 1, 100000); if (new Set(a).size < a.length) throw bad('All heights must be different.', 'Saari heights alag honi chahiye.'); return { a }; },
+  random() { const n = rand(6, 9); return { heights: shuffle(times(14, (i) => i + 1)).slice(0, n).join(', ') }; },
+  cam: { yaw: -.1, pitch: .34 }, pace: 2400,
+  code: `
+int[] canSeePersonsCount(int[] heights) {
+    int n = heights.length;
+    int[] seen = new int[n];                   //@init
+    Deque<Integer> stack = new ArrayDeque<>(); //@init
+    for (int i = n - 1; i >= 0; i--) {
+        while (!stack.isEmpty()                //@small
+                && stack.peek() < heights[i]) { //@small
+            stack.pop();                       //@small
+            seen[i]++;                         //@small
+        }
+        if (!stack.isEmpty()) seen[i]++;       //@tall
+        stack.push(heights[i]);                //@add
+    }
+    return seen;                               //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, st = [], ans = Array(n).fill(null), g = fit(n, 9, 1.2), x = (i) => -1.2 + X(i, n, g), top = Math.max(...a), h = (i) => .5 + (a[i] / top) * 2.3;
+    const scene = (now, small = [], tall) => [
+      ...Bars('b', a, (_, i) => [i === now ? 'y' : st.includes(i) ? 'a' : 'n', { o: now != null && i < now ? .4 : st.includes(i) || i === now || now == null ? 1 : .3, ...(small.includes(i) || i === tall ? { told: 'g' } : {}) }], { x: -1.2, width: 9, idx: false }),
+      ...a.map((_, i) => Ball(`h${i}`, x(i), h(i), 0, null, i === now ? 'y' : 'n', { w: .34, h: .34, d: .34, note: true, o: now != null && i < now ? .4 : st.includes(i) || i === now || now == null ? 1 : .3 })),
+      ...[...small, tall].filter((v) => v != null).map((j) => Link(`e${j}`, [x(now) + .2, h(now) + .2, .1], [x(j) - .15, h(j) + .2, .1], j === tall ? 'b' : 'g', { bend: .01, tell: true, flow: true })),
+      ...ans.map((v, i) => v != null && Box(`w${i}`, x(i), 0, 1.7, v, 'g', { w: g - .16, h: .42, top: false, d: .6, note: true })), Text('wt', x(0) - g / 2 - .75, 0, 1.7, 'SEES', 'g', { size: .3, w: 1 }),
+      ...Pile('p', 'STILL VISIBLE', st.map((i) => [`s${i}`, a[i], 'a', small.includes(i) ? { told: 'g' } : {}]), { x: 5.2, z: 0, most: 6 }),
+    ];
+    S.push({ s: scene(), v: { n }, l: 'init', c: 'n', t: tr('Everybody looks to the right', 'Sab right dekhte hain'), m: tr('We begin with the last person, who has nobody in front.', 'Aakhri insaan se shuru, jiske saamne koi nahi.') });
+    for (let i = n - 1; i >= 0; i--) {
+      const small = []; let k = st.length - 1; while (k >= 0 && a[st[k]] < a[i]) small.push(st[k--]); const tall = k >= 0 ? st[k] : null, v = small.length + (tall != null ? 1 : 0);
+      S.push({ s: scene(i, small, tall), v: { i, height: a[i], seen: v }, e: tall != null ? `${chip(small.length, 'g')} + ${chip(1, 'b')} = ${v}` : `${chip(small.length, 'g')} + 0 = ${v}`, l: [...(small.length ? ['small'] : []), ...(tall != null ? ['tall'] : []), 'add'], c: 'g', ...Guess(v, st.length, v ? v - 1 : 1), t: tr(`${a[i]} sees ${v}`, `${a[i]} ko ${v} dikhte hain`), m: !v ? tr('Nobody stands on the right.', 'Right mein koi nahi khada.') : small.length ? tr(`${small.map((j) => a[j]).join(', ')} ${small.length > 1 ? 'are' : 'is'} shorter${tall != null ? `, and ${a[tall]} is taller and blocks the view` : ''}. The shorter ones are hidden from now on.`, `${small.map((j) => a[j]).join(', ')} chhota hai${tall != null ? `, aur ${a[tall]} lamba hai aur view rokta hai` : ''}. Chhote ab se chhup gaye.`) : tr(`${a[tall]} is right in front and taller. Nothing behind can be seen.`, `${a[tall]} theek saamne aur lamba hai. Uske peeche kuch nahi dikhta.`) });
+      small.forEach(() => st.pop()); st.push(i); ans[i] = v;
+    }
+    S.push({ s: scene(), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('Everybody has counted', 'Sabne gin liya'), m: tr('The people still on the pile are the skyline as seen from the left.', 'Jo pile par bache hain woh left se dikhne wali skyline hai.') });
+    return S;
+  },
+  unit: tr('looks at people', 'logon ko dekha'),
+  slow: { name: tr('Each one looks at all others', 'Har ek sabko dekhta hai'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a: { length: n } }) => (n * (n - 1)) / 2 },
+  fast: { name: tr('Pile of visible people', 'Dikhne walon ki pile'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }, S) => 2 * a.length },
+  why: tr('Whoever is hidden once is never looked at again.', 'Jo ek baar chhup gaya use dobara koi nahi dekhta.'),
+});
+</script>
+</body>
+</html>

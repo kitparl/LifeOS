@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find All Duplicates in an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find All Duplicates', time: 'O(n)', space: 'O(1)',
+  problem: tr('n numbers, each from 1 to n, and each comes once or twice. List those that come twice, without extra space.', 'n numbers, har ek 1 se n, ek ya do baar. Jo do baar aate hain woh batao, bina extra space.'),
+  idea: {
+    title: tr('Knock at the door', 'Darwaza khatkhatao'),
+    story: tr('Every number has its own door: 4 belongs to door 4. When a number comes, it goes to its door. Is the door <b>open</b>? Then it is the first visit: close it. Is it <b>closed</b> already? Then somebody with the same number was here before: a duplicate! The door is closed by a minus sign in front of the number that stands there. So the list itself remembers who came.', 'Har number ka apna darwaza: 4 ka darwaza 4. Number aata hai to apne darwaze par. Darwaza <b>khula</b>? Pehli visit: band kar do. Pehle se <b>band</b>? Yaani same number wala pehle aa chuka: duplicate! Band karna matlab wahan khade number ke aage minus. List khud yaad rakhti hai kaun aaya.'),
+    map: [[tr('Its door', 'Uska darwaza'), '<b class="tb">|x| − 1</b>'], [tr('Positive: open', 'Positive: khula'), tr('<b class="ta">close it</b>', '<b class="ta">band karo</b>')], [tr('Negative: closed', 'Negative: band'), tr('<b class="tg">x comes twice</b>', '<b class="tg">x do baar</b>')]],
+    trick: tr('Position = <b>who</b>, sign = <b>seen or not</b>.', 'Jagah = <b>kaun</b>, sign = <b>dekha ya nahi</b>.'),
+    when: [tr('Values are 1 to n', 'Values 1 se n'), tr('Found at the second visit', 'Doosri visit par mil jaye')],
+    trap: tr('using x with its minus as a position. Always take <b>|x|</b> first.', 'minus wale x ko jagah banana. Pehle hamesha <b>|x|</b>.'),
+  },
+  legend: [['y', tr('Being read', 'Padh rahe')], ['a', tr('Closed door', 'Band darwaza')], ['g', tr('Comes twice', 'Do baar')]],
+  badge: (i) => ['N', i.a.length],
+  ask: tr('Is its door open?', 'Kya uska darwaza khula hai?'),
+  choices: [[tr('Open: first visit', 'Khula: pehli visit'), null, 'a'], [tr('Closed: duplicate', 'Band: duplicate'), null, 'g']],
+  inputs: [{ key: 'nums', label: tr('n numbers from 1 to n, each at most twice (up to 10)', 'n numbers 1 se n, har ek max do baar (10 tak)'), value: '4, 3, 2, 7, 8, 2, 3, 1', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 10, 1, 10); if (a.some((v) => v > a.length)) throw bad(`With ${a.length} numbers each must be from 1 to ${a.length}.`, `${a.length} numbers hain to har ek 1 se ${a.length} tak.`); if ([...countOf(a).values()].some((c) => c > 2)) throw bad('A number may come at most twice.', 'Ek number zyada se zyada do baar.'); return { a }; },
+  random() { const n = rand(6, 9), k = rand(2, 3), p = shuffle(times(n, (i) => i + 1)); return { nums: shuffle([...p.slice(0, n - k), ...p.slice(0, k)]).join(', ') }; },
+  cam: { yaw: -.12, pitch: .2 }, pace: 2200,
+  code: `
+public List<Integer> findDuplicates(int[] nums) {
+    List<Integer> twice = new ArrayList<>(); //@start
+    for (int x : nums) {
+        int door = Math.abs(x) - 1;       //@read
+        if (nums[door] < 0)               //@twice
+            twice.add(door + 1);          //@twice
+        else
+            nums[door] = -nums[door];     //@close
+    }
+    return twice;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.5, 1.35), shut = new Set(), out = [];
+    const scene = (i, door, o = {}) => [...a.map((v, k) => Box(`v${k}`, X(k, n, g), 0, .7, `${shut.has(k) ? '−' : ''}${v}`, k === i ? 'y' : 'n', { w: g - .24, h: .7, d: .7, top: false })), ...times(n).flatMap((k) => { const w = g - .2, x = X(k, n, g), hit = out.includes(k + 1), c = hit ? 'g' : shut.has(k) ? 'a' : 'n'; return [Box(`f${k}`, x, 1.35, -.5, null, 'm', { w: w + .1, h: 1.6, d: .06, o: .35, top: false }), Box(`d${k}`, shut.has(k) ? x : x - w * .42, 1.4, shut.has(k) ? -.4 : 0, shut.has(k) ? k + 1 : null, c, { w: shut.has(k) ? w : .1, h: 1.45, d: shut.has(k) ? .1 : .8, top: false, note: true }), Text(`n${k}`, x, 3.05, -.5, k + 1, k === door && !o.end ? 'b' : 'm', { size: .36 })]; }), door !== undefined && Link('go', `v${i}`, [X(door, n, g), 1.7, -.2], 'b', { bend: .5, flow: true }), ...out.map((v, j) => Box(`o${v}`, X(j, out.length, 1.1), -.3, 3.2, v, 'g', { w: .9, h: .55, d: .6, top: false, ...(o.hit && j === out.length - 1 ? { tell: true } : {}) }))];
+    S.push({ s: scene(), v: { n }, l: 'start', c: 'n', t: tr('All doors are open', 'Saare darwaze khule hain'), m: tr('Door 1, 2, 3 … one for each possible number.', 'Darwaza 1, 2, 3 … har mumkin number ka ek.') });
+    a.forEach((v, i) => { const d = v - 1, hit = shut.has(d), base = scene(i, d); if (hit) out.push(v); else shut.add(d); S.push({ s: base, v: { x: v, door: v, found: out.length }, l: ['read', hit ? 'twice' : 'close'], c: hit ? 'g' : 'a', p: hit ? 1 : 0, q: tr(`${v} knocks at door ${v}. Open or closed?`, `${v} darwaza ${v} par. Khula ya band?`), t: hit ? tr(`Closed! ${v} comes twice`, `Band! ${v} do baar aaya`) : tr(`Open: close door ${v}`, `Khula: darwaza ${v} band karo`), m: hit ? tr('The first one had closed it.', 'Pehle wale ne band kiya tha.') : tr(`A minus goes in front of the ${a[d]} at place ${v}.`, `Jagah ${v} ke ${a[d]} ke aage minus.`) }); });
+    S.push({ s: scene(undefined, undefined, { end: true }), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: out.length ? tr(`Twice: ${out.join(', ')}`, `Do baar: ${out.join(', ')}`) : tr('Nobody came twice', 'Koi do baar nahi aaya'), m: shut.size < n ? tr(`${n - shut.size} door${n - shut.size > 1 ? 's are' : ' is'} still open: those numbers are missing.`, `${n - shut.size} darwaze abhi khule: woh numbers missing hain.`) : tr('All doors are closed.', 'Saare darwaze band hain.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Compare all pairs', 'Saare pairs compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a: { length: n } }) => Math.max(1, (n * (n - 1)) / 2) },
+  fast: { name: tr('One knock each', 'Ek ek knock'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Each number makes one visit, and the visit takes one look.', 'Har number ek visit, har visit ek nazar.'),
+});
+</script>
+</body>
+</html>

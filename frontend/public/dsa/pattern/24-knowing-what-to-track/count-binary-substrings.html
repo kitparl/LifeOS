@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Binary Substrings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Binary Substrings', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count pieces like 01, 0011 or 1100: equally many of both, each kind in one block.', '01, 0011 ya 1100 jaise tukde gino: dono barabar, har kind ek block mein.'),
+  idea: {
+    title: tr('Two armies at a border', 'Border par do senaayein'),
+    story: tr('Cut the text into groups: 0011 0 111 has the groups 2, 2, 1, 3. Every piece we look for lies exactly around a border between two groups. How many fit around one border? Take one soldier from each side: 01. Take two from each side: 0011. This works until the smaller side has nobody left. So each border gives as many pieces as its smaller group is long. Add that up.', 'Text ko groups mein kaato: 0011 0 111 ke groups 2, 2, 1, 3. Jo tukda chahiye woh do groups ke border ke aas paas hota hai. Ek border par kitne? Har side se ek sainik: 01. Har side se do: 0011. Jab tak chhoti side mein koi bacha hai. To har border utne tukde deta hai jitna chhota group lamba. Sabko jodo.'),
+    map: [[tr('Group sizes', 'Group sizes'), '<b class="ta">before, now</b>'], [tr('A border', 'Ek border'), '<b class="tg">min(before, now)</b>'], [tr('Answer', 'Answer'), tr('<b class="ty">sum over all borders</b>', '<b class="ty">saare borders ka sum</b>')]],
+    trick: tr('You need only the <b>last two</b> group sizes, never the whole text.', 'Sirf <b>pichle do</b> group sizes chahiye, poora text nahi.'),
+    when: [tr('Neighbouring blocks', 'Paas paas ke blocks'), tr('Count around a middle', 'Beech ke aas paas ginna')],
+    trap: tr('do not forget the <b>last border</b> after the loop ends.', 'loop ke baad <b>aakhri border</b> mat bhoolo.'),
+  },
+  legend: [['a', tr('Group before', 'Pehla group')], ['b', tr('Group after', 'Agla group')], ['g', tr('Pieces', 'Tukde')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How many pieces lie around this border?', 'Is border ke aas paas kitne tukde?'),
+  inputs: [{ key: 's', label: tr('Text of 0 and 1 (up to 16)', '0 aur 1 ka text (16 tak)'), value: '0011000111' }],
+  parse: (r) => ({ s: letters(r.s, 'Text', 1, 16, /^[01]+$/) }),
+  random() { let s = '', b = rand(0, 1); while (s.length < 9) { s += String(b).repeat(rand(1, 4)); b = 1 - b; } return { s: s.slice(0, 14) }; },
+  cam: { yaw: -.08, pitch: .26 }, pace: 2400,
+  code: `
+int countBinarySubstrings(String s) {
+    int before = 0, now = 1, sum = 0;            //@init
+    for (int i = 1; i < s.length(); i++) {
+        if (s.charAt(i) == s.charAt(i - 1)) now++; //@grow
+        else {
+            sum += Math.min(before, now);        //@border
+            before = now;                        //@border
+            now = 1;                             //@border
+        }
+    }
+    return sum + Math.min(before, now);          //@last
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 11.4, 1.1), G = s.match(/0+|1+/g); let sum = 0; const st = []; G.reduce((p, x) => (st.push(p), p + x.length), 0);
+    const scene = (k) => { const m = k === undefined ? 0 : Math.min(G[k].length, G[k + 1].length), b = k === undefined ? 0 : st[k + 1]; return [
+      ...[...s].map((c, j) => { const q = st.findLastIndex((x) => x <= j), on = k !== undefined && (q === k || q === k + 1); return Box(`s${j}`, X(j, n, g), 2, -.6, c, k === undefined ? (q % 2 ? 'b' : 'a') : q === k ? 'a' : q === k + 1 ? 'b' : 'n', { w: g - .12, h: .7, d: .6, top: false, o: k === undefined || on ? 1 : .5, ...(j >= b - m && j < b + m ? { told: 'g' } : {}) }); }),
+      ...G.map((x, q) => Text(`g${q}`, X(st[q] + (x.length - 1) / 2, n, g), 3, -.6, x.length, q === k || q === k + 1 ? 'y' : 'm', { size: .46, w: .6 })), k !== undefined && Box('bd', X(b - .5, n, g), 1.75, -.55, '', 'y', { w: .06, h: 1.3, d: .7 }),
+      ...times(Math.min(m, 4)).map((q) => Box(`p${q}`, X(b - .5, n, g), 1.15 - q * .42, .2 + q * .5, s.slice(b - 1 - q, b + 1 + q), 'g', { w: (q + 1) * 2 * g - .12, h: .36, d: .4, top: false, tell: true, note: true })), Text('sum', -4.8, .1, 2.2, `SUM ${sum}`, 'g', { size: .42, w: 1.6 }),
+    ]; };
+    S.push({ s: scene(), v: { groups: G.length }, l: ['init', 'grow'], c: 'n', t: tr(`The groups: ${G.map((x) => x.length).join(', ')}`, `Yeh groups: ${G.map((x) => x.length).join(', ')}`), m: tr('The number above says how long a group is.', 'Upar ka number group ki length hai.') });
+    for (let k = 0; k + 1 < G.length; k++) { const x = G[k].length, y = G[k + 1].length, m = Math.min(x, y); const sc = scene(k); sum += m; S.push({ s: sc, v: { before: x, now: y, sum }, e: `min(${chip(x, 'a')}, ${chip(y, 'b')}) = ${chip(m, 'g')}`, l: k + 2 === G.length ? ['grow', 'last'] : ['grow', 'border'], c: 'g', ...Guess(m, Math.max(x, y), x + y), t: tr(`${m} piece${m > 1 ? 's' : ''} around border ${k + 1}`, `Border ${k + 1} par ${m} tukde`), m: x === y ? tr('Both sides are equally long and are used up completely.', 'Dono side barabar, poori use ho gayi.') : tr(`Then the ${x < y ? 'left' : 'right'} side has nobody left.`, `Phir ${x < y ? 'left' : 'right'} side mein koi nahi bacha.`) }); }
+    S.push({ s: scene(), v: { answer: sum }, l: 'last', c: sum ? 'g' : 'r', t: tr(`${sum} piece${sum === 1 ? '' : 's'} in total`, `Total ${sum} tukde`), m: G.length > 1 ? tr(`${G.length - 1} border${G.length > 2 ? 's' : ''} added up.`, `${G.length - 1} borders jode.`) : tr('Only one group, so there is no border.', 'Sirf ek group, to border nahi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Test every piece', 'Har tukda test'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => Math.max(1, (s.length * (s.length - 1)) / 2) },
+  fast: { name: tr('Sizes of the groups', 'Group sizes'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('We count pieces without ever looking at one.', 'Tukde ginte hain, ek bhi dekhe bina.'),
+});
+</script>
+</body>
+</html>

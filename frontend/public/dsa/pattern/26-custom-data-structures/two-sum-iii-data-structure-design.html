@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Two Sum III - Data structure design · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Two Sum III - Data structure design', time: 'O(1) add, O(n) find', space: 'O(n)',
+  problem: tr('Collect numbers. find(value): are there two of them with exactly this sum?', 'Numbers jama karo. find(value): kya inme se do ka sum exactly yeh hai?'),
+  idea: {
+    title: tr('Who has the missing part?', 'Bacha hissa kiske paas hai?'),
+    story: tr('A present costs 8, and exactly two people shall pay, each with all their money. The one with 3 calls: "Is there someone with 5?" You need not try each pair, since the list by amount answers at once. Only one case is tricky: the one with 4 calls for another 4. Calling himself does not count. There must be 4 at least twice.', 'Gift 8 ka hai aur exactly do log poora paisa denge. 3 wala poochta hai: "Kisi ke paas 5 hai?" Har jodi try nahi karni, amount ki list turant bata deti hai. Sirf ek case tricky: 4 wala doosra 4 maangta hai. Khud ko ginna nahi chalega. 4 kam se kam do baar hona chahiye.'),
+    map: [[tr('List by amount', 'Amount ki list'), '<b class="ta">Map number → count</b>'], [tr('Missing part', 'Bacha hissa'), '<b class="ty">value − x</b>'], [tr('Same amount twice', 'Same amount do baar'), '<b class="tr">count ≥ 2</b>']],
+    trick: tr('Each number already <b>knows its partner</b>. Just look if it is there.', 'Har number ko <b>partner pata hai</b>. Bas dekho hai ya nahi.'),
+    when: [tr('Pair with a sum, data keeps coming', 'Sum wali jodi, data aata rahe'), tr('Many add, few find', 'add zyada, find kam')],
+    trap: tr('using <b>one</b> number twice, like 4 + 4 with a single 4.', '<b>ek hi</b> number do baar lena, jaise akele 4 se 4 + 4.'),
+  },
+  legend: [['a', tr('Number and how often', 'Number aur kitni baar')], ['y', tr('Asks now', 'Abhi poochta hai')], ['g', tr('Partner', 'Partner')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Is the partner there?', 'Kya partner hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: add number, find value (up to 10, at most 6 different numbers)', 'Calls: add number, find value (10 tak, zyada se zyada 6 alag numbers)'), value: 'add 3, add 9, add 4, find 7, find 8, add 4, find 8, find 14', wide: true }],
+  parse(r) { const q = calls(r.ops, 10, { add: [(v) => int(v, 'Number', -99, 99)], find: [(v) => int(v, 'Value', -999, 999)] }); if (new Set(q.filter(([o]) => o === 'add').map((c) => c[1])).size > 6) throw bad('At most 6 different numbers.', 'Zyada se zyada 6 alag numbers.'); return { q }; },
+  random() { const p = shuffle(times(12, (i) => i + 1)).slice(0, 5), two = () => p[rand(0, 3)] + p[rand(0, 3)]; return { ops: [...p.slice(0, 3).map((v) => `add ${v}`), `find ${two()}`, `add ${p[rand(0, 4)]}`, `find ${two()}`, `find ${2 * p[0]}`].join(', ') }; },
+  cam: { yaw: -.1, pitch: .3 }, pace: 2300,
+  code: `
+class TwoSum {
+    Map<Integer, Integer> count = new HashMap<>(); //@init
+
+    public void add(int number) {
+        count.merge(number, 1, Integer::sum);  //@add
+    }
+    public boolean find(int value) {
+        for (int x : count.keySet()) {         //@loop
+            long partner = (long) value - x;   //@need
+            if (partner == x) {                //@same
+                if (count.get(x) >= 2) return true; //@same
+            } else if (partner == (int) partner //@other
+                && count.containsKey((int) partner)) //@other
+                return true;                   //@other
+        }
+        return false;                          //@none
+    }
+}`,
+  run({ q }) {
+    const T = Story(24), m = new Map(), res = [], most = Math.max(4, new Set(q.filter(([o]) => o === 'add').map((c) => c[1])).size), g = 1.7, y = 1;
+    const scene = (o = {}) => { const keys = [...m.keys()], x = (k) => X(keys.indexOf(k), most, g); return [
+      ...keys.flatMap((k) => times(m.get(k), (j) => Box(`n${k}_${j}`, x(k), y + j * .72, -j * .12, k, k === o.x ? 'y' : 'a', { w: g - .5, h: .75, d: .45, top: false, o: o.x === undefined || k === o.x || k === o.hit ? 1 : .45, ...(k === o.hit && (k !== o.x || j) ? { told: 'g' } : {}) }))), ...keys.map((k) => Text(`c${k}`, x(k), y - .5, 0, `${m.get(k)}×`, 'm', { size: .34 })),
+      o.fresh !== undefined && Box(`n${o.fresh}_${m.get(o.fresh) || 0}`, m.has(o.fresh) ? x(o.fresh) : X(keys.length, most, g), y + 1.35 + (m.get(o.fresh) > 1 ? .8 : 0), 0, o.fresh, 'g', { w: g - .5, h: .75, d: .45 }),
+      o.x !== undefined && Text('need', 0, 1.9 + .75 * Math.max(2, ...m.values()), 0, `${o.value} − ${o.x} = ${o.value - o.x} ?`, 'y', { size: .46 }), o.hit !== undefined && o.hit !== o.x && Link('go', `n${o.x}_0`, `n${o.hit}_0`, 'g', { bend: .9, flow: true, tell: true }), ...Replies(res, { z: 2.1 }),
+    ]; };
+    T.add(() => ({ s: scene(), v: { numbers: 0 }, l: 'init', c: 'n', t: tr('A list: number and how often', 'Ek list: number aur kitni baar'), m: tr('add is only a tick on this list.', 'add bas is list mein ek tick hai.') }));
+    for (const [o, v] of q) {
+      if (o === 'add') { T.add(() => ({ s: scene({ fresh: v }), v: { call: `add(${v})`, count: (m.get(v) || 0) + 1 }, l: 'add', c: 'y', ch: [], t: m.has(v) ? tr(`${v} again: now ${m.get(v) + 1} times`, `${v} phir: ab ${m.get(v) + 1} baar`) : tr(`${v} is new`, `${v} naya hai`), m: m.has(v) ? tr('It matters that there are several: they can be partners of each other.', 'Kai hona zaroori baat hai: woh ek doosre ke partner ban sakte hain.') : tr('Nothing is compared yet.', 'Abhi kuch compare nahi.') })); m.set(v, (m.get(v) || 0) + 1); continue; }
+      let ok = false;
+      for (const x of m.keys()) {
+        const p = v - x, same = p === x; ok = same ? m.get(x) > 1 : m.has(p);
+        T.add(() => ({ s: scene({ x, value: v, ...(ok ? { hit: p } : {}) }), v: { call: `find(${v})`, x, partner: p }, e: `${chip(v)} − ${chip(x, 'y')} = ${chip(p, ok ? 'g' : 'r')}`, l: ['loop', 'need', same ? 'same' : 'other'], c: ok ? 'g' : 'n', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: ok ? 0 : 1, t: ok ? tr(`${x} + ${p} = ${v}: true`, `${x} + ${p} = ${v}: true`) : tr(`${x} needs ${p}: not there`, `${x} ko ${p} chahiye: nahi hai`), m: same ? ok ? tr(`${x} is there ${m.get(x)} times, so two different ones can pair up.`, `${x} yahan ${m.get(x)} baar, to do alag wale jodi bana sakte hain.`) : tr(`${x} would need a second ${x}, but there is only one.`, `${x} ko doosra ${x} chahiye, par ek hi hai.`) : ok ? tr('Found, so we stop at once.', 'Mil gaya, to turant ruko.') : tr('One look into the map is enough to know.', 'Map mein ek nazar kaafi hai.') }));
+        if (ok) break;
+      }
+      if (!ok) T.add(() => ({ s: scene(), v: { call: `find(${v})`, result: false }, l: 'none', c: 'r', ch: [], t: tr(`No pair with sum ${v}: false`, `Sum ${v} ki jodi nahi: false`), m: tr('Every number has asked for its partner.', 'Har number apna partner pooch chuka.') })); res.push(ok);
+    }
+    T.skip(scene(), 'init');
+    T.S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Ask for the partner, not for pairs', 'Jodi nahi, partner poocho'), m: tr('find asks each number once instead of trying all pairs.', 'find har number se ek baar poochta hai, saari jodiyan try nahi karta.') });
+    return T.S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Try each pair', 'Har jodi try karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count({ q }) { let n = 0, k = 1; q.forEach(([o]) => { if (o === 'add') n++; else k += (n * (n - 1)) / 2; }); return k; } },
+  fast: { name: tr('Ask for the partner', 'Partner poocho'), big: 'O(n)', grow: (n) => n, count({ q }) { const m = new Map(); let k = 1; q.forEach(([o, v]) => { if (o === 'add') m.set(v, (m.get(v) || 0) + 1); else for (const x of m.keys()) { k++; if (v - x === x ? m.get(x) > 1 : m.has(v - x)) break; } }); return k; } },
+  why: tr('The map answers "is it there?" in one step, no matter how many numbers it holds.', 'Map "hai kya?" ek step mein batata hai, numbers kitne bhi hon.'),
+});
+</script>
+</body>
+</html>

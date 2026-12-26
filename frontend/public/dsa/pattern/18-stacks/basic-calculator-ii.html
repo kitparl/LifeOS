@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Basic Calculator II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Basic Calculator II', time: 'O(n)', space: 'O(n)',
+  problem: tr('Work out a text with + - * and /, where * and / come first.', '+ - * aur / wala text solve karo, jahan * aur / pehle aate hain.'),
+  idea: {
+    title: tr('The shopping bill', 'Shopping ka bill'),
+    story: tr('On a bill each line is one amount: apples 3 × 2, minus 4 discount, and so on. Only at the end you add up all lines. So plus and minus begin a new line. But times and divided by belong to the line above: take the last amount back and change it. Nobody has to wait for anything, and the rule "times before plus" comes by itself.', 'Bill mein har line ek amount hai: seb 3 × 2, minus 4 discount, aise hi. Sirf end mein saari lines jodte ho. To plus aur minus nayi line shuru karte hain. Par guna aur bhaag upar wali line ke hain: aakhri amount wapas lo aur badlo. Kisi ko intezaar nahi, aur "guna pehle" apne aap ho jata hai.'),
+    map: [[tr('Lines of the bill', 'Bill ki lines'), '<b class="ta">stack</b>'], [tr('+ and − : new line', '+ aur − : nayi line'), '<b class="ty">push(±n)</b>'], [tr('× and ÷ : change the last', '× aur ÷ : aakhri badlo'), '<b class="tb">push(pop() * n)</b>']],
+    trick: tr('Remember the sign <b>before</b> the number. When the number is complete, you know what to do with it.', 'Number se <b>pehle wala sign</b> yaad rakho. Number poora hote hi pata hai kya karna hai.'),
+    when: [tr('Times before plus', 'Guna pehle, plus baad mein'), tr('No brackets', 'Brackets nahi'), tr('Collect parts, add at the end', 'Hisse jama karo, end mein jodo')],
+    trap: tr('working strictly from left to right. 3 + 2 × 2 would become <b>10</b>, but it is 7.', 'seedha left se right chalna. 3 + 2 × 2 <b>10</b> ban jayega, par 7 hai.'),
+  },
+  legend: [['a', tr('Line of the bill', 'Bill ki line')], ['y', tr('Number now', 'Abhi ka number')], ['b', tr('Last line, changes', 'Aakhri line, badlegi')], ['g', 'Total']],
+  badge: (i) => ['NUMBERS', i.t.length],
+  ask: tr('Look at the sign. Where does the number go?', 'Sign dekho. Number kahan jata hai?'),
+  choices: [[tr('New line', 'Nayi line'), tr('for + and −', '+ aur − ke liye'), 'a'], [tr('Changes the last line', 'Aakhri line badlegi'), tr('for × and ÷', '× aur ÷ ke liye'), 'b']],
+  inputs: [{ key: 's', label: tr('Numbers with + - * / (up to 8 numbers)', 'Numbers aur + - * / (8 numbers tak)'), value: '3+2*4*2-14/3+1' }],
+  parse(r) {
+    const s = r.s.trim(), m = s.replace(/\s*([-+*/])\s*/g, '$1'), t = [...`+${m}`.matchAll(/([-+*/])(\d{1,5})/g)].map((x) => [x[1], +x[2]]);
+    if (!/^\d+([-+*/]\d+)*$/.test(m) || t.map((x) => x.join('')).join('').length !== m.length + 1 || t.length > 8 || t.some(([o, v]) => o === '/' && !v)) throw bad('Use 1 to 8 numbers with + - * / between them, and never divide by 0.', '1 se 8 numbers, beech mein + - * /, aur 0 se kabhi divide nahi.');
+    let l = 0; if (t.some(([o, v]) => { l = o === '*' ? l * v : o === '/' ? Math.trunc(l / v) : v; return l > 2e9; })) throw bad('The numbers get too big.', 'Numbers bahut bade ho rahe hain.'); return { t, s };
+  },
+  random() { let s = String(rand(1, 12)); times(rand(3, 6), () => { s += '+-**/'[rand(0, 4)] + rand(1, 9); }); return { s }; },
+  cam: { yaw: -.12, pitch: .42 }, pace: 2100,
+  code: `
+int calculate(String s) {
+    Deque<Integer> stack = new ArrayDeque<>();
+    int number = 0;
+    char sign = '+';                           //@init
+    for (int i = 0; i <= s.length(); i++) {
+        char c = i < s.length() ? s.charAt(i) : '+';
+        if (c == ' ') continue;
+        if (Character.isDigit(c)) {
+            number = number * 10 + (c - '0');  //@line,change
+            continue;
+        }
+        if (sign == '-') number = -number;     //@line
+        if (sign == '*') number = stack.pop() * number; //@change
+        if (sign == '/') number = stack.pop() / number; //@change
+        stack.push(number);                    //@line,change
+        sign = c;                              //@line,change
+        number = 0;
+    }
+    int total = 0;                             //@done
+    for (int line : stack) total += line;      //@done
+    return total;                              //@done
+}`,
+  run({ t }) {
+    const S = [], st = [], n = t.length, tok = t.flatMap(([o, v], i) => (i ? [o, v] : [v])), nice = { '*': '×', '/': '÷', '-': '−', '+': '+' }, at = (i) => (i ? 2 * i : 0), most = Math.max(4, t.filter(([o]) => o === '+' || o === '-').length); let total = null;
+    const scene = (now, look) => [
+      ...Chars('c', tok, (v, i) => [now != null && i === at(now) ? 'y' : now && i === at(now) - 1 ? 'p' : 'n', { o: now != null && i < at(now) - 1 ? .35 : 1 }, nice[v] ?? v]), ...Pile('p', 'LINES OF THE BILL', st.map(([v, id], q) => [`l${id}`, v, 'a', look && q === st.length - 1 ? { told: 'b' } : {}]), { most, w: 2 }),
+      look && Go('in', `c${at(now)}`, `l${st.at(-1)[1]}`, 'b'), total != null && Box('tot', 3.4, 0, -.6, `= ${total}`, 'g', { w: 2.2, h: .7, top: false, note: true }),
+    ];
+    S.push({ s: scene(), v: { lines: 0 }, l: 'init', c: 'n', t: tr('An empty bill', 'Khaali bill'), m: tr('We pretend there is a plus in front of the first number.', 'Maan lete hain ki pehle number ke aage plus hai.') });
+    t.forEach(([o, v], i) => {
+      const mul = o === '*' || o === '/', last = mul ? st.at(-1)[0] : 0, res = o === '+' ? v : o === '-' ? -v : o === '*' ? last * v : Math.trunc(last / v) + 0, exact = o !== '/' || last % v === 0;
+      S.push({ s: scene(i, mul), v: { sign: nice[o], number: v, line: res }, e: mul ? `${chip(last, 'b')} ${nice[o]} ${chip(v, 'y')} = ${chip(res, 'a')}` : undefined, l: mul ? 'change' : 'line', c: mul ? 'b' : 'a', p: mul ? 1 : 0, t: mul ? tr(`The last line ${last} becomes ${res}`, `Aakhri line ${last} ban gayi ${res}`) : tr(`New line: ${res}`, `Nayi line: ${res}`), m: mul ? (exact ? tr(`${nice[o]} belongs to the number before it. All other lines do not care.`, `${nice[o]} pehle wale number ka hai. Baaki lines ko fark nahi.`) : tr(`Java cuts off what comes after the comma: ${last} ÷ ${v} is ${res}.`, `Java point ke baad ka hissa kaat deta hai: ${last} ÷ ${v} = ${res}.`)) : o === '-' ? tr('Minus just makes a negative line. We never subtract later.', 'Minus bas negative line banata hai. Baad mein ghatana nahi padta.') : tr('It may still change, if × or ÷ comes next.', 'Yeh abhi badal sakti hai, agar aage × ya ÷ aaye.') });
+      if (mul) st.at(-1)[0] = res; else st.push([res, i]);
+    });
+    total = st.reduce((a, [v]) => a + v, 0) + 0;
+    S.push({ s: scene(), v: { answer: total }, e: `${st.map(([v]) => (v < 0 ? `(${v})` : v)).join(' + ')} = ${chip(total, 'g')}`, l: 'done', c: 'g', t: tr(`Add up the bill: ${total}`, `Bill jodo: ${total}`), m: tr('Only plus is left now, so the order does not matter any more.', 'Ab sirf plus bacha hai, isliye order se fark nahi.') });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('First all × and ÷, then + and −', 'Pehle sab × ÷, phir + −'), big: 'O(n²)', grow: (n) => n * n / 4, count: ({ t, s }) => s.length * (1 + t.filter(([o]) => o === '*' || o === '/').length) },
+  fast: { name: tr('Lines of a bill', 'Bill ki lines'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Replacing one × in the text means writing the whole text again. The bill changes only one line.', 'Text mein ek × badalne ke liye poora text dobara likhna padta hai. Bill mein sirf ek line badalti hai.'),
+});
+</script>
+</body>
+</html>

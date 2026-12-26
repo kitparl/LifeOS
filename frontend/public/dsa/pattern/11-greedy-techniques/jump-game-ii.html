@@ -45,7 +45,7 @@ int jump(int[] nums) {
     const scene = (i, o = {}) => { const cap = (q) => Math.min(n - 1, q); return [
       ...Row('v', a, { z: 0, c: (j) => (j === i ? 'y' : zone[j] != null ? (o.done ? T[zone[j] % 6] : zone[j] === jumps ? 'a' : 'n') : 'n') }).map((b) => (b.k === 'box' ? { ...b, h: .5, note: true, o: !o.done && +b.id.slice(1) < i ? .5 : 1 } : b)),
       ...Array.from({ length: jumps + 1 }, (_, z) => { const l = zone.indexOf(z), r = zone.lastIndexOf(z); return l < 0 ? null : Tile(`z${z}`, (X(l, n) + X(r, n)) / 2, 1.55, (r - l + 1) * 1.08 - .1, .5, o.done ? T[z % 6] : z === jumps ? 'a' : 'n', { t: z ? `${z} jump${z > 1 ? 's' : ''}` : 'start' }); }),
-      !o.done && far > end && Pin('far', X(cap(far), n), .5, 0, 'FAR', 'b'), i != null && Pin('me', X(i, n), .5, 0, 'YOU', 'y'), !o.done && Text('end', X(cap(end), n) + .54, 1.05, 0, 'ZONE ENDS', 'a', { size: .26 }), !o.done && Box('wall', X(cap(end), n) + .54, 0, 0, null, 'a', { w: .05, h: .85, d: 1, o: .5 }),
+      !o.done && far > end && Pin('far', X(cap(far), n), .5, 0, 'FAR', 'b'), i != null && Pin('me', X(i, n), .5, 0, 'YOU', 'y'), !o.done && Text('end', X(cap(end), n) + .54, 1.95, 0, 'ZONE ENDS', 'a', { size: .26 }), !o.done && Box('wall', X(cap(end), n) + .54, 0, 0, null, 'a', { w: .05, h: 1.85, d: 1, o: .5 }),
       i != null && a[i] > 0 && Link('offer', `v${i}`, `v${cap(i + a[i])}`, i + a[i] > far ? 'b' : 'm', { bend: .8, flow: true, tell: true }),
       ...(o.done ? buys.map(([f, t], k) => Link(`b${k}`, `v${f}`, `v${t}`, 'g', { bend: .8, flow: true })) : []),
     ]; };

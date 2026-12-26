@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lucky Numbers in a Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Lucky Numbers in a Matrix', time: 'O(m · n)', space: 'O(1)',
+  problem: tr('Find the number that is the smallest in its row and the largest in its column.', 'Woh number dhoondo jo apni row mein sabse chhota aur column mein sabse bada ho.'),
+  idea: {
+    title: tr('Shortest in the row, tallest in the line', 'Row mein sabse chhota, line mein sabse lamba'),
+    story: tr('A class stands in rows and columns. We look for a child who is the shortest of its row but the tallest of its column. In each row there is only one shortest child, so there is only one candidate per row. Take it and look along its column. Is anybody taller? Then it is out. If not, it is the lucky one. All heights are different, so there can never be two.', 'Class rows aur columns mein khadi hai. Aisa bachcha chahiye jo row mein sabse chhota par column mein sabse lamba ho. Har row mein sabse chhota ek hi hota hai, to har row se ek hi candidate. Use lo aur uska column dekho. Koi usse lamba? To bahar. Nahi? Wahi lucky hai. Sab heights alag hain, isliye do kabhi nahi ho sakte.'),
+    map: [[tr('The candidate of a row', 'Row ka candidate'), tr('<b class="ty">smallest</b> of the row', 'row ka <b class="ty">sabse chhota</b>')], [tr('Somebody taller in its column', 'Column mein koi bada'), tr('<b class="tr">out</b>', '<b class="tr">bahar</b>')], [tr('Nobody taller', 'Koi bada nahi'), tr('<b class="tg">lucky</b>', '<b class="tg">lucky</b>')]],
+    trick: tr('Do not test all numbers. <b>One candidate per row</b> is enough.', 'Saare numbers test mat karo. <b>Har row se ek candidate</b> kaafi hai.'),
+    when: [tr('Smallest here, largest there', 'Yahan chhota, wahan bada'), tr('Two rules in a table', 'Table mein do rules'), tr('One rule leaves few candidates', 'Ek rule kam candidates chhodta hai')],
+    trap: tr('mixing up the two rules: smallest in the <b>row</b>, largest in the <b>column</b>.', 'dono rules ulte karna: <b>row</b> mein chhota, <b>column</b> mein bada.'),
+  },
+  legend: [['y', tr('Smallest of the row', 'Row ka sabse chhota')], ['r', tr('Larger one in the column', 'Column mein bada')], ['g', tr('Lucky', 'Lucky')]],
+  badge: (i) => ['ROWS', i.g.length],
+  ask: tr('Is the smallest of this row also the largest of its column?', 'Kya is row ka sabse chhota apne column ka sabse bada bhi hai?'),
+  choices: [['Yes', tr('nobody is larger', 'koi bada nahi'), 'g'], ['No', tr('somebody is larger', 'koi bada hai'), 'r']],
+  inputs: [{ key: 'matrix', label: tr('Rows of different numbers (up to 5 × 6)', 'Alag numbers ki rows (5 × 6 tak)'), value: '1 10 4 2, 9 3 8 7, 15 16 17 12' }],
+  parse(r) { const g = table(r.matrix, 'matrix', 5, 6, 1, 100000); if (new Set(g.flat()).size < g.flat().length) throw bad('All numbers must be different.', 'Saare numbers alag hone chahiye.'); return { g }; },
+  random() { const m = rand(3, 4), n = rand(3, 4), v = shuffle(times(30, (i) => i + 1)), g = times(m, (r) => v.slice(r * n, r * n + n)); if (Math.random() < .6) { const r = rand(0, m - 1), c = rand(0, n - 1); g[r].forEach((_, k) => { if (k !== c) g[r][k] += 40; }); g[r][c] = 40; } return { matrix: g.map((p) => p.join(' ')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2600,
+  code: `
+int[] luckyNumbers(int[][] matrix) {
+    for (int[] row : matrix) {
+        int col = 0;                             //@min
+        for (int c = 1; c < row.length; c++)     //@min
+            if (row[c] < row[col]) col = c;      //@min
+        boolean largest = true;
+        for (int[] other : matrix)               //@col
+            if (other[col] > row[col]) largest = false; //@col
+        if (largest) return new int[]{row[col]}; //@hit
+    }
+    return new int[0];                           //@none
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: 1.25 }), out = new Set(); let lucky = null;
+    const scene = (r, c, big = []) => [
+      ...B.cells((a, b) => [g[a][b], lucky?.[0] === a && lucky[1] === b ? 'g' : a === r && b === c ? 'y' : out.has(`${a}_${b}`) ? 'r' : 'n', { h: a === r && b === c ? .5 : .25, top: true, o: r == null || a === r || b === c ? 1 : .4, ...(big.includes(a) && b === c ? { told: 'r' } : {}) }]),
+      r != null && Tile('row', 0, B.at(r, 0)[1], n * 1.25 + .25, 1.35, 'y'), c != null && Tile('col', B.at(0, c)[0], 0, 1.35, m * 1.25 + .25, 'p'),
+      r != null && Text('rt', B.at(r, 0)[0] - 1.6, .1, B.at(r, 0)[1], 'smallest', 'y', { w: 1.5, size: .34 }), c != null && Text('ct', B.at(0, c)[0], .1, B.at(m - 1, 0)[1] + 1.15, 'largest?', 'p', { w: 1.5, size: .34 }),
+    ];
+    S.push({ s: scene(), v: { rows: m }, l: 'min', c: 'n', t: tr('Each row has one candidate', 'Har row ka ek candidate hai'), m: tr('It is the smallest number of the row. No other number of that row can be lucky.', 'Woh row ka sabse chhota number hai. Us row ka koi aur number lucky nahi ho sakta.') });
+    for (let r = 0; r < m && !lucky; r++) {
+      const c = g[r].indexOf(Math.min(...g[r])), v = g[r][c], big = g.map((p, i) => (p[c] > v ? i : -1)).filter((i) => i >= 0), ok = !big.length;
+      S.push({ s: scene(r, c, big), v: { row: r, col: c, candidate: v }, e: `${op('column', 'column')}: ${g.map((p) => chip(p[c], p[c] === v ? 'y' : p[c] > v ? 'r' : 'n')).join(' ')}`, l: ok ? ['min', 'col', 'hit'] : ['min', 'col'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${v} is lucky`, `${v} lucky hai`) : tr(`${v} is out`, `${v} bahar`), m: ok ? tr(`Smallest of row ${r}, and nobody in its column is larger.`, `Row ${r} mein sabse chhota, aur uske column mein koi bada nahi.`) : tr(`It is the smallest of row ${r}, but ${g[big[0]][c]} in its column is larger.`, `Row ${r} mein sabse chhota hai, par uske column mein ${g[big[0]][c]} bada hai.`) });
+      if (ok) lucky = [r, c]; else out.add(`${r}_${c}`);
+    }
+    const v = lucky && g[lucky[0]][lucky[1]];
+    S.push({ s: scene(lucky?.[0], lucky?.[1]), v: { answer: lucky ? `[${v}]` : '[]' }, l: lucky ? 'hit' : 'none', c: lucky ? 'g' : 'r', t: lucky ? tr(`The lucky number is ${v}`, `Lucky number ${v} hai`) : tr('No lucky number', 'Koi lucky number nahi'), m: lucky ? tr('We can stop here. When all numbers are different, there is never a second one.', 'Yahin ruk sakte hain. Sab numbers alag hon to doosra kabhi nahi hota.') : tr('Every candidate had a larger number in its column.', 'Har candidate ke column mein koi bada number tha.') });
+    return S;
+  },
+  unit: tr('numbers read', 'numbers padhe'),
+  slow: { name: tr('Test every number', 'Har number test karo'), big: 'O(m·n·(m+n))', grow: (n) => 2 * n * Math.sqrt(n), count: ({ g }) => g.length * g[0].length * (g.length + g[0].length) },
+  fast: { name: tr('One candidate per row', 'Har row se ek candidate'), big: 'O(m·n)', grow: (n) => 2 * n, count: ({ g }) => g.length * (g.length + g[0].length) },
+  why: tr('The row rule leaves one candidate, so only one column per row must be read.', 'Row ka rule ek candidate chhodta hai, isliye har row ke liye ek hi column padhna hai.'),
+});
+</script>
+</body>
+</html>

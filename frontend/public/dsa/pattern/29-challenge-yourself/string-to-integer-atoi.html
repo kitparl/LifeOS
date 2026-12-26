@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>String to Integer (atoi) · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'String to Integer (atoi)', time: 'O(n)', space: 'O(1)',
+  problem: tr('Read a whole number at the beginning of a text: skip spaces, one sign, then digits. Stop at the first other character. Too large values are cut to the int limits.', 'Text ke shuru se poora number padho: spaces skip, ek sign, phir digits. Pehle doosre character par ruko. Bahut bade ko int limit par kaato.'),
+  idea: {
+    title: tr('Three gates, one direction', 'Teen gates, ek direction'),
+    story: tr('Walk through three gates, and never go back. Gate 1 lets <b>spaces</b> through. Gate 2 lets one <b>sign</b> through, no more. Gate 3 lets <b>digits</b> through, and each digit makes the number ten times larger plus itself. Whatever does not fit at gate 3 ends the reading: a letter, a point, a second sign, a space. This is why "3 14" is just 3, and "+-5" is 0. The order of the gates is the whole trick.', 'Teen gates se guzro, kabhi wapas nahi. Gate 1 se <b>spaces</b> jate hain. Gate 2 se ek <b>sign</b>, bas ek. Gate 3 se <b>digits</b>, har digit number ko das guna plus khud. Gate 3 par jo fit nahi, padhna khatam: letter, point, doosra sign, space. Isliye "3 14" bas 3 hai aur "+-5" 0. Gates ka order hi poori trick hai.'),
+    map: [[tr('Gate 1: spaces', 'Gate 1: spaces'), '<b class="tm">i++</b>'], [tr('Gate 2: one sign', 'Gate 2: ek sign'), '<b class="tp">+ / −</b>'], [tr('Gate 3: digits', 'Gate 3: digits'), '<b class="ta">v = v · 10 + d</b>']],
+    trick: tr('Check the limit <b>after every digit</b>, not only at the end.', 'Limit <b>har digit ke baad</b> check karo, sirf end mein nahi.'),
+    when: [tr('Reading text by rules', 'Rules se text padhna'), tr('Phases one after the other', 'Ek ke baad ek phase')],
+    trap: tr('very long texts: even a <b>long</b> overflows if you check too late.', 'bahut lamba text: der se check kiya to <b>long</b> bhi overflow.'),
+  },
+  legend: [['y', tr('This character', 'Yeh character')], ['p', tr('Sign', 'Sign')], ['a', tr('Digit used', 'Digit liya')], ['r', tr('Reading stops', 'Padhna khatam')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What do we do with this character?', 'Is character ka kya karein?'),
+  choices: [[tr('Skip it', 'Skip'), null, 'n'], [tr('Take the sign', 'Sign lo'), null, 'p'], [tr('Append the digit', 'Digit jodo'), null, 'a'], [tr('Stop', 'Ruko'), null, 'r']],
+  inputs: [{ key: 's', label: tr('Text (up to 14: letters, digits, space, + - .)', 'Text (14 tak: letters, digits, space, + - .)'), value: '  -042 cats', wide: true }],
+  parse(r) { if (!/^[A-Za-z0-9 +.-]{0,14}$/.test(r.s)) throw bad('Use up to 14 letters, digits, spaces and the signs + - .', '14 tak letters, digits, spaces aur signs + - . likho.'); return { s: r.s }; },
+  random() { const d = () => String(rand(1, 9999)); return { s: [`  -${d()} km`, `+${d()}.5`, `   ${d()}`, `-91283472332`, `x${d()}`, `+-${d()}`, `00${d()}a1`, '2147483648'][rand(0, 7)] }; },
+  cam: { yaw: -.1, pitch: .2 }, pace: 2200,
+  code: `
+public int myAtoi(String s) {
+    int i = 0, n = s.length(), sign = 1;  //@start
+    while (i < n && s.charAt(i) == ' ') i++; //@space
+    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-'))
+        sign = s.charAt(i++) == '-' ? -1 : 1; //@sign
+    long v = 0;
+    while (i < n && Character.isDigit(s.charAt(i))) { //@stop
+        v = v * 10 + s.charAt(i++) - '0'; //@digit
+        if (v > Integer.MAX_VALUE)        //@limit
+            return sign > 0 ? Integer.MAX_VALUE : Integer.MIN_VALUE; //@limit
+    }
+    return (int) (sign * v);              //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(Math.max(1, n), 12, 1.05), used = new Map(), GX = [-3.6, 0, 3.6]; let gate = 0, sign = 1, v = 0;
+    const scene = (i, o = {}) => [...[...s].map((c, k) => Box(`c${k}`, X(k, n, g), 2.9, 0, c === ' ' ? '␣' : c, k === i ? 'y' : used.get(k) || 'n', { w: g - .12, h: .75, d: .6, top: false, o: i >= 0 && k > i ? .6 : 1, ...(k === i && o.tone ? { told: o.tone } : {}) })), ...times(n, (k) => Text(`i${k}`, X(k, n, g), 2.5, 0, k, 'm', { size: .26 })), !n && Text('empty', 0, 3.1, 0, 'empty text', 'm', { size: .4 }), ...['SPACES', 'SIGN', 'DIGITS'].map((t, k) => Tile(`g${k}`, GX[k], -.3, 3.2, 1.2, k === o.gate ? 'mpa'[k] === 'm' ? 'y' : 'pa'[k - 1] : 'n', { t })), ...GX.map((x, k) => Box(`post${k}`, x, .02, -.75, null, k === o.gate ? 'y' : 'n', { w: 2.9, h: .9, d: .08, o: k === o.gate ? .5 : .15 })), Box('num', 0, 0, 3, `${o.sign ?? (sign < 0 ? '−' : '+')} ${o.v ?? v}`, o.end ? 'g' : 'n', { w: Math.max(2.6, String(v).length * .26 + 1.2), h: .62, d: .6, top: false, note: true }), i >= 0 && i < n && o.gate !== undefined && o.tone !== 'r' && Go('go', `c${i}`, [GX[o.gate], .5, -.3], 'pa'[o.gate - 1] || 'm', { bend: .1 })];
+    S.push({ s: scene(-1), v: { v: 0, sign: '+' }, l: 'start', c: 'n', t: tr('Three gates, from left to right', 'Teen gates, left se right'), m: n ? tr('␣ stands for a space.', '␣ matlab space.') : tr('There is nothing to read.', 'Padhne ko kuch nahi.') });
+    let end = null;
+    for (let i = 0; i < n; i++) {
+      const c = s[i], name = c === ' ' ? tr('a space', 'space') : tr(`"${c}"`, `"${c}"`), digit = /\d/.test(c), kind = gate === 0 && c === ' ' ? 0 : gate < 2 && /[+-]/.test(c) ? 1 : digit ? 2 : 3, old = v, G0 = gate, from = scene(i, { gate: kind === 3 ? 2 : kind, tone: 'npar'[kind], sign: sign < 0 ? '−' : '+', v: old });
+      if (kind === 1) { sign = c === '-' ? -1 : 1; gate = 2; } if (kind === 2) { gate = 2; v = v * 10 + +c; }
+      const over = v > 2147483647; used.set(i, 'mpar'[kind]);
+      S.push({ s: from, v: { character: c === ' ' ? 'space' : c, sign: sign < 0 ? '−' : '+', v }, ...(kind === 2 ? { e: `${old} · 10 + ${chip(c, 'a')} = ${chip(v, over ? 'r' : 'g')}` } : {}), l: kind === 2 && over ? ['digit', 'limit'] : ['space', 'sign', 'digit', 'stop'][kind], c: 'npar'[kind], p: kind, q: tr(`We stand at gate ${G0 + 1}. What about ${name.en}?`, `Hum gate ${G0 + 1} par. ${name.hi} ka kya karein?`), t: kind === 0 ? tr('A space before the number: skip', 'Number se pehle space: skip') : kind === 1 ? tr(`The sign is ${c === '-' ? 'minus' : 'plus'}`, `Sign ${c === '-' ? 'minus' : 'plus'} hai`) : kind === 2 ? tr(`Append ${c}: ${v}`, `${c} jodo: ${v}`) : tr(`${name.en === 'a space' ? 'A space' : name.en} is no digit: stop`, `${name.hi} digit nahi: ruko`), m: kind === 0 ? tr('Only spaces at the very beginning are allowed.', 'Sirf bilkul shuru ke spaces chalte hain.') : kind === 1 ? tr('From here on only digits may follow.', 'Yahan se sirf digits aa sakte hain.') : kind === 2 ? (over ? tr('That is more than 2147483647. We can stop at once.', '2147483647 se zyada. Turant ruk sakte hain.') : !old && c === '0' ? tr('A zero at the front changes nothing.', 'Aage ka zero kuch nahi badalta.') : tr('Everything moves one place to the left, the new digit goes to the end.', 'Sab ek jagah left, naya digit end mein.')) : G0 < 2 ? tr('Not a single digit was read, so the result is 0.', 'Ek bhi digit nahi padha, to result 0.') : tr('The rest of the text does not matter.', 'Baaki text matter nahi karta.') });
+      if (kind === 3 || over) { end = over ? 'over' : 'stop'; break; }
+    }
+    const out = end === 'over' ? (sign > 0 ? 2147483647 : -2147483648) : v ? sign * v : 0;
+    S.push({ s: scene(n, { end: true, sign: out < 0 ? '−' : '+', v: Math.abs(out) }), v: { answer: out }, l: end === 'over' ? 'limit' : 'done', c: 'g', t: tr(`The number is ${out}`, `Number ${out} hai`), m: end === 'over' ? tr('Cut to the nearest value an int can hold.', 'int ki sabse paas wali value par kaata.') : end ? tr('Reading stopped in the middle, and that is fine.', 'Padhna beech mein ruka, aur yeh theek hai.') : tr('The whole text was read.', 'Poora text padh liya.') });
+    return S;
+  },
+  unit: tr('characters touched', 'characters dekhe'),
+  slow: { name: tr('Cut the text and parse it again', 'Text kaat kar phir parse'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s: { length: n } }) => (n * (n + 1)) / 2 + 1 },
+  fast: { name: tr('One walk, three gates', 'Ek walk, teen gates'), big: 'O(n)', grow: (n) => n, count: ({ s: { length: n } }) => n + 1 },
+  why: tr('The slow way tries ever longer beginnings of the text until one fails.', 'Slow tarika text ke lambe hote beginnings try karta hai jab tak fail na ho.'),
+});
+</script>
+</body>
+</html>

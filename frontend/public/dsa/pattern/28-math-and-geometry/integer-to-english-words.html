@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Integer to English Words · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Integer to English Words', time: 'O(digits)', space: 'O(1)',
+  problem: tr('Write a number in English words, for example 1234 as "One Thousand Two Hundred Thirty Four".', 'Number ko English words mein likho, jaise 1234 ko "One Thousand Two Hundred Thirty Four".'),
+  idea: {
+    title: tr('You only need to read three digits', 'Sirf teen digits padhna seekho'),
+    story: tr('Look how you read 12,345,678: twelve <b>million</b>, three hundred forty five <b>thousand</b>, six hundred seventy eight. Each group between the commas is read in the same way, and then its name follows. So write one helper for 0 to 999 and use it up to four times. Within a group: hundreds first, then the rest. Below 20 each number has its own word.', 'Dekho 12,345,678 kaise padhte ho: twelve <b>million</b>, three hundred forty five <b>thousand</b>, six hundred seventy eight. Commas ke beech har group same tareeke se, phir uska naam. To 0 se 999 ka ek helper likho aur chaar baar tak use karo. Group ke andar: pehle hundreds, phir baaki. 20 se neeche har number ka apna word.'),
+    map: [[tr('Groups of three', 'Teen teen ke groups'), '<b class="ta">Billion, Million, Thousand</b>'], [tr('Within a group', 'Group ke andar'), '<b class="ty">Hundred, tens, ones</b>'], [tr('Below 20', '20 se neeche'), tr('<b class="tb">own word</b>', '<b class="tb">apna word</b>')]],
+    trick: tr('Skip a group that is <b>000</b>, together with its name.', '<b>000</b> wala group skip karo, naam ke saath.'),
+    when: [tr('The same pattern repeats', 'Same pattern baar baar'), tr('Many special cases', 'Bahut special cases')],
+    trap: tr('extra <b>spaces</b> and "Zero" in the middle. 1000000 is "One Million", nothing more.', 'extra <b>spaces</b> aur beech mein "Zero". 1000000 hai "One Million", bas.'),
+  },
+  legend: [['y', tr('Read now', 'Abhi padh rahe')], ['a', tr('Still to read', 'Padhna baaki')], ['g', tr('Words', 'Words')]],
+  badge: (i) => ['NUM', i.x],
+  ask: tr('Which words come next?', 'Aage kaunse words?'),
+  inputs: [{ key: 'num', label: tr('Number (0 to 2147483647)', 'Number (0 se 2147483647)'), value: '1012345' }],
+  parse(r) { return { x: int(r.num, 'Number', 0, 2147483647) }; },
+  random() { return { num: String([rand(100, 999999), rand(1, 40) * 1000 + rand(1, 19), rand(1e6, 2e9)][rand(0, 2)]) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2200,
+  code: `
+String[] small = ("Zero One Two Three Four Five Six Seven Eight "
+    + "Nine Ten Eleven Twelve Thirteen Fourteen Fifteen "
+    + "Sixteen Seventeen Eighteen Nineteen").split(" ");
+String[] tens = ("- - Twenty Thirty Forty Fifty Sixty "
+    + "Seventy Eighty Ninety").split(" ");
+String[] names = {"", " Thousand", " Million", " Billion"};
+
+public String numberToWords(int num) {
+    if (num == 0) return "Zero";          //@zero
+    String out = "";
+    for (int g = 0; num > 0; g++, num /= 1000) //@group
+        if (num % 1000 > 0)               //@skip
+            out = " " + words(num % 1000) + names[g] + out; //@group
+    return out.trim();                    //@done
+}
+private String words(int n) {
+    if (n >= 100)                         //@hund
+        return small[n / 100] + " Hundred" //@hund
+            + (n % 100 > 0 ? " " + words(n % 100) : ""); //@hund
+    if (n < 20) return small[n];          //@small
+    return tens[n / 10]                   //@tens
+        + (n % 10 > 0 ? " " + small[n % 10] : ""); //@tens
+}`,
+  run({ x }) {
+    const S = [], small = 'Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen'.split(' '), tens = '- - Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety'.split(' '), names = ['', 'Thousand', 'Million', 'Billion'], d = [...String(x)].map(Number), n = d.length, G = Math.ceil(n / 3), g = Math.min(.85, 7.4 / n), at = (p) => X(n - 1 - p, n, g) + (Math.floor((n - 1) / 3) / 2 - Math.floor(p / 3)) * .5;
+    const words = (v) => (v >= 100 ? `${small[Math.floor(v / 100)]} Hundred${v % 100 ? ` ${words(v % 100)}` : ''}` : v < 20 ? small[v] : tens[Math.floor(v / 10)] + (v % 10 ? ` ${small[v % 10]}` : '')), val = (k) => Math.floor(x / 1000 ** k) % 1000;
+    const out = times(G, () => []), mid = (k) => (at(k * 3) + at(Math.min(n - 1, k * 3 + 2))) / 2;
+    const scene = (o = {}) => [...d.map((v, i) => { const p = n - 1 - i, k = Math.floor(p / 3), now = o.now?.includes(p); return Box(`d${i}`, at(p), 3.1, 0, v, now ? 'y' : o.k === undefined ? 'a' : k < o.k || o.end ? 'g' : k === o.k ? 'a' : 'n', { w: g - .1, h: .7, d: .5, top: false, o: o.skip && k === o.k ? .3 : 1 }); }), ...times(G, (k) => k > 0 && Text(`n${k}`, mid(k), 2.7, .3, names[k], k === o.k ? 'y' : 'm', { size: .3 })), ...out.flatMap((l, k) => { const row = k; return l.map((w, j) => Box(`w${k}_${j}`, -3.6 + X(j, 4, 0) + j * 2.05 + .5, .1 + row * .6, 0, w, o.fresh && k === o.k && j >= l.length - o.fresh ? 'y' : names.includes(w) ? 'p' : 'g', { w: 1.95, h: .5, d: .4, top: false, ...(o.fresh && k === o.k && j >= l.length - o.fresh ? { tell: true } : {}) })); })];
+    S.push({ s: scene(), v: { num: x, groups: G }, l: x ? 'group' : 'zero', c: 'n', t: x ? tr(`${G} group${G > 1 ? 's' : ''} of up to three digits`, `${G} group, har ek mein teen digits tak`) : tr('The number zero', 'Number zero hai'), m: tr('We start at the right and cut off three digits each time.', 'Right se shuru, har baar teen digits kaat te hain.') });
+    for (let k = 0; k < G && x; k++) {
+      const v = val(k), H = Math.floor(v / 100), r = v % 100;
+      if (!v) { S.push({ s: scene({ k, skip: true }), v: { group: '000' }, l: 'skip', c: 'm', ch: [], t: tr(`000: no words, and no ${names[k] || 'name'} either`, `000: koi word nahi, ${names[k] || 'naam'} bhi nahi`), m: tr('An empty group is not read at all.', 'Khaali group padha hi nahi jata.') }); continue; }
+      if (H) { out[k].push(small[H], 'Hundred'); S.push({ s: scene({ k, now: [k * 3 + 2], fresh: 2 }), v: { group: v, 'n / 100': H }, l: ['group', 'hund'], c: 'y', ...Pick(`${small[H]} Hundred`, small[H], tens[H] !== '-' ? tens[H] : 'Ten'), t: tr(`${H} hundreds: ${small[H]} Hundred`, `${H} sau: ${small[H]} Hundred`), m: r ? tr(`${r} is left in this group.`, `Is group mein ${r} bacha.`) : tr('Nothing else is left in this group.', 'Is group mein aur kuch nahi.') }); }
+      if (r) { const w = words(r).split(' '), t = Math.floor(r / 10), o = r % 10; out[k].push(w.join(' ')); S.push({ s: scene({ k, now: r > 9 ? [k * 3 + 1, k * 3] : [k * 3], fresh: 1 }), v: { group: v, rest: r }, l: ['group', r < 20 ? 'small' : 'tens'], c: 'y', ...Pick(words(r), r > 9 && r < 20 ? `Ten${o ? ` ${small[o]}` : ' Zero'}` : r > 19 ? (o ? `${small[t]} ${small[o]}` : `${tens[t]} Zero`) : `Zero ${small[r]}`, r > 19 ? small[t] : tens[Math.max(2, r % 10)]), t: tr(`${r}: ${words(r)}`, `${r} padho: ${words(r)}`), m: r < 20 ? tr('Below 20 each number has its own word.', '20 se neeche har number ka apna word.') : tr('First the word for the tens, then the ones.', 'Pehle tens ka word, phir ones.') }); }
+      if (k) { out[k].push(names[k]); S.push({ s: scene({ k, fresh: 1 }), v: { group: v, name: names[k] }, l: 'group', c: 'p', ch: [], t: tr(`Then the name of the group: ${names[k]}`, `Phir group ka naam: ${names[k]}`), m: tr('These words go in front of what we have.', 'Yeh words hamare paas jo hai uske aage lagte hain.') }); }
+    }
+    const ans = x ? times(G, (k) => G - 1 - k).filter((k) => val(k)).map((k) => `${words(val(k))}${k ? ` ${names[k]}` : ''}`).join(' ') : 'Zero';
+    if (!x) out[0].push('Zero');
+    S.push({ s: scene({ k: G, end: true }), v: { answer: ans }, l: x ? 'done' : 'zero', c: 'g', t: tr('Read the rows from top to bottom', 'Rows upar se neeche padho'), m: tr('The same three-digit helper did all the work.', 'Usi teen-digit helper ne saara kaam kiya.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('One word at a time, counting up', 'Ek ek number ginte hue'), big: 'O(n)', grow: (n) => n, count: ({ x }) => Math.max(1, x) },
+  fast: { name: tr('Three digits at a time', 'Ek baar mein teen digits'), big: 'O(digits)', grow: (n) => Math.log10(n + 1) + 1, count: ({ x }) => String(x).length },
+  why: tr('An int has at most 10 digits, so at most four groups.', 'int mein zyada se zyada 10 digits, to zyada se zyada chaar groups.'),
+});
+</script>
+</body>
+</html>

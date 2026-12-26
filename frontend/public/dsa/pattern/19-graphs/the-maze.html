@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Maze · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'The Maze', time: 'O(m · n · (m + n))', space: 'O(m · n)',
+  problem: tr('A ball rolls until it hits a wall. Can it come to rest at the goal?', 'Ball deewar tak ludhakti hai. Kya woh goal par ruk sakti hai?'),
+  idea: {
+    title: tr('A ball on ice', 'Barf par ball'),
+    story: tr('On ice you cannot stop where you want. You push the ball, and it slides until a wall stops it. So the cells in between do not count, only the places where the ball lies still. From each of these places there are at most four pushes. Try them all, remember where the ball has rested, and see if the goal is one of these places.', 'Barf par jahan chaho wahan nahi ruk sakte. Ball ko dhakka do, deewar tak phisalti hai. To beech ke cells ka matlab nahi, sirf jahan ball rukti hai. Har aisi jagah se zyada se zyada chaar dhakke. Sab try karo, yaad rakho kahan ruki thi, aur dekho goal unme hai ya nahi.'),
+    map: [[tr('Place where the ball rests', 'Jahan ball rukti hai'), '<b class="ta">node</b>'], [tr('One push', 'Ek dhakka'), '<b class="ty">while (free) roll</b>'], [tr('Rested here before', 'Yahan pehle ruki thi'), '<b class="tr">seen</b>']],
+    trick: tr('The nodes of the graph are the <b>stops</b>, not the cells. Rolling through the goal does not count.', 'Graph ke nodes <b>rukne ki jagah</b> hain, cells nahi. Goal se guzar jana nahi ginta.'),
+    when: [tr('Moves slide until something stops them', 'Move tab tak jab tak koi roke'), tr('Can I get there?', 'Kya wahan pahunch sakte hain?'), tr('The graph is hidden in the rules', 'Graph rules mein chhupa hai')],
+    trap: tr('marking the cells <b>on the way</b> as seen. Another push may cross them and stop somewhere new.', '<b>raaste ke</b> cells ko seen karna. Koi aur dhakka unse guzarkar nayi jagah ruk sakta hai.'),
+  },
+  legend: [['y', tr('Ball', 'Ball')], ['a', tr('Can rest here', 'Yahan ruk sakti')], ['p', tr('Goal', 'Goal')], ['r', tr('Wall', 'Deewar')]],
+  badge: (i) => ['GOAL', i.b.join(', ')],
+  ask: tr('How many new resting places does the ball find from here?', 'Ball ko yahan se rukne ki kitni nayi jagah milti hain?'),
+  inputs: [{ key: 'maze', label: tr('0 free, 1 wall (up to 6 × 7)', '0 khaali, 1 deewar (6 × 7 tak)'), value: '0 0 1 0 0, 0 0 0 0 0, 0 0 0 1 0, 1 1 0 1 1, 0 0 0 0 0' }, { key: 'start', label: tr('Start: row, column', 'Start: row, column'), value: '0, 4' }, { key: 'destination', label: tr('Goal: row, column', 'Goal: row, column'), value: '4, 4' }],
+  parse(r) { const g = table(r.maze, 'maze', 6, 7, 0, 1), a = ints(r.start, 'start', 2, 2, 0, 6), b = ints(r.destination, 'goal', 2, 2, 0, 6); if (g[a[0]]?.[a[1]] !== 0 || g[b[0]]?.[b[1]] !== 0 || a.join() === b.join()) throw bad('Start and goal must be two different free cells.', 'Start aur goal do alag khaali cells hone chahiye.'); return { g, a, b }; },
+  random() { for (;;) { const g = times(5, () => times(5, () => (Math.random() < .27 ? 1 : 0))), free = shuffle(g.flatMap((p, r) => p.flatMap((v, c) => (v ? [] : [[r, c]])))); if (free.length > 1) return { maze: g.map((p) => p.join(' ')).join(', '), start: free[0].join(', '), destination: free[1].join(', ') }; } },
+  cam: { yaw: -.12, pitch: .74 }, pace: 2600,
+  code: `
+boolean hasPath(int[][] maze, int[] start, int[] destination) {
+    int m = maze.length, n = maze[0].length;
+    boolean[][] seen = new boolean[m][n];
+    int[][] step = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    Queue<int[]> queue = new ArrayDeque<>();
+    queue.add(start); seen[start[0]][start[1]] = true; //@init
+    while (!queue.isEmpty()) {
+        int[] at = queue.poll();                 //@push,goal
+        if (Arrays.equals(at, destination)) return true; //@goal
+        for (int[] d : step) {
+            int r = at[0], c = at[1];
+            while (r + d[0] >= 0 && r + d[0] < m && c + d[1] >= 0 //@roll
+                    && c + d[1] < n && maze[r + d[0]][c + d[1]] == 0) { //@roll
+                r += d[0]; c += d[1];            //@roll
+            }
+            if (seen[r][c]) continue;            //@push
+            seen[r][c] = true;                   //@push
+            queue.add(new int[]{r, c});          //@push
+        }
+    }
+    return false;                                //@never
+}`,
+  run({ g, a, b }) {
+    const m = g.length, n = g[0].length, B = Board(m, n, { size: 1.2, z: -.1 }), K = (p) => p.join('_'), seen = new Set([K(a)]), queue = [a], from = {}, D = [[0, 1], [1, 0], [0, -1], [-1, 0]], { S, add, skip } = Story(22); let hit = false;
+    const scene = (at, rolls = [], way) => [
+      ...B.cells((r, c) => { const k = `${r}_${c}`, w = g[r][c], on = way?.includes(k); return [null, w ? 'r' : on ? 'g' : k === K(b) ? 'p' : seen.has(k) ? 'a' : 'n', { h: w ? .5 : .12, o: way && !on && !w ? .5 : 1, ...(rolls.some((q) => q.neu && K(q.to) === k) ? { told: 'y' } : {}) }]; }),
+      at && Ball('ball', B.at(...at)[0], .14, B.at(...at)[1], null, 'y', { w: .62, h: .62, d: .62, note: true }), Text('goal', B.at(...b)[0], .75, B.at(...b)[1], 'GOAL', 'p', { size: .3 }),
+      ...rolls.map((q, i) => Link(`r${i}`, [B.at(...at)[0], .3, B.at(...at)[1]], [B.at(...q.to)[0], .3, B.at(...q.to)[1]], q.neu ? 'y' : 'm', { flow: q.neu, tell: true })), ...(way || []).slice(1).map((k, i) => { const p = way[i].split('_').map(Number), q = k.split('_').map(Number); return Link(`w${i}`, [B.at(...p)[0], .3, B.at(...p)[1]], [B.at(...q)[0], .3, B.at(...q)[1]], 'g', { flow: true }); }),
+    ];
+    S.push({ s: scene(a), v: { queue: 1 }, l: 'init', c: 'n', t: tr('The ball lies at the start', 'Ball start par hai'), m: tr('Push it, and it rolls until a red wall or the edge of the board stops it.', 'Dhakka do, laal deewar ya board ka kinara aane tak ludhakti hai.') });
+    while (queue.length) {
+      const at = queue[0]; if (K(at) === K(b)) { hit = true; break; } queue.shift();
+      const got = new Set(), rolls = D.map(([p, q]) => { let [r, c] = at; while (g[r + p]?.[c + q] === 0) { r += p; c += q; } const k = `${r}_${c}`, neu = !seen.has(k) && !got.has(k); if (neu) got.add(k); return { to: [r, c], neu }; }).filter((q) => K(q.to) !== K(at)), over = rolls.length && [...D].some(([p, q]) => { let [r, c] = at, pass = false; while (g[r + p]?.[c + q] === 0) { r += p; c += q; if (K([r, c]) === K(b)) pass = true; } return pass && K([r, c]) !== K(b); }), k = got.size;
+      add(() => ({ s: scene(at, rolls), v: { at: K(at).replace('_', ', '), stops: seen.size + k }, l: ['push', 'roll'], c: k ? 'a' : 'n', ...Guess(k, 2, 1), t: k ? tr(`${k} new resting place${k > 1 ? 's' : ''}`, `${k} nayi rukne ki jagah`) : tr('Nothing new from here', 'Yahan se kuch naya nahi'), m: got.has(K(b)) ? tr('One of them is the goal!', 'Unme se ek goal hai!') : over ? tr('One push rolls over the goal, but the ball does not stop there. That does not count.', 'Ek dhakka goal ke upar se jata hai, par ball wahan nahi rukti. Woh nahi ginta.') : k ? tr('Yellow arrows end at a new place, grey ones at a place we know.', 'Peele arrows nayi jagah par rukte hain, grey jaani hui jagah par.') : tr('All pushes end at places we know already.', 'Saare dhakke jaani hui jagah par khatam hote hain.') }));
+      got.forEach((q) => { seen.add(q); from[q] = K(at); queue.push(q.split('_').map(Number)); });
+    }
+    skip(scene(null), 'push'); const way = [K(b)]; while (hit && from[way[0]]) way.unshift(from[way[0]]);
+    S.push({ s: scene(hit ? b : null, [], hit ? way : undefined), v: { answer: hit }, l: hit ? 'goal' : 'never', c: hit ? 'g' : 'r', t: hit ? tr(`Yes, after ${way.length - 1} push${way.length === 2 ? '' : 'es'}`, `Haan, ${way.length - 1} dhakkon mein`) : tr('No, it never rests there', 'Nahi, wahan kabhi nahi rukti'), m: hit ? tr('The green arrows show the pushes one after the other.', 'Hare arrows ek ek karke dhakke dikhate hain.') : tr(`The ball can rest at ${seen.size} places, and the goal is not one of them.`, `Ball ${seen.size} jagah ruk sakti hai, aur goal unme nahi hai.`) });
+    return S;
+  },
+  unit: tr('cells rolled', 'cells ludhke'),
+  slow: { name: tr('Try all rows of pushes', 'Dhakkon ke saare orders'), big: 'O(3ᵐⁿ)', grow: (n) => 3 ** Math.min(n, 60), count: ({ g }) => 3 ** Math.min(16, g.length * 2) },
+  fast: { name: tr('Remember the stops', 'Rukne ki jagah yaad rakho'), big: 'O(m·n·(m+n))', grow: (n) => 4 * n * Math.sqrt(n), count: ({ g }) => g.flat().filter((v) => !v).length * 4 },
+  why: tr('From each stop we push four times, and one push rolls over one row or column at most.', 'Har stop se chaar dhakke, aur ek dhakka zyada se zyada ek row ya column chalta hai.'),
+});
+</script>
+</body>
+</html>

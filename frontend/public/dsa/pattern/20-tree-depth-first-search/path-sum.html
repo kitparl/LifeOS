@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Path Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Path Sum', time: 'O(n)', space: 'O(h)',
+  problem: tr('Is there a way from the root to a leaf whose values add up to the target?', 'Kya root se leaf tak koi raasta hai jiska sum target ke barabar ho?'),
+  idea: {
+    title: tr('Spend your money exactly', 'Paise exactly kharch karo'),
+    story: tr('You start with the target as money in your pocket. Every node takes its value. At a leaf the way is over: is your pocket exactly empty? Then you have found a way. If not, go back to the last crossing, where you still have the money from then, and try the other way. Being empty in the middle of the way does not count.', 'Target jitne paise jeb mein lekar shuru karo. Har node apni value le leta hai. Leaf par raasta khatam: jeb exactly khaali hai? To raasta mil gaya. Nahi to pichle mod par wapas jao, wahan us waqt ke paise phir se hain, aur doosra raasta try karo. Beech mein khaali hona nahi ginta.'),
+    map: [[tr('Money in the pocket', 'Jeb mein paise'), '<b class="ty">left</b>'], [tr('A node takes its value', 'Node apni value leta hai'), '<b class="tb">left - val</b>'], [tr('A leaf and 0 left', 'Leaf aur 0 bacha'), '<b class="tg">true</b>']],
+    trick: tr('Count <b>down</b> from the target. Then at the leaf you only compare with 0.', 'Target se <b>neeche</b> gino. Phir leaf par sirf 0 se compare karna hai.'),
+    when: [tr('Root-to-leaf ways', 'Root se leaf ke raaste'), tr('Carry a value down the tree', 'Value ko neeche le jana'), tr('Yes or no: is there one?', 'Haan ya na: koi hai?')],
+    trap: tr('stopping at a node with <b>only one child</b>. That is no leaf, the way goes on.', '<b>ek child</b> wale node par rukna. Woh leaf nahi hai, raasta aage jata hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('On the way', 'Raaste par')], ['r', tr('Did not work', 'Nahi chala')], ['g', tr('Fits exactly', 'Exactly fit')]],
+  badge: (i) => ['TARGET', i.k],
+  ask: tr('How much is left after the yellow node?', 'Peele node ke baad kitna bachta hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '5, 4, 8, 11, null, 13, 4, 7, 2' }, { key: 'targetSum', label: tr('Target', 'Target'), value: '22' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -1000, 1000), k: int(r.targetSum, 'Target', -1000, 1000) }),
+  random() { const root = randTree(rand(6, 9), -3, 12), t = binary(root, 'Tree', 11, -99, 99), leaf = shuffle(t.filter((n) => !n.left && !n.right))[0]; let s = 0; for (let n = leaf; n; n = n.up) s += n.v; return { root, targetSum: String(s + (Math.random() < .35 ? 1 : 0)) }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2200,
+  code: `
+boolean hasPathSum(TreeNode root, int targetSum) {
+    if (root == null) return false;
+    int left = targetSum - root.val;             //@pay
+    if (root.left == null && root.right == null) //@leaf
+        return left == 0;                        //@leaf
+    return hasPathSum(root.left, left)           //@go
+        || hasPathSum(root.right, left);         //@go,done
+}`,
+  run({ t, k }) {
+    const S = [], rest = new Map(), dead = new Set(); let good = null, way = [];
+    const scene = (now) => [...BinaryTree(t, (n) => [good && way.includes(n) ? 'g' : n === now ? 'y' : way.includes(n) ? 'a' : dead.has(n) ? 'r' : 'n', { note: true, o: dead.has(n) && !way.includes(n) ? .45 : way.includes(n) || n === now ? 1 : .6 }, way.includes(n) && n !== now ? `${rest.get(n)} left` : ''], (n) => (way.includes(n) && way.includes(n.up) ? [good ? 'g' : 'a', { flow: true }] : [n === now ? 'y' : 'm']), 1.3, { y: .3 }), Text('p', 0, .1, 2, way.length || good ? '' : `POCKET: ${k}`, 'y', { size: .42, w: 2 })];
+    S.push({ s: scene(), v: { target: k }, l: 'pay', c: 'n', t: tr(`We start with ${k} in the pocket`, `Jeb mein ${k} ke saath shuru`), m: tr('At a leaf exactly 0 must be left.', 'Leaf par exactly 0 bachna chahiye.') });
+    const go = (n, had) => {
+      const left = had - n.v, leaf = !n.left && !n.right, hit = leaf && left === 0;
+      S.push({ s: scene(n), v: { node: n.v, left }, e: `${chip(had, 'a')} − ${n.v < 0 ? `(${n.v})` : n.v} = ${chip(left, hit ? 'g' : 'y')}`, l: leaf ? ['pay', 'leaf'] : ['pay', 'go'], c: hit ? 'g' : leaf ? 'r' : 'a', ...Pick(left, left + n.v !== left ? had : left + 1, left - 1), t: hit ? tr(`Leaf ${n.v}: exactly 0 left`, `Leaf ${n.v}: exactly 0 bacha`) : leaf ? tr(`Leaf ${n.v}: ${left} left, not 0`, `Leaf ${n.v}: ${left} bacha, 0 nahi`) : tr(`${n.v} takes its part: ${left} left`, `${n.v} ne apna hissa liya: ${left} bacha`), m: hit ? tr('This way fits. We can stop.', 'Yeh raasta fit hai. Ruk sakte hain.') : leaf ? tr('We go back to the last crossing and try the other side.', 'Pichle mod par wapas aur doosri side try karo.') : left === 0 ? tr('The pocket is empty, but this is no leaf. So the way is not over.', 'Jeb khaali hai, par yeh leaf nahi. To raasta khatam nahi.') : tr('Go on to the children with what is left.', 'Bache hue ke saath children ki taraf badho.') });
+      rest.set(n, left); way.push(n); if (hit) { good = n; return true; } if ((n.left && go(n.left, left)) || (n.right && go(n.right, left))) return true; way.pop(); dead.add(n); return false;
+    }; const ok = go(t[0], k);
+    S.push({ s: scene(), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Yes, there is a way', 'Haan, raasta hai') : tr('No way fits', 'Koi raasta fit nahi'), m: ok ? tr(`${way.map((n) => n.v).join(' + ')} = ${k}.`, `${way.map((n) => n.v).join(' + ')} = ${k}.`) : tr(`All ways to a leaf were tried, none adds up to ${k}.`, `Leaf tak ke saare raaste dekhe, kisi ka sum ${k} nahi.`) });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('List all ways, add each one up', 'Saare raaste likho, har ek ka sum'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1) / 2, count: ({ t }) => t.filter((n) => !n.left && !n.right).reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Carry the rest down', 'Bacha hua neeche le jao'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('Ways share their beginning. It is added only once here.', 'Raaston ki shuruaat common hai. Yahan ek hi baar judti hai.'),
+});
+</script>
+</body>
+</html>

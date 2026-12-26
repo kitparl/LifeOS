@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flatten Binary Tree to Linked List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flatten Binary Tree to Linked List', time: 'O(n)', space: 'O(1)',
+  problem: tr('Turn the tree into one long line to the right, in pre-order, without extra memory.', 'Tree ko right ki ek lambi line bana do, pre-order mein, bina extra memory.'),
+  idea: {
+    title: tr('Hang the right wagons behind the left train', 'Right ke dibbe left train ke peeche jodo'),
+    story: tr('In the final line, first comes everything from the left side, and only then the right side. So who stands directly before the right side? The last node of the left side: go left once, then right to the end. Hang the right wagons there. Now the left side is one train with everything in it. Move it to the right, step on, and repeat.', 'Final line mein pehle left side ka sab aata hai, uske baad right side. To right side se theek pehle kaun? Left side ka aakhri node: ek baar left, phir end tak right. Right ke dibbe wahan jodo. Ab left side mein sab kuch hai. Use right mein le jao, ek kadam aage, aur dobara.'),
+    map: [[tr('Last wagon of the left train', 'Left train ka aakhri dibba'), '<b class="tb">end</b>'], [tr('Hang the right side there', 'Right side wahan jodo'), '<b class="ta">end.right = node.right</b>'], [tr('Left train becomes right', 'Left train right ban jati hai'), '<b class="tg">node.right = node.left</b>']],
+    trick: tr('No stack is needed: the right side is parked at the <b>end of the left side</b>.', 'Stack ki zaroorat nahi: right side <b>left side ke end</b> par park ho jati hai.'),
+    when: [tr('Change links without extra memory', 'Bina extra memory links badalna'), tr('Tree to list', 'Tree se list'), tr('Pre-order', 'Pre-order')],
+    trap: tr('forgetting <code>node.left = null</code>. Then the list still has <b>tree links</b> in it.', '<code>node.left = null</code> bhoolna. Phir list mein <b>tree ke links</b> bache rehte hain.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['b', tr('End of the left train', 'Left train ka end')], ['a', tr('Right wagons', 'Right ke dibbe')], ['g', tr('Finished line', 'Taiyaar line')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Behind which node do we hang the right side?', 'Right side ko kis node ke peeche jodenge?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 8 nodes)', 'Tree, level by level (1 se 8 nodes)'), value: '1, 2, 5, 3, 4, null, 6' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 8, -99, 999) }),
+  random: () => ({ root: randTree(rand(5, 7), 1, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2800,
+  code: `
+TreeNode flatten(TreeNode root) {
+    for (TreeNode node = root; node != null; node = node.right) {
+        if (node.left == null) continue;         //@skip
+        TreeNode end = node.left;                //@end
+        while (end.right != null) end = end.right; //@end
+        end.right = node.right;                  //@hang
+        node.right = node.left;                  //@move
+        node.left = null;                        //@move
+    }
+    return root;                                 //@done
+}`,
+  run({ t }) {
+    const S = [], root = t[0], done = new Set(), sub = (n) => (n ? [n, ...sub(n.left), ...sub(n.right)] : []);
+    const scene = (now, end, right = [], fin) => [...BinaryTree(plant(root), (n) => [fin || done.has(n) ? 'g' : n === now ? 'y' : 'n', { note: true, ...(n === end ? { told: 'b' } : right.includes(n) ? { told: 'a' } : {}) }], (n) => [fin || (done.has(n.up) && n.up.right === n) ? 'g' : 'm', right.includes(n) ? { told: 'a' } : {}], 1.25), end && right.length && Go('h', `n${right[0].id}`, `n${end.id}`, 'b', { bend: .9 })];
+    S.push({ s: scene(), v: { nodes: t.length }, l: 'end', c: 'n', t: tr('Make one line that goes only to the right', 'Ek line banao jo sirf right jaye'), m: tr('The order is: node, left side, right side.', 'Order hai: node, left side, right side.') });
+    for (let n = root; n; n = n.right) {
+      if (!n.left) { if (n.right || n === root) S.push({ s: scene(n), v: { node: n.v }, l: 'skip', c: 'n', ch: [], t: tr(`${n.v} has no left side`, `${n.v} ka left side nahi hai`), m: tr('It is fine already, so we step to the right.', 'Pehle se theek hai, to right mein aage badho.') }); done.add(n); continue; }
+      let end = n.left; const way = [end]; while (end.right) { end = end.right; way.push(end); } const R = sub(n.right), L = sub(n.left), others = L.filter((q) => q !== end).reverse();
+      S.push({ s: scene(n, end, R), v: { node: n.v, end: end.v }, l: ['end', 'hang', 'move'], c: 'b', ...Pick(end.v, ...[...new Set(others.map((q) => q.v))].filter((v) => v !== end.v).slice(0, 2)), t: R.length ? tr(`Hang ${R[0].v} behind ${end.v}`, `${R[0].v} ko ${end.v} ke peeche jodo`) : tr(`${n.v} has only a left side`, `${n.v} ka sirf left side hai`), m: R.length ? tr(`From ${n.v} once left, then right to the end: ${way.map((q) => q.v).join(' → ')}. Then the left side moves to the right.`, `${n.v} se ek baar left, phir end tak right: ${way.map((q) => q.v).join(' → ')}. Phir left side right mein jati hai.`) : tr(`Its end is ${end.v}, but nothing is to hang there. The left side just moves to the right.`, `Uska end ${end.v} hai, par jodne ko kuch nahi. Left side bas right mein jati hai.`) });
+      end.right = n.right; n.right = n.left; n.left = null; done.add(n);
+    }
+    S.push({ s: scene(null, null, [], true), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr('One line', 'Ek line'), m: tr(`${sub(root).map((n) => n.v).join(' → ')}. No node was copied, only links were changed.`, `${sub(root).map((n) => n.v).join(' → ')}. Koi node copy nahi hua, sirf links badle.`) });
+    return S;
+  },
+  unit: tr('nodes in extra memory', 'extra memory mein nodes'),
+  slow: { name: tr('Write all nodes in a list first', 'Pehle saare nodes list mein likho'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Hang and move', 'Jodo aur hatao'), big: 'O(1)', grow: () => 2, count: () => 2 },
+  why: tr('Both take O(n) time, but this one needs only two pointers. Each link is walked at most twice.', 'Dono ka time O(n) hai, par isme sirf do pointers chahiye. Har link zyada se zyada do baar chalte hain.'),
+});
+</script>
+</body>
+</html>

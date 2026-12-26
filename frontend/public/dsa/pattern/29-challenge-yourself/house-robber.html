@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Robber · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'House Robber', time: 'O(n)', space: 'O(1)',
+  problem: tr('Houses in a row, each with some money. Never take two neighbours. How much can you get at most?', 'Ek line mein ghar, har ek mein paisa. Do padosi kabhi mat lo. Zyada se zyada kitna?'),
+  idea: {
+    title: tr('Take it or leave it', 'Lo ya chhodo'),
+    story: tr('At each house there are two choices. <b>Leave it</b>: you keep the best up to the house before. <b>Take it</b>: you get its money plus the best up to the house before that one, because the neighbour is not allowed. Take the better of the two. So you only ever need the last two best values, and you slide them along the street.', 'Har ghar par do choices. <b>Chhodo</b>: pichhle ghar tak ka best rahega. <b>Lo</b>: iska paisa plus usse bhi pehle wale tak ka best, kyunki padosi allowed nahi. Dono mein behtar lo. To sirf pichhli do best values chahiye, jo tum street par slide karte ho.'),
+    map: [[tr('Leave it', 'Chhodo'), '<b class="ta">last</b>'], [tr('Take it', 'Lo'), tr('<b class="tb">before + money</b>', '<b class="tb">before + paisa</b>')], [tr('Best here', 'Yahan best'), '<b class="tg">max(…)</b>']],
+    trick: tr('Two variables are enough: <b>before</b> and <b>last</b>.', 'Do variables kaafi: <b>before</b> aur <b>last</b>.'),
+    when: [tr('Take or leave, with a rule for neighbours', 'Lo ya chhodo, padosi ka rule'), tr('Best value in a row', 'Line mein best value')],
+    trap: tr('only comparing <b>every second</b> house. For 5, 1, 1, 5 you skip two in a row.', 'sirf <b>har doosra</b> ghar dekhna. 5, 1, 1, 5 mein do lagataar chhodte ho.'),
+  },
+  legend: [['y', tr('This house', 'Yeh ghar')], ['b', tr('Best without the neighbour', 'Padosi ke bina best')], ['a', tr('Best up to the neighbour', 'Padosi tak best')], ['g', tr('Taken', 'Liya')]],
+  badge: (i) => ['HOUSES', i.a.length],
+  ask: tr('Take this house or leave it?', 'Yeh ghar lein ya chhodein?'),
+  choices: [[tr('Take it', 'Lo'), null, 'g'], [tr('Leave it', 'Chhodo'), null, 'r']],
+  inputs: [{ key: 'nums', label: tr('Money (1 to 9 houses, 0 to 99)', 'Paisa (1 se 9 ghar, 0 se 99)'), value: '2, 7, 9, 3, 1, 8', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Money', 1, 9, 0, 99) }; },
+  random() { return { nums: randList(rand(5, 8), 1, 12).join(', ') }; },
+  cam: { yaw: -.1, pitch: .2 }, pace: 2300,
+  code: `
+public int rob(int[] nums) {
+    int before = 0, last = 0;             //@start
+    for (int money : nums) {
+        int best = Math.max(last, before + money); //@max
+        before = last;                    //@slide
+        last = best;                      //@slide
+    }
+    return last;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.4), top = Math.max(1, ...a), B = [0, 0]; a.forEach((v, i) => B.push(Math.max(B[i + 1], B[i] + v)));
+    const pick = new Set(); for (let i = n - 1; i >= 0;) if (B[i + 2] > B[i + 1]) { pick.add(i); i -= 2; } else i--;
+    const house = (i, c, o) => { const h = .55 + (a[i] / top) * .9; return [Box(`h${i}`, X(i, n, g), 1.7, -.3, a[i], c, { w: g - .28, h, d: .8, top: false, ...o }), Box(`r${i}`, X(i, n, g), 1.7 + h, -.3, '', c, { w: g - .1, h: .12, d: .95, ...o })]; };
+    const scene = (k, o = {}) => [...a.flatMap((_, i) => house(i, o.end ? (pick.has(i) ? 'g' : 'n') : i === k ? 'y' : i > k ? 'n' : 'm', o.end ? (pick.has(i) ? {} : { o: .35 }) : i < k ? { o: .5 } : {})), ...a.map((_, i) => (i <= k || o.end) && Box(`b${i}`, X(i, n, g), .1, .6, B[i + 2], o.end ? 'n' : i === k ? 'g' : i === k - 1 ? 'a' : i === k - 2 ? 'b' : 'n', { w: g - .28, h: .6, d: .5, top: false, ...(i === k && !o.end ? { tell: true } : {}) })), k > 1 && !o.end && Link('t', `b${k - 2}`, [X(k, n, g) - g * .15, 1.62, .1], 'b', { bend: .15, t: `+ ${a[k]}` }), k > 0 && !o.end && Link('l', `b${k - 1}`, [X(k, n, g) - g * .3, .5, .8], 'a', { bend: .25 }), Text('bt', X(0, n, g) - g / 2 - .55, .25, .6, 'best', 'm', { size: .34 })];
+    S.push({ s: scene(-1), v: { houses: n }, l: 'start', c: 'n', t: tr('A street with money in the houses', 'Street, gharon mein paisa'), m: tr('Below each house we write the best total up to there.', 'Har ghar ke neeche wahan tak ka best total likhenge.') });
+    a.forEach((v, i) => { const last = B[i + 1], before = B[i], take = before + v > last, tie = before + v === last; S.push({ s: scene(i), v: { money: v, before, last, best: B[i + 2] }, e: `max(${chip(last, 'a')}, ${chip(before, 'b')} + ${chip(v, 'y')}) = ${chip(B[i + 2], 'g')}`, l: ['max', 'slide'], c: take ? 'g' : 'a', ...(tie ? { ch: [] } : { p: take ? 0 : 1 }), q: tr(`Take: ${before} + ${v}. Leave: ${last}. What is better?`, `Lo: ${before} + ${v}. Chhodo: ${last}. Kya behtar?`), t: tie ? tr(`Both give ${last}`, `Dono se ${last}`) : take ? tr(`Take it: ${before} + ${v} = ${B[i + 2]}`, `Lo: ${before} + ${v} = ${B[i + 2]} hua`) : tr(`Leave it: ${last} is more than ${before + v}`, `Chhodo: ${last} zyada hai ${before + v} se`), m: take ? (i ? tr('The neighbour before it is left out for that.', 'Iske liye pichhla padosi chhoot jata hai.') : tr('The first house has no neighbour yet.', 'Pehle ghar ka abhi koi padosi nahi.')) : tr('The best up to here stays the same.', 'Yahan tak ka best wahi rehta hai.') }); });
+    S.push({ s: scene(n, { end: true }), v: { answer: B[n + 1] }, l: 'done', c: 'g', t: tr(`At most ${B[n + 1]}`, `Zyada se zyada ${B[n + 1]}`), m: pick.size ? tr(`Taken: ${[...pick].reverse().map((i) => a[i]).join(' + ')}.`, `Liye: ${[...pick].reverse().map((i) => a[i]).join(' + ')}.`) : tr('There is no money at all.', 'Paisa hai hi nahi.') });
+    return S;
+  },
+  unit: tr('decisions', 'decisions'),
+  slow: { name: tr('Try all selections', 'Saari choices try'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 900), count: ({ a }) => 2 ** a.length },
+  fast: { name: tr('Two best values', 'Do best values'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The best up to here already covers all choices before.', 'Yahan tak ka best pichhli saari choices cover karta hai.'),
+});
+</script>
+</body>
+</html>

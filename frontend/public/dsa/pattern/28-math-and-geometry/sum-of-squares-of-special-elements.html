@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Squares of Special Elements · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Squares of Special Elements', time: 'O(n)', space: 'O(1)',
+  problem: tr('Places count from 1 to n. A number is special if its place divides n. Add the squares of the special numbers.', 'Places 1 se n. Number special hai agar uski place n ko divide kare. Special numbers ke squares jodo.'),
+  idea: {
+    title: tr('The place decides, not the number', 'Place decide karti hai, number nahi'),
+    story: tr('Think of n seats. A seat gets a prize if n can be split into equal parts of its number. With n = 6 these are the seats 1, 2, 3 and 6. Who sits there does not matter for the choice, only for the prize: the number times itself. So walk over the seats, ask n % place == 0, and add the square. In code the array starts at 0, so place = i + 1.', 'n seats socho. Seat ko prize agar n uske number ke barabar hisson mein bate. n = 6 mein seats 1, 2, 3 aur 6. Wahan kaun baitha hai choice ke liye matter nahi, sirf prize ke liye: number khud se multiply. To seats par chalo, poocho n % place == 0, aur square jodo. Code mein array 0 se shuru, to place = i + 1.'),
+    map: [[tr('Special place', 'Special place'), '<b class="ty">n % place == 0</b>'], [tr('Prize', 'Prize'), '<b class="tg">number · number</b>'], [tr('Index in code', 'Code mein index'), '<b class="ta">place − 1</b>']],
+    trick: tr('Place 1 and place n are <b>always</b> special.', 'Place 1 aur place n <b>hamesha</b> special.'),
+    when: [tr('A condition on the index', 'Index par condition'), tr('One walk with a sum', 'Ek walk aur sum')],
+    trap: tr('testing whether the <b>number</b> divides n, instead of its place.', 'place ki jagah <b>number</b> n ko divide karta hai ya nahi, yeh check karna.'),
+  },
+  legend: [['y', tr('This place', 'Yeh place')], ['g', tr('Special', 'Special')], ['n', tr('Not special', 'Special nahi')]],
+  badge: (i) => ['n', i.a.length],
+  ask: tr('Is this place special?', 'Kya yeh place special hai?'),
+  choices: [[tr('Special', 'Special'), null, 'g'], [tr('Not special', 'Nahi hai'), null, 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 12 of them, each 1 to 50)', 'Numbers (1 se 12, har ek 1 se 50)'), value: '2, 7, 1, 9, 8, 3', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 12, 1, 50) }; },
+  random() { return { nums: times([4, 6, 8, 9, 10, 12][rand(0, 5)], () => rand(1, 9)).join(', ') }; },
+  cam: { yaw: -.06, pitch: .16 }, pace: 2000,
+  code: `
+public int sumOfSquares(int[] nums) {
+    int n = nums.length, sum = 0;
+    for (int i = 0; i < n; i++)
+        if (n % (i + 1) == 0)             //@test
+            sum += nums[i] * nums[i];     //@add
+    return sum;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.4); let sum = 0;
+    const scene = (k, o = {}) => a.flatMap((v, i) => { const sp = n % (i + 1) === 0, seen = i <= k, h = .35 + v * v * Math.min(.035, 2.2 / Math.max(...a) ** 2); return [Box(`n${i}`, X(i, n, g), .4, 0, v, i === k && !o.end ? 'y' : seen ? (sp ? 'g' : 'n') : 'a', { w: g - .15, h: .75, d: .6, top: false, o: seen && !sp && i !== k ? .35 : 1 }), Text(`p${i}`, X(i, n, g), -.02, .6, i + 1, i === k ? 'y' : 'm', { size: g < .95 ? .28 : .36 }), sp && seen && Box(`s${i}`, X(i, n, g), 1.35, 0, v * v, 'g', { w: g - .25, h: Math.max(.5, h), d: .5, top: false, ...(i === k && !o.end ? { tell: true } : {}) })]; });
+    S.push({ s: scene(-1), v: { n }, l: 'test', c: 'n', t: tr(`${n} places, numbered from 1`, `${n} places, 1 se numbered`), m: tr('The small numbers in front are the places.', 'Aage ke chhote numbers places hain.') });
+    a.forEach((v, i) => { const p = i + 1, sp = n % p === 0; if (sp) sum += v * v; S.push({ s: scene(i), v: { place: p, 'n % place': n % p, sum }, e: sp ? `${chip(v, 'y')} × ${v} = ${chip(v * v, 'g')}` : '', l: sp ? ['test', 'add'] : 'test', c: sp ? 'g' : 'n', p: sp ? 0 : 1, t: sp ? tr(`${n} / ${p} = ${n / p}: special`, `${n} / ${p} = ${n / p}: special hai`) : tr(`${n} / ${p} leaves ${n % p}`, `${n} / ${p} mein ${n % p} bachta hai`), m: sp ? tr(`Add ${v} · ${v} = ${v * v}, the sum is ${sum}.`, `${v} · ${v} = ${v * v} jodo, sum ${sum}.`) : tr('Skip it, whatever number is there.', 'Skip, number chahe jo bhi ho.') }); });
+    S.push({ s: scene(n, { end: true }), v: { answer: sum }, l: 'done', c: 'g', t: tr(`Sum of the squares: ${sum}`, `Squares ka sum: ${sum}`), m: tr(`Special places: ${times(n, (i) => i + 1).filter((p) => n % p === 0).join(', ')}.`, `Special places hain: ${times(n, (i) => i + 1).filter((p) => n % p === 0).join(', ')}.`) });
+    return S;
+  },
+  unit: tr('places', 'places'),
+  slow: { name: tr('Walk over all places', 'Saari places dekho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Divisors in pairs', 'Divisors pairs mein'), big: 'O(√n)', grow: (n) => Math.sqrt(n), count: ({ a }) => Math.ceil(Math.sqrt(a.length)) },
+  why: tr('With at most 50 numbers the simple walk is fine. Pairs like 2 and n / 2 would be even faster.', 'Zyada se zyada 50 numbers, to simple walk theek. 2 aur n / 2 jaise pairs aur tez.'),
+});
+</script>
+</body>
+</html>

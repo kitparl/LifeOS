@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Concatenation of Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Concatenation of Array', time: 'O(n)', space: 'O(n)',
+  problem: tr('Return the list written twice, one after the other.', 'List ko do baar, ek ke baad ek, likhkar return karo.'),
+  idea: {
+    title: tr('Paper with carbon copy', 'Carbon copy wala kaagaz'),
+    story: tr('Write a number on the front paper, and the carbon copy puts it on the second sheet too. Both sheets lie next to each other in one long list. Where is the copy of place i? The first sheet has n places, so the second begins at n. The copy of place 0 is at n, the copy of place 1 at n + 1, and the copy of place i at i + n. One walk is enough, with two writes each.', 'Aage ke kaagaz par number likho, carbon copy use doosri sheet par bhi daal deti hai. Dono sheets ek lambi list mein paas paas. Jagah i ki copy kahan? Pehli sheet mein n jagah, to doosri n se shuru. Jagah 0 ki copy n par, 1 ki n + 1 par, aur i ki i + n par. Ek walk kaafi, har baar do write.'),
+    map: [[tr('First sheet', 'Pehli sheet'), '<b class="ta">ans[i]</b>'], [tr('Second sheet', 'Doosri sheet'), '<b class="tb">ans[i + n]</b>'], [tr('Size', 'Size'), '<b class="ty">2 · n</b>']],
+    trick: tr('Shifting by <b>n</b> moves you to the same place in the next copy.', '<b>n</b> jodne se agli copy ki wahi jagah milti hai.'),
+    when: [tr('Repeat or shift a list', 'List repeat ya shift'), tr('Later: circular lists', 'Baad mein: circular lists')],
+    trap: tr('an int[] in Java has a <b>fixed size</b>. Reserve 2 · n places first.', 'Java mein int[] ka size <b>fixed</b>. Pehle 2 · n jagah lo.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('First half', 'Pehla half')], ['b', tr('Second half', 'Doosra half')]],
+  badge: (i) => ['N', i.a.length],
+  ask: tr('To which two places does it go?', 'Yeh kin do jagahon par jata hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 7)', 'Numbers (7 tak)'), value: '1, 3, 2, 1' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 7, 1, 1000) }),
+  random: () => ({ nums: randList(rand(3, 6), 1, 20).join(', ') }),
+  cam: { yaw: -.08, pitch: .3 }, pace: 2000,
+  code: `
+int[] getConcatenation(int[] nums) {
+    int n = nums.length;                         //@init
+    int[] ans = new int[2 * n];                  //@init
+    for (int i = 0; i < n; i++) {
+        ans[i] = nums[i];                        //@one
+        ans[i + n] = nums[i];                    //@two
+    }
+    return ans;                                  //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(2 * n, 11.4, 1.15), ng = Math.min(1.3, 8 / n);
+    const scene = (k, i) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, ng), 2.2, -.6, v, j === i ? 'y' : 'n', { w: ng - .16, h: .7, d: .6, top: false, o: i !== undefined && j > i ? .6 : 1 })), Text('N', X(0, n, ng) - 1.4, 2.4, -.6, 'NUMS', 'm', { size: .34, w: 1 }),
+      ...times(2 * n).flatMap((j) => { const s = j % n, h = j < n, on = s < k || s === i; return [Tile(`t${j}`, X(j, 2 * n, g), 1, g - .08, .85, h ? 'a' : 'b', { o: .6 }), Text(`x${j}`, X(j, 2 * n, g), 0, 1.85, j, s === i ? 'y' : 'm', { size: .32, w: .5, ...(s === i ? { c: 'm', told: 'y' } : {}) }), on && Box(`r${j}`, X(j, 2 * n, g), 0, 1, a[s], h ? 'a' : 'b', { w: g - .16, h: .62, d: .6, top: false, ...(s === i ? { tell: true } : {}) })]; }),
+      i !== undefined && Go('g1', `a${i}`, `r${i}`, 'a', { bend: .01 }), i !== undefined && Go('g2', `a${i}`, `r${i + n}`, 'b', { bend: .01 }),
+    ];
+    S.push({ s: scene(0), v: { n, size: 2 * n }, l: 'init', c: 'n', t: tr(`Reserve ${2 * n} places`, `${2 * n} jagah lo`), m: tr(`The second half starts at place ${n}.`, `Doosra half jagah ${n} se shuru.`) });
+    a.forEach((v, i) => S.push({ s: scene(i, i), v: { i, copy: i + n }, l: ['one', 'two'], c: 'y', ...Pick(`${i}, ${i + n}`, `${i}, ${i + 1}`, `${i}, ${i + n + 1}`), t: tr(`${v} goes to ${i} and ${i + n}`, `${v} jagah ${i} aur ${i + n} par`), m: tr(`The same place in both halves, ${n} apart.`, `Dono halves mein wahi jagah, ${n} ka farak.`) }));
+    S.push({ s: scene(n), v: { answer: `[${[...a, ...a].join(', ')}]` }, l: 'done', c: 'g', t: tr('Both halves are the same', 'Dono halves same'), m: tr(`${n} steps, ${2 * n} writes.`, `${n} steps, ${2 * n} write.`) });
+    return S;
+  },
+  unit: tr('writes', 'writes'),
+  slow: { name: tr('Grow the list by one each time', 'Har baar list ek badi karo'), big: 'O(n²)', grow: (n) => 2 * n * n, count: ({ a }) => a.length * (2 * a.length + 1) },
+  fast: { name: tr('Reserve once, write twice', 'Ek baar jagah, do baar write'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('If an array grows by one, everything in it must be copied.', 'Array ek badhe to andar ka sab copy karna padta hai.'),
+});
+</script>
+</body>
+</html>

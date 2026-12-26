@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Ladder · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Ladder', time: 'O(n · L · 26)', space: 'O(n)',
+  problem: tr('Change one letter at a time until you have the end word. Every word on the way must be in the list. How many words are in the shortest ladder?', 'Ek baar mein ek letter badlo jab tak end word na mile. Raaste ka har word list mein ho. Sabse chhoti ladder mein kitne words?'),
+  idea: {
+    title: tr('Words are towns', 'Words shehar hain'),
+    story: tr('Imagine each word is a town. Two towns have a road if their names differ in one letter only. Now it is a map, and we want the shortest trip. So start at the first word and spread out: first everything one step away, then two steps. The first time you reach the end word, no shorter way can exist.', 'Socho har word ek shehar hai. Do shehron mein road tab hai jab naam mein sirf ek letter alag ho. Ab yeh map hai aur hume sabse chhota safar chahiye. Pehle word se shuru karke phailo: pehle ek step door sab, phir do step. End word pehli baar mila to usse chhota raasta ho hi nahi sakta.'),
+    map: [[tr('A road', 'Road'), tr('<b class="ta">one letter differs</b>', '<b class="ta">ek letter alag</b>')], [tr('Next word to look at', 'Agla word'), '<b class="ty">queue.poll()</b>'], [tr('Visit each town once', 'Har shehar ek baar'), '<b class="tg">left.remove(next)</b>']],
+    trick: tr('Take a reached word <b>out of the list</b>. Then nobody visits it again.', 'Jo word mil gaya use <b>list se hata do</b>. Phir koi dobara nahi jayega.'),
+    when: [tr('Fewest changes from A to B', 'A se B tak sabse kam badlaav'), tr('A map that nobody drew for you', 'Aisa map jo kisi ne banaya nahi'), tr('Each step costs the same', 'Har step ka cost same')],
+    trap: tr('counting <b>steps</b> instead of words. The start word counts, too.', '<b>steps</b> ginna, words nahi. Start word bhi ginta hai.'),
+  },
+  legend: [['y', tr('Taken now', 'Abhi liya')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('Shortest way', 'Sabse chhota raasta')]],
+  badge: (i) => ['END', i.e],
+  ask: tr('How many new words can we reach from the yellow one?', 'Peele word se kitne naye words milenge?'),
+  inputs: [{ key: 'beginWord', label: tr('Start word', 'Start word'), value: 'hit' }, { key: 'endWord', label: tr('End word', 'End word'), value: 'cog' }, { key: 'wordList', label: tr('Word list (1 to 9 words)', 'Word list (1 se 9 words)'), value: 'hot, dot, dog, lot, log, cog', wide: true }],
+  parse(r) {
+    const b = letters(r.beginWord, 'Start word', 1, 5), e = letters(r.endWord, 'End word', 1, 5), w = r.wordList.split(',').map((x) => letters(x, 'Word', 1, 5));
+    if (w.length > 9 || new Set(w).size < w.length) throw bad('Use at most 9 different words.', 'Zyada se zyada 9 alag words.');
+    if ([e, ...w].some((x) => x.length !== b.length)) throw bad('All words must have the same length.', 'Saare words ki length same honi chahiye.');
+    if (b === e) throw bad('Start and end must be different.', 'Start aur end alag hone chahiye.');
+    return { b, e, w };
+  },
+  random() { const all = 'cat cot cog dog dot hot hat bat bag big pig pit sit sat lot log'.split(' '), [b, e] = shuffle(all), w = shuffle(all.filter((x) => x !== b && x !== e)).slice(0, 7); return { beginWord: b, endWord: e, wordList: shuffle(Math.random() < .85 ? [...w, e] : w).join(', ') }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2400,
+  code: `
+int ladderLength(String beginWord, String endWord,
+                 String[] wordList) {
+    Set<String> left = new HashSet<>(Arrays.asList(wordList)); //@init
+    Queue<String> queue = new ArrayDeque<>(List.of(beginWord)); //@init
+    for (int words = 1; !queue.isEmpty(); words++) { //@round
+        for (int i = queue.size(); i > 0; i--) {
+            String word = queue.poll();          //@take
+            if (word.equals(endWord)) return words; //@end
+            for (int k = 0; k < word.length(); k++) //@try
+                for (char c = 'a'; c <= 'z'; c++) { //@try
+                    String next = word.substring(0, k) + c //@try
+                        + word.substring(k + 1); //@try
+                    if (left.remove(next)) queue.add(next); //@add
+                }
+        }
+    }
+    return 0;                                    //@none
+}`,
+  run({ b, e, w }) {
+    const S = [], ids = [b, ...w.filter((x) => x !== b)], one = (p, q) => [...p].filter((c, i) => c !== q[i]).length === 1, edges = ids.flatMap((p, i) => ids.slice(i + 1).filter((q) => one(p, q)).map((q) => [p, q]));
+    const N = Net(ids, edges, { z: -.6, width: 9.6, depth: 4.6, w: .95 + .22 * b.length }), adj = near(ids, edges), left = new Set(w), level = { [b]: 1 }, from = {}, done = new Set(); let queue = [b], hit = null;
+    const scene = (now, neu = [], way = []) => [
+      ...N.items((v) => [way.includes(v) ? 'g' : v === now ? 'y' : queue.includes(v) ? 'a' : done.has(v) ? 'n' : v === e ? 'p' : 'n', { o: way.length ? (way.includes(v) ? 1 : .4) : done.has(v) ? .45 : 1, ...(neu.includes(v) ? { told: 'a' } : {}), t: level[v] ? `${v} ${level[v]}` : v }], (p, q) => { const on = way.includes(p) && way.includes(q) && Math.abs(way.indexOf(p) - way.indexOf(q)) === 1, go = (p === now && neu.includes(q)) || (q === now && neu.includes(p)); return [on ? 'g' : 'm', on ? { flow: true } : go ? { told: 'a' } : {}]; }),
+      ...Queue('q', 'QUEUE', queue.map((v) => [`q${v}`, v, v === now ? 'y' : 'a']), { z: 2.7, x: .4, w: .55 + .2 * b.length, most: 5, top: true }),
+    ];
+    S.push({ s: scene(), v: { words: 1 }, l: 'init', c: 'n', t: tr('A road joins words with one different letter', 'Road = sirf ek letter alag'), m: tr(`We start at "${b}" and want "${e}". The small number counts the words of the ladder so far.`, `"${b}" se shuru, "${e}" chahiye. Chhota number ab tak ladder ke words ginta hai.`) });
+    while (queue.length) {
+      const v = queue[0];
+      if (v === e) { hit = v; S.push({ s: scene(v), v: { word: v, words: level[v] }, l: ['take', 'end'], ch: [], c: 'g', t: tr(`"${v}" is the end word`, `"${v}" hi end word hai`), m: tr('It is reached for the first time, so there is no shorter ladder.', 'Yeh pehli baar mila hai, to isse chhoti ladder nahi hai.') }); break; }
+      left.delete(v); const neu = adj[v].filter((q) => left.has(q)); neu.forEach((q) => { left.delete(q); from[q] = v; });
+      S.push({ s: scene(v, neu), v: { word: v, words: level[v], new: neu.length }, l: neu.length ? ['round', 'take', 'try', 'add'] : ['take', 'try'], c: neu.length ? 'a' : 'n', ...Guess(neu.length, adj[v].length, 1), t: neu.length ? tr(`From "${v}" to ${neu.map((q) => `"${q}"`).join(', ')}`, `"${v}" se ${neu.map((q) => `"${q}"`).join(', ')}`) : tr(`Nothing new from "${v}"`, `"${v}" se kuch naya nahi`), m: neu.length ? tr(`They become word number ${level[v] + 1} and join the queue at the end.`, `Yeh word number ${level[v] + 1} bante hain aur queue ke end mein lagte hain.`) : tr('All its neighbours were reached before, or it has none.', 'Iske saare neighbours pehle mil chuke, ya koi hai hi nahi.') });
+      neu.forEach((q) => { level[q] = level[v] + 1; }); done.add(v); queue = [...queue.slice(1), ...neu];
+    }
+    const way = []; if (hit) for (let v = hit; v; v = from[v]) way.unshift(v);
+    S.push({ s: scene(null, [], way), v: { answer: hit ? level[hit] : 0 }, l: hit ? 'end' : 'none', c: hit ? 'g' : 'r', t: hit ? tr(`${way.length} words`, `${way.length} words`) : tr(`"${e}" cannot be reached: 0`, `"${e}" tak nahi ja sakte: 0`), m: hit ? tr(`The ladder: ${way.join(' → ')}.`, `Yeh ladder: ${way.join(' → ')}.`) : w.includes(e) ? tr('The queue is empty, but we never came to the end word.', 'Queue khaali hai, par end word nahi mila.') : tr('The end word is not even in the list.', 'End word list mein hai hi nahi.') });
+    return S;
+  },
+  unit: tr('words created and looked up', 'words banaye aur dhoonde'),
+  slow: { name: tr('Try all ladders', 'Saari ladders try karo'), big: 'O(n!)', grow: (n) => 2 ** n, count: ({ b, e, w }) => { const all = [...new Set(w)]; let k = 0; const go = (v, seen) => { k++; if (v === e || k > 5000) return; all.forEach((q) => { if (!seen.includes(q) && [...v].filter((c, i) => c !== q[i]).length === 1) go(q, [...seen, q]); }); }; go(b, [b]); return k * b.length * 26; } },
+  fast: { name: tr('Spread out in rounds', 'Rounds mein phailo'), big: 'O(n · L · 26)', grow: (n) => 5 * n, count: ({ b }, S) => (S.length - 2) * b.length * 26 },
+  why: tr('Each word is handled once. We try 26 letters in each place and look into a set.', 'Har word ek baar. Har jagah 26 letters try karke set mein dekhte hain.'),
+});
+</script>
+</body>
+</html>

@@ -50,6 +50,9 @@ int minMovesToMakePalindrome(String s) {
         }
     }
     return moves;                    //@done
+}
+void swap(char[] a, int i, int j) {
+    char t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ s }) {
     const S = [], n = s.length, c = [...s], ord = c.map((_, i) => i); let l = 0, r = n - 1, k = -1, moves = 0;

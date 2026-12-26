@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Excel Sheet Column Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Excel Sheet Column Number', time: 'O(letters)', space: 'O(1)',
+  problem: tr('Columns are named A, B, …, Z, AA, AB, … Which number does a name stand for?', 'Columns ke naam A, B, …, Z, AA, AB, … Naam ka number kya hai?'),
+  idea: {
+    title: tr('Read it like a price', 'Price ki tarah padho'),
+    story: tr('How do you read 283 digit by digit? First 2. Then 8 comes: 2 · 10 + 8 = 28. Then 3: 28 · 10 + 3. Each new digit pushes the old ones one place up. Here there are 26 letters, so push by 26: for CAB start with 3, then 3 · 26 + 1 = 79, then 79 · 26 + 2 = 2056. There is no letter for 0, A is 1 and Z is 26.', '283 digit by digit kaise padhte ho? Pehle 2. Phir 8: 2 · 10 + 8 = 28. Phir 3: 28 · 10 + 3. Har naya digit purane ko ek jagah upar dhakelta hai. Yahan 26 letters, to 26 se: CAB mein 3, phir 3 · 26 + 1 = 79, phir 79 · 26 + 2 = 2056. 0 ke liye koi letter nahi, A = 1 aur Z = 26.'),
+    map: [[tr('Letter value', 'Letter ki value'), "<b class=\"ta\">c − 'A' + 1</b>"], [tr('Push up', 'Upar dhakelo'), '<b class="ty">value · 26</b>'], [tr('Add', 'Jodo'), '<b class="tg">+ letter</b>']],
+    trick: tr('From left to right you never need to compute a <b>power</b> of 26.', 'Left se right jaane par 26 ki <b>power</b> nikaalni nahi padti.'),
+    when: [tr('Letters or digits form a number', 'Letters ya digits se number'), tr('Another base', 'Koi aur base')],
+    trap: tr('counting A as <b>0</b>. Then A, AA and AAA would all be the same.', 'A ko <b>0</b> ginna. Phir A, AA aur AAA sab same ho jate.'),
+  },
+  legend: [['y', tr('This letter', 'Yeh letter')], ['a', tr('Read already', 'Padh liya')], ['g', tr('Value', 'Value')]],
+  badge: (i) => ['TITLE', i.s],
+  ask: tr('What is the value after this letter?', 'Is letter ke baad value?'),
+  inputs: [{ key: 'columnTitle', label: tr('Column name (A to FXSHRXW)', 'Column ka naam (A se FXSHRXW)'), value: 'CAB' }],
+  parse(r) { const s = letters(r.columnTitle, 'Column name', 1, 7, /^[a-z]+$/i).toUpperCase(); if ([...s].reduce((v, c) => v * 26 + c.charCodeAt(0) - 64, 0) > 2147483647) throw bad('The largest name is FXSHRXW.', 'Sabse bada naam FXSHRXW hai.'); return { s }; },
+  random() { return { columnTitle: times(rand(1, 5), () => String.fromCharCode(rand(65, 90))).join('') }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2300,
+  code: `
+public int titleToNumber(String columnTitle) {
+    int value = 0;
+    for (char c : columnTitle.toCharArray()) { //@loop
+        int letter = c - 'A' + 1;         //@letter
+        value = value * 26 + letter;      //@push
+    }
+    return value;                         //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 9, 1.6), L = [...s].map((c) => c.charCodeAt(0) - 64); let val = 0;
+    const scene = (k, o = {}) => [...[...s].flatMap((c, i) => [Box(`c${i}`, X(i, n, g), 2.5, 0, c, i === k && !o.end ? 'y' : i < k || o.end ? 'a' : 'n', { w: g - .2, h: .8, d: .6, top: false }), Text(`v${i}`, X(i, n, g), 2.05, .2, L[i], i === k ? 'y' : 'm', { size: .38 }), (i <= k || o.end) && Text(`w${i}`, X(i, n, g), 3.62, 0, o.end ? 26 ** (n - 1 - i) : 26 ** (k - i), 'm', { size: 26 ** (n - 1) > 99999 && o.end ? .2 : .3 })]), Box('val', 0, .5, 0, o.end ? val : o.show ?? val, o.end ? 'g' : 'p', { w: 3.8, h: .85, d: .7, top: false })];
+    S.push({ s: scene(-1), v: { title: s, value: 0 }, l: 'loop', c: 'n', t: tr('Each letter has a value from 1 to 26', 'Har letter ki value 1 se 26'), m: tr('Under each letter: its value. We read from left to right.', 'Har letter ke neeche uski value. Left se right padhte hain.') });
+    L.forEach((v, i) => { const old = val; val = val * 26 + v; S.push({ s: scene(i, { show: old }), v: { letter: `${s[i]} = ${v}`, value: val }, e: `${chip(old, 'p')} × 26 + ${chip(v, 'y')} = ${chip(val, 'g')}`, l: ['letter', 'push'], c: 'g', ...Pick(val, i ? old + v : v - 1, i ? old * 10 + v : v + 1), t: i ? tr(`${old} · 26 + ${v} = ${val}`, `${old} · 26 + ${v} = ${val} hua`) : tr(`${s[i]} is letter number ${v}`, `${s[i]} letter number ${v} hai`), m: i ? tr('The old letters move up: each of them is worth 26 times more.', 'Purane letters upar gaye: har ek 26 guna.') : tr('We start with the first letter.', 'Pehle letter se shuru.') }); });
+    S.push({ s: scene(n, { end: true }), v: { answer: val }, l: 'done', c: 'g', t: tr(`${s} is column ${val}`, `${s} column ${val} hai`), m: n < 4 ? tr(`Check: ${L.map((v, i) => `${v} · ${26 ** (n - 1 - i)}`).join(' + ')} = ${val}.`, `Check karo: ${L.map((v, i) => `${v} · ${26 ** (n - 1 - i)}`).join(' + ')} = ${val}.`) : tr('Above the letters: what each place is worth.', 'Letters ke upar: har place ki value.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count the columns one by one', 'Columns ek ek ginna'), big: 'O(26ⁿ)', grow: (n) => 26 ** Math.min(n, 40), count: ({ s }) => [...s].reduce((v, c) => v * 26 + c.charCodeAt(0) - 64, 0) },
+  fast: { name: tr('Letter by letter', 'Letter by letter'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Even the last possible column has only 7 letters.', 'Sabse aakhri column mein bhi sirf 7 letters.'),
+});
+</script>
+</body>
+</html>

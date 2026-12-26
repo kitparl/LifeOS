@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Palindrome by Concatenating Two Letter Words · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Palindrome by Concatenating Two Letter Words', time: 'O(n)', space: 'O(n)',
+  problem: tr('Choose words with two letters and join them to the longest palindrome. How long is it?', 'Do letters wale words chuno aur jodkar sabse lamba palindrome banao. Kitna lamba?'),
+  idea: {
+    title: tr('Build from the outside in', 'Bahar se andar banao'),
+    story: tr('A palindrome is a mirror. If "lc" stands on the far left, then "cl" must stand on the far right. So each word looks for its mirror word. Found? The two go outside, left and right, and the palindrome grows by 4. Words like "gg" are their own mirror: two of them make a pair as well. And at the end one single "gg" may stand in the middle, but only one.', 'Palindrome ek mirror hai. "lc" bilkul left mein ho to "cl" bilkul right mein. To har word apna ulta word dhoondta hai. Mila? Dono bahar lagte hain, left aur right, palindrome 4 badhta hai. "gg" jaise words khud ka mirror hain: aise do bhi jodi hain. Aur end mein ek akela "gg" beech mein aa sakta hai, sirf ek.'),
+    map: [[tr('Words that wait', 'Wait karte words'), '<b class="ta">waiting</b> (counts)'], [tr('Mirror word', 'Ulta word'), '<b class="tg">+4</b>'], [tr('One "gg" in the middle', 'Beech mein ek "gg"'), '<b class="ty">+2</b>']],
+    trick: tr('Same idea as Palindrome Permutation: <b>pairs outside, at most one inside</b>.', 'Palindrome Permutation wala idea: <b>jodi bahar, andar max ek</b>.'),
+    when: [tr('Pieces that must mirror each other', 'Ek doosre ke mirror tukde'), tr('Pairs from a stream', 'Stream se jodi')],
+    trap: tr('"ab" and "ab" are <b>no</b> pair. It needs "ab" and "ba".', '"ab" aur "ab" jodi <b>nahi</b>. "ab" aur "ba" chahiye.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Waits', 'Wait karta')], ['g', tr('In the palindrome', 'Palindrome mein')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Is its mirror word waiting?', 'Kya iska ulta word wait kar raha hai?'),
+  choices: [['Pair', '+4', 'g'], ['Waits', '', 'a']],
+  inputs: [{ key: 'words', label: tr('Words with two letters (up to 10)', 'Do letter wale words (10 tak)'), value: 'ab, ty, yt, lc, cl, ab, gg', wide: true }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'Each word', 2, 2)); if (w.length > 10) throw bad('Use at most 10 words.', 'Zyada se zyada 10 words.'); return { w }; },
+  random: () => ({ words: times(rand(6, 9), () => ['ab', 'ba', 'cd', 'dc', 'gg', 'xx', 'ae'][rand(0, 6)]).join(', ') }),
+  cam: { yaw: -.08, pitch: .24 }, pace: 2100,
+  code: `
+int longestPalindrome(String[] words) {
+    Map<String, Integer> waiting = new HashMap<>(); //@init
+    int length = 0, twins = 0;                   //@init
+    for (String w : words) {
+        String mirror = "" + w.charAt(1) + w.charAt(0); //@turn
+        boolean twin = w.equals(mirror);         //@turn
+        if (waiting.getOrDefault(mirror, 0) > 0) { //@find
+            waiting.merge(mirror, -1, Integer::sum); //@pair
+            length += 4;                         //@pair
+            if (twin) twins--;                   //@pair
+        } else {
+            waiting.merge(w, 1, Integer::sum);   //@wait
+            if (twin) twins++;                   //@wait
+        }
+    }
+    return length + (twins > 0 ? 2 : 0);         //@done
+}`,
+  run({ w }) {
+    const S = [], n = w.length, g = fit(n, 11.4, 1.35), wait = [], pairs2 = [], rev = (x) => x[1] + x[0], half = Math.max(4, Math.min(n, 8));
+    const mid = () => wait.find((k) => w[k] === rev(w[k]));
+    const scene = (i, end) => { const q = i === undefined ? undefined : wait.find((k) => w[k] === rev(w[i])), m = Math.min(1.25, 11 / (2 * pairs2.length + 1)), c = end ? mid() : undefined, size = { w: m - .08, h: .62, d: .6, top: false, note: true }; return [
+      ...w.map((x, j) => (i !== undefined ? j >= i : !end) && Box(`w${j}`, X(j, n, g), 2.4, -.6, x, j === i ? 'y' : 'n', { w: g - .14, h: .65, d: .6, top: false, o: j === i || i === undefined ? 1 : .6, ...(j === i ? { told: q !== undefined ? 'g' : 'a' } : {}) })),
+      ...times(half).map((k) => Box(`t${k}`, X(k, half, 1.15), 1.05, -.2, '', 'n', { w: 1.05, h: .07, d: .7, o: .5 })), Text('W', X(0, half, 1.15) - 1.25, 1.25, -.2, 'WAITING', 'a', { size: .3, w: 1.2 }), ...wait.map((k, p) => k !== c && Box(`w${k}`, X(p, Math.max(half, wait.length), 1.15), 1.13, -.2, w[k], end ? 'n' : 'a', { w: .98, h: .6, d: .65, top: false, o: end ? .6 : 1, ...(k === q ? { told: 'g' } : {}) })),
+      ...pairs2.flatMap(([a, b], k) => [Box(`w${a}`, -(pairs2.length - k) * m, 0, 2.3, w[a], 'g', size), Box(`w${b}`, (pairs2.length - k) * m, 0, 2.3, w[b], 'g', size)]), c !== undefined && Box(`w${c}`, 0, 0, 2.3, w[c], 'y', size), q !== undefined && Link('pair', `w${i}`, `w${q}`, 'g', { tell: true, bend: .3, flow: true }),
+    ]; };
+    S.push({ s: scene(), v: { length: 0 }, l: 'init', c: 'n', t: tr('Each word looks for its mirror', 'Har word apna mirror dhoondta hai'), m: tr(`For "${w[0]}" that would be "${rev(w[0])}".`, `"${w[0]}" ke liye woh "${rev(w[0])}" hoga.`) });
+    w.forEach((x, i) => { const r = rev(x), q = wait.findIndex((k) => w[k] === r), ok = q >= 0, L = 4 * (pairs2.length + (ok ? 1 : 0)); S.push({ s: scene(i), v: { word: x, mirror: r, length: L }, l: ok ? ['turn', 'find', 'pair'] : ['turn', 'find', 'wait'], c: ok ? 'g' : 'a', p: ok ? 0 : 1, t: ok ? tr(`"${r}" + "${x}": 4 more letters`, `"${r}" + "${x}": 4 letters aur`) : tr(`"${r}" is not waiting`, `"${r}" wait nahi kar raha`), m: ok ? tr(`They go left and right. Length ${L} now.`, `Left aur right lagte hain. Length ab ${L}.`) : x === r ? tr(`"${x}" is its own mirror. It waits for a second one, or for the middle.`, `"${x}" khud ka mirror. Doosre ka ya beech ki jagah ka wait.`) : tr(`"${x}" waits for its mirror.`, `"${x}" apne mirror ka wait karta hai.`) }); if (ok) pairs2.push([wait.splice(q, 1)[0], i]); else wait.push(i); });
+    const c = mid(), ans = 4 * pairs2.length + (c !== undefined ? 2 : 0); S.push({ s: scene(undefined, true), v: { answer: ans }, l: 'done', c: ans ? 'g' : 'r', t: tr(`The longest has ${ans} letters`, `Sabse lamba ${ans} letters`), m: c !== undefined ? tr(`"${w[c]}" stands alone in the middle: 2 more.`, `"${w[c]}" beech mein akela: 2 aur.`) : ans ? tr('No word like "gg" is left for the middle.', 'Beech ke liye "gg" jaisa koi word nahi.') : tr('No word can be used.', 'Koi word use nahi ho sakta.') });
+    return S;
+  },
+  unit: tr('words compared', 'words compare kiye'),
+  slow: { name: tr('Search the list for each mirror', 'Har mirror list mein dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ w }) => Math.max(1, (w.length * (w.length - 1)) / 2) },
+  fast: { name: tr('Look among those who wait', 'Wait karne walon mein dekho'), big: 'O(n)', grow: (n) => n, count: ({ w }) => w.length },
+  why: tr('One look into the map per word.', 'Har word par map mein ek nazar.'),
+});
+</script>
+</body>
+</html>

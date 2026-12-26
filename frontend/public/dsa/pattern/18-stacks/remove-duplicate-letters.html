@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove Duplicate Letters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove Duplicate Letters', time: 'O(n)', space: 'O(1)',
+  problem: tr('Keep each letter exactly once, so that the word comes as early as possible in a dictionary.', 'Har letter ek hi baar rakho, taaki word dictionary mein sabse pehle aaye.'),
+  idea: {
+    title: tr('A polite queue', 'Tameezdar line'),
+    story: tr('Small letters want to stand in front. A new letter comes and looks at the last one in the result. Is it bigger? Then it is in the way. May we send it away? Only if the same letter comes again later, otherwise we would lose it for ever. So send away all big ones that get a second chance, and then sit down. A letter that is in the result already is simply skipped.', 'Chhote letters aage khade hona chahte hain. Naya letter aata hai aur result ka aakhri dekhta hai. Woh bada hai? To raste mein hai. Kya use bhej sakte hain? Sirf agar wahi letter baad mein phir aaye, warna hamesha ke liye gaya. To saare bade jinhe doosra mauka milega unhe bhejo, phir baith jao. Jo letter pehle se result mein hai use chhod do.'),
+    map: [[tr('The result so far', 'Ab tak ka result'), '<b class="ta">stack</b>'], [tr('Comes again later?', 'Baad mein phir aayega?'), '<b class="tb">last[c] > i</b>'], [tr('Is in the result already', 'Result mein pehle se'), tr('<b class="ty">skip</b>', '<b class="ty">chhodo</b>')]],
+    trick: tr('First note the <b>last place</b> of each letter. Then "does it come again?" is one comparison.', 'Pehle har letter ki <b>aakhri jagah</b> likho. Phir "kya phir aayega?" ek comparison hai.'),
+    when: [tr('Smallest word from a text', 'Text se sabse chhota word'), tr('You may drop something if it comes again', 'Hata sakte ho agar phir aaye'), tr('Order must stay', 'Order wahi rehna chahiye')],
+    trap: tr('just sorting the letters. The order in the text counts: <b>"cab" stays "cab"</b>.', 'letters ko bas sort karna. Text ka order zaroori hai: <b>"cab" "cab" hi rehta hai</b>.'),
+  },
+  legend: [['a', tr('In the result', 'Result mein')], ['y', tr('New letter', 'Naya letter')], ['r', tr('Sent away', 'Bhej diya')]],
+  badge: (i) => ['LETTERS', new Set(i.s).size],
+  ask: tr('What happens now?', 'Ab kya hota hai?'),
+  choices: [[tr('Skip it', 'Chhodo'), tr('already in', 'pehle se hai'), 'n'], [tr('Send the top away', 'Top ko bhejo'), 'pop', 'r'], [tr('Sit down', 'Baith jao'), 'push', 'a']],
+  inputs: [{ key: 's', label: tr('Small letters (1 to 12)', 'Chhote letters (1 se 12)'), value: 'cbacdcbc' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 12) }),
+  random: () => ({ s: times(rand(7, 10), () => 'abcd'[rand(0, 3)]).join('') }),
+  cam: { yaw: -.12, pitch: .42 }, pace: 2100,
+  code: `
+String removeDuplicateLetters(String s) {
+    int[] last = new int[128];                  //@init
+    for (int i = 0; i < s.length(); i++)        //@init
+        last[s.charAt(i)] = i;                  //@init
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+        char c = s.charAt(i);
+        if (out.indexOf("" + c) >= 0) continue; //@skip
+        int top = out.length() - 1;
+        while (top >= 0 && out.charAt(top) > c  //@away
+                && last[out.charAt(top)] > i)   //@away
+            out.setLength(top--);               //@away
+        out.append(c);                          //@sit
+    }
+    return out.toString();                      //@done
+}`,
+  run({ s }) {
+    const S = [], st = [], used = new Set(), last = {}; [...s].forEach((c, i) => { last[c] = i; }); const word = () => st.map((i) => s[i]).join('');
+    const scene = (now, pop) => [...Chars('c', s, (v, i) => (used.has(i) ? null : [i === now ? 'y' : pop && s[i] === s[st.at(-1)] && i > now ? 'b' : 'n', { o: i > now ? .75 : 1 }]), { idx: true }), ...Pile('p', 'RESULT', st.map((i, k) => [`c${i}`, s[i], 'a', pop && k === st.length - 1 ? { told: 'r' } : {}]), { most: 6, z: -.9 }), ...Object.keys(last).sort().map((c, k, a) => Box(`l${c}`, 3 + (k % 4) * .85, 0, -1.4 + Math.floor(k / 4) * 1, `${c}:${last[c]}`, last[c] > (now ?? -1) ? 'b' : 'n', { w: .76, h: .24, d: .6, note: true })), Text('last', 4.3, 0, -.6 + (Object.keys(last).length > 4 ? 1 : 0), 'LAST PLACE', 'b', { size: .28, w: 2 })];
+    S.push({ s: scene(), v: { result: '""' }, l: 'init', c: 'n', t: tr('Note the last place of each letter', 'Har letter ki aakhri jagah likho'), m: tr('This tells us who gets a second chance.', 'Isse pata chalta hai kise doosra mauka milega.') });
+    [...s].forEach((c, i) => {
+      if (st.some((k) => s[k] === c)) { S.push({ s: scene(i), v: { c, result: `"${word()}"` }, l: 'skip', c: 'n', p: 0, t: tr(`${c} is in the result already`, `${c} pehle se result mein hai`), m: tr('Each letter may stand there only once, so we skip it.', 'Har letter ek hi baar ho sakta hai, isliye chhodte hain.') }); used.add(i); return; }
+      while (st.length && s[st.at(-1)] > c && last[s[st.at(-1)]] > i) { const t = s[st.at(-1)]; S.push({ s: scene(i, true), v: { c, top: t, last: last[t] }, l: 'away', c: 'r', p: 1, t: tr(`${t} makes room for ${c}`, `${t} ne ${c} ke liye jagah di`), m: tr(`${t} is bigger than ${c}, and it comes again at place ${last[t]}. So nothing is lost.`, `${t} ${c} se bada hai, aur jagah ${last[t]} par phir aayega. Kuch nahi khota.`) }); st.pop(); }
+      const t = st.length ? s[st.at(-1)] : null; S.push({ s: scene(i), v: { c, result: `"${word() + c}"` }, l: 'sit', c: 'a', p: 2, t: tr(`${c} sits down`, `${c} baith gaya`), m: t == null ? tr('Nobody is in front of it.', 'Uske aage koi nahi.') : t < c ? tr(`${t} is smaller, so it may stay in front.`, `${t} chhota hai, isliye aage reh sakta hai.`) : tr(`${t} is bigger, but it never comes again. We must keep it.`, `${t} bada hai, par phir kabhi nahi aayega. Rakhna padega.`) }); st.push(i); used.add(i);
+    });
+    S.push({ s: scene(), v: { answer: word() }, l: 'done', c: 'g', t: tr(`The smallest word is "${word()}"`, `Sabse chhota word "${word()}"`), m: tr('Each letter is there exactly once, and as far in front as possible.', 'Har letter exactly ek baar hai, aur jitna ho sake aage.') });
+    return S;
+  },
+  unit: tr('words tried', 'words try kiye'),
+  slow: { name: tr('Try all possible words', 'Saare words try karo'), big: 'O(2ⁿ)', grow: (n) => 2 ** n, count: ({ s }) => 2 ** s.length },
+  fast: { name: tr('Pile with second chances', 'Doosre mauke wali pile'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s }) => 2 * s.length },
+  why: tr('Each place is put on the pile once and sent away at most once.', 'Har jagah ek baar pile par jati hai aur zyada se zyada ek baar bheji jati hai.'),
+});
+</script>
+</body>
+</html>

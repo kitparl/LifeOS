@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Center of Star Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Center of Star Graph', time: 'O(1)', space: 'O(1)',
+  problem: tr('All lines of a star meet in one node. Which one?', 'Star ki saari lines ek node par milti hain. Kaunse par?'),
+  idea: {
+    title: tr('Who came to both parties?', 'Dono parties mein kaun tha?'),
+    story: tr('At every party there are two people, and the host is always one of them. You see only the guest list of two parties. The name that is on both lists must be the host, because a guest goes to one party only. All the other parties would tell you nothing new.', 'Har party mein do log hain, aur host hamesha unme se ek hai. Tumhe sirf do parties ki list milti hai. Jo naam dono list mein hai wahi host hai, kyunki guest sirf ek party mein jata hai. Baaki parties kuch naya nahi batayengi.'),
+    map: [[tr('Two suspects', 'Do suspects'), '<b class="ta">edges[0]</b>'], [tr('The witness', 'Gawah'), '<b class="tb">edges[1]</b>'], [tr('The one in both', 'Jo dono mein hai'), '<b class="tg">center</b>']],
+    trick: tr('You need <b>two edges</b>, no matter how large the star is.', 'Star kitna bhi bada ho, <b>do edges</b> kaafi hain.'),
+    when: [tr('The input has a promise you can use', 'Input mein ek wada hai jo kaam aaye'), tr('One thing is part of everything', 'Ek cheez har jagah hai')],
+    trap: tr('counting all edges of all nodes. It works, but it <b>ignores what is promised</b>: this is a star.', 'saare nodes ki edges ginna. Chalta hai, par <b>jo wada hai use bhool jata hai</b>: yeh star hai.'),
+  },
+  legend: [['a', tr('Suspect', 'Suspect')], ['b', tr('Second edge', 'Doosri edge')], ['g', tr('Center', 'Center')]],
+  badge: (i) => ['EDGES', i.e.length],
+  ask: tr('Which node is the center?', 'Center kaunsa node hai?'),
+  inputs: [{ key: 'edges', label: tr('Lines a-b of a star (2 to 9)', 'Star ki lines a-b (2 se 9)'), value: '1-2, 5-1, 1-3, 1-4, 6-1' }],
+  parse(r) { const e = joins(r.edges, 'edges', 2, 9, 1, 99), c = e[0].find((v) => e[1].includes(v)); if (c == null || e.some((p) => !p.includes(c)) || e.flat().some((v) => v > e.length + 1)) throw bad(`One node must be in every line, and the nodes are 1 to ${e.length + 1}.`, `Ek node har line mein hona chahiye, aur nodes 1 se ${e.length + 1} hain.`); return { e, c }; },
+  random() { const n = rand(5, 9), c = rand(1, n); return { edges: shuffle(times(n, (i) => i + 1).filter((v) => v !== c)).map((v) => (Math.random() < .5 ? [c, v] : [v, c]).join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .82 }, pace: 2600,
+  code: `
+int findCenter(int[][] edges) {
+    int a = edges[0][0], b = edges[0][1];        //@first
+    if (a == edges[1][0] || a == edges[1][1])    //@second
+        return a;                                //@a
+    return b;                                    //@b
+}`,
+  run({ e, c }) {
+    const ids = [...new Set(e.flat())].sort((a, b) => a - b), N = Net(ids, e, { depth: 5.8 }), [a, b] = e[0], x = e[1].find((v) => v !== c);
+    const scene = (k) => N.items((v) => [k === 3 ? (v === c ? 'g' : 'n') : k && e[0].includes(v) ? 'a' : k === 2 && v === x ? 'b' : 'n', k === 2 && v === c ? { told: 'g' } : {}], (_, __, i) => [k === 3 ? 'g' : i === 0 && k ? 'a' : i === 1 && k === 2 ? 'b' : 'm', { fade: k === 3 || i < k ? 1 : .35, flow: i === k - 1 }]);
+    return [
+      { s: scene(0), v: { edges: e.length }, l: 'first', c: 'n', t: tr('A star with one center', 'Ek center wala star'), m: tr('You see it at once. The computer sees only a list of pairs.', 'Tumhe turant dikh jata hai. Computer ko sirf jodiyon ki list dikhti hai.') },
+      { s: scene(1), v: { a, b }, l: 'first', c: 'a', ch: [], t: tr(`The first line: ${a} or ${b}`, `Pehli line: ${a} ya ${b}`), m: tr('Every line touches the center. So one of these two must be it.', 'Har line center ko chhuti hai. To in dono mein se ek hi hai.') },
+      { s: scene(2), v: { a, b, second: e[1].join('–') }, e: `${chip(a, a === c ? 'g' : 'a')} ${op('or', 'ya')} ${chip(b, b === c ? 'g' : 'a')} ${op('in', 'kya in mein')} ${chip(e[1].join(' – '), 'b')} ?`, l: 'second', c: 'g', ch: [a, b].map((v, i) => [`Node ${v}`, '', 'ab'[i]]), p: a === c ? 0 : 1, t: tr(`Node ${c} is in the second line, too`, `Node ${c} doosri line mein bhi hai`), m: tr(`An outer node has only one line. ${c} has two, so it is the center.`, `Bahar wale node ki ek hi line hoti hai. ${c} ki do hain, to wahi center hai.`) },
+      { s: scene(3), v: { answer: c }, l: a === c ? 'a' : 'b', c: 'g', t: tr(`The center is ${c}`, `Center ${c} hai`), m: tr(`We read 2 of ${e.length} lines. The others can only agree.`, `${e.length} mein se 2 lines padhi. Baaki bhi yahi kahengi.`) },
+    ];
+  },
+  unit: tr('lines read', 'lines padhi'),
+  slow: { name: tr('Count the lines of all nodes', 'Sab nodes ki lines gino'), big: 'O(n)', grow: (n) => n, count: ({ e }) => e.length },
+  fast: { name: tr('Compare two lines', 'Do lines compare karo'), big: 'O(1)', grow: () => 2, count: () => 2 },
+  why: tr('Two lines already share exactly one node.', 'Do lines mein hi exactly ek node common hai.'),
+});
+</script>
+</body>
+</html>

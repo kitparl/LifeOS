@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design Tic-Tac-Toe · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design Tic-Tac-Toe', time: 'O(1) per move', space: 'O(n)',
+  problem: tr('After each move say if this player has a full row, column or diagonal.', 'Har move ke baad batao ki player ki poori row, column ya diagonal bani ya nahi.'),
+  idea: {
+    title: tr('Tug of war on every line', 'Har line par rassakashi'),
+    story: tr('Each row, each column and both diagonals are a rope. Player 1 pulls one step to the plus side, player 2 one step to the minus side. If one player pulls alone on a rope, it moves by n in the end, and this line is full with only his marks. If both have pulled, it can never reach n. So you do not need the board at all, only one number for each rope.', 'Har row, har column aur dono diagonals ek rassi hain. Player 1 ek step plus side kheenchta hai, player 2 ek step minus side. Kisi rassi par sirf ek player kheenche to end mein n tak pahunchti hai, yaani line sirf uske marks se bhari. Dono ne kheencha to n kabhi nahi. To board ki zaroorat hi nahi, har rassi ka ek number kaafi.'),
+    map: [[tr('One rope per line', 'Har line ki ek rassi'), '<b class="ta">rows[], cols[], diag, anti</b>'], [tr('Player 1 / 2', 'Player 1 / 2'), '<b class="ty">+1 / −1</b>'], [tr('Full line', 'Poori line'), '<b class="tg">|value| = n</b>']],
+    trick: tr('A move touches <b>at most four</b> lines. Only those can become full now.', 'Ek move <b>max chaar</b> lines chhoota hai. Sirf wahi ab poori ho sakti hain.'),
+    when: [tr('Ask after each change', 'Har change ke baad sawaal'), tr('Keep sums instead of checking again', 'Dobara check ki jagah sum rakho')],
+    trap: tr('the second diagonal is <b>row + col = n − 1</b>. In the middle of an odd board a cell is on both.', 'doosri diagonal <b>row + col = n − 1</b>. Odd board ka beech dono par hai.'),
+  },
+  legend: [['a', tr('Player 1: +1', 'Player 1: +1')], ['b', tr('Player 2: −1', 'Player 2: −1')], ['g', tr('Full line', 'Poori line')]],
+  badge: (i) => ['BOARD', `${i.n} × ${i.n}`],
+  ask: tr('Does this move win?', 'Kya yeh move jeet gaya?'),
+  choices: [['Not yet', tr('return 0', 'return 0'), 'n'], ['It wins', tr('return the player', 'return player'), 'g']],
+  inputs: [{ key: 'n', label: tr('Size (1 to 5)', 'Size (1 se 5)'), value: '3' }, { key: 'ops', label: tr('Moves: move row column player (up to 14)', 'Moves: move row column player (14 tak)'), value: 'move 0 0 1, move 0 2 2, move 2 2 1, move 1 1 2, move 2 0 1, move 1 0 2, move 2 1 1', wide: true }],
+  parse(r) {
+    const n = int(r.n, 'Size', 1, 5), k = (v) => int(v, 'Row or column', 0, n - 1), q = calls(r.ops, 14, { move: [k, k, (v) => int(v, 'Player', 1, 2)] }), used = new Set(); let won = false; const m = times(n, () => Array(n).fill(0));
+    for (const [, x, y, p] of q) { if (won) throw bad('The game is over after a win. No more moves.', 'Jeet ke baad game khatam. Aur moves nahi.'); if (used.has(`${x} ${y}`)) throw bad(`Cell ${x} ${y} is used twice.`, `Cell ${x} ${y} do baar use hua.`); used.add(`${x} ${y}`); m[x][y] = p; won = m[x].every((v) => v === p) || m.every((l) => l[y] === p) || (x === y && m.every((l, i) => l[i] === p)) || (x + y === n - 1 && m.every((l, i) => l[n - 1 - i] === p)); }
+    return { n, q };
+  },
+  random() { const n = 3, c = shuffle(times(9)), m = times(3, () => [0, 0, 0]), out = []; for (let i = 0; i < 9; i++) { const x = Math.floor(c[i] / 3), y = c[i] % 3, p = 1 + (i % 2); m[x][y] = p; out.push(`move ${x} ${y} ${p}`); if (m[x].every((v) => v === p) || m.every((l) => l[y] === p) || m.every((l, k) => l[k] === p) || m.every((l, k) => l[n - 1 - k] === p)) break; } return { n: '3', ops: out.join(', ') }; },
+  cam: { yaw: -.1, pitch: .85 }, pace: 2300,
+  code: `
+class TicTacToe {
+    private final int[] rows, cols;              //@init
+    private int diag, anti;                      //@init
+    private final int n;
+
+    public TicTacToe(int n) {
+        this.n = n;                              //@init
+        rows = new int[n]; cols = new int[n];    //@init
+    }
+    public int move(int row, int col, int player) {
+        int d = player == 1 ? 1 : -1;            //@pull
+        rows[row] += d; cols[col] += d;          //@pull
+        if (row == col) diag += d;               //@diag
+        if (row + col == n - 1) anti += d;       //@diag
+        boolean won = Math.abs(rows[row]) == n || Math.abs(cols[col]) == n
+            || Math.abs(diag) == n || Math.abs(anti) == n; //@test
+        return won ? player : 0;                 //@back
+    }
+}`,
+  run({ n, q }) {
+    const S = [], size = Math.min(1.15, 4 / n), B = Board(n, n, { size, x: -.4 }), m = times(n, () => Array(n).fill(0)), R = Array(n).fill(0), C = Array(n).fill(0), res = []; let D = 0, A = 0, line = null; const sg = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'), tn = (v) => (Math.abs(v) === n ? 'g' : v > 0 ? 'a' : v < 0 ? 'b' : 'n');
+    const scene = (now) => { const [x, y] = now ? [now[1], now[2]] : [-1, -1], [rx] = B.at(0, n - 1), [, cz] = B.at(n - 1, 0), [lx] = B.at(0, 0), cnt = (id, px, pz, v, on) => Box(id, px, 0, pz, sg(v), tn(v), { w: size * .8, d: size * .62, h: .2, note: true, o: on ? 1 : .75, ...(on && Math.abs(v) === n ? { c: v > 0 ? 'a' : 'b', told: 'g' } : {}) }); return [
+      ...B.cells((r, c) => { const v = m[r][c], isN = r === x && c === y; return [v ? (v === 1 ? '✕' : '○') : '', isN ? 'y' : line?.some((k) => k[0] === r && k[1] === c) ? 'g' : v === 1 ? 'a' : v ? 'b' : 'n', { h: v ? .3 : .08, o: v ? 1 : .5 }]; }),
+      ...R.map((v, r) => cnt(`R${r}`, rx + size * 1.15, B.at(r, 0)[1], v, r === x)), ...C.map((v, c) => cnt(`C${c}`, B.at(0, c)[0], cz + size * 1.02, v, c === y)), cnt('D', rx + size * 1.15, cz + size * 1.02, D, x === y && x >= 0), cnt('A', lx - size * 1.15, cz + size * 1.02, A, x >= 0 && x + y === n - 1),
+      ...(n > 1 ? [Text('dl', rx + size * 2, .05, cz + size * 1.02, '↘', 'm', { size: .45, w: .5 }), Text('al', lx - size * 2, .05, cz + size * 1.02, '↙', 'm', { size: .45, w: .5 })] : []),
+    ]; };
+    S.push({ s: scene(), v: { size: n }, l: 'init', c: 'n', t: tr('One number for each line', 'Har line ka ek number'), m: tr('Rows on the right, columns in front, diagonals at the corners.', 'Rows right mein, columns aage, diagonals corners par.') });
+    q.forEach((o) => { const [, x, y, p] = o, d = p === 1 ? 1 : -1; m[x][y] = p; R[x] += d; C[y] += d; const di = x === y, an = x + y === n - 1; if (di) D += d; if (an) A += d; const hits = [[R[x], tr(`row ${x}`, `row ${x}`), times(n, (i) => [x, i])], [C[y], tr(`column ${y}`, `column ${y}`), times(n, (i) => [i, y])], ...(di ? [[D, tr('the diagonal', 'diagonal'), times(n, (i) => [i, i])]] : []), ...(an ? [[A, tr('the other diagonal', 'doosri diagonal'), times(n, (i) => [i, n - 1 - i])]] : [])], win = hits.find((h) => Math.abs(h[0]) === n); const s = scene(o); if (win) line = win[2];
+      S.push({ s, v: { player: p, row: sg(R[x]), column: sg(C[y]) }, l: di || an ? ['pull', 'diag', 'test', 'back'] : ['pull', 'test', 'back'], c: win ? 'g' : p === 1 ? 'a' : 'b', p: win ? 1 : 0, t: win ? tr(`Player ${p} wins`, `Player ${p} jeet gaya`) : tr(`Player ${p} pulls ${hits.length} lines`, `Player ${p} ${hits.length} lines kheenchta hai`), m: win ? tr(`One line is at ${sg(win[0])}: it holds only marks of player ${p}.`, `Ek line ${sg(win[0])} par: usme sirf player ${p} ke marks.`) : tr(`Row ${x} is at ${sg(R[x])}, column ${y} at ${sg(C[y])}. We need +${n} or −${n}.`, `Row ${x} ab ${sg(R[x])}, column ${y} ab ${sg(C[y])}. +${n} ya −${n} chahiye.`) }); res.push(win ? p : 0); });
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'back', c: 'g', t: line ? tr(`Player ${res.at(-1)} has won`, `Player ${res.at(-1)} jeeta`) : tr('Nobody has won yet', 'Abhi koi nahi jeeta'), m: tr('Each move changed at most four numbers.', 'Har move ne max chaar numbers badle.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Check all lines after each move', 'Har move ke baad sab lines check'), big: 'O(n²)', grow: (n) => n * n, count: ({ n, q }) => n * n * q.length },
+  fast: { name: tr('One number per line', 'Har line ka ek number'), big: 'O(1)', grow: () => 4, count: ({ q }) => 4 * q.length },
+  why: tr('On a 100 × 100 board: 4 numbers instead of 10,000 cells per move.', '100 × 100 board par: 10,000 cells ki jagah 4 numbers per move.'),
+});
+</script>
+</body>
+</html>

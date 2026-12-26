@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Continuous Subarray Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Continuous Subarray Sum', time: 'O(n)', space: 'O(k)',
+  problem: tr('Is there a piece of at least two neighbours whose sum is a multiple of k?', 'Kya kam se kam do padosi numbers ka tukda hai jiska sum k ka multiple ho?'),
+  idea: {
+    title: tr('The clock shows the same time', 'Ghadi mein same time'),
+    story: tr('Walk along and add everything up, but on a clock with only k hours: after k comes 0 again. If the clock shows the same time at two places, then in between you walked exactly some full rounds. So the piece in between has a sum that is a multiple of k! Write down where each time came first. The piece must have two numbers, so the places must be at least 2 apart.', 'Chalte jao aur jodte jao, par k ghante wali ghadi par: k ke baad phir 0. Agar do jagah ghadi same time dikhaye to beech mein poore chakkar lage. Yani beech ka tukda k ka multiple! Har time pehli baar kahan aaya likho. Tukde mein do numbers chahiye, to jagah kam se kam 2 door ho.'),
+    map: [[tr('Time on the clock', 'Ghadi ka time'), '<b class="ty">sum % k</b>'], [tr('Where it came first', 'Pehli baar kahan'), '<b class="ta">first.get(rest)</b>'], [tr('Far enough apart', 'Kaafi door'), '<b class="tg">i - first >= 2</b>']],
+    trick: tr('Start with time 0 at place <b>−1</b>. So pieces that begin at the very front count, too.', 'Time 0 ko jagah <b>−1</b> par rakho. Isse shuru se chalne wale tukde bhi ginte hain.'),
+    when: [tr('Sum of a piece is a multiple', 'Tukde ka sum multiple ho'), tr('Prefix sums and remainders', 'Prefix sum aur remainder')],
+    trap: tr('overwriting the <b>first</b> place. Only the earliest one gives the longest piece.', '<b>pehli</b> jagah ko badal dena. Sabse pehli hi sabse lamba tukda deti hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Seen times', 'Dekhe times')], ['g', tr('The piece', 'Tukda')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('What does the clock show now (sum % k)?', 'Ghadi ab kya dikhati hai (sum % k)?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 11)', 'Numbers (1 se 11)'), value: '5, 8, 3, 9, 4, 2' }, { key: 'k', label: 'k', value: '7' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 11, 0, 9999), k: int(r.k, 'k', 1, 99999) }),
+  random: () => ({ nums: randList(rand(5, 8), 1, 12).join(', '), k: String(rand(5, 13)) }),
+  cam: { yaw: -.08, pitch: .4 }, pace: 2400,
+  code: `
+boolean checkSubarraySum(int[] nums, int k) {
+    Map<Integer, Integer> first = new HashMap<>(); //@init
+    first.put(0, -1);                            //@init
+    int rest = 0;
+    for (int i = 0; i < nums.length; i++) {
+        rest = (rest + nums[i]) % k;             //@clock
+        Integer at = first.putIfAbsent(rest, i); //@look
+        if (at != null && i - at >= 2)           //@far
+            return true;                         //@far
+    }
+    return false;                                //@none
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.2), first = new Map([[0, -1]]); let rest = 0, hit = null;
+    const scene = (i, r, piece) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), .9, -.9, v, piece && j > piece[0] && j <= piece[1] ? 'g' : j === i ? 'y' : 'n', { w: g - .15, h: .7, d: .85, o: i !== undefined && j > i ? .5 : 1, ...(i !== undefined && hit && j > hit[0] && j <= hit[1] ? { told: 'g' } : {}) })), ...a.map((_, j) => Text(`i${j}`, X(j, n, g), .72, -.4, j, 'm', { size: .28 })),
+      ...Dict('d', 'FIRST PLACE', [...first].map(([x, p]) => [x, p, 'a', x === r ? { told: 'y' } : {}]), { z: 1.9, x: 1.1, most: 7, w: 1.15 }),
+      hit && i !== undefined && Link('go', `a${Math.max(0, hit[0] + 1)}`, `a${hit[1]}`, 'g', { bend: .8, tell: true, line: true }),
+    ];
+    S.push({ s: scene(), v: { k }, l: 'init', c: 'n', t: tr(`A clock with ${k} hour${k > 1 ? 's' : ''}`, `${k} ghante wali ghadi`), m: tr('Time 0 was there before the first number, at place −1.', 'Time 0 pehle number se pehle tha, jagah −1 par.') });
+    for (let i = 0; i < n && !hit; i++) {
+      const old = rest, r = (rest + a[i]) % k, at = first.get(r); if (at !== undefined && i - at >= 2) hit = [at, i];
+      S.push({ s: scene(i, r), v: { i, rest: r }, e: `(${chip(old, 'n')} + ${chip(a[i], 'y')}) % ${k} = ${chip(r, hit ? 'g' : 'a')}`, l: hit ? ['clock', 'look', 'far'] : ['clock', 'look'], c: hit ? 'g' : at !== undefined ? 'n' : 'a', ...Guess(r, (r + 1) % k, (r + 2) % k, (r + 3) % k), t: hit ? tr(`${r} was there at place ${at}`, `${r} jagah ${at} par tha`) : at === undefined ? tr(`${r} is new, note place ${i}`, `${r} naya, jagah ${i} note karo`) : tr(`${r} again, but only one step apart`, `${r} phir, par sirf ek step door`), m: hit ? tr(`In between are ${i - at} numbers: ${a.slice(at + 1, i + 1).join(' + ')} = ${a.slice(at + 1, i + 1).reduce((x, y) => x + y, 0)}, a multiple of ${k}.`, `Beech mein ${i - at} numbers: ${a.slice(at + 1, i + 1).join(' + ')} = ${a.slice(at + 1, i + 1).reduce((x, y) => x + y, 0)}, ${k} ka multiple.`) : at === undefined ? tr('No earlier place shows this time.', 'Pehle kisi jagah yeh time nahi tha.') : tr('One number alone is too short. We keep the older place.', 'Akela number chhota hai. Purani jagah hi rakhte hain.') });
+      rest = r; if (at === undefined) first.set(r, i);
+    }
+    S.push({ s: scene(undefined, undefined, hit), v: { answer: !!hit }, l: hit ? 'far' : 'none', c: hit ? 'g' : 'r', t: hit ? tr('Yes, there is such a piece', 'Haan, aisa tukda hai') : tr('No such piece', 'Aisa tukda nahi'), m: hit ? tr(`Places ${hit[0] + 1} to ${hit[1]}.`, `Jagah ${hit[0] + 1} se ${hit[1]}.`) : tr('No time came twice with enough distance.', 'Koi time kaafi doori ke saath do baar nahi aaya.') });
+    return S;
+  },
+  unit: tr('additions', 'additions'),
+  slow: { name: tr('Try every piece', 'Har tukda try karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length - 1)) / 2 },
+  fast: { name: tr('Clock and map', 'Ghadi aur map'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('One walk, and one look into the map per number.', 'Ek walk, har number par map mein ek nazar.'),
+});
+</script>
+</body>
+</html>

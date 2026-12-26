@@ -42,6 +42,9 @@ void sortColors(int[] nums) {
             high--;                //@two
         }
     }                              //@done
+}
+void swap(int[] a, int i, int j) {
+    int t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ nums }) {
     const S = [], n = nums.length, a = [...nums], ord = a.map((_, i) => i), tone = ['r', 'n', 'p'];

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Zigzag Level Order Traversal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Zigzag Level Order Traversal', time: 'O(n)', space: 'O(n)',
+  problem: tr('Level by level, but turn around each time: left to right, then right to left, and so on.', 'Level by level, par har baar ulta: left se right, phir right se left, aise hi.'),
+  idea: {
+    title: tr('Mowing the lawn', 'Ghaas kaatna'),
+    story: tr('Nobody mows a lawn by walking back to the left each time. You go right, turn around, and come back. The clever part: the queue does not need to know about it! It always works from left to right as usual. Only the writing changes: in every second level you put each new value in front of the list instead of at the end.', 'Ghaas kaatte waqt koi har baar left wapas nahi aata. Right jao, mudo, wapas aao. Chalaaki yeh hai: queue ko iska pata hi nahi chalna chahiye! Woh hamesha left se right chalti hai. Sirf likhna badalta hai: har doosre level mein nayi value list ke end ki jagah aage daalo.'),
+    map: [[tr('The queue', 'Queue'), tr('<b class="ta">always left to right</b>', '<b class="ta">hamesha left se right</b>')], [tr('Normal level', 'Normal level'), '<b class="tg">addLast(val)</b>'], [tr('Turned level', 'Ulta level'), '<b class="tb">addFirst(val)</b>']],
+    trick: tr('Do not turn the walk around, only the <b>writing</b>. One yes/no switch is enough.', 'Chalna mat ulto, sirf <b>likhna</b> ulto. Ek yes/no switch kaafi hai.'),
+    when: [tr('Level order with a twist', 'Level order thoda alag'), tr('Direction changes each round', 'Har round direction badle')],
+    trap: tr('adding the <b>children</b> in the other order. Then the next level is mixed up.', '<b>children</b> ko ulte order mein daalna. Phir agla level bigad jata hai.'),
+  },
+  legend: [['g', tr('Left to right', 'Left se right')], ['b', tr('Right to left', 'Right se left')], ['y', tr('This level', 'Yeh level')]],
+  badge: (i) => ['LEVELS', i.t.at(-1).dep + 1],
+  ask: tr('Which value is written first for this level?', 'Is level mein kaunsi value pehle likhi jayegi?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '3, 9, 20, 5, 8, 15, 7, 1, null, null, 2, 4' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, -100, 100) }),
+  random: () => ({ root: randTree(rand(7, 11), 1, 40) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2600,
+  code: `
+List<List<Integer>> zigzagLevelOrder(TreeNode root) {
+    List<List<Integer>> out = new ArrayList<>(); //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    if (root != null) queue.add(root);           //@init
+    boolean back = false;                        //@init
+    while (!queue.isEmpty()) {
+        LinkedList<Integer> level = new LinkedList<>();
+        for (int i = queue.size(); i > 0; i--) { //@take
+            TreeNode node = queue.poll();        //@take
+            if (back) level.addFirst(node.val);  //@back
+            else level.addLast(node.val);        //@front
+            if (node.left != null) queue.add(node.left); //@take
+            if (node.right != null) queue.add(node.right); //@take
+        }
+        out.add(level);
+        back = !back;                            //@turn
+    }
+    return out;                                  //@done
+}`,
+  run({ t }) {
+    const S = [], levels = times(t.at(-1).dep + 1, (d) => t.filter((n) => n.dep === d)), out = [], most = Math.max(4, ...levels.map((l) => l.length)), g = Math.min(.95, 6 / most);
+    const scene = (now) => [
+      ...BinaryTree(t, (n) => [n.dep === now ? 'y' : n.dep < out.length ? (n.dep % 2 ? 'b' : 'g') : 'n', { note: true, o: n.dep === now || n.dep < out.length ? 1 : .5 }], (n) => ['m'], t.length > 10 ? .8 : .95, { x: -2.5, y: .6 }),
+      ...levels.flatMap((l, d) => (d < out.length || d === now ? [...(d === now ? (d % 2 ? [...l].reverse() : l) : out[d]).map((n, i) => Box(`o${n.id}`, 4 + X(i, l.length, g), (levels.length - 1 - d) * .68 + .3, .3, n.v, d % 2 ? 'b' : 'g', { w: g - .12, h: .54, d: .5, top: false, note: true, tell: d === now }))] : [])),
+      ...levels.slice(0, now === undefined ? levels.length : now + 1).filter((l) => l.length > 1).map((l) => { const d = l[0].dep, a = `n${l[0].id}`, b = `n${l.at(-1).id}`; return Link(`w${d}`, d % 2 ? b : a, d % 2 ? a : b, d % 2 ? 'b' : 'g', { bend: .35, flow: d === now, tell: d === now, o: d === now ? 1 : .45 }); }),
+    ];
+    S.push({ s: scene(-1), v: { back: false }, l: 'init', c: 'n', t: tr('Like a mower: there and back', 'Lawn mower jaisa: jao aur aao'), m: tr('Level 1 goes from left to right, level 2 from right to left.', 'Level 1 left se right, level 2 right se left.') });
+    levels.forEach((l, d) => {
+      const back = d % 2 === 1, w = back ? [...l].reverse() : l;
+      S.push({ s: scene(d), v: { back, level: d + 1 }, l: back ? ['take', 'back', 'turn'] : ['take', 'front', 'turn'], c: back ? 'b' : 'g', ...Pick(w[0].v, w.at(-1).v, w[1]?.v), t: back ? tr(`Level ${d + 1}: from right to left`, `Level ${d + 1}: right se left`) : tr(`Level ${d + 1}: from left to right`, `Level ${d + 1}: left se right`), m: l.length === 1 ? tr('Only one node here, so the direction does not matter.', 'Yahan ek hi node hai, direction se farak nahi.') : back ? tr(`Served from left to right, but each value goes to the front: ${w.map((n) => n.v).join(', ')}.`, `Serve left se right, par har value aage lagti hai: ${w.map((n) => n.v).join(', ')}.`) : tr(`Each value goes to the end: ${w.map((n) => n.v).join(', ')}.`, `Har value end mein lagti hai: ${w.map((n) => n.v).join(', ')}.`) }); out.push(w);
+    });
+    S.push({ s: scene(), v: { answer: JSON.stringify(out.map((l) => l.map((n) => n.v))) }, l: 'done', c: 'g', t: tr('Zigzag through the tree', 'Tree mein zigzag'), m: tr('The queue never turned around. Only the writing did.', 'Queue kabhi nahi mudi. Sirf likhna ulta hua.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Search the tree again for each level', 'Har level ke liye tree dobara dekho'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => times(t.at(-1).dep + 1).reduce((s, d) => s + t.filter((n) => n.dep <= d).length, 0) },
+  fast: { name: tr('Queue plus one switch', 'Queue aur ek switch'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Putting something in front costs one step in a LinkedList, so turning is free.', 'LinkedList mein aage daalna ek step hai, to ulta karna free hai.'),
+});
+</script>
+</body>
+</html>

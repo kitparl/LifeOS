@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Roman to Integer · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Roman to Integer', time: 'O(n)', space: 'O(1)',
+  problem: tr('Read a Roman number like MCMXCIV and say its value.', 'MCMXCIV jaisa Roman number padho aur value batao.'),
+  idea: {
+    title: tr('Coins and vouchers', 'Sikke aur voucher'),
+    story: tr('Roman letters are like coins. Normally the big ones come first, and you just add them up: X + V + I = 16. But sometimes a small coin lies in front of a bigger one, like I before X. Then the small one is not money for you, but a voucher against you: subtract it. So look at the right neighbour each time. Is it bigger? Minus. Otherwise plus.', 'Roman letters sikkon jaise hain. Normally bade pehle aate hain aur bas jodte jao: X + V + I = 16. Par kabhi chhota sikka bade ke aage hota hai, jaise X se pehle I. Tab woh tumhara paisa nahi, tumhare khilaaf voucher hai: ghatao. To har baar right neighbour dekho. Bada hai? Minus. Nahi to plus.'),
+    map: [[tr('Value of a letter', 'Letter ki value'), '<b class="ta">value.get(c)</b>'], [tr('Neighbour is bigger', 'Neighbour bada'), '<b class="tr">sum -= v</b>'], [tr('Otherwise', 'Nahi to'), '<b class="tg">sum += v</b>']],
+    trick: tr('You need no list of the six special pairs. <b>One look to the right</b> covers them all.', 'Chhe special pairs ki list nahi chahiye. <b>Right mein ek nazar</b> kaafi hai.'),
+    when: [tr('Letters with fixed values', 'Fixed value wale letters'), tr('The neighbour decides the sign', 'Neighbour sign decide karta hai')],
+    trap: tr('at the <b>last</b> letter there is no neighbour. It is always added.', '<b>aakhri</b> letter ka neighbour nahi. Woh hamesha judta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Added', 'Joda')], ['r', tr('Subtracted', 'Ghataya')]],
+  badge: (i) => ['ROMAN', i.s],
+  ask: tr('Add or subtract this letter?', 'Yeh letter jodna hai ya ghatana?'),
+  choices: [['Add', tr('the next is not bigger', 'agla bada nahi'), 'g'], ['Subtract', tr('the next is bigger', 'agla bada hai'), 'r']],
+  inputs: [{ key: 's', label: tr('Roman number', 'Roman number'), value: 'MCMXCIV' }],
+  parse(r) { const s = r.s.trim().toUpperCase(); if (!s || !/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(s)) throw bad('This is not a proper Roman number up to 3999.', 'Yeh 3999 tak ka sahi Roman number nahi.'); return { s }; },
+  random() { let n = rand(40, 2400), o = ''; for (const [v, c] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += c; n -= v; } return { s: o }; },
+  cam: { yaw: -.08, pitch: .34 }, pace: 2000,
+  code: `
+int romanToInt(String s) {
+    Map<Character, Integer> value = Map.of('I', 1, 'V', 5, //@init
+        'X', 10, 'L', 50, 'C', 100, 'D', 500, 'M', 1000); //@init
+    int sum = 0;                                 //@init
+    for (int i = 0; i < s.length(); i++) {
+        int v = value.get(s.charAt(i));          //@look
+        if (i + 1 < s.length()                   //@look
+            && v < value.get(s.charAt(i + 1)))   //@look
+            sum -= v;                            //@minus
+        else sum += v;                           //@plus
+    }
+    return sum;                                  //@done
+}`,
+  run({ s }) {
+    const S = [], V = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }, n = s.length, g = fit(n, 11.5, 1.3), sign = []; let sum = 0; const minus = (i) => i + 1 < n && V[s[i]] < V[s[i + 1]];
+    const scene = (i) => [
+      ...[...s].map((c, j) => Box(`s${j}`, X(j, n, g), 0, -.3, c, j < sign.length ? (sign[j] < 0 ? 'r' : 'g') : j === i ? 'y' : 'n', { w: g - .16, h: .5 + Math.log10(V[c]) * .5, d: .85, top: false, o: i === undefined || j <= i + 1 ? 1 : .6, ...(j === i ? { told: minus(i) ? 'r' : 'g' } : {}) })),
+      ...[...s].map((c, j) => Text(`v${j}`, X(j, n, g), 0, .6, j < sign.length ? `${sign[j] < 0 ? '−' : '+'}${V[c]}` : V[c], j < sign.length ? (sign[j] < 0 ? 'r' : 'g') : 'm', { size: .4, w: g - .1 })),
+      i !== undefined && i + 1 < n && Link('nb', `s${i}`, `s${i + 1}`, 'y', { bend: .7 }), Text('sum', 0, .1, 2, `SUM ${sum}`, 'y', { size: .55, w: 2.5 }),
+    ];
+    S.push({ s: scene(), v: { sum: 0 }, l: 'init', c: 'n', t: tr('Each letter has a value', 'Har letter ki value'), m: tr('The higher the block, the more it is worth.', 'Block jitna uncha, utni zyada value.') });
+    [...s].forEach((c, i) => { const m = minus(i), v = V[c], old = sum; const sc = scene(i); sum += m ? -v : v; S.push({ s: sc, v: { letter: c, value: v, sum }, e: `${chip(old, 'n')} ${m ? '−' : '+'} ${chip(v, m ? 'r' : 'g')} = ${chip(sum, 'y')}`, l: ['look', m ? 'minus' : 'plus'], c: m ? 'r' : 'g', p: m ? 1 : 0, t: m ? tr(`${c} before ${s[i + 1]}: minus ${v}`, `${s[i + 1]} se pehle ${c}: minus ${v}`) : tr(`${c}: plus ${v}`, `${c}: plus ${v}`), m: m ? tr(`${v} is smaller than ${V[s[i + 1]]}. Together ${c}${s[i + 1]} is ${V[s[i + 1]] - v}.`, `${v}, ${V[s[i + 1]]} se chhota. ${c}${s[i + 1]} milkar ${V[s[i + 1]] - v}.`) : i + 1 < n ? tr(`The next letter ${s[i + 1]} is not bigger.`, `Agla letter ${s[i + 1]} bada nahi.`) : tr('The last letter is always added.', 'Aakhri letter hamesha judta hai.') }); sign.push(m ? -1 : 1); });
+    S.push({ s: scene(), v: { answer: sum }, l: 'done', c: 'g', t: tr(`${s} = ${sum}`, `${s} = ${sum}`), m: tr('One walk from left to right.', 'Left se right ek walk.') });
+    return S;
+  },
+  unit: tr('letters handled', 'letters dekhe'),
+  slow: { name: tr('Cut off letters and search the pairs', 'Letters kaatkar pairs dhoondo'), big: 'O(n · 13)', grow: (n) => 7 * n, count: ({ s }) => 7 * s.length },
+  fast: { name: tr('One look to the right', 'Right mein ek nazar'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter is handled once. A number has at most 15 letters.', 'Har letter ek baar. Number mein max 15 letters.'),
+});
+</script>
+</body>
+</html>

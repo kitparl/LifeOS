@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Delete Nodes and Return Forest · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Delete Nodes and Return Forest', time: 'O(n)', space: 'O(n)',
+  problem: tr('Remove some nodes from a tree. Which separate trees are left?', 'Tree se kuch nodes hatao. Kaunse alag alag trees bachte hain?'),
+  idea: {
+    title: tr('Bosses who quit', 'Boss jo naukri chhod dete hain'),
+    story: tr('Some people of a company quit. Everybody asks just one thing: is my boss still here? If yes, I stay in his team. If my boss is gone, or I never had one, I start a team of my own. Whoever quits himself starts nothing, but his people must know that they have no boss now. That one message goes down the tree.', 'Company ke kuch log chhod dete hain. Har koi ek hi baat poochta hai: mera boss abhi hai? Haan, to uski team mein raho. Boss gaya, ya kabhi tha hi nahi, to apni team shuru karo. Jo khud jata hai kuch shuru nahi karta, par uske logon ko pata hona chahiye ki ab boss nahi. Yahi message neeche jata hai.'),
+    map: [[tr('I quit', 'Main ja raha hu'), '<b class="tr">gone.contains(val)</b>'], [tr('No boss above me', 'Upar koi boss nahi'), '<b class="tg">team == null</b>'], [tr('My boss is here', 'Mera boss hai'), '<b class="ta">team.add(val)</b>']],
+    trick: tr('Hand down the <b>team of the parent</b>. No team means: start a new one here.', '<b>Parent ki team</b> neeche bhejo. Team nahi hai matlab: yahan nayi shuru karo.'),
+    when: [tr('Cut a tree into pieces', 'Tree ko tukdon mein kaatna'), tr('What a node does depends on its parent', 'Node ka kaam parent par depend karta hai')],
+    trap: tr('forgetting that the <b>root</b> can be deleted, too. Then its children start new trees.', 'bhoolna ki <b>root</b> bhi delete ho sakta hai. Tab uske children naye trees shuru karte hain.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['r', tr('Deleted', 'Delete')], ['g', tr('Starts a tree', 'Tree shuru karta')], ['a', tr('Stays with its parent', 'Parent ke saath')]],
+  badge: (i) => ['DELETE', i.d.join(', ')],
+  ask: tr('What does the yellow node do?', 'Peela node kya karta hai?'),
+  choices: [['Goes away', tr('it is deleted', 'delete hoga'), 'r'], ['New tree', tr('no parent above', 'upar parent nahi'), 'g'], ['Stays', tr('in the parent’s tree', 'parent ke tree mein'), 'a']],
+  inputs: [{ key: 'root', label: tr('Tree with different values (1 to 11 nodes)', 'Alag values wala tree (1 se 11 nodes)'), value: '1, 2, 3, 4, 5, 6, 7' }, { key: 'to_delete', label: tr('Values to delete (1 to 5)', 'Delete karne wali values (1 se 5)'), value: '3, 5' }],
+  parse(r) { const t = binary(r.root, 'Tree', 11, 1, 1000), d = ints(r.to_delete, 'to_delete', 1, 5, 1, 1000); if (new Set(t.map((n) => n.v)).size < t.length || new Set(d).size < d.length || d.some((v) => !t.some((n) => n.v === v))) throw bad('All values must be different, and the deleted ones must be in the tree.', 'Saari values alag hon, aur delete wali tree mein hon.'); return { t, d }; },
+  random() { const n = rand(6, 9), v = shuffle(times(15, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', '), to_delete: shuffle(v.slice(0, n)).slice(0, rand(1, 3)).join(', ') }; },
+  cam: { yaw: -.06, pitch: .3 }, pace: 2300,
+  code: `
+List<List<Integer>> forest = new ArrayList<>();
+Set<Integer> gone = new HashSet<>();
+
+List<List<Integer>> delNodes(TreeNode root, int[] to_delete) {
+    for (int v : to_delete) gone.add(v);         //@init
+    walk(root, null);                            //@init
+    return forest;                               //@done
+}
+
+void walk(TreeNode node, List<Integer> team) {
+    if (node == null) return;
+    if (gone.contains(node.val)) {               //@gone
+        team = null;                             //@gone
+    } else {
+        if (team == null) {                      //@start
+            team = new ArrayList<>();            //@start
+            forest.add(team);                    //@start
+        }
+        team.add(node.val);                      //@join
+    }
+    walk(node.left, team);
+    walk(node.right, team);
+}`,
+  run({ t, d }) {
+    const S = [], state = new Map(), teams = [], of = new Map(), tones = ['g', 'a', 'p', 'b', 'y'];
+    const scene = (now, end) => [
+      ...BinaryTree(t, (n) => { const k = state.get(n); return [n === now ? 'y' : k === 0 ? 'r' : k ? tones[of.get(n) % 5] : 'n', { note: true, o: k === 0 ? .3 : k == null && n !== now && !end ? .6 : 1 }, d.includes(n.v) && k == null ? '✕' : '']; }, (n) => { const cut = state.get(n) === 0 || state.get(n.up) === 0; return cut ? ['r', { fade: .3, dash: true }] : [state.get(n) === 2 ? tones[of.get(n) % 5] : 'm']; }, 1.2, { y: .4 }),
+      ...teams.map((q, i) => Box(`t${i}`, X(i, teams.length, fit(teams.length, 11, 3)), 0, 2, q.join(' '), tones[i % 5], { w: fit(teams.length, 11, 3) - .2, h: .5, d: .6, top: false, note: true })),
+    ];
+    S.push({ s: scene(), v: { gone: `{${d.join(', ')}}` }, l: 'init', c: 'n', t: tr(`Delete ${d.join(', ')}`, `${d.join(', ')} delete karo`), m: tr('We walk from the root down. Each node hears from its parent in which tree it is.', 'Root se neeche chalte hain. Har node ko parent se pata chalta hai woh kis tree mein hai.') });
+    const visit = (n, team) => {
+      if (!n) return; const k = d.includes(n.v) ? 0 : team == null ? 1 : 2, s = scene(n);
+      S.push({ s, v: { node: n.v, team: team == null ? 'null' : `[${teams[team].join(', ')}]` }, l: k === 0 ? 'gone' : k === 1 ? ['start', 'join'] : 'join', c: 'rga'[k], p: k, t: k === 0 ? tr(`${n.v} is deleted`, `${n.v} delete hua`) : k === 1 ? tr(`${n.v} starts tree ${teams.length + 1}`, `${n.v} se tree ${teams.length + 1} shuru`) : tr(`${n.v} stays with ${n.up.v}`, `${n.v}, ${n.up.v} ke saath rehta hai`), m: k === 0 ? n.left || n.right ? tr('Its children hear: you have no parent any more.', 'Uske children sunte hain: ab tumhara parent nahi.') : tr('It has no children, so nothing starts below it.', 'Iske children nahi, to neeche kuch shuru nahi hota.') : k === 1 ? n.up ? tr(`Its parent ${n.up.v} is gone, so it is a root now.`, `Uska parent ${n.up.v} chala gaya, ab yeh root hai.`) : tr('It is the root and never had a parent.', 'Yeh root hai, parent kabhi tha hi nahi.') : tr('Its parent is still there, so it joins the same list.', 'Uska parent abhi hai, to usi list mein judta hai.') });
+      state.set(n, k); let mine = team; if (k === 0) mine = null; else { if (k === 1) { mine = teams.length; teams.push([]); } teams[mine].push(n.v); of.set(n, mine); } visit(n.left, mine); visit(n.right, mine);
+    }; visit(t[0], null);
+    S.push({ s: scene(null, true), v: { answer: JSON.stringify(teams) }, l: 'done', c: 'g', t: tr(`${teams.length} tree${teams.length === 1 ? '' : 's'} left`, `${teams.length} trees bache`), m: teams.length ? tr('Each colour is one tree. The boxes in front list its nodes, root first.', 'Har rang ek tree hai. Aage ke boxes mein uske nodes hain, root pehle.') : tr('Everything was deleted.', 'Sab kuch delete ho gaya.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Look through the delete list at each node', 'Har node par delete list dekho'), big: 'O(n · d)', grow: (n) => n * n / 4, count: ({ t, d }) => t.length * d.length },
+  fast: { name: tr('Set and one walk', 'Set aur ek walk'), big: 'O(n)', grow: (n) => 1.25 * n, count: ({ t, d }) => t.length + d.length },
+  why: tr('A set answers "is it deleted?" at once, and each node is visited once.', 'Set turant batata hai "delete hai?", aur har node ek baar dekhte hain.'),
+});
+</script>
+</body>
+</html>

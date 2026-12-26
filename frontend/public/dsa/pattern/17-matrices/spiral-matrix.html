@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spiral Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Spiral Matrix', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('Read all numbers in a spiral: right, down, left, up, and further and further inwards.', 'Saare numbers spiral mein padho: right, neeche, left, upar, aur andar ki taraf.'),
+  idea: {
+    title: tr('Peeling the edge off', 'Kinara chheelna'),
+    story: tr('A field has four fences. You mow along the top fence. This strip is done, so move the top fence down by one. Then you mow along the right fence and move it to the left. Then the bottom one, then the left one. The field gets smaller, but it is always a rectangle with four fences. When two fences pass each other, nothing is left. You never have to remember which grass is cut.', 'Khet ke chaar fence hain. Upar wali fence ke saath ghaas kaato. Yeh patti ho gayi, to top fence ek neeche karo. Phir right fence ke saath, aur use left khiskao. Phir bottom, phir left. Khet chhota hota jata hai, par hamesha chaar fence wala rectangle rehta hai. Jab do fence ek doosre ko paar kar dein, kuch nahi bacha. Kaunsi ghaas kati hai, yaad rakhne ki zaroorat nahi.'),
+    map: [[tr('The four fences', 'Chaar fence'), '<b class="tp">top, bottom, left, right</b>'], [tr('One strip is done', 'Ek patti ho gayi'), tr('<b class="tg">move its fence</b> inwards', '<b class="tg">uski fence</b> andar')], [tr('Anything left?', 'Kuch bacha?'), '<b class="ta">top ≤ bottom, left ≤ right</b>']],
+    trick: tr('Move the fence <b>right after</b> its strip. Then the next strip starts at the correct cell by itself.', 'Patti ke <b>turant baad</b> fence khiskao. Phir agli patti apne aap sahi cell se shuru hoti hai.'),
+    when: [tr('Walk along the border of a grid', 'Grid ke border par chalna'), tr('Layer by layer from outside', 'Bahar se layer by layer'), tr('No extra "visited" grid wanted', 'Extra "visited" grid nahi chahiye')],
+    trap: tr('forgetting to <b>check again</b> before going left and up. With a single row left, it would be read twice.', 'left aur upar jaane se pehle <b>phir se check</b> na karna. Ek hi row bachi ho to do baar padh loge.'),
+  },
+  legend: [['p', tr('Fence', 'Fence')], ['y', tr('Strip now', 'Abhi ki patti')], ['g', tr('Read already', 'Padh liya')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('How many numbers are in the next strip?', 'Agli patti mein kitne numbers hain?'),
+  inputs: [{ key: 'matrix', label: tr('Matrix, rows with commas (up to 5 × 5)', 'Matrix, rows comma se (5 × 5 tak)'), value: '1 2 3 4 5, 6 7 8 9 10, 11 12 13 14 15, 16 17 18 19 20' }],
+  parse: (r) => ({ g: table(r.matrix, 'matrix', 5, 5, -100, 100) }),
+  random() { const n = rand(3, 5); return { matrix: times(rand(2, 5), () => randList(n, 1, 50).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .86 }, pace: 2300,
+  code: `
+List<Integer> spiralOrder(int[][] matrix) {
+    List<Integer> out = new ArrayList<>();
+    int top = 0, bottom = matrix.length - 1;       //@init
+    int left = 0, right = matrix[0].length - 1;    //@init
+    while (top <= bottom && left <= right) {
+        for (int c = left; c <= right; c++)        //@s0
+            out.add(matrix[top][c]);               //@s0
+        top++;                                     //@s0
+        for (int r = top; r <= bottom; r++)        //@s1
+            out.add(matrix[r][right]);             //@s1
+        right--;                                   //@s1
+        for (int c = right; top <= bottom && c >= left; c--) //@s2
+            out.add(matrix[bottom][c]);            //@s2
+        bottom--;                                  //@s2
+        for (int r = bottom; left <= right && r >= top; r--) //@s3
+            out.add(matrix[r][left]);              //@s3
+        left++;                                    //@s3
+    }
+    return out;                                    //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, N = m * n, Z = 1.05, B = Board(m, n, { size: Z, z: -.7 }), out = [], seen = new Set(), gap = Math.min(.8, 12.5 / N), front = B.at(m - 1, 0)[1] + 1.75; let f = [0, m - 1, 0, n - 1];
+    const fence = () => { const [t, b, l, r] = f, x0 = B.at(0, l)[0] - Z / 2, x1 = B.at(0, r)[0] + Z / 2, z0 = B.at(t, 0)[1] - Z / 2, z1 = B.at(b, 0)[1] + Z / 2; if (t > b || l > r) return []; const wall = (id, x, z, w, d) => Box(id, x, 0, z, null, 'p', { w, d, h: .5, o: .8, note: true }); return [wall('ft', (x0 + x1) / 2, z0, x1 - x0, .07), wall('fb', (x0 + x1) / 2, z1, x1 - x0, .07), wall('fl', x0, (z0 + z1) / 2, .07, z1 - z0), wall('fr', x1, (z0 + z1) / 2, .07, z1 - z0)]; };
+    const scene = (strip = []) => [
+      ...B.cells((r, c) => { const k = `${r}_${c}`, on = strip.some((p) => p.join('_') === k); return [g[r][c], seen.has(k) ? 'g' : 'n', { o: seen.has(k) ? .4 : 1, ...(on ? { told: 'y' } : {}) }]; }), ...fence(),
+      strip.length > 1 && Link('way', `c${strip[0].join('_')}`, `c${strip.at(-1).join('_')}`, 'y', { bend: .4, flow: true, tell: true }),
+      Tile('strip', 0, front, N * gap + .15, .85, 'g', { t: 'READ SO FAR' }), ...out.map((v, i) => Box(`o${i}`, X(i, N, gap), 0, front, v, 'g', { w: gap - .06, h: .25, d: .6, note: true })),
+    ];
+    S.push({ s: scene(), v: { top: 0, bottom: m - 1, left: 0, right: n - 1 }, l: 'init', c: 'n', t: tr('Four fences around the field', 'Khet ke chaaron taraf fence'), m: tr('We always walk along one fence. When a strip is finished, its fence moves inwards.', 'Hum hamesha ek fence ke saath chalte hain. Patti khatam hote hi uski fence andar khisakti hai.') });
+    const names = [['to the right', 'Right ki taraf'], ['down', 'Neeche'], ['to the left', 'Left ki taraf'], ['up', 'Upar']], walls = ['top', 'right', 'bottom', 'left'], turn = [0, 3, 1, 2];
+    for (let k = 0; f[0] <= f[1] && f[2] <= f[3]; k++) {
+      const [t, b, l, r] = f, d = k % 4, w = r - l + 1, h = b - t + 1, strip = d === 0 ? times(w, (i) => [t, l + i]) : d === 1 ? times(h, (i) => [t + i, r]) : d === 2 ? times(w, (i) => [b, r - i]) : times(h, (i) => [b - i, l]), vals = strip.map(([p, q]) => g[p][q]), nf = [...f]; nf[turn[d]] += d === 0 || d === 3 ? 1 : -1;
+      S.push({ s: scene(strip), v: { top: nf[0], bottom: nf[1], left: nf[2], right: nf[3] }, l: `s${d}`, c: 'y', ...Guess(strip.length, Math.max(m, n), strip.length - 1), t: tr(`Go ${names[d][0]}: ${vals.join(', ')}`, `${names[d][1]}: ${vals.join(', ')}`), m: tr(`This strip is done. The ${walls[d]} fence moves inwards by one.`, `Yeh patti ho gayi. ${walls[d]} fence ek andar khisakti hai.`) });
+      strip.forEach((p, i) => { seen.add(p.join('_')); out.push(vals[i]); }); f = nf;
+    }
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`All ${N} numbers are read`, `Saare ${N} numbers padh liye`), m: tr('Two fences have passed each other, so nothing is left between them.', 'Do fence ek doosre ko paar kar gayi, beech mein kuch nahi bacha.') });
+    return S;
+  },
+  unit: tr('extra cells of memory', 'extra memory cells'),
+  slow: { name: tr('Remember each visited cell', 'Har dekha cell yaad rakho'), big: 'O(m · n) space', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Four fences', 'Chaar fence'), big: 'O(1) space', grow: () => 4, count: () => 4 },
+  why: tr('Both read each number once. The fences need only four numbers of memory.', 'Dono har number ek baar padhte hain. Fence ko sirf chaar numbers ki memory chahiye.'),
+});
+</script>
+</body>
+</html>

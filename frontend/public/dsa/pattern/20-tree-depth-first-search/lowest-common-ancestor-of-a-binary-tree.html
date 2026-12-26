@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lowest Common Ancestor of a Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Lowest Common Ancestor of a Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Find the deepest node that has both p and q below it (or is one of them).', 'Sabse gehra node dhoondo jiske neeche p aur q dono hon (ya woh khud ho).'),
+  idea: {
+    title: tr('Two lost children in a hotel', 'Hotel mein do khoye bachche'),
+    story: tr('Two children are lost in a hotel. Every floor manager asks the managers below: have you seen one of them? "No" is reported as nothing. "Yes, here is one" is passed upwards. The first manager who hears "yes" from both sides knows: the two ways meet at my desk. If only one side says yes, he passes that message on.', 'Hotel mein do bachche kho gaye. Har manager neeche walon se poochta hai: koi dikha? "Nahi" matlab kuch nahi. "Haan, ek hai" upar bhejo. Jis manager ko dono taraf se "haan" milta hai use pata hai: dono raaste meri desk par milte hain. Sirf ek taraf se haan ho to woh message aage bhej do.'),
+    map: [[tr('I am p or q', 'Main p ya q hu'), '<b class="tp">return node</b>'], [tr('Both sides say yes', 'Dono taraf haan'), '<b class="tg">return node</b>'], [tr('Only one says yes', 'Sirf ek taraf haan'), tr('<b class="ta">pass it on</b>', '<b class="ta">aage bhejo</b>')]],
+    trick: tr('The answer is the <b>first</b> node where both messages meet on the way up.', 'Answer woh <b>pehla</b> node hai jahan upar jaate hue dono messages milte hain.'),
+    when: [tr('Where do two ways meet?', 'Do raaste kahan milte hain?'), tr('The nearest common boss', 'Sabse paas ka common boss'), tr('Messages go from below to above', 'Message neeche se upar jate hain')],
+    trap: tr('thinking the answer must be <b>above</b> both. If q is below p, then p itself is the answer.', 'sochna ki answer dono ke <b>upar</b> hoga. q agar p ke neeche hai to p khud answer hai.'),
+  },
+  legend: [['p', tr('p and q', 'p aur q')], ['y', tr('Now', 'Abhi')], ['a', tr('Found something', 'Kuch mila')], ['g', tr('They meet', 'Yahan mile')]],
+  badge: (i) => ['LOOK FOR', `${i.p}, ${i.q}`],
+  ask: tr('What does the yellow node report upwards?', 'Peela node upar kya batata hai?'),
+  choices: [['Nothing', 'null', 'n'], ['One found', tr('pass it on', 'aage bhejo'), 'a'], ['Both!', tr('they meet here', 'yahan mile'), 'g']],
+  inputs: [{ key: 'root', label: tr('Tree with different values (2 to 13 nodes)', 'Alag values wala tree (2 se 13 nodes)'), value: '3, 5, 1, 6, 2, 0, 8, null, null, 7, 4' }, { key: 'p', label: 'p', value: '6' }, { key: 'q', label: 'q', value: '4' }],
+  parse(r) { const t = binary(r.root, 'Tree', 13, -99, 999), p = int(r.p, 'p', -99, 999), q = int(r.q, 'q', -99, 999); if (new Set(t.map((n) => n.v)).size < t.length || p === q || !t.some((n) => n.v === p) || !t.some((n) => n.v === q)) throw bad('All values must be different, and p and q must be two of them.', 'Saari values alag hon, aur p aur q unme se do hon.'); return { t, p, q }; },
+  random() { const n = rand(6, 9), v = shuffle(times(20, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', '), p: String(v[rand(0, 2)]), q: String(v[rand(3, n - 1)]) }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+int lowestCommonAncestor(TreeNode root, int p, int q) {
+    return find(root, p, q).val;                 //@done
+}
+
+TreeNode find(TreeNode node, int p, int q) {
+    if (node == null) return null;               //@null
+    if (node.val == p || node.val == q) return node; //@self
+    TreeNode left = find(node.left, p, q);       //@ask
+    TreeNode right = find(node.right, p, q);     //@ask
+    if (left != null && right != null) return node; //@both
+    return left != null ? left : right;          //@one,null
+}`,
+  run({ t, p, q }) {
+    const S = [], got = new Map(), hit = (n) => n.v === p || n.v === q; let ans = null;
+    const scene = (now, end) => BinaryTree(t, (n) => [end && n === ans ? 'g' : n === now ? 'y' : hit(n) ? 'p' : got.get(n) ? 'a' : 'n', { note: true, o: got.has(n) || n === now || hit(n) || end ? 1 : .55 }, end ? (n === ans ? 'here' : '') : got.has(n) ? (got.get(n) ? `↑ ${got.get(n).v}` : 'no') : ''], (n) => (got.get(n) && (n.up === now || end) ? [end ? 'g' : 'a', { flow: true }] : ['m']), t.length > 11 ? 1 : 1.2);
+    S.push({ s: scene(), v: { p, q }, l: 'ask', c: 'n', t: tr(`Where do the ways to ${p} and ${q} meet?`, `${p} aur ${q} ke raaste kahan milte hain?`), m: tr('Each node first asks its left side, then its right side, and then reports upwards.', 'Har node pehle left se poochta hai, phir right se, aur phir upar batata hai.') });
+    const visit = (n) => {
+      if (!n) return null; if (!hit(n)) { visit(n.left); visit(n.right); } const l = got.get(n.left) || null, r = got.get(n.right) || null, self = hit(n), res = self ? n : l && r ? n : l || r, k = l && r && !self ? 2 : res ? 1 : 0;
+      S.push({ s: scene(n), v: { node: n.v, left: l ? l.v : 'null', right: r ? r.v : 'null' }, l: self ? 'self' : k === 2 ? ['ask', 'both'] : k ? ['ask', 'one'] : ['ask', 'null'], c: ['n', 'a', 'g'][k], p: k, t: self ? tr(`${n.v} is one of them`, `${n.v} unme se ek hai`) : k === 2 ? tr(`Both sides report to ${n.v}`, `Dono taraf se ${n.v} ko khabar mili`) : k ? tr(`${n.v} passes ${res.v} on`, `${n.v} ne ${res.v} aage bheja`) : tr(`Nothing at ${n.v}`, `${n.v} par kuch nahi`), m: self ? tr('It reports itself. We do not even look below it: if the other one is there, this node is the answer.', 'Khud ko batata hai. Neeche dekhte bhi nahi: doosra wahan hai to yahi answer hai.') : k === 2 ? tr(`Left says ${l.v}, right says ${r.v}. So the two ways meet exactly here.`, `Left kehta hai ${l.v}, right kehta hai ${r.v}. To raaste exactly yahan milte hain.`) : k ? tr('Only one side has found something, so it cannot be the meeting point.', 'Sirf ek taraf kuch mila, to yahan milna nahi ho sakta.') : tr('Neither side has seen p or q.', 'Kisi side ne p ya q nahi dekha.') });
+      got.set(n, res); return res;
+    }; ans = visit(t[0]);
+    S.push({ s: scene(null, true), v: { answer: ans.v }, l: 'done', c: 'g', t: tr(`The answer is ${ans.v}`, `Answer ${ans.v} hai`), m: hit(ans) ? tr(`${ans.v} is one of the two, and the other one is below it.`, `${ans.v} khud do mein se ek hai, aur doosra uske neeche hai.`) : tr(`It is the lowest node with ${p} and ${q} on different sides.`, `Yeh sabse neeche wala node hai jiske alag alag sides par ${p} aur ${q} hain.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('For each node: search p and q below', 'Har node par neeche p aur q dhoondo'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => t.reduce((s, n) => s + n.dep + 1, 0) * 2 },
+  fast: { name: tr('One walk with messages', 'Messages ke saath ek walk'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Each node speaks once. Its one message is enough for the parent.', 'Har node ek baar bolta hai. Uska ek message parent ke liye kaafi hai.'),
+});
+</script>
+</body>
+</html>

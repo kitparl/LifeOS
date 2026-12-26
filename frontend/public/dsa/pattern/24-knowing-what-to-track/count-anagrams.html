@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Anagrams · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Anagrams', time: 'O(n)', space: 'O(1)',
+  problem: tr('In each word you may shuffle the letters. How many different texts can come out?', 'Har word ke letters shuffle kar sakte ho. Kitne alag texts ban sakte hain?'),
+  idea: {
+    title: tr('Seats, minus the twins', 'Seats, twins hatakar'),
+    story: tr('Three letters on three seats: 3 choices for the first, then 2, then 1, so 3 · 2 · 1 = 6. But in "too" there are two equal letters. If they swap places, nobody sees a difference. So each arrangement was counted twice, and we divide by 2. In general: all orders of the letters, divided by the orders within each group of twins. The words are independent, so multiply their numbers.', 'Teen letters teen seats par: pehle ke 3 choices, phir 2, phir 1, to 3 · 2 · 1 = 6. Par "too" mein do letters same hain. Jagah badlein to koi farak nahi dikhta. To har arrangement do baar gina, 2 se divide. General: letters ke saare orders, divide by har twin group ke orders. Words independent hain, to unke numbers multiply.'),
+    map: [[tr('All orders', 'Saare order'), '<b class="ta">length!</b>'], [tr('Twins look the same', 'Twins same dikhte'), '<b class="tr">÷ count!</b>'], [tr('Several words', 'Kai words'), '<b class="tg">multiply</b>']],
+    trick: tr('With mod you cannot divide. Multiply by the <b>inverse</b> instead: d<sup>M−2</sup>.', 'mod ke saath divide nahi hota. <b>Inverse</b> se multiply karo: d<sup>M−2</sup>.'),
+    when: [tr('Count orders with equal things', 'Same cheezon ke orders ginna'), tr('Answer mod 10⁹ + 7', 'Answer mod 10⁹ + 7')],
+    trap: tr('<b>multiply</b> the words, do not add them. Each choice goes with each other choice.', 'words ko <b>multiply</b> karo, jodo mat. Har choice har doosri ke saath.'),
+  },
+  legend: [['a', tr('Letters', 'Letters')], ['r', tr('Twins', 'Twins')], ['g', tr('Orders', 'Orders')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('How many different orders has this word?', 'Is word ke kitne alag orders hain?'),
+  inputs: [{ key: 's', label: tr('Words with spaces (up to 5, 9 letters each)', 'Words space se (5 tak, har ek 9 letters)'), value: 'too hot anna', wide: true }],
+  parse(r) { const w = r.s.trim().split(/\s+/).map((x) => letters(x, 'Word', 1, 9)); if (w.length > 5) throw bad('Use at most 5 words.', 'Zyada se zyada 5 words.'); return { w }; },
+  random: () => ({ s: shuffle(['too', 'hot', 'anna', 'moon', 'bee', 'java', 'aaa', 'sun']).slice(0, 3).join(' ') }),
+  cam: { yaw: -.08, pitch: .22 }, pace: 2600,
+  code: `
+static final long M = 1_000_000_007L;
+
+int countAnagrams(String s) {
+    long up = 1, down = 1;                       //@init
+    for (String word : s.split(" ")) {           //@word
+        int[] count = new int[26];               //@word
+        for (int i = 0; i < word.length(); i++) {
+            up = up * (i + 1) % M;               //@all
+            down = down * ++count[word.charAt(i) - 'a'] % M; //@twin
+        }
+    }
+    return (int) (up * pow(down, M - 2) % M);    //@done
+}
+
+long pow(long b, long e) {                       //@done
+    long r = 1;
+    for (; e > 0; e >>= 1, b = b * b % M)
+        if ((e & 1) == 1) r = r * b % M;
+    return r;
+}`,
+  run({ w }) {
+    const S = [], F = (n) => (n < 2 ? 1 : n * F(n - 1)), M = 1000000007, n = w.length, row = w.reduce((s, x) => s + x.length, 0) + (n - 1) * .6, g = Math.min(.85, 11.4 / row), parts = []; let ans = 1;
+    const orders = (x) => [...countOf(x).values()].reduce((p, c) => p / F(c), F(x.length));
+    const scene = (i) => { let px = -(row * g) / 2; const word = i === undefined ? null : w[i], C = word && countOf(word), L = word ? word.length : 0, sg = fit(L, 6, .95), top = L; return [
+      ...w.flatMap((x, k) => { const out = [...x].map((c, j) => Box(`w${k}_${j}`, px + (j + .5) * g, 3.3, -.8, c, k === i ? 'y' : k < parts.length ? 'g' : 'n', { w: g - .07, h: .62, d: .5, top: false, note: true, o: i !== undefined && k > i ? .6 : 1 })); if (k < parts.length) out.push(Text(`r${k}`, px + (x.length / 2) * g, 2.85, -.8, parts[k], 'g', { size: .36, w: 1 })); px += (x.length + .6) * g; return out; }),
+      ...(word ? [...times(L).map((j) => Box(`s${j}`, -2.9 + X(j, L, sg), 0, .6, `${L - j}`, 'a', { w: sg - .1, h: .35 + ((L - j) / top) * 1.3, d: .7, top: false })), Text('sl', -2.9, 0, 1.6, `${L}! = ${F(L)}`, 'a', { size: .42, w: 2.2 }), ...Tally('c', C, (k, j) => [j < 0 ? (C.get(k) > 1 ? 'r' : 'n') : C.get(k) > 1 ? 'r' : 'n'], { x: 3.1, z: .6, gap: fit(C.size, 5, .95), high: 1.3 }), Text('cl', 3.1, 0, 1.6, [...C.values()].filter((c) => c > 1).map((c) => `÷ ${c}!`).join(' ') || '÷ 1', 'r', { size: .42, w: 3 })] : []),
+      Text('ans', 0, 0, 2.7, `× = ${ans}`, 'g', { size: .42, w: 3 }),
+    ]; };
+    S.push({ s: scene(), v: { words: n }, l: 'init', c: 'n', t: tr('Each word is shuffled on its own', 'Har word alag shuffle hota hai'), m: tr('Letters never move into another word.', 'Letters kabhi doosre word mein nahi jaate.') });
+    w.forEach((x, i) => { const k = orders(x), C = countOf(x), tw = [...C.values()].filter((c) => c > 1), old = ans; const s = scene(i); ans = (ans * k) % M; S.push({ s, v: { word: x, orders: k, total: ans }, e: `${chip(F(x.length), 'a')}${tw.map((c) => ` ÷ ${chip(F(c), 'r')}`).join('')} = ${chip(k, 'g')}`, l: ['word', 'all', 'twin'], c: 'g', ...Pick(k, tw.length ? F(x.length) : k + x.length, k + 1), t: tr(`"${x}" has ${k} order${k > 1 ? 's' : ''}`, `"${x}" ke ${k} orders`), m: tr(`${tw.length ? `${[...C].filter((c) => c[1] > 1).map((c) => `${c[1]}× ${c[0]}`).join(', ')}: swapping them changes nothing.` : 'All letters are different, nothing to divide.'}${i ? ` Total ${old} × ${k} = ${ans}.` : ''}`, `${tw.length ? `${[...C].filter((c) => c[1] > 1).map((c) => `${c[1]}× ${c[0]}`).join(', ')}: badalne se farak nahi.` : 'Saare letters alag, divide kuch nahi.'}${i ? ` Total ${old} × ${k} = ${ans}.` : ''}`) }); parts.push(k); });
+    S.push({ s: scene(), v: { answer: ans }, l: 'done', c: 'g', t: tr(`${ans} different text${ans === 1 ? '' : 's'}`, `${ans} alag texts`), m: n > 1 ? tr(`${parts.join(' × ')}, modulo 10⁹ + 7.`, `Yaani ${parts.join(' × ')}, modulo 10⁹ + 7.`) : tr('Only one word, so its number is the answer.', 'Ek hi word, uska number hi answer.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Write down all orders', 'Saare orders likho'), big: 'O(n!)', grow: (n) => Math.min(1e9, 2 ** n), count: ({ w }) => Math.min(1e9, w.reduce((p, x) => p * times(x.length).reduce((q, i) => q * (i + 1), 1), 1)) },
+  fast: { name: tr('Factorials', 'Factorials'), big: 'O(n)', grow: (n) => 2 * n, count: ({ w }) => 2 * w.join('').length },
+  why: tr('One multiplication on top and one below for each letter.', 'Har letter par upar ek aur neeche ek multiply.'),
+});
+</script>
+</body>
+</html>

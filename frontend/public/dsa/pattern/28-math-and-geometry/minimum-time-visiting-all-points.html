@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Time Visiting All Points · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Time Visiting All Points', time: 'O(n)', space: 'O(1)',
+  problem: tr('Visit points in the given order. One second: one step straight or diagonal. How long does it take?', 'Points diye order mein visit karo. Ek second: ek step seedha ya diagonal. Kitna time?'),
+  idea: {
+    title: tr('The king on a chess board', 'Chess ka king'),
+    story: tr('A king moves one field per turn, diagonally as well. He wants to go 2 to the right and 5 up. A diagonal step does both at once: right and up. So he takes 2 diagonal steps, then 3 straight up. That makes 5, exactly the longer of the two ways. Less is not possible, since he can only go up one field per turn.', 'King har turn mein ek khaana chalta hai, diagonal bhi. Use 2 right aur 5 upar jana hai. Diagonal step dono ek saath karta hai: right aur upar. To 2 diagonal steps, phir 3 seedha upar. Kul 5, yaani dono mein se lamba raasta. Kam ho nahi sakta, kyunki ek turn mein ek hi khaana upar.'),
+    map: [[tr('To the side', 'Side mein'), '<b class="ta">dx = |x2 − x1|</b>'], [tr('Up or down', 'Upar ya neeche'), '<b class="tb">dy = |y2 − y1|</b>'], [tr('Seconds', 'Seconds'), '<b class="tg">max(dx, dy)</b>']],
+    trick: tr('The <b>shorter</b> way is done for free on the side.', '<b>Chhota</b> raasta saath mein free ho jata hai.'),
+    when: [tr('Diagonal steps allowed', 'Diagonal steps allowed'), tr('Order of the stops is fixed', 'Stops ka order fixed')],
+    trap: tr('adding <b>dx + dy</b>. That is right only without diagonal steps.', '<b>dx + dy</b> jodna. Woh sirf bina diagonal ke sahi hai.'),
+  },
+  legend: [['g', tr('Diagonal', 'Diagonal')], ['b', tr('Straight', 'Seedha')], ['a', tr('Done', 'Ho gaya')]],
+  badge: (i) => ['STOPS', i.p.length],
+  ask: tr('How many seconds to the next point?', 'Agle point tak kitne seconds?'),
+  inputs: [{ key: 'points', label: tr('Points x y in order (1 to 8, −15 to 15)', 'Points x y order mein (1 se 8, −15 se 15)'), value: '1 1, 3 4, -1 0, 5 1', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 8, -15, 15, true) }; },
+  random() { return { points: randPoints(rand(4, 6), 0, 7) }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2200,
+  code: `
+public int minTimeToVisitAllPoints(int[][] points) {
+    int time = 0;                         //@init
+    for (int i = 1; i < points.length; i++) {
+        int dx = Math.abs(points[i][0] - points[i - 1][0]); //@way
+        int dy = Math.abs(points[i][1] - points[i - 1][1]); //@way
+        time += Math.max(dx, dy);         //@add
+    }
+    return time;                          //@done
+}`,
+  run({ p }) {
+    const S = [], P = Plane(p), n = p.length; let time = 0;
+    const parts = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.min(Math.abs(dx), Math.abs(dy)); return [a, [a[0] + Math.sign(dx) * m, a[1] + Math.sign(dy) * m], b, m]; }, same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const scene = (i, done) => [...P.grid, ...p.slice(1).flatMap((b, k) => { if (k + 1 > i) return []; const [s, mid, e] = parts(p[k], b), now = k + 1 === i && !done, o = now ? { tell: true } : { o: .55 }; return [!same(s, mid) && P.line(`d${k}`, s, mid, now ? 'g' : 'a', o), !same(mid, e) && P.line(`s${k}`, mid, e, now ? 'b' : 'a', { ...o, line: !now })]; }), ...p.map((q, j) => (p.findIndex((c) => same(c, q)) < j ? null : P.dot(`p${j}`, q, j + 1, j === i && !done ? 'y' : j < i || done ? 'a' : 'n', {})))];
+    S.push({ s: scene(0), v: { time: 0 }, l: 'init', c: 'n', t: tr('Start at point 1', 'Point 1 se shuru'), m: tr('The order is fixed, so we just add up the single ways.', 'Order fixed hai, to bas ek ek raasta jodte hain.') });
+    for (let i = 1; i < n; i++) { const [, , , m] = parts(p[i - 1], p[i]), dx = Math.abs(p[i][0] - p[i - 1][0]), dy = Math.abs(p[i][1] - p[i - 1][1]), t = Math.max(dx, dy); time += t; S.push({ s: scene(i), v: { dx, dy, time }, e: `max(${chip(dx, 'a')}, ${chip(dy, 'b')}) = ${chip(t, 'g')}`, l: ['way', 'add'], c: 'g', ...Guess(t, dx + dy !== t ? dx + dy : t + 1, m !== t ? m : t + 2), t: tr(`To point ${i + 1}: ${t} seconds`, `Point ${i + 1} tak: ${t} seconds`), m: t === 0 ? tr('We are there already.', 'Hum wahin hain.') : m ? t > m ? tr(`${m} diagonal, then ${t - m} straight.`, `${m} diagonal, phir ${t - m} seedhe.`) : tr(`All ${m} steps diagonal.`, `Saare ${m} steps diagonal.`) : tr(`Only straight: ${t}.`, `Sirf seedha: ${t}.`) }); }
+    S.push({ s: scene(n, true), v: { answer: time }, l: 'done', c: 'g', t: tr(`${time} seconds in total`, `Kul ${time} seconds`), m: tr('Always the longer of the two ways, once per point.', 'Hamesha dono mein se lamba raasta, har point par ek baar.') });
+    return S;
+  },
+  unit: tr('steps calculated', 'steps calculate'),
+  slow: { name: tr('Walk step by step', 'Step by step chalo'), big: 'O(way)', grow: (n) => 8 * n, count: (_, S) => Math.max(1, S.at(-1).v.answer) },
+  fast: { name: 'max(dx, dy)', big: 'O(n)', grow: (n) => n, count: ({ p }) => Math.max(1, p.length - 1) },
+  why: tr('A way of 1,000 fields costs as much as one of 3.', '1,000 khaane ka raasta utna hi jitna 3 ka.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum of Two Integers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum of Two Integers', time: 'O(1)', space: 'O(1)',
+  problem: tr('Add two numbers without using + or −.', 'Do numbers jodo, + ya − use kiye bina.'),
+  idea: {
+    title: tr('Add without carry, then only the carries', 'Bina carry jodo, phir sirf carry'),
+    story: tr('Add two bits: 0 + 1 is 1, and 1 + 1 is 0 with a carry of 1. The first part, without the carry, is exactly <b>XOR</b>. The carry appears where both are 1, that is <b>AND</b>, and it belongs one place further left: &lt;&lt; 1. So a + b = (a ^ b) + ((a &amp; b) &lt;&lt; 1). That is a new addition, but the carries move left and disappear at some point. Then XOR alone is the sum.', 'Do bits jodo: 0 + 1 = 1, aur 1 + 1 = 0, carry 1. Bina carry wala hissa bilkul <b>XOR</b> hai. Carry wahan jahan dono 1, yani <b>AND</b>, aur woh ek jagah left mein jata hai: &lt;&lt; 1. To a + b = (a ^ b) + ((a &amp; b) &lt;&lt; 1). Yeh naya jod hai, par carry left jate jate khatam ho jate hain. Phir XOR hi sum.'),
+    map: [[tr('Without carry', 'Bina carry'), '<b class="ta">a ^ b</b>'], [tr('The carries', 'Carries'), '<b class="tp">(a &amp; b) &lt;&lt; 1</b>'], [tr('No carry left', 'Carry khatam'), tr('<b class="tg">done</b>', '<b class="tg">ho gaya</b>')]],
+    trick: tr('A processor adds in the same way, with small XOR and AND gates.', 'Processor bhi aise hi jodta hai, chhote XOR aur AND gates se.'),
+    when: [tr('Arithmetic is forbidden', 'Arithmetic mana hai'), tr('Bits and carries', 'Bits aur carries')],
+    trap: tr('computing the new a <b>before</b> the carry. Then the old a is gone.', 'naya a carry se <b>pehle</b> nikaalna. Phir purana a gaya.'),
+  },
+  legend: [['a', tr('Sum so far', 'Ab tak ka sum')], ['p', tr('Carries', 'Carries')], ['y', tr('Both are 1', 'Dono 1 hain')]],
+  badge: (i) => ['a, b', `${i.a}, ${i.b}`],
+  ask: tr('Which number do the carries form?', 'Carries se kaunsa number banta hai?'),
+  inputs: [{ key: 'a', label: tr('a (−100 to 100)', 'a (−100 se 100)'), value: '27' }, { key: 'b', label: tr('b (−100 to 100)', 'b (−100 se 100)'), value: '13' }],
+  parse(r) { return { a: int(r.a, 'a', -100, 100), b: int(r.b, 'b', -100, 100) }; },
+  random() { return rand(0, 3) ? { a: String(rand(5, 60)), b: String(rand(5, 60)) } : { a: String(rand(-20, 20)), b: String(rand(-20, -1)) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2500,
+  code: `
+public int getSum(int a, int b) {
+    while (b != 0) {                      //@loop
+        int carry = (a & b) << 1;         //@carry
+        a = a ^ b;                        //@xor
+        b = carry;                        //@next
+    }
+    return a;                             //@done
+}`,
+  run({ a: a0, b: b0 }) {
+    const S = [], w = 9, M = 2 ** w, low = (v) => ((v % M) + M) % M, sg = (v) => { const k = low(v); return k >= M / 2 ? k - M : k; }; let a = a0, b = b0;
+    const scene = (x, y, o = {}) => [...Bits('a', low(x), w, { y: 3, label: 'a', tone: o.end ? 'g' : 'a', draw: (p) => (y !== undefined && (low(x) & low(y)) >> p & 1 && o.res ? { told: 'y' } : {}) }), ...(y !== undefined ? Bits('b', low(y), w, { y: 2.2, label: 'b', tone: 'p', draw: (p) => ((low(x) & low(y)) >> p & 1 && o.res ? { told: 'y' } : {}) }) : []), ...(o.res ? [Box('ln', 0, 2.05, 0, '', 'm', { w: 8.4, h: .05, d: .3 }), ...Bits('x', low(x ^ y), w, { y: 1.15, label: 'a ^ b', tone: 'a', draw: () => ({ tell: true }) }), ...Bits('c', low((x & y) << 1), w, { y: .3, label: '(a & b) << 1', tone: 'p', draw: () => ({ tell: true }) }), ...times(w - 1, (p) => ((low(x) & low(y)) >> p) & 1 && Link(`m${p}`, `b${p}`, `c${p + 1}`, 'y', { bend: .05, tell: true, o: .8 }))] : [])];
+    S.push({ s: scene(a, b), v: { a, b }, l: 'loop', c: 'n', t: tr(`${a} and ${b} as bits`, `${a} aur ${b} bits mein`), m: a < 0 || b < 0 ? tr('A negative number has ones at the front, and that is just right for adding.', 'Negative number ke aage ones hote hain, jod ke liye yahi sahi hai.') : tr('Only the last 9 of the 32 bits are shown.', '32 bits mein se sirf last 9 dikhte hain.') });
+    while (b !== 0 && S.length < 12) { const c = (a & b) << 1, x = a ^ b, sc = scene(a, b, { res: true }); S.push({ s: sc, v: { a, b, 'a ^ b': sg(x), carry: sg(c) }, l: ['carry', 'xor', 'next'], c: c ? 'p' : 'g', ...Pick(sg(c), sg(a & b) === sg(c) ? sg(x) : sg(a & b), sg(a | b)), t: sg(c) ? tr(`Without carry ${sg(x)}, carries ${sg(c)}`, `Bina carry ${sg(x)}, carries ${sg(c)}`) : tr(`No place with two ones: carry 0`, 'Kahin do ones nahi: carry 0'), m: sg(c) ? tr(`Each pair of ones moves one place left. Still to add: ${sg(x)} and ${sg(c)}.`, `Har one-one ki jodi ek jagah left. Ab jodna: ${sg(x)} aur ${sg(c)}.`) : tr(`So ${sg(x)} is the sum already.`, `To ${sg(x)} hi sum hai.`) }); a = sg(x); b = sg(c); }
+    S.push({ s: scene(a, undefined, { end: true }), v: { answer: a0 + b0 }, l: 'done', c: 'g', t: tr(`Sum: ${a0 + b0}`, `Jod: ${a0 + b0}`), m: tr('No plus and no minus was used.', 'Na plus na minus use hua.') });
+    return S;
+  },
+  unit: tr('rounds', 'rounds'),
+  slow: { name: tr('Count up one by one', 'Ek ek ginna'), big: 'O(b)', grow: (n) => n, count: ({ b }) => Math.max(1, Math.abs(b)) },
+  fast: { name: tr('XOR and carries', 'XOR aur carries'), big: tr('O(bits)', 'O(bits)'), grow: (n) => Math.min(32, Math.log2(n + 1)), count({ a, b }) { let c = 0; while (b) { const k = (a & b) << 1; a ^= b; b = k; c++; } return Math.max(1, c); } },
+  why: tr('The carries move left each round, so after at most 32 rounds they are gone.', 'Carries har round left jate hain, to zyada se zyada 32 rounds.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Depth of Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Depth of Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('How many nodes are on the longest way from the root down to a leaf?', 'Root se leaf tak sabse lambe raaste par kitne nodes hain?'),
+  idea: {
+    title: tr('How deep is the cave?', 'Cave kitni gehri hai?'),
+    story: tr('You stand in a cave with two tunnels and want to know how deep it goes. You send one friend into each tunnel. Each friend does just the same: stands in a room, sends two friends on, waits. Somebody in a dead end says "1, only my room". You take the larger of the two answers and add 1 for your own room.', 'Tum do tunnels wali cave mein khade ho aur jaanna hai kitni gehri hai. Har tunnel mein ek dost bhejo. Har dost wahi karta hai: apne room mein do dost aage bhejta hai aur rukta hai. Dead end wala kehta hai "1, sirf mera room". Do answers mein se bada lo aur apne room ka 1 jodo.'),
+    map: [[tr('The friend on the left', 'Left wala dost'), '<b class="ta">maxDepth(left)</b>'], [tr('The friend on the right', 'Right wala dost'), '<b class="tb">maxDepth(right)</b>'], [tr('My answer', 'Mera answer'), '<b class="tg">1 + max(a, b)</b>']],
+    trick: tr('Think only about <b>one room</b>. If the friends are right, then you are right as well.', 'Sirf <b>ek room</b> ke baare mein socho. Dost sahi hain to tum bhi sahi ho.'),
+    when: [tr('Height or depth of a tree', 'Tree ki height ya depth'), tr('Answer = children + myself', 'Answer = children + main'), tr('Your first recursion', 'Pehla recursion')],
+    trap: tr('counting <b>edges</b> when nodes are asked. An empty tree has depth 0, a single node has 1.', 'nodes ki jagah <b>edges</b> ginna. Khaali tree ki depth 0, ek node ki 1.'),
+  },
+  legend: [['y', tr('This room', 'Yeh room')], ['a', tr('Has answered', 'Answer de diya')], ['g', tr('Longest way', 'Sabse lamba raasta')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('What does the yellow node answer?', 'Peela node kya answer deta hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '3, 9, 20, null, null, 15, 7, 4' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, -100, 100) }),
+  random: () => ({ root: randTree(rand(5, 9), 1, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2200,
+  code: `
+int maxDepth(TreeNode root) {
+    if (root == null) return 0;                  //@none
+    int left = maxDepth(root.left);              //@ask
+    int right = maxDepth(root.right);            //@ask
+    return 1 + Math.max(left, right);            //@max
+}`,
+  run({ t }) {
+    const S = [], d = new Map([[null, 0]]);
+    const scene = (now, way) => BinaryTree(t, (n) => [way ? (way.includes(n) ? 'g' : 'n') : n === now ? 'y' : d.has(n) ? 'a' : 'n', { note: true, o: way && !way.includes(n) ? .4 : 1 }, d.has(n) ? d.get(n) : ''], (n) => (way ? [way.includes(n) ? 'g' : 'm', { flow: way.includes(n) }] : n.up === now ? ['a', { flow: true }] : ['m']), t.length > 11 ? 1 : 1.2);
+    S.push({ s: scene(), v: { nodes: t.length }, l: 'ask', c: 'n', t: tr('The root asks its children', 'Root apne children se poochta hai'), m: tr('They ask their children, and so on. The answers come back from below.', 'Woh apne children se, aur aise hi. Answers neeche se wapas aate hain.') });
+    const visit = (n) => {
+      if (!n) return 0; const a = visit(n.left), b = visit(n.right), v = 1 + Math.max(a, b);
+      S.push({ s: scene(n), v: { node: n.v, left: a, right: b, answer: v }, e: `1 + max(${chip(a, 'a')}, ${chip(b, 'b')}) = ${chip(v, 'g')}`, l: a || b ? ['ask', 'max'] : ['none', 'max'], c: 'a', ...Guess(v, v - 1, a + b + 1), t: tr(`${n.v} answers ${v}`, `${n.v} ka answer ${v}`), m: !a && !b ? tr('A dead end. Two empty children say 0, plus 1 for itself.', 'Dead end. Do khaali children 0 kehte hain, plus khud ka 1.') : tr(`The larger answer from below is ${Math.max(a, b)}. The smaller one does not matter.`, `Neeche se bada answer ${Math.max(a, b)} hai. Chhote ka farak nahi.`) });
+      d.set(n, v); return v;
+    }; const v = visit(t[0]), way = []; for (let n = t[0]; n; n = d.get(n.left) >= d.get(n.right) ? n.left : n.right) way.push(n);
+    S.push({ s: scene(null, way), v: { answer: v }, l: 'max', c: 'g', t: tr(`The depth is ${v}`, `Depth ${v} hai`), m: tr(`One longest way: ${way.map((n) => n.v).join(' → ')}.`, `Ek sabse lamba raasta: ${way.map((n) => n.v).join(' → ')}.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Walk each way from the root alone', 'Root se har raasta alag chalo'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1) / 2, count: ({ t }) => t.filter((n) => !n.left && !n.right).reduce((s, n) => s + n.dep + 1, 0) + t.length },
+  fast: { name: tr('Ask the children', 'Children se poocho'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Each node is asked exactly once.', 'Har node se exactly ek baar poocha jata hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reorder Routes to Make All Paths Lead to the City Zero · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reorder Routes to Make All Paths Lead to the City Zero', time: 'O(n)', space: 'O(n)',
+  problem: tr('Turn as few one-way roads as possible, so that every city can drive to city 0.', 'Kam se kam one-way roads palto, taaki har city 0 tak ja sake.'),
+  idea: {
+    title: tr('Walk away from the capital', 'Capital se bahar ki taraf chalo'),
+    story: tr('Start in the capital and walk outwards, against all signs if you must. Each road should point back to where you came from. If you can walk along its arrow, it points away from the capital: that is wrong, so turn it. There is only one way between two cities, so no other choice exists.', 'Capital se bahar ki taraf chalo, sign ulte hon tab bhi. Har road ka arrow wahan hona chahiye jahan se tum aaye. Agar tum arrow ke saath chal rahe ho, to road capital se door ja rahi hai: galat, palto. Do cities ke beech ek hi raasta hai, koi aur option nahi.'),
+    map: [[tr('Arrow points away', 'Arrow door ja raha'), tr('<b class="tr">turn: +1</b>', '<b class="tr">palto: +1</b>')], [tr('Arrow points back', 'Arrow wapas aa raha'), '<b class="tg">+0</b>'], [tr('Next cities', 'Agli cities'), '<b class="ta">queue</b>']],
+    trick: tr('Walk the roads in <b>both</b> directions, but remember which one is the real arrow.', 'Roads par <b>dono</b> taraf chalo, par yaad rakho asli arrow kaunsa hai.'),
+    when: [tr('All must reach one place', 'Sabko ek jagah pahunchna hai'), tr('A tree with arrows', 'Arrows wala tree'), tr('Count the wrong directions', 'Galat directions ginna')],
+    trap: tr('walking only <b>along</b> the arrows. Then you never get to the cities behind a road that is already right.', 'sirf arrow ke <b>saath</b> chalna. Phir sahi roads ke peeche wali cities tak kabhi nahi pahunchoge.'),
+  },
+  legend: [['p', tr('City 0', 'City 0')], ['y', tr('We are here', 'Hum yahan')], ['g', tr('Points home', 'Ghar ki taraf')], ['r', tr('Must be turned', 'Paltna hai')]],
+  badge: (i) => ['ROADS', i.e.length],
+  ask: tr('How many roads from here outwards must be turned?', 'Yahan se bahar ki kitni roads paltni hain?'),
+  inputs: [{ key: 'n', label: tr('Number of cities (2 to 9)', 'Kitni cities (2 se 9)'), value: '6' }, { key: 'connections', label: tr('Roads from-to, one less than cities', 'Roads from-to, cities se ek kam'), value: '0-1, 1-3, 2-3, 4-0, 4-5' }],
+  parse(r) { const n = int(r.n, 'n', 2, 9), e = joins(r.connections, 'connections', 1, 8, 0, n - 1); if (e.length !== n - 1 || hops(near(n, e), 0).size < n) throw bad(`Use exactly ${n - 1} roads that connect all ${n} cities.`, `Exactly ${n - 1} roads do jo saari ${n} cities ko jodein.`); return { n, e }; },
+  random() { const n = rand(6, 9); return { n: String(n), connections: randNet(n).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 2400,
+  code: `
+int minReorder(int n, int[][] connections) {
+    List<List<int[]>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int[] road : connections) {
+        next.get(road[0]).add(new int[]{road[1], 1}); // away
+        next.get(road[1]).add(new int[]{road[0], 0}); // back
+    }
+    boolean[] seen = new boolean[n];
+    Queue<Integer> queue = new ArrayDeque<>();   //@init
+    queue.add(0); seen[0] = true;                //@init
+    int turned = 0;                              //@init
+    while (!queue.isEmpty()) {
+        for (int[] road : next.get(queue.poll())) { //@walk
+            if (seen[road[0]]) continue;         //@walk
+            seen[road[0]] = true;                //@walk
+            turned += road[1];                   //@turn
+            queue.add(road[0]);                  //@walk
+        }
+    }
+    return turned;                               //@done
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n), N = Net(ids, e, { arrow: true, depth: 5.4 }), adj = near(n, e), seen = new Set([0]), queue = [0], state = {}; let turned = 0;
+    const scene = (now, out = []) => [
+      ...N.items((v) => [v === now ? 'y' : v === 0 ? 'p' : seen.has(v) ? 'a' : 'n'], (a, b, i) => { const x = out.includes(i); return state[i] === 'r' ? null : [state[i] || 'm', x ? { told: a === now ? 'r' : 'g', flow: true } : {}]; }),
+      ...e.map(([a, b], i) => state[i] === 'r' && Link(`t${i}`, `n${b}`, `n${a}`, 'g', { t: '↻' })),
+      Text('ct', 0, 0, 4.2, `TURNED: ${turned}`, 'r', { size: .42, w: 3 }),
+    ];
+    S.push({ s: scene(), v: { turned: 0 }, l: 'init', c: 'n', t: tr('Everybody wants to go to city 0', 'Sab city 0 jana chahte hain'), m: tr('We walk from 0 outwards and look at the arrow of each road.', '0 se bahar ki taraf chalte hain aur har road ka arrow dekhte hain.') });
+    while (queue.length) {
+      const v = queue.shift(), out = e.map((_, i) => i).filter((i) => !state[i] && e[i].includes(v)), wrong = out.filter((i) => e[i][0] === v), other = (i) => (e[i][0] === v ? e[i][1] : e[i][0]);
+      if (!out.length) continue;
+      S.push({ s: scene(v, out), v: { city: v, turned: turned + wrong.length }, e: `${turned} + ${chip(wrong.length, 'r')} = ${chip(turned + wrong.length, 'g')}`, l: wrong.length ? ['walk', 'turn'] : 'walk', c: wrong.length ? 'r' : 'g', ...Guess(wrong.length, out.length, 1), t: wrong.length ? tr(`From ${v}: turn ${wrong.length} road${wrong.length > 1 ? 's' : ''}`, `${v} se: ${wrong.length} road palto`) : tr(`From ${v}: all roads are fine`, `${v} se: saari roads theek hain`), m: wrong.length ? tr(`${wrong.map((i) => `${v} → ${other(i)}`).join(' and ')} leads away from city 0.`, `${wrong.map((i) => `${v} → ${other(i)}`).join(' aur ')} city 0 se door jata hai.`) : tr(`${out.map((i) => `${other(i)} → ${v}`).join(' and ')} leads home already.`, `${out.map((i) => `${other(i)} → ${v}`).join(' aur ')} pehle se ghar ki taraf hai.`) });
+      out.forEach((i) => { state[i] = wrong.includes(i) ? 'r' : 'g'; seen.add(other(i)); queue.push(other(i)); }); turned += wrong.length;
+    }
+    S.push({ s: scene(), v: { answer: turned }, l: 'done', c: 'g', t: tr(`${turned} road${turned === 1 ? '' : 's'} turned`, `${turned} roads palti`), m: tr('Now follow the arrows from any city: you always end in city 0.', 'Ab kisi bhi city se arrows follow karo: hamesha city 0 par pahunchoge.') });
+    return S;
+  },
+  unit: tr('roads walked', 'roads chale'),
+  slow: { name: tr('Follow the way of each city', 'Har city ka raasta follow karo'), big: 'O(n²)', grow: (n) => n * n / 4, count: ({ n, e }) => [...hops(near(n, e), 0).values()].reduce((s, d) => s + d, 0) + n },
+  fast: { name: tr('One walk from city 0', 'City 0 se ek walk'), big: 'O(n)', grow: (n) => n, count: ({ e }) => e.length },
+  why: tr('Each road is looked at once, from the side that is nearer to city 0.', 'Har road ek baar dekhi jati hai, city 0 ke paas wali taraf se.'),
+});
+</script>
+</body>
+</html>

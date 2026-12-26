@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfect Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Perfect Number', time: 'O(√num)', space: 'O(1)',
+  problem: tr('A number is perfect if its divisors, without the number itself, add up to it. 6 = 1 + 2 + 3. Is this one perfect?', 'Number perfect hai agar uske divisors, khud ko chhod kar, jod mein wahi aayein. 6 = 1 + 2 + 3. Kya yeh perfect hai?'),
+  idea: {
+    title: tr('Fill the bar with divisors', 'Bar ko divisors se bharo'),
+    story: tr('Draw a bar as long as the number, and lay its divisors below it. If they fill it exactly, the number is perfect. To find them fast: divisors come in pairs. If 4 divides 28, then 28 / 4 = 7 does as well. The smaller one of a pair is never above √28. So try only up to there and lay down both each time. Start with 1, but leave out its partner: that is the number itself.', 'Number jitna lamba bar banao, neeche uske divisors rakho. Bilkul bhar jaye to perfect. Jaldi dhoondne ko: divisors pairs mein hain. 4 agar 28 ko divide kare to 28 / 4 = 7 bhi. Pair ka chhota wala kabhi √28 se upar nahi. To wahin tak try karo aur dono rakho. 1 se shuru, par uska partner chhodo: woh number khud hai.'),
+    map: [[tr('Pair', 'Pair'), '<b class="ta">i, num / i</b>'], [tr('Try up to', 'Kahan tak'), '<b class="ty">i · i ≤ num</b>'], [tr('Perfect', 'Perfect'), '<b class="tg">sum == num</b>']],
+    trick: tr('Two divisors for the price of <b>one</b> test.', '<b>Ek</b> test mein do divisors.'),
+    when: [tr('Sum of divisors', 'Divisors ka sum'), tr('Pairs around the square root', 'Square root ke around pairs')],
+    trap: tr('<b>num = 1</b>: it has no other divisors, so it is not perfect.', '<b>num = 1</b>: iska koi aur divisor nahi, to perfect nahi.'),
+  },
+  legend: [['n', tr('The number', 'Number')], ['a', tr('Small divisor', 'Chhota divisor')], ['b', tr('Its partner', 'Uska partner')]],
+  badge: (i) => ['NUM', i.n],
+  ask: tr('Does it divide the number?', 'Kya yeh number ko divide karta hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'r']],
+  inputs: [{ key: 'num', label: tr('Number (1 to 600)', 'Number (1 se 600)'), value: '28' }],
+  parse(r) { return { n: int(r.num, 'Number', 1, 600) }; },
+  random() { return { num: String([6, 28, 496, 12, 18, 20, 36, rand(10, 99), rand(100, 400)][rand(0, 8)]) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2200,
+  code: `
+public boolean checkPerfectNumber(int num) {
+    if (num == 1) return false;           //@one
+    int sum = 1;                          //@start
+    for (int i = 2; i * i <= num; i++)    //@loop
+        if (num % i == 0) {
+            sum += i;                     //@pair
+            if (i * i != num) sum += num / i; //@pair
+        }
+    return sum == num;                    //@done
+}`,
+  run({ n }) {
+    const S = [], T = Story(18), parts = []; let sum = 0, total = 1; for (let i = 2; i * i <= n; i++) if (n % i === 0) total += i + (i * i === n ? 0 : n / i);
+    const max = Math.max(n, n === 1 ? 1 : total), W = 10.5, u = W / max;
+    const scene = (o = {}) => { let x = -W / 2; return [Box('num', -W / 2 + (n * u) / 2, 2.1, 0, n, 'n', { w: n * u - .04, h: .85, d: .6, top: false }), ...parts.map((p, j) => { const w = p.v * u, cx = x + w / 2, fresh = o.fresh && j >= parts.length - o.fresh; x += w; return Box(`p${j}`, cx, .95, 0, w > .42 ? p.v : '', o.end ? (o.end === 'g' ? 'g' : p.c) : p.c, { w: Math.max(.04, w - .04), h: .85, d: .6, top: false, ...(fresh ? { tell: true } : {}) }); }), Link('edge', [-W / 2 + n * u, 3.2, .35], [-W / 2 + n * u, .5, .35], 'y', { bend: .01, line: true, dash: true }), Text('sum', 0, .05, .4, o.hide ? 'sum' : `sum ${sum}`, 'm', { size: .4 }), o.i && Box('i', 0, 3.4, 0, `${n} / ${o.i}`, 'y', { w: 2.2, h: .6, d: .5, top: false })]; };
+    S.push({ s: scene(), v: { num: n }, l: n === 1 ? 'one' : 'start', c: 'n', t: tr(`Can the divisors fill ${n} exactly?`, `Kya divisors ${n} ko bilkul bharte hain?`), m: tr('The dashed line marks the end of the number.', 'Dashed line number ka end dikhati hai.') });
+    if (n === 1) { S.push({ s: scene(), v: { answer: false }, l: 'one', c: 'r', t: tr('1 has no divisor besides itself: false', '1 ka khud ke alawa divisor nahi: false'), m: tr('This case is caught first.', 'Yeh case pehle hi pakda.') }); return S; }
+    parts.push({ v: 1, c: 'a' }); sum = 1; S.push({ s: scene(), v: { sum }, l: 'start', c: 'a', ch: [], t: tr('1 is always a divisor', '1 hamesha divisor hai'), m: tr(`Its partner is ${n} itself, which does not count.`, `Uska partner ${n} khud hai, woh nahi ginte.`) });
+    let run = [];
+    const flush = () => { if (!run.length) return; const r = run, sc = scene({ i: r[0] }), last = r.length > 1; T.add(() => ({ s: sc, v: { tried: r.join(' '), sum }, l: 'loop', c: 'n', ...(last ? { ch: [] } : { p: 1, q: tr(`Does ${r[0]} divide ${n}?`, `Kya ${r[0]} divide karta hai ${n} ko?`) }), t: last ? tr(`${r[0]} to ${r.at(-1)}: no divisor among them`, `${r[0]} se ${r.at(-1)}: koi divisor nahi`) : tr(`${n} / ${r[0]} leaves ${n % r[0]}`, `${n} / ${r[0]} mein ${n % r[0]} bachta hai`), m: tr('Nothing is added.', 'Kuch nahi jodte.') })); run = []; };
+    let i = 2; for (; i * i <= n; i++) { if (n % i) { run.push(i); continue; } flush(); const j = n / i, sq = i === j; parts.push({ v: i, c: 'a' }); sum += i; if (!sq) { parts.push({ v: j, c: 'b' }); sum += j; } const sc = scene({ i, fresh: sq ? 1 : 2, hide: true }), s = sum, q = i; T.add(() => ({ s: sc, v: { i: q, partner: sq ? '–' : j, sum: s }, l: ['loop', 'pair'], c: 'g', p: 0, q: tr(`Does ${q} divide ${n}?`, `Kya ${q} divide karta hai ${n} ko?`), t: sq ? tr(`${q} × ${q}: counts only once`, `${q} × ${q}: ek hi baar`) : tr(`${q} × ${j}: both are divisors`, `${q} × ${j}: dono divisors`), m: tr(`The sum is ${s} now.`, `Sum ab ${s} hai.`) })); }
+    flush(); T.skip(scene(), 'loop'); S.push(...T.S);
+    const ok = sum === n;
+    S.push({ s: scene({ end: ok ? 'g' : 'r' }), v: { sum, num: n, answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('It fills the bar exactly: true', 'Bar bilkul bhar gaya: true') : sum < n ? tr(`${n - sum} missing: false`, `${n - sum} kam hai: false`) : tr(`${sum - n} too much: false`, `${sum - n} zyada hai: false`), m: tr(`${i} · ${i} is larger than ${n}, so there are no more pairs.`, `${i} · ${i} bada hai ${n} se, to aur pairs nahi.`) });
+    return S;
+  },
+  unit: tr('numbers tried', 'numbers try'),
+  slow: { name: tr('Try all smaller numbers', 'Saare chhote numbers'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(1, n - 1) },
+  fast: { name: tr('Pairs up to √n', '√n tak pairs'), big: 'O(√n)', grow: (n) => Math.sqrt(n), count: ({ n }) => Math.max(1, Math.floor(Math.sqrt(n)) - 1) },
+  why: tr('For 100 million that is 10,000 tests instead of 100 million.', '10 crore ke liye 10,000 tests, 10 crore nahi.'),
+});
+</script>
+</body>
+</html>

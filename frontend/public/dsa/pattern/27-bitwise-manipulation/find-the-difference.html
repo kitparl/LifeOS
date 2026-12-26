@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Difference · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Difference', time: 'O(n)', space: 'O(1)',
+  problem: tr('t has the same letters as s in another order, plus one more. Which letter was added?', 't mein s ke hi letters, order alag, aur ek extra. Kaunsa letter joda gaya?'),
+  idea: {
+    title: tr('Dancers in pairs', 'Jodi mein dancers'),
+    story: tr('All letters of both texts go onto a dance floor. If a letter meets its twin, both leave the floor together. The order does not matter, twins always find each other. At the end one single letter stands there, the one without a twin. The computer does this with XOR: the same thing twice cancels itself, and one variable is enough.', 'Dono texts ke saare letters dance floor par aate hain. Letter ko uska twin mile to dono saath chale jate hain. Order se farak nahi, twins mil hi jate hain. End mein ek akela letter khada hai jiska twin nahi. Computer yeh XOR se karta hai: wahi cheez do baar khud ko cancel karti hai, aur ek variable kaafi hai.'),
+    map: [[tr('The dance floor', 'Dance floor'), '<b class="ty">x</b>'], [tr('Twins leave', 'Twins jate hain'), '<b class="tr">c ^ c = 0</b>'], [tr('Left alone', 'Akela bacha'), '<b class="tg">x</b>']],
+    trick: tr('XOR does not care about <b>order</b>. So shuffling cannot confuse it.', 'XOR ko <b>order</b> se farak nahi. To shuffle se koi fark nahi.'),
+    when: [tr('All twice, one single', 'Sab do baar, ek akela'), tr('No extra memory allowed', 'Extra memory nahi')],
+    trap: tr('comparing the two texts <b>place by place</b>. The order was changed.', 'dono texts ko <b>jagah jagah</b> compare karna. Order badla hua hai.'),
+  },
+  legend: [['a', tr('Letters of s', 's ke letters')], ['b', tr('Letters of t', 't ke letters')], ['g', tr('Alone', 'Akela')]],
+  badge: (i) => ['LETTERS', i.s.length + i.t.length],
+  ask: tr('What happens on the dance floor?', 'Dance floor par kya hota hai?'),
+  inputs: [{ key: 's', label: tr('s (0 to 8 letters)', 's (0 se 8 letters)'), value: 'abcd' }, { key: 't', label: tr('t: same letters and one more', 't: wahi letters aur ek extra'), value: 'cbead' }],
+  parse(r) { const s = r.s.trim() ? letters(r.s, 's', 1, 8) : '', t = letters(r.t, 't', 1, 9), a = [...t]; for (const c of s) { const i = a.indexOf(c); if (i < 0) break; a.splice(i, 1); } if (a.length !== 1 || t.length !== s.length + 1) throw bad('t must hold all letters of s and exactly one more.', 't mein s ke saare letters aur exactly ek extra hona chahiye.'); return { s, t }; },
+  random() { const s = randList(rand(3, 6), 0, 25).map((v) => String.fromCharCode(97 + v)); return { s: s.join(''), t: shuffle([...s, String.fromCharCode(97 + rand(0, 25))]).join('') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2000,
+  code: `
+public char findTheDifference(String s, String t) {
+    char x = 0;                           //@init
+    for (char c : s.toCharArray()) x ^= c; //@first
+    for (char c : t.toCharArray()) x ^= c; //@second
+    return x;                             //@done
+}`,
+  run({ s, t }) {
+    const S = [], all = [...s, ...t], n = all.length, gs = 1.05, x = (i) => (i < s.length ? X(i, t.length, gs) : X(i - s.length, t.length, gs)); let floor = [];
+    const scene = (now, o = {}) => { const xr = floor.reduce((v, i) => v ^ all[i].charCodeAt(0), 0), spots = floor.length; return [
+      Text('ls', X(0, t.length, gs) - 1, 3.6, -.4, 's', 'a', { size: .5 }), Text('lt', X(0, t.length, gs) - 1, 2.7, -.4, 't', 'b', { size: .5 }),
+      ...all.map((c, i) => (i < now || floor.includes(i) ? null : Box(`c${i}`, x(i), i < s.length ? 3.4 : 2.5, -.4, c, i === now ? 'y' : i < s.length ? 'a' : 'b', { w: .85, h: .7, d: .5 }))),
+      Tile('floor', 0, .2, 10.4, 1.3, 'n', { y: .86 }), ...floor.map((i, j) => Box(`c${i}`, X(j, Math.max(1, spots), 1.15), .9, .2, all[i], i === o.twin ? 'y' : o.done ? 'g' : i < s.length ? 'a' : 'b', { h: .8, w: .85, d: .6, ...(i === o.twin ? { told: 'r' } : {}) })),
+      o.twin !== undefined && Link('go', `c${now}`, `c${o.twin}`, 'r', { bend: .4, flow: true, tell: true }), ...Bits('x', xr & 31, 5, { y: 0, z: 2, gap: .8, tone: 'y', label: 'x' }),
+    ]; };
+    S.push({ s: scene(0), v: { x: 0 }, l: 'init', c: 'n', t: tr('An empty dance floor', 'Khaali dance floor'), m: tr('In front you see x as switches. A letter switches its own pattern on or off.', 'Aage x switches ke roop mein. Har letter apna pattern on ya off karta hai.') });
+    all.forEach((c, i) => {
+      const twin = floor.find((j) => all[j] === c), left = floor.length + (twin === undefined ? 1 : -1);
+      S.push({ s: scene(i, { twin }), v: { letter: c, 'on the floor': left }, l: i < s.length ? 'first' : 'second', c: twin === undefined ? 'y' : 'r', ...Pick(twin === undefined ? tr('It stays', 'Rukta hai') : tr('Twins leave', 'Twins jate hain'), twin === undefined ? tr('Twins leave', 'Twins jate hain') : tr('It stays', 'Rukta hai')), t: twin === undefined ? tr(`${c} finds no twin and stays`, `${c} ko twin nahi mila, rukta hai`) : tr(`${c} meets its twin: both leave`, `${c} ko twin mila: dono gaye`), m: twin === undefined ? tr('Its pattern is mixed into x.', 'Iska pattern x mein mil jata hai.') : tr('The same pattern a second time switches everything back.', 'Wahi pattern doosri baar sab wapas kar deta hai.') });
+      if (twin === undefined) floor = [...floor, i]; else floor = floor.filter((j) => j !== twin);
+    });
+    S.push({ s: scene(n, { done: true }), v: { answer: all[floor[0]] }, l: 'done', c: 'g', t: tr(`${all[floor[0]]} has no twin`, `${all[floor[0]]} ka twin nahi`), m: tr('What is left in x is exactly the pattern of this letter.', 'x mein jo bacha woh isi letter ka pattern hai.') });
+    return S;
+  },
+  unit: tr('letters read', 'letters padhe'),
+  slow: { name: tr('Search each letter in the other text', 'Har letter doosre text mein dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s, t }) => s.length * t.length + 1 },
+  fast: { name: 'XOR', big: 'O(n)', grow: (n) => 2 * n, count: ({ s, t }) => s.length + t.length },
+  why: tr('Each letter is read once, and all memory is one single variable.', 'Har letter ek baar padha, aur memory sirf ek variable.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Smallest Element in a BST · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Smallest Element in a BST', time: 'O(h + k)', space: 'O(h)',
+  problem: tr('Find the k-th smallest value of a search tree.', 'Search tree ki k-th sabse chhoti value dhoondo.'),
+  idea: {
+    title: tr('The tree is a sorted list in disguise', 'Tree chhupi hui sorted list hai'),
+    story: tr('In a search tree all smaller values are on the left. So the smallest of all is found by going left until you cannot go on. After a node come the values of its right side, again from the far left. If nothing is there, go back up to the last node that is still waiting. Read this way, the values come out sorted. Just count to k and stop.', 'Search tree mein chhoti values left mein hain. To sabse chhoti ke liye left jaate raho jab tak ja sako. Node ke baad uske right ki values aati hain, phir se sabse left se. Wahan kuch nahi? To upar us node par jao jo abhi wait kar raha hai. Aise padho to values sorted nikalti hain. Bas k tak gino aur ruko.'),
+    map: [[tr('Go left, remember the way', 'Left jao, raasta yaad rakho'), '<b class="ta">stack.push</b>'], [tr('The next smallest', 'Agla sabse chhota'), '<b class="tg">stack.pop</b>'], [tr('Then its right side', 'Phir uska right'), '<b class="tb">node = node.right</b>']],
+    trick: tr('<b>Left, node, right</b> gives a search tree in sorted order. With a stack you can stop at any time.', '<b>Left, node, right</b> se search tree sorted order mein aata hai. Stack ke saath kabhi bhi ruk sakte ho.'),
+    when: [tr('k-th smallest in a search tree', 'Search tree mein k-th chhota'), tr('Values in sorted order', 'Sorted order mein values'), tr('Stop in the middle of a walk', 'Walk ke beech mein rukna')],
+    trap: tr('collecting <b>all</b> values and sorting them. The tree has done this work already.', '<b>saari</b> values nikal kar sort karna. Yeh kaam tree pehle hi kar chuka hai.'),
+  },
+  legend: [['y', tr('Taken now', 'Abhi liya')], ['a', tr('Waits on the stack', 'Stack par wait')], ['g', tr('Counted', 'Gin liya')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Which value comes next in sorted order?', 'Sorted order mein agli value kaunsi hai?'),
+  inputs: [{ key: 'root', label: tr('Search tree (1 to 11 nodes)', 'Search tree (1 se 11 nodes)'), value: '8, 4, 11, 2, 6, 9, 14, null, 3, 5' }, { key: 'k', label: 'k', value: '5' }],
+  parse(r) { const t = searchTree(r.root, 'Tree', 11, 0, 999); return { t, k: int(r.k, 'k', 1, t.length) }; },
+  random() { const n = rand(6, 9); return { root: randSearchTree(n, 1, 25), k: String(rand(2, n)) }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2400,
+  code: `
+int kthSmallest(TreeNode root, int k) {
+    Deque<TreeNode> stack = new ArrayDeque<>();  //@init
+    TreeNode node = root;                        //@init
+    while (true) {
+        while (node != null) {                   //@left
+            stack.push(node);                    //@left
+            node = node.left;                    //@left
+        }
+        node = stack.pop();                      //@take
+        if (--k == 0) return node.val;           //@done
+        node = node.right;                       //@right
+    }
+}`,
+  run({ t, k }) {
+    const S = [], st = [], out = []; let node = t[0], left = k;
+    const scene = (now, came = []) => [
+      ...BinaryTree(t, (n) => [n === now ? 'n' : out.includes(n) ? 'g' : st.includes(n) ? 'a' : 'n', { note: true, o: out.includes(n) ? .6 : 1, ...(n === now ? { told: 'y' } : {}) }], (n) => (came.includes(n) && came.includes(n.up) ? ['a', { flow: true }] : ['m']), 1, { x: -1.3, y: .3 }),
+      ...Pile('p', 'STACK', st.map((n) => [`p${n.v}`, n.v, 'a', n === now ? { told: 'y' } : {}]), { x: 5.4, z: 0, w: 1.2, most: 5 }),
+      Text('ot', X(0, k, fit(k, 9, 1.05)) - 2.2, 0, 1.9, 'SORTED', 'g', { size: .3, w: 1.2 }), ...times(k).map((i) => Tile(`t${i}`, -1 + X(i, k, fit(k, 9, 1.05)), 1.9, fit(k, 9, 1.05) - .1, .85, 'g')), ...out.map((n, i) => Box(`o${n.v}`, -1 + X(i, k, fit(k, 9, 1.05)), 0, 1.9, n.v, 'g', { w: fit(k, 9, 1.05) - .16, h: .42, d: .62, top: false, note: true })),
+    ];
+    S.push({ s: scene(), v: { k }, l: 'init', c: 'n', t: tr(`We want number ${k} in sorted order`, `Sorted order ka number ${k} chahiye`), m: tr('Nothing is sorted by us. We only walk in the right way.', 'Hum kuch sort nahi karte. Bas sahi tarike se chalte hain.') });
+    for (;;) {
+      const came = []; for (; node; node = node.left) { came.push(node); st.push(node); } const n = st.at(-1), last = left === 1;
+      S.push({ s: scene(n, came), v: { take: n.v, k: left - 1, stack: st.map((q) => q.v).join(' ') }, l: came.length ? ['left', 'take'] : ['right', 'take'], c: last ? 'g' : 'a', ...Pick(n.v, st.at(-2)?.v, (n.right || t[0]).v), t: tr(`Number ${out.length + 1} is ${n.v}`, `Number ${out.length + 1} hai ${n.v}`), m: last ? tr('That is the one we wanted. We stop right here.', 'Yahi chahiye tha. Yahin ruko.') : came.length ? tr(`We went left as far as possible: ${came.map((q) => q.v).join(' → ')}.`, `Jitna ho saka left gaye: ${came.map((q) => q.v).join(' → ')}.`) : tr('There was no right side, so the last waiting node is next.', 'Right mein kuch nahi tha, to aakhri wait karne wala node agla hai.') });
+      st.pop(); out.push(n); if (--left === 0) break; node = n.right;
+    }
+    const v = out.at(-1).v;
+    S.push({ s: scene(), v: { answer: v }, l: 'done', c: 'g', t: tr(`The answer is ${v}`, `Answer ${v} hai`), m: k < t.length ? tr(`${t.length - k} node${t.length - k > 1 ? 's were' : ' was'} never taken.`, `${t.length - k} nodes ko liya hi nahi.`) : tr('Here k was as large as the tree, so we needed all.', 'Yahan k tree jitna bada tha, isliye sab chahiye the.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Collect all and sort', 'Sab nikal kar sort karo'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ t }) => Math.round(t.length * Math.log2(t.length + 1)) + t.length },
+  fast: { name: tr('Walk in order, stop at k', 'Order mein chalo, k par ruko'), big: 'O(h + k)', grow: (n) => Math.log2(n) + 10, count: ({ t, k }) => k + Math.max(...t.map((n) => n.dep)) },
+  why: tr('We go down once and then take k values. The rest of the tree is never touched.', 'Ek baar neeche jate hain aur k values lete hain. Baaki tree ko chhute bhi nahi.'),
+});
+</script>
+</body>
+</html>

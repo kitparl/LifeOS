@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snakes and Ladders · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Snakes and Ladders', time: 'O(n²)', space: 'O(n²)',
+  problem: tr('What is the smallest number of dice throws to the last square?', 'Aakhri square tak kam se kam kitni baar dice phenkna hoga?'),
+  idea: {
+    title: tr('Play all games at the same time', 'Saare games ek saath khelo'),
+    story: tr('Imagine you could put a coin on every square you may stand on. After the first throw there are up to six coins. After the second throw every coin has spread to six more squares, and so on. A coin that lands on a ladder goes up, on a snake it slides down. As soon as one coin is on the last square, the number of throws is the answer.', 'Socho har us square par ek coin rakho jahan tum ho sakte ho. Pehle throw ke baad chhe coins tak. Doosre ke baad har coin chhe aur squares par failta hai, aur aise hi. Ladder par coin upar jata hai, snake par neeche. Jaise hi ek coin aakhri square par aaye, throws ki ginti answer hai.'),
+    map: [[tr('All squares after this throw', 'Is throw ke baad saare squares'), '<b class="ta">queue</b>'], [tr('One throw', 'Ek throw'), '<b class="ty">cur + 1 … cur + 6</b>'], [tr('Snake or ladder', 'Snake ya ladder'), '<b class="tg">next = value</b>']],
+    trick: tr('Forget the snake-shaped rows: first write the board as <b>one long line</b>, then think in numbers.', 'Tedhi-medhi rows bhool jao: board ko pehle <b>ek lambi line</b> mein likho, phir numbers mein socho.'),
+    when: [tr('Fewest moves in a game', 'Game mein kam se kam moves'), tr('Every move counts 1', 'Har move ka cost 1'), tr('Jumps between places', 'Jagahon ke beech jumps')],
+    trap: tr('following <b>two</b> ladders in one throw. After the first jump you stop, even on another ladder.', 'ek throw mein <b>do</b> ladders lena. Pehle jump ke baad rukna hai, chahe wahan doosri ladder ho.'),
+  },
+  legend: [['y', tr('Reached by this throw', 'Is throw se mile')], ['a', tr('Reached before', 'Pehle mile')], ['g', tr('Ladder', 'Ladder')], ['r', tr('Snake', 'Snake')]],
+  badge: (i) => ['SQUARES', i.n * i.n],
+  ask: tr('What is the highest square we can stand on after this throw?', 'Is throw ke baad sabse ooncha square kaunsa ho sakta hai?'),
+  inputs: [{ key: 'board', label: tr('Rows from the top, -1 or a goal square (2 × 2 to 6 × 6)', 'Upar se rows, -1 ya goal square (2 × 2 se 6 × 6)'), value: '-1 -1 -1 -1 -1, -1 24 -1 -1 6, -1 -1 -1 22 -1, -1 -1 -1 3 -1, -1 -1 14 -1 -1' }],
+  parse(r) { const g = table(r.board, 'board', 6, 6, -1, 36), n = g.length, last = n % 2 ? g[0][n - 1] : g[0][0]; if (n < 2 || g[0].length !== n || g.flat().some((v) => v === 0 || v > n * n)) throw bad('Use a square board from 2 × 2 to 6 × 6 with -1 or square numbers.', '2 × 2 se 6 × 6 ka square board do, -1 ya square numbers ke saath.'); if (g[n - 1][0] !== -1 || last !== -1) throw bad('The first and the last square have no snake or ladder.', 'Pehle aur aakhri square par snake ya ladder nahi hota.'); return { g, n }; },
+  random() { const n = 5, line = Array(26).fill(-1), at = shuffle(times(22, (i) => i + 2)).slice(0, 5); at.forEach((s) => { let t = rand(1, 24); if (t === s) t = 1; line[s] = t; }); return { board: times(n, (i) => { const r = n - 1 - i, row = times(n, (c) => line[r * n + c + 1]); return (r % 2 ? row.reverse() : row).join(' '); }).join(', ') }; },
+  cam: { yaw: -.08, pitch: .9 }, pace: 2800,
+  code: `
+int snakesAndLadders(int[][] board) {
+    int n = board.length, last = n * n;
+    int[] jump = new int[last + 1];              //@line
+    for (int s = 1; s <= last; s++) {            //@line
+        int row = (s - 1) / n, col = (s - 1) % n; // from below
+        if (row % 2 == 1) col = n - 1 - col;     //@line
+        jump[s] = board[n - 1 - row][col];       //@line
+    }
+    boolean[] seen = new boolean[last + 1];
+    Queue<Integer> queue = new ArrayDeque<>(List.of(1));
+    for (int throwsDone = 0; !queue.isEmpty(); throwsDone++) {
+        for (int k = queue.size(); k > 0; k--) { //@throw
+            int cur = queue.poll();              //@throw
+            if (cur == last) return throwsDone;  //@goal
+            for (int s = cur + 1; s <= Math.min(cur + 6, last); s++) { //@throw
+                int to = jump[s] == -1 ? s : jump[s]; //@jump
+                if (!seen[to]) { seen[to] = true; queue.add(to); } //@jump
+            }
+        }
+    }
+    return -1;                                   //@never
+}`,
+  run({ g, n }) {
+    const S = [], last = n * n, size = Math.min(1.25, 6.6 / n), B = Board(n, n, { size }), rc = (s) => { const r = Math.floor((s - 1) / n), c = (s - 1) % n; return [n - 1 - r, r % 2 ? n - 1 - c : c]; }, jump = (s) => { const [r, c] = rc(s); return g[r][c]; }, num = {}, from = { 1: null }, all = times(last, (i) => i + 1); all.forEach((s) => { num[rc(s).join('_')] = s; });
+    let level = [1], thr = 0; const seen = new Set();
+    const scene = (fresh = [], way, used = []) => [
+      ...B.cells((r, c) => { const s = num[`${r}_${c}`], on = way?.includes(s), j = g[r][c]; return [s, on ? 'y' : s === last ? 'p' : s === 1 || seen.has(s) ? 'a' : 'n', { o: way && !on ? .45 : 1, ...(fresh.includes(s) ? { told: 'y' } : {}) }]; }),
+      ...all.filter((s) => jump(s) > 0 && jump(s) !== s).map((s) => { const on = used.includes(s); return Link(`j${s}`, `c${rc(s).join('_')}`, `c${rc(jump(s)).join('_')}`, jump(s) > s ? 'g' : 'r', { bend: .35, fade: way ? (on ? 1 : .15) : used.length && !on ? .35 : .8, ...(on ? { flow: true } : {}) }); }),
+      Text('th', B.at(0, 0)[0] - 2.2, .1, 0, `THROW ${thr}`, 'y', { size: .46, w: 1.9 }),
+    ];
+    S.push({ s: scene(), v: { throws: 0, squares: 1 }, l: 'line', c: 'n', t: tr('We start on square 1, bottom left', 'Square 1 se shuru, neeche left'), m: tr('The numbers run like a snake: first row to the right, second row to the left. Green arrows go up, red ones down.', 'Numbers saanp ki tarah chalte hain: pehli row right, doosri left. Hare arrows upar, laal neeche.') });
+    let hit = false;
+    while (level.length && !hit) {
+      const next = [], used = []; thr++;
+      for (const cur of level) for (let s = cur + 1; s <= Math.min(cur + 6, last); s++) { const j = jump(s), to = j === -1 ? s : j; if (seen.has(to) || next.includes(to)) continue; next.push(to); if (!(to in from)) from[to] = [cur, s]; if (j !== -1) used.push(s); }
+      if (!next.length) { thr--; break; } hit = next.includes(last); const top = Math.max(...next), via = used.map((s) => `${s} → ${jump(s)}`);
+      S.push({ s: scene(next, null, used), v: { throws: thr, squares: next.length }, l: ['throw', 'jump'], c: hit ? 'g' : 'a', ...Guess(top, Math.max(1, top - 1), Math.min(last, 1 + 6 * thr)), t: hit ? tr(`Throw ${thr} reaches square ${last}`, `Throw ${thr} mein square ${last} mil gaya`) : tr(`Throw ${thr}: at best on square ${top}`, `Throw ${thr}: best square ${top}`), m: via.length ? tr(`${next.length} new squares. Jumps on the way: ${via.slice(0, 4).join(', ')}.`, `${next.length} naye squares. Raaste ke jumps: ${via.slice(0, 4).join(', ')}.`) : tr(`${next.length} new squares, no snake and no ladder this time.`, `${next.length} naye squares, is baar koi snake ya ladder nahi.`) });
+      next.forEach((s) => seen.add(s)); level = next;
+    }
+    const way = [last], used = []; if (hit) for (let s = last; from[s];) { const [p, at] = from[s]; if (at !== s) used.push(at); way.unshift(p); s = p; }
+    S.push({ s: scene([], hit ? [...way, ...used] : null, used), v: { answer: hit ? thr : -1 }, l: hit ? 'goal' : 'never', c: hit ? 'g' : 'r', t: hit ? tr(`${thr} throw${thr === 1 ? '' : 's'}`, `${thr} throws`) : tr('The last square cannot be reached: -1', 'Aakhri square nahi mil sakta: -1'), m: hit ? tr(`One best game: ${way.join(' → ')}.`, `Ek best game: ${way.join(' → ')}.`) : tr('No new squares are left. Snakes catch every way.', 'Naye squares khatam. Snakes har raasta rok lete hain.') });
+    return S;
+  },
+  unit: tr('squares tried', 'squares try kiye'),
+  slow: { name: tr('Try all dice games', 'Saare dice games try karo'), big: 'O(6ⁿ)', grow: (n) => 6 ** Math.min(n / 4, 60), count: ({ n }) => 6 ** Math.ceil((n * n - 1) / 6) },
+  fast: { name: tr('Coins on all squares', 'Saare squares par coins'), big: 'O(n²)', grow: (n) => 6 * n, count: ({ n }) => 6 * n * n },
+  why: tr('Each square gets a coin only once, at the first throw that reaches it.', 'Har square ko coin ek hi baar milta hai, jis throw mein pehli baar pahunche.'),
+});
+</script>
+</body>
+</html>

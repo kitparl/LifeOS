@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Max Consecutive Ones · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Consecutive Ones', time: 'O(n)', space: 'O(1)',
+  problem: tr('What is the longest run of ones?', 'Lagataar ones ka sabse lamba silsila kitna?'),
+  idea: {
+    title: tr('A streak in a game', 'Game mein streak'),
+    story: tr('Think of a learning app with a streak: each day you practise, the streak grows by one. Miss one day and it is back to zero. In addition the app shows your best streak ever, and that number never falls. Exactly these two numbers you need: the streak of today and the record. Walk through the days once and keep both up to date.', 'Learning app ki streak socho: har din practice karo to streak ek badhti hai. Ek din miss, wapas zero. Saath mein app best streak dikhata hai, jo kabhi kam nahi hota. Bas yahi do numbers chahiye: aaj ki streak aur record. Din ek baar dekho aur dono update rakho.'),
+    map: [[tr('Streak today', 'Aaj ki streak'), '<b class="ty">run</b>'], [tr('A zero', 'Ek zero'), '<b class="tr">run = 0</b>'], [tr('Record', 'Record'), '<b class="tg">best = max(best, run)</b>']],
+    trick: tr('Update the record <b>at every step</b>. Then nothing is left to do at the end.', 'Record <b>har step</b> par update karo. End mein kuch karna nahi padta.'),
+    when: [tr('Longest run of something', 'Kisi cheez ka sabse lamba run'), tr('Current value and record', 'Abhi ki value aur record')],
+    trap: tr('updating the record only <b>at a zero</b>. A run at the very end would be lost.', 'record sirf <b>zero par</b> update karna. End wali run kho jayegi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Streak', 'Streak')], ['g', tr('Record', 'Record')]],
+  badge: (i) => ['DAYS', i.a.length],
+  ask: tr('How long is the streak after this day?', 'Is din ke baad streak kitni?'),
+  inputs: [{ key: 'nums', label: tr('Zeros and ones (up to 14)', 'Zeros aur ones (14 tak)'), value: '1, 1, 0, 1, 1, 1, 0, 1' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 14, 0, 1) }),
+  random: () => ({ nums: times(rand(8, 12), () => (Math.random() < .7 ? 1 : 0)).join(', ') }),
+  cam: { yaw: -.1, pitch: .32 }, pace: 1700,
+  code: `
+int findMaxConsecutiveOnes(int[] nums) {
+    int run = 0, best = 0;                       //@init
+    for (int x : nums) {
+        run = x == 1 ? run + 1 : 0;              //@run
+        best = Math.max(best, run);              //@best
+    }
+    return best;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.2, 1.15), runs = []; let run = 0, best = 0, end = -1; const h = Math.min(.42, 3 / Math.max(3, n));
+    const scene = (i, r, fin) => [
+      ...a.flatMap((v, j) => { const k = j === i ? r : runs[j] || 0, win = fin && j <= end && j > end - best; return [Box(`a${j}`, X(j, n, g), 0, .4, v, j === i ? 'y' : win ? 'g' : 'n', { w: g - .15, h: .5, d: .8, top: false, o: i !== undefined && j > i ? .5 : 1 }), ...times(k).map((q) => Box(`s${j}_${q}`, X(j, n, g), .55 + q * h, .4, '', win ? 'g' : 'a', { w: (g - .15) * .8, h: h - .05, d: .6, note: true, ...(j === i ? { tell: true } : {}) }))]; }),
+      best > 0 && Link('rec', [X(0, n, g) - .7, .55 + best * h, .4], [X(n - 1, n, g) + .7, .55 + best * h, .4], 'g', { line: true, dash: true }), Text('b', X(0, n, g) - 1.3, .45 + best * h, .4, `BEST ${best}`, 'g', { size: .32, w: 1.2 }),
+    ];
+    S.push({ s: scene(), v: { run: 0, best: 0 }, l: 'init', c: 'n', t: tr('Streak 0, record 0', 'Streak 0, record 0 se'), m: tr('We walk through the days once.', 'Din ek baar dekhte hain.') });
+    a.forEach((v, i) => { const old = run; run = v ? run + 1 : 0; const s = scene(i, run), more = run > best; if (more) { best = run; end = i; } runs[i] = run; S.push({ s, v: { day: i, run, best }, l: more ? ['run', 'best'] : 'run', c: v ? (more ? 'g' : 'a') : 'r', ...Guess(run, old, v ? 0 : 1), t: v ? tr(`Streak ${run}`, `Streak ab ${run}`) : tr('A zero: the streak breaks', 'Zero: streak toot gayi'), m: more ? tr(`That is a new record: ${best}.`, `Naya record: ${best}.`) : v ? tr(`The record stays ${best}.`, `Record ${best} hi.`) : tr(`Back to 0. The record ${best} is not lost.`, `Wapas 0. Record ${best} nahi khota.`) }); });
+    S.push({ s: scene(undefined, 0, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: tr(`The longest run is ${best}`, `Sabse lamba run ${best}`), m: best ? tr(`Places ${end - best + 1} to ${end}.`, `Jagah ${end - best + 1} se ${end}.`) : tr('There is no one at all.', 'Ek bhi one nahi hai.') });
+    return S;
+  },
+  unit: tr('numbers read', 'numbers padhe'),
+  slow: { name: tr('Count anew from each place', 'Har jagah se dobara gino'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => a.reduce((s, _, i) => { let k = i; while (k < a.length && a[k]) k++; return s + Math.max(1, k - i); }, 0) },
+  fast: { name: tr('Streak and record', 'Streak aur record'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Two numbers, one walk.', 'Do numbers, ek walk.'),
+});
+</script>
+</body>
+</html>

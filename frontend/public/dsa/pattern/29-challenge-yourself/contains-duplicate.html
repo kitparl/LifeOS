@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Contains Duplicate · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Contains Duplicate', time: 'O(n)', space: 'O(n)',
+  problem: tr('Is there a number that appears at least twice?', 'Kya koi number kam se kam do baar aata hai?'),
+  idea: {
+    title: tr('A guest list at the door', 'Darwaze par guest list'),
+    story: tr('Guests come in one after the other. You keep a list of the names that are inside. For each new guest you ask one question: is this name on the list already? If yes, you found a double and can stop at once. If not, write it down. A hash set answers this question in one step, however long the list is.', 'Guests ek ek karke aate hain. Tumhare paas andar walon ke naamon ki list. Har naye guest par ek sawal: yeh naam list mein pehle se hai? Haan to duplicate mil gaya, turant ruko. Nahi to likh lo. Hash set yeh jawab ek step mein deta hai, list kitni bhi lambi ho.'),
+    map: [[tr('The list', 'List'), '<b class="ta">HashSet</b>'], [tr('Name is there', 'Naam hai'), '<b class="tr">return true</b>'], [tr('Name is new', 'Naam naya'), '<b class="tg">add</b>']],
+    trick: tr('<b>set.add(v)</b> returns false if v was there already. One call does both.', '<b>set.add(v)</b> false deta hai agar v pehle se tha. Ek call dono kaam.'),
+    when: [tr('Seen before?', 'Pehle dekha hai?'), tr('Order does not matter', 'Order matter nahi karta')],
+    trap: tr('comparing every pair. With 100,000 numbers that is <b>5 billion</b> comparisons.', 'har pair compare karna. 100,000 numbers mein <b>5 arab</b> comparisons.'),
+  },
+  legend: [['y', tr('At the door', 'Darwaze par')], ['a', tr('On the list', 'List mein')], ['r', tr('Twice', 'Do baar')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Is this number in the set already?', 'Kya yeh number set mein pehle se hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'r'], [tr('No', 'Nahi'), null, 'g']],
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10, −99 to 99)', 'Numbers (1 se 10, −99 se 99)'), value: '4, 9, 2, 7, 9, 1', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 10, -99, 99) }; },
+  random() { const a = shuffle(times(20)).slice(0, rand(6, 9)); if (rand(0, 2)) a[a.length - rand(1, 3)] = a[rand(0, 2)]; return { nums: a.join(', ') }; },
+  cam: { yaw: -.1, pitch: .4 }, pace: 2000,
+  code: `
+public boolean containsDuplicate(int[] nums) {
+    Set<Integer> seen = new HashSet<>();  //@start
+    for (int v : nums)
+        if (!seen.add(v))                 //@add
+            return true;                  //@twice
+    return false;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.2), w = fit(n, 10.5, 1.2), spot = (k) => [X(k, n, w), 2]; let twice = -1;
+    const scene = (k, o = {}) => { const first = o.hit !== undefined ? a.indexOf(a[o.hit]) : -1; return [Tile('set', 0, 2, n * w + .3, 1.4, 'n', { t: 'SET' }), ...a.map((v, i) => { const inSet = i < k || o.all, [x, z] = spot(i); return Box(`v${i}`, inSet ? x : X(i, n, g), 0, inSet ? z : -.8, v, i === k && !o.all ? 'y' : inSet ? 'a' : 'n', { w: Math.min(g, w) - .15, h: .6, top: false, ...(i === first || i === o.hit ? { told: 'r' } : {}) }); }), o.hit !== undefined && Link('eq', `v${first}`, `v${o.hit}`, 'r', { line: true, bend: .3, tell: true })]; };
+    S.push({ s: scene(0, { }).map((b) => (b && b.id === 'v0' ? { ...b, c: 'n' } : b)), v: { set: '–' }, l: 'start', c: 'n', t: tr('The list is empty', 'List khaali hai'), m: tr('Each number goes to the front row once it was checked.', 'Har number check ke baad aage wali row mein jata hai.') });
+    for (let k = 0; k < n; k++) { const dup = a.indexOf(a[k]) < k; S.push({ s: scene(k, dup ? { hit: k } : {}), v: { v: a[k], set: a.slice(0, k).join(' ') || '–' }, l: dup ? 'twice' : 'add', c: dup ? 'r' : 'g', p: dup ? 0 : 1, t: dup ? tr(`${a[k]} is there already`, `${a[k]} pehle se hai`) : tr(`${a[k]} is new: write it down`, `${a[k]} naya hai: likh lo`), m: dup ? tr('We stop here, the rest does not matter.', 'Yahin ruko, baaki se farak nahi.') : tr('One look into the set, not a comparison with each number.', 'Set mein ek look, har number se comparison nahi.') }); if (dup) { twice = k; break; } }
+    S.push({ s: twice >= 0 ? scene(twice, { hit: twice }) : scene(n, { all: true }), v: { answer: twice >= 0 }, l: twice >= 0 ? 'twice' : 'done', c: twice >= 0 ? 'r' : 'g', t: twice >= 0 ? tr(`${a[twice]} appears twice: true`, `${a[twice]} do baar: true`) : tr('All are different: false', 'Sab alag: false'), m: tr(`${twice >= 0 ? twice + 1 : n} of ${n} numbers were read.`, `${n} mein se ${twice >= 0 ? twice + 1 : n} numbers padhe.`) });
+    return S;
+  },
+  unit: tr('looks', 'looks'),
+  slow: { name: tr('Compare all pairs', 'Saare pairs compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1)) / 2) },
+  fast: { name: 'HashSet', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One look per number, wherever the partner may be.', 'Har number par ek look, partner kahin bhi ho.'),
+});
+</script>
+</body>
+</html>

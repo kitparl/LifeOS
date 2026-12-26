@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Evaluate Reverse Polish Notation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Evaluate Reverse Polish Notation', time: 'O(n)', space: 'O(n)',
+  problem: tr('An expression where the sign comes after its two numbers: 2 1 + 3 * means (2 + 1) · 3. Compute it.', 'Expression jisme sign do numbers ke baad aata hai: 2 1 + 3 * matlab (2 + 1) · 3. Nikaalo.'),
+  idea: {
+    title: tr('A pile of plates', 'Plates ka dher'),
+    story: tr('Read from left to right. A number is a plate: put it on the pile. A sign wants two plates: take the top two, compute, and put the result back on top. Why the top two? They are the last ones that are finished and not used yet. No brackets and no rules like "times before plus" are needed, the order already says it all. At the end one plate is left.', 'Left se right padho. Number ek plate hai: dher par rakho. Sign ko do plates chahiye: upar ki do uthao, nikaalo, result wapas upar. Upar ki do kyun? Yahi aakhri hain jo ready hain aur use nahi hui. Na brackets, na "pehle guna" wala rule, order hi sab bata deta hai. End mein ek plate.'),
+    map: [[tr('Number', 'Number'), '<b class="ta">push</b>'], [tr('Sign', 'Sign'), tr('<b class="ty">pop b, pop a</b>', '<b class="ty">pop b, pop a</b>')], [tr('Result', 'Result'), '<b class="tg">push a op b</b>']],
+    trick: tr('The plate you take off <b>first</b> is the right one: a − b, not b − a.', 'Jo plate <b>pehle</b> uthi woh right wali hai: a − b, b − a nahi.'),
+    when: [tr('The last two belong together', 'Aakhri do saath hain'), tr('Calculators, small languages', 'Calculator, chhoti languages')],
+    trap: tr('swapping the numbers for <b>−</b> and <b>/</b>. For + and * you would not even notice.', '<b>−</b> aur <b>/</b> mein numbers ulte lena. + aur * mein pata bhi nahi chalega.'),
+  },
+  legend: [['y', tr('This token', 'Yeh token')], ['a', tr('On the pile', 'Dher par')], ['r', tr('Used up', 'Use hua')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['TOKENS', i.t.length],
+  ask: tr('What goes onto the pile?', 'Dher par kya jayega?'),
+  inputs: [{ key: 'tokens', label: tr('Tokens, separated by commas (up to 11)', 'Tokens, comma se alag (11 tak)'), value: '4, 13, 5, /, +, 2, *', wide: true }],
+  parse(r) { const t = r.tokens.split(',').map((x) => x.trim()).filter(Boolean); if (!t.length || t.length > 11 || t.some((x) => !/^([-+*/]|-?\d{1,3})$/.test(x))) throw bad('Use numbers and + - * /, at most 11, like 2, 1, +.', 'Numbers aur + - * / likho, zyada se zyada 11, jaise 2, 1, +.'); const st = []; for (const x of t) { if (!/^[-+*/]$/.test(x)) { st.push(+x); continue; } if (st.length < 2) throw bad(`Before ${x} there must be two numbers.`, `${x} se pehle do numbers chahiye.`); const b = st.pop(), a = st.pop(); if (x === '/' && !b) throw bad('Division by zero.', 'Zero se division.'); const v = x === '+' ? a + b : x === '-' ? a - b : x === '*' ? a * b : Math.trunc(a / b) + 0; if (Math.abs(v) > 2147483647) throw bad('The result gets too large.', 'Result bahut bada ho gaya.'); st.push(v); } if (st.length !== 1) throw bad('Too many numbers: exactly one result must be left.', 'Numbers zyada hain: end mein exactly ek result bache.'); return { t }; },
+  random() { const out = [String(rand(2, 12))]; let depth = 1, left = rand(3, 4); while (left || depth > 1) { if (left && (depth < 2 || rand(0, 1)) && depth < 4) { out.push(String(rand(1, 9))); depth++; left--; } else { out.push('+-*/'[rand(0, 3)]); depth--; } } try { this.parse({ tokens: out.join(', ') }); return { tokens: out.join(', ') }; } catch { return { tokens: '6, 2, -, 3, *, 5, +' }; } },
+  cam: { yaw: -.1, pitch: .2 }, pace: 2200,
+  code: `
+public int evalRPN(String[] tokens) {
+    Deque<Integer> pile = new ArrayDeque<>(); //@start
+    for (String t : tokens) {
+        if (!"+-*/".contains(t)) {        //@num
+            pile.push(Integer.parseInt(t)); //@num
+            continue;
+        }
+        int b = pile.pop(), a = pile.pop(); //@take
+        pile.push(switch (t) {            //@calc
+            case "+" -> a + b;            //@calc
+            case "-" -> a - b;            //@calc
+            case "*" -> a * b;            //@calc
+            default -> a / b;             //@calc
+        });
+    }
+    return pile.pop();                    //@done
+}`,
+  run({ t }) {
+    const S = [], n = t.length, g = fit(n, 11, 1.15), st = []; let id = 0, most = 1; { let d = 0; for (const x of t) { d += /^[-+*/]$/.test(x) ? -1 : 1; most = Math.max(most, d + 1); } }
+    const show = (x) => (x === '*' ? '×' : x === '-' ? '−' : x === '/' ? '÷' : x), h = Math.min(.68, 2.7 / Math.max(3, most));
+    const scene = (k, o = {}) => [...t.map((x, i) => Box(`t${i}`, X(i, n, g), 3.5, -.3, show(x), i === k ? 'y' : /^[-+*/]$/.test(x) ? 'p' : 'n', { w: g - .14, h: .65, d: .5, top: false, o: i < k ? .35 : 1 })), Tile('T', -3, 0, 2.4, 1.3, 'n', { t: 'PILE' }), ...st.map((q, i) => Box(q.id, -3, i * h, 0, q.v, o.end ? 'g' : 'a', { w: 1.9, h: h - .06, d: .9, top: false, ...(q.fresh && !o.end ? { c: 'g', tell: true } : {}) })), ...(o.calc ? [Box('ca', .6, 1.3, 0, o.calc[0], 'r', { w: 1.35, h: .7, d: .6, top: false }), Text('co', 1.75, 1.45, 0, show(o.calc[1]), 'p', { size: .6 }), Box('cb', 2.9, 1.3, 0, o.calc[2], 'r', { w: 1.35, h: .7, d: .6, top: false }), Text('ce', 4.05, 1.45, 0, '=', 'n', { size: .6 }), Box('cr', 5.1, 1.3, 0, o.calc[3], 'g', { w: 1.35, h: .7, d: .6, top: false, tell: true })] : [])];
+    S.push({ s: scene(-1), v: { tokens: n }, l: 'start', c: 'n', t: tr('Read the row from left to right', 'Row left se right padho'), m: tr('Numbers go onto the pile, signs use the two on top.', 'Numbers dher par, signs upar ke do use karte hain.') });
+    t.forEach((x, k) => { st.forEach((q) => { q.fresh = false; }); if (!/^[-+*/]$/.test(x)) { st.push({ id: `p${id++}`, v: +x }); S.push({ s: scene(k), v: { token: x, pile: st.map((q) => q.v).join(' ') }, l: 'num', c: 'a', ch: [], t: tr(`${x} is a number: onto the pile`, `${x} number hai: dher par`), m: tr('It waits for its sign.', 'Yeh apne sign ka wait karta hai.') }); return; } const b = st.pop().v, a = st.pop().v, v = x === '+' ? a + b : x === '-' ? a - b : x === '*' ? a * b : Math.trunc(a / b) + 0, back = x === '-' ? b - a : x === '/' ? (a ? Math.trunc(b / a) + 0 : null) : x === '+' ? a * b : a + b; st.push({ id: `p${id++}`, v, fresh: true }); S.push({ s: scene(k, { calc: [a, x, b, v] }), v: { b, a, result: v }, e: `${chip(a, 'r')} ${show(x)} ${chip(b, 'r')} = ${chip(v, 'g')}`, l: ['take', 'calc'], c: 'g', ...Pick(v, back, v + 1), q: tr(`${show(x)} takes the two top plates, first ${b}, then ${a}. Result?`, `${show(x)} upar ki do plates leta hai, pehle ${b}, phir ${a}. Result?`), t: tr(`${a} ${show(x)} ${b} = ${v}`, `${a} ${show(x)} ${b} = ${v} hua`), m: x === '/' && a % b ? tr('Java cuts the part after the point off.', 'Java point ke baad ka hissa kaat deta hai.') : x === '-' || x === '/' ? tr(`${b} was on top, so it stands on the right.`, `${b} upar thi, to right mein aati hai.`) : tr('Here the order of the two would not matter.', 'Yahan dono ka order matter nahi karta.') }); });
+    S.push({ s: scene(n, { end: true }), v: { answer: st[0].v }, l: 'done', c: 'g', t: tr(`One plate is left: ${st[0].v}`, `Ek plate bachi: ${st[0].v}`), m: tr('That is the value of the whole expression.', 'Yahi poore expression ki value hai.') });
+    return S;
+  },
+  unit: tr('tokens read', 'tokens padhe'),
+  slow: { name: tr('Search for a sign, replace, start again', 'Sign dhoondo, badlo, phir shuru se'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ t: { length: n } }) => Math.max(1, Math.round((n * n) / 2)) },
+  fast: { name: tr('One walk with a stack', 'Stack ke saath ek walk'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Each token is read once, and each number is pushed and popped once.', 'Har token ek baar padha, har number ek baar push aur pop.'),
+});
+</script>
+</body>
+</html>

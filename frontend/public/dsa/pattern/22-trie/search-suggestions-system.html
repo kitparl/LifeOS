@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Search Suggestions System · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Search Suggestions System', time: 'O(letters)', space: 'O(letters)',
+  problem: tr('Someone types a word letter by letter. After each letter suggest up to 3 products that begin like this, in alphabetical order.', 'Koi letter by letter type karta hai. Har letter ke baad 3 tak products suggest karo jo aise shuru hote hain, alphabet order mein.'),
+  idea: {
+    title: tr('A shelf label at every crossing', 'Har mod par ek board'),
+    story: tr('The products form a trie. At each crossing hangs a small board with the first three products behind it. Who fills the boards? First sort the products. Then send them through the trie one by one. At each node a product writes its name on the board, if there is still room. When someone types, you just walk along and read the boards.', 'Products ka trie banta hai. Har mod par chhota board, uske aage ke pehle teen products likhe hain. Board kaun bharta hai? Pehle products sort karo. Phir ek ek karke trie mein bhejo. Har node par product apna naam likhta hai, agar jagah ho. Jab koi type kare, bas chalo aur board padho.'),
+    map: [[tr('Sort first', 'Pehle sort'), '<b class="ta">Arrays.sort(products)</b>'], [tr('Board with 3 places', '3 jagah wala board'), '<b class="ty">node.top</b>'], [tr('One letter typed', 'Ek letter type'), '<b class="tg">node = node.next[c]</b>']],
+    trick: tr('Because they come in <b>sorted order</b>, the first three at each node are the right ones.', '<b>Sorted order</b> mein aate hain, to har node par pehle teen hi sahi hain.'),
+    when: [tr('Autocomplete', 'Autocomplete'), tr('The best few for each prefix', 'Har prefix ke best kuch')],
+    trap: tr('when the walk leaves the trie, <b>all later</b> letters give an empty list, too.', 'walk trie se bahar jaye to <b>baad ke saare</b> letters bhi khaali list dete hain.'),
+  },
+  legend: [['y', tr('Typed', 'Type kiya')], ['a', tr('Still fits', 'Ab bhi fit')], ['g', tr('Suggested', 'Suggest kiya')]],
+  badge: (i) => ['TYPED', i.w],
+  ask: tr('How many products do we suggest now?', 'Ab kitne products suggest karenge?'),
+  inputs: [{ key: 'products', label: tr('Products (1 to 7)', 'Products (1 se 7)'), value: 'mobile, mouse, moneypot, monitor, mousepad', wide: true }, { key: 'searchWord', label: tr('Typed word', 'Type kiya word'), value: 'mouse' }],
+  parse(r) { const p = r.products.split(',').map((x) => letters(x, 'Product', 1, 9)); if (p.length > 7 || new Set(p).size < p.length) throw bad('Use 1 to 7 different products.', '1 se 7 alag products daalo.'); return { p, w: letters(r.searchWord, 'Word', 1, 9) }; },
+  random() { const g = [['cap', 'car', 'card', 'cart', 'case', 'coat', 'cup'], ['bag', 'ball', 'band', 'bat', 'bath', 'bell', 'box'], ['pan', 'panda', 'pant', 'paper', 'pen', 'pin', 'pot']][rand(0, 2)], p = shuffle(g).slice(0, rand(5, 7)); return { products: p.join(', '), searchWord: Math.random() < .8 ? p[0] : `${g[0].slice(0, 2)}xy` }; },
+  cam: { yaw: -.08, pitch: .2 }, pace: 2600,
+  code: `
+static class Node {
+    Node[] next = new Node[26];
+    List<String> top = new ArrayList<>();
+}
+
+List<List<String>> suggestedProducts(String[] products, String searchWord) {
+    Arrays.sort(products);                       //@sort
+    Node root = new Node();                      //@build
+    for (String p : products) {                  //@build
+        Node node = root;                        //@build
+        for (char c : p.toCharArray()) {         //@build
+            if (node.next[c - 'a'] == null)      //@build
+                node.next[c - 'a'] = new Node(); //@build
+            node = node.next[c - 'a'];           //@build
+            if (node.top.size() < 3) node.top.add(p); //@board
+        }
+    }
+    List<List<String>> out = new ArrayList<>();
+    Node node = root;
+    for (char c : searchWord.toCharArray()) {    //@type
+        if (node != null) node = node.next[c - 'a']; //@type
+        out.add(node == null ? List.of() : node.top); //@read
+    }
+    return out;                                  //@done
+}`,
+  run({ p, w }) {
+    const S = [], a = [...p].sort(), cut = a.map((x) => x.slice(0, Math.max(3, w.length))), out = [], wide = Math.max(...a.map((x) => x.length)) * .24 + .5, h = Math.min(.62, 4 / a.length);
+    const scene = (k) => { const pre = w.slice(0, k), old = w.slice(0, k - 1), fit3 = a.filter((x) => x.startsWith(pre)), was = k > 1 ? a.filter((x) => x.startsWith(old)) : a; return [
+      ...Trie(cut, (q) => { const on = q && w.startsWith(q) && q.length <= k, now = on && q.length === k; return [on ? 'y' : 'n', { end: a.includes(q), o: !k || on || (q.startsWith(k ? old : '')) ? 1 : .35, tell: false, ...(now ? { c: 'n', told: 'y' } : {}) }]; }, { x: -2, y: 1, high: 4.2, width: 7, gap: 1.2, edge: (q) => (q && w.startsWith(q) && q.length < k ? ['y', { flow: true }] : ['m']) }),
+      ...a.map((x, i) => { const good = fit3.includes(x); return Box(`p${x}`, 4.3, (a.length - 1 - i) * h + .8, 0, x, !k ? 'n' : was.includes(x) ? 'a' : 'n', { w: wide, h: h - .08, d: .5, top: false, note: true, o: !k || was.includes(x) ? 1 : .35, ...(k && good && fit3.indexOf(x) < 3 ? { told: 'g' } : k && !good ? { told: 'n' } : {}) }); }),
+      ...Chars('w', w, (c, i) => (i < k ? [i === k - 1 ? 'y' : 'a'] : ['n', { o: .5 }]), { z: 1.8, gap: .8, top: false }),
+    ]; };
+    S.push({ s: scene(0), v: { products: a.length }, l: ['sort', 'build', 'board'], c: 'n', t: tr('Sorted products go into the trie', 'Sorted products trie mein'), m: tr('On the right is the sorted list. Each node keeps its first three products. The trie is drawn only as deep as we need it.', 'Right mein sorted list. Har node apne pehle teen products rakhta hai. Trie utna hi gehra dikhaya hai jitna chahiye.') });
+    for (let k = 1; k <= w.length; k++) {
+      const pre = w.slice(0, k), f = a.filter((x) => x.startsWith(pre)), top = f.slice(0, 3);
+      S.push({ s: scene(k), v: { typed: pre, fit: f.length }, l: ['type', 'read'], c: f.length ? 'g' : 'r', ...Guess(top.length, top.length ? top.length - 1 : 1, top.length === 3 ? 2 : 3), t: f.length ? tr(`"${pre}": ${top.join(', ')}`, `"${pre}": ${top.join(', ')}`) : tr(`"${pre}": nothing fits`, `"${pre}": kuch fit nahi`), m: f.length > 3 ? tr(`${f.length} products fit, but only the first three are shown.`, `${f.length} products fit hain, par sirf pehle teen dikhte hain.`) : f.length ? tr('The board of this node says it all. No searching.', 'Is node ka board sab bata deta hai. Koi search nahi.') : tr('We have left the trie. From here on every list is empty.', 'Hum trie se bahar hain. Ab har list khaali hogi.') }); out.push(top);
+    }
+    S.push({ s: scene(w.length), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr('One list per typed letter', 'Har letter ki ek list'), m: tr('Typing costs one step per letter, however many products there are.', 'Type karna har letter ek step, products kitne bhi hon.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Check all products after each letter', 'Har letter ke baad saare products'), big: 'O(n · L²)', grow: (n) => n * 15, count: ({ p, w }) => times(w.length, (k) => p.length * (k + 1)).reduce((a, b) => a + b, 0) },
+  fast: { name: tr('Walk and read the boards', 'Chalo aur board padho'), big: 'O(n · L)', grow: (n) => n * 5, count: ({ p, w }) => p.join('').length + w.length },
+  why: tr('The trie is built once. After that each typed letter is a single step.', 'Trie ek baar banta hai. Uske baad har letter ek hi step.'),
+});
+</script>
+</body>
+</html>

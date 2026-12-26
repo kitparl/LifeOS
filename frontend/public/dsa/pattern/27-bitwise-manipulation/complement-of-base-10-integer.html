@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Complement of Base 10 Integer · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Complement of Base 10 Integer', time: 'O(bits)', space: 'O(1)',
+  problem: tr('Write n in binary and flip each digit. Which number is that?', 'n ko binary mein likho aur har digit palto. Kaunsa number bana?'),
+  idea: {
+    title: tr('Press each switch once', 'Har switch ek baar dabao'),
+    story: tr('The number is a row of lamps, some on, some off. You want to press each switch exactly once. The helper hand has a finger for each lamp: a number made of ones only, just as long as n. This is the mask. n XOR mask presses them all. But the hand must not be too wide, or lamps in front that do not belong to n go on, too.', 'Number lamps ki line hai, kuch on, kuch off. Har switch ko exactly ek baar dabana hai. Iske liye ek haath jisme har lamp ki ek ungli: sirf ones wala number, n jitna lamba. Yahi mask hai. n XOR mask sab dabata hai. Par haath zyada chauda na ho, warna aage ke woh lamps bhi on ho jate hain jo n ke nahi.'),
+    map: [[tr('The hand', 'Haath'), '<b class="ty">mask = 11…1</b>'], [tr('Press all', 'Sab dabao'), '<b class="tg">n ^ mask</b>'], [tr('Wide enough?', 'Kaafi chauda?'), '<b class="ta">mask ≥ n</b>']],
+    trick: tr('x ^ <b>1</b> flips, x ^ <b>0</b> leaves it alone.', 'x ^ <b>1</b> palat deta hai, x ^ <b>0</b> chhod deta hai.'),
+    when: [tr('Flip chosen bits', 'Chuni hui bits palatna'), tr('Work with a mask', 'Mask ke saath kaam')],
+    trap: tr('using <b>~n</b>. It flips all 32 bits, the zeros in front as well.', '<b>~n</b> lena. Woh saari 32 bits palat deta hai, aage ke zeros bhi.'),
+  },
+  legend: [['a', 'n'], ['y', tr('Mask', 'Mask')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('What becomes of this lamp?', 'Is lamp ka kya hota hai?'),
+  inputs: [{ key: 'n', label: 'n (0 – 255)', value: '44' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 255) }; },
+  random() { return { n: String(rand(5, 200)) }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2000,
+  code: `
+public int bitwiseComplement(int n) {
+    int mask = 1;                         //@init
+    while (mask < n)                      //@grow
+        mask = mask * 2 + 1;              //@grow
+    return n ^ mask;                      //@flip
+}`,
+  run({ n }) {
+    const S = [], w = Math.max(1, n.toString(2).length), N = bitsOf(n, w); let mask = 1;
+    const scene = (len, done, o = {}) => [
+      ...Bits('n', n, w, { y: 2.5, tone: 'a', label: 'n', worth: true, gap: 1.05, draw: (p) => (p === o.now ? { c: 'y' } : {}) }),
+      ...Bits('m', mask, w, { y: 1.5, tone: 'y', label: 'mask', gap: 1.05, draw: (p) => (p < len ? {} : null) }), ...Bits('r', n ^ mask, w, { y: .4, tone: 'g', label: 'n ^ mask', gap: 1.05, draw: (p) => (o.res && p >= done ? (p === o.now ? { tell: true } : {}) : null) }),
+      o.fresh !== undefined && Box(`m${o.fresh}`, X(w - 1 - o.fresh, w, 1.05), 1.5, 0, 1, 'g', { w: .91, h: .6, d: .5, top: false, tell: true }),
+    ];
+    S.push({ s: scene(1, w), v: { n, mask: 1 }, l: 'init', c: 'n', t: tr(`${n} as lamps`, `${n} lamps mein`), m: tr('The mask starts with one finger.', 'Mask ek ungli se shuru.') });
+    let len = 1; while (mask < n) { const next = mask * 2 + 1; S.push({ s: scene(len, w, { fresh: len }), v: { mask: next }, e: `${chip(mask, 'y')} · 2 + 1 = ${chip(next, 'g')}`, l: 'grow', c: 'y', ...Pick(tr('Too short', 'Chhota hai'), tr('Wide enough', 'Kaafi hai')), q: tr(`Mask ${mask}, n = ${n}: is the hand wide enough?`, `Mask ${mask}, n = ${n}: haath kaafi chauda hai?`), t: tr(`${mask} is smaller than ${n}: one more finger`, `${mask} chhota hai ${n} se: ek ungli aur`), m: tr('Times 2 moves all ones to the left, plus 1 fills the free place.', 'Times 2 saare ones left karta hai, plus 1 khaali jagah bharta hai.') }); mask = next; len++; }
+    for (let p = w - 1; p >= 0; p--) { const b = N[w - 1 - p]; S.push({ s: scene(w, p, { res: true, now: p }), v: { worth: 2 ** p, bit: b, flipped: 1 - b }, e: `${chip(b, 'a')} ^ ${chip(1, 'y')} = ${chip(1 - b, 'g')}`, l: 'flip', c: b ? 'n' : 'g', ch: [[tr('It goes on', 'On hota hai')], [tr('It goes off', 'Off hota hai')]], p: b ? 1 : 0, t: b ? tr('On becomes off', 'On se off') : tr('Off becomes on', 'Off se on'), m: b ? tr('1 XOR 1 is 0.', '1 XOR 1 hai 0.') : tr(`0 XOR 1 is 1, worth ${2 ** p}.`, `0 XOR 1 hai 1, value ${2 ** p}.`) }); }
+    S.push({ s: scene(w, 0, { res: true }), v: { answer: n ^ mask }, e: `${chip(n, 'a')} ^ ${chip(mask, 'y')} = ${chip(n ^ mask, 'g')}`, l: 'flip', c: 'g', t: tr(`The complement is ${n ^ mask}`, `Complement hai ${n ^ mask}`), m: tr(`The computer flips all lamps in one single step. And ${n} + ${n ^ mask} is the mask ${mask}.`, `Computer saare lamps ek hi step mein palatta hai. Aur ${n} + ${n ^ mask} mask ${mask} hai.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Text of 0 and 1, digit by digit', '0 aur 1 ka text, digit digit'), big: 'O(3 · bits)', grow: (n) => 3 * n, count: ({ n }) => 3 * Math.max(1, n.toString(2).length) },
+  fast: { name: tr('Mask and one XOR', 'Mask aur ek XOR'), big: 'O(bits)', grow: (n) => n + 1, count: ({ n }) => Math.max(1, n.toString(2).length) + 1 },
+  why: tr('One XOR works on all bits at the same moment.', 'Ek XOR saari bits par ek saath kaam karta hai.'),
+});
+</script>
+</body>
+</html>

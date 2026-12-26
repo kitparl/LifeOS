@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Connected Components in an Undirected Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Connected Components in an Undirected Graph', time: 'O(n + e · α(n))', space: 'O(n)',
+  problem: tr('n nodes and some edges between them. How many separate groups are there?', 'n nodes aur unke beech kuch edges. Kitne alag groups hain?'),
+  idea: {
+    title: tr('Start with n islands, build bridges', 'n islands se shuru, bridges banao'),
+    story: tr('Without any edge each node is its own island: n groups. Now add the edges one by one, like bridges. If a bridge joins two different islands, they become one: the count goes down by one. If both ends lie on the same island already, nothing changes. So you only need to know quickly: same island or not? Each island has a boss, and you compare the bosses.', 'Bina edge ke har node apna island: n groups. Ab edges ek ek jodo, jaise bridges. Bridge do alag islands jode to woh ek: count ek kam. Dono ends pehle se same island par to kuch nahi badalta. To bas jaldi jaanna hai: same island ya nahi? Har island ka ek boss, bosses compare karo.'),
+    map: [[tr('At the start', 'Shuru mein'), '<b class="ta">count = n</b>'], [tr('Different bosses', 'Alag bosses'), '<b class="tg">join, count − 1</b>'], [tr('Same boss', 'Same boss'), tr('<b class="tm">nothing happens</b>', '<b class="tm">kuch nahi hota</b>')]],
+    trick: tr('Count <b>down</b> from n, so no search is needed at the end.', 'n se <b>neeche</b> gino, end mein search nahi chahiye.'),
+    when: [tr('Count groups of connected things', 'Jude hue cheezon ke groups ginna'), tr('Edges come one after the other', 'Edges ek ek karke aate hain')],
+    trap: tr('lowering the count for <b>every</b> edge. An edge inside a group joins nothing.', '<b>har</b> edge par count kam karna. Group ke andar ki edge kuch nahi jodti.'),
+  },
+  legend: [['y', tr('This edge', 'Yeh edge')], ['g', tr('Joins two groups', 'Do groups jodti')], ['m', tr('Changes nothing', 'Kuch nahi badalta')]],
+  badge: (i) => ['NODES', i.n],
+  ask: tr('How many groups are there after this edge?', 'Is edge ke baad kitne groups?'),
+  inputs: [{ key: 'n', label: tr('Nodes n (1 to 9)', 'Nodes n (1 se 9)'), value: '7' }, { key: 'edges', label: tr('Edges (up to 10)', 'Edges (10 tak)'), value: '0-1, 1-2, 3-4, 0-2, 4-5', wide: true }],
+  parse(r) { const n = int(r.n, 'n', 1, 9); return { n, e: joins(r.edges, 'Edges', 0, 10, 0, n - 1) }; },
+  random() { const n = rand(5, 9); return { n: String(n), edges: randNet(n, 1).filter(() => Math.random() < .7).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2300,
+  code: `
+int[] boss;
+public int countComponents(int n, int[][] edges) {
+    boss = new int[n];
+    for (int i = 0; i < n; i++) boss[i] = i; //@start
+    int count = n;                        //@start
+    for (int[] e : edges) {
+        int a = find(e[0]), b = find(e[1]); //@find
+        if (a == b) continue;             //@same
+        boss[a] = b;                      //@join
+        count--;                          //@join
+    }
+    return count;                         //@done
+}
+int find(int x) {
+    if (boss[x] != x) boss[x] = find(boss[x]); //@find
+    return boss[x];
+}`,
+  run({ n, e }) {
+    const S = [], U = Union(times(n)), G = Net(times(n), e, { width: 10, depth: 5.2 }); let count = n;
+    const scene = (k, tone, o = {}) => G.items((v) => [tone.get(v), o.now?.includes(v) ? { told: o.after.get(v) } : {}], (a, b, i) => (i > k ? ['m', { o: .12 }] : i === k ? ['y', { told: o.same ? 'm' : 'g' }] : ['n', { o: .8 }]));
+    const tones = () => new Map(times(n).map((v) => [v, U.tone(v)]));
+    S.push({ s: scene(-1, tones()), v: { n, count }, l: 'start', c: 'n', t: tr(`${n} nodes, ${n} groups`, `${n} nodes, abhi ${n} groups`), m: tr('No edge is counted yet, so everybody is alone.', 'Abhi koi edge nahi gini, to sab akele.') });
+    e.forEach(([a, b], k) => { const before = tones(), x = U.find(a), y = U.find(b), j = U.join(a, b), after = tones(); if (j) count--; S.push({ s: scene(k, before, { same: !j, now: times(n).filter((v) => before.get(v) !== after.get(v)), after }), v: { edge: `${a}-${b}`, bosses: `${x}, ${y}`, count }, l: j ? ['find', 'join'] : ['find', 'same'], c: j ? 'g' : 'm', ...Pick(count, j ? count + 1 : count - 1, count + (j ? -1 : 1)), t: j ? tr(`${a} and ${b}: two groups become one`, `${a} aur ${b}: do groups ek bane`) : tr(`${a} and ${b} belong together already`, `${a} aur ${b} pehle se saath hain`), m: j ? tr(`The bosses ${x} and ${y} were different. Count: ${count}.`, `Bosses ${x} aur ${y} alag the. Count: ${count}.`) : tr(`Both have the boss ${x}. The count stays ${count}.`, `Dono ka boss ${x}. Count ${count} hi rahega.`) }); });
+    S.push({ s: scene(e.length, tones()), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} group${count > 1 ? 's' : ''}`, `Kul ${count} group`), m: tr('Each colour is one connected component.', 'Har colour ek connected component.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Repaint a whole group each time', 'Har baar poora group repaint'), big: 'O(n · e)', grow: (n) => n * n, count: ({ n, e }) => Math.max(1, n * e.length) },
+  fast: { name: 'Union Find', big: 'O(n + e)', grow: (n) => 2 * n, count: ({ n, e }) => n + e.length },
+  why: tr('Finding the boss is nearly one step, because the paths are shortened.', 'Boss dhoondna lagbhag ek step, kyunki raaste chhote hote jate hain.'),
+});
+</script>
+</body>
+</html>

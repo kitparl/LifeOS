@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Toeplitz Matrix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Toeplitz Matrix', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('Does every diagonal from top left to bottom right hold only one value?', 'Kya top left se bottom right wali har diagonal par ek hi value hai?'),
+  idea: {
+    title: tr('A stamp that slips by one', 'Stamp jo ek kadam khisakta hai'),
+    story: tr('You print a line with a stamp. For the next line you move the stamp one place to the right and press again. On the left one new sign appears, on the right one falls off. Print a few lines like this, and equal signs lie on diagonals. So do not follow the diagonals at all. Just compare each line with the line above: is it the same one, moved by one place?', 'Stamp se ek line chhapo. Agli line ke liye stamp ek jagah right khiskao aur phir dabao. Left mein ek naya nishaan aata hai, right mein ek gir jata hai. Aise kuch lines chhapo to same nishaan diagonal par aate hain. Isliye diagonals par chalne ki zaroorat nahi. Har line ko upar wali line se compare karo: kya wahi hai, ek jagah khiski hui?'),
+    map: [[tr('Cell now', 'Abhi ka cell'), '<b class="ty">matrix[r][c]</b>'], [tr('Its upper left neighbour', 'Uska upar left padosi'), '<b class="ta">matrix[r - 1][c - 1]</b>'], [tr('All are equal', 'Sab barabar'), '<b class="tg">true</b>']],
+    trick: tr('If every cell equals its <b>upper left neighbour</b>, then the whole diagonal is equal, step by step.', 'Har cell apne <b>upar left padosi</b> ke barabar hai to poori diagonal barabar hai, kadam kadam.'),
+    when: [tr('A rule along diagonals', 'Diagonals par koi rule'), tr('A long rule can be checked in small steps', 'Lamba rule chhote steps mein check ho'), tr('Only the row above fits into memory', 'Memory mein sirf upar wali row aati ho')],
+    trap: tr('starting at row 0 or column 0. These cells have <b>no upper left neighbour</b>. Start at 1.', 'row 0 ya column 0 se shuru karna. Inka <b>upar left padosi nahi hota</b>. 1 se shuru karo.'),
+  },
+  legend: [['a', tr('Line above', 'Upar wali line')], ['y', tr('Line now', 'Abhi ki line')], ['g', tr('Fits', 'Match')], ['r', tr('Different', 'Alag')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('Is the yellow line the line above, moved by one?', 'Kya peeli line upar wali line hai, ek khiski hui?'),
+  choices: [[tr('Yes, a shifted copy', 'Haan, khiski copy'), '', 'g'], [tr('No: stop', 'Nahi: ruko'), 'return false', 'r']],
+  inputs: [{ key: 'matrix', label: tr('Matrix, rows with commas (up to 6 × 7)', 'Matrix, rows comma se (6 × 7 tak)'), value: '1 2 3 4 5, 6 1 2 3 4, 7 6 1 2 3, 8 7 6 1 2' }],
+  parse: (r) => ({ g: table(r.matrix, 'matrix', 6, 7, 0, 99) }),
+  random() { const m = rand(3, 5), n = rand(4, 6), d = randList(m + n, 1, 9), g = times(m, (r) => times(n, (c) => d[c - r + m - 1])); if (Math.random() < .5) g[rand(1, m - 1)][rand(1, n - 1)] = rand(1, 9); return { matrix: g.map((x) => x.join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .84 }, pace: 2400,
+  code: `
+boolean isToeplitzMatrix(int[][] matrix) {
+    for (int r = 1; r < matrix.length; r++)
+        for (int c = 1; c < matrix[0].length; c++)
+            if (matrix[r][c] != matrix[r - 1][c - 1]) //@start,same,diff
+                return false;              //@diff
+    return true;                           //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: 1.12 });
+    const scene = (now, bad, end) => [
+      ...B.cells((r, c) => { const hit = bad && ((r === bad[0] && c === bad[1]) || (r === bad[0] - 1 && c === bad[1] - 1)); return [g[r][c], end ? (hit ? 'r' : bad ? 'n' : 'agbpy'[(((c - r) % 5) + 5) % 5]) : r === now ? 'y' : r === now - 1 ? 'a' : 'n', { h: .22, o: now != null && r < now - 1 ? .5 : 1, ...(hit && !end ? { told: 'r' } : {}) }]; }),
+      ...(now != null ? times(n - 1, (c) => Link(`d${c}`, `c${now - 1}_${c}`, `c${now}_${c + 1}`, g[now - 1][c] === g[now][c + 1] ? 'g' : 'r', { tell: true, bend: .35 })) : []), end && bad && Link('bad', `c${bad[0] - 1}_${bad[1] - 1}`, `c${bad[0]}_${bad[1]}`, 'r', { bend: .5, flow: true }),
+    ];
+    S.push({ s: scene(), v: { m, n }, l: 'start', c: 'n', t: tr('Compare each line with the one above', 'Har line ko upar wali se compare karo'), m: tr('Row 0 has nothing above it, so we start with row 1.', 'Row 0 ke upar kuch nahi, isliye row 1 se shuru.') });
+    let wrong = null;
+    for (let r = 1; r < m && !wrong; r++) {
+      const c = times(n).find((k) => k && g[r][k] !== g[r - 1][k - 1]); if (c) wrong = [r, c];
+      S.push({ s: scene(r, wrong), v: { r, above: g[r - 1].slice(0, -1).join(' ') || '–', now: g[r].slice(1).join(' ') || '–' }, l: wrong ? 'diff' : 'same', c: wrong ? 'r' : 'g', p: wrong ? 1 : 0, t: wrong ? tr(`${g[r][c]} is not ${g[r - 1][c - 1]}`, `${g[r][c]}, ${g[r - 1][c - 1]} nahi hai`) : tr(`Row ${r} is a shifted copy`, `Row ${r} khiski hui copy hai`), m: wrong ? tr(`In row ${r}, column ${c}, the diagonal is broken. One wrong cell is enough.`, `Row ${r}, column ${c} par diagonal toot gayi. Ek galat cell kaafi hai.`) : n > 1 ? tr(`${g[r].slice(1).join(' ')} stood above, one place further left. ${g[r][0]} is new and may be anything.`, `${g[r].slice(1).join(' ')} upar tha, ek jagah left. ${g[r][0]} naya hai, kuch bhi ho sakta hai.`) : tr('With only one column there is nothing to compare.', 'Ek hi column hai, compare karne ko kuch nahi.') });
+    }
+    S.push({ s: scene(null, wrong, true), v: { answer: !wrong }, l: wrong ? 'diff' : 'done', c: wrong ? 'r' : 'g', t: wrong ? tr('Not Toeplitz: false', 'Toeplitz nahi: false') : tr('Toeplitz: true', 'Toeplitz: true'), m: wrong ? tr('The two red cells lie on the same diagonal, but they differ.', 'Do laal cells ek hi diagonal par hain, par alag hain.') : tr('Now you see it in colour: every diagonal has one value.', 'Ab rang mein dekho: har diagonal par ek hi value hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Each cell with its whole diagonal', 'Har cell poori diagonal se'), big: 'O(m · n · min)', grow: (n) => (n * n * n) / 3, count: ({ g }) => { const m = g.length, n = g[0].length; let k = 0; for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) k += Math.min(r, c); return k; } },
+  fast: { name: tr('Only the upper left neighbour', 'Sirf upar left padosi'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => (g.length - 1) * (g[0].length - 1) },
+  why: tr('Equal to the neighbour, and the neighbour equal to his: that already covers the whole diagonal.', 'Main padosi ke barabar, padosi apne padosi ke: isse poori diagonal ho gayi.'),
+});
+</script>
+</body>
+</html>

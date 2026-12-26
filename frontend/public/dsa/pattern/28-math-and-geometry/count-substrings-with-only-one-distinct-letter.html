@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Substrings with Only One Distinct Letter · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Substrings with Only One Distinct Letter', time: 'O(n)', space: 'O(1)',
+  problem: tr('Count all substrings that consist of one single letter, like "aaa" or "b". Different places count separately.', 'Un substrings ko gino jinme sirf ek hi letter hai, jaise "aaa" ya "b". Alag jagah alag ginte hain.'),
+  idea: {
+    title: tr('How many end right here?', 'Kitne yahin khatam hote hain?'),
+    story: tr('Walk over the text and ask at each letter: how many good substrings <b>end here</b>? If this is the third a in a row, then "a", "aa" and "aaa" end here: three. So the answer is just the length of the current run. If the letter changes, the run starts again at 1. Add up these numbers. Each good substring has exactly one end, so nothing is counted twice.', 'Text par chalo aur har letter par poocho: kitne achhe substrings <b>yahin khatam</b> hote hain? Lagataar teesra a hai to "a", "aa" aur "aaa" yahan khatam: teen. To answer bas current run ki length. Letter badla to run 1 se. In numbers ko jodo. Har achhe substring ka ek hi end, to kuch do baar nahi ginta.'),
+    map: [[tr('Same letter', 'Same letter'), '<b class="ta">run + 1</b>'], [tr('New letter', 'Naya letter'), '<b class="ty">run = 1</b>'], [tr('Each step', 'Har step'), '<b class="tg">total += run</b>']],
+    trick: tr('Count substrings by their <b>last letter</b>.', 'Substrings ko unke <b>last letter</b> se gino.'),
+    when: [tr('Count all substrings with …', 'Saare substrings gino jo …'), tr('Runs of equal letters', 'Same letters ke runs')],
+    trap: tr('counting only the <b>runs</b>. "aaa" is one run, but has six substrings.', 'sirf <b>runs</b> ginna. "aaa" ek run hai, par chhe substrings.'),
+  },
+  legend: [['y', tr('Ends here', 'Yahan khatam')], ['a', tr('Current run', 'Current run')], ['g', tr('Total', 'Total')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('How many good substrings end here?', 'Kitne achhe substrings yahan khatam?'),
+  inputs: [{ key: 's', label: tr('Text (up to 12 letters)', 'Text (12 letters tak)'), value: 'aaabba', wide: true }],
+  parse(r) { return { s: letters(r.s, 'Text', 1, 12).toLowerCase() }; },
+  random() { let s = ''; while (s.length < 6) s += 'abc'[rand(0, 2)].repeat(rand(1, 4)); return { s: s.slice(0, 11) }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2100,
+  code: `
+public int countLetters(String s) {
+    int total = 0, run = 0;
+    for (int i = 0; i < s.length(); i++) {
+        if (i > 0 && s.charAt(i) == s.charAt(i - 1)) //@same
+            run++;                        //@same
+        else run = 1;                     //@new
+        total += run;                     //@add
+    }
+    return total;                         //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 9.5, 1.15); let run = 0, total = 0;
+    const scene = (i, o = {}) => [...[...s].map((c, k) => Box(`c${k}`, X(k, n, g), .3, 0, c, k === i ? 'y' : i !== undefined && k > i - run && k < i ? 'a' : 'n', { w: g - .12, h: .75, d: .6, top: false, o: i === undefined || k > i - run ? 1 : .45 })), ...(i !== undefined ? times(Math.min(run, 8), (k) => Box(`s${k}`, (X(i, n, g) + X(i - k, n, g)) / 2, 1.35 + k * .36, 0, '', 'y', { w: (k + 1) * g - .14, h: .24, d: .4, tell: true })) : []), Text('tot', X(n - 1, n, g) + 1.2, .5, 0, `Σ ${o.old ?? total}`, 'g', { size: .5 })];
+    S.push({ s: scene(), v: { letters: n }, l: 'add', c: 'n', t: tr('We go letter by letter', 'Letter by letter chalte hain'), m: tr('At each one we count what ends there.', 'Har ek par ginte hain kya wahan khatam hota hai.') });
+    [...s].forEach((c, i) => { const same = i > 0 && s[i - 1] === c, old = total; run = same ? run + 1 : 1; total += run; S.push({ s: scene(i, { old }), v: { letter: c, run, total }, e: `${old} + ${chip(run, 'y')} = ${chip(total, 'g')}`, l: [same ? 'same' : 'new', 'add'], c: same ? 'a' : 'y', ...Pick(run, run + 1, run > 1 ? 1 : 0), t: same ? tr(`${c} again: ${run} end here`, `Phir se ${c}: ${run} yahan khatam`) : tr(`New letter ${c}: only "${c}" itself`, `Naya letter ${c}: sirf "${c}" khud`), m: same ? tr(`${times(run, (k) => c.repeat(k + 1)).slice(0, 6).map((x) => `"${x}"`).join(', ')}${run > 6 ? ', …' : ''}`, `Yeh hain: ${times(run, (k) => c.repeat(k + 1)).slice(0, 6).map((x) => `"${x}"`).join(', ')}${run > 6 ? ', …' : ''}`) : tr('A longer one would contain a second letter.', 'Lambe mein doosra letter aa jata.') }); });
+    run = n; S.push({ s: scene(), v: { answer: total }, l: 'done', c: 'g', t: tr(`${total} substrings`, `Kul ${total} substrings`), m: tr('A run of length L gives 1 + 2 + … + L.', 'L length ka run 1 + 2 + … + L deta hai.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Check all substrings', 'Saare substrings check'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length + 1)) / 2 },
+  fast: { name: tr('Length of the run', 'Run ki length'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('One number per letter replaces the list of all substrings.', 'Har letter par ek number, saare substrings ki list ki jagah.'),
+});
+</script>
+</body>
+</html>

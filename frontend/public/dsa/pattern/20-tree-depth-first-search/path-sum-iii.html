@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Path Sum III · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Path Sum III', time: 'O(n)', space: 'O(h)',
+  problem: tr('Count the downward paths with the target sum. They may start and end anywhere.', 'Neeche jaane wale paths gino jinka sum target ho. Kahin bhi shuru, kahin bhi khatam.'),
+  idea: {
+    title: tr('Milestones on a hiking trail', 'Trail ke milestones'),
+    story: tr('You hike down and note the total at every milestone, also 0 at the start. Now you are at 18 and look for a stretch of exactly 8 that ends here. It must have begun where the total was 10. Do you have 10 in your notes? As often as it is there, so many stretches end here. When you climb back up, wipe out the notes of the way you leave.', 'Neeche chalte ho aur har milestone par total likhte ho, shuru mein 0 bhi. Ab 18 par ho aur exactly 8 ka tukda chahiye jo yahin khatam ho. Woh wahan shuru hua jahan total 10 tha. Notes mein 10 hai? Jitni baar hai utne tukde yahan khatam hote hain. Wapas upar jao to us raaste ke notes mita do.'),
+    map: [[tr('Total from the root', 'Root se total'), '<b class="ty">sum</b>'], [tr('Where a path must have begun', 'Path kahan se shuru hua hoga'), '<b class="tg">seen.get(sum - target)</b>'], [tr('Going back up', 'Wapas upar jaate'), '<b class="tr">seen[sum]--</b>']],
+    trick: tr('A path is the <b>difference of two totals</b> on the same way. So look up, do not walk again.', 'Path <b>do totals ka farak</b> hai, same raaste par. To dekh lo, dobara mat chalo.'),
+    when: [tr('Count pieces with a given sum', 'Diye sum wale tukde ginna'), tr('Values may be negative', 'Values negative ho sakti hain'), tr('Prefix sums, but on a tree', 'Prefix sum, par tree par')],
+    trap: tr('not removing the note on the way back. Then a node counts totals of <b>another branch</b>.', 'wapas aate note na hatana. Phir node <b>doosri branch</b> ke totals bhi gin leta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('On the way', 'Raaste par')], ['g', tr('Path found', 'Path mila')]],
+  badge: (i) => ['TARGET', i.k],
+  ask: tr('How many paths with the target sum end at the yellow node?', 'Target sum wale kitne paths peele node par khatam hote hain?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '10, 5, -3, 3, 2, null, 11, 3, -2, null, 1' }, { key: 'targetSum', label: tr('Target', 'Target'), value: '8' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -99, 999), k: int(r.targetSum, 'Target', -1000, 1000) }),
+  random: () => ({ root: randTree(rand(6, 10), -3, 6), targetSum: String(rand(2, 8)) }),
+  cam: { yaw: -.08, pitch: .3 }, pace: 2500,
+  code: `
+Map<Long, Integer> seen = new HashMap<>();
+int count = 0;
+
+int pathSum(TreeNode root, int targetSum) {
+    seen.put(0L, 1);                             //@init
+    walk(root, 0, targetSum);
+    return count;                                //@done
+}
+
+void walk(TreeNode node, long sum, int target) {
+    if (node == null) return;
+    sum += node.val;                             //@sum
+    count += seen.getOrDefault(sum - target, 0); //@look
+    seen.merge(sum, 1, Integer::sum);            //@note
+    walk(node.left, sum, target);
+    walk(node.right, sum, target);
+    seen.merge(sum, -1, Integer::sum);           //@wipe
+}`,
+  run({ t, k }) {
+    const S = [], tot = new Map(), way = []; let count = 0;
+    const scene = (now, found = [], end) => { const notes = [['start', 0], ...way.map((n) => [n.id, tot.get(n)])], g = fit(Math.max(6, notes.length), 10, 1.4); return [
+      ...BinaryTree(t, (n) => [n === now ? 'y' : way.includes(n) ? 'a' : 'n', { note: true, o: end || way.includes(n) || n === now ? 1 : .5, ...(found.some((f) => f.includes(n)) ? { told: 'g' } : {}) }, way.includes(n) || n === now ? `Σ ${tot.get(n)}` : ''], (n) => { const on = found.some((f) => f.includes(n) && f.includes(n.up)); return [way.includes(n) || n === now ? 'a' : 'm', on ? { told: 'g', flow: true } : {}]; }, 1.25, { y: .7 }),
+      Text('nt', X(0, Math.max(6, notes.length), g) - 1.5, 0, 2.2, 'TOTALS', 'a', { size: .3, w: 1.1 }), ...notes.map(([key, v], i) => Box(`q${key}`, X(i, Math.max(6, notes.length), g), 0, 2.2, v, 'a', { w: g - .16, h: .42, d: .6, top: false, note: true, ...(now && v === tot.get(now) - k ? { told: 'g' } : {}) })), Text('c', X(5, 6, 1.4) + 2, .1, 2.2, `COUNT ${count}`, 'g', { size: .38, w: 1.5 }),
+    ]; };
+    S.push({ s: scene(), v: { target: k, count: 0 }, l: 'init', c: 'n', t: tr('We note the total 0 before the root', 'Root se pehle total 0 note karo'), m: tr('It is needed for paths that begin right at the root.', 'Yeh un paths ke liye chahiye jo root se hi shuru hote hain.') });
+    const go = (n, had, back) => {
+      const sum = had + n.v, need = sum - k; tot.set(n, sum); const pos = [0, ...way.map((q) => tot.get(q))].flatMap((v, i) => (v === need ? [i] : [])), found = pos.map((i) => [...way.slice(i), n]), c = pos.length;
+      S.push({ s: scene(n, found), v: { sum, need, count: count + c }, e: `${chip(sum, 'y')} − ${chip(k, 'p')} = ${chip(need, c ? 'g' : 'n')} ${c ? op('in the notes', 'notes mein hai') : op('not in the notes', 'notes mein nahi')}`, l: back ? ['wipe', 'sum', 'look', 'note'] : ['sum', 'look', 'note'], c: c ? 'g' : 'n', ...Guess(c, 1, 2), t: c ? tr(`${c} path${c > 1 ? 's end' : ' ends'} at ${n.v}`, `${n.v} par ${c} path khatam`) : tr(`No path ends at ${n.v}`, `${n.v} par koi path khatam nahi`), m: c ? tr(`Total ${sum}, and ${need} is in the notes. So: ${found.map((f) => f.map((q) => q.v).join(' + ')).join(' and ')} = ${k}.`, `Total ${sum}, aur notes mein ${need} hai. To: ${found.map((f) => f.map((q) => q.v).join(' + ')).join(' aur ')} = ${k}.`) : back ? tr(`We came back up, so the notes of the other branch are gone. We would need the total ${need}.`, `Hum wapas aaye, to doosri branch ke notes gaye. Total ${need} chahiye tha.`) : tr(`The total is ${sum}. We would need ${need}, but it is not there.`, `Total ${sum} hai. ${need} chahiye tha, par nahi hai.`) });
+      count += c; way.push(n); let b = false; if (n.left) { go(n.left, sum, false); b = true; } if (n.right) go(n.right, sum, b); way.pop();
+    }; go(t[0], 0, false);
+    S.push({ s: scene(null, [], true), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} path${count === 1 ? '' : 's'}`, `${count} paths`), m: tr('Each node asked one question to the notes. No way was walked twice.', 'Har node ne notes se ek sawal poocha. Koi raasta do baar nahi chala.') });
+    return S;
+  },
+  unit: tr('nodes added', 'nodes jode'),
+  slow: { name: tr('Start a walk at each node', 'Har node se walk shuru'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => t.reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Notes of the totals', 'Totals ke notes'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('In a long thin tree the slow way even needs n² steps.', 'Lambe patle tree mein slow tarika n² steps bhi leta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Erect the Fence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Erect the Fence', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Put the shortest rope around all trees. Which trees touch the rope?', 'Saare pedon ke charon taraf sabse chhoti rassi. Kaunse ped rassi ko chhoote hain?'),
+  idea: {
+    title: tr('A rubber band around nails', 'Keelon par rubber band'),
+    story: tr('Think of a rubber band that snaps around nails. Walk along its lower side from the leftmost to the rightmost nail: you only ever turn left or go straight. So build it like this: add tree after tree from left to right. If you would have to turn right at the last one, it lies inside: throw it out, and check again. Then the same way back for the upper side.', 'Socho rubber band keelon par kasta hai. Uske neeche wale side par leftmost se rightmost tak chalo: sirf left mudte ho ya seedha. To aise banao: left se right ek ek ped jodo. Aakhri ped par right mudna pade to woh andar hai: hatao, aur phir check karo. Phir upar wale side ke liye wapas waise hi.'),
+    map: [[tr('Order', 'Order'), tr('<b class="ta">sort by x, then y</b>', '<b class="ta">x phir y se sort</b>')], [tr('Turn at the last tree', 'Aakhri ped par mod'), '<b class="ty">cross(a, b, c)</b>'], [tr('Right turn', 'Right mod'), tr('<b class="tr">take the last one off</b>', '<b class="tr">aakhri hatao</b>')]],
+    trick: tr('It is a <b>stack</b>: only the last tree can be wrong.', 'Yeh ek <b>stack</b> hai: sirf aakhri ped galat ho sakta hai.'),
+    when: [tr('Outer border of points', 'Points ka bahari border'), tr('Convex hull', 'Convex hull')],
+    trap: tr('removing trees on a <b>straight</b> piece. They touch the rope, so keep them (only cross &lt; 0 goes).', '<b>seedhe</b> hisse ke ped hatana. Woh rassi ko chhoote hain, to rakho (sirf cross &lt; 0 hatao).'),
+  },
+  legend: [['y', tr('New tree', 'Naya ped')], ['r', tr('Lies inside: off', 'Andar hai: hatao')], ['g', tr('On the rope', 'Rassi par')]],
+  badge: (i) => ['TREES', i.p.length],
+  ask: tr('Which turn do we make at the last tree?', 'Aakhri ped par kaunsa mod?'),
+  inputs: [{ key: 'trees', label: tr('Trees x y (1 to 8, 0 to 12)', 'Peds x y (1 se 8, 0 se 12)'), value: '1 1, 2 2, 2 0, 2 4, 3 3, 4 2', wide: true }],
+  parse(r) { return { p: points(r.trees, 'Trees', 1, 8, 0, 12) }; },
+  random() { return { trees: randPoints(rand(6, 7), 0, 6) }; },
+  cam: { yaw: -.08, pitch: .1 }, pace: 2200,
+  code: `
+public int[][] outerTrees(int[][] trees) {
+    Arrays.sort(trees, (a, b) ->          //@sort
+        a[0] != b[0] ? a[0] - b[0] : a[1] - b[1]); //@sort
+    Set<int[]> fence = new LinkedHashSet<>(side(trees)); //@low
+    Collections.reverse(Arrays.asList(trees)); //@back
+    fence.addAll(side(trees));            //@back
+    return fence.toArray(new int[0][]);   //@done
+}
+private List<int[]> side(int[][] trees) {
+    List<int[]> s = new ArrayList<>();
+    for (int[] c : trees) {
+        while (s.size() > 1 && cross(s.get(s.size() - 2), //@pop
+                     s.get(s.size() - 1), c) < 0) //@pop
+            s.remove(s.size() - 1);       //@pop
+        s.add(c);                         //@add
+    }
+    return s;
+}
+private int cross(int[] a, int[] b, int[] c) {
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+}`,
+  run({ p }) {
+    const T = Story(24), P = Plane(p), t = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), n = t.length, cross = (a, b, c) => (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); let lower = [];
+    const path = (l, id, c, o) => l.slice(1).map((q, i) => P.line(`${id}${i}`, t[l[i]], t[q], c, o)), fence = new Set();
+    const scene = (s, now, o = {}) => [...P.grid, ...path(lower, 'L', 'g'), ...path(o.pop ? s.slice(0, -1) : s, 'S', o.done ? 'g' : 'a'), o.pop && P.line('bad', t[s.at(-2)], t[s.at(-1)], 'a', { told: 'r' }), now !== undefined && s.length > 0 && P.line('go', t[s.at(-1)], t[now], 'y', { dash: true, line: false }), ...t.map((q, i) => P.dot(`t${i}`, q, i + 1, i === now ? 'y' : o.done ? (fence.has(i) ? 'g' : 'n') : s.includes(i) || lower.includes(i) ? 'a' : 'n', { ...(o.pop && i === s.at(-1) ? { told: 'r' } : {}) }))];
+    T.S.push({ s: scene([]), v: { trees: n }, l: 'sort', c: 'n', t: tr('Trees numbered from left to right', 'Ped left se right numbered'), m: tr('If two have the same x, the lower one comes first.', 'x same ho to neeche wala pehle.') });
+    const side = (order, low) => {
+      let s = [];
+      for (const c of order) {
+        while (s.length > 1) { const x = cross(t[s.at(-2)], t[s.at(-1)], t[c]), now = [...s], drop = x < 0, last = s.at(-1); T.add(() => ({ s: scene(now, c, { pop: drop }), v: { from: now.at(-2) + 1, at: last + 1, to: c + 1, cross: x }, l: drop ? 'pop' : ['pop', 'add'], c: drop ? 'r' : 'g', ch: [[tr('Left or straight', 'Left ya seedha')], [tr('Right', 'Right mein')]], p: drop ? 1 : 0, t: drop ? tr(`Right turn at ${last + 1}: it lies inside`, `${last + 1} par right mod: yeh andar hai`) : x ? tr(`Left turn at ${last + 1}: fine, add ${c + 1}`, `${last + 1} par left mod: theek, ${c + 1} jodo`) : tr(`Straight on at ${last + 1}: fine, add ${c + 1}`, `${last + 1} par seedha: theek, ${c + 1} jodo`), m: drop ? tr(`The rope would go directly past it. Take ${last + 1} off and look at the one before.`, `Rassi uske bagal se seedhi jayegi. ${last + 1} hatao aur pehle wala dekho.`) : x ? tr('The rope bends around it.', 'Rassi uske charon taraf mudti hai.') : tr('It lies on the straight rope, so it touches it, too.', 'Yeh seedhi rassi par hai, to chhoota hai.') })); if (!drop) break; s = s.slice(0, -1); }
+        s = [...s, c];
+      }
+      s.forEach((i) => fence.add(i)); return s;
+    };
+    const L = side(times(n, (i) => i), true); lower = L;
+    T.add(() => ({ s: scene([]), v: { lower: L.map((i) => i + 1).join(' ') }, l: ['low', 'back'], c: 'n', ch: [], t: tr('The lower side is ready', 'Neeche wala side ready'), m: tr(`It goes over ${L.map((i) => i + 1).join(', ')}. Now back from right to left for the upper side.`, `Yeh ${L.map((i) => i + 1).join(', ')} se jati hai. Ab upar wale side ke liye right se left wapas.`) }));
+    const U = side(times(n, (i) => n - 1 - i), false); T.skip(scene(U), 'back');
+    T.S.push({ s: scene(U, undefined, { done: true }), v: { answer: JSON.stringify([...fence].map((i) => t[i])) }, l: 'done', c: 'g', t: tr(`${fence.size} trees touch the rope`, `${fence.size} ped rassi ko chhoote hain`), m: fence.size === n ? tr('No tree lies inside.', 'Koi ped andar nahi.') : tr(`Inside: ${times(n, (i) => i).filter((i) => !fence.has(i)).map((i) => i + 1).join(', ')}.`, `Andar: ${times(n, (i) => i).filter((i) => !fence.has(i)).map((i) => i + 1).join(', ')}.`) });
+    return T.S;
+  },
+  unit: tr('turns checked', 'mod check kiye'),
+  slow: { name: tr('Each pair: are all on one side?', 'Har jodi: sab ek taraf hain?'), big: 'O(n³)', grow: (n) => n ** 3 / 2, count: ({ p: { length: n } }) => Math.max(1, ((n * (n - 1)) / 2) * Math.max(1, n - 2)) },
+  fast: { name: tr('Sort, then a stack', 'Sort, phir stack'), big: 'O(n log n)', grow: (n) => n * Math.log2(n) + 4 * n, count: ({ p: { length: n } }) => Math.ceil(n * Math.log2(n)) + 4 * n },
+  why: tr('Each tree is added once and taken off at most once per side.', 'Har side par ped ek baar judta hai aur zyada se zyada ek baar hatta hai.'),
+});
+</script>
+</body>
+</html>

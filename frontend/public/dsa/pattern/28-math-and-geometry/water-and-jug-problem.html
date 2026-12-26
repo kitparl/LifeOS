@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Water and Jug Problem · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Water and Jug Problem', time: 'O(log(min(x, y)))', space: 'O(log(min(x, y)))',
+  problem: tr('Two jugs of x and y litres, no marks on them. Fill, empty, pour. Can you end with exactly the target in both together?', 'x aur y litre ke do jugs, koi nishaan nahi. Bharo, khaali karo, daalo. Kya dono mein milakar exactly target ho sakta hai?'),
+  idea: {
+    title: tr('Only whole jugs come and go', 'Sirf poore jugs aate jaate hain'),
+    story: tr('Pouring from one jug to the other changes nothing in total. Only two things change the total: filling a jug (+x) and emptying a full one (−y). So the total is always some x’s minus some y’s. With jugs of 6 and 4 you only ever get even numbers. In general you reach all multiples of the <b>greatest common divisor</b>, and nothing else. And of course not more than x + y.', 'Ek jug se doosre mein daalne se total nahi badalta. Total sirf do cheezon se badalta hai: jug bharna (+x) aur bhara jug khaali karna (−y). To total hamesha kuch x minus kuch y. 6 aur 4 ke jugs se sirf even numbers milte hain. Yani <b>gcd</b> ke saare multiples milte hain, aur kuch nahi. Aur x + y se zyada bhi nahi.'),
+    map: [[tr('Room for it', 'Jagah hai'), '<b class="ta">target ≤ x + y</b>'], [tr('Reachable', 'Mil sakta hai'), '<b class="tg">target % gcd(x, y) == 0</b>'], [tr('How to do it', 'Kaise karein'), tr('<b class="ty">fill x, pour, empty y</b>', '<b class="ty">x bharo, daalo, y khaali</b>')]],
+    trick: tr('Watch the <b>total</b>, not the single jugs.', '<b>Total</b> dekho, ek ek jug nahi.'),
+    when: [tr('Only fixed steps are allowed', 'Sirf fixed steps allowed'), tr('Sums of a and b', 'a aur b ke sums')],
+    trap: tr('forgetting target ≤ x + y. The gcd fits, but the water has <b>no room</b>.', 'target ≤ x + y bhoolna. gcd theek hai, par paani ki <b>jagah nahi</b>.'),
+  },
+  legend: [['a', tr('Water', 'Paani')], ['y', tr('Target', 'Target')], ['g', tr('Reached', 'Mil gaya')]],
+  badge: (i) => ['TARGET', i.t],
+  ask: tr('What do we do next?', 'Ab kya karein?'),
+  choices: [[tr('Fill jug x', 'Jug x bharo'), null, 'a'], [tr('Empty jug y', 'Jug y khaali karo'), null, 'r']],
+  inputs: [{ key: 'x', label: tr('Jug x (1 to 9)', 'Jug x (1 se 9)'), value: '3' }, { key: 'y', label: tr('Jug y (1 to 9)', 'Jug y (1 se 9)'), value: '5' }, { key: 'target', label: tr('Target (1 to 20)', 'Target (1 se 20)'), value: '4' }],
+  parse(r) { return { x: int(r.x, 'x', 1, 9), y: int(r.y, 'y', 1, 9), t: int(r.target, 'Target', 1, 20) }; },
+  random() { const k = rand(0, 3), x = k ? rand(2, 9) : [4, 6, 8][rand(0, 2)], y = k ? rand(2, 9) : [2, 4, 6][rand(0, 2)]; return { x: String(x), y: String(y), target: String(rand(1, x + y)) }; },
+  cam: { yaw: -.12, pitch: .16 }, pace: 2400,
+  code: `
+public boolean canMeasureWater(int x, int y, int target) {
+    return target <= x + y                //@room
+        && target % gcd(x, y) == 0;       //@fits
+}
+private int gcd(int a, int b) {
+    return b == 0 ? a : gcd(b, a % b);    //@gcd
+}`,
+  run({ x, y, t }) {
+    const S = [], gcd = (a, b) => (b ? gcd(b, a % b) : a), g = gcd(x, y), room = t <= x + y, ok = room && t % g === 0, u = 3.1 / Math.max(x, y);
+    const jug = (id, cx, cap, w, c) => [...times(cap, (i) => Box(`${id}m${i}`, cx, .2 + i * u, -.75, '', 'n', { w: 1.75, h: .03, d: .05, o: .6 })), w > 0 && Box(`${id}w`, cx, .2, 0, w, c, { w: 1.5, h: w * u, d: 1.2, top: false }), Box(`${id}g`, cx, .2, 0, '', 'n', { w: 1.7, h: cap * u + .06, d: 1.4, o: .16 }), Text(`${id}t`, cx, -.25, .9, `${id} = ${cap}`, 'm', { size: .4 })];
+    const scene = (a, b, o = {}) => { const s = a + b, W = Math.max(x + y, t), h = 3.2 / W; return [...jug('x', -3.3, x, a, 'a'), ...jug('y', -.8, y, b, 'a'), Text('sum', 2.6, -.25, .9, 'total', 'm', { size: .4 }), ...times(x + y + 1, (i) => i % g === 0 && Box(`tick${i}`, 2.6, .2 + i * h - .02, -.1, '', o.seen?.has(i) ? 'a' : 'n', { w: 1.2, h: .05, d: .3, o: o.seen?.has(i) ? 1 : .45 })), s > 0 && Box('tot', 2.6, .2, .1, s, s === t ? 'g' : 'a', { w: .7, h: s * h, d: .5, top: false }), Link('goal', [4.4, .2 + t * h, 0], [3.35, .2 + t * h, 0], ok ? 'y' : 'r', { bend: .01 }), Text('gt', 4.75, .1 + t * h, 0, t, ok ? 'y' : 'r', { size: .45 })]; };
+    S.push({ s: scene(0, 0), v: { x, y, target: t }, l: 'room', c: room ? 'n' : 'r', t: room ? tr(`We want ${t} litre${t > 1 ? 's' : ''} in total`, `Kul ${t} litre chahiye`) : tr(`${t} litres are more than ${x} + ${y}`, `${t} litre zyada hai ${x} + ${y} se`), m: room ? tr('The right column shows the total, the lines show what can be reached.', 'Right column total dikhata hai, lines batati hain kya mil sakta.') : tr('There is no room for so much water.', 'Itne paani ki jagah hi nahi.') });
+    if (room) {
+      const steps = []; for (let a = x, b = y; b; [a, b] = [b, a % b]) steps.push(`${a} % ${b} = ${a % b}`);
+      S.push({ s: scene(0, 0), v: { gcd: g, 'target % gcd': t % g }, e: steps.join(', '), l: ['gcd', 'fits'], c: ok ? 'g' : 'r', ...Pick(g, x === y ? x + 1 : x, g + 1), q: tr(`The total changes by +${x} or −${y}. Which step size do all totals have?`, `Total +${x} ya −${y} se badalta hai. Saare totals kis step mein?`), t: tr(`gcd(${x}, ${y}) = ${g}`, `gcd(${x}, ${y}) hai ${g}`), m: ok ? tr(`${t} is a multiple of ${g}, so it can be reached. Let us do it.`, `${t} ${g} ka multiple hai, to mil sakta hai. Karke dekhte hain.`) : tr(`${t} is not a multiple of ${g}. The total will always miss it.`, `${t} ${g} ka multiple nahi. Total hamesha chook jayega.`) });
+      const seen = new Set([0]); let a = 0, b = 0, s = 0, k = 0; const cap = ok ? 16 : 5;
+      if (t === x + y) { S.push({ s: scene(x, y, { seen }), v: { total: t }, l: 'fits', c: 'g', ch: [], t: tr('Just fill both jugs', 'Bas dono jugs bharo'), m: tr('This is the most they can hold.', 'Isse zyada aa hi nahi sakta.') }); } else {
+        while (s !== t && k < cap) { k++; const fill = s < y; if (fill) { s += x; } else s -= y; /* pour as much as possible into y */ b = Math.min(y, s); a = s - b; seen.add(s); S.push({ s: scene(a, b, { seen: new Set(seen) }), v: { x: a, y: b, total: s }, e: `${fill ? s - x : s + y} ${fill ? '+' : '−'} ${fill ? x : y} = ${chip(s, s === t ? 'g' : 'a')}`, l: 'fits', c: s === t ? 'g' : 'a', p: fill ? 0 : 1, t: fill ? tr(`Fill x, pour into y: total ${s}`, `x bharo, y mein daalo: total ${s}`) : tr(`y is full: empty it, pour x over: total ${s}`, `y bhara: khaali karo, x daalo: total ${s}`), m: s === t ? tr('That is exactly the target.', 'Yahi exactly target hai.') : fill ? tr('x is empty, so we take new water.', 'x khaali hai, to naya paani lete hain.') : tr('Only full jugs are emptied, so we always know how much goes.', 'Sirf bhare jugs khaali karte hain, to pata hai kitna gaya.') }); if (s === 0) break; }
+      }
+      S.push({ s: scene(a, b, { seen }), v: { gcd: g, answer: ok }, l: 'fits', c: ok ? 'g' : 'r', t: ok ? tr(`${t} litre${t > 1 ? 's' : ''}: true`, `${t} litre ho gaye: true`) : tr(`Only multiples of ${g}: false`, `Sirf ${g} ke multiples: false`), m: tr('The code only needs the gcd, not the pouring.', 'Code ko sirf gcd chahiye, daalna nahi.') });
+    } else S.push({ s: scene(x, y), v: { 'x + y': x + y, answer: false }, l: 'room', c: 'r', t: tr(`At most ${x + y}: false`, `Zyada se zyada ${x + y}: false`), m: tr('Even with both jugs full the target is not reached.', 'Dono jugs bhare hon tab bhi target nahi milta.') });
+    return S;
+  },
+  unit: tr('states', 'states'),
+  slow: { name: tr('Try all fill states (BFS)', 'Saari states try karo (BFS)'), big: 'O(x · y)', grow: (n) => n * n, count: ({ x, y }) => 2 * (x + y) },
+  fast: { name: tr('Greatest common divisor', 'gcd nikaalo'), big: 'O(log n)', grow: (n) => Math.log2(n + 1), count({ x, y }) { let c = 0; for (let a = x, b = y; b; [a, b] = [b, a % b]) c++; return c; } },
+  why: tr('Euclid needs a handful of divisions even for very large jugs.', 'Euclid ko bahut bade jugs ke liye bhi bas kuch divisions.'),
+});
+</script>
+</body>
+</html>

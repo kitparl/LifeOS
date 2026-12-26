@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Longest Self-Contained Substring · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Longest Self-Contained Substring', time: 'O(26 · n)', space: 'O(1)',
+  problem: tr('Find the longest piece whose letters appear nowhere outside of it. The whole text does not count.', 'Sabse lamba tukda dhoondo jiske letters bahar kahin na aayein. Poora text nahi ginta.'),
+  idea: {
+    title: tr('Pack complete families', 'Poori families saath'),
+    story: tr('Each letter is a family. A piece is fine if no family is torn apart. So where can it begin? Only at the first member of some family, that makes at most 26 starts. Then walk to the right. Every letter you meet drags the end out to its last member. If you meet somebody whose family began before your start, this start is lost. When you reach the end, the piece is complete.', 'Har letter ek family hai. Tukda theek hai agar koi family na toote. To kahan shuru ho? Sirf kisi family ke pehle member par, yani max 26 starts. Phir right chalo. Har letter end ko apne aakhri member tak kheenchta hai. Kisi ki family tumhare start se pehle shuru hui to yeh start gaya. End par pahunche to tukda poora.'),
+    map: [[tr('First and last member', 'Pehla aur aakhri member'), '<b class="ta">first[c]</b>, <b class="tb">last[c]</b>'], [tr('Drag the end', 'End kheencho'), '<b class="ty">end = max(end, last)</b>'], [tr('Family began earlier', 'Family pehle shuru'), '<b class="tr">break</b>']],
+    trick: tr('Do not stop at the first complete piece. The next family may <b>join on</b> and make it longer.', 'Pehle poore tukde par mat ruko. Agli family <b>judkar</b> use lamba kar sakti hai.'),
+    when: [tr('Pieces that must not split letters', 'Tukde jo letters na todein'), tr('Only few useful starts', 'Kaam ke starts kam')],
+    trap: tr('giving back the <b>whole text</b>. It is always complete, but it is not allowed.', '<b>poora text</b> dena. Woh hamesha poora hai, par allowed nahi.'),
+  },
+  legend: [['y', tr('Start', 'Start')], ['g', tr('Complete piece', 'Poora tukda')], ['r', tr('Breaks it', 'Todta hai')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How long is the longest complete piece from this start? (0 = none)', 'Is start se sabse lamba poora tukda kitna? (0 = koi nahi)'),
+  inputs: [{ key: 's', label: tr('Text (2 to 14 letters)', 'Text (2 se 14 letters)'), value: 'abacddcbee' }],
+  parse(r) { const s = letters(r.s, 's', 2, 14); if (new Set(s).size > 9) throw bad('Use at most 9 different letters.', 'Zyada se zyada 9 alag letters.'); return { s }; },
+  random() { const p = [['ab', 'aba', 'abba'], ['cd', 'cdc', 'ccd'], ['ee', 'efe', 'ef']].map((x) => x[rand(0, 2)]); return { s: Math.random() < .4 ? `${p[0]}${p[1]}a${p[2]}` : p.join('') }; },
+  cam: { yaw: -.08, pitch: .36 }, pace: 2700,
+  code: `
+int maxSubstringLength(String s) {
+    int n = s.length(), best = -1;               //@init
+    for (char c = 'a'; c <= 'z'; c++) {
+        int start = s.indexOf(c);                //@start
+        if (start < 0) continue;                 //@start
+        int end = s.lastIndexOf(c);              //@start
+        for (int i = start; i < n; i++) {        //@walk
+            char x = s.charAt(i);                //@walk
+            if (s.indexOf(x) < start) break;     //@lost
+            end = Math.max(end, s.lastIndexOf(x)); //@drag
+            if (i == end && end - start + 1 < n) //@full
+                best = Math.max(best, end - start + 1); //@full
+        }
+    }
+    return best;                                 //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 11.8, 1.15), ks = [...new Set(s)].sort(); let best = -1, win = null; const dz = Math.min(.5, 3 / ks.length);
+    const look = (st) => { let end = 0, got = 0, stop = -1; for (let i = st; i < n; i++) { if (s.indexOf(s[i]) < st) { stop = i; break; } end = Math.max(end, s.lastIndexOf(s[i])); if (i === end && end - st + 1 < n) got = end - st + 1; } return { got, stop }; };
+    const scene = (st, r) => [
+      ...[...s].map((c, i) => Box(`s${i}`, X(i, n, g), 0, 1.6, c, st === undefined ? (win && i >= win[0] && i < win[0] + win[1] ? 'g' : 'n') : i === st ? 'y' : 'n', { w: g - .12, h: .6, d: .75, top: false, o: st !== undefined && i < st ? .45 : 1, ...(r && i >= st && i < st + r.got ? { told: 'g' } : r && i === r.stop ? { told: 'r' } : {}) })),
+      ...ks.map((c, k) => { const a = s.indexOf(c), b = s.lastIndexOf(c); return Box(`f${c}`, (X(a, n, g) + X(b, n, g)) / 2, .5 + (ks.length - 1 - k) * dz, -.4, c, c === s[st] ? 'y' : 'a', { w: (b - a) * g + g - .16, h: dz - .06, d: .4, top: false, note: true, o: st !== undefined && a < st ? .35 : 1, ...(r && r.stop >= 0 && s[r.stop] === c ? { told: 'r' } : {}) }); }),
+      Text('b', 0, .05, 2.8, `BEST: ${best < 0 ? '–' : best}`, 'g', { size: .42, w: 2 }),
+    ];
+    S.push({ s: scene(), v: { families: ks.length }, l: 'init', c: 'n', t: tr('One bar per family', 'Har family ki ek bar'), m: tr('It reaches from the first to the last member. A good piece never cuts a bar.', 'Pehle se aakhri member tak. Achha tukda kabhi bar nahi kaat-ta.') });
+    ks.forEach((c) => { const st = s.indexOf(c), r = look(st), more = r.got > best && r.got; S.push({ s: scene(st, r), v: { start: st, letter: c, length: r.got || '–' }, l: ['start', 'walk', ...(r.stop >= 0 ? ['lost'] : []), ...(r.got ? ['drag', 'full'] : [])], c: r.got ? 'g' : 'r', ...Guess(r.got, 0, r.got ? r.got - 1 : 2, n), t: r.got ? tr(`"${s.slice(st, st + r.got)}" is complete`, `"${s.slice(st, st + r.got)}" poora hai`) : tr(`No piece from place ${st}`, `Jagah ${st} se koi tukda nahi`), m: r.stop >= 0 ? tr(`At place ${r.stop} we meet "${s[r.stop]}", whose family began before place ${st}.${more ? ' Still a new best.' : ''}`, `Jagah ${r.stop} par "${s[r.stop]}" mila, jiski family ${st} se pehle shuru hui.${more ? ' Phir bhi naya best.' : ''}`) : r.got ? tr(`No bar is cut.${more ? ' This is the new best.' : ` But the best is ${best}.`}`, `Koi bar nahi kati.${more ? ' Yeh naya best hai.' : ` Par best ${best} hai.`}`) : tr('It would only be complete as the whole text, and that is not allowed.', 'Yeh poora text banke hi poora hota, jo allowed nahi.') }); if (more) { best = r.got; win = [st, r.got]; } });
+    S.push({ s: scene(), v: { answer: best }, l: 'done', c: best < 0 ? 'r' : 'g', t: best < 0 ? tr('There is none: −1', 'Koi nahi: −1') : tr(`The longest has length ${best}`, `Sabse lambe ki length ${best}`), m: best < 0 ? tr('Every start tears a family apart or needs the whole text.', 'Har start kisi family ko todta hai ya poora text leta hai.') : tr(`"${s.slice(win[0], win[0] + win[1])}"`, `"${s.slice(win[0], win[0] + win[1])}"`) });
+    return S;
+  },
+  unit: tr('letters handled', 'letters dekhe'),
+  slow: { name: tr('Check every piece', 'Har tukda check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 3, count: ({ s }) => (s.length * (s.length + 1)) / 2 * s.length },
+  fast: { name: tr('Only first members as starts', 'Sirf pehle members se'), big: 'O(26 · n)', grow: (n) => 5 * n, count: ({ s }) => [...new Set(s)].reduce((a, c) => a + s.length - s.indexOf(c), 0) },
+  why: tr('There are at most 26 starts, however long the text is.', 'Max 26 starts, text kitna bhi lamba ho.'),
+});
+</script>
+</body>
+</html>

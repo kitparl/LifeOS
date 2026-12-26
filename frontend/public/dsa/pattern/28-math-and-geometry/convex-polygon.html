@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Convex Polygon · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Convex Polygon', time: 'O(n)', space: 'O(1)',
+  problem: tr('The corners of a shape are given in order. Has it no dent anywhere?', 'Shape ke corners order mein diye hain. Kya kahin andar dhasa hua nahi?'),
+  idea: {
+    title: tr('Walk around and always steer the same way', 'Ghoom kar chalo, hamesha ek hi taraf mudo'),
+    story: tr('Ride a bike once around the shape along its edge. At each corner you steer left or right. If the shape has no dent, you steer to the same side at each corner. As soon as you must once steer to the other side, there is a dent. Which side it is, a small calculation with three corners tells: the cross product. Positive is left, negative right, 0 is straight on.', 'Shape ke kinare par bike se ek chakkar lagao. Har corner par left ya right mudte ho. Dent nahi hai to har corner par same side. Ek baar bhi doosri side mudna pade to dent hai. Kaunsi side, yeh teen corners ka chhota calculation batata hai: cross product. Positive matlab left, negative right, 0 seedha.'),
+    map: [[tr('Three corners', 'Teen corners'), '<b class="ty">a, b, c</b>'], [tr('Which side?', 'Kaunsi side?'), '<b class="ta">cross(a, b, c)</b>'], [tr('Both sides seen', 'Dono sides dikhi'), '<b class="tr">false</b>']],
+    trick: tr('Only the <b>sign</b> counts, not the size of the angle.', 'Sirf <b>sign</b> ginta hai, angle kitna bada nahi.'),
+    when: [tr('Left or right turn?', 'Left ya right mod?'), tr('Is a shape without dents?', 'Shape bina dent ka hai?')],
+    trap: tr('forgetting the <b>last corners</b>: from the end around to the start.', '<b>aakhri corners</b> bhoolna: end se ghoom kar start tak.'),
+  },
+  legend: [['g', tr('Left turn', 'Left mod')], ['r', tr('Right turn', 'Right mod')], ['y', tr('This corner', 'Yeh corner')]],
+  badge: (i) => ['CORNERS', i.p.length],
+  ask: tr('Which way do we turn here?', 'Yahan kis taraf mudte hain?'),
+  inputs: [{ key: 'points', label: tr('Corners x y in order (3 to 9, −20 to 20)', 'Corners x y order mein (3 se 9, −20 se 20)'), value: '0 0, 6 0, 8 3, 5 3, 6 6, 1 5', wide: true }],
+  parse(r) {
+    const p = points(r.points, 'Corners', 3, 9, -20, 20), n = p.length, side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])), on = (a, b, c) => side(a, b, c) === 0 && Math.min(a[0], b[0]) <= c[0] && c[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= c[1] && c[1] <= Math.max(a[1], b[1]);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = p[i], b = p[(i + 1) % n], c = p[j], d = p[(j + 1) % n]; const next = j === i + 1, last = i === 0 && j === n - 1; if (next ? on(a, b, d) || on(c, d, a) : last ? on(a, b, c) || on(c, d, b) : side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 || on(a, b, c) || on(a, b, d) || on(c, d, a) || on(c, d, b)) throw bad('The edges must not cross or touch each other.', 'Edges ek doosre ko cross ya touch na karein.'); }
+    return { p };
+  },
+  random() { const dir = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], dent = Math.random() < .5; return { points: (Math.random() < .5 ? dir : [...dir].reverse()).map(([a, b]) => { const r = a && b ? 3 : dent ? rand(1, 4) : 4; return `${a * r} ${b * r}`; }).join(', ') }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2200,
+  code: `
+public boolean isConvex(int[][] points) {
+    int n = points.length;
+    boolean left = false, right = false;  //@init
+    for (int i = 0; i < n; i++) {
+        int[] a = points[i], b = points[(i + 1) % n], //@three
+              c = points[(i + 2) % n];    //@three
+        long cross = (long) (b[0] - a[0]) * (c[1] - b[1]) //@cross
+                   - (long) (b[1] - a[1]) * (c[0] - b[0]); //@cross
+        if (cross > 0) left = true;       //@side
+        if (cross < 0) right = true;      //@side
+        if (left && right) return false;  //@dent
+    }
+    return true;                          //@done
+}`,
+  run({ p }) {
+    const S = [], n = p.length, P = Plane(p); let left = false, right = false, ok = true; const turns = new Map();
+    const scene = (i) => { const k = i === undefined ? [] : [i, (i + 1) % n, (i + 2) % n]; return [...P.grid, ...p.map((q, j) => P.line(`e${j}`, q, p[(j + 1) % n], k.length && j === k[0] ? 'y' : k.length && j === k[1] ? 'y' : 'a', { line: !(k[1] === j), o: !k.length || j === k[0] || j === k[1] ? 1 : .5 })), ...p.map((q, j) => P.dot(`p${j}`, q, j, turns.has(j) ? turns.get(j) : j === k[1] ? 'y' : 'n', { ...(j === k[1] ? { c: 'y' } : {}) }))]; };
+    S.push({ s: scene(), v: { corners: n }, l: 'init', c: 'n', t: tr('Ride once around', 'Ek chakkar lagao'), m: tr('At each corner we look only at three points: where we come from, the corner, and where we go.', 'Har corner par sirf teen points: kahan se aaye, corner, kahan jana hai.') });
+    for (let i = 0; i < n && ok; i++) {
+      const [a, b, c] = [p[i], p[(i + 1) % n], p[(i + 2) % n]], u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - b[0], c[1] - b[1]], x = u[0] * w[1] - u[1] * w[0], clash = (x > 0 && right) || (x < 0 && left);
+      S.push({ s: scene(i), v: { cross: x, seen: [left && 'left', right && 'right'].filter(Boolean).join(', ') || '–' }, e: `${u[0]} · ${w[1]} − ${u[1]} · ${w[0]} = ${chip(x, x > 0 ? 'g' : x < 0 ? 'r' : 'n')}`.replace(/· -(\d+)/g, '· (−$1)').replace(/− -(\d+)/g, '− (−$1)'), l: clash ? ['three', 'cross', 'side', 'dent'] : ['three', 'cross', 'side'], c: clash ? 'r' : x > 0 ? 'g' : x < 0 ? 'b' : 'n', ch: [[tr('Left', 'Left mein')], [tr('Right', 'Right mein')], [tr('Straight on', 'Seedha')]], p: x > 0 ? 0 : x < 0 ? 1 : 2, t: x ? tr(`Corner ${(i + 1) % n}: a ${x > 0 ? 'left' : 'right'} turn`, `Corner ${(i + 1) % n}: ${x > 0 ? 'left' : 'right'} mod`) : tr(`Corner ${(i + 1) % n}: straight on`, `Corner ${(i + 1) % n}: seedha`), m: clash ? tr('We have already turned the other way. So there is a dent.', 'Pehle doosri taraf mud chuke hain. To dent hai.') : x ? tr(`The cross product is ${x > 0 ? 'positive' : 'negative'}.${left || right ? ' The same side as before.' : ' Now all others must be the same.'}`, `Cross product ${x > 0 ? 'positive' : 'negative'} hai.${left || right ? ' Pehle jaisi hi side.' : ' Ab baaki sab bhi same hone chahiye.'}`) : tr('0 means straight. That does no harm.', '0 matlab seedha. Koi dikkat nahi.') });
+      if (x > 0) left = true; if (x < 0) right = true; turns.set((i + 1) % n, x > 0 ? 'g' : x < 0 ? (clash || left ? 'r' : 'b') : 'n'); if (clash) ok = false;
+    }
+    S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : 'dent', c: ok ? 'g' : 'r', t: ok ? tr('No dent: true', 'Koi dent nahi: true') : tr('Both directions: false', 'Dono taraf mude: false'), m: ok ? tr('All turns went to the same side.', 'Saare mod ek hi side ke the.') : tr('One wrong turn is enough, the other corners need no look.', 'Ek galat mod kaafi hai, baaki corners dekhna nahi.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Each edge against all points', 'Har edge vs saare points'), big: 'O(n²)', grow: (n) => n * n, count: ({ p }) => p.length * (p.length - 2) },
+  fast: { name: tr('One turn per corner', 'Har corner ka ek mod'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('One small calculation per corner, no angles and no roots.', 'Har corner par ek chhota calculation, na angle na root.'),
+});
+</script>
+</body>
+</html>

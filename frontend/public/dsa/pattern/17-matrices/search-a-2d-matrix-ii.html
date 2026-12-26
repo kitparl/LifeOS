@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Search a 2D Matrix II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Search a 2D Matrix II', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('Rows grow to the right, columns grow downwards. Is the target in the matrix?', 'Rows right ki taraf badhti hain, columns neeche. Kya target matrix mein hai?'),
+  idea: {
+    title: tr('Start in the clever corner', 'Chalaak corner se shuru'),
+    story: tr('At the top left, everything else is bigger: right is bigger, down is bigger. So a number that is too small tells you nothing about the way. Now stand at the top right. To the left it gets smaller, downwards it gets bigger. That is a signpost! Too big? Go left. Too small? Go down. And each step removes a whole column or a whole row, because all the others in it are even worse.', 'Top left par sab kuch bada hai: right bhi, neeche bhi. To chhota number raasta nahi batata. Ab top right par khade ho. Left mein chhota hota hai, neeche bada. Yeh to signpost hai! Zyada bada? Left jao. Zyada chhota? Neeche jao. Aur har step ek poora column ya poori row hata deta hai, kyunki usme baaki sab aur bhi galat hain.'),
+    map: [[tr('Too big', 'Zyada bada'), tr('<b class="ta">c--</b>, the column is out', '<b class="ta">c--</b>, column bahar')], [tr('Too small', 'Zyada chhota'), tr('<b class="tb">r++</b>, the row is out', '<b class="tb">r++</b>, row bahar')], [tr('Outside the matrix', 'Matrix ke bahar'), tr('<b class="tr">not there</b>', '<b class="tr">nahi hai</b>')]],
+    trick: tr('Pick the corner where the two directions do <b>opposite</b> things. The bottom left works too.', 'Woh corner lo jahan do directions <b>ulta</b> kaam karein. Bottom left bhi chalega.'),
+    when: [tr('Rows and columns are both sorted', 'Rows aur columns dono sorted'), tr('Throw away a row or column at once', 'Ek baar mein row ya column hatana'), tr('Faster than one binary search per row', 'Har row mein binary search se fast')],
+    trap: tr('a normal binary search over everything. The next row may start with a <b>smaller</b> number than this row ends.', 'poore matrix par normal binary search. Agli row is row ke end se <b>chhote</b> number se shuru ho sakti hai.'),
+  },
+  legend: [['y', tr('We stand here', 'Hum yahan hain')], ['r', tr('Thrown away', 'Hata diya')], ['g', tr('Found', 'Mil gaya')]],
+  badge: (i) => ['TARGET', i.x],
+  ask: tr('Compare with the target. Where do we go?', 'Target se compare karo. Kahan jayein?'),
+  choices: [[tr('Go left', 'Left jao'), 'c--', 'a'], [tr('Found it', 'Mil gaya'), '==', 'g'], [tr('Go down', 'Neeche jao'), 'r++', 'b']],
+  inputs: [{ key: 'matrix', label: tr('Sorted matrix, rows with commas (up to 5 × 5)', 'Sorted matrix, rows comma se (5 × 5 tak)'), value: '1 4 7 11 15, 2 5 8 12 19, 3 6 9 16 22, 10 13 14 17 24, 18 21 23 26 30' }, { key: 'target', label: tr('Target', 'Target'), value: '14' }],
+  parse(r) {
+    const g = table(r.matrix, 'matrix', 5, 5, -999, 999);
+    if (g.some((q, i) => q.some((v, j) => (j && q[j - 1] > v) || (i && g[i - 1][j] > v)))) throw bad('Each row must grow to the right and each column downwards.', 'Har row right ki taraf aur har column neeche badhna chahiye.');
+    return { g, x: int(r.target, 'target', -999, 999) };
+  },
+  random() { const m = rand(3, 5), n = rand(4, 5), g = times(m, () => times(n, () => 0)); g.forEach((q, i) => q.forEach((_, j) => { q[j] = Math.max(j ? q[j - 1] : 0, i ? g[i - 1][j] : 0) + rand(1, 4); })); return { matrix: g.map((q) => q.join(' ')).join(', '), target: String(g[rand(1, m - 1)][rand(0, n - 1)] + (Math.random() < .3 ? 1 : 0)) }; },
+  cam: { yaw: -.08, pitch: .84 }, pace: 2200,
+  code: `
+boolean searchMatrix(int[][] matrix, int target) {
+    int r = 0, c = matrix[0].length - 1;     //@init
+    while (r < matrix.length && c >= 0) {    //@none
+        if (matrix[r][c] == target) return true; //@hit
+        if (matrix[r][c] > target) c--;      //@left
+        else r++;                            //@down
+    }
+    return false;                            //@none
+}`,
+  run({ g, x }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n); let r = 0, c = n - 1;
+    const scene = (out = () => false, next, hit) => [
+      ...B.cells((i, j) => { const here = i === r && j === c, gone = i < r || j > c; return [g[i][j], here ? (hit ? 'g' : 'y') : gone ? 'r' : 'n', { o: gone ? .22 : 1, h: here ? .4 : .2, ...(out(i, j) && !here ? { told: 'r' } : {}) }]; }),
+      r < m && c >= 0 && Pin('me', B.at(r, c)[0], .42, B.at(r, c)[1], 'HERE', hit ? 'g' : 'y'), next && next[0] < m && next[1] >= 0 && Link('go', `c${r}_${c}`, `c${next.join('_')}`, 'y', { bend: .7, flow: true, tell: true }),
+    ];
+    S.push({ s: scene(), v: { r, c, target: x }, l: 'init', c: 'n', t: tr(`Start at the top right, on ${g[r][c]}`, `Top right se shuru, ${g[r][c]} par`), m: tr('To the left the numbers get smaller, downwards they get bigger.', 'Left mein numbers chhote hote hain, neeche bade.') });
+    while (r < m && c >= 0) {
+      const v = g[r][c];
+      if (v === x) { S.push({ s: scene(undefined, null, false), v: { r, c }, e: `${chip(v, 'g')} = ${chip(x, 'g')}`, l: 'hit', c: 'g', p: 1, t: tr(`${v} is the target`, `${v} hi target hai`), m: tr(`Found in row ${r}, column ${c}.`, `Row ${r}, column ${c} mein mila.`) }); break; }
+      const big = v > x, left = big ? m - r : c + 1;
+      S.push({ s: scene(big ? (i, j) => j === c && i >= r : (i, j) => i === r && j <= c, big ? [r, c - 1] : [r + 1, c]), v: { r: big ? r : r + 1, c: big ? c - 1 : c }, e: `${chip(v, 'y')} ${big ? '&gt;' : '&lt;'} ${chip(x, 'p')}`, l: big ? 'left' : 'down', c: big ? 'a' : 'b', p: big ? 0 : 2, t: big ? tr(`${v} is too big: go left`, `${v} zyada bada: left jao`) : tr(`${v} is too small: go down`, `${v} zyada chhota: neeche jao`), m: big ? tr(`Below ${v} it is only bigger. So this whole column is out, ${left} cell${left > 1 ? 's' : ''} at once.`, `${v} ke neeche sab aur bada hai. Poora column bahar, ek saath ${left} cell.`) : tr(`To the left of ${v} it is only smaller. So this whole row is out, ${left} cell${left > 1 ? 's' : ''} at once.`, `${v} ke left mein sab aur chhota hai. Poori row bahar, ek saath ${left} cell.`) });
+      if (big) c--; else r++;
+    }
+    const ok = r < m && c >= 0;
+    S.push({ s: scene(undefined, null, ok), v: { answer: ok }, l: ok ? 'hit' : 'none', c: ok ? 'g' : 'r', t: ok ? tr(`${x} is in the matrix`, `${x} matrix mein hai`) : tr(`${x} is not in the matrix`, `${x} matrix mein nahi hai`), m: ok ? tr('We looked at one cell per step and threw the rest away.', 'Har step mein ek cell dekha aur baaki hata diya.') : tr('We walked out of the matrix. Every row or column was thrown away for a good reason.', 'Hum matrix ke bahar aa gaye. Har row ya column sahi wajah se hataya gaya.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Look at every cell', 'Har cell dekho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Staircase from the corner', 'Corner se seedhi'), big: 'O(m + n)', grow: (n) => 2 * n, count: ({ g }) => g.length + g[0].length - 1 },
+  why: tr('We can go down at most m times and left at most n times.', 'Neeche zyada se zyada m baar aur left n baar ja sakte hain.'),
+});
+</script>
+</body>
+</html>

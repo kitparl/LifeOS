@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Product of Array Except Self · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Product of Array Except Self', time: 'O(n)', space: 'O(1)',
+  problem: tr('For each place: the product of all other numbers. No division.', 'Har place ke liye: baaki saare numbers ka product. Division nahi.'),
+  idea: {
+    title: tr('Everything on the left times everything on the right', 'Left ka sab guna right ka sab'),
+    story: tr('Stand at one number. All others are either on your left or on your right. So the answer is left product · right product. Walk once from left to right and note at each place the product of what you have passed. Then walk back from the right with a second running product, and multiply it in. Each walk only needs one number in the hand.', 'Ek number par khade ho. Baaki ya left mein ya right mein. To answer: left product · right product. Ek baar left se right chalo aur har place par likho jo peeche chhoda uska product. Phir right se wapas doosre running product ke saath, aur multiply karo. Har walk mein haath mein sirf ek number.'),
+    map: [[tr('First walk →', 'Pehla walk →'), tr('<b class="ta">product of the left</b>', '<b class="ta">left ka product</b>')], [tr('Second walk ←', 'Doosra walk ←'), tr('<b class="tb">times the right</b>', '<b class="tb">guna right</b>')], [tr('At the edge', 'Kinare par'), tr('<b class="ty">nothing there: 1</b>', '<b class="ty">kuch nahi: 1</b>')]],
+    trick: tr('Write first, <b>then</b> multiply the own number into the running product.', 'Pehle likho, <b>phir</b> apna number running product mein.'),
+    when: [tr('All except this one', 'Isko chhod kar sab'), tr('Left part and right part', 'Left hissa aur right hissa')],
+    trap: tr('total product divided by the number. A single <b>0</b> breaks it.', 'total product ko number se divide. Ek <b>0</b> aur sab toota.'),
+  },
+  legend: [['a', tr('Left product', 'Left product')], ['b', tr('Right product', 'Right product')], ['g', tr('Answer', 'Answer')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What do we write at this place?', 'Is place par kya likhein?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (2 to 7, −9 to 9)', 'Numbers (2 se 7, −9 se 9)'), value: '2, 3, 4, 5', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 2, 7, -9, 9) }; },
+  random() { return { nums: randList(rand(4, 6), rand(0, 2) ? 1 : -3, 5).join(', ') }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public int[] productExceptSelf(int[] nums) {
+    int n = nums.length;
+    int[] out = new int[n];
+    for (int i = 0, left = 1; i < n; i++) { //@first
+        out[i] = left;                    //@first
+        left *= nums[i];                  //@first
+    }
+    for (int i = n - 1, right = 1; i >= 0; i--) { //@second
+        out[i] *= right;                  //@second
+        right *= nums[i];                 //@second
+    }
+    return out;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 10.5, 1.7), z = (v) => v + 0, L = a.map((_, i) => z(a.slice(0, i).reduce((x, y) => x * y, 1))), R = a.map((_, i) => z(a.slice(i + 1).reduce((x, y) => x * y, 1))), ans = a.map((_, i) => z(L[i] * R[i])), box = { w: g - .18, h: .7, d: .5, top: false };
+    const scene = (k, ph, o = {}) => [...a.map((v, i) => Box(`v${i}`, X(i, n, g), 2.7, 0, v, i === k ? 'y' : ph === 1 && i < k ? 'a' : ph === 2 && i > k ? 'b' : 'n', box)), ...a.map((_, i) => (ph === 2 ? i <= n - 1 : i <= k) && Box(`o${i}`, X(i, n, g), .5, 0, o.end || (ph === 2 && i > k) || (ph === 2 && i === k && o.after) ? ans[i] : L[i], o.end || (ph === 2 && i > k) ? 'g' : 'a', { ...box, ...(ph === 1 && i === k ? { tell: true } : {}) })), ph === 2 && !o.end && Box('right', X(k, n, g), 1.6, 0, `× ${R[k]}`, 'b', { ...box, h: .6 }), ph === 2 && !o.end && Link('dn', 'right', `o${k}`, 'b', { bend: .01, flow: true }),
+      ph === 1 && k > 0 && Link('span', [X(0, n, g) - g * .4, 2.55, .3], [X(k - 1, n, g) + g * .4, 2.55, .3], 'a', { bend: .01, line: true }), ph === 1 && k > 0 && Link('dn', [X((k - 1) / 2, n, g), 2.5, .3], `o${k}`, 'a', { bend: .01 }), ph === 2 && k < n - 1 && !o.end && Link('span', [X(k + 1, n, g) - g * .4, 2.55, .3], [X(n - 1, n, g) + g * .4, 2.55, .3], 'b', { bend: .01, line: true })];
+    S.push({ s: scene(-1, 0), v: { n }, l: 'first', c: 'n', t: tr('Each place wants the product of the others', 'Har place ko baaki ka product chahiye'), m: tr('We collect it in two walks.', 'Do walks mein jodte hain.') });
+    a.forEach((v, i) => S.push({ s: scene(i, 1), v: { i, left: L[i] }, l: 'first', c: 'a', ...Pick(L[i], z(L[i] * v), i ? a[i - 1] : 0), q: tr(`What is the product of all numbers left of ${v}?`, `${v} ke left ke saare numbers ka product?`), t: i ? tr(`Left of place ${i}: ${L[i]}`, `Place ${i} ke left: ${L[i]}`) : tr('Nothing on the left: 1', 'Left mein kuch nahi: 1'), m: tr(`Then take ${v} along: ${z(L[i] * v)}.`, `Phir ${v} saath lo: ${z(L[i] * v)}.`) }));
+    for (let i = n - 1; i >= 0; i--) S.push({ s: scene(i, 2), v: { i, left: L[i], right: R[i], out: ans[i] }, e: `${chip(L[i], 'a')} × ${chip(R[i], 'b')} = ${chip(ans[i], 'g')}`, l: 'second', c: 'g', ...Pick(ans[i], z(ans[i] * a[i]), z(L[i] + R[i])), q: tr(`Left product ${L[i]}, right product ${R[i]}. What stays here?`, `Left product ${L[i]}, right product ${R[i]}. Yahan kya?`), t: tr(`Place ${i}: ${L[i]} · ${R[i]} = ${ans[i]}`, `Place ${i}: ${L[i]} · ${R[i]} = ${ans[i]} hua`), m: tr(`Then take ${a[i]} along: ${z(R[i] * a[i])}.`, `Phir ${a[i]} saath lo: ${z(R[i] * a[i])}.`) });
+    S.push({ s: scene(-1, 2, { end: true }), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('Two walks, no division', 'Do walks, koi division nahi'), m: tr('The output list itself held the left products.', 'Output list mein hi left products rakhe the.') });
+    return S;
+  },
+  unit: tr('multiplications', 'multiplications'),
+  slow: { name: tr('Multiply all others each time', 'Har baar baaki sab multiply'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * (a.length - 1) },
+  fast: { name: tr('Left walk and right walk', 'Left walk aur right walk'), big: 'O(n)', grow: (n) => 3 * n, count: ({ a }) => 3 * a.length },
+  why: tr('The running product carries all the work of the places before.', 'Running product pichhle places ka saara kaam saath le jata hai.'),
+});
+</script>
+</body>
+</html>

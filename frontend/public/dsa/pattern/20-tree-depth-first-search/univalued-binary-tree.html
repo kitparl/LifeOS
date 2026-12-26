@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Univalued Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Univalued Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Do all nodes of the tree have the same value?', 'Kya tree ke saare nodes ki value same hai?'),
+  idea: {
+    title: tr('Everybody in the same shirt?', 'Sabki shirt same?'),
+    story: tr('A team walks by and you want to know if all wear the same shirt. You look at the captain, the root, and remember the colour. Then you compare each player with it. The first different shirt decides it: no. There is no need to look at the others. Only if nobody was different is the answer yes.', 'Ek team guzar rahi hai aur dekhna hai sabki shirt same hai ya nahi. Captain, yani root, ko dekho aur rang yaad rakho. Phir har player ko usse compare karo. Pehli alag shirt hi faisla kar deti hai: nahi. Baaki dekhne ki zaroorat nahi. Koi alag na ho tabhi haan.'),
+    map: [[tr('The colour to match', 'Match karne wala rang'), '<b class="ty">root.val</b>'], [tr('A different shirt', 'Alag shirt'), '<b class="tr">return false</b>'], [tr('Nobody here', 'Yahan koi nahi'), '<b class="tg">return true</b>']],
+    trick: tr('An <b>empty place</b> cannot be wrong, so it answers true. That keeps the code short.', '<b>Khaali jagah</b> galat nahi ho sakti, isliye true. Isse code chhota rehta hai.'),
+    when: [tr('Is something true for all nodes?', 'Kya sab nodes ke liye sach hai?'), tr('One bad node decides', 'Ek galat node faisla karta hai')],
+    trap: tr('going on after the first <b>different</b> value. With && the rest is skipped by itself.', 'pehli <b>alag</b> value ke baad bhi chalna. && se baaki apne aap chhoot jata hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Same', 'Same')], ['r', tr('Different', 'Alag')]],
+  badge: (i) => ['ROOT', i.t[0].v],
+  ask: tr('Does the yellow node match the root?', 'Kya peela node root se match karta hai?'),
+  choices: [['Same', '', 'g'], ['Different', '', 'r']],
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '1, 1, 1, 1, 1, null, 2' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, 0, 99) }),
+  random() { const v = rand(1, 9), a = randTree(rand(5, 9), v, v).split(', '); if (Math.random() < .5) { const at = shuffle(times(a.length).filter((i) => i && a[i] !== 'null'))[0]; a[at] = String(v + 1); } return { root: a.join(', ') }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2000,
+  code: `
+boolean isUnivalTree(TreeNode root) {
+    return same(root, root.val);                 //@start,done
+}
+
+boolean same(TreeNode node, int val) {
+    if (node == null) return true;               //@none
+    if (node.val != val) return false;           //@bad
+    return same(node.left, val) && same(node.right, val); //@ok,none
+}`,
+  run({ t }) {
+    const S = [], ok = new Set(), v = t[0].v; let wrong = null;
+    const scene = (now) => BinaryTree(t, (n) => [n === now ? 'y' : ok.has(n) ? 'g' : n === wrong ? 'r' : 'n', { note: true, o: ok.has(n) || n === now || n === wrong ? 1 : .5, ...(n === now ? { told: n.v === v ? 'g' : 'r' } : {}) }], (n) => [n === now ? 'y' : 'm'], 1.25);
+    S.push({ s: scene(), v: { val: v }, l: 'start', c: 'n', t: tr(`The root says ${v}`, `Root kehta hai ${v}`), m: tr(`Every node must show ${v}, too.`, `Har node par ${v} hona chahiye.`) });
+    const go = (n) => {
+      if (!n) return true; const good = n.v === v;
+      S.push({ s: scene(n), v: { node: n.v, val: v }, e: `${chip(n.v, 'y')} ${good ? '=' : '≠'} ${chip(v, 'a')}`, l: good ? (n.left || n.right ? 'ok' : ['ok', 'none']) : 'bad', c: good ? 'g' : 'r', p: good ? 0 : 1, t: good ? tr(`${n.v} matches`, `${n.v} match karta hai`) : tr(`${n.v} is different: stop`, `${n.v} alag hai: ruko`), m: good ? n.left || n.right ? tr('Now its children, the left one first.', 'Ab iske children, pehle left.') : tr('A leaf. Its two empty places count as true.', 'Leaf hai. Do khaali jagah true ginti hain.') : tr('We do not look at the other nodes any more.', 'Baaki nodes ab nahi dekhte.') });
+      if (!good) { wrong = n; return false; } ok.add(n); return go(n.left) && go(n.right);
+    }; const all = go(t[0]);
+    S.push({ s: scene(), v: { answer: all }, l: 'done', c: all ? 'g' : 'r', t: all ? tr('Yes, all the same', 'Haan, sab same') : tr('No', 'Nahi'), m: all ? tr(`All ${t.length} nodes show ${v}.`, `Saare ${t.length} nodes par ${v} hai.`) : tr(`We needed ${ok.size + 1} of ${t.length} nodes to know it.`, `Yeh jaanne ke liye ${t.length} mein se ${ok.size + 1} nodes kaafi the.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Put all values into a set, count them', 'Saari values set mein, phir gino'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Stop at the first difference', 'Pehle farak par ruko'), big: 'O(n)', grow: (n) => n, count: (_, S) => S.length - 2 },
+  why: tr('In the worst case both look at all nodes. But this one can stop early and needs no set.', 'Sabse bure case mein dono sab dekhte hain. Par yeh jaldi ruk sakta hai aur set nahi chahiye.'),
+});
+</script>
+</body>
+</html>

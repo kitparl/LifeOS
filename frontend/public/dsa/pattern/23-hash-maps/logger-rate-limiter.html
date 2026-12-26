@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Logger Rate Limiter · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Logger Rate Limiter', time: 'O(1)', space: 'O(m)',
+  problem: tr('Print a message only if the same message was not printed in the last 10 seconds.', 'Message tabhi print karo jab wahi message pichle 10 seconds mein print na hua ho.'),
+  idea: {
+    title: tr('A stamp with an end date', 'Expiry wala stamp'),
+    story: tr('A bouncer lets each guest in, but then the guest is locked out for 10 seconds. The bouncer does not keep a diary of all visits. One line per guest is enough: "allowed again from second 11". When someone comes, compare the clock with this line. Too early? Go away, and the line stays as it is. In time? Come in, and the line gets a new number.', 'Bouncer guest ko andar jaane deta hai, phir 10 second tak uska aana band. Bouncer saari visits ki diary nahi rakhta. Har guest ki ek line kaafi: "second 11 se phir allowed". Koi aaye to ghadi ko line se compare karo. Jaldi? Wapas jao, line waisi hi. Time ho gaya? Andar aao, line mein naya number.'),
+    map: [[tr('Allowed again from', 'Phir allowed'), '<b class="ta">next.get(message)</b>'], [tr('Too early', 'Jaldi hai'), '<b class="tr">time &lt; next</b>'], [tr('Printed', 'Print hua'), '<b class="tg">next = time + 10</b>']],
+    trick: tr('Store the time from which it is <b>allowed again</b>. Then one comparison is enough.', '<b>Kab se phir allowed</b> yeh rakho. Phir ek comparison kaafi.'),
+    when: [tr('Not more than once per time', 'Ek time mein ek hi baar'), tr('One fact per key', 'Har key ki ek baat')],
+    trap: tr('moving the limit for a message that was <b>not</b> printed. The old limit must stay.', 'jo message <b>print nahi</b> hua uski limit badalna. Purani limit rehni chahiye.'),
+  },
+  legend: [['y', tr('Comes now', 'Abhi aaya')], ['g', tr('Printed', 'Print hua')], ['r', tr('Blocked', 'Roka gaya')]],
+  badge: () => ['PAUSE', '10 s'],
+  ask: tr('Do we print this message?', 'Kya yeh message print hoga?'),
+  choices: [['Print', '', 'g'], ['Block', tr('too early', 'jaldi hai'), 'r']],
+  inputs: [{ key: 'ops', label: tr('Calls: log time message (up to 10)', 'Calls: log time message (10 tak)'), value: 'log 1 hi, log 2 bye, log 3 hi, log 8 bye, log 11 hi, log 12 bye, log 15 hi', wide: true }],
+  parse(r) { const q = calls(r.ops, 10, { log: [(v) => int(v, 'Time', 0, 999999), (v) => letters(v, 'Message', 1, 10, /^[!-~]+$/)] }); if (q.some((x, i) => i && x[1] < q[i - 1][1])) throw bad('The times must not go back.', 'Time peeche nahi jaa sakta.'); if (new Set(q.map((x) => x[2])).size > 5) throw bad('Use at most 5 different messages.', 'Zyada se zyada 5 alag messages.'); return { q }; },
+  random() { let t = rand(0, 3); return { ops: times(8, () => { t += rand(0, 5); return `log ${t} ${['hi', 'bye', 'ok'][rand(0, 2)]}`; }).join(', ') }; },
+  cam: { yaw: -.1, pitch: .5 }, pace: 2300,
+  code: `
+class Logger {
+    Map<String, Integer> next = new HashMap<>(); //@init
+
+    public boolean shouldPrintMessage(int timestamp, String message) {
+        if (timestamp < next.getOrDefault(message, 0)) //@check
+            return false;                        //@block
+        next.put(message, timestamp + 10);       //@print
+        return true;                             //@print
+    }
+}`,
+  run({ q }) {
+    const S = [], names = [...new Set(q.map((x) => x[2]))], next = new Map(), res = [], first = q[0][1], last = q.at(-1)[1], lo = first, hi = Math.max(last, first + 12) + 2, span = hi - lo, px = (t) => -4 + ((t - lo) / span) * 9.2, dz = Math.min(1, 3.4 / names.length), z = (m) => -1.8 + names.indexOf(m) * dz, done = [];
+    const scene = (now) => [
+      ...names.flatMap((m) => [Tile(`l${m}`, .6, z(m), 9.6, dz - .16, 'n'), Text(`n${m}`, -5.3, .1, z(m), m, 'm', { size: .4, w: .8 }), next.has(m) && next.get(m) > (now ? now[1] : 0) && Box(`b${m}`, (px(next.get(m) - 10) + Math.min(5.3, px(next.get(m)))) / 2, 0, z(m), null, 'r', { w: Math.max(.2, Math.min(5.3, px(next.get(m))) - px(next.get(m) - 10)), h: .06, d: dz - .3, o: .55, note: true })]),
+      ...done.map(([, t, m, ok], i) => Ball(`e${i}`, px(t), .06, z(m), t, ok ? 'g' : 'r', { w: .56, h: .56, d: .56, note: true })), now && Ball(`e${done.length}`, px(now[1]), .06, z(now[2]), now[1], 'y', { w: .62, h: .62, d: .62, note: true }),
+      ...Dict('d', 'NEXT TIME', [...next].map(([m, t]) => [m, t, 'a', now && now[2] === m ? { c: 'y' } : {}]), { z: 2.5, x: 1, most: 5, w: 1.3 }),
+    ];
+    S.push({ s: scene(), v: { messages: 0 }, l: 'init', c: 'n', t: tr('One lane per message', 'Har message ki ek lane'), m: tr('A red stretch means: blocked during this time.', 'Laal hissa matlab: is waqt block.') });
+    for (const x of q) {
+      const [, t, m] = x, n = next.get(m), ok = n === undefined || t >= n;
+      S.push({ s: scene(x), v: { time: t, message: m, next: n ?? '–' }, e: n === undefined ? '' : `${chip(t, 'y')} ${ok ? '≥' : '&lt;'} ${chip(n, 'a')}`, l: ok ? ['check', 'print'] : ['check', 'block'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${t}: "${m}" is printed`, `${t}: "${m}" print hua`) : tr(`${t}: "${m}" is blocked`, `${t}: "${m}" roka gaya`), m: ok ? tr(`${n === undefined ? 'It comes for the first time.' : `It was allowed again from ${n}.`} Next time not before ${t + 10}.`, `${n === undefined ? 'Pehli baar aaya hai.' : `${n} se phir allowed tha.`} Agli baar ${t + 10} se pehle nahi.`) : tr(`It is allowed again from ${n}. The limit does not move.`, `${n} se phir allowed hoga. Limit nahi badalti.`) }); if (ok) next.set(m, t + 10); done.push([...x, ok]); res.push(ok);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr(`${res.filter(Boolean).length} of ${res.length} were printed`, `${res.length} mein se ${res.filter(Boolean).length} print hue`), m: tr('One number per message was all we kept.', 'Har message ka bas ek number rakha.') });
+    return S;
+  },
+  unit: tr('old messages looked at', 'purane messages dekhe'),
+  slow: { name: tr('Search the diary of all prints', 'Saare prints ki diary dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ q }) => (q.length * (q.length + 1)) / 2 },
+  fast: { name: tr('One line per message', 'Har message ki ek line'), big: 'O(1)', grow: () => 1, count: ({ q }) => q.length },
+  why: tr('The diary grows with every message, the map only with new ones.', 'Diary har message se badhti hai, map sirf naye se.'),
+});
+</script>
+</body>
+</html>

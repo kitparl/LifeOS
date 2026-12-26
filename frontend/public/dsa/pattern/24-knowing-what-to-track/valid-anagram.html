@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Valid Anagram · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Valid Anagram', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can you get the second word by only changing the order of the letters of the first?', 'Kya pehle word ke letters ka sirf order badalkar doosra word banta hai?'),
+  idea: {
+    title: tr('Letter tiles on a table', 'Table par letter tiles'),
+    story: tr('Lay the first word out with letter tiles, and pile equal letters up. Now spell the second word with exactly these tiles: for each letter take one from its pile. If a pile is empty, you are stuck, so it is no anagram. If you get to the end and no tile is left over, both words are made of the same tiles. The order never mattered.', 'Pehla word letter tiles se banao aur same letters ka dher lagao. Ab inhi tiles se doosra word likho: har letter ke liye uske dher se ek tile lo. Dher khaali ho to atak gaye, anagram nahi. End tak pahunch gaye aur ek bhi tile nahi bacha, to dono words same tiles se bane. Order kabhi matter nahi karta.'),
+    map: [[tr('A pile', 'Ek dher'), '<b class="ta">count[letter]</b>'], [tr('First word', 'Pehla word'), '<b class="tg">+1</b>'], [tr('Second word', 'Doosra word'), '<b class="tr">−1</b>']],
+    trick: tr('Compare the <b>lengths first</b>. Then no tile can be left over at the end.', 'Pehle <b>length compare</b> karo. Phir end mein koi tile bach nahi sakta.'),
+    when: [tr('Same letters, other order', 'Same letters, alag order'), tr('Only the number of each letter counts', 'Sirf har letter ki ginti matter karti')],
+    trap: tr('a <b>set</b> is not enough: "aab" and "abb" have the same letters, but not equally often.', '<b>set</b> kaafi nahi: "aab" aur "abb" mein same letters, par ginti alag.'),
+  },
+  legend: [['a', tr('Tiles left', 'Bache tiles')], ['y', tr('Letter needed', 'Chahiye')], ['r', tr('Pile is empty', 'Dher khaali')]],
+  badge: (i) => ['LENGTHS', `${i.s.length} / ${i.t.length}`],
+  ask: tr('Is a tile of this letter left?', 'Kya is letter ka tile bacha hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 's', label: tr('First word (up to 12)', 'Pehla word (12 tak)'), value: 'anagram' }, { key: 't', label: tr('Second word (up to 12)', 'Doosra word (12 tak)'), value: 'nagaram' }],
+  parse: (r) => ({ s: letters(r.s, 'First word', 1, 12), t: letters(r.t, 'Second word', 1, 12) }),
+  random() { const w = ['listen', 'banana', 'planet', 'cheater', 'noon'][rand(0, 4)], m = shuffle([...w]); if (Math.random() < .4) m[rand(0, m.length - 1)] = 'x'; return { s: w, t: m.join('') }; },
+  cam: { yaw: -.08, pitch: .28 }, pace: 1800,
+  code: `
+boolean isAnagram(String s, String t) {
+    if (s.length() != t.length()) return false;  //@size
+    int[] count = new int[26];                   //@lay
+    for (char c : s.toCharArray()) count[c - 'a']++; //@lay
+    for (char c : t.toCharArray())               //@take
+        if (--count[c - 'a'] < 0) return false;  //@empty
+    return true;                                 //@done
+}`,
+  run({ s, t }) {
+    const S = [], left = countOf(s), n = t.length, g = fit(n, 11, 1.05); let k = 0, broke = -1; const same = s.length === t.length;
+    const scene = (i) => [
+      ...Tally('c', left, (c, j) => [i !== undefined && c === t[i] && j < 0 ? 'y' : j < 0 ? 'n' : 'a', i !== undefined && c === t[i] && j === left.get(c) - 1 && j >= 0 ? { told: 'g' } : {}], { y: 1.2, z: -.6, most: Math.max(...countOf(s).values()) }), Text('A', -5.4, 1.35, -.6, s, 'a', { size: .34, w: 1.4 }),
+      ...[...t].map((c, j) => Box(`t${j}`, X(j, n, g), 0, 1.4, c, j < k ? 'g' : j === i ? 'y' : j === broke ? 'r' : 'n', { w: g - .14, h: .6, d: .6, top: false, o: i !== undefined && j > i ? .55 : 1, ...(j === i ? { told: left.get(t[i]) ? 'g' : 'r' } : {}) })),
+      i !== undefined && left.get(t[i]) && Go('go', `c${t[i]}_${left.get(t[i]) - 1}`, `t${i}`, 'g', { bend: .2 }),
+    ];
+    S.push({ s: scene(), v: { s: s.length, t: t.length }, l: same ? ['size', 'lay'] : 'size', c: same ? 'n' : 'r', t: same ? tr('The first word gives the tiles', 'Pehla word tiles deta hai') : tr('Different lengths', 'Length alag'), m: same ? tr('Equal letters lie on the same pile.', 'Same letters ek hi dher par.') : tr(`${s.length} and ${t.length} letters: that can never fit.`, `${s.length} aur ${t.length} letters: kabhi fit nahi.`) });
+    if (same) for (let i = 0; i < n; i++) { const c = t[i], q = left.get(c) || 0; S.push({ s: scene(i), v: { letter: c, left: Math.max(0, q - 1) }, l: q ? 'take' : ['take', 'empty'], c: q ? 'g' : 'r', p: q ? 0 : 1, t: q ? tr(`Take one ${c}`, `Ek ${c} lo`) : tr(`No ${c} left`, `${c} nahi bacha`), m: q ? tr(`${q - 1} of them left on the pile.`, `Dher par ${q - 1} bache.`) : left.has(c) ? tr(`The second word needs more ${c} than the first has.`, `Doosre word ko pehle se zyada ${c} chahiye.`) : tr(`The first word has no ${c} at all.`, `Pehle word mein ${c} hai hi nahi.`) }); if (!q) { broke = i; break; } left.set(c, q - 1); k = i + 1; }
+    const ok = same && broke < 0; S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : same ? 'empty' : 'size', c: ok ? 'g' : 'r', t: ok ? tr('Yes, an anagram', 'Haan, anagram hai') : tr('No anagram', 'Anagram nahi'), m: ok ? tr('All tiles are used, none is left over.', 'Saare tiles use hue, koi nahi bacha.') : same ? tr('One missing tile is enough.', 'Ek tile ki kami kaafi hai.') : tr('We did not even have to look at the letters.', 'Letters dekhne ki zaroorat hi nahi padi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort both words', 'Dono words sort'), big: 'O(n log n)', grow: (n) => 2 * n * Math.log2(n + 1), count: ({ s, t }) => Math.round(s.length * Math.log2(s.length + 1) + t.length * Math.log2(t.length + 1)) },
+  fast: { name: tr('Count the letters', 'Letters gino'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s, t }) => s.length + t.length },
+  why: tr('26 counters are enough, however long the words are.', '26 counters kaafi hain, words kitne bhi lambe hon.'),
+});
+</script>
+</body>
+</html>

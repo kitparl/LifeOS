@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Car Fleet · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Car Fleet', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Cars drive to a target on a road with one lane. Nobody can overtake. How many groups arrive?', 'Cars ek lane wali road par target jaati hain. Koi overtake nahi kar sakta. Kitne groups pahunchte hain?'),
+  idea: {
+    title: tr('Stuck behind a slow truck', 'Dheeme truck ke peeche fanse'),
+    story: tr('Imagine each car alone on the road and work out when it would arrive. Now begin with the car nearest to the target. The car behind it would arrive earlier, or at the same time? Impossible to pass, so it gets stuck and both arrive together. It would arrive later? Then it never catches up, and starts a new group. Only the slowest arrival in front of you matters.', 'Socho har car road par akeli hai, aur nikalo kab pahunchegi. Ab target ke sabse paas wali car se shuru karo. Peeche wali pehle ya usi waqt pahunchti? Overtake nahi ho sakta, to phans gayi, dono saath. Baad mein pahunchti? To kabhi pakdegi nahi, naya group. Sirf tumhare aage ka sabse late time matter karta hai.'),
+    map: [[tr('Time if alone', 'Akele ka time'), '<b class="ty">(target - pos) / speed</b>'], [tr('Slowest time in front', 'Aage ka sabse late time'), '<b class="ta">stack.peek()</b>'], [tr('Arrives later', 'Baad mein pahunchti'), tr('<b class="tg">new fleet</b>', '<b class="tg">naya fleet</b>')]],
+    trick: tr('Forget where and when they meet. <b>Compare only arrival times</b>, from the front to the back.', 'Kahan aur kab milte hain bhool jao. <b>Sirf pahunchne ka time</b> compare karo, aage se peeche.'),
+    when: [tr('Nobody can overtake', 'Koi overtake nahi kar sakta'), tr('The slowest one decides', 'Sabse dheema tay karta hai'), tr('Sort first, then one walk', 'Pehle sort, phir ek chakkar')],
+    trap: tr('dividing <b>whole numbers</b>. 7 / 2 would be 3, and two different times look equal.', '<b>poore numbers</b> divide karna. 7 / 2 = 3 ho jayega, aur do alag time same lagenge.'),
+  },
+  legend: [['y', tr('Car now', 'Abhi ki car')], ['a', tr('Fleet', 'Fleet')], ['b', tr('Next fleet', 'Agla fleet')]],
+  badge: (i) => ['TARGET', i.target],
+  ask: tr('Does the yellow car catch the fleet in front?', 'Kya peeli car aage wale fleet ko pakadti hai?'),
+  choices: [[tr('Yes, it joins', 'Haan, jud jati hai'), tr('not later', 'baad mein nahi'), 'a'], [tr('No, a new fleet', 'Nahi, naya fleet'), tr('later', 'baad mein'), 'g']],
+  inputs: [{ key: 'target', label: tr('Target', 'Target'), value: '12' }, { key: 'position', label: tr('Positions (1 to 7, all different)', 'Positions (1 se 7, sab alag)'), value: '10, 8, 0, 5, 3' }, { key: 'speed', label: tr('Speeds', 'Speeds'), value: '2, 4, 1, 1, 3' }],
+  parse(r) { const target = int(r.target, 'target', 1, 1000000), p = ints(r.position, 'position', 1, 7, 0, target - 1), v = ints(r.speed, 'speed', 1, 7, 1, 1000000); if (p.length !== v.length || new Set(p).size < p.length) throw bad('Give one speed per car and only different positions.', 'Har car ki ek speed do, aur positions sab alag.'); return { target, p, v }; },
+  random() { const target = rand(12, 20), n = rand(4, 6); return { target: String(target), position: shuffle(times(target)).slice(0, n).join(', '), speed: randList(n, 1, 5).join(', ') }; },
+  cam: { yaw: -.1, pitch: .42 }, pace: 2500,
+  code: `
+int carFleet(int target, int[] position, int[] speed) {
+    int n = position.length;
+    Integer[] cars = new Integer[n];             //@sort
+    for (int i = 0; i < n; i++) cars[i] = i;     //@sort
+    Arrays.sort(cars, (a, b) -> position[b] - position[a]); //@sort
+    Deque<Double> fleets = new ArrayDeque<>();   //@sort
+    for (int i : cars) {
+        double time = (double) (target - position[i]) //@join,fresh
+                      / speed[i];                //@join,fresh
+        if (fleets.isEmpty() || time > fleets.peek()) //@join,fresh
+            fleets.push(time);                   //@fresh
+    }
+    return fleets.size();                        //@done
+}`,
+  run({ target, p, v }) {
+    const S = [], n = p.length, W = 10, ord = times(n).sort((a, b) => p[b] - p[a]), time = p.map((x, i) => (target - x) / v[i]), nice = (t) => String(+t.toFixed(1)), x = (q) => -W / 2 + (q / target) * W, slow = Math.max(...time), fleet = Array(n).fill(null), fl = [], H = (i) => .4 + (time[i] / slow) * 1.9, sep = []; 
+    ord.forEach((c, k) => { const px = x(p[c]), prev = k ? sep[ord[k - 1]] : W; sep[c] = Math.min(px, prev - .72); }); const shift = Math.max(0, -W / 2 - Math.min(...sep)) / 2;
+    const scene = (now, o = {}) => [
+      Tile('road', 0, 1.6, W + 1.4, .9, 'n'), Box('goal', W / 2 + .75, 0, 1.6, null, 'g', { w: .12, h: 1.2, d: 1, note: true }), Text('gt', W / 2 + .75, 1.35, 1.6, target, 'g', { size: .36 }),
+      ...p.map((q, i) => { const c = i === now ? 'y' : fleet[i] != null ? 'ab'[fleet[i] % 2] : 'n', k = fleet[i], home = o.arrive && k != null ? W / 2 + .3 - k * 1.9 - fl[k].indexOf(i) * .3 : sep[i] + shift; return Box(`c${i}`, home, .1, 1.6, o.arrive ? null : p[i], c, { w: .62, h: .42, d: .6, note: true, sub: o.arrive ? null : `v${v[i]}` }); }),
+      ...p.flatMap((q, i) => [Box(`t${i}`, sep[i] + shift, 0, -.6, nice(time[i]), i === now ? 'y' : fleet[i] != null ? 'ab'[fleet[i] % 2] : 'n', { w: .62, h: H(i), d: .6, o: fleet[i] != null && fl[fleet[i]][0] !== i ? .4 : 1 })]),
+      o.lead != null && Link('cmp', `t${now}`, `t${o.lead}`, 'y', { bend: .6, tell: true, flow: true }), Text('tt', -W / 2 - 1.1, .3, -.6, 'TIME', 'm', { size: .32, w: 1 }), Text('ct', -W / 2 - 1.1, .1, 1.6, 'CARS', 'm', { size: .32, w: 1 }),
+    ];
+    S.push({ s: scene(), v: { cars: n }, l: 'sort', c: 'n', t: tr('How long would each car need alone?', 'Akele har car ko kitna time lagega?'), m: tr('The towers show it: distance to the target divided by speed. We go from the target to the back.', 'Towers dikhate hain: target tak ki doori ÷ speed. Target se peeche ki taraf jaate hain.') });
+    ord.forEach((c) => {
+      const lead = fl.length ? fl.at(-1)[0] : null, join = lead != null && time[c] <= time[lead];
+      S.push({ s: scene(c, { lead }), v: { position: p[c], speed: v[c], fleets: fl.length + (join ? 0 : 1) }, e: `(${target} − ${p[c]}) / ${v[c]} = ${chip(nice(time[c]), 'y')}`, l: join ? 'join' : 'fresh', c: join ? 'a' : 'g', ...(lead == null ? { ch: [] } : { p: join ? 0 : 1 }), t: join ? tr(`The car at ${p[c]} joins the fleet`, `${p[c]} wali car fleet mein`) : tr(`The car at ${p[c]} leads fleet ${fl.length + 1}`, `${p[c]} wali car fleet ${fl.length + 1} ki leader`), m: lead == null ? tr('It is nearest to the target. Nobody can slow it down.', 'Yeh target ke sabse paas hai. Ise koi nahi rok sakta.') : join ? tr(`Alone it needs ${nice(time[c])}, the fleet in front needs ${nice(time[lead])}. So it catches up and gets stuck.`, `Akele ${nice(time[c])} lagte, aage wale fleet ko ${nice(time[lead])}. To pakad leti hai aur phans jati hai.`) : tr(`It needs ${nice(time[c])}, longer than ${nice(time[lead])} in front. It never catches up.`, `Ise ${nice(time[c])} lagte hain, aage ${nice(time[lead])} se zyada. Kabhi nahi pakdegi.`) });
+      if (join) { fl.at(-1).push(c); fleet[c] = fl.length - 1; } else { fleet[c] = fl.length; fl.push([c]); }
+    });
+    S.push({ s: scene(null, { arrive: true }), v: { answer: fl.length }, l: 'done', c: 'g', t: tr(`${fl.length} fleet${fl.length > 1 ? 's' : ''} arrive${fl.length > 1 ? '' : 's'}`, `${fl.length} fleet pahunche`), m: tr('Each fleet drives as slowly as the car in front of it.', 'Har fleet apni sabse aage wali car jitni dheemi chalti hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Compare each car with all in front', 'Har car ko aage ki sabse compare'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ p: { length: n } }) => (n * (n + 1)) / 2 },
+  fast: { name: tr('Sort, then one walk', 'Sort, phir ek chakkar'), big: 'O(n log n)', grow: (n) => n * Math.log2(n), count: ({ p: { length: n } }) => n + Math.round(n * Math.log2(n)) },
+  why: tr('After sorting, only the last fleet has to be compared, because it is the slowest so far.', 'Sort ke baad sirf aakhri fleet se compare karna hai, kyunki ab tak wahi sabse dheema hai.'),
+});
+</script>
+</body>
+</html>

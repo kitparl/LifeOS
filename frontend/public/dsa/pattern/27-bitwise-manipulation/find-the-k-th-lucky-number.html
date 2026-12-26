@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find The K-th Lucky Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find The K-th Lucky Number', time: 'O(log k)', space: 'O(log k)',
+  problem: tr('Lucky numbers contain only 4 and 7: 4, 7, 44, 47, 74, … Give the k-th one.', 'Lucky numbers mein sirf 4 aur 7: 4, 7, 44, 47, 74, … k-wa batao.'),
+  idea: {
+    title: tr('Left is 4, right is 7', 'Left matlab 4, right matlab 7'),
+    story: tr('At each fork you can go left and write 4, or right and write 7. So all lucky numbers hang in a tree, and read row by row they are in order. Now number the nodes of the tree: the root is 1, below it 2 and 3, then 4 to 7. In binary the number of a node is exactly its way: after the first 1, a 0 means left and a 1 means right. The k-th lucky number is node k + 1, since the root is empty.', 'Har mod par left jao aur 4 likho, ya right jao aur 7. To saare lucky numbers ek tree mein, aur row by row order mein. Ab nodes ko number do: root 1, neeche 2 aur 3, phir 4 se 7. Binary mein node ka number exactly uska raasta hai: pehle 1 ke baad 0 matlab left, 1 matlab right. k-wa lucky number node k + 1 hai, kyunki root khaali.'),
+    map: [[tr('Number of the node', 'Node ka number'), '<b class="ty">k + 1</b>'], [tr('First 1 = root', 'Pehla 1 = root'), tr('<b class="tr">cut it off</b>', '<b class="tr">hata do</b>')], ['0 / 1', '<b class="tg">4 / 7</b>']],
+    trick: tr('Two digits to choose from: that is <b>binary in disguise</b>.', 'Chunne ko do digits: yeh <b>chhupi hui binary</b> hai.'),
+    when: [tr('k-th word of two letters', 'Do letters ka k-wa word'), tr('Position in a full binary tree', 'Full binary tree mein jagah')],
+    trap: tr('writing <b>k</b> itself in binary. 4 and 44 would both become 0, so take k + 1.', 'seedha <b>k</b> ko binary likhna. 4 aur 44 dono 0 ho jate, isliye k + 1.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('The way', 'Raasta')], ['a', tr('Node number', 'Node number')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which digit comes next?', 'Agla digit kaunsa?'),
+  inputs: [{ key: 'k', label: 'k (1 – 30)', value: '11' }],
+  parse(r) { return { k: int(r.k, 'k', 1, 30) }; },
+  random() { return { k: String(rand(4, 30)) }; },
+  cam: { yaw: -.05, pitch: .16 }, pace: 2300,
+  code: `
+public String kthLuckyNumber(int k) {
+    String way = Integer.toBinaryString(k + 1); //@binary
+    return way.substring(1)               //@cut
+              .replace('0', '4')          //@digit
+              .replace('1', '7');         //@digit
+}`,
+  run({ k }) {
+    const S = [], id = k + 1, bits = id.toString(2), L = bits.length - 1, g = 11.4 / 2 ** L, dy = Math.min(1, 3.1 / L), lucky = (m) => m.toString(2).slice(1).replace(/0/g, '4').replace(/1/g, '7'), pos = (m) => { const d = m.toString(2).length - 1, i = m - 2 ** d; return [((i + .5) / 2 ** d - .5) * 11.4, 1.35 + (L - d) * dy]; };
+    const nodes = times(2 ** (L + 1) - 1, (i) => i + 1), wide = (m) => Math.min(1.25, 11.4 / 2 ** (m.toString(2).length - 1) - .08);
+    const scene = (d, o = {}) => { const at = parseInt(bits.slice(0, d + 1), 2), path = (m) => bits.startsWith(m.toString(2)) && m.toString(2).length <= d + 1; return [
+      ...nodes.flatMap((m) => { const [x, y] = pos(m), next = o.ask && m === parseInt(bits.slice(0, d + 2), 2); return [Box(`t${m}`, x, y, 0, m === 1 ? 'start' : o.num ? m : lucky(m), path(m) ? (m === at ? 'y' : 'g') : o.num ? 'a' : 'n', { w: wide(m), h: Math.min(.5, dy - .3), d: .4, top: false, o: path(m) || o.num || d < 0 ? 1 : .45, ...(next ? { told: 'y' } : {}) }), m > 1 && Link(`e${m}`, `t${m >> 1}`, `t${m}`, path(m) ? 'g' : 'm', { line: true })]; }),
+      ...[...bits].map((b, i) => Box(`b${i}`, X(i, bits.length, 1), .05, 1.6, b, i === 0 ? 'r' : i === d + 1 && o.ask ? 'y' : i <= d ? 'g' : 'n', { w: .85, h: .6, d: .5, top: false, o: i === 0 && d >= 0 && !o.num ? .3 : 1 })), Text('bt', X(0, bits.length, 1) - 1.5, .2, 1.6, `${id} =`, 'm', { size: .4 }),
+    ]; };
+    S.push({ s: scene(-1), v: { k }, l: 'binary', c: 'n', t: tr('All lucky numbers in a tree', 'Saare lucky numbers ek tree mein'), m: tr('Going left adds a 4, going right a 7. Row by row they are sorted by size.', 'Left jana 4 jodta hai, right 7. Row by row size ke order mein.') });
+    S.push({ s: scene(-1, { num: true }), v: { k, node: id }, e: `${chip(k, 'y')} + 1 = ${chip(id, 'a')}`, l: 'binary', c: 'a', ...Pick(k + 1, k, k + 2), q: tr(`The root has number 1 and is empty. Which node holds lucky number ${k}?`, `Root ka number 1 aur khaali hai. Lucky number ${k} kis node mein?`), t: tr(`Count the nodes: we need number ${id}`, `Nodes gino: number ${id} chahiye`), m: tr(`The root is one extra, so k + 1. In binary: ${bits}.`, `Root ek extra, to k + 1. Binary mein: ${bits}.`) });
+    S.push({ s: scene(0), v: { node: id, binary: bits }, l: 'cut', c: 'r', ch: [], t: tr('The first 1 is the root', 'Pehla 1 root hai'), m: tr('Every node number begins with it. It tells nothing about the way, so cut it off.', 'Har node ka number isi se shuru. Raaste ke baare mein kuch nahi batata, to hatao.') });
+    for (let d = 0; d < L; d++) { const b = bits[d + 1], so = lucky(parseInt(bits.slice(0, d + 2), 2)); S.push({ s: scene(d, { ask: true }), v: { bit: b, number: so }, e: `${chip(b, 'y')} → ${chip(b === '0' ? 4 : 7, 'g')}`, l: 'digit', c: 'g', ch: [['4'], ['7']], p: +b, t: b === '0' ? tr(`0: go left, write 4 → ${so}`, `0: left jao, 4 likho → ${so}`) : tr(`1: go right, write 7 → ${so}`, `1: right jao, 7 likho → ${so}`), m: d === L - 1 ? tr('This was the last bit, we have arrived.', 'Yeh aakhri bit tha, pahunch gaye.') : tr(`${L - d - 1} more bit${L - d - 1 > 1 ? 's' : ''} to read.`, `${L - d - 1} bit aur padhne hain.`) }); }
+    S.push({ s: scene(L), v: { answer: lucky(id) }, l: 'digit', c: 'g', t: tr(`Lucky number ${k} is ${lucky(id)}`, `Lucky number ${k} hai ${lucky(id)}`), m: tr('No need to list the ones before it.', 'Pehle walon ki list banani nahi padi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('List them one by one', 'Ek ek karke likho'), big: 'O(k)', grow: (n) => n, count: ({ k }) => k },
+  fast: { name: tr('Binary of k + 1', 'k + 1 ki binary'), big: 'O(log k)', grow: (n) => Math.log2(n) + 1, count: ({ k }) => (k + 1).toString(2).length },
+  why: tr('Even for k = 1,000,000,000 only 29 digits are written.', 'k = 1,000,000,000 par bhi sirf 29 digits.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hamming Distance · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Hamming Distance', time: 'O(ones)', space: 'O(1)',
+  problem: tr('Write x and y in binary. At how many places are they different?', 'x aur y binary mein likho. Kitni jagah alag hain?'),
+  idea: {
+    title: tr('Find the differences', 'Farak dhoondo'),
+    story: tr('Two pictures with small differences lie on top of each other. If you hold them against the light, only the differences shine. That is what XOR does: equal gives 0, different gives 1. Then just count the shining places. And you need not visit the dark ones: x &amp; (x − 1) wipes away the lowest shining place, so each round removes exactly one.', 'Do pictures mein chhote farak, ek ke upar ek. Light ke saamne pakdo to sirf farak chamakte hain. XOR yahi karta hai: same se 0, alag se 1. Phir bas chamakti jagahein gino. Andheri jagah par jaana bhi nahi: x &amp; (x − 1) sabse neeche ki chamakti jagah mita deta hai, to har round mein exactly ek.'),
+    map: [[tr('Only the differences', 'Sirf farak'), '<b class="ty">d = x ^ y</b>'], [tr('Wipe one away', 'Ek mitao'), '<b class="tr">d &amp;= d − 1</b>'], [tr('How many rounds', 'Kitne rounds'), '<b class="tg">count</b>']],
+    trick: tr('As many rounds as there are <b>differences</b>, not 32.', 'Jitne <b>farak</b> utne rounds, 32 nahi.'),
+    when: [tr('Compare bit patterns', 'Bit patterns compare karna'), tr('Count the ones of a number', 'Number ke ones ginna')],
+    trap: tr('taking the <b>difference x − y</b>. 8 and 7 differ by 1, but at four places.', '<b>x − y</b> lena. 8 aur 7 ka farak 1, par chaar jagah alag.'),
+  },
+  legend: [['a', 'x'], ['b', 'y'], ['y', tr('Different', 'Alag')]],
+  badge: (i) => ['x, y', `${i.x}, ${i.y}`],
+  ask: tr('How many ones are left in d?', 'd mein kitne ones bache?'),
+  inputs: [{ key: 'x', label: 'x (0 – 255)', value: '45' }, { key: 'y', label: 'y (0 – 255)', value: '23' }],
+  parse(r) { return { x: int(r.x, 'x', 0, 255), y: int(r.y, 'y', 0, 255) }; },
+  random() { return { x: String(rand(0, 127)), y: String(rand(0, 127)) }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2300,
+  code: `
+public int hammingDistance(int x, int y) {
+    int d = x ^ y, count = 0;             //@xor
+    while (d != 0) {
+        d &= d - 1;   // wipe lowest 1    //@wipe
+        count++;                          //@wipe
+    }
+    return count;                         //@done
+}`,
+  run({ x, y }) {
+    const S = [], w = Math.max(3, Math.max(x, y).toString(2).length), g = fit(w, 8.4, 1.05), D = x ^ y, bx = (p) => X(w - 1 - p, w, g); let d = D, count = 0; const ones = (v) => bitsOf(v, w).filter(Boolean).length;
+    const scene = (o = {}) => [...Bits('x', x, w, { y: 3, gap: g, tone: 'a', label: 'x', worth: true }), ...Bits('y', y, w, { y: 2, gap: g, tone: 'b', label: 'y' }), ...(o.d ? Bits('d', d, w, { y: .6, gap: g, tone: 'y', label: 'd', draw: (p) => (o.fresh ? { tell: true } : p === o.low ? { told: 'r' } : {}) }) : []), ...(o.d && !o.fresh ? times(count, (i) => Box(`k${i}`, X(i, Math.max(1, ones(D)), 1), 0, 2.1, i + 1, 'g', { w: .8, h: .45, d: .5, top: false })) : []), ...(o.fresh ? bitsOf(D, w).flatMap((b, i) => (b ? [Link(`l${i}`, [bx(w - 1 - i), 1.95, 0], [bx(w - 1 - i), 1.3, 0], 'y', { tell: true })] : [])) : [])];
+    S.push({ s: scene(), v: { x, y }, l: 'xor', c: 'n', t: tr('Two rows of lamps', 'Lamps ki do rows'), m: tr(`${x} is ${x.toString(2)}, ${y} is ${y.toString(2)}.`, `${x} matlab ${x.toString(2)}, aur ${y} matlab ${y.toString(2)}.`) });
+    S.push({ s: scene({ d: true, fresh: true }), v: { d: D }, e: `${chip(x, 'a')} ^ ${chip(y, 'b')} = ${chip(D, 'y')}`, l: 'xor', c: 'y', ...Pick(ones(D), ones(D) + 1, ones(D) ? ones(D) - 1 : 2), q: tr('At how many places will XOR give a 1?', 'XOR kitni jagah 1 dega?'), t: tr('XOR: only the differences shine', 'XOR: sirf farak chamakte hain'), m: tr(`Equal lamps give 0, different ones give 1. Here ${ones(D)}.`, `Same lamps 0 dete hain, alag 1. Yahan ${ones(D)}.`) });
+    while (d) { const low = Math.log2(d & -d), next = d & (d - 1), left = ones(next); S.push({ s: scene({ d: true, low }), v: { d: `${d} → ${next}`, count: count + 1 }, e: `${chip(d, 'y')} & ${chip(d - 1)} = ${chip(next, 'g')}`, l: 'wipe', c: 'r', ...Pick(left, left + 1, left ? left - 1 : 2), t: tr(`Wipe away lamp ${2 ** low}: count ${count + 1}`, `Lamp ${2 ** low} mitao: count ${count + 1}`), m: tr(`Always the lowest one that shines. ${left ? `${left} left.` : 'Now everything is dark.'}`, `Hamesha sabse neeche wala. ${left ? `${left} bache.` : 'Ab sab andhera.'}`) }); d = next; count++; }
+    S.push({ s: scene({ d: true }), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} place${count === 1 ? '' : 's'} differ`, `${count} jagah alag`), m: count ? tr(`${count} round${count > 1 ? 's' : ''}, one for each difference.`, `${count} rounds, har farak ka ek.`) : tr('Both numbers are the same.', 'Dono number same hain.') });
+    return S;
+  },
+  unit: tr('rounds', 'rounds'),
+  slow: { name: tr('Look at all 32 places', 'Saari 32 jagah dekho'), big: 'O(32)', grow: () => 32, count: () => 32 },
+  fast: { name: tr('Only the ones', 'Sirf ones'), big: 'O(ones)', grow: () => 16, count: ({ x, y }) => Math.max(1, (x ^ y).toString(2).replace(/0/g, '').length) },
+  why: tr('Never more than 32 rounds, and mostly far fewer.', '32 rounds se zyada kabhi nahi, aksar bahut kam.'),
+});
+</script>
+</body>
+</html>

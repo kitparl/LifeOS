@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Implement Queue using Stacks · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Implement Queue using Stacks', time: 'O(1) amortised', space: 'O(n)',
+  problem: tr('Build a queue (first in, first out), but you may use only stacks (last in, first out).', 'Queue banao (pehle aaya, pehle gaya), par sirf stacks use kar sakte ho (aakhri aaya, pehle gaya).'),
+  idea: {
+    title: tr('Turn the pile over', 'Pile palat do'),
+    story: tr('On a pile of plates the first plate lies at the very bottom. Bad! But take the plates one by one and put them on a second pile. Now everything is upside down, and the first plate is on top. So new plates go on pile IN. Whoever wants a plate takes it from pile OUT. Only when OUT is empty, turn the whole IN pile over. Not earlier, or the order gets mixed up.', 'Plates ki pile mein pehli plate sabse neeche hoti hai. Bura! Par plates ek ek karke doosri pile par rakho. Ab sab ulta hai, aur pehli plate upar. To nayi plates IN pile par. Jise plate chahiye woh OUT pile se le. Sirf jab OUT khaali ho tab poori IN pile palto. Pehle nahi, warna order bigad jayega.'),
+    map: [[tr('New ones arrive', 'Naye aate hain'), '<b class="ta">in.push(x)</b>'], [tr('Oldest one leaves', 'Sabse purana jata hai'), '<b class="tg">out.pop()</b>'], [tr('OUT is empty', 'OUT khaali hai'), tr('<b class="ty">pour IN over</b>', '<b class="ty">IN ko palto</b>')]],
+    trick: tr('Each plate is moved <b>only once</b> from IN to OUT. So an expensive pour pays for many cheap pops.', 'Har plate IN se OUT <b>sirf ek baar</b> jati hai. Ek mehnga palatna kai saste pops ka kaam karta hai.'),
+    when: [tr('Turn an order around', 'Order ulta karna'), tr('Cost shared over many calls', 'Kharcha kai calls mein bantna'), tr('Two simple parts make a new one', 'Do simple cheezon se nayi cheez')],
+    trap: tr('pouring back after each pop. Then <b>every single call</b> costs n moves.', 'har pop ke baad wapas palatna. Phir <b>har ek call</b> n moves leti hai.'),
+  },
+  legend: [['a', 'IN'], ['g', 'OUT'], ['y', tr('Oldest', 'Sabse purana')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('What happens in this call?', 'Is call mein kya hota hai?'),
+  choices: [[tr('Put on IN', 'IN par rakho'), 'push', 'a'], [tr('OUT is empty: pour', 'OUT khaali: palto'), 'IN → OUT', 'y'], [tr('Use the top of OUT', 'OUT ka top lo'), '', 'g'], [tr('Only look: empty?', 'Sirf dekho: khaali?'), '', 'n']],
+  inputs: [{ key: 'ops', label: tr('Calls: push x, pop, peek, empty (up to 12)', 'Calls: push x, pop, peek, empty (12 tak)'), value: 'push 4, push 7, push 2, peek, pop, push 9, pop, pop, pop, empty' }],
+  parse(r) { const q = calls(r.ops, 12, { push: [(v) => int(v, 'x', 1, 99)], pop: [], peek: [], empty: [] }); let n = 0; for (const [o] of q) { if (o === 'push') n++; else if (o !== 'empty' && !n) throw bad(`${o} needs at least one number in the queue.`, `${o} ke liye queue mein kam se kam ek number chahiye.`); else if (o === 'pop') n--; } if (n > 7) throw bad('At most 7 numbers may wait at the end.', 'End mein zyada se zyada 7 numbers.'); return { q }; },
+  random() { const out = []; let n = 0; times(rand(8, 11), () => { const o = !n || (n < 6 && Math.random() < .45) ? 'push' : ['pop', 'pop', 'peek', 'empty'][rand(0, 3)]; if (o === 'push') { n++; out.push(`push ${rand(1, 9)}`); } else { if (o === 'pop') n--; out.push(o); } }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.1, pitch: .4 }, pace: 2200,
+  code: `
+class MyQueue {
+    Deque<Integer> in = new ArrayDeque<>();   //@init
+    Deque<Integer> out = new ArrayDeque<>();  //@init
+
+    public void push(int x) {
+        in.push(x);                           //@push
+    }
+    public int pop() {
+        peek();                               //@take
+        return out.pop();                     //@take
+    }
+    public int peek() {
+        if (out.isEmpty())                    //@pour
+            while (!in.isEmpty())             //@pour
+                out.push(in.pop());           //@pour
+        return out.peek();                    //@look
+    }
+    public boolean empty() {
+        return in.isEmpty() && out.isEmpty(); //@empty
+    }
+}`,
+  run({ q }) {
+    const S = [], a = [], b = [], res = []; let id = 0;
+    const scene = (o = {}) => { const oldest = b.length ? b.at(-1) : a[0]; const one = (p) => [`v${p[1]}`, p[0], p === oldest ? 'y' : a.includes(p) ? 'a' : 'g']; return [
+      ...Pile('A', 'IN', a.map(one), { x: -2.3, most: 6, w: 1.5 }), ...Pile('B', 'OUT', b.map(one), { x: 2.3, most: 6, w: 1.5 }), o.fresh && Box(`v${o.fresh[1]}`, -5, 0, .8, o.fresh[0], 'n', { w: 1.3, h: .5, d: .8, top: false }), o.pour && Go('pour', [-1.3, 1.6, -.6], [1.3, .7, -.6], 'y', { bend: 1 }), o.out && Go('leave', `v${b.at(-1)[1]}`, [5, .3, .8], 'g'),
+      ...Replies(res),
+    ]; };
+    S.push({ s: scene(), v: { 'in': 0, out: 0 }, l: 'init', c: 'n', t: tr('Two empty piles', 'Do khaali piles'), m: tr('IN takes the new numbers, OUT gives the old ones away.', 'IN naye numbers leta hai, OUT purane deta hai.') });
+    for (const [o, x] of q) {
+      if (o === 'push') { const p = [x, id++]; S.push({ s: scene({ fresh: p }), v: { call: `push(${x})`, 'in': a.length + 1, out: b.length }, l: 'push', c: 'a', p: 0, t: tr(`push(${x}) goes on IN`, `push(${x}) IN par`), m: b.length ? tr('OUT stays as it is. The numbers there are older and leave first.', 'OUT waisa hi rehta hai. Wahan ke numbers purane hain, pehle jayenge.') : tr('Just one move. We do not think about the order yet.', 'Bas ek move. Order ki chinta abhi nahi.') }); a.push(p); continue; }
+      if (o === 'empty') { const e = !a.length && !b.length; S.push({ s: scene(), v: { call: 'empty()', result: e }, l: 'empty', c: 'n', p: 3, t: tr(`empty() is ${e}`, `empty() = ${e}`), m: e ? tr('Both piles are empty.', 'Dono piles khaali hain.') : tr('A number may lie in either pile, so we look at both.', 'Number kisi bhi pile mein ho sakta hai, isliye dono dekhte hain.') }); res.push(e); continue; }
+      if (!b.length) { S.push({ s: scene({ pour: true }), v: { call: `${o}()`, moves: a.length }, l: 'pour', c: 'y', p: 1, t: tr(`Pour ${a.length} number${a.length > 1 ? 's' : ''} over`, `${a.length} number palto`), m: tr(`OUT is empty. Turning IN over brings the oldest one, ${a[0][0]}, to the top.`, `OUT khaali hai. IN ko palatne se sabse purana, ${a[0][0]}, upar aa jata hai.`) }); while (a.length) b.push(a.pop()); }
+      const v = b.at(-1)[0]; S.push({ s: scene({ out: o === 'pop' }), v: { call: `${o}()`, result: v }, l: o === 'pop' ? 'take' : 'look', c: 'g', p: 2, t: tr(`${o}() gives ${v}`, `${o}() deta hai ${v}`), m: o === 'pop' ? tr('The top of OUT is the oldest number of all. It leaves.', 'OUT ka top sabse purana number hai. Woh jata hai.') : tr('We only look at the top of OUT. It stays there.', 'OUT ka top sirf dekhte hain. Woh wahin rehta hai.') }); if (o === 'pop') b.pop(); res.push(v);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('First in, first out', 'Pehle aaya, pehle gaya'), m: tr('The numbers left in the same order in which they came.', 'Numbers usi order mein gaye jisme aaye the.') });
+    return S;
+  },
+  unit: tr('moves of numbers', 'numbers ke moves'),
+  slow: { name: tr('Pour there and back each time', 'Har baar palto aur wapas'), big: tr('O(n) per pop', 'O(n) har pop'), grow: (n) => n * n, count({ q }) { let n = 0, k = 0; for (const [o] of q) { if (o === 'push') { n++; k++; } else if (o !== 'empty') { k += 2 * n; if (o === 'pop') n--; } } return k; } },
+  fast: { name: tr('Pour only when OUT is empty', 'Sirf OUT khaali ho tab palto'), big: tr('O(1) amortised', 'O(1) amortised'), grow: (n) => 3 * n, count: ({ q }) => q.filter(([o]) => o === 'push').length * 2 + q.filter(([o]) => o === 'pop').length },
+  why: tr('Each number makes at most three moves in its life: onto IN, over to OUT, and away.', 'Har number zindagi mein zyada se zyada teen moves karta hai: IN par, OUT par, aur bahar.'),
+});
+</script>
+</body>
+</html>

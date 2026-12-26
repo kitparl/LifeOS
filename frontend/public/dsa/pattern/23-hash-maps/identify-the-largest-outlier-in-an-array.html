@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Identify the Largest Outlier in an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Identify the Largest Outlier in an Array', time: 'O(n)', space: 'O(n)',
+  problem: tr('The list holds special numbers, one number that is their sum, and one outlier. Which is the largest possible outlier?', 'List mein special numbers, ek unka sum, aur ek outlier hai. Sabse bada possible outlier kaunsa?'),
+  idea: {
+    title: tr('Take one out, weigh the rest', 'Ek nikalo, baaki tolo'),
+    story: tr('Take a number out as the outlier. What stays is the special numbers plus their sum. Put it on a scale: the special numbers on one side weigh exactly as much as the sum on the other. So the rest must be two equal halves, and one of the halves is a single number of the list. So for each candidate: rest is even? Is half of it somewhere else in the list? Then it can be the outlier.', 'Ek number outlier samajh kar nikalo. Bache special numbers aur unka sum. Taraazu par rakho: ek taraf special numbers utne hi bhaari jitna doosri taraf sum. To baaki do barabar halves hain, aur ek half list ka ek hi number hai. Har candidate ke liye: baaki even hai? Uska aadha list mein kahin aur hai? To yeh outlier ho sakta hai.'),
+    map: [[tr('Weight of the rest', 'Baaki ka weight'), '<b class="ta">total − x</b>'], [tr('One side of the scale', 'Taraazu ki ek side'), '<b class="ty">rest / 2</b>'], [tr('Somewhere else in the list', 'List mein kahin aur'), '<b class="tg">count.get(half)</b>']],
+    trick: tr('specials + sum = <b>2 · sum</b>. This turns a search for groups into one look.', 'specials + sum = <b>2 · sum</b>. Group dhoondna ek nazar ban jata hai.'),
+    when: [tr('One part is the sum of the others', 'Ek hissa baaki ka sum'), tr('One element does not belong', 'Ek element bahar ka')],
+    trap: tr('if half is <b>x itself</b>, the number must be in the list twice.', 'half <b>khud x</b> ho to number list mein do baar chahiye.'),
+  },
+  legend: [['y', tr('Taken out', 'Nikala hua')], ['g', tr('The sum', 'Sum')], ['a', tr('Special numbers', 'Special numbers')]],
+  badge: (i) => ['TOTAL', i.a.reduce((s, x) => s + x, 0)],
+  ask: tr('Can this number be the outlier?', 'Kya yeh number outlier ho sakta hai?'),
+  choices: [['Yes', '', 'g'], ['Rest is odd', '', 'r'], ['Half is missing', '', 'n']],
+  inputs: [{ key: 'nums', label: tr('Numbers (3 to 10)', 'Numbers (3 se 10)'), value: '-2, -1, -3, -6, 4, 3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 3, 10, -1000, 1000), t = a.reduce((s, x) => s + x, 0); if (!a.some((x, i) => (t - x) % 2 === 0 && a.some((y, j) => j !== i && y * 2 === t - x))) throw bad('This list has no possible outlier. Try "Random".', 'Is list mein koi outlier nahi ban sakta. "Random" try karo.'); return { a }; },
+  random() { const s = times(rand(2, 4), () => rand(1, 9)); return { nums: shuffle([...s, s.reduce((p, q) => p + q, 0), rand(1, 20)]).join(', ') }; },
+  cam: { yaw: -.08, pitch: .26 }, pace: 2600,
+  code: `
+int getLargestOutlier(int[] nums) {
+    int total = 0, best = Integer.MIN_VALUE;     //@init
+    Map<Integer, Integer> count = new HashMap<>(); //@init
+    for (int x : nums) {                         //@init
+        total += x;                              //@init
+        count.merge(x, 1, Integer::sum);         //@init
+    }
+    for (int x : nums) {
+        int rest = total - x;                    //@take
+        if (rest % 2 != 0) continue;             //@odd
+        int half = rest / 2;                     //@half
+        int need = half == x ? 2 : 1;            //@half
+        if (count.getOrDefault(half, 0) >= need) //@half
+            best = Math.max(best, x);            //@best
+    }
+    return best;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.25), T = a.reduce((s, x) => s + x, 0), can = new Set(); let best = null;
+    const scene = (i, end) => { const rest = i === undefined ? 0 : T - a[i], half = rest / 2, h = i === undefined ? -1 : a.findIndex((y, j) => j !== i && y * 2 === rest), sp = h < 0 ? [] : a.map((_, j) => j).filter((j) => j !== i && j !== h), low = a.map((_, j) => j).filter((j) => j !== i), lg = fit(sp.length, 5.4, .95); return [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), j === i ? 3 : 2.5, -.6, v, j === i ? 'y' : end && v === best ? 'g' : 'n', { w: g - .16, h: .6, d: .6, top: false, o: end && v !== best ? .6 : 1, ...(h >= 0 && j === h ? { told: 'g' } : sp.includes(j) ? { told: 'a' } : {}) })),
+      i !== undefined && Text('r', 0, 1.75, -.3, `REST ${T} − ${a[i] < 0 ? `(${a[i]})` : a[i]} = ${rest}`, 'y', { size: .42, w: 5 }),
+      ...(i === undefined ? [] : [Box('beam', 0, .62, 1, '', 'n', { w: 9, h: .1, d: .5 }), Box('post', 0, 0, 1, '', 'n', { w: .22, h: .6, d: .4 })]),
+      ...(h >= 0 ? [Box('hs', -2.6, .74, 1, a[h], 'g', { w: 1.3, h: .65, d: .6, top: false, tell: true }), ...sp.map((j, q) => Box(`sp${j}`, 2.4 + X(q, sp.length, lg), .74, 1, a[j], 'a', { w: lg - .1, h: .65, d: .6, top: false, tell: true, note: true }))] : i !== undefined ? [Text('q1', -2.6, .85, 1, rest % 2 ? '½ ?' : `${half} ?`, 'r', { size: .5, w: 1.4, tell: true }), Text('q2', 2.4, .85, 1, rest % 2 ? '½ ?' : `${half}`, 'm', { size: .5, w: 1.4, tell: true })] : []),
+      Text('b', 0, 0, 2.5, `BEST ${best ?? '–'}`, 'g', { size: .4, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { total: T }, l: 'init', c: 'n', t: tr(`All together weigh ${T}`, `Sabka total ${T}`), m: tr('Now each number is taken out once.', 'Ab har number ek baar nikaalte hain.') });
+    a.forEach((x, i) => { const rest = T - x, odd = rest % 2 !== 0, half = rest / 2, ok = !odd && a.some((y, j) => j !== i && y === half), more = ok && (best === null || x > best); const s = scene(i); if (more) best = x; if (ok) can.add(x); S.push({ s, v: { x, rest, best: best ?? '–' }, l: odd ? ['take', 'odd'] : ok ? ['take', 'half', 'best'] : ['take', 'half'], c: ok ? 'g' : 'r', p: ok ? 0 : odd ? 1 : 2, t: ok ? tr(`${x} can be the outlier`, `${x} outlier ho sakta hai`) : odd ? tr(`${rest} cannot be halved`, `${rest} aadha nahi hota`) : tr(`There is no other ${half}`, `Doosra ${half} nahi hai`), m: ok ? tr(`Rest ${rest}: ${half} is the sum, the other ${n - 2} numbers make ${half} too.${more ? ' New best.' : ` The best stays ${best}.`}`, `Baaki ${rest}: ${half} sum hai, baaki ${n - 2} numbers bhi ${half}.${more ? ' Naya best.' : ` Best ${best} hi.`}`) : odd ? tr('The two sides would not be equal.', 'Dono side barabar nahi honge.') : half === x ? tr(`${x} itself is out already.`, `${x} khud to nikal chuka hai.`) : tr(`Half of ${rest} is ${half}, and that is not in the list.`, `${rest} ka aadha ${half}, jo list mein nahi.`) }); });
+    S.push({ s: scene(undefined, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The largest outlier is ${best}`, `Sabse bada outlier ${best}`), m: tr(`Possible: ${[...can].join(', ')}.`, `Possible the: ${[...can].join(', ')}.`) });
+    return S;
+  },
+  unit: tr('looks', 'nazar'),
+  slow: { name: tr('Try each pair (outlier, sum)', 'Har jodi (outlier, sum) try'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * (a.length - 1) },
+  fast: { name: tr('Half in the map', 'Half map mein'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('Even the slow way needs the total, or it would be n³.', 'Slow tarike ko bhi total chahiye, warna n³ hota.'),
+});
+</script>
+</body>
+</html>

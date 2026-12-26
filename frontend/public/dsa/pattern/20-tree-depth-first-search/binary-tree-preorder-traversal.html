@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Preorder Traversal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Preorder Traversal', time: 'O(n)', space: 'O(h)',
+  problem: tr('List all nodes: first the node, then its left side, then its right side.', 'Saare nodes likho: pehle node, phir uska left side, phir right side.'),
+  idea: {
+    title: tr('A pile of tasks on your desk', 'Desk par kaamon ki pile'),
+    story: tr('On your desk is a pile of notes, each with the name of a node. You always take the top one and write the name down. Then you put its children on the pile. But in which order? You want the left one next, so it must lie on top. So first put the right child, then the left one. Everything on the left will be done before the right one is seen again.', 'Desk par notes ki pile hai, har note par ek node ka naam. Hamesha sabse upar wala lo aur naam likho. Phir uske children pile par rakho. Kis order mein? Left agla chahiye, to woh upar hona chahiye. Isliye pehle right child, phir left. Right wale ki baari left ka sab kuch hone ke baad aayegi.'),
+    map: [[tr('Next node', 'Agla node'), '<b class="ty">stack.pop()</b>'], [tr('First onto the pile', 'Pile par pehle'), '<b class="tb">right</b>'], [tr('Then, on top', 'Phir, upar'), '<b class="ta">left</b>']],
+    trick: tr('A stack turns the order around. So push what you want <b>last</b> first.', 'Stack order ulta karta hai. Isliye jo <b>baad mein</b> chahiye use pehle push karo.'),
+    when: [tr('Walk a tree without recursion', 'Bina recursion tree chalna'), tr('Parent before children', 'Children se pehle parent'), tr('Copy or print a tree', 'Tree copy ya print')],
+    trap: tr('pushing <b>left first</b>. Then the right side comes out before the left one.', '<b>pehle left</b> push karna. Phir right side left se pehle nikalti hai.'),
+  },
+  legend: [['y', tr('Taken now', 'Abhi liya')], ['a', tr('On the pile', 'Pile par')], ['g', tr('Written', 'Likh diya')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Which node do we take now?', 'Ab kaunsa node lenge?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 9 nodes)', 'Tree, level by level (1 se 9 nodes)'), value: '1, 2, 3, 4, 5, null, 8' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 9, -100, 100) }),
+  random: () => ({ root: randTree(rand(5, 8), 1, 20) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2300,
+  code: `
+List<Integer> preorderTraversal(TreeNode root) {
+    List<Integer> out = new ArrayList<>();       //@init
+    Deque<TreeNode> stack = new ArrayDeque<>();  //@init
+    if (root != null) stack.push(root);          //@init
+    while (!stack.isEmpty()) {
+        TreeNode node = stack.pop();             //@take
+        out.add(node.val);                       //@take
+        if (node.right != null) stack.push(node.right); //@right
+        if (node.left != null) stack.push(node.left); //@left
+    }
+    return out;                                  //@done
+}`,
+  run({ t }) {
+    const S = [], st = [t[0]], out = [], n = t.length, g = fit(n, 9.5, 1.1);
+    const scene = (now) => [
+      ...BinaryTree(t, (q) => [out.includes(q) ? 'g' : st.includes(q) ? 'a' : 'n', { note: true, o: out.includes(q) ? .6 : 1, ...(q === now ? { told: 'y' } : {}) }], (q) => (q.up === now ? ['y', { flow: true, tell: true }] : ['m']), 1.15, { x: -1, y: .3 }),
+      ...Pile('p', 'STACK', st.map((q) => [`p${q.id}`, q.v, 'a', q === now ? { told: 'y' } : {}]), { x: 5.2, z: 0, w: 1.2, most: 5 }),
+      ...times(n).map((i) => Tile(`t${i}`, -1 + X(i, n, g), 2, g - .1, .8, 'g')), ...out.map((q, i) => Box(`o${q.id}`, -1 + X(i, n, g), 0, 2, q.v, 'g', { w: g - .16, h: .42, d: .6, top: false, note: true })),
+    ];
+    S.push({ s: scene(), v: { stack: t[0].v }, l: 'init', c: 'n', t: tr('Only the root lies on the pile', 'Pile par sirf root hai'), m: tr('We always take the top note, write it down and put its children on the pile.', 'Hamesha upar wala note lo, likho, aur uske children pile par rakho.') });
+    while (st.length) {
+      const q = st.at(-1), s = scene(q), kids = [q.right, q.left].filter(Boolean), others = st.slice(0, -1).reverse().map((x) => x.v); st.pop(); st.push(...kids);
+      S.push({ s, v: { node: q.v, stack: st.map((x) => x.v).join(' ') || '–' }, l: ['take', ...(q.right ? ['right'] : []), ...(q.left ? ['left'] : [])], c: 'g', ...Pick(q.v, ...others, q.left?.v), t: tr(`Take ${q.v}`, `${q.v} lo`), m: kids.length === 2 ? tr(`First ${q.right.v} goes onto the pile, then ${q.left.v} on top of it.`, `Pehle ${q.right.v} pile par jata hai, phir ${q.left.v} uske upar.`) : kids.length ? tr(`It has one child: ${kids[0].v} goes on top.`, `Ek child hai: ${kids[0].v} upar jata hai.`) : st.length ? tr(`No children. Next will be ${st.at(-1).v}, which has waited.`, `Children nahi. Agla ${st.at(-1).v} hoga, jo wait kar raha tha.`) : tr('No children, and the pile is empty.', 'Children nahi, aur pile khaali.') });
+      out.push(q);
+    }
+    S.push({ s: scene(), v: { answer: `[${out.map((q) => q.v).join(', ')}]` }, l: 'done', c: 'g', t: tr('The pile is empty', 'Pile khaali hai'), m: tr('Each parent stands before all its children.', 'Har parent apne saare children se pehle hai.') });
+    return S;
+  },
+  unit: tr('nodes on the pile at once', 'pile par ek saath nodes'),
+  slow: { name: tr('Queue all nodes, sort later', 'Saare nodes rakho, baad mein sort'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Pile of tasks', 'Kaamon ki pile'), big: 'O(h)', grow: (n) => Math.log2(n + 1) + 1, count: ({ t }) => { const st = [t[0]]; let k = 1; while (st.length) { const q = st.pop(); st.push(...[q.right, q.left].filter(Boolean)); k = Math.max(k, st.length); } return k; } },
+  why: tr('The time is O(n) in both cases. The pile holds only what still waits beside the way.', 'Time dono mein O(n). Pile mein sirf woh hai jo raaste ke side mein wait karta hai.'),
+});
+</script>
+</body>
+</html>

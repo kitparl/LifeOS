@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Add to Array-Form of Integer · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Add to Array-Form of Integer', time: 'O(n + log k)', space: 'O(n)',
+  problem: tr('A long number is given as an array of digits. Add the normal number k.', 'Lamba number digits ke array mein diya hai. Normal number k jodo.'),
+  idea: {
+    title: tr('Let k itself be the carry', 'k ko hi carry bana lo'),
+    story: tr('You could split k into digits first and add as in school. But there is a nicer way: throw all of k onto the last digit. 0 + 34 = 34: write 4, and the remaining 3 is what goes on to the next column. That is just a carry, only sometimes larger than 1. So you need no second array and no separate carry. Go on until the digits and k are used up.', 'k ko pehle digits mein tod kar school jaisa jod sakte ho. Par ek behtar tareeka: poora k last digit par daal do. 0 + 34 = 34: 4 likho, bacha 3 agle column mein jata hai. Yeh bas carry hai, kabhi 1 se bada. To na doosra array, na alag carry. Chalo jab tak digits aur k khatam na hon.'),
+    map: [[tr('Throw it on', 'Upar daalo'), '<b class="ty">k += num[i]</b>'], [tr('Write down', 'Likho'), '<b class="tg">k % 10</b>'], [tr('Goes on', 'Aage jata hai'), '<b class="tp">k /= 10</b>']],
+    trick: tr('A carry may be <b>any size</b>. Nothing says it must be 1.', 'Carry <b>kisi bhi size</b> ka ho sakta hai. 1 hona zaroori nahi.'),
+    when: [tr('Array number plus small number', 'Array number plus chhota number'), tr('Save the second array', 'Doosra array bachana')],
+    trap: tr('stopping when the array ends. If <b>k is not 0</b> yet, more digits come in front.', 'array khatam hote hi rukna. <b>k abhi 0 nahi</b> to aage aur digits aayenge.'),
+  },
+  legend: [['p', tr('k, moves to the left', 'k, left jata hai')], ['y', tr('This digit', 'Yeh digit')], ['g', tr('Result', 'Result')]],
+  badge: (i) => ['k', i.k],
+  ask: tr('Which digit do we write down?', 'Kaunsa digit likhenge?'),
+  inputs: [{ key: 'num', label: tr('Digits (1 to 8)', 'Digits (1 se 8)'), value: '2, 7, 4' }, { key: 'k', label: tr('k (1 to 10000)', 'k (1 se 10000)'), value: '181' }],
+  parse(r) { const d = ints(r.num, 'Digits', 1, 8, 0, 9); if (d.length > 1 && !d[0]) throw bad('The first digit cannot be 0.', 'Pehla digit 0 nahi ho sakta.'); return { d, k: int(r.k, 'k', 1, 10000) }; },
+  random() { return { num: times(rand(1, 5), (i) => rand(i ? 0 : 1, 9)).join(', '), k: String([rand(1, 99), rand(100, 9999)][rand(0, 1)]) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2300,
+  code: `
+public List<Integer> addToArrayForm(int[] num, int k) {
+    LinkedList<Integer> out = new LinkedList<>();
+    for (int i = num.length - 1; i >= 0 || k > 0; i--) { //@loop
+        if (i >= 0) k += num[i];          //@add
+        out.addFirst(k % 10);             //@write
+        k /= 10;                          //@next
+    }
+    return out;                           //@done
+}`,
+  run({ d, k: k0 }) {
+    const S = [], n = d.length; let k = k0, len = 0; { let t = k0; for (let i = n - 1; i >= 0 || t > 0; i--) { t = Math.floor((t + (d[i] ?? 0)) / 10); len++; } }
+    const w = len + 1, g = fit(w, 9, 1.15), at = (p) => X(w - 1 - p, w, g);
+    const scene = (o = {}) => { const { now = -1, out = [], k: kk, p = now } = o; return [...Digits('d', d, { width: w, gap: g, y: 1.8, tone: 'a', label: 'num', draw: (q) => (q === now ? { c: 'y' } : q < now || o.end ? { o: .4 } : {}) }), ...Digits('r', out, { width: w, gap: g, y: .4, tone: 'g', draw: (q) => (q === now ? { tell: true } : {}) }), kk > 0 && Box('k', at(p), 3.3, 0, kk, 'p', { w: Math.max(g - .15, String(kk).length * .3 + .35), h: .7, d: .6, top: false }), kk > 0 && now >= 0 && Link('fall', 'k', now < n ? `d${now}` : [at(now), 1.1, 0], 'p', { bend: .01, flow: true })]; };
+    S.push({ s: scene({ k, p: 0 }), v: { num: d.join(''), k }, l: 'loop', c: 'n', t: tr('k waits above the last digit', 'k last digit ke upar khada hai'), m: tr('We do not split it. All of it goes onto the last digit.', 'Isse todte nahi. Poora last digit par jata hai.') });
+    let out = [];
+    for (let p = 0; p < n || k > 0; p++) { const v = d[n - 1 - p], was = k, sum = k + (v ?? 0); out = [sum % 10, ...out]; k = Math.floor(sum / 10); S.push({ s: scene({ now: p, out, k: was }), v: { sum, write: sum % 10, k }, e: `${chip(was, 'p')} + ${chip(v ?? '–', 'y')} = ${sum}`, l: v === undefined ? ['write', 'next'] : ['add', 'write', 'next'], c: 'g', ...Pick(sum % 10, sum > 9 ? Math.floor(sum / 10) % 10 : (sum + 1) % 10, (sum + 9) % 10), t: v === undefined ? tr(`No digit left: write ${sum % 10} of ${sum}`, `Digit khatam: ${sum} ka ${sum % 10} likho`) : tr(`${was} + ${v} = ${sum}: write ${sum % 10}`, `${was} + ${v} = ${sum}: ${sum % 10} likho`), m: k ? tr(`The remaining ${k} moves on to the next column.`, `Bacha ${k} agle column mein jata hai.`) : tr('Nothing remains for the next column.', 'Agle column ke liye kuch nahi bacha.') }); }
+    S.push({ s: scene({ out, end: true }), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${d.join('')} + ${k0} = ${out.join('')}`, `${d.join('')} + ${k0} = ${out.join('')} hua`), m: tr('One variable was the number, the carry and the counter.', 'Ek hi variable number bhi tha, carry bhi.') });
+    return S;
+  },
+  unit: tr('columns', 'columns'),
+  slow: { name: tr('Add one, k times', 'k baar ek jodo'), big: 'O(k · n)', grow: (n) => 1000 * n, count: ({ d, k }) => k * d.length },
+  fast: { name: tr('k as the carry', 'k hi carry'), big: 'O(n)', grow: (n) => n + 4, count: ({ d, k }) => Math.max(d.length, String(k).length) },
+  why: tr('Each column makes k ten times smaller, then only a small carry is left.', 'Har column k ko das guna chhota karta hai, phir sirf chhota carry.'),
+});
+</script>
+</body>
+</html>

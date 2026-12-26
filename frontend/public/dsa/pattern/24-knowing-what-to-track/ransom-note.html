@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ransom Note · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Ransom Note', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Can you cut all letters of the note out of the magazine? Each letter can be cut out only once.', 'Kya note ke saare letters magazine se kaat sakte ho? Har letter ek hi baar.'),
+  idea: {
+    title: tr('Scissors and glue', 'Kainchi aur glue'),
+    story: tr('As in an old crime film: the note is glued together from letters of a magazine. First you sort the cut out letters into small trays, one for each kind. Then you write the note: for each letter you reach into its tray. If the tray is empty, the note cannot be finished. It does not matter if letters are left over, the magazine may be much longer.', 'Purani crime film jaisa: note magazine ke letters chipka kar banta hai. Pehle kate hue letters chhoti trays mein rakho, har kind ki ek. Phir note likho: har letter ke liye uski tray mein haath daalo. Tray khaali to note poora nahi hoga. Letters bach jaayein to koi baat nahi, magazine bahut lambi ho sakti hai.'),
+    map: [[tr('A tray', 'Ek tray'), '<b class="ta">count[c]</b>'], [tr('Take one out', 'Ek nikalo'), '<b class="tg">−−count[c]</b>'], [tr('Tray was empty', 'Tray khaali thi'), '<b class="tr">&lt; 0 → false</b>']],
+    trick: tr('Count the <b>magazine</b> (what you have), then walk over the <b>note</b> (what you need).', '<b>Magazine</b> gino (jo hai), phir <b>note</b> par chalo (jo chahiye).'),
+    when: [tr('Do I have enough of everything?', 'Kya sab kuch kaafi hai?'), tr('Leftovers are fine', 'Bachna theek hai')],
+    trap: tr('having the letter <b>once</b> is not enough if you need it twice.', 'letter <b>ek baar</b> hona kaafi nahi agar do baar chahiye.'),
+  },
+  legend: [['a', tr('Magazine', 'Magazine')], ['y', tr('Needed now', 'Abhi chahiye')], ['g', tr('Glued', 'Chipkaya')]],
+  badge: (i) => ['NOTE', i.a],
+  ask: tr('Is this letter still in a tray?', 'Kya yeh letter tray mein bacha hai?'),
+  choices: [['Yes', tr('glue it', 'chipkao'), 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'ransomNote', label: tr('Note (up to 10)', 'Note (10 tak)'), value: 'hello' }, { key: 'magazine', label: tr('Magazine (up to 18)', 'Magazine (18 tak)'), value: 'worldpeacehelp' }],
+  parse: (r) => ({ a: letters(r.ransomNote, 'Note', 1, 10), b: letters(r.magazine, 'Magazine', 1, 18) }),
+  random() { const m = shuffle([...'giveusthemoneynow'].slice(0, rand(12, 17))), a = shuffle(m).slice(0, rand(4, 6)); if (Math.random() < .5) a[a.length - 1] = a[0]; return { ransomNote: a.join(''), magazine: m.join('') }; },
+  cam: { yaw: -.1, pitch: .5 }, pace: 1900,
+  code: `
+boolean canConstruct(String ransomNote, String magazine) {
+    int[] count = new int[26];                   //@sort
+    for (char c : magazine.toCharArray())        //@sort
+        count[c - 'a']++;                        //@sort
+    for (char c : ransomNote.toCharArray())      //@need
+        if (--count[c - 'a'] < 0) return false;  //@empty
+    return true;                                 //@done
+}`,
+  run({ a, b }) {
+    const S = [], kinds = [...new Set(b)].sort(), g = fit(kinds.length, 11.6, 1.05), trays = new Map(kinds.map((k) => [k, []])); [...b].forEach((c, i) => trays.get(c).push(i)); const n = a.length, ng = fit(n, 10, 1.05), glued = []; let broke = -1; const deep = Math.max(...[...trays.values()].map((l) => l.length)), dz = Math.min(.85, 3 / deep);
+    const scene = (i) => { const l = i === undefined ? null : trays.get(a[i]), take = l?.at(-1); return [
+      ...kinds.map((k, q) => Tile(`t${k}`, X(q, kinds.length, g), -1.2, g - .08, deep * dz + .2, 'n', i !== undefined && k === a[i] ? { told: l.length ? 'g' : 'r' } : {})),
+      ...kinds.flatMap((k, q) => trays.get(k).map((id, j) => Box(`m${id}`, X(q, kinds.length, g), 0, -1.2 + (deep * dz) / 2 - dz * (j + .5), k, 'a', { w: g - .22, h: .22, d: dz - .1, ...(id === take ? { told: 'g' } : {}) }))),
+      ...[...a].map((c, j) => Tile(`n${j}`, X(j, n, ng), 2.1, ng - .08, .95, j === i ? 'y' : j === broke ? 'r' : 'n')), ...[...a].map((c, j) => j >= glued.length && Text(`q${j}`, X(j, n, ng), .02, 2.1, c, j === i ? 'y' : j === broke ? 'r' : 'm', { size: .5, w: .8 })), ...glued.map((id, j) => Box(`m${id}`, X(j, n, ng), 0, 2.1, b[id], 'g', { w: ng - .2, h: .22, d: .78 })), take !== undefined && Go('go', `m${take}`, [X(i, n, ng), .2, 2.1], 'g'),
+    ]; };
+    S.push({ s: scene(), v: { magazine: b.length, note: n }, l: 'sort', c: 'n', t: tr('The letters lie in their trays', 'Letters apni trays mein'), m: tr(`${b.length} letters of ${kinds.length} kinds.`, `${kinds.length} kinds ke ${b.length} letters.`) });
+    for (let i = 0; i < n; i++) { const c = a[i], l = trays.get(c), ok = !!l?.length; S.push({ s: scene(i), v: { letter: c, left: ok ? l.length - 1 : 0 }, l: ok ? 'need' : ['need', 'empty'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`Glue the ${c}`, `${c} chipkao`) : tr(`No ${c} left`, `${c} nahi bacha`), m: ok ? tr(`${l.length - 1} more ${c} in the tray.`, `Tray mein ${c} aur ${l.length - 1}.`) : l ? tr(`The magazine had only ${[...b].filter((x) => x === c).length} of them.`, `Magazine mein sirf ${[...b].filter((x) => x === c).length} the.`) : tr('The magazine never had one.', 'Magazine mein tha hi nahi.') }); if (!ok) { broke = i; break; } glued.push(l.pop()); }
+    const ok = broke < 0; S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : 'empty', c: ok ? 'g' : 'r', t: ok ? tr('Yes, the note is finished', 'Haan, note ban gaya') : tr('No, a letter is missing', 'Nahi, letter kam hai'), m: ok ? tr(`${b.length - n} letters of the magazine are left over. That is fine.`, `Magazine ke ${b.length - n} letters bache. Koi baat nahi.`) : tr('One missing letter is enough.', 'Ek letter ki kami kaafi hai.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Search the magazine for each letter', 'Har letter magazine mein dhoondo'), big: 'O(n · m)', grow: (n) => (n * n) / 2, count: ({ a, b }) => Math.max(1, Math.round((a.length * b.length) / 2)) },
+  fast: { name: tr('Trays', 'Trays'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('Sort into trays once, then each letter costs one step.', 'Ek baar trays mein rakho, phir har letter ek step.'),
+});
+</script>
+</body>
+</html>

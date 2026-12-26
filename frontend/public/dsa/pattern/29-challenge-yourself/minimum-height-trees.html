@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Height Trees · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Height Trees', time: 'O(n)', space: 'O(n)',
+  problem: tr('Any node of this tree may be the root. Which roots make the tree as low as possible?', 'Tree ka koi bhi node root ho sakta hai. Kis root se tree sabse kam uncha hoga?'),
+  idea: {
+    title: tr('Peel it like an onion', 'Pyaaz ki tarah chheelo'),
+    story: tr('A good root is in the <b>middle</b>: then no way down is long. How do you find the middle without measuring? Take away all outer nodes, those with only one edge, at the same time. The tree gets smaller, but its middle stays the middle. New outer nodes appear: take them away too. When one or two nodes are left, you are there. Two are left when the longest way has no single middle node.', 'Accha root <b>beech</b> mein hota hai: phir koi raasta lamba nahi. Bina naape beech kaise mile? Saare bahar wale nodes, jinki sirf ek edge, ek saath hatao. Tree chhota hua, par beech wahi raha. Naye bahar wale bane: unhe bhi hatao. Ek ya do bachein to pahunch gaye. Do tab bachte hain jab sabse lambe raaste ka ek beech na ho.'),
+    map: [[tr('Only one edge', 'Sirf ek edge'), tr('<b class="tb">leaf, take it away</b>', '<b class="tb">leaf, hatao</b>')], [tr('Neighbour has one edge now', 'Padosi ki ab ek edge'), tr('<b class="ty">leaf of the next round</b>', '<b class="ty">agle round ki leaf</b>')], [tr('1 or 2 nodes left', '1 ya 2 nodes bache'), tr('<b class="tg">the best roots</b>', '<b class="tg">best roots</b>')]],
+    trick: tr('Work <b>from outside to inside</b>, all leaves of a round together.', '<b>Bahar se andar</b>, ek round ki saari leaves saath.'),
+    when: [tr('Middle of a tree', 'Tree ka beech'), tr('Shortest way to the farthest', 'Sabse door wale tak kam raasta')],
+    trap: tr('stopping at one node. <b>Two</b> can be left, and both are right.', 'ek node par hi rukna. <b>Do</b> bhi bach sakte hain, dono sahi.'),
+  },
+  legend: [['b', tr('Leaf: goes now', 'Leaf: ab jayegi')], ['m', tr('Taken away', 'Hata diya')], ['g', tr('Best root', 'Best root')]],
+  badge: (i) => ['NODES', i.n],
+  ask: tr('How many leaves go in this round?', 'Is round mein kitni leaves jayengi?'),
+  inputs: [{ key: 'n', label: tr('Nodes (1 to 12)', 'Nodes (1 se 12)'), value: '10' }, { key: 'edges', label: tr('Edges of a tree', 'Tree ki edges'), value: '0-1, 1-2, 2-3, 3-4, 4-5, 2-6, 3-7, 7-8, 1-9', wide: true }],
+  parse(r) { const n = int(r.n, 'Nodes', 1, 12), e = joins(r.edges, 'Edges', 0, 11, 0, n - 1); if (e.length !== n - 1 || hops(near(n, e), 0).size < n) throw bad(`A tree with ${n} nodes has ${n - 1} edges and is connected.`, `${n} nodes wale tree mein ${n - 1} edges, sab jude hue.`); return { n, e }; },
+  random() { const n = rand(7, 11); return { n: String(n), edges: randNet(n).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .84 }, pace: 2600,
+  code: `
+public List<Integer> findMinHeightTrees(int n, int[][] edges) {
+    if (n == 1) return List.of(0);        //@done
+    List<Set<Integer>> near = new ArrayList<>();
+    for (int i = 0; i < n; i++) near.add(new HashSet<>());
+    for (int[] e : edges) {
+        near.get(e[0]).add(e[1]);
+        near.get(e[1]).add(e[0]);
+    }
+    List<Integer> leaves = new ArrayList<>();
+    for (int i = 0; i < n; i++)
+        if (near.get(i).size() == 1) leaves.add(i); //@start
+    while (n > 2) {
+        n -= leaves.size();               //@peel
+        List<Integer> next = new ArrayList<>();
+        for (Integer leaf : leaves) {
+            int in = near.get(leaf).iterator().next(); //@peel
+            near.get(in).remove(leaf);    //@peel
+            if (near.get(in).size() == 1) next.add(in); //@next
+        }
+        leaves = next;                    //@next
+    }
+    return leaves;                        //@done
+}`,
+  run({ n, e }) {
+    const S = [], adj = near(n, e), M = Net(times(n), e, { width: 11, depth: 6 }), gone = new Map(), deg = times(n, (v) => adj[v].length), live = () => times(n).filter((v) => !gone.has(v)); let left = n, round = 0, leaves = times(n).filter((v) => deg[v] === 1);
+    const scene = (o = {}) => M.items((v) => [o.dist ? (o.best.includes(v) ? 'g' : 'n') : gone.has(v) ? 'm' : o.best?.includes(v) ? 'g' : 'n', { o: gone.has(v) && !o.dist ? .3 : 1, ...(o.leaves?.includes(v) ? { told: 'b' } : {}) }, o.dist ? o.dist.get(v) : !gone.has(v) && o.deg ? `${deg[v]}` : null], (a, b) => (o.dist ? ['g', { o: .8 }] : gone.has(a) || gone.has(b) ? ['m', { o: .2 }] : ['m', o.leaves?.includes(a) || o.leaves?.includes(b) ? { told: 'b' } : {}]));
+    S.push({ s: scene({ deg: true }), v: { nodes: n }, l: n > 1 ? 'start' : 'done', c: 'n', t: tr('Small numbers: how many edges a node has', 'Chhote numbers: node ki kitni edges'), m: n > 2 ? tr('A node with 1 edge is a leaf, on the outside.', '1 edge wala node leaf hai, bahar.') : tr('With one or two nodes there is nothing to peel.', 'Ek ya do nodes mein chheelne ko kuch nahi.') });
+    while (left > 2) {
+      round++; const next = [], cut = [...leaves], sc = scene({ deg: true, leaves: cut }), was = left; left -= cut.length;
+      cut.forEach((v) => { gone.set(v, round); const u = adj[v].find((w) => !gone.has(w)); if (u === undefined) return; deg[u]--; if (deg[u] === 1) next.push(u); });
+      const fine = next.filter((u) => !gone.has(u));
+      S.push({ s: sc, v: { round, 'nodes left': left }, e: `${was} − ${chip(cut.length, 'b')} = ${left}`, l: ['peel', 'next'], c: 'b', ...Guess(cut.length, cut.length - 1, cut.length + 1), q: tr(`Round ${round}: how many leaves are there?`, `Round ${round}: kitni leaves hain?`), t: tr(`Round ${round}: ${cut.length} leaves go`, `Round ${round}: ${cut.length} leaves gayi`), m: left > 2 ? tr(`${cut.join(', ')}. Now ${fine.join(', ')} ${fine.length > 1 ? 'have' : 'has'} only one edge.`, `${cut.join(', ')}. Ab ${fine.join(', ')} ki sirf ek edge hai.`) : tr(`${cut.join(', ')}. Only ${left} ${left > 1 ? 'nodes are' : 'node is'} left, stop.`, `${cut.join(', ')}. Sirf ${left} bacha, ruko.`) });
+      leaves = fine;
+    }
+    const best = n === 1 ? [0] : live(), d = hops(adj, best[0]), high = Math.max(...d.values());
+    S.push({ s: scene({ best, dist: d }), v: { height: high, answer: `[${best.join(', ')}]` }, l: 'done', c: 'g', t: best.length > 1 ? tr(`Two best roots: ${best.join(' and ')}`, `Do best roots: ${best.join(' aur ')}`) : tr(`The best root is ${best[0]}`, `Best root ${best[0]} hai`), m: tr(`The small numbers show the distance from ${best[0]}: the height is ${high}.`, `Chhote numbers ${best[0]} se distance hain: height ${high}.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Measure the height for every root', 'Har root ke liye height naapo'), big: 'O(n²)', grow: (n) => n * n, count: ({ n }) => n * n },
+  fast: { name: tr('Peel the leaves', 'Leaves chheelo'), big: 'O(n)', grow: (n) => 2 * n, count: ({ n }) => 2 * n - 1 },
+  why: tr('Each node is taken away once, together with its last edge.', 'Har node ek baar hata, apni aakhri edge ke saath.'),
+});
+</script>
+</body>
+</html>

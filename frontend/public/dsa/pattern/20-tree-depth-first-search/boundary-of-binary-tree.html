@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boundary of Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Boundary of Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Walk once around the tree: left edge down, all leaves, right edge up.', 'Tree ka ek chakkar: left kinara neeche, saare leaves, right kinara upar.'),
+  idea: {
+    title: tr('A fence around the park', 'Park ke charon taraf fence'),
+    story: tr('You build a fence around a park. Three teams share the work. The first goes down on the left edge. The second walks along the bottom and takes all leaves. The third takes the right edge, but it is written from below to above. A corner where two teams meet must not be fenced twice: that is why the edge teams never take a leaf.', 'Park ke charon taraf fence lagani hai. Teen teams. Pehli left kinare se neeche. Doosri neeche ke saare leaves leti hai. Teesri right kinara, par neeche se upar likha jata hai. Jahan do teams milti hain wahan do baar fence nahi: isliye kinare wali teams kabhi leaf nahi leti.'),
+    map: [[tr('Left edge, no leaf', 'Left kinara, leaf nahi'), '<b class="ta">top → down</b>'], [tr('All leaves', 'Saare leaves'), '<b class="tg">left → right</b>'], [tr('Right edge, no leaf', 'Right kinara, leaf nahi'), '<b class="tb">bottom → up</b>']],
+    trick: tr('Do three small walks instead of one clever one. The rule <b>"no leaves on the edges"</b> avoids doubles.', 'Ek chalaak walk ki jagah teen chhoti walks. <b>"Kinare par leaf nahi"</b> se double nahi hota.'),
+    when: [tr('Outline of a tree', 'Tree ki outline'), tr('Several parts with their own order', 'Alag order wale kai hisse')],
+    trap: tr('the left edge may turn <b>right</b>: if a node has no left child, its right child is on the edge.', 'left kinara <b>right</b> bhi mud sakta hai: left child nahi to right child kinare par hai.'),
+  },
+  legend: [['a', tr('Left edge', 'Left kinara')], ['g', tr('Leaves', 'Leaves')], ['b', tr('Right edge', 'Right kinara')], ['p', tr('Root', 'Root')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Which node comes next on the boundary?', 'Boundary par agla node kaunsa hai?'),
+  inputs: [{ key: 'root', label: tr('Tree with different values (1 to 13 nodes)', 'Alag values wala tree (1 se 13 nodes)'), value: '1, 2, 3, 4, 5, 6, null, null, null, 7, 8, 9, 10' }],
+  parse(r) { const t = binary(r.root, 'Tree', 13, -1000, 1000); if (new Set(t.map((n) => n.v)).size < t.length) throw bad('Here all values must be different.', 'Yahan saari values alag honi chahiye.'); return { t }; },
+  random() { const n = rand(7, 11), v = shuffle(times(30, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', ') }; },
+  cam: { yaw: -.06, pitch: .28 }, pace: 2100,
+  code: `
+List<Integer> boundaryOfBinaryTree(TreeNode root) {
+    List<Integer> out = new ArrayList<>(List.of(root.val)); //@root
+    for (TreeNode n = root.left; n != null && !leaf(n); ) { //@left
+        out.add(n.val);                          //@left
+        n = n.left != null ? n.left : n.right;   //@left
+    }
+    if (!leaf(root)) leaves(root, out);          //@leaves
+    Deque<Integer> right = new ArrayDeque<>();
+    for (TreeNode n = root.right; n != null && !leaf(n); ) { //@right
+        right.push(n.val);                       //@right
+        n = n.right != null ? n.right : n.left;  //@right
+    }
+    out.addAll(right);                           //@right
+    return out;                                  //@done
+}
+
+boolean leaf(TreeNode n) { return n.left == null && n.right == null; }
+
+void leaves(TreeNode n, List<Integer> out) {
+    if (n == null) return;
+    if (leaf(n)) out.add(n.val);                 //@leaves
+    leaves(n.left, out);
+    leaves(n.right, out);
+}`,
+  run({ t }) {
+    const S = [], root = t[0], leaf = (n) => !n.left && !n.right, L = [], R = []; for (let n = root.left; n && !leaf(n); n = n.left || n.right) L.push(n); for (let n = root.right; n && !leaf(n); n = n.right || n.left) R.unshift(n);
+    const F = leaf(root) ? [] : t.filter(leaf).sort((a, b) => a.pos - b.pos), all = [[root, 'p'], ...L.map((n) => [n, 'a']), ...F.map((n) => [n, 'g']), ...R.map((n) => [n, 'b'])], g = fit(all.length, 11.5, 1.1), out = [];
+    const scene = (k) => [
+      ...BinaryTree(t, (n) => { const i = all.findIndex((q) => q[0] === n), done = i >= 0 && i < k; return [done ? all[i][1] : 'n', { note: true, o: done || i === k ? 1 : .55, ...(i === k ? { told: all[i][1] } : {}) }, done ? i + 1 : '']; }, () => ['m'], t.length > 11 ? .95 : 1.1, { y: .4 }),
+      k > 0 && k < all.length && Link('go', `n${all[k - 1][0].id}`, `n${all[k][0].id}`, 'y', { bend: .25, flow: true, tell: true }),
+      ...all.map((_, i) => Tile(`t${i}`, X(i, all.length, g), 2.1, g - .1, .8, i < k ? all[i][1] : 'n')), ...all.slice(0, k).map(([n, c], i) => Box(`o${n.id}`, X(i, all.length, g), 0, 2.1, n.v, c, { w: g - .16, h: .42, d: .6, top: false, note: true })),
+    ];
+    S.push({ s: scene(0), v: { nodes: t.length }, l: 'root', c: 'n', t: tr('Around the tree, against the clock', 'Tree ka chakkar, ghadi se ulta'), m: tr('Down on the left, along the leaves, up on the right.', 'Left se neeche, leaves ke saath, right se upar.') });
+    all.forEach(([n, c], k) => {
+      const first = !k || all[k - 1][1] !== c, name = { p: ['root', 'root'], a: ['left', 'left'], g: ['leaves', 'leaves'], b: ['right', 'right'] }[c][0], other = shuffle(t.filter((q) => !all.slice(0, k + 1).some((x) => x[0] === q))).slice(0, 2).map((q) => q.v);
+      S.push({ s: scene(k), v: { node: n.v, count: k + 1 }, l: name, c, ...(k ? Pick(n.v, ...other) : { ch: [] }), t: { p: tr(`Start with the root ${n.v}`, `Root ${n.v} se shuru`), a: tr(`Left edge: ${n.v}`, `Left kinara: ${n.v}`), g: tr(`Leaf: ${n.v}`, `Leaf: ${n.v}`), b: tr(`Right edge: ${n.v}`, `Right kinara: ${n.v}`) }[c], m: { p: tr('It belongs to the boundary in any case.', 'Yeh har haal mein boundary ka hissa hai.'), a: n.up?.left === n ? tr('The left child of the node before. It is no leaf, so the edge goes on.', 'Pichle node ka left child. Leaf nahi hai, to kinara aage jata hai.') : tr(`${n.up?.v} has no left child, so the edge turns right here.`, `${n.up?.v} ka left child nahi, to kinara yahan right mudta hai.`), g: first ? tr('The edge ends before the leaves. Now all leaves from left to right.', 'Kinara leaves se pehle khatam. Ab saare leaves left se right.') : tr('The next leaf to the right, no matter how deep it is.', 'Right mein agla leaf, chahe kitna bhi gehra ho.'), b: first ? tr('Now the right edge, from below to above. Its leaf was already taken.', 'Ab right kinara, neeche se upar. Uska leaf pehle le chuke.') : tr('One step up on the right edge.', 'Right kinare par ek step upar.') }[c] });
+    });
+    S.push({ s: scene(all.length), v: { answer: `[${all.map(([n]) => n.v).join(', ')}]` }, l: 'done', c: 'g', t: tr('Once around', 'Ek poora chakkar'), m: tr(`${all.length} of ${t.length} nodes are on the boundary. The others are inside.`, `${t.length} mein se ${all.length} nodes boundary par hain. Baaki andar hain.`) });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Collect parts, remove doubles by searching', 'Hisse jodo, double dhoondkar hatao'), big: 'O(n²)', grow: (n) => n * n / 4, count: ({ t }) => Math.round((t.length * t.length) / 2) },
+  fast: { name: tr('Three walks without doubles', 'Teen walks bina double'), big: 'O(n)', grow: (n) => 1.5 * n, count: ({ t }) => t.length + 2 * Math.max(...t.map((n) => n.dep)) },
+  why: tr('The walk for the leaves sees all nodes once. The two edges are short.', 'Leaves wali walk har node ek baar dekhti hai. Do kinare chhote hain.'),
+});
+</script>
+</body>
+</html>

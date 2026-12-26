@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tree Diameter · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Tree Diameter', time: 'O(n)', space: 'O(n)',
+  problem: tr('How long is the longest path between any two nodes of a tree?', 'Tree ke kinhi do nodes ke beech sabse lamba path kitna hai?'),
+  idea: {
+    title: tr('Hang up a net of strings', 'Dhaagon ka jaal latkao'),
+    story: tr('Take a net of strings and hang it up at node 0. Every path goes up to some highest knot and down again. So at each knot ask: how deep are my two deepest arms? Together they are the longest path that bends here. Then tell the knot above only the deeper arm, plus one, because a path going up can use just one.', 'Dhaagon ka jaal node 0 se latkao. Har path ek sabse oonche knot tak upar jata hai, phir neeche. To har knot par poochho: mere do sabse gehre haath kitne? Dono milkar yahan mudne wala sabse lamba path hain. Upar wale knot ko sirf gehra haath batao, plus one, kyunki upar jaane wala path ek hi haath le sakta hai.'),
+    map: [[tr('The two deepest arms', 'Do sabse gehre haath'), '<b class="ta">first</b>, <b class="tb">second</b>'], [tr('Longest path that bends here', 'Yahan mudne wala lamba path'), '<b class="tg">first + second</b>'], [tr('What the knot above hears', 'Upar wale ko kya batayein'), '<b class="ty">first + 1</b>']],
+    trick: tr('<b>Keep</b> the sum of two arms as a record, but <b>return</b> only one arm.', 'Do haathon ka sum record mein <b>rakho</b>, par <b>return</b> sirf ek haath karo.'),
+    when: [tr('Longest path in a tree', 'Tree mein sabse lamba path'), tr('The best may be anywhere inside', 'Best kahin bhi andar ho sakta hai'), tr('Children answer first', 'Children pehle answer dete hain')],
+    trap: tr('thinking the longest path goes through <b>node 0</b>. It can lie completely in one arm.', 'sochna ki lamba path <b>node 0</b> se jata hai. Woh poora ek hi haath mein ho sakta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Deepest arm', 'Sabse gehra haath')], ['b', tr('Second arm', 'Doosra haath')], ['g', tr('Longest path', 'Sabse lamba path')]],
+  badge: (i) => ['EDGES', i.e.length],
+  ask: tr('How long is the longest path that bends at the yellow node?', 'Peele node par mudne wala sabse lamba path kitna hai?'),
+  inputs: [{ key: 'edges', label: tr('Lines a-b of a tree (up to 9)', 'Tree ki lines a-b (9 tak)'), value: '0-1, 1-2, 2-3, 1-4, 4-5, 0-6' }],
+  parse(r) { const e = joins(r.edges, 'edges', 0, 9, 0, 9), n = e.length + 1; if (e.flat().some((v) => v >= n) || hops(near(n, e), 0).size < n) throw bad(`These lines must form a tree on the nodes 0 to ${n - 1}.`, `Yeh lines nodes 0 se ${n - 1} par ek tree banani chahiye.`); return { e, n }; },
+  random: () => ({ edges: randNet(rand(6, 10)).map((p) => p.join('-')).join(', ') }),
+  cam: { yaw: -.06, pitch: .82 }, pace: 2500,
+  code: `
+int best = 0;
+
+int treeDiameter(int[][] edges) {
+    List<List<Integer>> next = new ArrayList<>();
+    for (int i = 0; i <= edges.length; i++) next.add(new ArrayList<>());
+    for (int[] e : edges) {
+        next.get(e[0]).add(e[1]);
+        next.get(e[1]).add(e[0]);
+    }
+    arm(next, 0, -1);                            //@start
+    return best;                                 //@done
+}
+
+int arm(List<List<Integer>> next, int v, int from) {
+    int first = 0, second = 0;
+    for (int u : next.get(v)) {
+        if (u == from) continue;
+        int a = arm(next, u, v);                 //@ask
+        if (a > first) { second = first; first = a; } //@ask
+        else second = Math.max(second, a);       //@ask
+    }
+    best = Math.max(best, first + second);       //@best
+    return first + 1;                            //@up
+}`,
+  run({ e, n }) {
+    const S = [], ids = times(n), N = Net(ids, e, { depth: 5.6 }), adj = near(n, e), len = {}, down = {}; let best = 0, path = [0];
+    const on = (list, a, b) => list.some((v, i) => i && ((list[i - 1] === a && v === b) || (list[i - 1] === b && v === a)));
+    const scene = (now, A = [], B = [], end) => [
+      ...N.items((v) => [end ? (path.includes(v) ? 'g' : 'n') : v === now ? 'y' : v in len ? (A.includes(v) || B.includes(v) ? 'n' : 'n') : 'n', { o: end ? (path.includes(v) ? 1 : .45) : v in len || v === now ? 1 : .55, ...(v !== now && A.includes(v) ? { told: 'a' } : v !== now && B.includes(v) ? { told: 'b' } : {}) }, end ? null : v in len ? len[v] : null], (a, b) => (end ? [on(path, a, b) ? 'g' : 'm', on(path, a, b) ? { flow: true } : {}] : ['m', on(A, a, b) ? { told: 'a', flow: true } : on(B, a, b) ? { told: 'b', flow: true } : {}])),
+      Text('rec', 0, 0, 4.4, `LONGEST SO FAR: ${best}`, 'g', { size: .42, w: 3.4 }),
+    ];
+    S.push({ s: scene(), v: { best: 0 }, l: 'start', c: 'n', t: tr('Hang the tree up at node 0', 'Tree ko node 0 se latkao'), m: tr('The ends answer first. The number above a node will be the arm it offers to the node above.', 'Kinare pehle answer dete hain. Node ke upar ka number woh haath hai jo woh upar wale ko deta hai.') });
+    const visit = (v, from) => {
+      const kids = adj[v].filter((u) => u !== from); kids.forEach((u) => visit(u, v)); kids.sort((a, b) => len[b] - len[a]);
+      const [a, b] = kids, A = [v, ...(a != null ? down[a] : [])], B = [v, ...(b != null ? down[b] : [])], first = A.length - 1, second = B.length - 1, sum = first + second, more = sum > best;
+      S.push({ s: scene(v, A, B), v: { node: v, first, second, best: Math.max(best, sum) }, e: `${chip(first, 'a')} + ${chip(second, 'b')} = ${chip(sum, more ? 'g' : 'n')}`, l: kids.length ? ['ask', 'best', 'up'] : ['best', 'up'], c: more ? 'g' : 'n', ...Guess(sum, first + 1, second || 1), t: more ? tr(`New record at ${v}: ${sum}`, `${v} par naya record: ${sum}`) : tr(`Path through ${v}: ${sum}`, `${v} se path: ${sum}`), m: kids.length ? kids.length > 1 ? tr(`The two deepest arms are ${first} and ${second}. Node ${v} offers ${first} + 1 = ${first + 1} upwards.`, `Do sabse gehre haath ${first} aur ${second} hain. Node ${v} upar ${first} + 1 = ${first + 1} deta hai.`) : tr(`There is only one arm, ${first} long. Node ${v} offers ${first} + 1 = ${first + 1} upwards.`, `Ek hi haath hai, ${first} lamba. Node ${v} upar ${first} + 1 = ${first + 1} deta hai.`) : tr(`Node ${v} is an end without arms. It offers 1 upwards: the line to it.`, `Node ${v} kinara hai, koi haath nahi. Upar 1 deta hai: apni line.`) });
+      if (more) { best = sum; path = [...A.slice(1).reverse(), v, ...B.slice(1)]; } len[v] = first + 1; down[v] = A;
+    };
+    visit(0, -1);
+    S.push({ s: scene(null, [], [], true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The longest path has ${best} edge${best === 1 ? '' : 's'}`, `Sabse lamba path ${best} edges ka hai`), m: tr(`${path.join(' – ')}. ${path.includes(0) ? 'Here it goes through node 0.' : 'It does not even touch node 0.'}`, `${path.join(' – ')}. ${path.includes(0) ? 'Yahan yeh node 0 se jata hai.' : 'Yeh node 0 ko chhuta bhi nahi.'}`) });
+    return S;
+  },
+  unit: tr('lines walked', 'lines chale'),
+  slow: { name: tr('Measure from every node', 'Har node se naapo'), big: 'O(n²)', grow: (n) => n * n, count: ({ n }) => n * (n - 1) },
+  fast: { name: tr('Two arms at each node', 'Har node par do haath'), big: 'O(n)', grow: (n) => n, count: ({ n }) => n - 1 },
+  why: tr('Each node answers once, and its answer is all the node above needs to know.', 'Har node ek baar answer deta hai, aur upar wale ko bas wahi chahiye.'),
+});
+</script>
+</body>
+</html>

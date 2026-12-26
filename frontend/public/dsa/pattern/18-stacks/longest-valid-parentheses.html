@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Valid Parentheses · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Valid Parentheses', time: 'O(n)', space: 'O(n)',
+  problem: tr('How long is the longest piece in which all brackets match?', 'Sabse lamba tukda kitna lamba hai jisme saare brackets match karein?'),
+  idea: {
+    title: tr('Distance to the last wall', 'Aakhri deewar se doori'),
+    story: tr('A bracket without a partner is a wall: no valid piece can go across it. Keep the places of all walls on a pile, the newest on top. An open bracket is a wall for now. When a ) finds its partner, that wall falls. Then everything from the next wall to here is valid, so its length is just a subtraction. And before the first letter there stands a wall, too: place -1.', 'Bina partner ka bracket deewar hai: valid tukda uske paar nahi ja sakta. Saari deewaron ki jagah pile par rakho, sabse nayi upar. Khula bracket abhi ke liye deewar hai. ) ko partner mila to woh deewar girti hai. Phir agli deewar se yahan tak sab valid hai, lambai bas ek ghatana hai. Aur pehle letter se pehle bhi ek deewar hai: jagah -1.'),
+    map: [[tr('Newest wall', 'Sabse nayi deewar'), '<b class="tr">stack.peek()</b>'], [tr('Valid piece up to here', 'Yahan tak valid tukda'), '<b class="tg">i - stack.peek()</b>'], [tr('Wall before the start', 'Shuru se pehle deewar'), '<b class="ta">-1</b>']],
+    trick: tr('The pile is <b>never empty</b>. If the pop empties it, this ) becomes the new wall itself.', 'Pile <b>kabhi khaali nahi</b>. Pop se khaali ho jaye to yeh ) khud nayi deewar ban jata hai.'),
+    when: [tr('Longest valid piece', 'Sabse lamba valid tukda'), tr('You need lengths, not only yes or no', 'Sirf haan ya nahi nahi, lambai chahiye'), tr('Last unmatched place', 'Aakhri bina jodi ki jagah')],
+    trap: tr('adding 2 per pair and stopping there. In "()(())" the pieces <b>grow together</b>.', 'har jodi par 2 jodna aur bas. "()(())" mein tukde <b>jud jaate hain</b>.'),
+  },
+  legend: [['r', tr('Wall', 'Deewar')], ['g', tr('Valid piece', 'Valid tukda')], ['y', tr('Now', 'Abhi')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How long is the valid piece that ends here?', 'Yahan khatam hone wala valid tukda kitna lamba hai?'),
+  inputs: [{ key: 's', label: tr('Brackets ( and ) (0 to 14)', 'Brackets ( aur ) (0 se 14)'), value: ')()(())(' }],
+  parse: (r) => ({ s: r.s.trim() ? letters(r.s, 's', 0, 14, /^[()]+$/) : '' }),
+  random: () => ({ s: times(rand(8, 12), () => '()'[Math.random() < .5 ? 0 : 1]).join('') }),
+  cam: { yaw: -.1, pitch: .45 }, pace: 2200,
+  code: `
+int longestValidParentheses(String s) {
+    Deque<Integer> stack = new ArrayDeque<>();
+    stack.push(-1);      // wall before the start //@init
+    int best = 0;                              //@init
+    for (int i = 0; i < s.length(); i++) {
+        if (s.charAt(i) == '(') {              //@open
+            stack.push(i);                     //@open
+            continue;                          //@open
+        }
+        stack.pop();                           //@valid,wall
+        if (stack.isEmpty()) stack.push(i);    //@wall
+        else best = Math.max(best, i - stack.peek()); //@valid
+    }
+    return best;                               //@done
+}`,
+  run({ s }) {
+    const S = [], st = [-1], n = s.length, g = fit(n + 1, 12.5), x = (i) => X(i + 1, n + 1, g); let best = 0, piece = null, range = null;
+    const scene = (now, o = {}) => { const wall = o.after || st; return [
+      Box('w-1', x(-1), 0, 2.1, null, 'r', { w: .14, h: 1.1, d: .8, note: true }), Text('i-1', x(-1), 0, 2.95, -1, 'm', { size: .3 }),
+      ...[...s].flatMap((c, i) => [Box(`c${i}`, x(i), 0, 2.1, c, i === now ? 'y' : o.show && i >= o.show[0] && i <= o.show[1] ? 'g' : st.includes(i) && i < now || (now == null && st.includes(i)) ? 'r' : 'n', { w: g - .16, h: .5, d: .62, o: now != null && i > now ? .55 : 1 }), Text(`i${i}`, x(i), 0, 2.95, i, 'm', { size: .3 })]),
+      o.len && Tile('piece', (x(o.len[0]) + x(o.len[1])) / 2, 2.1, (o.len[1] - o.len[0] + 1) * g, 1.15, 'g', { tell: true }),
+      ...Pile('p', 'WALLS', st.map((i, k) => [`q${i}`, i, 'r', o.falls && k === st.length - 1 ? { told: 'g' } : {}]), { most: 7, x: -2.2, z: -1 }), Text('best', 2, .2, -1, `BEST ${best}`, 'g', { size: .5, w: 1.8 }),
+    ]; };
+    S.push({ s: scene(), v: { best }, l: 'init', c: 'n', t: tr('A wall stands before the start', 'Shuru se pehle ek deewar'), m: tr('It has place -1. So the length up to place i is i - (-1), which is right.', 'Uski jagah -1 hai. To jagah i tak ki lambai i - (-1) hai, jo sahi hai.') });
+    [...s].forEach((c, i) => {
+      if (c === '(') { S.push({ s: scene(i), v: { i, best }, l: 'open', c: 'r', ch: [], t: tr(`( at ${i} is a wall for now`, `${i} par ( abhi ke liye deewar`), m: tr('It may fall later, when its partner comes.', 'Baad mein gir sakti hai, jab partner aaye.') }); st.push(i); return; }
+      if (st.length === 1) { S.push({ s: scene(i, { falls: false }), v: { i, best }, l: 'wall', c: 'r', ...Guess(0, i - st[0], 2), t: tr(`) at ${i} has no partner`, `${i} par ) ka partner nahi`), m: tr('No open bracket is left. So this one is a new wall, and everything before it is cut off.', 'Koi khula bracket nahi bacha. To yeh nayi deewar hai, uske pehle ka sab kat gaya.') }); st[0] = i; return; }
+      const wall = st.at(-2), len = i - wall, nb = Math.max(best, len); if (len > best) range = [wall + 1, i];
+      S.push({ s: scene(i, { falls: true, len: [wall + 1, i] }), v: { i, best: nb }, e: `${i} − ${wall < 0 ? `(${chip(wall, 'r')})` : chip(wall, 'r')} = ${chip(len, 'g')}`, l: 'valid', c: 'g', ...Guess(len, 2, len + 2), t: tr(`Wall ${st.at(-1)} falls: ${len} long`, `Deewar ${st.at(-1)} giri: ${len} lamba`), m: tr(`The next wall is at ${wall}. Everything after it up to here is valid.`, `Agli deewar ${wall} par hai. Uske baad se yahan tak sab valid hai.`) });
+      st.pop(); best = nb;
+    });
+    S.push({ s: scene(null, { show: range }), v: { answer: best }, l: 'done', c: 'g', t: tr(`The longest piece has ${best} brackets`, `Sabse lambe tukde mein ${best} brackets`), m: best ? tr(`It goes from place ${range[0]} to place ${range[1]}.`, `Yeh jagah ${range[0]} se ${range[1]} tak hai.`) : tr('No bracket has found a partner.', 'Kisi bracket ko partner nahi mila.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Check every piece', 'Har tukda check karo'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count: ({ s: { length: n } }) => (n * (n + 1) * (n + 2)) / 6 },
+  fast: { name: tr('Pile of walls', 'Deewaron ki pile'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Every place goes on the pile once and comes off at most once.', 'Har jagah ek baar pile par jati hai aur zyada se zyada ek baar utarti hai.'),
+});
+</script>
+</body>
+</html>

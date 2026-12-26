@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Islands II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Islands II', time: 'O(m · n + p)', space: 'O(m · n)',
+  problem: tr('At first all is water. Cells become land one by one. How many islands are there after each one?', 'Pehle sab paani. Cells ek ek karke zameen bante hain. Har ek ke baad kitne islands?'),
+  idea: {
+    title: tr('Volcanoes in the sea', 'Samundar mein jwalamukhi'),
+    story: tr('Volcanoes rise from the sea, one at a time, and after each one you must report the number of islands. Counting the whole map again each time would take for ever. But a new cell changes only something right around it. It is a new island at first: plus one. Then look at the four neighbours. Each different island that it touches melts together with it: minus one for each.', 'Samundar se jwalamukhi ek ek karke nikalte hain, aur har ek ke baad islands ki ginti batani hai. Har baar poora map ginna bahut lamba. Par naya cell sirf apne aas paas badalta hai. Pehle woh naya island: plus ek. Phir chaar padosi dekho. Har alag island jise chhoota hai uske saath mil jata hai: har ek ka minus ek.'),
+    map: [[tr('New cell', 'Naya cell'), '<b class="ta">islands + 1</b>'], [tr('Touches another island', 'Doosre island ko chhua'), '<b class="tr">islands − 1</b>'], [tr('After each one', 'Har ek ke baad'), '<b class="tg">out.add(islands)</b>']],
+    trick: tr('Union Find is made for this: things only <b>grow together</b>, and you ask in between.', 'Union Find isi ke liye hai: cheezein sirf <b>judti</b> hain, aur beech mein poochte ho.'),
+    when: [tr('Answers after each change', 'Har change ke baad answer'), tr('Online version of Number of Islands', 'Number of Islands ka online version')],
+    trap: tr('the same cell may come <b>twice</b>. Then nothing changes, but still report.', 'wahi cell <b>do baar</b> aa sakta hai. Kuch nahi badalta, par report phir bhi.'),
+  },
+  legend: [['y', tr('New land', 'Nayi zameen')], ['a', tr('Same colour: one island', 'Same rang: ek island')], ['r', tr('Melt together', 'Mil jaate hain')]],
+  badge: (i) => ['STEPS', i.p.length],
+  ask: tr('How many islands are there now?', 'Ab kitne islands hain?'),
+  inputs: [{ key: 'm', label: tr('Rows (1 to 5)', 'Rows (1 se 5)'), value: '4' }, { key: 'n', label: tr('Columns (1 to 7)', 'Columns (1 se 7)'), value: '5' }, { key: 'positions', label: tr('New land: row column (up to 14)', 'Nayi zameen: row column (14 tak)'), value: '0 0, 0 2, 2 1, 1 2, 2 3, 0 1, 0 1, 2 2, 3 4', wide: true }],
+  parse(r) { const m = int(r.m, 'Rows', 1, 5), n = int(r.n, 'Columns', 1, 7), p = table(r.positions, 'Positions', 14, 2, 0, 6); if (p.some((x) => x.length !== 2 || x[0] >= m || x[1] >= n)) throw bad('Write each cell as "row column", inside the grid, starting at 0.', 'Har cell "row column", grid ke andar, 0 se.'); return { m, n, p }; },
+  random() { const m = rand(3, 4), n = rand(4, 5); return { m: String(m), n: String(n), positions: times(rand(7, 10), () => `${rand(0, m - 1)} ${rand(0, n - 1)}`).join(', ') }; },
+  cam: { yaw: -.12, pitch: .74 }, pace: 2300,
+  code: `
+int[] numIslands2(int m, int n, int[][] positions) {
+    int[] up = new int[m * n], out = new int[positions.length]; //@init
+    Arrays.fill(up, -1);  // water               //@init
+    int islands = 0;                             //@init
+    int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}; //@near
+    for (int i = 0; i < out.length; i++) {
+        int r = positions[i][0], c = positions[i][1], id = r * n + c;
+        if (up[id] < 0) {                        //@twice
+            up[id] = id;                         //@new
+            islands++;                           //@new
+            for (int[] d : dirs) {               //@near
+                int x = r + d[0], y = c + d[1];  //@near
+                if (x < 0 || y < 0 || x == m || y == n //@near
+                    || up[x * n + y] < 0) continue; //@near
+                int a = find(up, id), b = find(up, x * n + y); //@melt
+                if (a != b) {                    //@melt
+                    up[a] = b;                   //@melt
+                    islands--;                   //@melt
+                }
+            }
+        }
+        out[i] = islands;                        //@out
+    }
+    return out;
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@melt
+    return x;
+}`,
+  run({ m, n, p }) {
+    const S = [], size = Math.min(1.1, 8.5 / n, 4 / m), B = Board(m, n, { size, z: -.45 }), ids = times(m * n), U = Union(ids), land = new Set(), ties = [], out = []; let count = 0; const cid = (v) => `c${Math.floor(v / n)}_${v % n}`;
+    const scene = (k, links = []) => [
+      ...B.cells((r, c) => { const v = r * n + c, on = land.has(v); return ['', v === k ? 'y' : on ? U.tone(v) : 'n', { h: on || v === k ? .42 : .05, o: on || v === k ? 1 : .3 }]; }), ...ties.map(([a, b]) => Link(`t${a}_${b}`, cid(a), cid(b), 'm', { line: true, bend: .15 })), ...links.map(([a, b, real]) => Link(`t${a}_${b}`, cid(a), cid(b), real ? 'g' : 'm', { line: true, bend: .35, dash: !real, tell: true })),
+      ...times(m).map((r) => Text(`r${r}`, B.at(r, 0)[0] - size * .85, .1, B.at(r, 0)[1], r, 'm', { size: .32, w: .4 })), ...times(n).map((c) => Text(`q${c}`, B.at(0, c)[0], .1, B.at(0, 0)[1] - size * .85, c, 'm', { size: .32, w: .4 })),
+      ...Replies(out, { z: 2.6, title: 'ISLANDS', top: true }),
+    ];
+    S.push({ s: scene(), v: { islands: 0 }, l: 'init', c: 'n', t: tr('All is water', 'Sab paani hai'), m: tr('We report the number after each new cell.', 'Har naye cell ke baad ginti batate hain.') });
+    p.forEach(([r, c]) => { const k = r * n + c, old = count; if (land.has(k)) { S.push({ s: scene(k), v: { cell: `(${r}, ${c})`, islands: count }, l: ['twice', 'out'], c: 'n', ...Guess(count, count + 1, count - 1), t: tr(`Land already: still ${count}`, `Pehle se zameen: abhi bhi ${count}`), m: tr('Nothing changes, but we report again.', 'Kuch nahi badla, par phir report karte hain.') }); out.push(count); return; }
+      const nb = [r ? k - n : -1, r < m - 1 ? k + n : -1, c ? k - 1 : -1, c < n - 1 ? k + 1 : -1].filter((v) => land.has(v)), base = scene(k); count++; const links = nb.map((v) => { const real = !!U.join(v, k); if (real) count--; return [k, v, real]; }), real = links.filter((x) => x[2]).length; S.push({ s: [...base, ...links.map(([a, b, ok]) => Link(`t${a}_${b}`, cid(a), cid(b), ok ? 'g' : 'm', { line: true, bend: .35, dash: !ok, tell: true }))], v: { cell: `(${r}, ${c})`, islands: count }, l: nb.length ? ['new', 'near', 'melt', 'out'] : ['new', 'near', 'out'], c: real > 1 ? 'r' : real ? 'g' : 'a', ...Guess(count, ...[old + 1, old, old - 1].filter((v) => v !== count)), t: !real ? tr(`A new island: ${count}`, `Naya island: ${count}`) : real === 1 ? tr(`It extends an island: still ${count}`, `Island badha: abhi bhi ${count}`) : tr(`${real} islands melt together: ${count}`, `${real} islands mil gaye: ${count}`), m: !real ? tr('No land around it.', 'Aas paas zameen nahi.') : tr(`+1 for the cell, −${real} for ${real > 1 ? 'the islands' : 'the island'} it touches.${nb.length > real ? ' One neighbour was the same island.' : ''}`, `Cell ka +1, chhue hue island ka −${real}.${nb.length > real ? ' Ek padosi wahi island tha.' : ''}`) }); land.add(k); links.forEach(([a, b]) => ties.push([a, b])); out.push(count); });
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: 'out', c: 'g', t: tr(`${count} island${count === 1 ? '' : 's'} at the end`, `End mein ${count} islands`), m: tr('For each new cell only four neighbours were looked at.', 'Har naye cell par sirf chaar padosi dekhe.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Count the whole map each time', 'Har baar poora map gino'), big: 'O(p · m · n)', grow: (n) => n * n, count: ({ m, n, p }) => m * n * p.length },
+  fast: { name: tr('Only the four neighbours', 'Sirf chaar padosi'), big: 'O(m · n + p)', grow: (n) => 5 * n, count: ({ p }) => 5 * p.length },
+  why: tr('DFS counts well once. If the map grows all the time, Union Find is right.', 'DFS ek baar ginne ke liye achha. Map badhta rahe to Union Find sahi.'),
+});
+</script>
+</body>
+</html>

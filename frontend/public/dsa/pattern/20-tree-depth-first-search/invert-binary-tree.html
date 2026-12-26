@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Invert Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Invert Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Make the mirror image of a tree: left and right change places everywhere.', 'Tree ka mirror image banao: har jagah left aur right badal jayein.'),
+  idea: {
+    title: tr('A mobile over a baby bed', 'Bachche ke bed ka mobile'),
+    story: tr('A mobile hangs over a bed: bars with toys, and on each bar two strings. You want to see it as in a mirror. Go to every bar and swap its two strings. Everything that hangs below just comes along. You never look at the whole mobile, only at one bar at a time. When each bar was swapped once, the whole thing is mirrored.', 'Bed ke upar mobile latka hai: dandiyan, aur har dandi par do dhaage. Use mirror jaisa chahiye. Har dandi par jao aur uske do dhaage badlo. Neeche jo latka hai saath aata hai. Poora mobile dekhna hi nahi, sirf ek dandi. Har dandi ek baar badli to poora mirror ho gaya.'),
+    map: [[tr('Swap the two strings', 'Do dhaage badlo'), '<b class="ty">left ⇄ right</b>'], [tr('Then the bars below', 'Phir neeche ki dandiyan'), '<b class="ta">invert(left), invert(right)</b>'], [tr('No bar here', 'Yahan dandi nahi'), '<b class="tm">null</b>']],
+    trick: tr('Do one small thing <b>at each node</b> and trust that the calls below do the same.', '<b>Har node</b> par ek chhota kaam karo aur bharosa rakho ki neeche ke calls wahi karenge.'),
+    when: [tr('The same small job at every node', 'Har node par same chhota kaam'), tr('Mirror or compare trees', 'Trees ko mirror ya compare'), tr('Change a tree in place', 'Tree ko wahin badalna')],
+    trap: tr('writing <code>left = right; right = left</code>. The old left is <b>lost</b>. Keep it in a helper first.', '<code>left = right; right = left</code> likhna. Purana left <b>kho gaya</b>. Pehle use alag rakho.'),
+  },
+  legend: [['y', tr('Swap its children', 'Iske children badlo')], ['g', tr('Swapped', 'Badal gaya')], ['n', tr('Waiting', 'Wait kar raha')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Which value is on the LEFT below the yellow node after the swap?', 'Swap ke baad peele node ke LEFT mein kaunsi value hogi?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '4, 2, 7, 1, 3, 6, 9' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -99, 999) }),
+  random: () => ({ root: randTree(rand(5, 8), 1, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2500,
+  code: `
+TreeNode invertTree(TreeNode root) {
+    if (root == null) return null;
+    TreeNode keep = root.left;                   //@swap
+    root.left = root.right;                      //@swap
+    root.right = keep;                           //@swap
+    invertTree(root.left);                       //@down
+    invertTree(root.right);                      //@down
+    return root;                                 //@done
+}`,
+  run({ t }) {
+    const S = [], done = new Set(), root = t[0]; let k = 0;
+    const scene = (now) => BinaryTree(plant(root), (n) => [n === now ? 'y' : done.has(n) ? 'g' : 'n', { note: true }], (n) => (n.up === now ? ['y', { flow: true }] : ['m']), 1.3).concat(now && now.left && now.right ? [Go('a', `n${now.left.id}`, `n${now.right.id}`, 'a', { bend: .5, tell: false }), Go('b', `n${now.right.id}`, `n${now.left.id}`, 'b', { bend: .9, tell: false })] : []);
+    S.push({ s: scene(), v: { nodes: t.length }, l: 'swap', c: 'n', t: tr('Mirror this tree', 'Is tree ko mirror karo'), m: tr('We begin at the top. Each node swaps only its own two children.', 'Upar se shuru. Har node sirf apne do children badalta hai.') });
+    const visit = (n) => {
+      if (!n) return; const { left: a, right: b } = n, name = (q) => (q ? String(q.v) : 'nothing'), leaf = !a && !b;
+      if (!leaf) S.push({ s: scene(n), v: { node: n.v, left: name(b), right: name(a) }, l: ['swap', 'down'], c: 'y', ...(name(a) === name(b) ? { ch: [] } : Pick(name(b), name(a))), t: a && b ? tr(`At ${n.v}: ${a.v} and ${b.v} change places`, `${n.v} par: ${a.v} aur ${b.v} jagah badalte hain`) : tr(`At ${n.v}: ${(a || b).v} goes to the ${a ? 'right' : 'left'}`, `${n.v} par: ${(a || b).v} ${a ? 'right' : 'left'} jata hai`), m: a && b ? tr('Everything below them comes along. It will be swapped in its own turn.', 'Unke neeche ka sab saath aata hai. Uska swap apni baari par hoga.') : tr('The other side is empty, and an empty place can be swapped, too.', 'Doosri side khaali hai, aur khaali jagah bhi swap ho sakti hai.') });
+      n.left = b; n.right = a; done.add(n); k++; visit(n.left); visit(n.right);
+    }; visit(root);
+    S.push({ s: scene(), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr('The mirror image', 'Mirror image'), m: tr(`${k} nodes, each visited once. Nodes without children had nothing to swap.`, `${k} nodes, har ek ek baar dekha. Bina children wale nodes ke paas badalne ko kuch nahi tha.`) });
+    return S;
+  },
+  unit: tr('nodes touched', 'nodes chhue'),
+  slow: { name: tr('Move every node to its mirror place alone', 'Har node ko alag se mirror jagah le jao'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => t.reduce((s, n) => s + n.dep + 1, 0) + t.length },
+  fast: { name: tr('Swap at each node', 'Har node par swap'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('One swap moves a whole side at once. h is the height of the tree.', 'Ek swap poori side ek saath hila deta hai. h tree ki height hai.'),
+});
+</script>
+</body>
+</html>

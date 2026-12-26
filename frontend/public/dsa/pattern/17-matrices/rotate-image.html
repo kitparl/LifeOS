@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rotate Image · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rotate Image', time: 'O(n²)', space: 'O(1) extra',
+  problem: tr('Turn a square picture by 90 degrees to the right, without a second picture.', 'Square photo ko 90 degree right ghumao, bina doosri photo ke.'),
+  idea: {
+    title: tr('Two flips make a turn', 'Do baar paltna = ghumana'),
+    story: tr('Turning a photo by a quarter in one go is hard to do in place, because four corners push each other around. But flipping is easy: two cells just swap. Take a photo and flip it over the diagonal from top left to bottom right: rows become columns. Then flip it like a page, left against right. Try it with a sheet of paper: after these two flips it lies there turned by 90 degrees.', 'Photo ko ek baar mein quarter ghumana in place mushkil hai, kyunki chaaron corner ek doosre ko dhakka dete hain. Par paltna aasan hai: do cells bas swap hote hain. Photo ko top left se bottom right wali diagonal par palto: rows columns ban gayi. Phir page ki tarah palto, left aur right badlo. Kagaz se try karo: do baar paltne ke baad woh 90 degree ghooma hua hai.'),
+    map: [[tr('Flip over the diagonal', 'Diagonal par palto'), tr('swap <b class="ta">[r][c]</b> and <b class="tb">[c][r]</b>', '<b class="ta">[r][c]</b> aur <b class="tb">[c][r]</b> swap')], [tr('Flip left and right', 'Left right palto'), tr('reverse <b class="ty">each row</b>', '<b class="ty">har row</b> ulti')], [tr('Together', 'Dono milkar'), tr('<b class="tg">90° to the right</b>', '<b class="tg">90° right</b>')]],
+    trick: tr('To turn left instead, do the same two flips, but reverse <b>each column</b> at the end.', 'Left ghumana ho to wahi do flips, bas end mein <b>har column</b> ulta karo.'),
+    when: [tr('Turn or mirror a square grid', 'Square grid ghumana ya mirror'), tr('"In place"', '"In place"'), tr('A hard move is two easy moves', 'Ek mushkil move = do aasan moves')],
+    trap: tr('letting c start at 0. Then every pair is swapped <b>twice</b> and nothing has changed. Start at r + 1.', 'c ko 0 se shuru karna. Har jodi <b>do baar</b> swap hogi aur kuch nahi badlega. r + 1 se shuru karo.'),
+  },
+  legend: [['p', tr('Diagonal: stays', 'Diagonal: wahin')], ['a', tr('Goes down left', 'Neeche left jata')], ['b', tr('Goes up right', 'Upar right jata')], ['y', tr('Row we mirror', 'Row jo mirror ho rahi')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g.length}`],
+  inputs: [{ key: 'matrix', label: tr('Square matrix, rows with commas (up to 5 × 5)', 'Square matrix, rows comma se (5 × 5 tak)'), value: '1 2 3 4, 5 6 7 8, 9 10 11 12, 13 14 15 16' }],
+  parse(r) { const g = table(r.matrix, 'matrix', 5, 5, -999, 999); if (g.length !== g[0].length) throw bad('The matrix must be a square: as many rows as columns.', 'Matrix square honi chahiye: jitni rows utne columns.'); return { g }; },
+  random() { const n = rand(3, 4), v = shuffle(times(n * n, (i) => i + 1)); return { matrix: times(n, (r) => v.slice(r * n, r * n + n).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .9 }, pace: 2600,
+  ask: tr('Which number comes to the end of the marked row?', 'Mark ki hui row ke end mein kaunsa number aata hai?'),
+  code: `
+void rotate(int[][] matrix) {
+    int n = matrix.length;                 //@start
+    for (int r = 0; r < n; r++)
+        for (int c = r + 1; c < n; c++) {  //@flip
+            int t = matrix[r][c];          //@flip
+            matrix[r][c] = matrix[c][r];   //@flip
+            matrix[c][r] = t;              //@flip
+        }
+    for (int[] row : matrix)
+        for (int l = 0, r = n - 1; l < r; l++, r--) { //@mirror
+            int t = row[l];                //@mirror
+            row[l] = row[r];               //@mirror
+            row[r] = t;                    //@mirror,done
+        }
+}`,
+  run({ g }) {
+    const S = [], n = g.length, at = g.map((x, r) => x.map((v, c) => ({ id: `v${r}_${c}`, v, r0: r }))), B = Board(n, n, { size: 1.2 }), P = Board(n, n, { x: 3.3, size: .98 }), O = Board(n, n, { x: -3.3, size: .98 });
+    const scene = (tone, links = [], wire = 'y') => [Tile('floor', 0, 0, n * 1.2 + .1, n * 1.2 + .1, 'n'), ...at.flatMap((x, r) => x.map((q, c) => B.box(q.id, r, c, q.v, ...tone(r, c)))), ...links.map(([a, b], i) => Link(`w${i}`, a, b, wire, { bend: 1, flow: true, tell: true }))];
+    S.push({ s: scene(() => ['n']), v: { n }, l: 'start', c: 'n', t: tr('A turn is two flips', 'Ghumana = do baar paltna'), m: tr('First over the diagonal, then left against right. Each flip only swaps pairs of cells.', 'Pehle diagonal par, phir left right. Har flip bas cells ki jodiyan swap karta hai.') });
+    for (let r = 0; r < n - 1; r++) {
+      const nx = at[n - 1][r].v, old = at[r][n - 1].v;
+      S.push({ s: scene((a, b) => (a === b ? ['p', { o: a < r ? .6 : 1 }] : a === r && b > r ? ['a'] : b === r && a > r ? ['b'] : ['n', { o: a < r || b < r ? .6 : 1 }]), times(n - 1 - r, (k) => [at[r][r + 1 + k].id, at[r + 1 + k][r].id])), v: { r, swaps: n - 1 - r }, l: 'flip', c: 'a', ...Guess(nx, old, at[n - 1][n - 1].v), t: tr(`Flip row ${r} with column ${r}`, `Row ${r} aur column ${r} badlo`), m: tr(`Each green cell changes places with its mirror cell below the diagonal. ${nx} and ${old} swap.`, `Har hara cell diagonal ke neeche wale mirror cell se jagah badalta hai. ${nx} aur ${old} swap.`) });
+      for (let c = r + 1; c < n; c++) [at[r][c], at[c][r]] = [at[c][r], at[r][c]];
+    }
+    for (let r = 0; n > 1 && r < n; r++) {
+      const nx = at[r][0].v, old = at[r][n - 1].v;
+      S.push({ s: scene((a) => (a === r ? ['y'] : a < r ? ['g'] : ['n']), times(n >> 1, (k) => [at[r][k].id, at[r][n - 1 - k].id]), 'r'), v: { row: at[r].map((q) => q.v).join(' ') }, l: 'mirror', c: 'y', ...Guess(nx, old, at[r][n >> 1].v), t: tr(`Mirror row ${r}`, `Row ${r} mirror karo`), m: tr(`The first and the last cell swap, then the next two. ${n % 2 ? 'The middle one stays.' : `${nx} comes to the end.`}`, `Pehla aur aakhri cell swap, phir agle do. ${n % 2 ? 'Beech wala wahin rehta hai.' : `${nx} end mein aata hai.`}`) });
+      at[r].reverse();
+    }
+    S.push({ s: [Tile('fo', -3.3, 0, n * .98 + .1, n * .98 + .1, 'n', { t: 'BEFORE' }), Tile('floor', 3.3, 0, n * .98 + .1, n * .98 + .1, 'g', { t: 'AFTER' }), ...g.flatMap((x, r) => x.map((v, c) => O.box(`o${r}_${c}`, r, c, v, r ? 'n' : 'b'))), ...at.flatMap((x, r) => x.map((q, c) => P.box(q.id, r, c, q.v, q.r0 ? 'n' : 'b'))), Link('turn', [-3.3, .3, -n / 2 - .1], [3.3 + n * .49, .3, -n / 2 + .1], 'b', { bend: 1.3, flow: true })], v: { answer: JSON.stringify(at.map((x) => x.map((q) => q.v))) }, l: n > 1 ? 'mirror' : 'done', c: 'g', t: tr('Turned by 90 degrees', '90 degree ghoom gaya'), m: tr('The first row of the old picture is now the last column of the new one.', 'Purani photo ki pehli row ab nayi photo ka aakhri column hai.') });
+    return S;
+  },
+  unit: tr('extra cells of memory', 'extra memory cells'),
+  slow: { name: tr('Copy into a new picture', 'Nayi photo mein copy'), big: 'O(n²) space', grow: (n) => n * n, count: ({ g }) => g.length ** 2 },
+  fast: { name: tr('Two flips in place', 'Wahin par do flips'), big: 'O(1) space', grow: () => 1, count: () => 1 },
+  why: tr('A swap needs only one spare place, t, however big the picture is.', 'Swap ko sirf ek extra jagah t chahiye, photo kitni bhi badi ho.'),
+});
+</script>
+</body>
+</html>

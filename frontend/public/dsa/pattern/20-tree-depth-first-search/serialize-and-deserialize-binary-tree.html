@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Serialize and Deserialize Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Serialize and Deserialize Binary Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('Write a tree as one line of text, and build the same tree from that text again.', 'Tree ko ek line text mein likho, aur us text se wahi tree dobara banao.'),
+  idea: {
+    title: tr('Read a tree over the phone', 'Phone par tree batana'),
+    story: tr('You describe a tree to a friend on the phone. You always say: this node, then all of its left side, then all of its right side. And where there is nothing, you say "nothing". That word is the secret: your friend then knows when a side is finished. Without it, 1, 2 could mean 2 on the left or 2 on the right.', 'Phone par dost ko tree batana hai. Hamesha bolo: yeh node, phir uska poora left, phir poora right. Jahan kuch nahi wahan "kuch nahi" bolo. Yahi raaz hai: dost ko pata chalta hai ki side khatam hui. Iske bina 1, 2 ka matlab left ya right dono ho sakta hai.'),
+    map: [[tr('A node', 'Ek node'), '<b class="ta">"5,"</b>'], [tr('Nothing here', 'Yahan kuch nahi'), '<b class="tr">"#"</b>'], [tr('Order', 'Order'), tr('<b class="tg">node, left, right</b>', '<b class="tg">node, left, right</b>')]],
+    trick: tr('Read the text in the <b>same order</b> as you wrote it: take the next word, build left, build right.', 'Text <b>usi order</b> mein padho jismein likha: agla word lo, left banao, right banao.'),
+    when: [tr('Save or send a structure', 'Structure save ya send karna'), tr('The shape must survive', 'Shape bachi rehni chahiye'), tr('Read once from left to right', 'Left se right ek baar padhna')],
+    trap: tr('leaving out the <b>empty places</b>. The values alone do not tell the shape.', '<b>khaali jagah</b> chhod dena. Sirf values se shape pata nahi chalti.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Written or built', 'Likha ya bana')], ['r', tr('Nothing here (#)', 'Yahan kuch nahi (#)')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('How many # follow directly after this number?', 'Is number ke turant baad kitne # aate hain?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 7 nodes)', 'Tree, level by level (1 se 7 nodes)'), value: '1, 2, 3, null, null, 4, 5' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 7, -99, 999) }),
+  random: () => ({ root: randTree(rand(4, 6), 1, 20) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2300,
+  code: `
+class Codec {
+    public String serialize(TreeNode root) {
+        if (root == null) return "#";            //@none
+        return root.val + "," + serialize(root.left) //@write
+             + "," + serialize(root.right);      //@write
+    }
+
+    public TreeNode deserialize(String data) {
+        Queue<String> words =                    //@split
+            new ArrayDeque<>(List.of(data.split(","))); //@split
+        return build(words);
+    }
+
+    private TreeNode build(Queue<String> words) {
+        String word = words.poll();              //@read,empty
+        if (word.equals("#")) return null;       //@empty
+        TreeNode node = new TreeNode(Integer.parseInt(word)); //@read
+        node.left = build(words);                //@read
+        node.right = build(words);               //@read
+        return node;
+    }
+}`,
+  run({ t }) {
+    const S = [], words = [], pre = [], visit = (n) => { if (!n) { words.push('#'); return; } words.push(String(n.v)); pre.push([n, words.length - 1]); visit(n.left); visit(n.right); }; visit(t[0]);
+    const w = fit(words.length, 12, 1), after = pre.map(([, i], k) => (pre[k + 1]?.[1] ?? words.length) - i - 1), T = (n) => (n.up ? tr(n.up.left === n ? 'left' : 'right', n.up.left === n ? 'left' : 'right') : null);
+    const scene = (upto, k, phase) => { const now = k == null ? null : pre[k][0], done = new Set(pre.slice(0, phase ? k ?? pre.length : t.length).map((p) => p[0])); return [
+      ...BinaryTree(t, (n) => (phase ? (n === now ? ['y', { tell: true, note: true }] : done.has(n) ? ['a', { note: true }] : null) : [n === now ? 'y' : pre.findIndex((p) => p[0] === n) < (k ?? pre.length) ? 'a' : 'n', { note: true }]), (n) => ['m', phase && n === now ? { tell: true } : {}], 1.4, { y: .6 }),
+      Text('ph', 0, 0, 3.35, phase ? 'READ THE TEXT, BUILD THE TREE' : 'WALK THE TREE, WRITE THE TEXT', 'm', { size: .3, w: 5 }),
+      ...Chars('w', words, (v, i) => { const s = pre.findIndex((p) => p[1] === i), group = pre.findLastIndex((p) => p[1] <= i); return phase ? [group === k ? 'y' : v === '#' ? 'r' : 'a', { o: group < (k ?? 99) ? .35 : 1 }] : i < upto || k == null ? [v === '#' ? 'r' : 'a', {}] : s === k ? ['y', {}] : group === k ? ['r', { tell: true }] : null; }, { z: 2.2, gap: w }),
+    ]; };
+    S.push({ s: scene(0, 0, 0).filter(Boolean).map((i) => (i.id.startsWith('w') && !i.id.startsWith('ws') ? null : i)), v: { text: '""' }, l: 'write', c: 'n', t: tr('Part 1: write the tree down', 'Part 1: tree ko likho'), m: tr('Always the node first, then everything on its left, then everything on its right.', 'Hamesha pehle node, phir left ka sab kuch, phir right ka sab kuch.') });
+    pre.forEach(([n, i], k) => { const h = after[k]; S.push({ s: scene(i, k, 0), v: { node: n.v, text: words.slice(0, i + 1 + h).join(',') }, l: h ? ['write', 'none'] : 'write', c: h ? 'r' : 'a', ...Guess(h, 1, 2), t: h ? tr(`${n.v}, then ${h} × #`, `${n.v}, phir ${h} × #`) : tr(`${n.v}, then straight on to the left child`, `${n.v}, phir seedha left child`), m: h === 0 ? tr('It has a left child, so another number follows at once.', 'Iska left child hai, isliye turant ek aur number aata hai.') : n.right && h === 1 ? tr('Nothing on the left: one #. Then the right child follows.', 'Left mein kuch nahi: ek #. Phir right child.') : tr('Both sides are empty, and all # after them close the sides that end here.', 'Dono side khaali, aur baaki # un sides ko band karte hain jo yahan khatam hoti hain.') }); });
+    S.push({ s: scene(99, null, 1).filter((i) => !i || !/^[nes]\d/.test(i.id)), v: { text: words.join(',') }, l: 'split', c: 'p', ch: [], t: tr('Part 2: only the text is left', 'Part 2: sirf text bacha'), m: tr('Our friend reads it from left to right. Each word is used once.', 'Dost use left se right padhta hai. Har word ek baar.') });
+    pre.forEach(([n], k) => { const h = after[k], side = T(n), p = n.up; S.push({ s: scene(99, k, 1), v: { word: n.v, left: words.length - pre[k][1] - 1 - h }, l: h ? ['read', 'empty'] : 'read', c: 'a', q: tr(`Where does ${n.v} go?`, `${n.v} kahan jayega?`), ...(p ? { ch: [['Left', tr(`of ${p.v}`, `${p.v} ke`), 'a'], ['Right', tr(`of ${p.v}`, `${p.v} ke`), 'b']], p: p.left === n ? 0 : 1 } : { ch: [] }), t: p ? tr(`${n.v} is the ${side.en} child of ${p.v}`, `${n.v}, ${p.v} ka ${side.hi} child hai`) : tr(`${n.v} is the root`, `${n.v} root hai`), m: h ? tr(`Then ${h} × #: these places stay empty, so we go back up.`, `Phir ${h} × #: yeh jagah khaali rahengi, isliye wapas upar.`) : tr('The next word belongs to its left side.', 'Agla word iske left ka hai.') }); });
+    S.push({ s: scene(99, null, 1), v: { answer: `[${JSON.stringify(words.join(','))}, ${levelOrder(t[0])}]` }, l: 'read', c: 'g', t: tr('The same tree again', 'Wahi tree dobara'), m: tr(`${t.length} numbers and ${t.length + 1} times #. A tree always has one empty place more than nodes.`, `${t.length} numbers aur ${t.length + 1} baar #. Tree mein khaali jagah hamesha nodes se ek zyada hoti hai.`) });
+    return S;
+  },
+  unit: tr('words', 'words'),
+  slow: { name: tr('Write a full table with all empty places', 'Saari khaali jagah ke saath poora table'), big: 'O(2ʰ)', grow: (n) => 2 ** Math.min(n / 2, 60), count: ({ t }) => 2 ** (Math.max(...t.map((n) => n.dep)) + 2) },
+  fast: { name: tr('Node, left, right with #', 'Node, left, right, # ke saath'), big: 'O(n)', grow: (n) => 2 * n, count: ({ t }) => 2 * t.length + 1 },
+  why: tr('Only real empty children get a #. A deep thin tree stays short.', 'Sirf asli khaali child ko # milta hai. Gehra patla tree chhota hi rehta hai.'),
+});
+</script>
+</body>
+</html>

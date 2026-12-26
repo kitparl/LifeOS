@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Complete Tree Nodes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Complete Tree Nodes', time: 'O(log² n)', space: 'O(1)',
+  problem: tr('All levels are full, only the last one may stop early. Count the nodes, but do not visit them all.', 'Saare levels bhare hain, sirf aakhri adhoora ho sakta hai. Nodes gino, par sab par mat jao.'),
+  idea: {
+    title: tr('A cinema that fills from the left', 'Cinema jo left se bharta hai'),
+    story: tr('A cinema is full except for the last row, which is filled from the left. How many people? Do not count heads. Compare the left block and the right block: how deep do they go? Equally deep: then the left block is completely full. Its size is known, 2 to the depth, so go on in the right block. Not equal: then the right block is full, one row shorter.', 'Cinema bhara hai, bas aakhri row left se bhari hai. Kitne log? Sar mat gino. Left block aur right block compare karo: kitne gehre? Barabar: to left block poora bhara hai. Uska size pata, 2 ki power depth, ab right block mein jao. Barabar nahi: to right block bhara hai, ek row kam.'),
+    map: [[tr('Go left all the way', 'Left left chalte jao'), '<b class="ta">depth(node)</b>'], [tr('Equal: left side is full', 'Barabar: left bhara'), '<b class="tg">+ 2ᵈ, go right</b>'], [tr('Not equal: right side is full', 'Alag: right bhara'), '<b class="tb">+ 2ᵈ, go left</b>']],
+    trick: tr('A full tree of depth d has <b>2ᵈ − 1</b> nodes. With its parent that is exactly 2ᵈ.', 'Depth d ka bhara tree <b>2ᵈ − 1</b> nodes ka hai. Parent ke saath exactly 2ᵈ.'),
+    when: [tr('Complete tree', 'Complete tree'), tr('Faster than O(n) is asked', 'O(n) se tez chahiye'), tr('One half is always known', 'Ek aadha hamesha pata hai')],
+    trap: tr('measuring the depth by going <b>right</b>. The right end of the last level may be missing.', 'depth <b>right</b> jaakar naapna. Aakhri level ka right end gayab ho sakta hai.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['g', tr('Counted without a visit', 'Bina gaye gin liya')], ['a', tr('Depth walk', 'Depth walk')]],
+  badge: (i) => ['LEVELS', Math.max(...i.t.map((n) => n.dep)) + 1],
+  ask: tr('Which side of the yellow node is surely full?', 'Peele node ki kaunsi side pakka bhari hai?'),
+  choices: [['Left side', tr('depths are equal', 'depth barabar'), 'g'], ['Right side', tr('left is deeper', 'left zyada gehra'), 'b']],
+  inputs: [{ key: 'root', label: tr('Complete tree (1 to 15 nodes)', 'Complete tree (1 se 15 nodes)'), value: '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12' }],
+  parse(r) { const t = binary(r.root, 'Tree', 15, 0, 50000); if (/null/.test(r.root)) throw bad('A complete tree has no gaps, so do not use null.', 'Complete tree mein gap nahi hota, null mat likho.'); return { t }; },
+  random: () => ({ root: times(rand(5, 15), (i) => i + 1).join(', ') }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2800,
+  code: `
+int countNodes(TreeNode root) {
+    int count = 0;                               //@init
+    while (root != null) {
+        int left = depth(root.left);             //@measure
+        int right = depth(root.right);           //@measure
+        if (left == right) {                     //@equal
+            count += 1 << left;                  //@equal
+            root = root.right;                   //@equal
+        } else {
+            count += 1 << right;                 //@less
+            root = root.left;                    //@less
+        }
+    }
+    return count;                                //@done
+}
+
+int depth(TreeNode node) {
+    int d = 0;                                   //@measure
+    for (; node != null; node = node.left) d++;  //@measure
+    return d;
+}`,
+  run({ t }) {
+    const S = [], full = new Set(), sub = (n) => (n ? [n, ...sub(n.left), ...sub(n.right)] : []), line = (n) => { const o = []; for (; n; n = n.left) o.push(n); return o; }; let node = t[0], count = 0, visits = 0; const parts = [];
+    const scene = (now, A = [], B = [], neu = []) => [
+      ...BinaryTree(t, (n) => [full.has(n) ? 'g' : n === now ? 'y' : A.includes(n) ? 'a' : B.includes(n) ? 'b' : 'n', { note: true, o: full.has(n) ? .75 : 1, ...(neu.includes(n) ? { told: 'g' } : {}) }], (n) => [A.includes(n) ? 'a' : B.includes(n) ? 'b' : 'm', { flow: A.includes(n) || B.includes(n) }], t.length > 11 ? .88 : 1.05),
+      Text('c', 0, .1, 2.1, `COUNT ${count}`, 'g', { size: .46, w: 2 }),
+    ];
+    S.push({ s: scene(), v: { count: 0 }, l: 'init', c: 'n', t: tr('Count without visiting everybody', 'Sab par gaye bina gino'), m: tr('We only measure how deep the two sides go. Always along the left children.', 'Bas naapte hain ki dono sides kitni gehri hain. Hamesha left children ke saath.') });
+    while (node) {
+      const n = node, A = line(n.left), B = line(n.right), l = A.length, r = B.length, eq = l === r, side = eq ? n.left : n.right, neu = [n, ...sub(side)], add = 2 ** (eq ? l : r); visits += 1 + l + r; parts.push(add);
+      S.push({ s: scene(n, A, B, neu), v: { left: l, right: r, count: count + add }, e: `${chip(l, 'a')} ${eq ? '=' : '>'} ${chip(r, 'b')} → +2<sup>${eq ? l : r}</sup> = ${chip(`+${add}`, 'g')}`, l: eq ? ['measure', 'equal'] : ['measure', 'less'], c: eq ? 'g' : 'b', p: eq ? 0 : 1, t: eq ? tr(`Both ${l} deep: the left side is full`, `Dono ${l} gehre: left side bhari hai`) : tr(`${l} and ${r}: the right side is full`, `${l} aur ${r}: right side bhari hai`), m: eq ? tr(`${add - 1} nodes on the left plus node ${n.v} itself: ${add}. We go on to the right.`, `Left mein ${add - 1} nodes plus node ${n.v} khud: ${add}. Aage right mein.`) : tr(`${add - 1} nodes on the right plus node ${n.v} itself: ${add}. We go on to the left.`, `Right mein ${add - 1} nodes plus node ${n.v} khud: ${add}. Aage left mein.`) });
+      neu.forEach((q) => full.add(q)); count += add; node = eq ? n.right : n.left;
+    }
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} nodes`, `${count} nodes`), m: tr(`${parts.join(' + ')} = ${count}. The larger the tree, the more nodes are never touched.`, `${parts.join(' + ')} = ${count}. Tree jitna bada, utne zyada nodes ko chhuna nahi padta.`) });
+    return S;
+  },
+  unit: tr('nodes touched', 'nodes chhue'),
+  slow: { name: tr('Visit every node', 'Har node par jao'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Compare two depths', 'Do depth compare karo'), big: 'O(log² n)', grow: (n) => Math.log2(n + 1) ** 2, count: ({ t }) => { let n = t[0], k = 0; const d = (q) => { let c = 0; for (; q; q = q.left) c++; return c; }; while (n) { const l = d(n.left), r = d(n.right); k += l + r; n = l === r ? n.right : n.left; } return k; } },
+  why: tr('For small trees it is no gain. With a million nodes it is about 400 looks.', 'Chhote tree mein faayda nahi. 10 lakh nodes mein karib 400 nazar.'),
+});
+</script>
+</body>
+</html>

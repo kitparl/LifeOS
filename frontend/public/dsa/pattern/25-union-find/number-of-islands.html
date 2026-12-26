@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Islands · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Islands', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('1 is land, 0 is water. How many separate islands are there?', '1 zameen, 0 paani. Kitne alag islands hain?'),
+  idea: {
+    title: tr('Countries that merge', 'Desh jo mil jaate hain'),
+    story: tr('Walk over the map, cell by cell. Each new piece of land first is its own little country, so the count goes up by one. Then it looks at its neighbours above and on the left. Is there land? Then both countries become one, and the count goes down by one. But careful: if both neighbours already belong to the same country, only the first union counts. At the end the counter is the answer.', 'Map par cell by cell chalo. Har naya zameen ka tukda pehle apna chhota desh hai, count ek badhta hai. Phir upar aur left wale padosi ko dekhta hai. Zameen hai? Dono desh ek ho jaate hain, count ek ghatta hai. Dhyan: dono padosi pehle se ek hi desh ke hon to sirf pehla union ginta hai. End mein counter hi answer.'),
+    map: [[tr('New land', 'Nayi zameen'), '<b class="ta">islands + 1</b>'], [tr('Two countries merge', 'Do desh mile'), '<b class="tr">islands − 1</b>'], [tr('Same country?', 'Same desh?'), '<b class="ty">find(a) == find(b)</b>']],
+    trick: tr('Looking <b>up and left</b> is enough. The others look at you later.', '<b>Upar aur left</b> dekhna kaafi. Baaki baad mein tumhe dekhenge.'),
+    when: [tr('Count connected areas', 'Jude hue areas ginna'), tr('DFS works as well here', 'Yahan DFS bhi chalta hai')],
+    trap: tr('subtracting for <b>every</b> land neighbour. Only a real merge counts.', '<b>har</b> zameen padosi par ghatana. Sirf asli milna ginta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['n', tr('Not seen yet', 'Abhi nahi dekha')], ['a', tr('Same colour: one island', 'Same rang: ek island')]],
+  badge: (i) => ['MAP', `${i.a.length} × ${i.a[0].length}`],
+  ask: tr('How many islands are there now?', 'Ab kitne islands hain?'),
+  inputs: [{ key: 'grid', label: tr('Rows of 0 and 1 (up to 5 × 7)', '0 aur 1 ki rows (5 × 7 tak)'), value: '110010 / 010110 / 011100 / 000001', wide: true }],
+  parse(r) { const a = r.grid.split('/').map((x) => [...x.trim()]); if (a.length > 5 || a[0].length > 7 || !a[0].length || a.some((x) => x.length !== a[0].length || x.some((c) => !/[01]/.test(c)))) throw bad('Up to 5 rows with up to 7 characters 0 or 1, with / between the rows.', '5 rows tak, 7 characters tak (0 ya 1), beech mein /.'); return { a }; },
+  random() { const m = rand(3, 4), n = rand(4, 6); return { grid: times(m, () => times(n, () => (Math.random() < .5 ? 1 : 0)).join('')).join(' / ') }; },
+  cam: { yaw: -.12, pitch: .72 }, pace: 2100,
+  code: `
+int numIslands(char[][] grid) {
+    int n = grid[0].length, islands = 0;         //@init
+    int[] up = new int[grid.length * n];         //@init
+    for (int r = 0; r < grid.length; r++)
+        for (int c = 0; c < n; c++) {
+            if (grid[r][c] == '0') continue;     //@land
+            int id = r * n + c;                  //@land
+            up[id] = id;                         //@land
+            islands++;                           //@land
+            if (r > 0 && grid[r - 1][c] == '1')  //@join
+                islands -= join(up, id, id - n); //@join
+            if (c > 0 && grid[r][c - 1] == '1')  //@join
+                islands -= join(up, id, id - 1); //@join
+        }
+    return islands;                              //@done
+}
+
+int join(int[] up, int a, int b) {
+    a = find(up, a); b = find(up, b);            //@boss
+    if (a == b) return 0;  // same island already //@boss
+    up[a] = b;                                   //@merge
+    return 1;                                    //@merge
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@boss
+    return x;
+}`,
+  run({ a }) {
+    const T = Story(20), n = a[0].length, size = Math.min(1.15, 9 / n, 4.7 / a.length), B = Board(a.length, n, { size }), land = a.flatMap((x, r) => x.flatMap((v, c) => (v === '1' ? [`${r}_${c}`] : []))), U = Union(land), seen = new Set(), ties = []; let count = 0;
+    const scene = (now, links = []) => [
+      ...B.cells((r, c) => { const k = `${r}_${c}`; return a[r][c] === '0' ? ['', 'n', { h: .05, o: .3 }] : [k === now ? 1 : seen.has(k) ? '' : 1, k === now ? 'y' : seen.has(k) ? U.tone(k) : 'n', { h: seen.has(k) || k === now ? .42 : .14, ...(k === now && links.length ? { told: U.tone(links[0][1]) } : {}) }]; }),
+      ...ties.map(([p, q]) => Link(`t${p}${q}`, `c${p}`, `c${q}`, 'm', { line: true, bend: .15 })), ...links.map(([p, q, real]) => Link(`t${p}${q}`, `c${p}`, `c${q}`, real ? 'g' : 'm', { line: true, bend: .35, dash: !real, tell: true })),
+      Text('cnt', 0, .1, B.at(a.length - 1, 0)[1] + size * .9, `ISLANDS ${count}`, 'g', { size: .42, w: 2.6 }),
+    ];
+    T.S.push({ s: scene(), v: { land: land.length, islands: 0 }, l: 'init', c: 'n', t: tr('No island counted yet', 'Abhi koi island nahi gina'), m: tr('We visit the land cells row by row.', 'Zameen wale cells row by row dekhte hain.') });
+    for (const k of land) { const [r, c] = k.split('_').map(Number), nb = [`${r - 1}_${c}`, `${r}_${c - 1}`].filter((q) => seen.has(q)), old = count, before = scene(k); count++; const tones = nb.map((q) => U.tone(q)), links = nb.map((q) => { const real = !!U.join(q, k); if (real) count--; return [k, q, real]; }), real = links.filter((x) => x[2]).length, now = count;
+      T.add(() => ({ s: [...before.map((x) => (x.id === `c${k}` && nb.length ? { ...x, told: tones[0] } : x)), ...links.map(([p, q, ok]) => Link(`t${p}${q}`, `c${p}`, `c${q}`, ok ? 'g' : 'm', { line: true, bend: .35, dash: !ok, tell: true }))], v: { cell: `(${r}, ${c})`, islands: now }, l: nb.length ? (real === nb.length ? ['land', 'join', 'merge'] : ['land', 'join', 'boss', 'merge']) : 'land', c: real === 2 ? 'r' : real ? 'g' : 'a', ...Guess(now, ...[old + 1, old, old - 1].filter((v) => v !== now)), t: !nb.length ? tr(`New island: ${now}`, `Naya island: ${now}`) : real === 2 ? tr(`Two islands become one: ${now}`, `Do island ek ho gaye: ${now}`) : tr(`It joins an island: still ${now}`, `Island se jud gaya: abhi bhi ${now}`), m: !nb.length ? tr('No land above and none on the left.', 'Na upar zameen, na left mein.') : real === 2 ? tr('+1 for the new cell, then two real merges: −2.', 'Naye cell ka +1, phir do asli milna: −2.') : nb.length === 2 ? tr('Two neighbours, but they are one island already. +1 − 1.', 'Do padosi, par pehle se ek hi island. +1 − 1.') : tr('+1 for the new cell, −1 for the merge.', 'Naye cell ka +1, milne ka −1.') }));
+      seen.add(k); links.forEach(([p, q]) => ties.push([p, q])); }
+    T.skip(scene(), 'land');
+    T.S.push({ s: scene(), v: { answer: count }, l: 'done', c: count ? 'g' : 'r', t: tr(`${count} island${count === 1 ? '' : 's'}`, `Total ${count} islands`), m: tr('Each colour is one island.', 'Har rang ek island hai.') });
+    return T.S;
+  },
+  unit: tr('cells touched', 'cells chhue'),
+  slow: { name: tr('Recolour the whole map at each merge', 'Har milne par poora map rango'), big: 'O((m · n)²)', grow: (n) => (n * n) / 2, count: ({ a }) => a.length * a[0].length * Math.max(1, Math.ceil(a.flat().filter((v) => v === '1').length / 2)) },
+  fast: { name: tr('Union Find', 'Union Find'), big: 'O(m · n)', grow: (n) => 3 * n, count: ({ a }) => 3 * a.length * a[0].length },
+  why: tr('A merge changes only one entry: the boss of one group.', 'Milne par sirf ek entry badalti hai: ek group ka boss.'),
+});
+</script>
+</body>
+</html>

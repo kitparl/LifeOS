@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Triples with Bitwise AND Equal To Zero · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Triples with Bitwise AND Equal To Zero', time: 'O(n² + n · masks)', space: 'O(masks)',
+  problem: tr('Pick three numbers, repeats allowed, order counts. How often is the AND of all three 0?', 'Teen numbers chuno, repeat allowed, order ginta hai. Kitni baar teeno ka AND 0?'),
+  idea: {
+    title: tr('Two first, the third later', 'Pehle do, teesra baad mein'),
+    story: tr('Trying all triples means asking the same thing again and again. For the third number it does not matter which two came before, only which lamps are left from them. So first make all pairs and write on a list: "result 2: three times". Then each third number goes through this short list and picks the entries with which it has no lamp in common. Each entry counts as often as it is written.', 'Saare triples try karna matlab wahi baat baar baar. Teesre number ko farak nahi pehle do kaun the, sirf unse kaunse lamps bache. To pehle saari jodiyan banao aur list mein likho: "result 2: teen baar". Phir har teesra number is chhoti list par jata hai aur woh entries leta hai jinke saath koi lamp common nahi. Entry jitni baar likhi, utna ginti.'),
+    map: [[tr('AND of a pair', 'Jodi ka AND'), '<b class="ta">x &amp; y</b>'], [tr('How often', 'Kitni baar'), '<b class="ty">count[x &amp; y]</b>'], [tr('No common lamp', 'Koi common lamp nahi'), '<b class="tg">mask &amp; z == 0</b>']],
+    trick: tr('Many pairs give the <b>same result</b>. Handle them in one go.', 'Bahut jodiyan <b>same result</b> deti hain. Ek saath nipta do.'),
+    when: [tr('Three or four numbers together', 'Teen ya chaar numbers saath'), tr('Few different results', 'Alag results kam')],
+    trap: tr('counting each pair <b>once</b>. Here (x, y) and (y, x) are two, and (x, x) counts, too.', 'har jodi <b>ek baar</b> ginna. Yahan (x, y) aur (y, x) do hain, aur (x, x) bhi ginta hai.'),
+  },
+  legend: [['a', tr('AND of two', 'Do ka AND')], ['y', tr('Now', 'Abhi')], ['g', tr('Fits: AND is 0', 'Sahi: AND 0')]],
+  badge: (i) => ['TRIPLES', i.a.length ** 3],
+  ask: tr('How many triples does this third number complete?', 'Yeh teesra number kitne triples poore karta hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 5, each up to 15)', 'Numbers (1 se 5, har ek 15 tak)'), value: '2, 1, 3, 6' }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 5, 0, 15) }; },
+  random() { return { nums: randList(rand(3, 5), 0, 7).join(', ') }; },
+  cam: { yaw: -.12, pitch: .42 }, pace: 2600,
+  code: `
+public int countTriplets(int[] nums) {
+    int[] count = new int[1 << 16];       //@init
+    for (int x : nums)
+        for (int y : nums)
+            count[x & y]++;               //@pair
+    int total = 0;
+    for (int z : nums)
+        for (int mask = 0; mask < count.length; mask++)
+            if ((mask & z) == 0)          //@third
+                total += count[mask];     //@third
+    return total;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, w = Math.max(2, Math.max(...a).toString(2).length), B = Board(n, n, { x: -2.7, z: .5, size: Math.min(1.25, 4.6 / n) }), count = new Map(), keys = [...new Set(a.flatMap((x) => a.map((y) => x & y)))].sort((p, q) => p - q), bin = (v) => v.toString(2).padStart(w, '0'), s = Math.min(1.25, 4.6 / n), kg = Math.min(.62, 3.7 / keys.length); let total = 0;
+    const scene = (row, z, o = {}) => [
+      ...B.cells((r, c) => { const on = r <= row; return [on ? a[r] & a[c] : '', r === row && z === undefined ? 'y' : on ? 'a' : 'n', { h: .2, top: true, o: z !== undefined ? .45 : 1, ...(r === row && z === undefined ? { tell: false } : {}) }]; }), ...a.flatMap((v, i) => [Text(`r${i}`, B.at(i, 0)[0] - s, .1, B.at(i, 0)[1], v, i === row && z === undefined ? 'y' : 'm', { size: .36 }), Text(`c${i}`, B.at(0, i)[0], .1, B.at(0, i)[1] - s, v, 'm', { size: .36 })]),
+      Text('lt', 3.2, .5 + keys.length * kg + .3, -.8, 'PAIR RESULT × HOW OFTEN', 'm', { size: .28 }), ...keys.map((k, i) => { const y = .3 + (keys.length - 1 - i) * kg, cnt = count.get(k) || 0, fits = z !== undefined && !(k & a[z]); return Box(`k${k}`, 3.2, y, -.8, cnt ? `${bin(k)}  × ${cnt}` : bin(k), cnt ? 'a' : 'n', { w: 3.2, h: kg - .08, d: .5, top: false, o: cnt ? 1 : .35, ...(fits ? { told: 'g' } : {}) }); }),
+      z !== undefined && Text('z', 3.2, .3, 1.3, `z = ${bin(a[z])}  (${a[z]})`, 'y', { size: .46 }), ...(z !== undefined ? a.map((v, i) => Box(`z${i}`, 3.2 + X(i, n, .95), 0, 2.4, v, i === z ? 'y' : 'n', { w: .8, h: .55, top: false })) : []),
+    ];
+    S.push({ s: scene(-1), v: { pairs: n * n }, l: 'init', c: 'n', t: tr('A table for all pairs', 'Saari jodiyon ki table'), m: tr(`Row and column pick two numbers. The list on the right collects the results.`, `Row aur column do numbers chunte hain. Right ki list results jama karti hai.`) });
+    a.forEach((x, r) => { const l = a.map((y) => x & y), k = l[0]; l.forEach((v) => count.set(v, (count.get(v) || 0) + 1)); const c = count.get(k), wrong = c === l.filter((v) => v === k).length ? c + 1 : l.filter((v) => v === k).length; S.push({ s: scene(r), v: { x, results: l.join(' ') }, l: 'pair', c: 'a', ch: [], t: tr(`${x} with each number: ${l.join(', ')}`, `${x} har number ke saath: ${l.join(', ')}`), m: tr(`These ${n} results go onto the list. ${bin(k)} is there ${c} time${c > 1 ? 's' : ''} now.`, `Yeh ${n} results list mein. ${bin(k)} ab ${c} baar hai.`) }); });
+    a.forEach((v, z) => { const fit2 = keys.filter((k) => !(k & v)), add = fit2.reduce((q, k) => q + count.get(k), 0); total += add; S.push({ s: scene(n - 1, z), v: { z: v, new: add, total }, e: fit2.length ? `${fit2.map((k) => chip(count.get(k), 'g')).join(' + ')} = ${chip(add, 'y')}` : '', l: 'third', c: add ? 'g' : 'r', ...Guess(add, fit2.length !== add ? fit2.length : add + 1, n * n !== add ? n * n : add - 1), t: tr(`Third number ${v}: plus ${add}`, `Teesra number ${v}: plus ${add}`), m: fit2.length ? tr(`No lamp in common with ${fit2.map(bin).join(', ')}. We add how often they are written.`, `${fit2.map(bin).join(', ')} ke saath koi common lamp nahi. Jitni baar likhe hain utna jodo.`) : tr('It shares a lamp with every pair result.', 'Har jodi ke result ke saath ek lamp common hai.') }); });
+    S.push({ s: scene(n - 1), v: { answer: total }, l: 'done', c: 'g', t: tr(`${total} of ${n ** 3} triples give 0`, `${n ** 3} mein se ${total} triples 0 dete hain`), m: tr(`We looked at ${n * n} pairs and at ${keys.length} different results, never at a full triple.`, `${n * n} jodiyan aur ${keys.length} alag results dekhe, poora triple kabhi nahi.`) });
+    return S;
+  },
+  unit: tr('AND operations', 'AND operations'),
+  slow: { name: tr('Try all triples', 'Saare triples'), big: 'O(n³)', grow: (n) => n ** 3, count: ({ a }) => a.length ** 3 },
+  fast: { name: tr('Pairs, then the list', 'Jodiyan, phir list'), big: 'O(n²)', grow: (n) => 2 * n * n, count: ({ a }) => a.length ** 2 + a.length * new Set(a.flatMap((x) => a.map((y) => x & y))).size },
+  why: tr('For 1,000 numbers: about 66 million steps instead of 1,000 million.', '1,000 numbers: karib 66 million steps, 1,000 million ke bajay.'),
+});
+</script>
+</body>
+</html>

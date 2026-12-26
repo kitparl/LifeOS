@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Next Greater Element IV · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Next Greater Element IV', time: 'O(n)', space: 'O(n)',
+  problem: tr('For each number find the second bigger number that comes after it.', 'Har number ke liye uske baad aane wala doosra bada number dhoondo.'),
+  idea: {
+    title: tr('Two waiting rooms', 'Do waiting rooms'),
+    story: tr('Each number waits for two bigger ones. In room 1 sit those who have not seen any. A bigger number comes: who is smaller than it in room 1 moves on to room 2. In room 2 sit those who have seen one already. For them the next bigger number is the second one, so they go home with their answer. Important: ask room 2 first, or somebody would count the same number twice.', 'Har number do bade numbers ka intezaar karta hai. Room 1 mein woh jinhone ek bhi nahi dekha. Bada number aaya: room 1 ke chhote log room 2 mein jaate hain. Room 2 mein woh jo ek dekh chuke. Unke liye agla bada doosra hai, answer lekar ghar. Zaroori: pehle room 2 se poochho, warna koi ek number do baar gin lega.'),
+    map: [[tr('Seen no bigger one', 'Bada nahi dekha'), tr('<b class="ta">room 1</b>', '<b class="ta">room 1</b>')], [tr('Seen one', 'Ek dekha'), tr('<b class="tb">room 2</b>', '<b class="tb">room 2</b>')], [tr('Second one is here', 'Doosra aa gaya'), '<b class="tg">ans[k] = x</b>']],
+    trick: tr('Move the group from room 1 to room 2 <b>without changing its order</b>. Then both rooms stay sorted.', 'Group ko room 1 se room 2 <b>order badle bina</b> le jao. Phir dono rooms sorted rehte hain.'),
+    when: [tr('Second bigger element', 'Doosra bada element'), tr('Waiting in stages', 'Stages mein intezaar'), tr('Next bigger, one level harder', 'Agla bada, ek level mushkil')],
+    trap: tr('looking for the first bigger one, and then for the first bigger one <b>of that</b>. The second only has to beat me.', 'pehla bada dhoond kar <b>uska</b> agla bada lena. Doosre ko sirf mujhse bada hona hai.'),
+  },
+  legend: [['a', tr('Room 1', 'Room 1')], ['b', tr('Room 2', 'Room 2')], ['y', tr('New number', 'Naya number')], ['g', tr('Has its answer', 'Answer mila')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many in room 2 get their answer now?', 'Room 2 mein kitnon ko ab answer milega?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 9)', 'Numbers (1 se 9)'), value: '5, 2, 4, 0, 9, 6, 3, 7' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 9, 0, 1000000000) }),
+  random: () => ({ nums: randList(rand(6, 8), 0, 20).join(', ') }),
+  cam: { yaw: -.1, pitch: .4 }, pace: 2600,
+  code: `
+int[] secondGreaterElement(int[] nums) {
+    int[] ans = new int[nums.length];
+    Arrays.fill(ans, -1);                    //@init
+    Deque<Integer> one = new ArrayDeque<>(); //@init
+    Deque<Integer> two = new ArrayDeque<>(); //@init
+    Deque<Integer> move = new ArrayDeque<>();
+    for (int i = 0; i < nums.length; i++) {
+        int x = nums[i];
+        while (!two.isEmpty() && nums[two.peek()] < x) //@home
+            ans[two.pop()] = x;              //@home
+        while (!one.isEmpty() && nums[one.peek()] < x) //@move
+            move.push(one.pop());            //@move
+        while (!move.isEmpty())              //@move
+            two.push(move.pop());            //@move
+        one.push(i);                         //@sit
+    }
+    return ans;                              //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, A = [], B = [], ans = Array(n).fill(null), g = fit(n, 7.6, 1.2), x = (i) => -2.4 + X(i, n, g), wide = Math.max(...a) > 999 ? 1.9 : 1.2, top = Math.max(1, ...a), big = top > 99999;
+    const scene = (now, home = [], move = []) => [
+      ...Bars('b', a, (v, i) => [i === now ? 'y' : A.includes(i) ? 'a' : B.includes(i) ? 'b' : ans[i] != null ? 'g' : 'n', { t: big ? null : v, o: ans[i] != null ? .5 : now != null && i > now ? .4 : 1, ...(home.includes(i) ? { told: 'g' } : move.includes(i) ? { told: 'b' } : {}) }], { x: -2.4, width: 7.6 }),
+      ...ans.map((v, i) => v != null && Box(`w${i}`, x(i), 0, 1.9, v, 'g', { w: g - .1, h: .42, top: false, d: .6, note: true })), Text('wt', x(0) - g / 2 - .7, 0, 1.9, '2nd', 'g', { size: .32, w: .8 }),
+      ...home.map((i) => Go(`h${i}`, `b${i}`, `b${now}`, 'g', { bend: .5 + (now - i) * .12 })),
+      ...Pile('A', 'ROOM 1', A.map((i) => [`s${i}`, a[i], 'a', move.includes(i) ? { told: 'b' } : {}]), { x: 3.4, z: 0, most: 6, w: wide }), ...Pile('B', 'ROOM 2', B.map((i) => [`s${i}`, a[i], 'b', home.includes(i) ? { told: 'g' } : {}]), { x: 3.7 + wide + .5, z: 0, most: 6, w: wide }), move.length > 0 && Go('mv', [3.4, A.length * .55 + .15, 0], [4.2 + wide, (B.length - home.length) * .55 + .2, 0], 'b', { bend: .8 }),
+    ];
+    S.push({ s: scene(), v: { room1: 0, room2: 0 }, l: 'init', c: 'n', t: tr('Two empty rooms', 'Do khaali rooms'), m: tr('Everybody starts in room 1. After the first bigger number they go to room 2.', 'Sab room 1 se shuru karte hain. Pehla bada number aane par room 2 mein jaate hain.') });
+    a.forEach((v, i) => {
+      const home = B.filter((k) => a[k] < v), move = A.filter((k) => a[k] < v), nm = (l) => l.map((k) => a[k]).join(', ');
+      S.push({ s: scene(i, home, move), v: { x: v, home: home.length, 'to room 2': move.length }, l: [...(home.length ? ['home'] : []), ...(move.length ? ['move'] : []), 'sit'], c: home.length ? 'g' : move.length ? 'b' : 'a', ...Guess(home.length, B.length, home.length ? home.length - 1 : 1), t: home.length ? tr(`${v} is the second for ${nm(home)}`, `${v} doosra hai: ${nm(home)}`) : move.length ? tr(`${v} is the first for ${nm(move)}`, `${v} pehla hai: ${nm(move)}`) : tr(`${v} helps nobody`, `${v} kisi ke kaam ka nahi`), m: move.length && home.length ? tr(`They leave room 2. Then ${nm(move)} move${move.length > 1 ? '' : 's'} from room 1 to room 2, and ${v} sits down in room 1.`, `Woh room 2 se jaate hain. Phir ${nm(move)} room 1 se room 2 mein, aur ${v} room 1 mein baithta hai.`) : move.length ? tr(`Now they have seen one bigger number and wait in room 2 for another.`, `Ab unhone ek bada dekh liya, room 2 mein doosre ka intezaar.`) : home.length ? tr(`They get their answer. Then ${v} sits down in room 1.`, `Unhe answer mila. Phir ${v} room 1 mein baithta hai.`) : tr(`Nobody who waits is smaller. ${v} sits down in room 1.`, `Intezaar karne walon mein koi chhota nahi. ${v} room 1 mein baithta hai.`) });
+      home.forEach((k) => { ans[k] = v; B.pop(); }); move.forEach((k) => { A.splice(A.indexOf(k), 1); B.push(k); }); A.push(i);
+    });
+    const left = A.length + B.length; [...A, ...B].forEach((k) => { ans[k] = -1; }); S.push({ s: scene(), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr(`${left} still wait: they get -1`, `${left} abhi ruke hain: unhe -1`), m: tr('For them there is no second bigger number on the right.', 'Unke right mein doosra bada number nahi hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Look ahead from each number', 'Har number se aage dekho'), big: 'O(n²)', grow: (n) => n * n / 2, count({ a }) { let k = 0; a.forEach((v, i) => { let f = 0; for (let j = i + 1; j < a.length && f < 2; j++) { k++; if (a[j] > v) f++; } }); return k; } },
+  fast: { name: tr('Two waiting rooms', 'Do waiting rooms'), big: 'O(n)', grow: (n) => 4 * n, count: ({ a }) => 3 * a.length },
+  why: tr('Each number enters each room once and leaves it at most once.', 'Har number har room mein ek baar jata hai aur zyada se zyada ek baar nikalta hai.'),
+});
+</script>
+</body>
+</html>

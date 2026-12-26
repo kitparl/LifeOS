@@ -47,7 +47,7 @@ int[] maxSubsequence(int[] nums, int k) {
     const S = [], n = a.length, G = Math.max(1.12, Math.max(...a.map((x) => String(x).length)) * .22); let heap = [];
     const scene = (cur, end) => { const seq = [...heap].sort((p, q) => p - q); return [
       ...a.map((x, i) => { const on = heap.includes(i), t = i === cur ? 'y' : on ? (end ? 'g' : i === heap[0] && heap.length === k ? 'r' : 'a') : 'n'; return Box(`v${i}`, X(i, n, G), 0, -1.7, x, t, { w: G - .15, h: on ? .95 : .45, o: !on && (end || (cur !== undefined && i < cur)) ? .4 : 1 }); }), ...a.map((_, i) => Text(`i${i}`, X(i, n, G), 0, -.75, i, 'm', { size: .3 })),
-      ...(end ? [Tile('o', 0, 1.5, k * G + .2, 1.2, 'g', { t: 'ON STAGE' }), ...seq.map((i, q) => Box(`h${i}`, X(q, k, G), 0, 1.5, a[i], 'g', { w: G - .15, h: .45, sub: `#${i}` }))] : Shelf('H', 'HEAP', heap.map((i, q) => [`h${i}`, a[i], !q && heap.length === k ? 'r' : 'a', `#${i}`]), { x: X(0, k, G), z: 1.5, cols: k, w: G })),
+      ...(end ? [Tile('o', 0, 1.7, k * G + .2, 1.7, 'g', { t: 'ON STAGE' }), ...seq.map((i, q) => Box(`h${i}`, X(q, k, G), 0, 1.5, a[i], 'g', { w: G - .15, h: .45, sub: `#${i}` }))] : Shelf('H', 'HEAP', heap.map((i, q) => [`h${i}`, a[i], !q && heap.length === k ? 'r' : 'a', `#${i}`]), { x: X(0, k, G), z: 1.5, cols: k, w: G })),
     ]; };
     S.push({ s: scene(), v: { n, k }, l: 'init', c: 'n', t: tr('Choose by value, remember the place', 'Value se chuno, jagah yaad rakho'), m: tr(`${n} number${n > 1 ? 's' : ''}, ${k} may stay. The small number below is the index.`, `${n} numbers, ${k} reh sakte hain. Neeche ka chhota number index hai.`) });
     a.forEach((x, i) => {

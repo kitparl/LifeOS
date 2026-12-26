@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimize Maximum Value in a Grid · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimize Maximum Value in a Grid', time: 'O(m · n · log(m · n))', space: 'O(m · n)',
+  problem: tr('Replace the numbers by new ones as small as possible, but in each row and column the order must stay the same.', 'Numbers ko jitna ho sake chhote numbers se badlo, par har row aur column mein order same rahe.'),
+  idea: {
+    title: tr('Handing out ranks', 'Rank baantna'),
+    story: tr('Everybody in a parade gets a rank. In your own row and column, whoever is bigger must have a higher one. Start with the smallest person: rank 1. For each next one, take the highest rank already given in the same row and column, and add 1. Those are all smaller, so no rank changes later.', 'Parade mein sabko rank milti hai. Rule: apni row aur apne column mein jo bada hai uski rank zyada honi chahiye. Sabse chhote se shuru: rank 1. Har agle ke liye usi row aur column ki sabse badi rank lo aur 1 jodo. Woh sab chhote hain, isliye rank baad mein badalni nahi padti.'),
+    map: [[tr('Smallest number first', 'Sabse chhota number pehle'), '<b class="ty">sort by value</b>'], [tr('Highest rank in row and column', 'Row aur column ki sabse badi rank'), '<b class="ta">row[r]</b>, <b class="tb">col[c]</b>'], [tr('The new rank', 'Nayi rank'), '<b class="tg">max(row[r], col[c]) + 1</b>']],
+    trick: tr('Going <b>from small to big</b>, only one number per row and per column has to be remembered.', '<b>Chhote se bade</b> jaane par har row aur column ka sirf ek number yaad rakhna hai.'),
+    when: [tr('Give the smallest possible ranks', 'Sabse chhoti ranks dena'), tr('Order only within rows and columns', 'Order sirf row aur column ke andar'), tr('Each one depends on smaller ones', 'Har ek apne se chhote par depend')],
+    trap: tr('giving 1, 2, 3, … to all numbers in order. Cells <b>without a common line</b> may have the same rank.', 'sab numbers ko 1, 2, 3, … dena. <b>Alag row aur column</b> wale cells ki rank same ho sakti hai.'),
+  },
+  legend: [['y', tr('Number now', 'Abhi ka number')], ['a', tr('Highest in the row', 'Row mein sabse badi')], ['b', tr('Highest in the column', 'Column mein sabse badi')], ['g', tr('Rank given', 'Rank mil gayi')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('Which rank does the yellow number get?', 'Peele number ko kaunsi rank milegi?'),
+  inputs: [{ key: 'grid', label: tr('Different numbers, rows with commas (up to 4 × 5)', 'Alag alag numbers, rows comma se (4 × 5 tak)'), value: '30 12 45, 8 25 17, 21 50 3' }],
+  parse(r) { const g = table(r.grid, 'grid', 4, 5, 1, 9999); if (new Set(g.flat()).size < g.flat().length) throw bad('All numbers must be different.', 'Saare numbers alag hone chahiye.'); return { g }; },
+  random() { const m = rand(3, 4), n = rand(3, 4), a = shuffle(times(60, (i) => i + 1)); return { grid: times(m, (r) => a.slice(r * n, r * n + n).join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2300,
+  code: `
+int[][] minScore(int[][] grid) {
+    int m = grid.length, n = grid[0].length;
+    List<int[]> cells = new ArrayList<>();       //@sort
+    for (int r = 0; r < m; r++)                  //@sort
+        for (int c = 0; c < n; c++)              //@sort
+            cells.add(new int[]{grid[r][c], r, c}); //@sort
+    cells.sort(Comparator.comparingInt(x -> x[0])); //@sort
+    int[] row = new int[m], col = new int[n];    //@sort
+    for (int[] x : cells) {
+        int r = x[1], c = x[2];                  //@rank
+        int rank = Math.max(row[r], col[c]) + 1; //@rank
+        grid[r][c] = row[r] = col[c] = rank;     //@rank
+    }
+    return grid;                                 //@done
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(22), m = g.length, n = g[0].length, Z = 1.7, B = Board(m, n, { size: Z }), rank = g.map((q) => q.map(() => 0)), row = Array(m).fill(0), col = Array(n).fill(0), order = g.flatMap((q, r) => q.map((v, c) => [v, r, c])).sort((a, b) => a[0] - b[0]);
+    const scene = (now, k) => { const [, nr, nc] = now || []; return [
+      ...B.cells((r, c) => { const here = now && r === nr && c === nc, v = rank[r][c]; return [here ? g[r][c] : v || g[r][c], here ? 'y' : v ? (now && r === nr && v === row[r] ? 'a' : now && c === nc && v === col[c] ? 'b' : 'g') : 'n', { h: v ? .16 + v * .2 : .16, top: true, o: now && !here && r !== nr && c !== nc ? .4 : 1 }]; }),
+      now && Box('new', B.at(nr, nc)[0], .75, B.at(nr, nc)[1], k, 'g', { w: .72, d: .72, h: .3, tell: true, note: true }),
+      ...row.map((v, r) => Box(`r${r}`, B.at(r, n - 1)[0] + Z * 1.1, 0, B.at(r, 0)[1], v, 'a', { w: .62, d: .62, h: .12, note: true, o: now && r !== nr ? .4 : 1 })), ...col.map((v, c) => Box(`k${c}`, B.at(0, c)[0], 0, B.at(m - 1, 0)[1] + Z * 1.05, v, 'b', { w: .62, d: .62, h: .12, note: true, o: now && c !== nc ? .4 : 1 })),
+      now && Link('fr', `r${nr}`, 'new', 'a', { bend: .5, flow: true, tell: true }), now && Link('fc', `k${nc}`, 'new', 'b', { bend: .5, flow: true, tell: true }),
+    ]; };
+    S.push({ s: scene(), v: { row: `[${row.join(', ')}]`, col: `[${col.join(', ')}]` }, l: 'sort', c: 'n', t: tr('Nobody has a rank yet', 'Abhi kisi ki rank nahi'), m: tr(`We go from small to big: ${order.slice(0, 4).map((q) => q[0]).join(', ')}${order.length > 4 ? ' …' : ''} On the right and in front stands the highest rank of each line.`, `Chhote se bade jaate hain: ${order.slice(0, 4).map((q) => q[0]).join(', ')}${order.length > 4 ? ' …' : ''} Right aur saamne har line ki sabse badi rank hai.`) });
+    order.forEach(([v, r, c]) => {
+      const a = row[r], b = col[c], k = Math.max(a, b) + 1, no = rank.flat().filter(Boolean).length + 1;
+      add(() => ({ s: scene([v, r, c], k), v: { r, c, rank: k }, e: `max(${chip(a, 'a')}, ${chip(b, 'b')}) + 1 = ${chip(k, 'g')}`, l: 'rank', c: 'g', ...Guess(k, no, Math.min(a, b) + 1), t: tr(`${v} gets rank ${k}`, `${v} ko rank ${k}`), m: a === b ? (a ? tr(`Row and column both go up to ${a}, so one more.`, `Row aur column dono ${a} tak hain, to ek zyada.`) : tr('It is the smallest in its row and in its column.', 'Yeh apni row aur column mein sabse chhota hai.')) : a > b ? tr(`The row is stricter: somebody smaller there has rank ${a} already.`, `Row zyada strict hai: wahan kisi chhote ki rank pehle se ${a} hai.`) : tr(`The column is stricter: somebody smaller there has rank ${b} already.`, `Column zyada strict hai: wahan kisi chhote ki rank pehle se ${b} hai.`) }));
+      rank[r][c] = row[r] = col[c] = k;
+    });
+    skip(scene(), 'rank'); const top = Math.max(...rank.flat());
+    S.push({ s: scene(), v: { answer: JSON.stringify(rank) }, l: 'done', c: 'g', t: tr(`The highest rank is only ${top}`, `Sabse badi rank sirf ${top}`), m: tr('In each row and column the towers grow in the same order as the old numbers.', 'Har row aur column mein towers usi order mein badhte hain jaise purane numbers.') });
+    return S;
+  },
+  unit: tr('ranks compared', 'ranks compare ki'),
+  slow: { name: tr('Search the whole row and column', 'Poori row aur column dekho'), big: 'O(m · n · (m + n))', grow: (n) => 2 * n ** 3, count: ({ g }) => g.length * g[0].length * (g.length + g[0].length - 2) },
+  fast: { name: tr('Remember one number per line', 'Har line ka ek number yaad'), big: 'O(m · n · log(m · n))', grow: (n) => n * n * 2 * Math.log2(n), count: ({ g }) => 2 * g.length * g[0].length },
+  why: tr('The sorting comes on top. After it, each cell needs only two looks.', 'Sorting alag se lagti hai. Uske baad har cell ko sirf do nazar chahiye.'),
+});
+</script>
+</body>
+</html>

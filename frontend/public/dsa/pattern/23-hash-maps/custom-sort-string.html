@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Custom Sort String · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Custom Sort String', time: 'O(n + m)', space: 'O(1)',
+  problem: tr('Put the letters of s in the order that is given by another word. Letters that are not in it may stand anywhere.', 's ke letters ko doosre word ke order mein lagao. Jo letters usme nahi woh kahin bhi.'),
+  idea: {
+    title: tr('Set the table by a list', 'List se table lagao'),
+    story: tr('You have a list: first the forks, then the knives, then the spoons. Nobody sorts cutlery by comparing pieces. You put each kind into its own box, and then go along the list: take all the forks out, then all the knives, then all the spoons. What is not on the list comes at the end. Just the same with letters: count first, then lay them out.', 'List hai: pehle forks, phir knives, phir spoons. Koi cutlery ko ek ek compare karke sort nahi karta. Har cheez apne box mein, phir list ke hisaab se: saare forks nikaalo, phir knives, phir spoons. Jo list mein nahi woh end mein. Letters mein bhi wahi: pehle gino, phir rakho.'),
+    map: [[tr('Boxes with letters', 'Letters ke box'), '<b class="ta">count[c]</b>'], [tr('Go along the list', 'List ke saath chalo'), '<b class="ty">for c in order</b>'], [tr('The rest', 'Baaki'), tr('<b class="tb">at the end</b>', '<b class="tb">end mein</b>')]],
+    trick: tr('Equal letters are <b>the same thing</b>. So counting them is enough, no comparing.', 'Same letters <b>ek hi cheez</b> hain. To ginna kaafi, compare nahi.'),
+    when: [tr('Your own order for few kinds', 'Kam kinds ka apna order'), tr('Counting sort', 'Counting sort')],
+    trap: tr('forgetting the letters that are <b>not in the order</b>. They must appear, too.', 'jo letters <b>order mein nahi</b> unhe bhoolna. Woh bhi aane chahiye.'),
+  },
+  legend: [['y', tr('This letter', 'Yeh letter')], ['a', tr('In its box', 'Box mein')], ['g', tr('Laid out', 'Rakh diya')], ['b', tr('Not in the order', 'Order mein nahi')]],
+  badge: (i) => ['ORDER', i.o],
+  ask: tr('How many letters do we lay out now?', 'Ab kitne letters rakhenge?'),
+  inputs: [{ key: 'order', label: tr('Order (different letters)', 'Order (alag letters)'), value: 'bcaf' }, { key: 's', label: tr('Letters to sort (up to 14)', 'Sort wale letters (14 tak)'), value: 'abcdbacb' }],
+  parse(r) { const o = letters(r.order, 'Order', 1, 12), s = letters(r.s, 's', 1, 14); if (new Set(o).size < o.length) throw bad('The letters of the order must be different.', 'Order ke letters alag hone chahiye.'); if (new Set(s).size > 9) throw bad('Use at most 9 different letters.', 'Zyada se zyada 9 alag letters.'); return { o, s }; },
+  random: () => ({ order: shuffle([...'abcde']).slice(0, 4).join(''), s: times(rand(7, 11), () => 'abcdef'[rand(0, 5)]).join('') }),
+  cam: { yaw: -.08, pitch: .36 }, pace: 2200,
+  code: `
+String customSortString(String order, String s) {
+    int[] count = new int[26];                   //@count
+    for (char c : s.toCharArray()) count[c - 'a']++; //@count
+    StringBuilder out = new StringBuilder();
+    for (char c : order.toCharArray())           //@order
+        while (count[c - 'a']-- > 0) out.append(c); //@order
+    for (char c = 'a'; c <= 'z'; c++)            //@rest
+        while (count[c - 'a']-- > 0) out.append(c); //@rest
+    return out.toString();                       //@done
+}`,
+  run({ o, s }) {
+    const S = [], ks = [...new Set(s)].sort(), n = s.length, g = fit(ks.length, 11, 1.4), w = fit(n, 12, 1), out = [], place = {}, cnt = (c) => [...s].filter((x) => x === c).length, ids = [...s].map((c, i) => `${c}${[...s].slice(0, i).filter((x) => x === c).length}`);
+    const put = (id, i, extra) => Box(`b${id}`, X(i, n, w), 0, 2, id[0], o.includes(id[0]) ? 'g' : 'b', { w: w - .12, h: .5, d: .7, top: false, note: true, ...extra });
+    const scene = (now, neu = []) => [
+      ...ks.flatMap((c, i) => [Tile(`t${c}`, X(i, ks.length, g), -.9, g - .15, 1.1, now === c ? 'y' : 'n'), Text(`n${c}`, X(i, ks.length, g), 0, -.1, c, now === c ? 'y' : 'm', { size: .38 }), ...times(cnt(c), (j) => { const id = `${c}${j}`; return id in place ? null : neu.includes(id) ? Box(`g${id}`, X(i, ks.length, g), j * .46, -.9, c, 'y', { w: Math.min(.9, g - .3), h: .42, d: .7, top: false, note: true }) : Box(`b${id}`, X(i, ks.length, g), j * .46, -.9, c, 'a', { w: Math.min(.9, g - .3), h: .42, d: .7, top: false, note: true }); })]),
+      ...times(n, (i) => Tile(`p${i}`, X(i, n, w), 2, w - .08, .9)), ...out.map((id, i) => put(id, i)), ...neu.map((id, i) => ({ ...put(id, out.length + i), tell: true })),
+    ];
+    S.push({ s: scene(), v: { letters: n }, l: 'count', c: 'n', t: tr('Every letter in its box', 'Har letter apne box mein'), m: tr(`Now we go along the order "${o}".`, `Ab order "${o}" ke saath chalte hain.`) });
+    const lay = (c, rest) => { const mine = ids.filter((id) => id[0] === c).sort((a, b) => a.slice(1) - b.slice(1)); S.push({ s: scene(c, mine), v: { letter: c, count: mine.length }, l: rest ? 'rest' : 'order', c: mine.length ? (rest ? 'b' : 'g') : 'n', ...Guess(mine.length, 1, 0), t: mine.length ? tr(`${mine.length} × "${c}"`, `${mine.length} × "${c}"`) : tr(`No "${c}" in s`, `s mein "${c}" nahi`), m: rest ? tr(`"${c}" is not in the order, so it goes to the end.`, `"${c}" order mein nahi, to end mein.`) : mine.length ? tr('All of them leave their box and stand together.', 'Sab apne box se nikalkar saath khade hain.') : tr('The box does not exist. Go on.', 'Aisa box hai hi nahi. Aage chalo.') }); mine.forEach((id) => { place[id] = out.length; out.push(id); }); };
+    [...o].forEach((c) => lay(c)); ks.filter((c) => !o.includes(c)).forEach((c) => lay(c, true));
+    const ans = out.map((id) => id[0]).join(''); S.push({ s: scene(), v: { answer: ans }, l: 'done', c: 'g', t: tr(`"${ans}"`, `"${ans}"`), m: tr('No two letters were ever compared.', 'Do letters kabhi compare nahi hue.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort with a comparison rule', 'Compare rule se sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ s }) => Math.round(s.length * Math.log2(s.length + 1)) },
+  fast: { name: tr('Count and lay out', 'Gino aur rakho'), big: 'O(n)', grow: (n) => 2 * n, count: ({ o, s }) => 2 * s.length + o.length },
+  why: tr('It grows evenly with the number of letters. For long texts this beats sorting.', 'Letters ke saath seedha badhta hai. Lambe text mein sort se behtar.'),
+});
+</script>
+</body>
+</html>

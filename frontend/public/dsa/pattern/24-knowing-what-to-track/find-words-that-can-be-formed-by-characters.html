@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Words That Can Be Formed by Characters · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Words That Can Be Formed by Characters', time: 'O(total letters)', space: 'O(1)',
+  problem: tr('Which words can be spelled with the given letters? Add up the lengths of these words.', 'Diye letters se kaunse words ban sakte hain? Un words ki length jodo.'),
+  idea: {
+    title: tr('One box of fridge magnets', 'Fridge magnets ka ek box'),
+    story: tr('You have a box of letter magnets. Now test each word on your list: can you lay it on the fridge with the magnets from the box? After each test all magnets go back into the box, so every word starts with the full box. To test, count the letters of the word and compare with the box. As soon as one letter is needed more often than you have it, the word fails.', 'Tumhare paas letter magnets ka box hai. List ka har word test karo: box ke magnets se fridge par likh sakte ho? Har test ke baad saare magnets wapas box mein, to har word ko poora box milta hai. Test ke liye word ke letters gino aur box se compare. Koi letter zyada chahiye jitna hai nahi, to word fail.'),
+    map: [[tr('The box', 'Box'), '<b class="ta">have[]</b>'], [tr('One word', 'Ek word'), '<b class="ty">need[]</b>'], [tr('need ≤ have everywhere', 'need ≤ have har jagah'), '<b class="tg">sum += length</b>']],
+    trick: tr('This is <b>Ransom Note</b> once per word. The box is counted only once.', 'Yeh har word ke liye <b>Ransom Note</b> hai. Box ek hi baar gino.'),
+    when: [tr('Test many words against one supply', 'Ek stock se kai words test')],
+    trap: tr('using up the box. The next word needs it <b>full again</b>.', 'box khatam kar dena. Agle word ko woh <b>phir poora</b> chahiye.'),
+  },
+  legend: [['a', tr('In the box', 'Box mein')], ['g', tr('Used for the word', 'Word ke liye use')], ['r', tr('Missing', 'Kam hai')]],
+  badge: (i) => ['BOX', i.c],
+  ask: tr('Can this word be spelled?', 'Kya yeh word ban sakta hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'words', label: tr('Words (up to 7)', 'Words (7 tak)'), value: 'cat, bt, hat, tree, attach' }, { key: 'chars', label: tr('Letters in the box (up to 14)', 'Box ke letters (14 tak)'), value: 'atachb' }],
+  parse(r) { const w = r.words.split(',').map((x) => letters(x, 'Word', 1, 9)); if (w.length > 7) throw bad('Use at most 7 words.', 'Zyada se zyada 7 words.'); return { w, c: letters(r.chars, 'Letters', 1, 14) }; },
+  random: () => ({ words: shuffle(['cat', 'dog', 'good', 'coat', 'taco', 'toad', 'act', 'cod']).slice(0, 5).join(', '), chars: shuffle([...'catdogo']).join('') }),
+  cam: { yaw: -.08, pitch: .26 }, pace: 2300,
+  code: `
+int countCharacters(String[] words, String chars) {
+    int[] have = new int[26];                    //@box
+    for (char c : chars.toCharArray()) have[c - 'a']++; //@box
+    int sum = 0;
+    for (String w : words)                       //@word
+        if (fits(w, have)) sum += w.length();    //@good
+    return sum;                                  //@done
+}
+
+boolean fits(String w, int[] have) {
+    int[] need = new int[26];                    //@need
+    for (char c : w.toCharArray())               //@need
+        if (++need[c - 'a'] > have[c - 'a']) return false; //@need
+    return true;                                 //@good
+}`,
+  run({ w, c }) {
+    const S = [], H = countOf([...c].sort()), n = w.length, g = Math.min(2.1, 11.6 / n), res = []; let sum = 0;
+    const scene = (i) => { const N = i === undefined ? new Map() : countOf(w[i]), extra = [...N].filter(([k, v]) => v > (H.get(k) || 0)), m = i === undefined ? 0 : w[i].length, mg = fit(m, 7, .95), used = new Map(); return [
+      ...Tally('b', H, (k, j) => [j < 0 ? 'n' : 'a', j >= 0 && j >= H.get(k) - (N.get(k) || 0) ? { told: 'g' } : {}], { y: 2, z: -.7, high: 1.3, gap: fit(H.size, 9, .95) }), Text('B', -5.3, 2.2, -.7, 'BOX', 'a', { size: .36, w: .8 }),
+      ...(i === undefined ? [] : [...w[i]].map((x, j) => { const k = (used.get(x) || 0) + 1; used.set(x, k); return Box(`m${j}`, X(j, m, mg), .85, .4, x, 'y', { w: mg - .1, h: .65, d: .6, top: false, told: k > (H.get(x) || 0) ? 'r' : 'g' }); })),
+      ...w.map((x, j) => Box(`w${j}`, X(j, n, g), 0, 2.3, x, j === i ? 'y' : res[j] === undefined ? 'n' : res[j] ? 'g' : 'r', { w: g - .15, h: .5, d: .6, top: false, note: true, o: res[j] === false ? .6 : 1, ...(j === i ? { told: extra.length ? 'r' : 'g' } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { box: c.length }, l: 'box', c: 'n', t: tr('The box is counted once', 'Box ek baar gina'), m: tr(`${c.length} magnets, ${H.size} different letters.`, `${c.length} magnets, ${H.size} alag letters.`) });
+    w.forEach((x, i) => { const N = countOf(x), miss = [...N].find(([k, v]) => v > (H.get(k) || 0)), ok = !miss; S.push({ s: scene(i), v: { word: x, sum: sum + (ok ? x.length : 0) }, l: ok ? ['word', 'need', 'good'] : ['word', 'need'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`"${x}" works: +${x.length}`, `"${x}" ban gaya: +${x.length}`) : tr(`"${x}" fails`, `"${x}" fail`), m: ok ? tr(`The sum is ${sum + x.length}. All magnets go back into the box.`, `Sum ab ${sum + x.length}. Saare magnets wapas box mein.`) : tr(`It needs ${miss[1]}× ${miss[0]}, the box has ${H.get(miss[0]) || 0}.`, `Isko ${miss[1]}× ${miss[0]} chahiye, box mein ${H.get(miss[0]) || 0}.`) }); res[i] = ok; if (ok) sum += x.length; });
+    S.push({ s: scene(), v: { answer: sum }, l: 'done', c: sum ? 'g' : 'r', t: tr(`The good words have ${sum} letters`, `Ache words mein ${sum} letters`), m: tr(`${res.filter(Boolean).length} of ${n} words can be spelled.`, `${n} mein se ${res.filter(Boolean).length} words bante hain.`) });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Copy the box and cross out', 'Box copy karke kaato'), big: 'O(total · box)', grow: (n) => (n * n) / 2, count: ({ w, c }) => w.join('').length * Math.ceil(c.length / 2) },
+  fast: { name: tr('Compare counts', 'Counts compare'), big: 'O(total)', grow: (n) => 2 * n, count: ({ w, c }) => w.join('').length + c.length },
+  why: tr('The box is read once, then every letter of every word once.', 'Box ek baar, phir har word ka har letter ek baar.'),
+});
+</script>
+</body>
+</html>

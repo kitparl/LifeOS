@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Max Points on a Line · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Max Points on a Line', time: 'O(n²)', space: 'O(n)',
+  problem: tr('Which straight line goes through the most points? Give the number of points on it.', 'Kaunsi seedhi line sabse zyada points se guzarti hai? Us par kitne points?'),
+  idea: {
+    title: tr('Turn the lamp at one point', 'Ek point par torch ghumao'),
+    story: tr('Stand on one point and shine your torch at each other point. If two are in exactly the same direction, they lie with you on one line. So note for each direction how many you saw. The largest number plus yourself is the best line through you. The best line of all goes through some point, so do this once from each point.', 'Ek point par khade ho aur torch har doosre point par daalo. Do exactly same direction mein hon to tumhare saath ek line par hain. To har direction ke liye likho kitne dikhe. Sabse bada number plus khud tum: tumse guzarne wali best line. Sabse achhi line kisi point se to guzarti hai, isliye har point se ek baar karo.'),
+    map: [[tr('I stand here', 'Main yahan khada'), '<b class="ty">point i</b>'], [tr('Direction', 'Direction'), '<b class="ta">(dy / g, dx / g)</b>'], [tr('Seen in this direction', 'Is direction mein dikhe'), '<b class="tg">count + 1</b>']],
+    trick: tr('Shorten the direction by the <b>gcd</b>: 2/4 and 1/2 become the same key.', 'Direction ko <b>gcd</b> se chhota karo: 2/4 aur 1/2 same key.'),
+    when: [tr('Points on a common line', 'Ek line par points'), tr('Group by direction', 'Direction se group karna')],
+    trap: tr('slopes as <b>decimal numbers</b>. Rounding can make two different ones equal.', 'slope <b>decimal</b> mein rakhna. Rounding se do alag same ho sakte hain.'),
+  },
+  legend: [['y', tr('I stand here', 'Main yahan')], ['g', tr('Best direction', 'Best direction')], ['a', tr('Other directions', 'Baaki directions')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('How many points are on the best line through this one?', 'Is point ki best line par kitne points?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 8, −15 to 15)', 'Points x y (1 se 8, −15 se 15)'), value: '1 1, 3 2, 5 3, 4 1, 2 3, 1 4', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 8, -15, 15) }; },
+  random() { return { points: randPoints(rand(6, 8), 0, 5) }; },
+  cam: { yaw: -.08, pitch: .1 }, pace: 2600,
+  code: `
+public int maxPoints(int[][] points) {
+    int best = 1;                         //@init
+    for (int[] a : points) {
+        Map<String, Integer> seen = new HashMap<>(); //@stand
+        for (int[] b : points) {
+            if (a == b) continue;
+            int dx = b[0] - a[0], dy = b[1] - a[1]; //@dir
+            int g = gcd(dx, dy);          //@dir
+            String key = dy / g + "/" + dx / g; //@dir
+            best = Math.max(best, 1 + seen.merge(key, 1, Integer::sum)); //@count
+        }
+    }
+    return best;                          //@done
+}
+// has the sign that makes opposite directions equal
+private int gcd(int a, int b) { return b == 0 ? a : gcd(b, a % b); }`,
+  run({ p }) {
+    const S = [], P = Plane(p, { width: 8.2, x: -1 }), n = p.length, gcd = (a, b) => (b === 0 ? a : gcd(b, a % b)); let best = 1, win = null;
+    const groups = (i) => { const m = new Map(); p.forEach((b, j) => { if (j === i) return; const dx = b[0] - p[i][0], dy = b[1] - p[i][1], g = gcd(dx, dy), k = `${dy / g + 0}/${dx / g + 0}`; m.set(k, [...(m.get(k) || []), j]); }); return m; };
+    const ends = (l) => { const s = l.map((j) => p[j]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return [s[0], s.at(-1)]; };
+    const scene = (i, o = {}) => { const m = i >= 0 ? groups(i) : new Map(), top = Math.max(0, ...[...m.values()].map((l) => l.length)); return [...P.grid, win && P.line('win', ...ends(win), 'g', { o: i >= 0 ? .35 : 1, dash: i >= 0 }), ...[...m.values()].flatMap((l, k) => l.length === top && top > 1 ? [P.line(`f${k}`, ...ends([i, ...l]), 'a', { told: 'g' })] : l.map((j) => P.line(`f${k}_${j}`, p[i], p[j], 'a', { o: .4 }))), ...p.map((q, j) => P.dot(`p${j}`, q, null, j === i ? 'y' : o.done && win && win.includes(j) ? 'g' : 'n', {})), ...[...m].map(([k, l], r) => Box(`k${r}`, 4.6, 4.3 - r * .56, 0, `${k}: ${l.length}`, 'n', { w: 1.75, h: .48, d: .4, top: false, ...(l.length === top ? { told: 'g' } : {}) })), i >= 0 && m.size > 0 && Text('kt', 4.6, 4.95, 0, 'UP / RIGHT', 'm', { size: .26 })]; };
+    S.push({ s: scene(-1), v: { best: 1 }, l: 'init', c: 'n', t: tr('Which line has the most points?', 'Kis line par sabse zyada points?'), m: tr('We stand on each point once and look into all directions.', 'Har point par ek baar khade hokar saari directions dekhte hain.') });
+    p.forEach((q, i) => { const m = groups(i), sizes = [...m.values()].map((l) => l.length), c = 1 + Math.max(0, ...sizes), better = c > best, l = [...m.values()].find((v) => v.length === c - 1); if (n === 1) return; S.push({ s: scene(i), v: { point: q.join(', '), directions: m.size, best: Math.max(best, c) }, l: ['stand', 'dir', 'count'], c: better ? 'g' : 'n', ...Guess(c, c + 1, c > 2 ? c - 1 : c + 2), t: tr(`From (${q.join(', ')}): ${c} on one line`, `(${q.join(', ')}) se: ek line par ${c}`), m: c > 2 ? tr(`${c - 1} points lie in the same direction, and we count ourselves.${better ? ' New best.' : ''}`, `${c - 1} points same direction mein, aur khud ko bhi ginte hain.${better ? ' Naya best.' : ''}`) : tr('All directions are different, so only two points per line.', 'Saari directions alag, to har line par sirf do points.') }); if (better) { best = c; win = [i, ...l]; } });
+    S.push({ s: scene(-1, { done: true }), v: { answer: best }, l: 'done', c: 'g', t: tr(`${best} point${best > 1 ? 's' : ''} on the best line`, `Best line par ${best} points`), m: n < 3 ? tr('With one or two points there is nothing to choose.', 'Ek ya do points mein chunne ko kuch nahi.') : tr('Every line was seen from each of its points, so none was missed.', 'Har line apne har point se dikhi, to koi chhooti nahi.') });
+    return S;
+  },
+  unit: tr('directions checked', 'directions check'),
+  slow: { name: tr('Each pair, then all points', 'Har jodi, phir saare points'), big: 'O(n³)', grow: (n) => n ** 3 / 2, count: ({ p: { length: n } }) => Math.max(1, ((n * (n - 1)) / 2) * n) },
+  fast: { name: tr('Count directions', 'Directions gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ p: { length: n } }) => Math.max(1, n * (n - 1)) },
+  why: tr('The map puts equal directions together without comparing each with each.', 'Map same directions ko saath rakhta hai, sabko sabse compare kiye bina.'),
+});
+</script>
+</body>
+</html>

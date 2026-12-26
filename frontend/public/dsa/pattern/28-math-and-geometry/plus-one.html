@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plus One · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Plus One', time: 'O(n)', space: 'O(1)',
+  problem: tr('A number is given as an array of digits. Add one.', 'Number digits ke array mein diya hai. Ek jodo.'),
+  idea: {
+    title: tr('The kilometre counter of a car', 'Gaadi ka kilometre meter'),
+    story: tr('Watch the counter: usually only the last wheel turns. Only if it shows 9 does it jump to 0 and push the wheel to its left. That wheel again turns by one, or jumps from 9 to 0 and pushes on. So go from the right: a 9 becomes 0 and you go on, any other digit goes up by one and you are done at once. If all were 9, a new 1 appears in front.', 'Meter dekho: aksar sirf aakhri wheel ghoomta hai. Sirf 9 par ho to 0 par jump karke left wale ko dhakka deta hai. Woh bhi ek badhta hai, ya 9 se 0 aur aage dhakka. To right se chalo: 9 banta 0 aur aage, koi aur digit ek badha aur turant khatam. Sab 9 the to aage naya 1.'),
+    map: [[tr('Digit is 9', 'Digit 9 hai'), tr('<b class="tr">0, go on</b>', '<b class="tr">0, aage</b>')], [tr('Digit is not 9', 'Digit 9 nahi'), tr('<b class="tg">+1, finished</b>', '<b class="tg">+1, khatam</b>')], [tr('All were 9', 'Sab 9 the'), tr('<b class="tp">new 1 in front</b>', '<b class="tp">aage naya 1</b>')]],
+    trick: tr('You can <b>return inside</b> the loop as soon as no 9 comes.', 'Jaise hi 9 na aaye, loop ke <b>andar se return</b>.'),
+    when: [tr('Digits in an array', 'Digits array mein'), tr('A carry runs to the left', 'Carry left ki taraf')],
+    trap: tr('999: the array is too <b>short</b> for the result. A new one of length + 1 is filled with zeros already.', '999: array result ke liye <b>chhota</b>. Length + 1 ka naya array pehle se zeros se bhara hai.'),
+  },
+  legend: [['y', tr('The one arrives here', 'Ek yahan aata hai')], ['r', tr('9 jumps to 0', '9 se 0 par')], ['g', tr('Finished', 'Khatam')]],
+  badge: (i) => ['DIGITS', i.d.length],
+  ask: tr('What happens at this digit?', 'Is digit par kya hota hai?'),
+  choices: [[tr('+1, finished', '+1, khatam'), null, 'g'], [tr('0, and go on', '0, aur aage'), null, 'r']],
+  inputs: [{ key: 'digits', label: tr('Digits (1 to 9)', 'Digits (1 se 9)'), value: '4, 2, 9, 9', wide: true }],
+  parse(r) { const d = ints(r.digits, 'Digits', 1, 9, 0, 9); if (d.length > 1 && !d[0]) throw bad('The first digit cannot be 0.', 'Pehla digit 0 nahi ho sakta.'); return { d }; },
+  random() { const n = rand(1, 3), k = rand(0, 3); return { digits: (k ? [...times(n, () => rand(1, 8)), ...times(rand(0, 4), () => 9)] : times(rand(1, 5), () => 9)).join(', ') }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2100,
+  code: `
+public int[] plusOne(int[] digits) {
+    for (int i = digits.length - 1; i >= 0; i--) { //@loop
+        if (digits[i] < 9) {
+            digits[i]++;                  //@up
+            return digits;                //@up
+        }
+        digits[i] = 0;                    //@zero
+    }
+    int[] longer = new int[digits.length + 1]; //@longer
+    longer[0] = 1;                        //@longer
+    return longer;                        //@longer
+}`,
+  run({ d }) {
+    const S = [], n = d.length, w = n + 1, g = fit(w, 9.5, 1.3), a = [...d], at = (i) => X(i + 1, w, g);
+    const wheel = (i, v, c, o = {}) => [Box(`u${i}`, at(i), 1.9, -.35, (v + 9) % 10, 'n', { w: g - .2, h: .6, d: .5, top: false, o: .25, ...o.near }), Box(`d${i}`, at(i), 1, 0, v, c, { w: g - .15, h: .8, d: .7, top: false, ...o.main }), Box(`l${i}`, at(i), .3, -.35, (v + 1) % 10, 'n', { w: g - .2, h: .6, d: .5, top: false, o: .25, ...o.near })];
+    const scene = (o = {}) => [...a.flatMap((v, i) => wheel(i, v, o.end ? (i === o.at ? 'g' : 'a') : i === o.now ? 'y' : i > o.now ? 'n' : 'a')), o.now >= 0 && Box('one', at(o.now), 2.9, 0, '+1', 'p', { w: Math.min(.9, g - .2), h: .5, d: .5, top: false }), o.now >= 0 && Link('push', 'one', `d${o.now}`, 'p', { bend: .01, flow: true }), ...(o.front ? wheel(-1, 1, 'g') : [])];
+    S.push({ s: scene(), v: { digits: d.join('') }, l: 'loop', c: 'n', t: tr('Digits like wheels of a counter', 'Digits meter ke wheels jaise'), m: tr('Pale above and below: the neighbours on each wheel. The one is added at the right.', 'Halka upar neeche: wheel ke padosi numbers. Ek right wale par judta hai.') });
+    let i = n - 1, at1 = -1;
+    for (; i >= 0; i--) { const nine = a[i] === 9; S.push({ s: scene({ now: i }), v: { i, digit: a[i] }, l: ['loop', nine ? 'zero' : 'up'], c: nine ? 'r' : 'g', p: nine ? 1 : 0, t: nine ? tr('9 jumps to 0 and pushes on', '9 banta 0 aur aage dhakka') : tr(`${a[i]} becomes ${a[i] + 1}: finished`, `${a[i]} ban gaya ${a[i] + 1}: khatam`), m: nine ? tr('The one moves to the next digit on the left.', 'Ek left wale digit par chala gaya.') : i ? tr('Everything further left stays as it is.', 'Iske left sab waise hi rehta hai.') : tr('Nothing is carried any more.', 'Ab koi carry nahi.') }); if (!nine) { a[i]++; at1 = i; break; } a[i] = 0; }
+    if (i < 0) S.push({ s: scene({ now: -1 }), v: { digits: a.join('') }, l: 'longer', c: 'y', ch: [[tr('A new 1 in front', 'Aage naya 1')], [tr('Nothing, it is done', 'Kuch nahi, ho gaya')]], p: 0, q: tr('All digits are 0 now. What is missing?', 'Ab saare digits 0. Kya baaki hai?'), t: tr('The one is still on its way', 'Ek abhi bhi raste mein hai'), m: tr('It needs a new place, so the array gets longer by one.', 'Use nayi jagah chahiye, to array ek lamba.') });
+    const res = i < 0 ? [1, ...a] : a;
+    S.push({ s: scene({ end: true, at: at1, front: i < 0 }), v: { answer: `[${res.join(', ')}]` }, l: i < 0 ? 'longer' : 'up', c: 'g', t: tr(`${d.join('')} + 1 = ${res.join('')}`, `${d.join('')} + 1 = ${res.join('')} hua`), m: i < 0 ? tr('A new array is full of zeros, only the first 1 must be set.', 'Naya array zeros se bhara, sirf pehla 1 set karna.') : tr('Most of the time only one or two digits change.', 'Aksar sirf ek do digits badalte hain.') });
+    return S;
+  },
+  unit: tr('digits touched', 'digits chhue'),
+  slow: { name: tr('To a BigInteger and back', 'BigInteger mein aur wapas'), big: 'O(n²)', grow: (n) => n * n, count: ({ d }) => d.length ** 2 },
+  fast: { name: tr('Only the nines at the end', 'Sirf end ke nines'), big: 'O(n)', grow: (n) => n, count: ({ d }) => { let k = 1; while (k < d.length && d[d.length - k] === 9) k++; return k; } },
+  why: tr('It stops at the first digit from the right that is not 9.', 'Right se pehle non-9 digit par ruk jata hai.'),
+});
+</script>
+</body>
+</html>

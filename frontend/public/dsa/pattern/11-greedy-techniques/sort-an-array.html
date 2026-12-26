@@ -47,6 +47,9 @@ void sink(int[] a, int i, int n) {
         swap(a, i, c);                     //@down
         i = c;                             //@down
     }
+}
+void swap(int[] a, int i, int j) {
+    int t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ a }) {
     const S = [], n = a.length, slot = a.map((_, i) => i); let live = n;

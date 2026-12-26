@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Optimize Water Distribution in a Village · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Optimize Water Distribution in a Village', time: 'O((n + p) log (n + p))', space: 'O(n + p)',
+  problem: tr('Each house needs water: from its own well or through pipes. What is the lowest total cost?', 'Har ghar ko paani: apne kuen se ya pipe se. Sabse kam total kharcha?'),
+  idea: {
+    title: tr('A well is just a pipe to the river', 'Kuan bas nadi tak pipe hai'),
+    story: tr('Wells and pipes look like two different things, and that makes it hard. So use a trick: invent a river, house 0. A well in house 3 for 5 is now simply a pipe from the river to house 3 for 5. Now the task is only: connect all houses with the river as cheaply as possible. For that take the pipes from cheap to expensive. Does a pipe connect two parts that are still separate? Build it. Otherwise it is a waste.', 'Kuan aur pipe do alag cheezein lagti hain, isliye mushkil. To trick: ek nadi banao, ghar 0. Ghar 3 ka 5 wala kuan ab bas nadi se ghar 3 tak 5 ka pipe hai. Ab kaam sirf: saare gharon ko nadi se sabse saste mein jodo. Pipes ko saste se mehnga lo. Pipe do alag hisson ko jodta hai? Banao. Nahi to bekaar.'),
+    map: [[tr('A well', 'Ek kuan'), '<b class="tb">pipe 0 – i</b>'], [tr('Cheapest first', 'Sabse sasta pehle'), '<b class="ta">sort by cost</b>'], [tr('Separate parts', 'Alag hisse'), '<b class="tg">join → build it</b>']],
+    trick: tr('A <b>virtual node</b> turns two kinds of choices into one kind.', 'Ek <b>virtual node</b> do tarah ke choices ko ek bana deta hai.'),
+    when: [tr('Connect all, as cheaply as possible', 'Sab jodo, sabse saste mein'), tr('Minimum spanning tree (Kruskal)', 'Minimum spanning tree (Kruskal)')],
+    trap: tr('at least <b>one well</b> is needed. The river takes care of that by itself.', 'kam se kam <b>ek kuan</b> chahiye. Nadi yeh khud sambhalti hai.'),
+  },
+  legend: [['b', tr('River', 'Nadi')], ['g', tr('Built', 'Banaya')], ['y', tr('Pipe now', 'Yeh pipe')]],
+  badge: (i) => ['HOUSES', i.n],
+  ask: tr('Do we build this one?', 'Kya isko banayein?'),
+  choices: [['Build', tr('joins two parts', 'do hisse jodta hai'), 'g'], ['Skip', tr('connected already', 'pehle se jude'), 'r']],
+  inputs: [{ key: 'n', label: tr('Houses (1 to 6)', 'Ghar (1 se 6)'), value: '5' }, { key: 'wells', label: tr('Cost of each well', 'Har kuen ka kharcha'), value: '3, 6, 5, 9, 4' }, { key: 'pipes', label: tr('Pipes: house house cost (up to 9)', 'Pipes: ghar ghar kharcha (9 tak)'), value: '1 2 2, 2 3 1, 1 3 4, 3 4 7, 4 5 3', wide: true }],
+  parse(r) { const n = int(r.n, 'Houses', 1, 6), w = ints(r.wells, 'Wells', 1, 6, 0, 999), p = r.pipes.trim() ? table(r.pipes, 'Pipes', 9, 3, 0, 999) : []; if (w.length !== n) throw bad('One well cost for each house.', 'Har ghar ke kuen ka ek kharcha.'); if (p.some((x) => x.length !== 3 || !x[0] || !x[1] || x[0] > n || x[1] > n || x[0] === x[1])) throw bad(`Each pipe is "house house cost" with houses from 1 to ${n}.`, `Har pipe "ghar ghar kharcha", ghar 1 se ${n}.`); return { n, w, p }; },
+  random() { const n = rand(4, 5); return { n: String(n), wells: randList(n, 2, 12).join(', '), pipes: randNet(n, 1, 1).map(([a, b]) => `${a} ${b} ${rand(1, 9)}`).join(', ') }; },
+  cam: { yaw: -.1, pitch: .62 }, pace: 2400,
+  code: `
+int minCostToSupplyWater(int n, int[] wells, int[][] pipes) {
+    List<int[]> all = new ArrayList<>(Arrays.asList(pipes)); //@river
+    for (int i = 0; i < n; i++)                  //@river
+        all.add(new int[]{0, i + 1, wells[i]});  //@river
+    all.sort((a, b) -> a[2] - b[2]);             //@sort
+    int[] up = new int[n + 1];                   //@sort
+    for (int i = 0; i <= n; i++) up[i] = i;      //@sort
+    int total = 0;
+    for (int[] e : all) {
+        int a = find(up, e[0]), b = find(up, e[1]); //@take
+        if (a == b) continue;                    //@skip
+        up[a] = b;                               //@build
+        total += e[2];                           //@build
+    }
+    return total;                                //@done
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@take
+    return x;
+}`,
+  run({ n, w, p }) {
+    const T = Story(18), all = [...p, ...w.map((c, i) => [0, i + 1, c])].map((e, i) => [...e, i]).sort((a, b) => a[2] - b[2] || a[3] - b[3]), U = Union(times(n + 1)), built = new Set(), gone = new Set(), R = Math.min(4.6, 1.6 + n * .55), at = (v) => (v === 0 ? [0, .55] : [Math.sin(((v - 1) / n) * 2 * Math.PI + .14) * R, Math.cos(((v - 1) / n) * 2 * Math.PI + .14) * -2.05 + .1]); let total = 0, k = 0;
+    const scene = (now) => { const same = {}; return [
+      ...times(n + 1).map((v) => { const [x, z] = at(v), wet = U.find(v) === U.find(0) && v; return v ? Box(`h${v}`, x, 0, z, v, now && (v === now[0] || v === now[1]) ? 'y' : wet ? 'b' : U.size(v) > 1 ? 'a' : 'n', { w: .8, h: .7, d: .7, top: false }) : Ball('h0', x, 0, z, '~', 'b', { w: 1.05, h: .8, d: .9 }); }),
+      ...all.map((e) => { const [a, b, c, i] = e, key = [a, b].sort().join(), q = same[key] = (same[key] ?? -1) + 1, on = now === e, ok = built.has(i); return gone.has(i) ? null : Link(`p${i}`, `h${a}`, `h${b}`, on ? 'y' : ok ? 'g' : 'm', { line: true, t: on || ok || !now ? c : c, bend: .25 + q * .5, dash: !ok && !on, fade: ok || on ? 1 : .55, ...(on ? { told: U.find(a) === U.find(b) ? 'r' : 'g' } : {}) }); }), Text('t', 0, .05, 3, `COST ${total}`, 'g', { size: .42, w: 2 }),
+    ]; };
+    T.S.push({ s: scene(), v: { pipes: all.length }, l: ['river', 'sort'], c: 'n', t: tr('The river is in the middle', 'Nadi beech mein hai'), m: tr('A well is a pipe to the river. We take them from cheap to expensive.', 'Kuan nadi tak pipe hai. Saste se mehnga lete hain.') });
+    for (const e of all) { const [a, b, c, i] = e, same = U.find(a) === U.find(b), what = a === 0 ? tr(`Well in house ${b} for ${c}`, `Ghar ${b} ka kuan, ${c} ka`) : tr(`Pipe ${a}–${b} for ${c}`, `Pipe ${a}–${b}, ${c} ka`), s = scene(e); if (!same) { total += c; k++; } const now = total, done = k; T.add(() => ({ s, v: { cost: c, total: now }, l: same ? ['take', 'skip'] : ['take', 'build'], c: same ? 'r' : 'g', p: same ? 1 : 0, t: what, m: same ? tr('Both ends are connected already. It would be a waste.', 'Dono ends pehle se jude. Bekaar hoga.') : tr(`It joins two separate parts. ${done} of ${n} connections are built.`, `Do alag hisse jodta hai. ${n} mein se ${done} connections ban gaye.`) })); if (same) gone.add(i); else { U.join(a, b); built.add(i); } if (k === n) break; }
+    all.forEach((e) => { if (!built.has(e[3])) gone.add(e[3]); });
+    T.S.push({ s: scene(), v: { answer: total }, l: 'done', c: 'g', t: tr(`All houses have water for ${total}`, `Saare gharon mein paani, ${total} mein`), m: tr(`${[...built].filter((i) => i >= p.length).length} well${[...built].filter((i) => i >= p.length).length > 1 ? 's' : ''} and ${[...built].filter((i) => i < p.length).length} pipe${[...built].filter((i) => i < p.length).length === 1 ? '' : 's'}.`, `${[...built].filter((i) => i >= p.length).length} kuen aur ${[...built].filter((i) => i < p.length).length} pipes.`) });
+    return T.S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try each choice of wells', 'Kuon ka har choice try'), big: 'O(2ⁿ · p)', grow: (n) => Math.min(1e9, 2 ** n * n), count: ({ n, p }) => 2 ** n * Math.max(1, p.length) },
+  fast: { name: tr('Sort and unite', 'Sort aur union'), big: 'O((n + p) log (n + p))', grow: (n) => 2 * n * Math.log2(2 * n + 1), count: ({ n, p }) => Math.round((n + p.length) * Math.log2(n + p.length + 1)) },
+  why: tr('Sorting is the expensive part, the unions are almost free.', 'Sorting mehnga hissa hai, unions lagbhag muft.'),
+});
+</script>
+</body>
+</html>

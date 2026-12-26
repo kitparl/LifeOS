@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Longest Substring Containing Vowels in Even Counts · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Longest Substring Containing Vowels in Even Counts', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the longest piece of s in which a, e, i, o and u each occur an even number of times.', 's ka sabse lamba tukda dhoondo jisme a, e, i, o, u har ek even baar aaye.'),
+  idea: {
+    title: tr('Five light switches', 'Paanch light switches'),
+    story: tr('Walk along the text. Each vowel has its lamp, and each time you meet the vowel you press its switch. Even often means off, odd means on. Now say you see the same lamp picture at two places. Then between them each switch was pressed an even number of times, so this piece is fine! So note where you saw each picture first. The farther back, the longer the piece.', 'Text par chalo. Har vowel ka apna lamp, vowel mile to uska switch dabao. Even baar matlab off, odd matlab on. Ab do jagah wahi lamp picture dikhe to? Beech mein har switch even baar daba, to yeh tukda sahi hai! To likho har picture pehli baar kahan dikhi. Jitna peeche, utna lamba tukda.'),
+    map: [[tr('Lamp picture', 'Lamp picture'), '<b class="ty">mask (5 bits)</b>'], [tr('First seen at', 'Pehli baar kahan'), '<b class="ta">first[mask]</b>'], [tr('Same picture again', 'Wahi picture phir'), tr('<b class="tg">even in between</b>', '<b class="tg">beech mein even</b>')]],
+    trick: tr('Only <b>even or odd</b> matters, so one bit per vowel is enough: 32 pictures.', 'Sirf <b>even ya odd</b> chahiye, to har vowel ka ek bit: 32 pictures.'),
+    when: [tr('Even or odd counts in a piece', 'Tukde mein even ya odd ginti'), tr('Same state at two places', 'Do jagah same state')],
+    trap: tr('overwriting the place of a picture. Keep the <b>first</b> one, it gives the longest piece.', 'picture ki jagah badal dena. <b>Pehli</b> rakho, wahi sabse lamba tukda deti hai.'),
+  },
+  legend: [['y', tr('Lamp on: odd', 'Lamp on: odd')], ['b', tr('Same picture before', 'Pehle wahi picture')], ['g', tr('Best piece', 'Best tukda')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('Have we seen this lamp picture before?', 'Yeh lamp picture pehle dekhi hai?'),
+  inputs: [{ key: 's', label: tr('Text (1 to 16 small letters)', 'Text (1 se 16 small letters)'), value: 'leetcodeis', wide: true }],
+  parse(r) { return { s: letters(r.s, 'Text', 1, 16) }; },
+  random() { return { s: times(rand(8, 13), () => 'aeioutrsaeio'[rand(0, 11)]).join('') }; },
+  cam: { yaw: -.06, pitch: .22 }, pace: 2300,
+  code: `
+public int findTheLongestSubstring(String s) {
+    int[] first = new int[32];                  //@init
+    Arrays.fill(first, -1);                     //@init
+    first[0] = 0;              // before the text: all off //@init
+    int mask = 0, best = 0;                     //@init
+    for (int i = 1; i <= s.length(); i++) {
+        int v = "aeiou".indexOf(s.charAt(i - 1)); //@press
+        if (v >= 0) mask ^= 1 << v;             //@press
+        if (first[mask] < 0) first[mask] = i;   //@new
+        else best = Math.max(best, i - first[mask]); //@again
+    }
+    return best;                                //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, V = 'aeiou', g = fit(n + 1, 11.4, 1), cx = (i) => X(i, n, g), gx = (i) => X(i, n, g) - g / 2, first = new Map([[0, 0]]); let mask = 0, best = [0, 0];
+    const scene = (i, o = {}) => { const m = o.mask ?? mask; return [
+      ...[...s].map((c, j) => { const best2 = o.done && j >= best[0] && j < best[1], run = o.from !== undefined && j >= o.from && j < i; return Box(`c${j}`, cx(j), 1.35, 0, c, best2 ? 'g' : j === i - 1 ? 'y' : V.includes(c) ? 'a' : 'n', { w: g - .1, h: .62, d: .5, top: false, o: j < i || o.done ? 1 : .35, ...(run && j !== i - 1 ? { told: o.better ? 'g' : 'b' } : {}) }); }),
+      ...V.split('').flatMap((v, k) => { const on = (m >> k) & 1; return [Box(`l${v}`, X(k, 5, 1.25), 2.6, -.2, v, on ? 'y' : 'n', { w: 1, h: .75, d: .5, top: false })]; }), Text('lamp', X(0, 5, 1.25) - 1.35, 2.8, -.2, 'ODD?', 'm', { size: .34 }),
+      ...[...first].map(([k, p]) => Box(`f${k}`, gx(p), .35, .5, V.split('').filter((_, b) => (k >> b) & 1).join('') || 'off', k === m && o.again ? 'n' : 'n', { w: Math.min(.95, g * 1.0) - .06, h: .42, d: .4, top: false, ...(k === m && o.again ? { told: 'b' } : {}) })), Text('ft', gx(0) - 1.05, .4, .5, 'FIRST', 'm', { size: .28 }),
+      o.fresh && Box(`f${m}`, gx(i), .35, .5, V.split('').filter((_, b) => (m >> b) & 1).join('') || 'off', 'g', { w: Math.min(.95, g) - .06, h: .42, d: .4, top: false, tell: true }),
+    ]; };
+    S.push({ s: scene(0), v: { best: 0 }, l: 'init', c: 'n', t: tr('Before the text all lamps are off', 'Text se pehle saare lamps off'), m: tr('We note this picture at place 0. Below the text stands which picture was seen first where.', 'Yeh picture jagah 0 par likhi. Text ke neeche: kaunsi picture pehli baar kahan dikhi.') });
+    for (let i = 1; i <= n; i++) {
+      const c = s[i - 1], v = V.indexOf(c); if (v >= 0) mask ^= 1 << v; const f = first.get(mask), seen = f !== undefined, len = seen ? i - f : 0, better = len > best[1] - best[0], lamps = V.split('').filter((_, b) => (mask >> b) & 1).join(', ');
+      const pressed = v >= 0 ? tr(`${c} switches ${(mask >> v) & 1 ? 'on' : 'off'}.`, `${c} ${(mask >> v) & 1 ? 'on' : 'off'} hua.`) : tr(`${c} is no vowel, no switch.`, `${c} vowel nahi, koi switch nahi.`);
+      if (better) best = [f, i];
+      S.push({ s: scene(i, seen ? { again: true, from: f, better } : { fresh: true }), v: { on: lamps || '–', piece: len, best: best[1] - best[0] }, l: ['press', seen ? 'again' : 'new'], c: better ? 'g' : seen ? 'b' : 'y', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: seen ? 0 : 1, t: seen ? tr(`Seen at place ${f}: piece of length ${len}`, `Jagah ${f} par dekhi thi: tukda ${len} lamba`) : tr('A new picture: note the place', 'Nayi picture: jagah likho'), m: seen ? better ? tr(`${pressed.en} From ${f} to ${i} each switch was pressed evenly. New best: ${len}.`, `${pressed.hi} ${f} se ${i} tak har switch even baar. Naya best: ${len}.`) : tr(`${pressed.en} A good piece, but not longer than ${best[1] - best[0]}.`, `${pressed.hi} Sahi tukda, par ${best[1] - best[0]} se lamba nahi.`) : tr(`${pressed.en} On now: ${lamps || 'none'}. First time, at place ${i}.`, `${pressed.hi} Ab on: ${lamps || 'koi nahi'}. Pehli baar, jagah ${i}.`) });
+      if (!seen) first.set(mask, i);
+    }
+    const L = best[1] - best[0]; S.push({ s: scene(n, { done: true }), v: { answer: L }, l: 'done', c: 'g', t: L ? tr(`Longest piece: "${s.slice(...best)}", ${L}`, `Sabse lamba tukda: "${s.slice(...best)}", ${L}`) : tr('No piece at all: 0', 'Koi tukda nahi: 0'), m: tr('Two equal lamp pictures, as far apart as possible.', 'Do same lamp pictures, jitni door ho sake.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Check each piece', 'Har tukda check karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length + 1)) / 2 },
+  fast: { name: tr('Lamp pictures', 'Lamp pictures'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('One walk, and at most 32 pictures to remember.', 'Ek walk, aur zyada se zyada 32 pictures yaad.'),
+});
+</script>
+</body>
+</html>

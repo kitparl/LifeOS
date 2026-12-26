@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Intersection of Two Arrays II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Intersection of Two Arrays II', time: 'O(n + m)', space: 'O(min(n, m))',
+  problem: tr('Which numbers do both lists share? If a number is in both twice, name it twice.', 'Dono lists mein kaunse numbers common hain? Dono mein do baar ho to do baar batao.'),
+  idea: {
+    title: tr('Coupons instead of a guest list', 'Guest list ki jagah coupons'),
+    story: tr('In the first version one name on the board was enough. Now the number of times counts too. So the first list hands out coupons: for each 2 it holds, one coupon with a 2. The second list comes and pays: each number needs one coupon of its kind. Is there one left? Use it and take the number. All gone? Then nothing. In the end each number is taken as often as both lists have it.', 'Pehle version mein board par ek naam kaafi tha. Ab kitni baar hai yeh bhi ginta hai. To pehli list coupons deti hai: har 2 ke liye ek 2 wala coupon. Doosri list aakar deti hai: har number ko apne kind ka ek coupon chahiye. Bacha hai? Use karo aur number lo. Khatam? To kuch nahi. End mein har number utni baar jitna dono mein hai.'),
+    map: [[tr('Coupons', 'Coupons'), '<b class="ta">left.merge(x, 1, +)</b>'], [tr('One is left', 'Ek bacha hai'), '<b class="tg">left &gt; 0 → take it</b>'], [tr('Used', 'Use ho gaya'), '<b class="tr">left − 1</b>']],
+    trick: tr('Count the <b>shorter</b> list, walk over the longer one. The map stays small.', '<b>Chhoti</b> list gino, lambi par chalo. Map chhota rehta hai.'),
+    when: [tr('Shared items with their number', 'Common items ginti ke saath'), tr('One list does not fit in memory', 'Ek list memory mein nahi aati')],
+    trap: tr('a <b>set</b> forgets how often. "2, 2" and "2, 2" would give only one 2.', '<b>set</b> kitni baar bhool jata hai. "2, 2" aur "2, 2" se ek hi 2 milega.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Coupons', 'Coupons')], ['g', tr('Taken', 'Liya')]],
+  badge: (i) => ['SIZES', `${i.a.length} + ${i.b.length}`],
+  ask: tr('Is a coupon left for this number?', 'Kya is number ka coupon bacha hai?'),
+  choices: [['Yes', tr('take it', 'le lo'), 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'nums1', label: tr('First list (up to 10)', 'Pehli list (10 tak)'), value: '1, 2, 2, 5, 7' }, { key: 'nums2', label: tr('Second list (up to 10)', 'Doosri list (10 tak)'), value: '2, 2, 7, 2, 3' }],
+  parse: (r) => ({ a: ints(r.nums1, 'First list', 1, 10, 0, 1000), b: ints(r.nums2, 'Second list', 1, 10, 0, 1000) }),
+  random: () => ({ nums1: randList(rand(5, 7), 1, 5).join(', '), nums2: randList(rand(5, 7), 1, 5).join(', ') }),
+  cam: { yaw: -.08, pitch: .36 }, pace: 2000,
+  code: `
+int[] intersect(int[] nums1, int[] nums2) {
+    if (nums1.length > nums2.length)             //@init
+        return intersect(nums2, nums1);          //@init
+    Map<Integer, Integer> left = new HashMap<>(); //@count
+    for (int x : nums1) left.merge(x, 1, Integer::sum); //@count
+    List<Integer> out = new ArrayList<>();
+    for (int x : nums2)                          //@each
+        if (left.merge(x, -1, Integer::sum) >= 0) //@check
+            out.add(x);                          //@take
+    return out.stream().mapToInt(x -> x).toArray(); //@done
+}`,
+  run({ a, b }) {
+    const S = []; if (a.length > b.length) [a, b] = [b, a]; const left = new Map(); a.forEach((x) => left.set(x, (left.get(x) || 0) + 1)); const start = new Map(left), ks = [...left.keys()], n = b.length, g = fit(n, 11, 1.2), kg = fit(ks.length, 9.5, 1.2), out = [];
+    const scene = (i, hit) => [
+      ...ks.flatMap((k, q) => [Box(`k${k}`, X(q, ks.length, kg), 1.4, -.9, k, i !== undefined && b[i] === k ? 'y' : 'n', { w: kg - .14, h: .55, d: .6, top: false }), ...times(start.get(k)).map((c) => (c < left.get(k) ? Box(`c${k}_${c}`, X(q, ks.length, kg), 2.02 + c * Math.min(.32, 1.6 / Math.max(...start.values())), -.9, '', 'a', { w: kg * .6, h: Math.min(.26, 1.3 / Math.max(...start.values())), d: .5, note: true, ...(hit && b[i] === k && c === left.get(k) - 1 ? { told: 'g' } : {}) }) : null))]), Text('L', X(0, ks.length, kg) - kg / 2 - .75, 1.6, -.9, 'LEFT', 'a', { size: .34, w: 1 }),
+      ...b.map((v, k) => Box(`b${k}`, X(k, n, g), 0, .4, v, k === i ? 'y' : out.some((o) => o[1] === k) ? 'g' : 'n', { w: g - .15, h: .6, d: .7, top: false, o: i !== undefined && k > i ? .55 : 1, ...(k === i ? { told: hit ? 'g' : 'r' } : {}) })),
+      ...out.map(([v, k], q) => Box(`o${k}`, X(q, 8, 1.1), 0, 2.4, v, 'g', { w: .95, h: .5, d: .6, top: false, note: true })), Text('O', X(0, 8, 1.1) - 1.2, .15, 2.4, 'BOTH', 'g', { size: .34, w: 1 }),
+    ];
+    S.push({ s: scene(), v: { coupons: a.length }, l: ['init', 'count'], c: 'n', t: tr('The shorter list hands out coupons', 'Chhoti list coupons deti hai'), m: tr(`${a.length} coupons for ${ks.length} different numbers.`, `${ks.length} alag numbers ke ${a.length} coupons.`) });
+    b.forEach((v, i) => { const c = left.get(v) || 0, hit = c > 0; S.push({ s: scene(i, hit), v: { x: v, left: Math.max(0, c - 1), found: out.length + (hit ? 1 : 0) }, l: hit ? ['each', 'check', 'take'] : ['each', 'check'], c: hit ? 'g' : 'r', p: hit ? 0 : 1, t: hit ? tr(`Take the ${v}`, `${v} le lo`) : tr(`No coupon for ${v}`, `${v} ka coupon nahi`), m: hit ? tr(`One coupon is used, ${c - 1} left.`, `Ek coupon use, ${c - 1} bache.`) : start.has(v) ? tr(`All ${start.get(v)} coupon${start.get(v) > 1 ? 's' : ''} for ${v} are used up.`, `${v} ke saare ${start.get(v)} coupon khatam.`) : tr('The other list never had it.', 'Doosri list mein tha hi nahi.') }); if (hit) { left.set(v, c - 1); out.push([v, i]); } });
+    S.push({ s: scene(), v: { answer: `[${out.map((o) => o[0]).join(', ')}]` }, l: 'done', c: 'g', t: tr(`${out.length} number${out.length === 1 ? '' : 's'} in both`, `${out.length} numbers dono mein`), m: tr('Each as often as both lists have it.', 'Har ek utni baar jitni dono mein.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Search and cross out', 'Dhoondo aur kaato'), big: 'O(n · m)', grow: (n) => n * n, count: ({ a, b }) => a.length * b.length },
+  fast: { name: tr('Coupons', 'Coupons'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('One look to count, one look to use a coupon.', 'Ek nazar ginne ke liye, ek coupon use karne ke liye.'),
+});
+</script>
+</body>
+</html>

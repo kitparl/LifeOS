@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum Root to Leaf Numbers · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sum Root to Leaf Numbers', time: 'O(n)', space: 'O(h)',
+  problem: tr('Each way from the root to a leaf spells a number. Add all these numbers.', 'Root se leaf tak har raasta ek number banata hai. In sabka sum nikaalo.'),
+  idea: {
+    title: tr('Typing on a calculator', 'Calculator par type karna'),
+    story: tr('What happens when you type 4, then 9, on a calculator? The 4 moves one place to the left and the 9 comes behind: 4 × 10 + 9 = 49. On your way down the tree you do the same with each digit. At a crossing both ways go on with the same number so far. At a leaf the number is finished, so add it to the sum.', 'Calculator par 4 phir 9 dabao to kya hota hai? 4 ek jagah left khisakta hai aur 9 peeche aata hai: 4 × 10 + 9 = 49. Tree mein neeche jaate hue har digit ke saath yahi karo. Mod par dono raaste ab tak ka same number lekar chalte hain. Leaf par number poora, use sum mein jodo.'),
+    map: [[tr('Number so far', 'Ab tak ka number'), '<b class="ta">num</b>'], [tr('One more digit', 'Ek digit aur'), '<b class="ty">num * 10 + val</b>'], [tr('At a leaf', 'Leaf par'), '<b class="tg">sum += num</b>']],
+    trick: tr('Carry the number <b>down</b> as a parameter. Then nothing must be undone on the way back.', 'Number ko parameter ki tarah <b>neeche</b> le jao. Phir wapas aate kuch hatana nahi padta.'),
+    when: [tr('Each way builds something', 'Har raasta kuch banata hai'), tr('Digits to a number', 'Digits se number'), tr('Answers appear at the leaves', 'Answers leaves par milte hain')],
+    trap: tr('adding at an <b>empty child</b>. Then each leaf is counted twice, because it has two of them.', '<b>khaali child</b> par jodna. Phir har leaf do baar ginta hai, kyunki uske do hote hain.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('On the way', 'Raaste par')], ['g', tr('Finished number', 'Poora number')]],
+  badge: (i) => ['LEAVES', i.t.filter((n) => !n.left && !n.right).length],
+  ask: tr('Which number do we have at the yellow node?', 'Peele node par kaunsa number banta hai?'),
+  inputs: [{ key: 'root', label: tr('Tree of digits (1 to 11 nodes)', 'Digits ka tree (1 se 11 nodes)'), value: '4, 9, 0, 5, 1, null, 7' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, 0, 9) }),
+  random: () => ({ root: randTree(rand(5, 9), 0, 9) }),
+  cam: { yaw: -.06, pitch: .28 }, pace: 2100,
+  code: `
+int sumNumbers(TreeNode root) {
+    return walk(root, 0);                        //@start,done
+}
+
+int walk(TreeNode node, int num) {
+    if (node == null) return 0;
+    num = num * 10 + node.val;                   //@type
+    if (node.left == null && node.right == null) //@leaf
+        return num;                              //@leaf
+    return walk(node.left, num) + walk(node.right, num); //@go
+}`,
+  run({ t }) {
+    const S = [], num = new Map(), way = [], done = []; let sum = 0; const L = t.filter((n) => !n.left && !n.right).length, g = fit(L, 10, 1.8);
+    const scene = (now, end) => [
+      ...BinaryTree(t, (n) => [n === now ? 'y' : way.includes(n) ? 'a' : done.includes(n) ? 'g' : 'n', { note: true, o: end || n === now || way.includes(n) || done.includes(n) ? 1 : .6 }, num.has(n) && n !== now ? num.get(n) : ''], (n) => (n === now || way.includes(n) ? ['a', { flow: n === now }] : ['m']), 1.2, { y: .4 }),
+      Text('st', X(0, L, g) - g / 2 - .9, 0, 2.1, 'NUMBERS', 'g', { size: .3, w: 1.3 }), ...times(L).map((i) => Tile(`t${i}`, X(i, L, g), 2.1, g - .1, .8, 'g')), ...done.map((n, i) => Box(`d${n.id}`, X(i, L, g), 0, 2.1, num.get(n), 'g', { w: g - .16, h: .42, d: .6, top: false, note: true })),
+    ];
+    S.push({ s: scene(), v: { sum: 0 }, l: 'start', c: 'n', t: tr('Each leaf will give one number', 'Har leaf ek number dega'), m: tr('We walk down and type the digits one after the other.', 'Neeche chalte hain aur digits ek ek karke type karte hain.') });
+    const go = (n, had) => {
+      const v = had * 10 + n.v, leaf = !n.left && !n.right;
+      S.push({ s: scene(n), v: { digit: n.v, num: v, sum: leaf ? sum + v : sum }, e: `${chip(had, 'a')} × 10 + ${chip(n.v, 'y')} = ${chip(v, leaf ? 'g' : 'a')}`, l: leaf ? ['type', 'leaf'] : ['type', 'go'], c: leaf ? 'g' : 'a', ...Pick(v, had + n.v, v + 10), t: leaf ? tr(`Leaf: the number ${v} is finished`, `Leaf: number ${v} poora`) : tr(`Now we have ${v}`, `Ab ${v} hai`), m: leaf ? tr(`The sum grows to ${sum} + ${v} = ${sum + v}.`, `Sum ban gaya ${sum} + ${v} = ${sum + v}.`) : n.left && n.right ? tr(`Both ways go on with ${v}.`, `Dono raaste ${v} lekar aage jate hain.`) : tr(`Only one way goes on, with ${v}. This is not a leaf.`, `Sirf ek raasta aage jata hai, ${v} ke saath. Yeh leaf nahi.`) });
+      num.set(n, v); if (leaf) { sum += v; done.push(n); return; } way.push(n); if (n.left) go(n.left, v); if (n.right) go(n.right, v); way.pop();
+    }; go(t[0], 0);
+    S.push({ s: scene(null, true), v: { answer: sum }, l: 'done', c: 'g', t: tr(`The sum is ${sum}`, `Sum ${sum} hai`), m: tr(`${done.map((n) => num.get(n)).join(' + ')} = ${sum}.`, `${done.map((n) => num.get(n)).join(' + ')} = ${sum}.`) });
+    return S;
+  },
+  unit: tr('digits typed', 'digits type kiye'),
+  slow: { name: tr('Build each number from the start', 'Har number shuru se banao'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1) / 2, count: ({ t }) => t.filter((n) => !n.left && !n.right).reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Carry the number down', 'Number neeche le jao'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('The common beginning of two numbers is typed only once.', 'Do numbers ki common shuruaat sirf ek baar type hoti hai.'),
+});
+</script>
+</body>
+</html>

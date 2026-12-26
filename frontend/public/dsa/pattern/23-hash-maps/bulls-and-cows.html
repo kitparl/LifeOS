@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bulls and Cows · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Bulls and Cows', time: 'O(n)', space: 'O(1)',
+  problem: tr('Compare a guess with the secret number. Bulls: right digit, right place. Cows: right digit, wrong place.', 'Guess ko secret se compare karo. Bulls: sahi digit, sahi jagah. Cows: sahi digit, galat jagah.'),
+  idea: {
+    title: tr('Hand out first, then trade the rest', 'Pehle seedha, phir bacha hua'),
+    story: tr('First pay out the bulls: wherever both digits are the same, both are used up and leave the game. Now two heaps of digits are left, one from the secret and one from the guess. Their places no longer matter. For each digit ask: how many are in this heap, how many in that one? Only as many can meet as the smaller heap has. These are the cows.', 'Pehle bulls nikaalo: jahan dono digits same hain, dono use ho gaye aur khel se bahar. Ab digits ki do dheri bachi, ek secret ki, ek guess ki. Unki jagah ab matter nahi. Har digit ke liye poocho: is dheri mein kitne, us mein kitne? Utne hi mil sakte hain jitne chhoti dheri mein hain. Yahi cows hain.'),
+    map: [[tr('Same place', 'Same jagah'), '<b class="tg">bulls++</b>'], [tr('Left over in the secret', 'Secret mein bacha'), '<b class="ta">a[d]</b>'], [tr('Cows of digit d', 'Digit d ke cows'), '<b class="ty">min(a[d], b[d])</b>']],
+    trick: tr('Take the bulls away <b>first</b>. What is left is only counting.', 'Bulls <b>pehle</b> hatao. Baaki sirf ginna hai.'),
+    when: [tr('Match things, each only once', 'Cheezein milana, har ek ek baar'), tr('Count per digit', 'Har digit ka count')],
+    trap: tr('secret 1, guess 11: the second 1 is <b>no cow</b>, because the 1 is used up.', 'secret mein ek 1, guess mein do: doosra 1 <b>cow nahi</b>, kyunki 1 use ho chuka.'),
+  },
+  legend: [['g', 'Bull'], ['b', 'Cow'], ['n', tr('Nothing', 'Kuch nahi')]],
+  badge: (i) => ['LENGTH', i.a.length],
+  ask: tr('How many bulls are there?', 'Kitne bulls hain?'),
+  inputs: [{ key: 'secret', label: 'Secret', value: '1807' }, { key: 'guess', label: 'Guess', value: '7810' }],
+  parse(r) { const f = (s, n) => letters(s, n, 1, 10, /^\d+$/), a = f(r.secret, 'Secret'), b = f(r.guess, 'Guess'); if (a.length !== b.length) throw bad('Both numbers must have the same length.', 'Dono numbers ki length same ho.'); return { a, b }; },
+  random() { const n = rand(4, 6), a = times(n, () => rand(0, 5)); return { secret: a.join(''), guess: a.map((d) => (Math.random() < .35 ? d : rand(0, 5))).join('') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2500,
+  code: `
+String getHint(String secret, String guess) {
+    int[] a = new int[10], b = new int[10];      //@init
+    int bulls = 0, cows = 0;                     //@init
+    for (int i = 0; i < secret.length(); i++) {
+        char s = secret.charAt(i), g = guess.charAt(i); //@bull
+        if (s == g) bulls++;                     //@bull
+        else {
+            a[s - '0']++;                        //@rest
+            b[g - '0']++;                        //@rest
+        }
+    }
+    for (int d = 0; d < 10; d++)                 //@cow
+        cows += Math.min(a[d], b[d]);            //@cow
+    return bulls + "A" + cows + "B";             //@done
+}`,
+  run({ a, b }) {
+    const S = [], n = a.length, g = fit(n, 10, 1.3), bull = times(n).filter((i) => a[i] === b[i]), left = times(n).filter((i) => a[i] !== b[i]), ds = [...new Set(left.map((i) => a[i]))].filter((d) => left.some((i) => b[i] === d)).sort(), used = { a: new Set(), b: new Set() }, joins2 = []; let cows = 0;
+    const scene = (o = {}) => [
+      ...[...a].map((c, i) => Box(`a${i}`, X(i, n, g), 2.2, 0, c, o.b && bull.includes(i) ? 'g' : used.a.has(i) ? 'b' : o.d === c && left.includes(i) ? 'y' : 'n', { w: g - .16, h: .75, d: .7, o: o.b && !bull.includes(i) && o.end && !used.a.has(i) ? .5 : 1, ...(o.askB && bull.includes(i) ? { told: 'g' } : {}) })), ...[...b].map((c, i) => Box(`b${i}`, X(i, n, g), .6, 0, c, o.b && bull.includes(i) ? 'g' : used.b.has(i) ? 'b' : o.d === c && left.includes(i) ? 'y' : 'n', { w: g - .16, h: .75, d: .7, o: o.b && !bull.includes(i) && o.end && !used.b.has(i) ? .5 : 1, ...(o.askB && bull.includes(i) ? { told: 'g' } : {}) })),
+      ...bull.map((i) => (o.b || o.askB) && Link(`k${i}`, [X(i, n, g), 2.15, .2], [X(i, n, g), 1.4, .2], 'g', { line: true, tell: !!o.askB })), ...joins2.map(([i, j]) => Link(`c${i}`, `b${j}`, `a${i}`, 'b', { bend: .01, flow: true })), ...(o.neu || []).map(([i, j]) => Link(`c${i}`, `b${j}`, `a${i}`, 'b', { bend: .01, flow: true, tell: true })),
+      Text('S', X(0, n, g) - g / 2 - .9, 2.45, 0, 'SECRET', 'm', { size: .34, w: 1.2 }), Text('G', X(0, n, g) - g / 2 - .9, .85, 0, 'GUESS', 'm', { size: .34, w: 1.2 }), Text('n', 0, 0, 1.6, `${o.b ? bull.length : 0} BULLS · ${cows} COWS`, 'y', { size: .45, w: 3 }),
+    ];
+    S.push({ s: scene(), v: { bulls: 0, cows: 0 }, l: 'init', c: 'n', t: tr('Secret above, guess below', 'Upar secret, neeche guess'), m: tr('First the bulls, then the cows.', 'Pehle bulls, phir cows.') });
+    S.push({ s: scene({ askB: true }), v: { bulls: bull.length, left: left.length }, l: left.length ? ['bull', 'rest'] : 'bull', c: 'g', ...Guess(bull.length, bull.length + 1, bull.length - 1), t: tr(`${bull.length} bull${bull.length === 1 ? '' : 's'}`, `${bull.length} bulls`), m: bull.length ? tr(`Same digit in the same place. They are used up now.`, `Same digit, same jagah. Yeh ab use ho gaye.`) : tr('No place shows the same digit twice.', 'Kisi jagah dono digits same nahi.') });
+    ds.forEach((d) => {
+      const x = left.filter((i) => a[i] === d), y = left.filter((i) => b[i] === d), k = Math.min(x.length, y.length), neu = times(k, (i) => [x[i], y[i]]); S.push({ s: scene({ b: true, d, neu }), v: { digit: d, secret: x.length, guess: y.length, cows: cows + k }, e: `min(${chip(x.length, 'a')}, ${chip(y.length, 'b')}) = ${chip(k, 'g')}`, l: 'cow', c: 'b', ...Guess(k, Math.max(x.length, y.length), 0), q: tr(`How many cows does the digit ${d} give?`, `Digit ${d} se kitne cows?`), t: tr(`Digit ${d}: ${k} cow${k > 1 ? 's' : ''}`, `Digit ${d}: ${k} cow${k > 1 ? 's' : ''}`), m: x.length === y.length ? tr('Each one finds a partner in another place.', 'Har ek ko doosri jagah partner milta hai.') : tr(`${x.length} in the secret, ${y.length} in the guess. The smaller number counts.`, `Secret mein ${x.length}, guess mein ${y.length}. Chhota number ginta hai.`) }); neu.forEach(([i, j]) => { used.a.add(i); used.b.add(j); joins2.push([i, j]); }); cows += k;
+    });
+    S.push({ s: scene({ b: true, end: true }), v: { answer: `${bull.length}A${cows}B` }, l: 'done', c: 'g', t: tr(`The hint: ${bull.length}A${cows}B`, `Hint: ${bull.length}A${cows}B`), m: ds.length ? tr('All other digits of the guess are not left in the secret.', 'Guess ke baaki digits secret mein nahi bache.') : tr('None of the digits left over is in both numbers.', 'Bache hue digits dono mein common nahi.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Search the secret for each digit', 'Har digit ke liye secret dhoondo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * a.length },
+  fast: { name: tr('Count the leftovers', 'Bache hue gino'), big: 'O(n)', grow: (n) => n + 10, count: ({ a }) => a.length + 10 },
+  why: tr('There are only 10 digits, so the second part always takes 10 steps.', 'Digits sirf 10 hain, to doosra hissa hamesha 10 steps.'),
+});
+</script>
+</body>
+</html>

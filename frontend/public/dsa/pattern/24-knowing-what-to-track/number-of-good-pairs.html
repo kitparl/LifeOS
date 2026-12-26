@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Good Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Good Pairs', time: 'O(n)', space: 'O(n)',
+  problem: tr('How many pairs of places hold the same number?', 'Kitni jagahon ki jodi mein same number hai?'),
+  idea: {
+    title: tr('Shake hands with everyone like you', 'Apne jaise sabse haath milao'),
+    story: tr('People come into a room one after the other, each with a number on the shirt. Whoever comes in shakes hands with everybody who wears the same number. One handshake is one pair. How many handshakes does the new one make? Exactly as many as there are people with his number in the room. So keep a count for each number, add it up, and then count the new one too.', 'Log ek ek karke kamre mein aate hain, har ek ki shirt par number. Jo aata hai woh same number wale sabse haath milata hai. Ek handshake matlab ek jodi. Naya kitne handshake karta hai? Utne jitne uske number wale kamre mein hain. To har number ki ginti rakho, use jodo, phir naye ko bhi gino.'),
+    map: [[tr('People with this number', 'Is number wale log'), '<b class="ta">count.get(x)</b>'], [tr('New handshakes', 'Naye handshake'), '<b class="tg">pairs += count</b>'], [tr('He stays', 'Woh ruk jata hai'), '<b class="ty">count + 1</b>']],
+    trick: tr('Count a pair when its <b>second</b> one arrives. Then no pair is counted twice.', 'Jodi tab gino jab <b>doosra</b> aaye. Phir koi do baar nahi ginti.'),
+    when: [tr('Number of equal pairs', 'Same jodi ki ginti'), tr('n equal ones: n(n−1)/2 pairs', 'n same: n(n−1)/2 jodi')],
+    trap: tr('add <b>before</b> you count yourself. Otherwise you shake your own hand.', 'khud ko ginne se <b>pehle</b> jodo. Warna khud se haath milaoge.'),
+  },
+  legend: [['y', tr('Comes in', 'Aata hai')], ['g', tr('Handshakes', 'Handshake')], ['a', tr('Count', 'Ginti')]],
+  badge: (i) => ['PEOPLE', i.a.length],
+  ask: tr('How many new pairs?', 'Kitni nayi jodi?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 11)', 'Numbers (11 tak)'), value: '1, 2, 3, 1, 1, 3, 1' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 11, 1, 100) }),
+  random: () => ({ nums: randList(rand(7, 10), 1, 4).join(', ') }),
+  cam: { yaw: -.08, pitch: .26 }, pace: 2100,
+  code: `
+int numIdenticalPairs(int[] nums) {
+    Map<Integer, Integer> count = new HashMap<>(); //@init
+    int pairs = 0;                               //@init
+    for (int x : nums) {
+        pairs += count.getOrDefault(x, 0);       //@shake
+        count.merge(x, 1, Integer::sum);         //@stay
+    }
+    return pairs;                                //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.25), C = new Map(); let pairs2 = 0;
+    const scene = (i) => { const h = i === undefined ? [] : times(i).filter((j) => a[j] === a[i]); return [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 1.1, -.4, v, j === i ? 'y' : 'n', { w: g - .16, h: .75, d: .7, top: false, o: i !== undefined && j > i ? .45 : 1, ...(h.includes(j) ? { told: 'g' } : {}) })), ...h.map((j) => Link(`h${j}`, `a${j}`, `a${i}`, 'g', { bend: .35 + (i - j) * .22, line: true, tell: true })),
+      ...Dict('d', 'IN THE ROOM', [...C].map(([k, c]) => [k, `${c}×`, 'a', i !== undefined && k === a[i] ? { told: 'g' } : {}]), { z: 1.9, x: 1, most: 6, w: 1.15 }),
+    ]; };
+    S.push({ s: scene(), v: { pairs: 0 }, l: 'init', c: 'n', t: tr('The room is empty', 'Kamra khaali hai'), m: tr('Each one shakes hands with those who came before.', 'Har ek pehle aaye logon se haath milata hai.') });
+    a.forEach((x, i) => { const c = C.get(x) || 0; pairs2 += c; S.push({ s: scene(i), v: { x, new: c, pairs: pairs2 }, l: ['shake', 'stay'], c: c ? 'g' : 'a', ...Guess(c, c + 1, c + 2), t: c ? tr(`${x}: ${c} new pair${c > 1 ? 's' : ''}`, `${x}: ${c} nayi jodi`) : tr(`The first ${x}: no pair`, `Pehla ${x}: koi jodi nahi`), m: c ? tr(`${c} with a ${x} ${c > 1 ? 'are' : 'is'} here already.`, `${x} wale ${c} pehle se yahan hain.`) : tr('Nobody to shake hands with.', 'Haath milane ke liye koi nahi.') }); C.set(x, c + 1); });
+    S.push({ s: scene(), v: { answer: pairs2 }, l: 'done', c: pairs2 ? 'g' : 'r', t: tr(`${pairs2} good pair${pairs2 === 1 ? '' : 's'}`, `${pairs2} good jodi`), m: tr(`Check: ${[...C].filter((x) => x[1] > 1).map(([k, c]) => `${k} comes ${c}×, so ${(c * (c - 1)) / 2}`).join('; ') || 'all numbers are different'}.`, `Check: ${[...C].filter((x) => x[1] > 1).map(([k, c]) => `${k} ${c}× aata hai, to ${(c * (c - 1)) / 2}`).join('; ') || 'saare numbers alag'}.`) });
+    return S;
+  },
+  unit: tr('pairs looked at', 'jodi dekhi'),
+  slow: { name: tr('Compare each pair', 'Har jodi compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1)) / 2) },
+  fast: { name: tr('Count per number', 'Har number ki ginti'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One look per number adds many pairs at once.', 'Ek nazar mein kai jodi jud jati hain.'),
+});
+</script>
+</body>
+</html>

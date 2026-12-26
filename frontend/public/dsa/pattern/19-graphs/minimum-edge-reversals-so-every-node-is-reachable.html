@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Edge Reversals So Every Node Is Reachable · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Edge Reversals So Every Node Is Reachable', time: 'O(n)', space: 'O(n)',
+  problem: tr('For each node: how many arrows must be turned so that it can reach all the others?', 'Har node ke liye: kitne arrows paltein taaki woh baaki sab tak ja sake?'),
+  idea: {
+    title: tr('Move to the next house', 'Agle ghar mein shift ho jao'),
+    story: tr('You live at node 0 and count the arrows that point towards you: those must be turned. Now move to the neighbour. What changes? Only the one road between you two! All other roads look the same from both houses. Did you walk with its arrow? Then it now points at you: one more. Against it? Then one less. So each answer follows from the one next door.', 'Tum node 0 par rehte ho aur apni taraf aate arrows ginte ho: unhe paltna hai. Ab padosi ke ghar shift ho. Kya badla? Sirf beech ki ek road! Baaki sab roads dono gharon se same dikhti hain. Arrow ke saath chale? Ab woh tumhari taraf hai: ek zyada. Ulta chale? Ek kam. Har answer padosi se mil jata hai.'),
+    map: [[tr('Count once for node 0', 'Node 0 ke liye ek baar gino'), '<b class="tp">answer[0]</b>'], [tr('Move with the arrow', 'Arrow ke saath jao'), '<b class="tr">+1</b>'], [tr('Move against the arrow', 'Arrow ke ulta jao'), '<b class="tg">-1</b>']],
+    trick: tr('Do not count again for each node. Only <b>one road</b> changes when you move next door.', 'Har node ke liye dobara mat gino. Bagal mein jane par sirf <b>ek road</b> badalti hai.'),
+    when: [tr('The same question for every node', 'Har node ke liye same sawal'), tr('The graph is a tree', 'Graph ek tree hai'), tr('A small move changes little', 'Chhote move se kam badalta hai')],
+    trap: tr('mixing up the signs. Walking <b>with</b> the arrow leaves it behind you, pointing at you: +1.', 'signs ulte karna. Arrow ke <b>saath</b> chalne par woh peeche se tumhari taraf hota hai: +1.'),
+  },
+  legend: [['p', tr('Home', 'Ghar')], ['y', tr('Move there', 'Wahan shift')], ['r', tr('Must be turned', 'Paltna hai')], ['g', tr('Answer known', 'Answer pata')]],
+  badge: (i) => ['NODES', i.n],
+  ask: tr('What is the answer of the yellow node?', 'Peele node ka answer kya hai?'),
+  inputs: [{ key: 'n', label: tr('Number of nodes (2 to 9)', 'Kitne nodes (2 se 9)'), value: '6' }, { key: 'edges', label: tr('Arrows from-to, one less than nodes', 'Arrows from-to, nodes se ek kam'), value: '1-0, 1-2, 0-3, 4-3, 4-5' }],
+  parse(r) { const n = int(r.n, 'n', 2, 9), e = joins(r.edges, 'edges', 1, 8, 0, n - 1); if (e.length !== n - 1 || hops(near(n, e), 0).size < n) throw bad(`Use exactly ${n - 1} arrows that connect all ${n} nodes.`, `Exactly ${n - 1} arrows do jo saare ${n} nodes ko jodein.`); return { n, e }; },
+  random() { const n = rand(5, 8); return { n: String(n), edges: randNet(n).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 2600,
+  code: `
+int[] minEdgeReversals(int n, int[][] edges) {
+    List<List<int[]>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int[] e : edges) {
+        next.get(e[0]).add(new int[]{e[1], 0});  // with the arrow
+        next.get(e[1]).add(new int[]{e[0], 1});  // against it
+    }
+    int[] answer = new int[n];
+    answer[0] = count(next, 0, -1);              //@count
+    move(next, 0, -1, answer);
+    return answer;                               //@done
+}
+
+int count(List<List<int[]>> next, int v, int from) {
+    int sum = 0;                                 //@count
+    for (int[] e : next.get(v))                  //@count
+        if (e[0] != from) sum += e[1] + count(next, e[0], v); //@count
+    return sum;                                  //@count
+}
+
+void move(List<List<int[]>> next, int v, int from, int[] answer) {
+    for (int[] e : next.get(v)) {
+        if (e[0] == from) continue;
+        answer[e[0]] = answer[v] + (e[1] == 0 ? 1 : -1); //@move
+        move(next, e[0], v, answer);             //@move
+    }
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n), N = Net(ids, e, { arrow: true, depth: 5.2 }), adj = near(n, e), ans = {}, side = (home, skip) => { const d = hops(adj, home); return e.map(([a, b]) => d.get(b) < d.get(a)); };
+    const scene = (home, to, turned) => [
+      ...N.items((v) => [v === home ? 'p' : v === to ? 'y' : v in ans ? 'g' : 'n', {}, v in ans && v !== to ? ans[v] : null], (a, b, i) => { const mid = to != null && [a, b].includes(home) && [a, b].includes(to); return [mid ? 'y' : turned?.[i] ? 'r' : 'm', { flow: mid }]; }),
+      to != null && Go('go', `n${home}`, `n${to}`, 'y', { bend: .9, tell: false }), Text('t', 0, 0, 4.2, to != null ? 'ONLY THE YELLOW ROAD CHANGES' : 'NUMBER ABOVE A NODE = ITS ANSWER', 'm', { size: .32, w: 5 }),
+    ];
+    S.push({ s: scene(), v: { n }, l: 'count', c: 'n', t: tr('Which arrows are wrong depends on where you live', 'Kaunse arrows galat hain yeh ghar par depend karta hai'), m: tr('From your home all arrows must point outwards.', 'Tumhare ghar se saare arrows bahar ki taraf hone chahiye.') });
+    const t0 = side(0), c0 = t0.filter(Boolean).length; ans[0] = c0;
+    S.push({ s: scene(0, null, t0).map((i) => (i.id === 'ns0' ? { ...i, tell: true } : i.told ? i : i.k === 'link' && i.c === 'r' ? { ...i, c: 'm', told: 'r' } : i)), v: { 'answer[0]': c0 }, l: 'count', c: 'p', q: tr('Home is node 0. How many arrows must be turned?', 'Ghar node 0 hai. Kitne arrows paltne hain?'), ...Guess(c0, c0 - 1, c0 + 1), t: tr(`Node 0: turn ${c0} arrow${c0 === 1 ? '' : 's'}`, `Node 0: ${c0} arrows palto`), m: tr('The red ones point towards node 0. This is the only time we count everything.', 'Laal wale node 0 ki taraf hain. Sirf yahi ek baar sab ginte hain.') });
+    const walk = (v, from) => adj[v].filter((u) => u !== from).forEach((u) => {
+      const along = e.some(([a, b]) => a === v && b === u), w = ans[v] + (along ? 1 : -1);
+      S.push({ s: scene(v, u), v: { from: v, to: u, [`answer[${u}]`]: w }, e: `${chip(ans[v], 'p')} ${along ? '+' : '−'} 1 = ${chip(w, 'y')}`, l: 'move', c: along ? 'r' : 'g', ch: [ans[v] - 1, ans[v], ans[v] + 1].filter((q) => q >= 0).map((q, i) => [String(q), '', 'abp'[i]]), p: [ans[v] - 1, ans[v], ans[v] + 1].filter((q) => q >= 0).indexOf(w), t: tr(`Move from ${v} to ${u}: ${w}`, `${v} se ${u} shift: ${w}`), m: along ? tr(`We go with the arrow. Behind us it points at our new home ${u}, so it must be turned: one more.`, `Arrow ke saath gaye. Ab woh naye ghar ${u} ki taraf hai, paltna padega: ek zyada.`) : tr(`We go against the arrow. From ${u} it now points outwards, so it is fine: one less.`, `Arrow ke ulta gaye. ${u} se ab woh bahar ki taraf hai, theek hai: ek kam.`) });
+      ans[u] = w; walk(u, v);
+    }); walk(0, -1);
+    const list = ids.map((v) => ans[v]), low = Math.min(...list);
+    S.push({ s: scene(), v: { answer: `[${list.join(', ')}]` }, l: 'done', c: 'g', t: tr('Every node has its answer', 'Har node ka answer mil gaya'), m: tr(`The best home is node ${list.indexOf(low)} with only ${low} to turn.`, `Best ghar node ${list.indexOf(low)} hai, sirf ${low} paltne hain.`) });
+    return S;
+  },
+  unit: tr('roads looked at', 'roads dekhi'),
+  slow: { name: tr('Count again for each node', 'Har node ke liye dobara gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ n }) => n * (n - 1) },
+  fast: { name: tr('Move next door: ±1', 'Bagal mein jao: ±1'), big: 'O(n)', grow: (n) => 2 * n, count: ({ n }) => 2 * (n - 1) },
+  why: tr('One walk to count and one walk to move. Each road is seen twice.', 'Ek walk ginne ki, ek shift hone ki. Har road do baar dekhi.'),
+});
+</script>
+</body>
+</html>

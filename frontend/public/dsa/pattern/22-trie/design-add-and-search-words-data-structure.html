@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design Add and Search Words Data Structure · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design Add and Search Words Data Structure', time: 'O(L), O(26ᴸ) with dots', space: 'O(letters)',
+  problem: tr('Store words. A search may contain dots, and a dot stands for any one letter.', 'Words rakho. Search mein dot ho sakte hain, dot matlab koi bhi ek letter.'),
+  idea: {
+    title: tr('A crossword with empty boxes', 'Crossword ke khaali box'),
+    story: tr('In a crossword you know "b . d" and want to know if any word fits. For a known letter there is just one way in the trie, so follow it. For an empty box you do not know the letter. So send one friend into each way that exists. If at least one friend ends at the end of a word, the answer is yes. All others may give up.', 'Crossword mein "b . d" pata hai, koi word fit hota hai? Pata letter ke liye trie mein ek hi raasta, use follow karo. Khaali box ka letter nahi pata. To har maujood raaste mein ek dost bhejo. Ek bhi dost word ke end par pahuncha to answer haan. Baaki haar maan sakte hain.'),
+    map: [[tr('A known letter', 'Pata letter'), tr('<b class="ty">one way</b>', '<b class="ty">ek raasta</b>')], [tr('A dot', 'Dot'), tr('<b class="ta">try all children</b>', '<b class="ta">saare children try</b>')], [tr('At the end of the pattern', 'Pattern ke end par'), '<b class="tg">node.end</b>']],
+    trick: tr('Only children that <b>exist</b> are tried. So a dot rarely costs 26 ways.', 'Sirf <b>maujood</b> children try hote hain. Dot ka matlab 26 raaste bahut kam hota hai.'),
+    when: [tr('Search with a wildcard', 'Wildcard wali search'), tr('Trie plus backtracking', 'Trie plus backtracking')],
+    trap: tr('"a." must not find the word "a". The word must have <b>exactly</b> this length.', '"a." se word "a" nahi milna chahiye. Length <b>exactly</b> wahi ho.'),
+  },
+  legend: [['y', tr('Visited', 'Dekha')], ['g', tr('Match', 'Match')], ['a', tr('Cube: a word ends', 'Cube: word khatam')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Does a stored word match?', 'Koi stored word match karta hai?'),
+  choices: [['true', '', 'g'], ['false', '', 'r']],
+  inputs: [{ key: 'ops', label: tr('Calls: addWord w, search w (up to 10)', 'Calls: addWord w, search w (10 tak)'), value: 'addWord bad, addWord dad, addWord mad, addWord bed, search .ad, search b.., search .a, search m.d, search ..t' }],
+  parse(r) { const q = calls(r.ops, 10, { addWord: [(v) => letters(v, 'Word', 1, 6)], search: [(v) => letters(v, 'Search', 1, 6, /^[a-z.]+$/)] }); if (new Set(q.filter(([o]) => o === 'addWord').map((x) => x[1])).size > 7) throw bad('Add at most 7 words.', 'Zyada se zyada 7 words daalo.'); return { q }; },
+  random() { const pool = shuffle('bad dad mad bed ran rat bat cat can do so at'.split(' ')).slice(0, 5), ask = times(4, () => { const w = [...pool[rand(0, 4)]]; w[rand(0, w.length - 1)] = '.'; if (Math.random() < .4) w[rand(0, w.length - 1)] = '.'; if (Math.random() < .3) w[w.length - 1] = 'x'; return `search ${w.join('')}`; }); return { ops: [...pool.map((w) => `addWord ${w}`), ...ask].join(', ') }; },
+  cam: { yaw: -.07, pitch: .34 }, pace: 2600,
+  code: `
+class WordDictionary {
+    static class Node {
+        Node[] next = new Node[26];              //@init
+        boolean end;                             //@init
+    }
+    Node root = new Node();                      //@init
+
+    public void addWord(String word) {
+        Node node = root;                        //@add
+        for (char c : word.toCharArray()) {      //@add
+            if (node.next[c - 'a'] == null)      //@add
+                node.next[c - 'a'] = new Node(); //@add
+            node = node.next[c - 'a'];           //@add
+        }
+        node.end = true;                         //@add
+    }
+    public boolean search(String word) {
+        return find(root, word, 0);              //@find
+    }
+    private boolean find(Node node, String word, int i) {
+        if (node == null) return false;          //@find
+        if (i == word.length()) return node.end; //@end
+        char c = word.charAt(i);
+        if (c != '.')                            //@letter
+            return find(node.next[c - 'a'], word, i + 1); //@letter
+        for (Node child : node.next)             //@dot
+            if (find(child, word, i + 1)) return true; //@dot
+        return false;                            //@dot
+    }
+}`,
+  run({ q }) {
+    const S = [], words = [...new Set(q.filter(([o]) => o === 'addWord').map((x) => x[1]))], made = new Set(['']), ends = new Set(), res = [];
+    const scene = (w = null, neu = [], seen = [], hit = null) => { const good = hit === null ? [] : times(hit.length + 1, (i) => hit.slice(0, i)); return [
+      ...Trie(words, (p) => { const fresh = neu.includes(p), hot = seen.includes(p); return made.has(p) || fresh ? [fresh ? 'g' : hot ? 'y' : ends.has(p) ? 'a' : 'n', { end: ends.has(p) || (fresh && p === w), o: w !== null && !hot && !fresh ? .5 : 1, tell: fresh, ...(good.includes(p) ? { told: 'g' } : {}) }] : null; }, { edge: (p) => [neu.includes(p) ? 'g' : seen.includes(p) ? 'y' : 'm', { flow: seen.includes(p), tell: neu.includes(p), ...(good.includes(p) ? { told: 'g' } : {}) }], y: .9, high: 3.6 }),
+      ...(w === null ? [] : Chars('w', w, (c) => [c === '.' ? 'p' : 'y'], { z: 1.2, gap: .8, h: .5, top: false })), ...Replies(res),
+    ]; };
+    S.push({ s: scene(), v: { words: 0 }, l: 'init', c: 'n', t: tr('A trie like for an autocomplete', 'Autocomplete jaisa trie'), m: tr('Adding is the same as always. Only the search is new: a dot fits every letter.', 'Add waise hi hai. Sirf search naya: dot har letter se match karta hai.') });
+    for (const [o, w] of q) {
+      const call = `${o}("${w}")`;
+      if (o === 'addWord') {
+        const all = times(w.length, (i) => w.slice(0, i + 1)), miss = all.filter((p) => !made.has(p));
+        S.push({ s: scene(w, miss, ['', ...all.filter((p) => made.has(p))]), v: { call, new: miss.length }, l: 'add', c: 'g', ...Guess(miss.length, w.length, miss.length - 1), q: tr(`How many new nodes does "${w}" need?`, `"${w}" ko kitne naye nodes chahiye?`), t: tr(`"${w}" adds ${miss.length} node${miss.length === 1 ? '' : 's'}`, `"${w}" ${miss.length} node jodta hai`), m: miss.length < w.length ? tr(`The beginning "${w.slice(0, w.length - miss.length)}" was already there.`, `Shuruaat "${w.slice(0, w.length - miss.length)}" pehle se thi.`) : tr('A new way from the root on.', 'Root se hi naya raasta.') }); miss.forEach((p) => made.add(p)); ends.add(w); continue;
+      }
+      const seen = [], find = (p, i) => { seen.push(p); if (i === w.length) return ends.has(p) ? p : null; const next = [...made].filter((x) => x.length === p.length + 1 && x.startsWith(p) && (w[i] === '.' || x.at(-1) === w[i])).sort(); for (const x of next) { const f = find(x, i + 1); if (f !== null) return f; } return null; }, hit = find('', 0), r = hit !== null, full = [...new Set(seen.filter((p) => p.length === w.length))];
+      S.push({ s: scene(w, [], seen, hit), v: { call, visited: seen.length - 1, result: r }, l: ['find', ...(/[a-z]/.test(w) ? ['letter'] : []), ...(w.includes('.') ? ['dot'] : []), ...(full.length ? ['end'] : [])], c: r ? 'g' : 'r', p: r ? 0 : 1, t: r ? tr(`Yes, "${hit}" matches`, `Haan, "${hit}" match karta hai`) : tr('No word matches', 'Koi word match nahi'), m: r ? tr(`We tried ${seen.length - 1} node${seen.length > 2 ? 's' : ''} and stopped at the first word that fits.`, `${seen.length - 1} nodes try kiye aur pehle fit hone wale word par ruk gaye.`) : full.length ? tr(`"${full[0]}" has the right length, but no word ends there.`, `"${full[0]}" ki length sahi hai, par wahan word khatam nahi hota.`) : tr('Every way ended too early.', 'Har raasta pehle hi khatam ho gaya.') }); res.push(r);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Dots branch, letters do not', 'Dot raaste baant-ta hai, letter nahi'), m: tr('Without dots a search is a single walk.', 'Dot na ho to search ek hi walk hai.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Compare with every word', 'Har word se compare karo'), big: 'O(n · L)', grow: (n) => n * 5, count({ q }) { const ws = []; let k = 0; q.forEach(([o, w]) => { if (o === 'addWord') { ws.push(w); k += w.length; } else k += ws.reduce((s, x) => s + (x.length === w.length ? w.length : 1), 0); }); return k; } },
+  fast: { name: tr('Branch only where ways exist', 'Sirf maujood raaston mein jao'), big: 'O(L) … O(26ᴸ)', grow: (n) => 5 + Math.log2(n + 1), count: ({ q }, S) => q.filter(([o]) => o === 'addWord').reduce((s, [, w]) => s + w.length, 0) + S.reduce((s, x) => s + (x.v.visited || 0), 0) },
+  why: tr('Words with other beginnings are never touched. For a few short words both are about equal.', 'Alag shuruaat wale words chhue hi nahi jate. Thode chhote words mein dono barabar hain.'),
+});
+</script>
+</body>
+</html>

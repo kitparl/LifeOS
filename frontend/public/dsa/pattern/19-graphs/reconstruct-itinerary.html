@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reconstruct Itinerary · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Reconstruct Itinerary', time: 'O(e log e)', space: 'O(e)',
+  problem: tr('Use every flight ticket once, starting at JFK. Which trip is the first in the alphabet?', 'JFK se shuru, har ticket ek baar use karo. Alphabet mein pehli trip kaunsi hai?'),
+  idea: {
+    title: tr('Write the trip from its end', 'Trip ko end se likho'),
+    story: tr('Always fly to the first city in the alphabet and tear the ticket. At some time you are stuck: no ticket leaves from here. Being stuck can only happen at the end of the trip. So write this city at the back of the list and go one city back. Are there tickets left there? Then fly that extra round first. If not, this city comes before the one you wrote.', 'Hamesha alphabet mein pehle sheher udo aur ticket phaad do. Kabhi phas jaoge: yahan se koi ticket nahi. Phasna sirf trip ke end mein ho sakta hai. To is sheher ko list ke aakhir mein likho aur ek sheher peeche jao. Wahan ticket bache hain? Pehle woh chakkar lagao. Nahi to yeh sheher bhi likho, pehle wale ke aage.'),
+    map: [[tr('Tickets, smallest first', 'Tickets, chhota pehle'), '<b class="ta">tickets[city]</b>'], [tr('The way we came', 'Jis raaste aaye'), '<b class="ty">stack</b>'], [tr('Stuck: write it in front', 'Phase: aage likho'), '<b class="tg">trip.addFirst</b>']],
+    trick: tr('Write a city down only when <b>all its tickets are gone</b>, and fill the trip from behind.', 'Sheher tab likho jab uske <b>saare tickets khatam</b> hon, aur trip peeche se bharo.'),
+    when: [tr('Use each edge exactly once', 'Har edge exactly ek baar'), tr('Draw a figure in one line', 'Ek line mein figure banana'), tr('Chain pieces that fit', 'Jo tukde judte hain unki chain')],
+    trap: tr('flying to the smallest city and <b>stopping</b> when stuck. Some tickets may still be unused.', 'chhote sheher jaakar phasne par <b>ruk jana</b>. Kuch tickets abhi bache ho sakte hain.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['a', tr('On the stack', 'Stack par')], ['g', tr('Written down', 'Likh diya')]],
+  badge: (i) => ['TICKETS', i.t.length],
+  ask: tr('What happens at this city?', 'Is sheher par kya hota hai?'),
+  choices: [['Fly on', tr('a ticket is left', 'ticket bacha hai'), 'a'], ['Write down', tr('no ticket is left', 'koi ticket nahi'), 'g']],
+  inputs: [{ key: 'tickets', label: tr('Tickets FROM TO (up to 9, all different)', 'Tickets FROM TO (9 tak, sab alag)'), value: 'JFK KUL, JFK NRT, NRT JFK' }],
+  parse(r) {
+    const t = r.tickets.split(',').map((p) => p.trim().toUpperCase().split(/\s+/));
+    if (t.length > 9 || t.some((p) => p.length !== 2 || p.some((c) => !/^[A-Z]{3}$/.test(c)) || p[0] === p[1])) throw bad('Write 1 to 9 tickets like JFK ATL, with two different cities of 3 letters.', '1 se 9 tickets likho jaise JFK ATL, do alag sheher, 3 letters.');
+    if (new Set(t.map((p) => p.join(' '))).size < t.length) throw bad('Here every ticket must be different.', 'Yahan har ticket alag hona chahiye.');
+    const left = {}, go = {}; t.forEach(([a, b]) => (go[a] ??= []).push(b)); Object.values(go).forEach((l) => l.sort().reverse()); const st = ['JFK'], out = []; while (st.length) { const n = go[st.at(-1)]; if (n?.length) st.push(n.pop()); else out.unshift(st.pop()); }
+    if (out.length !== t.length + 1 || out.some((c, i) => i && !t.some(([a, b]) => a === out[i - 1] && b === c))) throw bad('No trip from JFK uses all these tickets.', 'JFK se koi trip in sab tickets ko use nahi karti.');
+    return { t, left };
+  },
+  random() { const c = ['JFK', ...shuffle(['ATL', 'SFO', 'MUC', 'DEL', 'LHR', 'NRT']).slice(0, rand(2, 4))], used = new Set(), out = []; let v = 'JFK'; for (let k = rand(5, 8); k; k--) { const n = shuffle(c).find((u) => u !== v && !used.has(v + u)); if (!n) break; used.add(v + n); out.push(`${v} ${n}`); v = n; } return { tickets: shuffle(out).join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2300,
+  code: `
+String[] findItinerary(String[][] tickets) {
+    Map<String, PriorityQueue<String>> next = new HashMap<>(); //@init
+    for (String[] t : tickets)                   //@init
+        next.computeIfAbsent(t[0], x -> new PriorityQueue<>())
+            .add(t[1]);
+    LinkedList<String> trip = new LinkedList<>();
+    Deque<String> stack = new ArrayDeque<>();
+    stack.push("JFK");                           //@init
+    while (!stack.isEmpty()) {
+        PriorityQueue<String> out = next.get(stack.peek()); //@look
+        if (out != null && !out.isEmpty())       //@look
+            stack.push(out.poll());              //@fly
+        else
+            trip.addFirst(stack.pop());          //@write
+    }
+    return trip.toArray(new String[0]);          //@done
+}`,
+  run({ t }) {
+    const S = [], names = [...new Set(t.flat())], N = Net(names, t, { x: -1.4, z: -.5, width: 7.6, depth: 4.8, w: 1.15, arrow: true }), gone = new Set(), stack = ['JFK'], trip = [];
+    const { add, skip, S: out } = Story(24), w = fit(t.length + 1, 11.5, 1.25);
+    const scene = (now, k) => [
+      ...N.items((c) => [c === now ? 'y' : stack.includes(c) ? 'a' : 'n'], (a, b, i) => (gone.has(i) ? ['m', { fade: .18, dash: true }] : [a === now ? 'b' : 'm', i === k ? { told: 'y', flow: true } : {}])),
+      ...Pile('p', 'STACK', stack.map((c, i) => [`s${i}`, c, 'a']), { x: 4.9, z: -.5, w: 1.3, most: t.length + 1 }),
+      ...times(t.length + 1).map((i) => Tile(`t${i}`, X(i, t.length + 1, w), 3.5, w - .1, .8, 'g')), ...trip.map((c, i) => Box(`w${trip.length - i}`, X(t.length + 1 - trip.length + i, t.length + 1, w), 0, 3.5, c, 'g', { w: w - .16, h: .42, d: .6, note: true })),
+    ];
+    out.push({ s: scene(), v: { stack: 'JFK' }, l: 'init', c: 'n', t: tr('We begin at JFK', 'JFK se shuru'), m: tr(`${t.length} tickets, so the trip has ${t.length + 1} cities. The green places in front are filled from the right.`, `${t.length} tickets, to trip mein ${t.length + 1} sheher. Aage ke hare places right se bharte hain.`) });
+    while (stack.length) {
+      const c = stack.at(-1), free = t.map((p, i) => [p[1], i, p[0]]).filter(([, i, a]) => a === c && !gone.has(i)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      if (free.length) { const [to, i] = free[0]; add(() => ({ s: scene(c, i), v: { city: c, next: to }, l: ['look', 'fly'], c: 'a', p: 0, t: tr(`From ${c} fly to ${to}`, `${c} se ${to} udo`), m: free.length > 1 ? tr(`${to} comes before ${free.slice(1).map((q) => q[0]).join(', ')} in the alphabet. The ticket is gone now.`, `Alphabet mein ${to}, ${free.slice(1).map((q) => q[0]).join(', ')} se pehle hai. Ticket ab khatam.`) : tr('It is the only ticket that is left here.', 'Yahan bas yahi ticket bacha hai.') })); gone.add(i); stack.push(to); }
+      else { add(() => ({ s: scene(c), v: { city: c, trip: [c, ...trip].join(' ') }, l: ['look', 'write'], c: 'g', p: 1, t: tr(`${c} has no ticket left: write it down`, `${c} ka koi ticket nahi: likh do`), m: trip.length ? tr(`${c} goes in front of ${trip[0]}. Then we go one city back on the stack.`, `${c}, ${trip[0]} ke aage aata hai. Phir stack par ek sheher peeche.`) : tr('Here the trip must end, so it goes to the last place.', 'Trip yahin khatam hogi, isliye aakhri place par.') })); trip.unshift(stack.pop()); }
+    }
+    skip(scene(), 'write');
+    out.push({ s: scene(), v: { answer: JSON.stringify(trip), front: 1 }, l: 'done', c: 'g', t: tr('All tickets are used', 'Saare tickets use ho gaye'), m: tr(`The trip: ${trip.join(' → ')}.`, `Trip: ${trip.join(' → ')}.`) });
+    return out;
+  },
+  unit: tr('flights tried', 'flights try kiye'),
+  slow: { name: tr('Try every order, go back when stuck', 'Har order try karo, phaso to wapas'), big: 'O(2ᵉ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ t }) => 2 ** t.length },
+  fast: { name: tr('Write from the end', 'End se likho'), big: 'O(e log e)', grow: (n) => n * Math.log2(n), count: ({ t }) => 2 * t.length + 1 },
+  why: tr('Each ticket is flown once and each city on the stack is written once. Nothing is tried twice.', 'Har ticket ek baar udta hai aur stack ka har sheher ek baar likha jata hai. Kuch dobara try nahi hota.'),
+});
+</script>
+</body>
+</html>

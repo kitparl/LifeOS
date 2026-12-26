@@ -47,6 +47,9 @@ String reverseVowels(String s) {
 }
 boolean isVowel(char ch) {
     return "aeiouAEIOU".indexOf(ch) >= 0;
+}
+void swap(char[] a, int i, int j) {
+    char t = a[i]; a[i] = a[j]; a[j] = t;
 }`,
   run({ s }) {
     const S = [], n = s.length, a = [...s], ord = a.map((_, i) => i), V = (c) => 'aeiouAEIOU'.includes(c), done = new Set(), show = (c) => (c === ' ' ? '␣' : c); let lo = 0, hi = n - 1;

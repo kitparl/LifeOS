@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Check If It Is a Straight Line · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Check If It Is a Straight Line', time: 'O(n)', space: 'O(1)',
+  problem: tr('Do all points lie on one single straight line?', 'Kya saare points ek hi seedhi line par hain?'),
+  idea: {
+    title: tr('Look along two posts', 'Do khambon ki seedh mein dekho'),
+    story: tr('Someone who sets up a row of posts places two and looks along them. These two already fix the line. Each further post must stand exactly in this direction. The direction is "so much to the right, so much up". Another post fits if its way from the first one has the same ratio. Do not divide, since the way to the right can be 0. Multiply crosswise instead.', 'Khambon ki line banane wala do khambe lagata hai aur unki seedh mein dekhta hai. Yahi do line tay karte hain. Har agla khamba exactly isi direction mein. Direction matlab "itna right, itna upar". Agla khamba fit hai agar pehle se uska raasta same ratio mein ho. Divide mat karo, right 0 ho sakta hai. Crosswise multiply karo.'),
+    map: [[tr('Direction of the first two', 'Pehle do ki direction'), '<b class="ty">dx, dy</b>'], [tr('Way to post i', 'Khambe i tak'), '<b class="ta">x, y</b>'], [tr('Same direction?', 'Same direction?'), '<b class="tg">dx · y == dy · x</b>']],
+    trick: tr('<b>Two</b> points fix the line. All others only have to be compared.', '<b>Do</b> points line tay karte hain. Baaki sirf compare.'),
+    when: [tr('Points in a row', 'Points ek line mein'), tr('Compare slopes without dividing', 'Bina divide slope compare')],
+    trap: tr('<b>dy / dx</b>: with a vertical line you divide by 0.', '<b>dy / dx</b>: khadi line mein 0 se divide.'),
+  },
+  legend: [['y', tr('First two points', 'Pehle do points')], ['g', tr('On the line', 'Line par')], ['r', tr('Off the line', 'Line se bahar')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('Is this point on the line?', 'Kya yeh point line par hai?'),
+  inputs: [{ key: 'coordinates', label: tr('Points x y (2 to 9, −20 to 20)', 'Points x y (2 se 9, −20 se 20)'), value: '1 1, 2 2, 4 4, 5 5, 7 6, 8 8', wide: true }],
+  parse(r) { return { p: points(r.coordinates, 'Points', 2, 9, -20, 20) }; },
+  random() { const dx = rand(0, 2), dy = dx ? rand(-1, 2) : 1, x = rand(0, 3), y = rand(2, 5), p = times(rand(5, 7), (i) => [x + i * dx, y + i * dy]); if (Math.random() < .6) p[rand(2, p.length - 1)][dx ? 1 : 0] += 1; return { coordinates: p.map((q) => q.join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2100,
+  code: `
+public boolean checkStraightLine(int[][] coordinates) {
+    int[] a = coordinates[0], b = coordinates[1]; //@first
+    int dx = b[0] - a[0], dy = b[1] - a[1]; //@first
+    for (int[] p : coordinates) {
+        int x = p[0] - a[0], y = p[1] - a[1]; //@way
+        if (dx * y != dy * x)             //@same
+            return false;                 //@off
+    }
+    return true;                          //@done
+}`,
+  run({ p }) {
+    const S = [], [a, b] = p, dx = b[0] - a[0], dy = b[1] - a[1], P = Plane(p), n = p.length; let bad2 = -1;
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], far = (s) => { let t = 60; if (dx) t = Math.min(t, Math.max(((box[0] - a[0]) / dx) * s, ((box[1] - a[0]) / dx) * s)); if (dy) t = Math.min(t, Math.max(((box[2] - a[1]) / dy) * s, ((box[3] - a[1]) / dy) * s)); return [a[0] + dx * t * s, a[1] + dy * t * s]; };
+    const scene = (i, o = {}) => [...P.grid, P.line('all', far(-1), far(1), 'y', { dash: true }), P.line('ab', a, b, 'y', { line: false }), i > 1 && P.line('way', a, p[i], 'a', { line: false }), ...p.map((q, j) => P.dot(`p${j}`, q, null, j < 2 ? 'y' : j < i || o.done ? (j === bad2 ? 'r' : o.done && bad2 >= 0 && j > bad2 ? 'n' : 'g') : 'n', { sub: j || q[0] !== box[0] || q[1] !== box[2] ? q.join(', ') : null, ...(j === i ? { told: o.off ? 'r' : 'g', c: 'a' } : {}) }))];
+    S.push({ s: scene(0), v: { dx, dy }, l: 'first', c: 'y', t: tr('The first two points give the direction', 'Pehle do points direction dete hain'), m: tr(`From one to the other: ${dx} in x, ${dy} in y.`, `Ek se doosre tak: x mein ${dx}, y mein ${dy}.`) });
+    for (let i = 2; i < n && bad2 < 0; i++) { const x = p[i][0] - a[0], y = p[i][1] - a[1], off = dx * y !== dy * x; if (off) bad2 = i; const now = bad2; bad2 = -1; S.push({ s: scene(i, { off }), v: { x, y, 'dx · y': dx * y, 'dy · x': dy * x }, e: `${dx} · ${y} ${off ? '≠' : '='} ${dy} · ${x}`.replace(/-(\d+)/g, '(−$1)'), l: off ? ['way', 'same', 'off'] : ['way', 'same'], c: off ? 'r' : 'g', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: off ? 1 : 0, t: off ? tr(`(${p[i].join(', ')}) is off the line`, `(${p[i].join(', ')}) line se bahar`) : tr(`(${p[i].join(', ')}) is on the line`, `(${p[i].join(', ')}) line par`), m: off ? tr(`${dx * y} is not ${dy * x}, so the direction differs.`, `${dx * y} aur ${dy * x} same nahi, to direction alag.`) : tr(`Both products are ${dx * y}: the same direction.`, `Dono products ${dx * y}: same direction.`) }); bad2 = now; }
+    S.push({ s: scene(0, { done: true }), v: { answer: bad2 < 0 }, l: bad2 < 0 ? 'done' : 'off', c: bad2 < 0 ? 'g' : 'r', t: bad2 < 0 ? tr('One straight line: true', 'Ek seedhi line: true') : tr('Not a line: false', 'Line nahi: false'), m: n === 2 ? tr('Two points always lie on a line.', 'Do points hamesha ek line par.') : tr('Each point was compared once with the first direction.', 'Har point ek baar pehli direction se compare hua.') });
+    return S;
+  },
+  unit: tr('checks', 'checks'),
+  slow: { name: tr('Check all groups of three', 'Teen teen ke saare groups'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count: ({ p: { length: n } }) => Math.max(1, (n * (n - 1) * (n - 2)) / 6) },
+  fast: { name: tr('Compare with one direction', 'Ek direction se compare'), big: 'O(n)', grow: (n) => n, count: (_, S) => Math.max(1, S.length - 2) },
+  why: tr('One comparison per point, and no division.', 'Har point par ek compare, aur koi divide nahi.'),
+});
+</script>
+</body>
+</html>

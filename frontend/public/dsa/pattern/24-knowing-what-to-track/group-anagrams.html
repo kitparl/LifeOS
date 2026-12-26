@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Group Anagrams · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Group Anagrams', time: 'O(n · k log k)', space: 'O(n · k)',
+  problem: tr('Put all words that are made of the same letters into one group.', 'Same letters se bane saare words ek group mein rakho.'),
+  idea: {
+    title: tr('A name tag that all relatives share', 'Ek tag jo saare rishtedaar share karein'),
+    story: tr('Words with the same letters are relatives, they only look different. Give each word a name tag that does not depend on the order: sort its letters. "eat", "tea" and "ate" all get the tag "aet". Now it is easy: there is one box for each tag, and each word goes into the box with its tag. Nobody has to be compared with anybody.', 'Same letters wale words rishtedaar hain, bas dikhte alag hain. Har word ko aisa tag do jo order par depend na kare: letters sort karo. "eat", "tea" aur "ate" sabka tag "aet". Ab aasan: har tag ka ek box, aur word apne tag wale box mein. Kisi ko kisi se compare nahi karna.'),
+    map: [[tr('Name tag', 'Tag'), '<b class="ty">sorted letters</b>'], [tr('Boxes with tags', 'Tag wale boxes'), '<b class="ta">Map tag → list</b>'], [tr('New tag', 'Naya tag'), tr('<b class="tg">new box</b>', '<b class="tg">naya box</b>')]],
+    trick: tr('Find a form that is <b>equal for all relatives</b> and use it as the key.', 'Aisa form dhoondo jo <b>saare rishtedaaron mein same</b> ho, use key banao.'),
+    when: [tr('Group things that are "the same in some way"', '"Kisi tarah same" cheezon ka group'), tr('Order does not matter', 'Order matter nahi karta')],
+    trap: tr('the <b>empty word</b> has a tag too: the empty one.', '<b>khaali word</b> ka bhi tag hai: khaali wala.'),
+  },
+  legend: [['y', tr('This word', 'Yeh word')], ['a', tr('Tag', 'Tag')], ['g', tr('Its group', 'Uska group')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Is there a box for this word already?', 'Kya is word ka box pehle se hai?'),
+  choices: [['Known tag', tr('into the old box', 'purane box mein'), 'g'], ['New tag', tr('new box', 'naya box'), 'a']],
+  inputs: [{ key: 'strs', label: tr('Words with commas (up to 10)', 'Words comma se (10 tak)'), value: 'eat, tea, tan, ate, nat, bat', wide: true }],
+  parse(r) { const w = r.strs.split(',').map((x) => x.trim()); if (w.length > 10 || w.some((x) => !/^[a-z]{0,7}$/.test(x))) throw bad('Use up to 10 words with small letters, at most 7 each.', '10 tak words, small letters, har ek max 7.'); return { w }; },
+  random: () => ({ strs: shuffle(['stop', 'pots', 'spot', 'arm', 'ram', 'mar', 'dog', 'god', 'cat', 'act']).slice(0, 7).join(', ') }),
+  cam: { yaw: -.08, pitch: .2 }, pace: 2200,
+  code: `
+List<List<String>> groupAnagrams(String[] strs) {
+    Map<String, List<String>> boxes = new HashMap<>(); //@init
+    for (String s : strs) {
+        char[] c = s.toCharArray();              //@tag
+        Arrays.sort(c);                          //@tag
+        boxes.computeIfAbsent(new String(c), k -> new ArrayList<>()) //@box
+             .add(s);                            //@add
+    }
+    return new ArrayList<>(boxes.values());      //@done
+}`,
+  run({ w }) {
+    const S = [], tag = (x) => [...x].sort().join(''), M = new Map(), all = [...new Set(w.map(tag))], n = Math.max(3, all.length), g = fit(n, 11.6, 2.1), show = (x) => x || '""';
+    const scene = (i) => { const now = i === undefined ? null : tag(w[i]); return [
+      ...times(n).map((k) => Box(`t${k}`, X(k, n, g), 1.12, -.9, '', 'n', { w: g - .2, h: .08, d: .8, o: .6 })), ...[...M].flatMap(([t, l], k) => [Text(`g${t}`, X(k, n, g), .75, -.9, show(t), 'a', { size: .4, w: g, ...(t === now ? { told: 'g' } : {}) }), ...l.map((x, j) => Box(`w${x[1]}`, X(k, n, g), 1.25 + j * Math.min(.56, 2.4 / w.length), -.9, show(x[0]), 'n', { w: g - .35, h: Math.min(.5, 2.4 / w.length - .05), d: .6, top: false, note: true, ...(t === now ? { told: 'g' } : {}) }))]),
+      i !== undefined && Box(`w${i}`, -2.4, 0, 1.3, show(w[i]), 'y', { w: 1.9, h: .62, d: .7, top: false }), i !== undefined && Box('tag', 2.4, 0, 1.3, show(now), 'a', { w: 1.9, h: .62, d: .7, top: false }), i !== undefined && Link('sort', `w${i}`, 'tag', 'm', { t: 'sort', bend: .01, flow: true }),
+      i !== undefined && M.has(now) && Go('go', 'tag', `g${now}`, 'g', { bend: .2 }),
+    ]; };
+    S.push({ s: scene(), v: { words: w.length }, l: 'init', c: 'n', t: tr('No boxes yet', 'Abhi koi box nahi'), m: tr('Each word first gets its tag.', 'Har word ko pehle tag milta hai.') });
+    w.forEach((x, i) => { const t = tag(x), old = M.has(t); S.push({ s: scene(i), v: { word: show(x), tag: show(t), boxes: M.size + (old ? 0 : 1) }, l: ['tag', 'box', 'add'], c: old ? 'g' : 'a', p: old ? 0 : 1, t: old ? tr(`"${x}" joins "${M.get(t)[0][0]}"`, `"${x}" "${M.get(t)[0][0]}" ke saath`) : tr(`"${x}" opens a new box`, `"${x}" naya box kholta hai`), m: old ? tr(`Both have the tag "${t}".`, `Dono ka tag "${t}".`) : tr(`Nobody had the tag "${t}" before.`, `Tag "${t}" pehle kisi ka nahi tha.`) }); if (!old) M.set(t, []); M.get(t).push([x, i]); });
+    S.push({ s: scene(), v: { answer: JSON.stringify([...M.values()].map((l) => l.map((x) => x[0]))) }, l: 'done', c: 'g', t: tr(`${M.size} group${M.size > 1 ? 's' : ''}`, `${M.size} groups`), m: tr('Each box is one group of anagrams.', 'Har box anagrams ka ek group.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare each word with each', 'Har word ko har word se'), big: 'O(n² · k)', grow: (n) => 5 * n * n, count: ({ w }) => Math.max(1, (w.length * (w.length - 1)) / 2) * 5 },
+  fast: { name: tr('Sorted letters as key', 'Sorted letters as key'), big: 'O(n · k log k)', grow: (n) => 12 * n, count: ({ w }) => Math.max(1, w.reduce((s, x) => s + Math.ceil(x.length * Math.log2(x.length + 1)), 0)) },
+  why: tr('With letter counts as the tag, even the sorting falls away: O(n · k).', 'Letter counts ko tag banao to sorting bhi nahi: O(n · k).'),
+});
+</script>
+</body>
+</html>

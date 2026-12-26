@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find Pivot Index · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find Pivot Index', time: 'O(n)', space: 'O(1)',
+  problem: tr('Find the first place where the sum on the left equals the sum on the right. The place itself does not count.', 'Pehli jagah dhoondo jahan left ka sum right ke sum ke barabar ho. Woh jagah khud nahi ginti.'),
+  idea: {
+    title: tr('Where does the seesaw balance?', 'Seesaw kahan balance hota hai?'),
+    story: tr('Put a support under one number. What is on the left pulls down there, what is on the right pulls down here. When are both equal? You could add up both sides for each place, but that is much work. Better: know the total once. Then the right side is simply total minus left minus the number itself. And the left side grows by one number at each step.', 'Ek number ke neeche support rakho. Left wale wahan kheenchte hain, right wale yahan. Dono barabar kab? Har jagah dono side jodna bahut kaam. Behtar: total ek baar pata karo. Phir right = total minus left minus khud number. Aur left har step par ek number se badhta hai.'),
+    map: [[tr('Left side', 'Left side'), '<b class="ta">left</b>'], [tr('Right side', 'Right side'), '<b class="tb">total − left − x</b>'], [tr('Balance', 'Balance'), '<b class="tg">return i</b>']],
+    trick: tr('If you know the <b>whole and one part</b>, the other part costs nothing.', '<b>Poora aur ek hissa</b> pata ho to doosra hissa muft.'),
+    when: [tr('Compare left and right of each place', 'Har jagah ke left aur right compare'), tr('Sum of a part again and again', 'Baar baar kisi hisse ka sum')],
+    trap: tr('the first and the last place are allowed: an empty side weighs <b>0</b>.', 'pehli aur aakhri jagah bhi chalegi: khaali side ka weight <b>0</b>.'),
+  },
+  legend: [['a', tr('Left', 'Left')], ['b', tr('Right', 'Right')], ['y', tr('Support', 'Support')]],
+  badge: (i) => ['TOTAL', i.a.reduce((s, x) => s + x, 0)],
+  ask: tr('Which side is bigger?', 'Kaunsi side badi hai?'),
+  choices: [['Left', '', 'a'], ['Equal', tr('pivot found', 'pivot mila'), 'g'], ['Right', '', 'b']],
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 12, −99 to 99)', 'Numbers (12 tak, −99 se 99)'), value: '1, 7, 3, 6, 5, 6' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 12, -99, 99) }),
+  random() { const a = randList(rand(2, 3), 1, 6), b = shuffle([...a]); return { nums: Math.random() < .7 ? [...a, rand(1, 9), ...b].join(', ') : randList(6, 1, 9).join(', ') }; },
+  cam: { yaw: -.06, pitch: .2 }, pace: 2300,
+  code: `
+int pivotIndex(int[] nums) {
+    int total = 0, left = 0;                     //@init
+    for (int x : nums) total += x;               //@init
+    for (int i = 0; i < nums.length; i++) {
+        int right = total - left - nums[i];      //@right
+        if (left == right) return i;             //@test
+        left += nums[i];                         //@move
+    }
+    return -1;                                   //@none
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.2), T = a.reduce((s, x) => s + x, 0); let left = 0, ans = -1;
+    const scene = (i, L = 0, R = 0, d = 0) => { const t = d ? (Math.sign(d) * Math.min(1, .35 + Math.abs(d) / (Math.abs(L) + Math.abs(R) + 1))) * .45 : 0, y = (x) => 1.15 - t * (x / 4); return [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 2.7, -.5, v, i === undefined ? 'n' : j === i ? 'y' : j < i ? 'a' : 'b', { w: g - .16, h: .65, d: .6, top: false })), i !== undefined && Pin('p', X(i, n, g), 3.35, -.5, `i = ${i}`, 'y'),
+      ...(i === undefined ? [] : [Link('beamL', [0, 1.15, .6], [-4, y(-4), .6], d ? 'm' : 'g', { line: true, tell: true }), Link('beamR', [0, 1.15, .6], [4, y(4), .6], d ? 'm' : 'g', { line: true, tell: true }), Box('post', 0, 0, .6, '', 'y', { w: .35, h: 1.12, d: .35 }), Box('L', -3.6, y(-3.6) + .06, .6, L, 'a', { w: 1.6, h: .7, d: .7, top: false, tell: true }), Box('R', 3.6, y(3.6) + .06, .6, R, 'b', { w: 1.6, h: .7, d: .7, top: false, tell: true }), Text('tl', -3.6, 0, 1.4, 'LEFT', 'a', { size: .34, w: 1 }), Text('tr', 3.6, 0, 1.4, 'RIGHT', 'b', { size: .34, w: 1 })]),
+    ]; };
+    S.push({ s: scene(), v: { total: T }, l: 'init', c: 'n', t: tr(`The total is ${T}`, `Total hai ${T}`), m: tr('We need it only once.', 'Yeh ek hi baar chahiye.') });
+    for (let i = 0; i < n; i++) { const R = T - left - a[i], d = R - left, L = left; S.push({ s: scene(i, L, R, d), v: { i, left: L, right: R }, e: `${chip(T, 'n')} − ${chip(L, 'a')} − ${chip(a[i], 'y')} = ${chip(R, 'b')}`, l: d ? ['right', 'test', 'move'] : ['right', 'test'], c: d ? (d > 0 ? 'b' : 'a') : 'g', p: d === 0 ? 1 : d > 0 ? 2 : 0, t: d ? tr(`${L} against ${R}`, `${L} aur ${R} ka muqabla`) : tr(`${L} = ${R}: balance`, `${L} = ${R}: barabar`), m: d ? tr(`The ${d > 0 ? 'right' : 'left'} side is bigger. Now ${a[i]} goes to the left side.`, `${d > 0 ? 'Right' : 'Left'} side badi. Ab ${a[i]} left side mein jata hai.`) : tr(`The support is under place ${i}.`, `Support jagah ${i} ke neeche hai.`) }); if (!d) { ans = i; break; } left += a[i]; }
+    S.push({ s: ans < 0 ? scene() : scene(ans, left, left, 0), v: { answer: ans }, l: ans < 0 ? 'none' : 'test', c: ans < 0 ? 'r' : 'g', t: ans < 0 ? tr('No balance anywhere: −1', 'Kahin balance nahi: −1') : tr(`The pivot is place ${ans}`, `Pivot jagah ${ans} hai`), m: ans < 0 ? tr('Every place was tested.', 'Har jagah test ki.') : tr('It is the leftmost one, so we stop.', 'Yeh sabse left wali hai, to rukte hain.') });
+    return S;
+  },
+  unit: tr('numbers added', 'numbers jode'),
+  slow: { name: tr('Add both sides at each place', 'Har jagah dono side jodo'), big: 'O(n²)', grow: (n) => n * n, count: (i, S) => i.a.length * (S.length - 2) },
+  fast: { name: tr('Total minus left', 'Total minus left'), big: 'O(n)', grow: (n) => 2 * n, count: (i, S) => i.a.length + S.length - 2 },
+  why: tr('Negative numbers are no problem, since nothing is guessed.', 'Negative numbers bhi theek, kyunki kuch guess nahi karte.'),
+});
+</script>
+</body>
+</html>

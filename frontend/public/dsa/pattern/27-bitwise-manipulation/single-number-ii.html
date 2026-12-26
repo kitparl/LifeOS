@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Single Number II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Single Number II', time: 'O(32 · n)', space: 'O(1)',
+  problem: tr('Each number is there three times, only one is alone. Find it without extra memory.', 'Har number teen baar hai, sirf ek akela. Bina extra memory ke dhoondo.'),
+  idea: {
+    title: tr('Votes in each column', 'Har column mein votes'),
+    story: tr('Write all numbers below each other in binary and count the ones in each column. A number that is there three times puts 0 or 3 ones into a column. So without the single number each count could be divided by 3. If one is left over, it can only come from the single number. So the left-over ones, column by column, spell out the answer.', 'Saare numbers binary mein ek ke neeche ek likho aur har column ke ones gino. Teen baar wala number column mein 0 ya 3 ones daalta hai. To akele number ke bina har ginti 3 se divide hoti. Ek bach jaye to woh sirf akele number ka hai. To bache hue ones, column by column, jawab likhte hain.'),
+    map: [[tr('Ones in a column', 'Column ke ones'), '<b class="ta">count</b>'], [tr('Left over', 'Bacha hua'), '<b class="ty">count % 3</b>'], [tr('Write it down', 'Likho'), '<b class="tg">x |= 1 &lt;&lt; p</b>']],
+    trick: tr('Look at <b>one column</b> at a time. The numbers as a whole do not matter.', 'Ek waqt mein <b>ek column</b> dekho. Poore numbers se matlab nahi.'),
+    when: [tr('All k times, one once', 'Sab k baar, ek akela'), tr('Bits can be judged one by one', 'Bits alag alag dekh sakte hain')],
+    trap: tr('plain <b>XOR</b>. Three times the same leaves it on, so it only works with pairs.', 'seedha <b>XOR</b>. Teen baar same usko on chhodta hai, to sirf jodi mein chalta hai.'),
+  },
+  legend: [['a', tr('Ones', 'Ones')], ['y', tr('This column', 'Yeh column')], ['g', tr('Left over', 'Bacha')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What is left after dividing by 3?', '3 se divide ke baad kya bacha?'),
+  inputs: [{ key: 'nums', label: tr('All three times, one once (0 to 127, up to 7)', 'Sab teen baar, ek akela (0 se 127, 7 tak)'), value: '6, 13, 6, 9, 13, 6, 13', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 7, 0, 127), c = [...countOf(a).values()]; if (c.filter((v) => v === 1).length !== 1 || c.some((v) => v !== 1 && v !== 3)) throw bad('Exactly one number alone, all others exactly three times.', 'Exactly ek number akela, baaki sab exactly teen baar.'); return { a }; },
+  random() { const p = shuffle(times(31, (i) => i + 1)).slice(0, 3); return { nums: shuffle([p[0], ...times(3, () => p[1]), ...times(3, () => p[2])]).join(', ') }; },
+  cam: { yaw: -.1, pitch: .16 }, pace: 2300,
+  code: `
+public int singleNumber(int[] nums) {
+    int x = 0;                            //@init
+    for (int p = 0; p < 32; p++) {        //@col
+        int count = 0;
+        for (int v : nums)                //@count
+            count += (v >> p) & 1;        //@count
+        if (count % 3 != 0) x |= 1 << p;  //@left
+    }
+    return x;                             //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, w = Math.max(3, Math.max(...a).toString(2).length), g = 1.05, bx = (p) => X(w - 1 - p, w, g), h = Math.min(.5, 3 / n), top = .95 + n * h; let x = 0;
+    const scene = (p, done) => [
+      ...a.flatMap((v, i) => [Text(`v${i}`, bx(w - 1) - 1, top - (i + 1) * h + .08, 0, v, 'm', { size: Math.min(.36, h * .8) }), ...bitsOf(v, w).map((b, k) => { const q = w - 1 - k; return Box(`b${i}_${q}`, bx(q), top - (i + 1) * h, 0, b, b ? (q === p ? 'y' : 'a') : 'n', { w: g - .16, h: h - .05, d: .45, top: false, o: p === undefined || q === p || done ? 1 : .35 }); })]),
+      ...times(w, (q) => (q <= (p ?? -1) || done ? Box(`s${q}`, bx(q), 0, .7, ((x >> q) & 1), q === p ? 'g' : (x >> q) & 1 ? 'g' : 'n', { w: g - .16, h: .5, d: .5, top: false, ...(q === p ? { tell: true } : {}) }) : Tile(`s${q}`, bx(q), .7, g - .16, .5, 'n'))), Text('xl', bx(w - 1) - 1, .1, .7, 'x', 'g', { size: .45 }),
+      ...times(w, (q) => Text(`w${q}`, bx(q), top + .25, 0, 2 ** q, q === p ? 'y' : 'm', { size: .3 })),
+    ];
+    S.push({ s: scene(), v: { x: 0 }, l: 'init', c: 'n', t: tr('All numbers in binary', 'Saare numbers binary mein'), m: tr('We forget the numbers and look only at columns.', 'Numbers bhool jao, sirf columns dekho.') });
+    for (let p = 0; p < w; p++) { const c = a.reduce((s, v) => s + ((v >> p) & 1), 0), left = c % 3; if (left) x |= 1 << p; S.push({ s: scene(p), v: { column: 2 ** p, ones: c, x }, e: `${chip(c, 'y')} % 3 = ${chip(left, left ? 'g' : 'n')}`, l: left ? ['col', 'count', 'left'] : ['col', 'count'], c: left ? 'g' : 'n', ...Pick(left, 1 - left), t: left ? tr(`${c} ones: one is left over`, `${c} ones: ek bacha`) : tr(`${c} ones: nothing left`, `${c} ones: kuch nahi bacha`), m: left ? tr(`Groups of three explain ${c - 1}. The last one belongs to the single number.`, `Teen ke groups ${c - 1} samjhate hain. Aakhri akele number ka hai.`) : tr('Groups of three explain them all. The single number has a 0 here.', 'Teen ke groups sab samjhate hain. Akele number mein yahan 0.') }); }
+    S.push({ s: scene(undefined, true), v: { answer: x }, l: 'done', c: 'g', t: tr(`The left-overs spell ${x}`, `Bache hue ones bane ${x}`), m: tr(`The columns further left, up to 32, contain only zeros here.`, `Aur left ke columns, 32 tak, yahan sirf zeros hain.`) });
+    return S;
+  },
+  unit: tr('bits or numbers looked at', 'bits ya numbers dekhe'),
+  slow: { name: tr('Count each number in the list', 'Har number ko list mein gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length ** 2 },
+  fast: { name: tr('Count each column', 'Har column gino'), big: 'O(32 · n)', grow: (n) => 32 * n, count: ({ a }) => a.length * Math.max(3, Math.max(...a).toString(2).length) },
+  why: tr('With few numbers counting is as good. From about 32 numbers on the columns win, and without a map.', 'Thode numbers mein ginna bhi theek. Karib 32 se zyada par columns jeette hain, bina map ke.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Provinces · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Provinces', time: 'O(n²)', space: 'O(n)',
+  problem: tr('The table says which cities have a direct road. Cities that can reach each other form a province. How many provinces are there?', 'Table batati hai kin cities mein seedhi road hai. Jo ek doosre tak pahunch sakein woh ek province. Kitne provinces?'),
+  idea: {
+    title: tr('Count how often you must start', 'Gino kitni baar shuru karna pada'),
+    story: tr('Take a car and start in city 0. Row 0 of the table tells you where the roads go. Drive to each new city, read its row, go on. When you cannot find a new city, one whole province is explored. If some city is still unseen, no road led there. So it belongs to another province: start there again. The number of starts is the number of provinces.', 'Gaadi lo, city 0 se shuru. Table ki row 0 batati hai roads kahan jati hain. Har nayi city jao, uski row padho, aage. Nayi city na mile to ek poora province dekh liya. Koi city abhi bhi unseen? Wahan koi road nahi gayi, to doosra province: wahan se phir shuru. Starts ki ginti = provinces.'),
+    map: [[tr('Unseen city', 'Unseen city'), '<b class="tp">provinces + 1</b>'], [tr('A 1 in its row', 'Row mein 1'), tr('<b class="ta">drive there</b>', '<b class="ta">wahan jao</b>')], [tr('Already seen', 'Pehle dekhi'), tr('<b class="tm">not again</b>', '<b class="tm">dobara nahi</b>')]],
+    trick: tr('The table <b>is</b> the graph: row i lists the neighbours of i.', 'Table <b>hi</b> graph hai: row i mein i ke padosi.'),
+    when: [tr('Count connected groups', 'Connected groups gino'), tr('Friends of friends', 'Dost ke dost')],
+    trap: tr('reading it like an island map. Cells side by side mean <b>nothing</b> here.', 'ise island map samajhna. Yahan paas ke cells ka <b>koi matlab nahi</b>.'),
+  },
+  legend: [['y', tr('City being read', 'Yeh city padh rahe')], ['b', tr('New city found', 'Nayi city mili')], ['g', tr('Finished', 'Ho gayi')], ['n', tr('Unseen', 'Unseen')]],
+  badge: (i) => ['CITIES', i.g.length],
+  ask: tr('How many new cities does this row show?', 'Yeh row kitni nayi cities dikhati hai?'),
+  inputs: [{ key: 'isConnected', label: tr('Table with 0 and 1, rows by commas (up to 7 cities)', 'Table 0 aur 1, rows comma se (7 cities tak)'), value: '1 1 0 0 0, 1 1 0 1 0, 0 0 1 0 1, 0 1 0 1 0, 0 0 1 0 1', wide: true }],
+  parse(r) { const g = table(r.isConnected, 'Table', 7, 7, 0, 1), n = g.length; if (g[0].length !== n || times(n).some((i) => !g[i][i] || times(n).some((j) => g[i][j] !== g[j][i]))) throw bad('The table must be square, with 1 on the diagonal, and row i, place j must equal row j, place i.', 'Table square ho, diagonal par 1, aur row i, jagah j barabar row j, jagah i.'); return { g }; },
+  random() { const n = rand(5, 6), g = times(n, (i) => times(n, (j) => +(i === j))); for (let k = rand(2, 4); k; k--) { const [i, j] = shuffle(times(n)); g[i][j] = g[j][i] = 1; } return { isConnected: g.map((r) => r.join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .86 }, pace: 2400,
+  code: `
+public int findCircleNum(int[][] isConnected) {
+    int n = isConnected.length, provinces = 0;
+    boolean[] seen = new boolean[n];
+    for (int i = 0; i < n; i++) {
+        if (seen[i]) continue;
+        provinces++;                      //@start
+        drive(isConnected, i, seen);      //@start
+    }
+    return provinces;                     //@done
+}
+void drive(int[][] g, int city, boolean[] seen) {
+    seen[city] = true;                    //@read
+    for (int j = 0; j < g.length; j++)    //@read
+        if (g[city][j] == 1 && !seen[j])  //@read
+            drive(g, j, seen);            //@read
+}`,
+  run({ g }) {
+    const S = [], n = g.length, e = times(n).flatMap((i) => times(n).filter((j) => j > i && g[i][j]).map((j) => [i, j])), size = Math.min(.95, 5.2 / n), B = Board(n, n, { x: -3.5, z: .25, size }), M = Net(times(n), e, { x: 3.3, z: .1, width: 5.4, depth: 5.6 }), group = new Map(), found = new Set(), done = new Set(); let provinces = 0;
+    const scene = (c, fresh = [], end) => [
+      ...times(n, (i) => Text(`r${i}`, B.at(i, 0)[0] - size * .9, .1, B.at(i, 0)[1], i, i === c ? 'y' : 'm', { size: .36 })), ...times(n, (i) => Text(`k${i}`, B.at(0, i)[0], .1, B.at(0, 0)[1] - size * .85, i, 'm', { size: .36 })),
+      ...B.cells((r, k) => [g[r][k], r === c ? (g[r][k] ? (fresh.includes(k) ? 'y' : 'a') : 'n') : done.has(r) ? 'g' : 'n', { o: r === c ? 1 : g[r][k] ? .7 : .35, ...(fresh.includes(k) && r === c ? { told: 'b' } : {}) }]),
+      ...M.items((v) => [v === c ? 'y' : end ? 'apgbyrm'[(group.get(v) - 1) % 7] : done.has(v) ? 'g' : fresh.includes(v) ? 'n' : found.has(v) ? 'b' : 'n', fresh.includes(v) ? { told: 'b' } : {}, end ? `P${group.get(v)}` : undefined], (a, b) => [a === c || b === c ? 'a' : 'm', a === c || b === c ? {} : { o: .6 }]),
+    ];
+    S.push({ s: scene(), v: { provinces: 0 }, l: 'start', c: 'n', t: tr('Table and map show the same thing', 'Table aur map ek hi baat dikhate hain'), m: tr('A 1 in row i, column j is a road between i and j.', 'Row i, column j mein 1 matlab i aur j ke beech road.') });
+    const drive = (c, begin) => {
+      found.add(c); group.set(c, provinces); const fresh = times(n).filter((j) => g[c][j] && !found.has(j)), ones = g[c].reduce((x, y) => x + y, 0); fresh.forEach((j) => found.add(j));
+      S.push({ s: scene(c, fresh), v: { city: c, provinces }, l: begin ? ['start', 'read'] : 'read', c: begin ? 'p' : 'a', ...Guess(fresh.length, ones, ones - 1), q: tr(`Row ${c}: how many cities are new?`, `Row ${c}: kitni cities nayi hain?`), t: begin ? tr(`Province ${provinces} starts in city ${c}`, `Province ${provinces} city ${c} se shuru`) : tr(`Drive to city ${c}, read its row`, `City ${c} jao, uski row padho`), m: fresh.length ? tr(`New: ${fresh.join(', ')}. ${ones - 1 > fresh.length ? 'The others are known already.' : 'All belong to this province.'}`, `Nayi: ${fresh.join(', ')}. ${ones - 1 > fresh.length ? 'Baaki pehle se pata hain.' : 'Sab isi province ki.'}`) : ones > 1 ? tr('Its roads lead only to cities we know already.', 'Iski roads sirf jaani hui cities tak jati hain.') : tr('No road at all. The city is a province alone.', 'Koi road nahi. City akeli ek province hai.') });
+      done.add(c); return fresh;
+    };
+    times(n).forEach((i) => { if (found.has(i)) return; provinces++; const line = [i]; let first = true; while (line.length) { line.unshift(...drive(line.shift(), first)); first = false; } });
+    S.push({ s: scene(undefined, [], true), v: { answer: provinces }, l: 'done', c: 'g', t: tr(`${provinces} province${provinces > 1 ? 's' : ''}`, `${provinces} province hain`), m: tr(`We had to start ${provinces} time${provinces > 1 ? 's' : ''}.`, `Hume ${provinces} baar shuru karna pada.`) });
+    return S;
+  },
+  unit: tr('table cells read', 'table cells padhe'),
+  slow: { name: tr('Search again from every city', 'Har city se phir search'), big: 'O(n³)', grow: (n) => n ** 3, count: ({ g }) => g.length ** 3 },
+  fast: { name: tr('Mark seen cities', 'Dekhi cities mark karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ g }) => g.length ** 2 },
+  why: tr('Each city reads its row once.', 'Har city apni row ek baar padhti hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pow(x, n) · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Pow(x, n)', time: 'O(log n)', space: 'O(1)',
+  problem: tr('Compute x to the power of n. n can be huge or negative.', 'x ki power n nikaalo. n bahut bada ya negative ho sakta hai.'),
+  idea: {
+    title: tr('Double the exponent, not add one', 'Exponent ko double karo, ek ek nahi'),
+    story: tr('For x¹⁰ you need not multiply ten times. Square instead: x → x² → x⁴ → x⁸. Each step doubles the exponent. Now 10 = 8 + 2, so x¹⁰ = x⁸ · x². Which of the squares do you need? The binary digits of n tell you: 10 is 1010, so take the ones worth 8 and 2. For a negative n compute with +n and take 1 / result at the end.', 'x¹⁰ ke liye das baar multiply nahi. Square karo: x → x² → x⁴ → x⁸. Har step exponent double. Ab 10 = 8 + 2, to x¹⁰ = x⁸ · x². Kaunse squares chahiye? n ke binary digits batate hain: 10 matlab 1010, to 8 aur 2 wale lo. n negative ho to +n se nikaalo aur end mein 1 / result.'),
+    map: [[tr('Square', 'Square'), '<b class="ta">x *= x</b>'], [tr('Bit is 1: use it', 'Bit 1: use karo'), '<b class="tg">result *= x</b>'], [tr('Next bit', 'Agla bit'), '<b class="ty">e /= 2</b>']],
+    trick: tr('n in <b>binary</b> is the shopping list of squares.', '<b>Binary</b> mein n squares ki shopping list hai.'),
+    when: [tr('Large powers', 'Bade powers'), tr('The same operation many times', 'Same operation bahut baar')],
+    trap: tr('−n for n = <b>−2147483648</b>. It does not fit into an int, so use long.', '−n jab n = <b>−2147483648</b>. int mein nahi aata, to long lo.'),
+  },
+  legend: [['a', tr('Squares', 'Squares')], ['g', tr('Needed', 'Chahiye')], ['n', tr('Not needed', 'Nahi chahiye')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Do we multiply this square into the result?', 'Yeh square result mein multiply hoga?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'n']],
+  inputs: [{ key: 'x', label: tr('x (−9.9 to 9.9)', 'x (−9.9 se 9.9)'), value: '2' }, { key: 'n', label: tr('n (−31 to 31)', 'n (−31 se 31)'), value: '10' }],
+  parse(r) { const x = Number(r.x), n = int(r.n, 'n', -31, 31); if (!/^-?\d(\.\d{1,2})?$/.test(r.x.trim())) throw bad('x: a number like 2, -1.5 or 0.5.', 'x: number jaise 2, -1.5 ya 0.5.'); if (!x && n <= 0) throw bad('0 cannot have such an exponent.', '0 ka aisa exponent nahi ho sakta.'); if (Math.abs(x ** n) > 10000) throw bad('The result must stay below 10000. Take a smaller n.', 'Result 10000 se kam rahe. Chhota n lo.'); return { x, n }; },
+  random() { return [{ x: '2', n: String(rand(5, 13)) }, { x: '2', n: String(-rand(2, 6)) }, { x: '1.5', n: String(rand(5, 20)) }, { x: '-3', n: String(rand(3, 8)) }, { x: '0.5', n: String(rand(3, 12)) }][rand(0, 4)]; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2400,
+  code: `
+public double myPow(double x, int n) {
+    long e = Math.abs((long) n);          //@start
+    double result = 1;                    //@start
+    while (e > 0) {
+        if (e % 2 == 1) result *= x;      //@use
+        x *= x;                           //@square
+        e /= 2;                           //@square
+    }
+    return n < 0 ? 1 / result : result;   //@done
+}`,
+  run({ x, n }) {
+    const S = [], e0 = Math.abs(n), w = Math.max(1, e0.toString(2).length), f = (v) => String(Number(v.toPrecision(5))), g = fit(w, 9.5, 1.9), at = (p) => X(w - 1 - p, w, g), sq = [x]; times(w, (i) => sq.push(sq[i] ** 2)); let res = 1;
+    const scene = (k, o = {}) => [...times(w, (p) => { const b = (e0 >> p) & 1, seen = p <= k || o.end; return [Box(`b${p}`, at(p), 2.9, 0, b, seen && p < k + (o.end ? 99 : 0) ? (b ? 'g' : 'n') : p === k ? 'y' : 'n', { w: .7, h: .65, d: .5, top: false }), Text(`w${p}`, at(p), 3.72, 0, 2 ** p, 'm', { size: .32 }), seen && e0 > 0 && Box(`s${p}`, at(p), 1.6, 0, f(sq[p]), b ? 'g' : 'n', { w: g - .2, h: .7, d: .5, top: false, o: b ? 1 : .4, ...(p === k && !o.end ? { c: 'a', o: 1, told: b ? 'g' : 'n' } : {}) }), p > 0 && seen && Link(`q${p}`, `s${p - 1}`, `s${p}`, 'a', { bend: .5, t: '²' })]; }).flat(), Text('lb', X(0, w, g) - g / 2 - .55, 3.05, 0, 'n', 'y', { size: .42 }), Text('lx', X(0, w, g) - g / 2 - .55, 1.75, 0, 'x', 'a', { size: .42 }), Box('res', 0, .2, 0, o.res ?? f(res), o.end ? 'g' : 'p', { w: 3.4, h: .75, d: .6, top: false })];
+    S.push({ s: scene(-1), v: { x, n, binary: e0.toString(2) }, l: 'start', c: 'n', t: e0 ? tr(`${e0} in binary is ${e0.toString(2)}`, `${e0} binary mein ${e0.toString(2)}`) : tr('The exponent is 0', 'Exponent 0 hai'), m: n < 0 ? tr('The minus waits until the end. The result starts with 1 (below).', 'Minus end tak rukta hai. Result 1 se shuru (neeche).') : tr('The result starts with 1 (below).', 'Result 1 se shuru (neeche).') });
+    for (let k = 0; k < w && e0; k++) { const b = (e0 >> k) & 1, old = res; if (b) res *= sq[k]; S.push({ s: scene(k, { res: f(old) }), v: { exponent: 2 ** k, square: f(sq[k]), result: f(res) }, e: b ? `${f(old)} × ${chip(f(sq[k]), 'g')} = ${f(res)}` : '', l: b ? ['use', 'square'] : 'square', c: b ? 'g' : 'n', p: b ? 0 : 1, q: tr(`This is x to the power of ${2 ** k}. Do we need it?`, `Yeh x ki power ${2 ** k}. Kya yeh chahiye?`), t: b ? tr(`Bit ${2 ** k} is 1: use it`, `Bit ${2 ** k} hai 1: use karo`) : tr(`Bit ${2 ** k} is 0: only square on`, `Bit ${2 ** k} hai 0: sirf square aage`), m: k < w - 1 ? tr(`Then square: x to the power of ${2 ** (k + 1)} is ${f(sq[k + 1])}.`, `Phir square: x ki power ${2 ** (k + 1)} hai ${f(sq[k + 1])}.`) : tr('That was the highest bit.', 'Yeh sabse upar ka bit tha.') }); }
+    const ans = n < 0 ? 1 / res : res, used = times(w, (p) => w - 1 - p).filter((p) => (e0 >> p) & 1).map((p) => 2 ** p);
+    S.push({ s: scene(w, { end: true, res: f(ans) }), v: { result: f(res), answer: ans }, l: 'done', c: 'g', t: n < 0 ? tr(`Minus: 1 / ${f(res)} = ${f(ans)}`, `Minus: 1 / ${f(res)} = ${f(ans)} hua`) : tr(`Result: ${f(ans)}`, `Result hai ${f(ans)}`), m: e0 ? tr(`${e0} = ${used.join(' + ')}: ${used.length} square${used.length > 1 ? 's' : ''} used.`, `${e0} = ${used.join(' + ')}: ${used.length} squares lage.`) : tr('Any x to the power of 0 is 1.', 'Kisi bhi x ki power 0 hai 1.') });
+    return S;
+  },
+  unit: tr('multiplications', 'multiplications'),
+  slow: { name: tr('Multiply n times', 'n baar multiply'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(1, Math.abs(n)) },
+  fast: { name: tr('Square and use bits', 'Square aur bits'), big: 'O(log n)', grow: (n) => 1.5 * Math.log2(n + 1), count: ({ n }) => Math.max(1, [...Math.abs(n).toString(2)].reduce((c, b) => c + 1 + Number(b), 0)) },
+  why: tr('For n = two billion it takes about 60 multiplications.', 'n = 2 arab ke liye lagbhag 60 multiplications.'),
+});
+</script>
+</body>
+</html>

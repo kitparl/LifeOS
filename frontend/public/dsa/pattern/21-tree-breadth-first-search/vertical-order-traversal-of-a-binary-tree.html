@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vertical Order Traversal of a Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Vertical Order Traversal of a Binary Tree', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('List the nodes column by column. In a column: top first, and in the same place the smaller value first.', 'Nodes column by column likho. Column mein: upar wala pehle, same jagah par chhoti value pehle.'),
+  idea: {
+    title: tr('Seats with row and column', 'Row aur column wali seats'),
+    story: tr('Give each node a ticket like in a cinema: row and column. The root gets column 0. Left means one column less, right one column more, and each step down is one more row. Now lay all tickets on a table and sort them: first by column, then by row, then by value. After that you only cut the line where the column changes.', 'Har node ko cinema jaisa ticket do: row aur column. Root ko column 0. Left matlab ek column kam, right ek zyada, neeche har step ek row zyada. Ab saare tickets table par rakhkar sort karo: pehle column, phir row, phir value. Uske baad jahan column badle wahan line kaat do.'),
+    map: [[tr('Go left', 'Left jao'), '<b class="ta">row + 1, col - 1</b>'], [tr('Go right', 'Right jao'), '<b class="tb">row + 1, col + 1</b>'], [tr('Order of the tickets', 'Tickets ka order'), '<b class="tg">col, row, val</b>']],
+    trick: tr('Do not think about shapes. Give each node <b>three numbers</b> and let sorting do the rest.', 'Shape mat socho. Har node ko <b>teen numbers</b> do, baaki sort karega.'),
+    when: [tr('Columns of a tree', 'Tree ke columns'), tr('An order with several rules', 'Kai rules wala order')],
+    trap: tr('forgetting the third rule. Two nodes in the <b>same place</b> are ordered by value.', 'teesra rule bhoolna. <b>Same jagah</b> par do nodes value se order hote hain.'),
+  },
+  legend: [['y', tr('This column', 'Yeh column')], ['g', tr('Listed', 'Likh diya')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('What does the yellow column read?', 'Peela column kya hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '1, 2, 3, 4, 6, 5, 7, null, null, 9, 8' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, 0, 1000) }),
+  random() { const n = rand(7, 11), v = shuffle(times(30, (i) => i + 1)); let i = 0; return { root: randTree(n, 1, 1).split(', ').map((x) => (x === 'null' ? x : v[i++])).join(', ') }; },
+  cam: { yaw: -.05, pitch: .24 }, pace: 2600,
+  code: `
+List<int[]> cards = new ArrayList<>();
+
+List<List<Integer>> verticalTraversal(TreeNode root) {
+    walk(root, 0, 0);                            //@walk
+    cards.sort((a, b) -> a[0] != b[0] ? a[0] - b[0] //@sort
+        : a[1] != b[1] ? a[1] - b[1] : a[2] - b[2]); //@sort
+    List<List<Integer>> out = new ArrayList<>();
+    for (int i = 0; i < cards.size(); i++) {     //@cut
+        if (i == 0 || cards.get(i)[0] != cards.get(i - 1)[0]) //@cut
+            out.add(new ArrayList<>());          //@cut
+        out.get(out.size() - 1).add(cards.get(i)[2]); //@cut
+    }
+    return out;                                  //@done
+}
+
+void walk(TreeNode node, int row, int col) {
+    if (node == null) return;
+    cards.add(new int[]{col, row, node.val});    //@walk
+    walk(node.left, row + 1, col - 1);           //@walk
+    walk(node.right, row + 1, col + 1);          //@walk
+}`,
+  run({ t }) {
+    const S = [], L = Lanes(t, { y: .5 }), out = [], list = (c) => t.filter((n) => L.col.get(n) === c).sort((a, b) => a.dep - b.dep || a.v - b.v);
+    const scene = (now, named = true) => [
+      ...L.items((n) => { const c = L.col.get(n); return [c === now ? 'y' : L.cols.indexOf(c) < out.length ? 'g' : 'n', { o: c === now || now === undefined ? 1 : .55 }]; }),
+      ...L.cols.flatMap((c, i) => [Tile(`t${c}`, L.x(c), 1.75, L.gap - .12, 1.1, c === now ? 'y' : i < out.length ? 'g' : 'n'), named && Text(`c${c}`, L.x(c), 0, 2.7, c, c === now ? 'y' : 'm', { size: .4 }), (i < out.length || c === now) && Box(`o${c}`, L.x(c), 0, 1.75, list(c).map((n) => n.v).join(' '), 'g', { w: L.gap - .2, h: .42, d: .8, top: false, note: true, tell: c === now })]),
+    ];
+    S.push({ s: scene(undefined, false), v: { nodes: t.length }, l: 'walk', c: 'n', t: tr('The tree, drawn in columns', 'Tree, columns mein'), m: tr('Two nodes may land in the very same place. Here they stand side by side.', 'Do nodes ek hi jagah aa sakte hain. Yahan woh paas paas khade hain.') });
+    S.push({ s: scene(), v: { columns: L.cols.length }, l: ['walk', 'sort'], c: 'a', ch: [], t: tr('Each node gets its column', 'Har node ko apna column'), m: tr('The root has column 0. Left is one less, right is one more. Then sort by column, row and value.', 'Root ka column 0. Left ek kam, right ek zyada. Phir column, row aur value se sort.') });
+    L.cols.forEach((c) => {
+      const l = list(c), v = l.map((n) => n.v), tie = l.find((n, i) => i && n.dep === l[i - 1].dep), wrong = [[...v].reverse(), [...v].sort((a, b) => a - b), t.filter((n) => L.col.get(n) === c).map((n) => n.v), [...v].sort((a, b) => b - a)].map((x) => x.join(', ')).filter((x) => x !== v.join(', '));
+      S.push({ s: scene(c), v: { column: c, nodes: v.length }, l: 'cut', c: 'g', ...Pick(v.join(', '), ...new Set(wrong)), t: tr(`Column ${c}: ${v.join(', ')}`, `Column ${c}: ${v.join(', ')}`), m: tie ? tr(`${l[l.indexOf(tie) - 1].v} and ${tie.v} are in the same place, so the smaller value comes first.`, `${l[l.indexOf(tie) - 1].v} aur ${tie.v} same jagah par hain, to chhoti value pehle.`) : l.length > 1 ? tr('From top to bottom.', 'Upar se neeche.') : tr('Only one node stands here.', 'Yahan ek hi node hai.') }); out.push(v);
+    });
+    S.push({ s: scene(), v: { answer: JSON.stringify(out) }, l: 'done', c: 'g', t: tr(`${out.length} columns`, `${out.length} columns`), m: tr('One sort with three rules did all the work.', 'Teen rules wale ek sort ne sab kar diya.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Search the tree for each column', 'Har column ke liye tree dekho'), big: 'O(n²)', grow: (n) => n * n / 3, count: ({ t }) => t.length * new Set(Lanes(t).col.values()).size },
+  fast: { name: tr('Tickets and one sort', 'Tickets aur ek sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => Math.round(t.length * Math.log2(t.length + 1)) },
+  why: tr('A thin tree can have nearly as many columns as nodes.', 'Patle tree mein columns lagbhag nodes jitne ho sakte hain.'),
+});
+</script>
+</body>
+</html>

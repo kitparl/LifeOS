@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Build Array from Permutation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Build Array from Permutation', time: 'O(n)', space: 'O(1)',
+  problem: tr('nums holds each number from 0 to n − 1 once. Build ans[i] = nums[nums[i]], without a second array.', 'nums mein 0 se n − 1 har number ek baar. ans[i] = nums[nums[i]] banao, doosre array ke bina.'),
+  idea: {
+    title: tr('Two values in one box', 'Ek box mein do values'),
+    story: tr('With a second array it is easy: follow the note twice. In place, you would overwrite values that others still need. So store both in one number: old + n · new. All values are smaller than n, so % n gives back the old one and / n the new one. Like a drawer with two compartments. When all new ones are in, throw the old ones out with / n.', 'Doosre array ke saath aasaan: do baar chitthi follow karo. In place mein woh values mit jayengi jo doosron ko chahiye. To dono ek number mein rakho: old + n · new. Saari values n se chhoti, to % n purani deta hai aur / n nayi. Jaise do khaano wala drawer. Sab nayi aa jayein to / n se purani hatao.'),
+    map: [[tr('Follow twice', 'Do baar follow'), '<b class="ta">nums[nums[i]]</b>'], [tr('Pack', 'Pack karo'), '<b class="ty">old + n · new</b>'], [tr('Unpack', 'Kholo'), '<b class="tg">% n → old, / n → new</b>']],
+    trick: tr('Read with <b>% n</b>: the box you visit may be packed already.', '<b>% n</b> se padho: jis box par jao woh pehle se pack ho sakta hai.'),
+    when: [tr('Values are smaller than n', 'Values n se chhoti'), tr('O(1) extra space wanted', 'O(1) extra space chahiye')],
+    trap: tr('forgetting % n when reading. You would get a <b>packed</b> number as an answer.', 'padhte waqt % n bhoolna. Answer mein <b>packed</b> number aa jayega.'),
+  },
+  legend: [['y', tr('Fill this box', 'Yeh box bharo')], ['a', tr('Old value', 'Purani value')], ['g', tr('New value', 'Nayi value')]],
+  badge: (i) => ['n', i.a.length],
+  ask: tr('Which new value comes into this box?', 'Is box mein kaunsi nayi value?'),
+  inputs: [{ key: 'nums', label: tr('Permutation of 0 to n − 1 (up to 9)', '0 se n − 1 ka permutation (9 tak)'), value: '0, 2, 1, 5, 3, 4', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 9, 0, 8); if ([...a].sort((x, y) => x - y).some((v, i) => v !== i)) throw bad(`Use each number from 0 to ${a.length - 1} exactly once.`, `0 se ${a.length - 1} har number exactly ek baar.`); return { a }; },
+  random() { return { nums: shuffle(times(rand(5, 8), (i) => i)).join(', ') }; },
+  cam: { yaw: -.06, pitch: .16 }, pace: 2300,
+  code: `
+public int[] buildArray(int[] nums) {
+    int n = nums.length;
+    for (int i = 0; i < n; i++) {
+        int next = nums[nums[i]] % n;     //@read
+        nums[i] += n * next;              //@pack
+    }
+    for (int i = 0; i < n; i++)
+        nums[i] /= n;                     //@open
+    return nums;                          //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.4), ans = a.map((v) => a[v]);
+    const scene = (k, o = {}) => a.flatMap((v, i) => { const has = i <= k, now = i === k && !o.open; return [!o.open && Box(`o${i}`, X(i, n, g), .4, 0, v, now ? 'y' : 'a', { w: g - .18, h: .62, d: .6, top: false }), has && Box(`w${i}`, X(i, n, g), o.open ? .4 : 1.05, 0, ans[i], 'g', { w: g - .18, h: .62, d: .6, top: false, ...(now ? { tell: true } : {}) }), Text(`i${i}`, X(i, n, g), 0, .6, i, 'm', { size: .32 }), !o.open && has && Text(`p${i}`, X(i, n, g), 1.85, 0, v + n * ans[i], 'm', { size: .3, ...(now ? { tell: true } : {}) })]; }).concat(k >= 0 && !o.open && a[k] !== k ? [Link('go', [X(k, n, g), 2.25, .2], [X(a[k], n, g), 2.25, .2], 'y', { bend: .6, flow: true })] : []);
+    S.push({ s: scene(-1), v: { nums: a.join(' ') }, l: 'read', c: 'n', t: tr('Each value is also the address of a box', 'Har value ek box ka address bhi hai'), m: tr('Below stand the addresses 0, 1, 2, …', 'Neeche addresses 0, 1, 2, … hain.') });
+    a.forEach((v, i) => { const packed = v < i, w = ans[i]; S.push({ s: scene(i), v: { i, 'nums[i]': v, new: w, stored: v + n * w }, e: `${chip(v, 'a')} + ${n} × ${chip(w, 'g')} = ${v + n * w}`, l: ['read', 'pack'], c: 'g', ...Pick(w, v === w ? (w + 1) % n : v, v === i ? null : i), q: tr(`Box ${i} says ${v}. Which old value lies in box ${v}?`, `Box ${i} mein ${v}. Box ${v} mein purani value kya?`), t: v === i ? tr(`Box ${i} points to itself: ${w}`, `Box ${i} khud ko point karta hai: ${w}`) : tr(`${i} → box ${v} → ${w}`, `${i} → box ${v} → ${w} mila`), m: packed ? tr(`Box ${v} is packed already (${v} + … = ${a[v] + n * ans[v]}), so % ${n} gives the old ${w}.`, `Box ${v} pehle se pack (${a[v] + n * ans[v]}), to % ${n} purana ${w} deta hai. Value ${v}.`) : tr('The new value lies on top, the old one stays below for the others.', 'Nayi value upar, purani neeche doosron ke liye rehti hai.') }); });
+    S.push({ s: scene(n, { open: true }), v: { answer: `[${ans.join(', ')}]` }, l: ['open', 'done'], c: 'g', t: tr(`Divide by ${n}: only the new values stay`, `${n} se divide: sirf nayi values bachi`), m: tr('No second array was needed.', 'Doosre array ki zaroorat nahi padi.') });
+    return S;
+  },
+  unit: tr('extra boxes', 'extra boxes'),
+  slow: { name: tr('A second array', 'Doosra array'), big: tr('O(n) space', 'O(n) jagah'), grow: (n) => n, count: ({ a }) => a.length },
+  fast: { name: tr('Two values in one box', 'Ek box mein do values'), big: tr('O(1) space', 'O(1) jagah'), grow: () => 1, count: () => 1 },
+  why: tr('Both take O(n) time. The packed way needs no extra memory.', 'Dono O(n) time lete hain. Pack karne wala extra memory nahi leta.'),
+});
+</script>
+</body>
+</html>

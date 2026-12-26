@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Distinct Islands · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Distinct Islands', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('How many different island shapes are there? Two islands are the same if one can be shifted onto the other.', 'Kitni alag island shapes hain? Do islands same hain agar ek ko khiskakar doosre par rakh sakein.'),
+  idea: {
+    title: tr('Cookie cutters', 'Cookie cutter'),
+    story: tr('Imagine you cut out each island and put it into a box so that its first cell always lies in the same corner. Now it does not matter any more where the island was. In code: write down for each cell how far it is from the first cell, down and to the right. This list is the fingerprint of the shape. Put all fingerprints into a set. Equal ones fall together, and its size is the answer.', 'Har island ko kaatkar box mein aise rakho ki uska pehla cell hamesha ek hi kone mein ho. Ab island kahan tha usse farak nahi. Code mein: har cell ke liye likho woh pehle cell se kitna neeche aur right hai. Yeh list shape ka fingerprint hai. Saare fingerprints set mein daalo. Same wale ek ho jate hain, set ka size answer.'),
+    map: [[tr('First cell', 'Pehla cell'), '<b class="ty">r0, c0</b>'], [tr('Fingerprint', 'Fingerprint'), '<b class="ta">(r - r0) : (c - c0)</b>'], [tr('Different shapes', 'Alag shapes'), '<b class="tg">shapes.size()</b>']],
+    trick: tr('Subtract the start and the <b>position disappears</b>. Only the shape is left.', 'Start ghatao to <b>jagah gayab</b>. Sirf shape bachti hai.'),
+    when: [tr('Compare shapes, not places', 'Shape compare, jagah nahi'), tr('Make equal things look equal', 'Same cheezein same dikhao')],
+    trap: tr('the same walking order is needed <b>for every island</b>, or equal shapes get different fingerprints.', '<b>har island</b> par chalne ka order same ho, warna same shapes ke fingerprint alag honge.'),
+  },
+  legend: [['y', tr('This island', 'Yeh island')], ['g', tr('Counted', 'Gin liya')], ['n', tr('Water', 'Paani')]],
+  badge: (i) => ['CELLS', i.g.flat().filter(Boolean).length],
+  ask: tr('Is this shape new?', 'Kya yeh shape nayi hai?'),
+  choices: [['New shape', '', 'g'], ['Seen before', '', 'b']],
+  inputs: [{ key: 'grid', label: tr('Grid of 0 and 1 (up to 5 rows, 8 columns)', '0 aur 1 ka grid (5 rows, 8 columns tak)'), value: '1 1 0 0 1 1, 1 0 0 0 1 0, 0 0 0 1 0 0, 1 1 0 1 1 0', wide: true }],
+  parse(r) { const g = table(r.grid, 'Grid', 5, 8, 0, 1); return { g }; },
+  random: () => ({ grid: times(4, () => times(7, () => (Math.random() < .42 ? 1 : 0)).join(' ')).join(', ') }),
+  cam: { yaw: -.12, pitch: .66 }, pace: 2600,
+  code: `
+int numDistinctIslands(int[][] grid) {
+    Set<String> shapes = new HashSet<>();        //@init
+    for (int r = 0; r < grid.length; r++)        //@find
+        for (int c = 0; c < grid[0].length; c++) //@find
+            if (grid[r][c] == 1) {               //@find
+                StringBuilder print = new StringBuilder();
+                walk(grid, r, c, r, c, print);   //@walk
+                shapes.add(print.toString());    //@add
+            }
+    return shapes.size();                        //@done
+}
+
+void walk(int[][] g, int r, int c, int r0, int c0, StringBuilder p) {
+    if (r < 0 || c < 0 || r == g.length || c == g[0].length) return;
+    if (g[r][c] == 0) return;
+    g[r][c] = 0;                                 //@walk
+    p.append(r - r0).append(":").append(c - c0).append(" "); //@print
+    walk(g, r + 1, c, r0, c0, p);                //@walk
+    walk(g, r - 1, c, r0, c0, p);                //@walk
+    walk(g, r, c + 1, r0, c0, p);                //@walk
+    walk(g, r, c - 1, r0, c0, p);                //@walk
+}`,
+  run({ g }) {
+    const T = Story(18), m = g.length, n = g[0].length, left = g.map((r) => [...r]), isl = [], shapes = [], tones = ['g', 'a', 'b', 'p'], size = Math.min(1, 6.2 / n, 4.6 / m), B = Board(m, n, { x: -2.6, size });
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) if (left[r][c]) { const cells = [], go = (x, y) => { if (!left[x]?.[y]) return; left[x][y] = 0; cells.push([x, y]); go(x + 1, y); go(x - 1, y); go(x, y + 1); go(x, y - 1); }; go(r, c); isl.push({ cells, print: cells.map(([x, y]) => `${x - r}:${y - c}`).join(' ') }); }
+    const all = [...new Set(isl.map((i) => i.print))], cols = Math.ceil(Math.sqrt(all.length)), slot = Math.min(2.6, 5 / cols), at = (k) => [3.1 + X(k % cols, cols, slot), X(Math.floor(k / cols), Math.ceil(all.length / cols), slot)];
+    const scene = (now) => { const mine = now === undefined ? null : isl[now]; return [
+      ...B.cells((r, c) => { const k = isl.findIndex((i) => i.cells.some(([x, y]) => x === r && y === c)); if (k < 0) return [null, 'n', { h: .06, o: .5 }]; const done = now === undefined ? shapes.length : k < now; return [null, k === now ? 'y' : done ? tones[all.indexOf(isl[k].print) % 4] : 'n', { h: .35 }]; }),
+      ...shapes.concat(mine && !shapes.includes(mine.print) ? [mine.print] : []).flatMap((p, k) => { const cs = p.split(' ').map((q) => q.split(':').map(Number)), rs = cs.map((q) => q[0]), ks = cs.map((q) => q[1]), h = Math.max(...rs) - Math.min(...rs) + 1, w = Math.max(...ks) - Math.min(...ks) + 1, s = Math.min(.55, (slot - .5) / Math.max(h, w)), [ax, az] = at(k), fresh = k === shapes.length; return [Tile(`T${k}`, ax, az, slot - .15, slot - .15, 'n', fresh ? { tell: true } : {}), ...cs.map(([r, c], j) => Box(`S${k}_${j}`, ax + (c - Math.min(...ks) - (w - 1) / 2) * s, 0, az + (r - Math.min(...rs) - (h - 1) / 2) * s, null, tones[k % 4], { w: s - .05, d: s - .05, h: .25, note: true, ...(fresh ? { tell: true } : {}), ...(mine && p === mine.print && !fresh ? { told: 'y' } : {}) }))]; }),
+      Text('st', 3.1, .05, 3, `SHAPES: ${shapes.length}`, 'g', { size: .4, w: 2 }),
+    ]; };
+    T.add(() => ({ s: scene(), v: { islands: isl.length }, l: 'init', c: 'n', t: tr('Each island gets a fingerprint', 'Har island ka fingerprint'), m: isl.length ? tr('On the right we collect the shapes, every shape only once.', 'Right mein shapes jama karte hain, har shape ek baar.') : tr('There is only water.', 'Yahan sirf paani hai.') }));
+    isl.forEach((i, k) => { const old = shapes.includes(i.print), twin = isl.findIndex((j) => j.print === i.print); T.add(() => ({ s: scene(k), v: { island: k + 1, cells: i.cells.length, shapes: old ? shapes.length : shapes.length + 1 }, l: ['find', 'walk', 'print', 'add'], c: old ? 'b' : 'g', p: old ? 1 : 0, t: old ? tr(`Island ${k + 1}: seen before`, `Island ${k + 1}: pehle dekha`) : tr(`Island ${k + 1}: a new shape`, `Island ${k + 1}: nayi shape`), m: tr(`Fingerprint: ${i.print.split(' ').slice(0, 5).join(' ')}${i.cells.length > 5 ? ' …' : ''}. ${old ? `The same as island ${twin + 1}, only shifted.` : 'It is not in the set yet.'}`, `Fingerprint: ${i.print.split(' ').slice(0, 5).join(' ')}${i.cells.length > 5 ? ' …' : ''}. ${old ? `Island ${twin + 1} jaisa, bas khiska hua.` : 'Set mein abhi nahi hai.'}`) })); if (!old) shapes.push(i.print); });
+    T.skip(scene(), 'walk'); T.S.push({ s: scene(), v: { answer: shapes.length }, l: 'done', c: 'g', t: tr(`${shapes.length} different shape${shapes.length === 1 ? '' : 's'}`, `${shapes.length} alag shapes`), m: tr(`${isl.length} islands, equal colours mean equal shapes.`, `${isl.length} islands, same rang matlab same shape.`) });
+    return T.S;
+  },
+  unit: tr('cell steps', 'cell steps'),
+  slow: { name: tr('Compare each island with all others', 'Har island ko sabse compare'), big: 'O((m · n)²)', grow: (n) => (n * n) / 4, count: ({ g }) => g.flat().length + g.flat().filter(Boolean).length ** 2 },
+  fast: { name: tr('Fingerprints in a set', 'Set mein fingerprints'), big: 'O(m · n)', grow: (n) => 2 * n, count: ({ g }) => 2 * g.flat().length },
+  why: tr('Every cell is visited once. The set does the comparing.', 'Har cell ek baar. Compare set karta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zero Array Transformation I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Zero Array Transformation I', time: 'O(n + q)', space: 'O(n)',
+  problem: tr('Each query lets you lower any of the numbers from l to r by 1. Can all numbers become 0?', 'Har query mein l se r tak ke jo chaho numbers 1 kam kar sakte ho. Kya sab 0 ho sakte hain?'),
+  idea: {
+    title: tr('Workers with shifts', 'Shift wale workers'),
+    story: tr('Each number is a pile of bricks, each query is a worker who may take one brick from each pile between l and r. So the question is only: does every pile have enough workers passing by? Do not walk along with every worker. Write at l "one comes in" and behind r "one leaves". Then go once along the piles and keep count of how many are here now. Fewer workers than bricks? Then no.', 'Har number eenton ka dher hai, har query ek worker jo l se r tak har dher se ek eent le sakta hai. To sawal sirf: kya har dher par kaafi workers aate hain? Har worker ke saath mat chalo. l par likho "ek aaya", r ke baad "ek gaya". Phir dheron par ek baar chalo aur gino abhi kitne hain. Workers eenton se kam? To nahi.'),
+    map: [[tr('Worker comes', 'Worker aata hai'), '<b class="tg">diff[l] += 1</b>'], [tr('Worker leaves', 'Worker jata hai'), '<b class="tr">diff[r + 1] −= 1</b>'], [tr('How many are here', 'Abhi kitne'), '<b class="ty">now += diff[i]</b>']],
+    trick: tr('"Any subset" means: too many workers are <b>no problem</b>, they may skip a pile.', '"Koi bhi subset" matlab: zyada workers <b>problem nahi</b>, woh dher chhod sakte hain.'),
+    when: [tr('Many ranges, one final result', 'Bahut ranges, ek final result'), tr('Difference array', 'Difference array')],
+    trap: tr('the minus belongs to <b>r + 1</b>, not to r. The worker still works at r.', 'minus <b>r + 1</b> par, r par nahi. Worker r par abhi kaam karta hai.'),
+  },
+  legend: [['n', tr('Bricks', 'Eentein')], ['a', tr('Workers here', 'Yahan workers')], ['r', tr('Too few', 'Kam hain')]],
+  badge: (i) => ['QUERIES', i.q.length],
+  ask: tr('Are there enough workers for this pile?', 'Kya is dher ke liye workers kaafi hain?'),
+  choices: [['Enough', '', 'g'], ['Too few', '', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 9, 0 to 9)', 'Numbers (9 tak, 0 se 9)'), value: '1, 2, 3, 1, 0' }, { key: 'queries', label: tr('Queries: l r (up to 7)', 'Queries: l r (7 tak)'), value: '0 2, 1 3, 2 2, 0 1', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 9, 0, 9), q = table(r.queries, 'Queries', 7, 2, 0, a.length - 1); if (q.some((x) => x.length !== 2 || x[0] > x[1])) throw bad('Each query is two places l and r, with l not behind r.', 'Har query do jagah l aur r, l r ke baad nahi.'); return { a, q }; },
+  random() { const n = rand(5, 7), q = times(rand(3, 5), () => [rand(0, n - 1), rand(0, n - 1)].sort((x, y) => x - y)), c = times(n, (i) => q.filter(([l, r]) => l <= i && i <= r).length); return { nums: c.map((v) => Math.max(0, v - rand(0, 1) + (Math.random() < .08 ? 1 : 0))).join(', '), queries: q.map((x) => x.join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .24 }, pace: 2200,
+  code: `
+boolean isZeroArray(int[] nums, int[][] queries) {
+    int[] diff = new int[nums.length + 1];       //@init
+    for (int[] q : queries) {
+        diff[q[0]]++;                            //@mark
+        diff[q[1] + 1]--;                        //@mark
+    }
+    int now = 0;                                 //@walk
+    for (int i = 0; i < nums.length; i++) {
+        now += diff[i];                          //@walk
+        if (now < nums[i]) return false;         //@test
+    }
+    return true;                                 //@done
+}`,
+  run({ a, q }) {
+    const S = [], n = a.length, g = fit(n + 1, 10.5, 1.3), D = Array(n + 1).fill(0), cov = Array(n).fill(null), px = (i) => X(i, n + 1, g), sg = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'); const top = Math.max(1, ...a, ...a.map((_, i) => q.filter(([l, r]) => l <= i && i <= r).length)), h = Math.min(.4, 2.3 / top);
+    const scene = (o = {}) => [
+      ...a.flatMap((v, i) => [...times(v).map((k) => Box(`b${i}_${k}`, px(i) - g * .2, .9 + k * h, -.6, '', o.i === i ? 'y' : 'n', { w: g * .34, h: h - .04, d: .5, note: true, ...(o.i === i || cov[i] != null ? { ...(o.i === i ? { told: k < o.now ? 'g' : 'r' } : { c: k < cov[i] ? 'g' : 'r' }) } : {}) })), ...times(o.i === i ? o.now : cov[i] ?? 0).map((k) => Box(`w${i}_${k}`, px(i) + g * .2, .9 + k * h, -.6, '', 'a', { w: g * .3, h: h - .04, d: .5, note: true })), Text(`n${i}`, px(i) - g * .2, .5, -.6, v, 'm', { size: .4, w: .5 }), (o.i === i || cov[i] != null) && Text(`c${i}`, px(i) + g * .2, .5, -.6, o.i === i ? o.now : cov[i], 'a', { size: .4, w: .5 })]),
+      ...D.map((v, i) => Box(`d${i}`, px(i), 0, 1.6, sg(v), v > 0 ? 'g' : v < 0 ? 'r' : 'n', { w: g - .15, h: .5, d: .6, top: false, note: true, o: o.i !== undefined && i > o.i ? .6 : 1, ...(o.i === i ? { c: 'y' } : {}) })), Text('D', px(0) - g / 2 - .75, .15, 1.6, 'DIFF', 'm', { size: .32, w: 1 }),
+      o.q && Tile('rg', (px(o.q[0]) + px(o.q[1])) / 2, -.6, (o.q[1] - o.q[0] + 1) * g - .08, 1.1, 'y'), o.q && Link('q1', [px(o.q[0]), .9 + top * h * .6, .4], `d${o.q[0]}`, 'g', { t: 'in', bend: .01 }), o.q && Link('q2', [px(o.q[1] + 1), .9 + top * h * .6, .4], `d${o.q[1] + 1}`, 'r', { t: 'out', bend: .01 }),
+    ];
+    S.push({ s: scene(), v: { piles: n, workers: q.length }, l: 'init', c: 'n', t: tr('Piles behind, marks in front', 'Peeche dher, aage nishaan'), m: tr('A worker leaves two marks, however long the way is.', 'Worker do nishaan chhodta hai, raasta kitna bhi lamba ho.') });
+    q.forEach(([l, r], i) => { D[l]++; D[r + 1]--; S.push({ s: scene({ q: [l, r] }), v: { query: i + 1, l, r }, l: 'mark', c: 'y', ch: [], t: tr(`Worker ${i + 1} from ${l} to ${r}`, `Worker ${i + 1} jagah ${l} se ${r}`), m: tr(`+1 at ${l}, −1 at ${r + 1}.`, `Jagah ${l} par +1, ${r + 1} par −1.`) }); });
+    let now = 0, ok = true; for (let i = 0; i < n; i++) { now += D[i]; ok = now >= a[i]; S.push({ s: scene({ i, now }), v: { i, workers: now, bricks: a[i] }, l: ['walk', 'test'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${now} worker${now === 1 ? '' : 's'} for ${a[i]} brick${a[i] === 1 ? '' : 's'}`, `${a[i]} eent ke liye ${now} workers`) : tr(`Only ${now} for ${a[i]} bricks`, `${a[i]} eent ke liye sirf ${now}`), m: ok ? (now > a[i] ? tr('Some may skip this pile.', 'Kuch yeh dher chhod sakte hain.') : tr('Exactly enough.', 'Exactly kaafi.')) : tr('This pile can never become 0.', 'Yeh dher kabhi 0 nahi hoga.') }); cov[i] = now; if (!ok) break; }
+    S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : 'test', c: ok ? 'g' : 'r', t: ok ? tr('Yes, all can become 0', 'Haan, sab 0 ho sakte hain') : tr('No', 'Nahi'), m: ok ? tr('Every pile has at least as many workers as bricks.', 'Har dher par eenton jitne workers to hain.') : tr('One pile with too few workers is enough.', 'Ek dher par kam workers kaafi hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Walk along each range', 'Har range par chalo'), big: 'O(n · q)', grow: (n) => (n * n) / 3, count: ({ q }) => q.reduce((s, [l, r]) => s + r - l + 1, 0) + 1 },
+  fast: { name: tr('Two marks per range', 'Har range ke do nishaan'), big: 'O(n + q)', grow: (n) => 3 * n, count: ({ a, q }) => a.length + 2 * q.length },
+  why: tr('With short ranges both are close. With 10⁵ long ranges the marks win by far.', 'Chhoti ranges mein dono paas. 10⁵ lambi ranges mein nishaan bahut aage.'),
+});
+</script>
+</body>
+</html>

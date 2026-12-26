@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Cuts to Divide a Circle · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Cuts to Divide a Circle', time: 'O(1)', space: 'O(1)',
+  problem: tr('Cut a round cake into n equal pieces. A cut goes right through the middle, or only from the middle to the edge.', 'Gol cake ko n same tukdon mein kaato. Cut poora beech se paar, ya sirf beech se kinare tak.'),
+  idea: {
+    title: tr('Does every cut have a partner opposite?', 'Har cut ke saamne partner hai?'),
+    story: tr('For n equal pieces you need n lines from the middle to the edge, like the spokes of a wheel. A cut right through makes two spokes at once, but they lie exactly opposite. With 6 spokes each has a partner opposite: 3 cuts. With 5 spokes there is only a gap opposite each one. So no cut can make two, and you need all 5.', 'n same tukdon ke liye beech se kinare tak n lines chahiye, jaise pahiye ke spokes. Poora paar wala cut ek saath do spokes banata hai, par bilkul opposite. 6 spokes mein har ek ka saamne partner: 3 cuts. 5 spokes mein har ek ke saamne khaali jagah. To koi cut do nahi bana sakta, poore 5 chahiye.'),
+    map: [[tr('Lines from the middle', 'Beech se lines'), '<b class="ta">n spokes</b>'], [tr('n even', 'n even hai'), '<b class="tg">n / 2</b>'], [tr('n odd', 'n odd hai'), '<b class="tr">n</b>']],
+    trick: tr('Even or odd decides everything: is there a spoke <b>exactly opposite</b>?', 'Even ya odd sab tay karta hai: <b>bilkul saamne</b> spoke hai?'),
+    when: [tr('Even and odd behave differently', 'Even aur odd alag chalein'), tr('Symmetry around a middle', 'Beech ke around symmetry')],
+    trap: tr('<b>n = 1</b>: the whole cake is one piece already, so 0 cuts.', '<b>n = 1</b>: poora cake pehle se ek tukda, to 0 cuts.'),
+  },
+  legend: [['y', tr('New cut', 'Naya cut')], ['g', tr('Done', 'Ho gaya')], ['m', tr('Still to cut', 'Kaatna baaki')]],
+  badge: (i) => ['PIECES', i.n],
+  ask: tr('How many spokes does this cut make?', 'Yeh cut kitne spokes banata hai?'),
+  inputs: [{ key: 'n', label: tr('Pieces n (1 to 16)', 'Tukde n (1 se 16)'), value: '6' }],
+  parse(r) { return { n: int(r.n, 'n', 1, 16) }; },
+  random() { return { n: String(rand(3, 12)) }; },
+  cam: { yaw: -.08, pitch: .12 }, pace: 1900,
+  code: `
+public int numberOfCuts(int n) {
+    if (n == 1) return 0;                 //@one
+    return n % 2 == 0 ? n / 2             //@even
+                      : n;                //@odd
+}`,
+  run({ n }) {
+    const S = [], P = Plane([[-1.1, -1.1], [1.1, 1.1]], { height: 3.5, y: .6 }), even = n % 2 === 0, cuts = n === 1 ? 0 : even ? n / 2 : n, end = (k) => { const g = Math.PI / 2 - (k * 2 * Math.PI) / n; return [Math.cos(g), Math.sin(g)]; }, opp = (k) => { const g = Math.PI / 2 - (k * 2 * Math.PI) / n + Math.PI; return [Math.cos(g) * .98, Math.sin(g) * .98]; };
+    const scene = (c, o = {}) => [...P.ring('r', [0, 0], 1, 'a'), ...(n > 1 ? times(n, (k) => { const done = even ? k % (n / 2) < c : k < c, now = c !== undefined && o.now && (even ? k % (n / 2) === c - 1 : k === c - 1); return P.line(`s${k}`, [0, 0], end(k), now ? 'y' : done ? 'g' : 'm', done && !now ? {} : now ? { ...(o.ask && k >= n / 2 ? { tell: true } : {}) } : { o: .3, dash: true }); }) : []), P.dot('mid', [0, 0], null, 'n', { w: .28, h: .28, d: .28 }), o.gap && P.line('gap', [0, 0], opp(0), 'r', { dash: true, tell: true }), ...(o.pieces ? times(n, (k) => { const [x, y] = end(k + .5); return Text(`p${k}`, P.at([x * .68, y * .68])[0], P.at([x * .68, y * .68])[1] - .12, .1, k + 1, 'g', { size: .4 }); }) : [])];
+    S.push({ s: scene(0), v: { n }, l: 'one', c: 'n', t: n === 1 ? tr('One piece is the whole cake', 'Ek tukda matlab poora cake') : tr(`${n} pieces need ${n} spokes`, `${n} tukdon ko ${n} spokes`), m: n === 1 ? tr('Nothing has to be cut.', 'Kuch kaatna nahi.') : tr('The pale lines show where the borders must be.', 'Halki lines dikhati hain borders kahan honge.') });
+    if (n > 1) {
+      S.push({ s: scene(1, { now: true, ask: true, gap: !even }), v: { cut: 1, spokes: even ? 2 : 1 }, l: even ? 'even' : 'odd', c: even ? 'g' : 'r', ch: [['1'], ['2']], p: even ? 1 : 0, t: even ? tr('Right through: two spokes at once', 'Poora paar: ek saath do spokes') : tr('Only one: opposite lies the middle of a piece', 'Sirf ek: saamne ek tukde ka beech hai'), m: even ? tr('Exactly opposite there is another border.', 'Bilkul saamne ek aur border hai.') : tr('Cutting on would split a piece in half. So stop in the middle.', 'Aage kaatte to ek tukda aadha ho jata. To beech mein ruko.') });
+      const by = cuts > 10 ? 3 : 1; for (let c = 1 + by; c < cuts + by; c += by) { const k = Math.min(c, cuts), s = even ? 2 * k : k; S.push({ s: scene(k, { now: true }), v: { cut: k, spokes: s }, l: even ? 'even' : 'odd', c: 'y', ...Pick(s, s + 1, s - 1), q: tr(`How many spokes are there after cut ${k}?`, `Cut ${k} ke baad kitne spokes?`), t: tr(`After cut ${k}: ${s} of ${n} spokes`, `Cut ${k} ke baad: ${n} mein se ${s} spokes`), m: even ? tr('Two more with each cut.', 'Har cut se do aur.') : tr('One more with each cut.', 'Har cut se ek aur.') }); }
+    }
+    S.push({ s: scene(cuts, { pieces: n > 1 }), v: { answer: cuts }, l: n === 1 ? 'one' : even ? 'even' : 'odd', c: 'g', t: tr(`${cuts} cut${cuts === 1 ? '' : 's'}`, `${cuts} cuts kaafi`), m: n === 1 ? tr('The special case.', 'Special case.') : even ? tr(`${n} is even: ${n} / 2.`, `${n} even hai: ${n} / 2.`) : tr(`${n} is odd: no two spokes lie opposite, so ${n}.`, `${n} odd hai: koi do spokes opposite nahi, to ${n}.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Cut spoke by spoke', 'Ek ek spoke kaato'), big: 'O(n)', grow: (n) => n, count: ({ n }) => n },
+  fast: { name: tr('Even or odd?', 'Even ya odd?'), big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('One look at the last bit of n is enough.', 'n ke last bit par ek nazar kaafi.'),
+});
+</script>
+</body>
+</html>

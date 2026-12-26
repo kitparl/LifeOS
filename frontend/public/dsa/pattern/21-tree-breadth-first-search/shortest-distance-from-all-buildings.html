@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Distance from All Buildings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Distance from All Buildings', time: 'O(b · m · n)', space: 'O(m · n)',
+  problem: tr('Find an empty cell with the smallest total walking distance to all buildings. You cannot walk through buildings (1) or obstacles (2).', 'Aisa khaali cell dhoondo jiski saari buildings tak kul doori sabse kam ho. Buildings (1) aur obstacles (2) ke andar se nahi ja sakte.'),
+  idea: {
+    title: tr('Where to put the well?', 'Kuan kahan khodein?'),
+    story: tr('A village wants one well for all houses, with as little walking as possible. Asking from every empty field is a lot of work. Turn it around: start from the houses! Each house sends out a wave and writes on each field how far it is. Add these numbers up per field. After the last house the smallest total wins. A field that one house cannot reach is out.', 'Gaon ko sab gharon ke liye ek kuan chahiye, sabse kam chalna pade. Har khaali khet se poochna bahut kaam hai. Ulta karo: gharon se shuru karo! Har ghar ek lehar bhejta hai aur har khet par doori likhta hai. Har khet ke numbers jodo. Aakhri ghar ke baad sabse chhota total jeet-ta hai. Jis khet tak koi ghar na pahunche woh bahar.'),
+    map: [[tr('Wave from one house', 'Ek ghar ki lehar'), '<b class="ta">BFS</b>'], [tr('Total of a field', 'Khet ka total'), '<b class="ty">sum[r][c] += dist</b>'], [tr('How many houses came', 'Kitne ghar pahunche'), '<b class="tg">reached[r][c]</b>']],
+    trick: tr('Start from the <b>few</b> buildings, not from the many empty cells.', '<b>Kam</b> buildings se shuru karo, zyada khaali cells se nahi.'),
+    when: [tr('Best meeting place in a grid', 'Grid mein milne ki best jagah'), tr('Distances around obstacles', 'Obstacles ke around doori')],
+    trap: tr('choosing a cell that <b>not every</b> building can reach. Its total looks small.', 'aisa cell chunna jahan <b>har</b> building nahi pahunchti. Uska total chhota dikhta hai.'),
+  },
+  legend: [['p', tr('Building', 'Building')], ['y', tr('Sends its wave', 'Lehar bhejta hai')], ['r', tr('Obstacle', 'Obstacle')], ['g', tr('Best cell', 'Best cell')]],
+  badge: (i) => ['BUILDINGS', i.g.flat().filter((v) => v === 1).length],
+  ask: tr('How far is the marked cell from this building?', 'Marked cell is building se kitni door hai?'),
+  inputs: [{ key: 'grid', label: tr('Grid: 0 empty, 1 building, 2 obstacle (rows with commas)', 'Grid: 0 khaali, 1 building, 2 obstacle (rows comma se)'), value: '1 0 2 0 1, 0 0 0 0 0, 0 0 1 0 0', wide: true }],
+  parse(r) { const g = table(r.grid, 'Grid', 5, 7, 0, 2), b = g.flat().filter((v) => v === 1).length; if (!b || b > 6) throw bad('Use 1 to 6 buildings.', '1 se 6 buildings daalo.'); return { g }; },
+  random() { const m = rand(3, 4), n = rand(4, 6), a = Array(m * n).fill(0); shuffle(times(m * n)).slice(0, rand(4, 6)).forEach((i, k) => { a[i] = k < 3 ? 1 : 2; }); return { grid: times(m, (r) => a.slice(r * n, r * n + n).join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .85 }, pace: 2800,
+  code: `
+int shortestDistance(int[][] grid) {
+    int m = grid.length, n = grid[0].length, houses = 0;
+    int[][] sum = new int[m][n], reached = new int[m][n]; //@init
+    for (int i = 0; i < m * n; i++)              //@each
+        if (grid[i / n][i % n] == 1) {           //@each
+            houses++;                            //@each
+            wave(grid, i, sum, reached);         //@each
+        }
+    int best = -1;
+    for (int i = 0; i < m * n; i++)              //@pick
+        if (grid[i / n][i % n] == 0 && reached[i / n][i % n] == houses //@pick
+            && (best < 0 || sum[i / n][i % n] < best)) //@pick
+            best = sum[i / n][i % n];            //@pick
+    return best;                                 //@done
+}
+
+void wave(int[][] grid, int start, int[][] sum, int[][] reached) {
+    int m = grid.length, n = grid[0].length;
+    boolean[] seen = new boolean[m * n];
+    Queue<Integer> queue = new ArrayDeque<>(List.of(start));
+    for (int dist = 1; !queue.isEmpty(); dist++) //@wave
+        for (int k = queue.size(); k > 0; k--) { //@wave
+            int cell = queue.poll();
+            int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (int[] d : steps) {
+                int r = cell / n + d[0], c = cell % n + d[1];
+                if (r < 0 || c < 0 || r == m || c == n) continue;
+                if (seen[r * n + c] || grid[r][c] != 0) continue;
+                seen[r * n + c] = true;
+                sum[r][c] += dist;               //@add
+                reached[r][c]++;                 //@add
+                queue.add(r * n + c);
+            }
+        }
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, size = Math.min(1.25, 9.5 / n, 5.6 / m), B = Board(m, n, { size, z: -.2 }), cells = times(m * n, (i) => [Math.floor(i / n), i % n]), key = (r, c) => r * n + c, sum = {}, got = {}, houses = cells.filter(([r, c]) => g[r][c] === 1);
+    const wave = (h) => { const d = new Map([[key(...h), 0]]); for (const [i, k] of d) { const r = Math.floor(i / n), c = i % n; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g[r + a]?.[c + b] === 0 && !d.has(key(r + a, c + b))) d.set(key(r + a, c + b), k + 1); } d.delete(key(...h)); return d; };
+    const waves = houses.map(wave), all = cells.filter(([r, c]) => !g[r][c] && waves.every((w) => w.has(key(r, c)))), tot = (r, c) => waves.reduce((s, w) => s + w.get(key(r, c)), 0), best = all.length ? all.reduce((a, b) => (tot(...b) < tot(...a) ? b : a)) : null;
+    const scene = (o = {}) => [
+      ...B.cells((r, c) => {
+        const i = key(r, c), v = g[r][c]; if (v === 1) return [null, o.house && key(...o.house) === i ? 'y' : 'p', { h: .5 }]; if (v === 2) return [null, 'r', { h: .3, o: .8 }];
+        const out = o.final && !(best && all.some((q) => key(...q) === i)), win = o.final && best && key(...best) === i;
+        return [o.wave ? null : i in sum ? sum[i] : '', 'n', { o: out ? .35 : 1, ...(win ? { told: 'g' } : {}), ...(o.wave?.has(i) ? { told: 'a' } : {}) }];
+      }),
+      ...(o.wave ? [...o.wave].map(([i, k]) => { const [r, c] = [Math.floor(i / n), i % n], [x, z] = B.at(r, c); return Box(`w${i}`, x, .22, z, k, 'a', { w: size - .3, d: size - .3, h: .1, tell: true, note: true }); }) : []),
+      o.mark && Pin('mark', B.at(...o.mark)[0], .5, B.at(...o.mark)[1], '?', 'y'),
+      Text('cap', 0, .05, B.at(m - 1, 0)[1] + size / 2 + .5, o.wave ? 'DISTANCE FROM THIS BUILDING' : Object.keys(sum).length ? 'TOTAL SO FAR' : '', 'm', { size: .34, w: 4 }),
+    ];
+    S.push({ s: scene(), v: { buildings: houses.length }, l: 'init', c: 'n', t: tr('The waves start at the buildings', 'Lehrein buildings se shuru'), m: tr('Each building tells every cell how far away it is. Red blocks stop the wave.', 'Har building har cell ko batati hai kitni door hai. Laal blocks lehar rokte hain.') });
+    houses.forEach((h, k) => {
+      const w = waves[k], free = [...w.keys()], mark = free.length ? [...w].sort((a, b) => b[1] - a[1])[Math.floor(free.length / 4)][0] : null, q = mark === null ? null : [Math.floor(mark / n), mark % n];
+      S.push({ s: scene({ house: h, wave: w, mark: q }), v: { building: `${k + 1}/${houses.length}`, cells: w.size }, l: ['each', 'wave'], c: 'a', ...(q ? Guess(w.get(mark), w.get(mark) + 1, w.get(mark) - 1 || 3) : { ch: [] }), t: q ? tr(`Building ${k + 1} sends its wave`, `Building ${k + 1} ki lehar`) : tr(`Building ${k + 1} is walled in`, `Building ${k + 1} ghiri hui hai`), m: q ? tr(`It reaches ${w.size} cells. The marked one is ${w.get(mark)} steps away.`, `Yeh ${w.size} cells tak pahunchti hai. Marked cell ${w.get(mark)} step door hai.`) : tr('Its wave reaches no cell at all.', 'Iski lehar kisi cell tak nahi pahunchti.') });
+      w.forEach((d, i) => { sum[i] = (sum[i] || 0) + d; got[i] = (got[i] || 0) + 1; });
+      if (k && k < houses.length - 1 && houses.length < 5) S.push({ s: scene(), v: { building: `${k + 1}/${houses.length}` }, l: 'add', ch: [], c: 'y', t: tr('Add it to the totals', 'Total mein jodo'), m: tr(`Each cell now shows its way to the first ${k + 1} buildings together.`, `Har cell ab pehli ${k + 1} buildings tak ki kul doori dikhata hai.`) });
+    });
+    const low = best && tot(...best), others = best ? [...new Set(all.map((q) => tot(...q)))].sort((a, b) => a - b).slice(1, 3) : [];
+    S.push({ s: scene({ final: true }), v: { cells: all.length, best: best ? low : -1 }, l: 'pick', c: best ? 'g' : 'r', ...(best ? Pick(low, ...others) : { ch: [] }), q: tr('Which is the smallest total?', 'Sabse chhota total kaunsa hai?'), t: best ? tr(`The smallest total is ${low}`, `Sabse chhota total ${low}`) : tr('No cell is reached by all', 'Koi cell sabse nahi juda'), m: best ? tr(`${all.length} cell${all.length > 1 ? 's' : ''} can be reached from every building. Row ${best[0]}, column ${best[1]} is the best.`, `${all.length} cells har building se jude hain. Row ${best[0]}, column ${best[1]} best hai.`) : tr('Every empty cell is missing at least one building.', 'Har khaali cell se kam se kam ek building chhoot jati hai.') });
+    S.push({ s: scene({ final: true }), v: { answer: best ? low : -1 }, l: 'done', c: best ? 'g' : 'r', t: tr(`The answer is ${best ? low : '−1'}`, `Answer ${best ? low : '−1'} hai`), m: best ? tr(`${waves.map((w) => w.get(key(...best))).join(' + ')} = ${low}.`, `${waves.map((w) => w.get(key(...best))).join(' + ')} = ${low}.`) : tr('There is no place for the well.', 'Kuan ke liye koi jagah nahi.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('A wave from each empty cell', 'Har khaali cell se lehar'), big: 'O(m² · n²)', grow: (n) => n * n, count: ({ g }) => g.flat().filter((v) => !v).length * g.flat().length },
+  fast: { name: tr('A wave from each building', 'Har building se lehar'), big: 'O(b · m · n)', grow: (n) => 3 * n, count: ({ g }) => g.flat().filter((v) => v === 1).length * g.flat().length },
+  why: tr('There are usually far fewer buildings than empty cells.', 'Buildings aksar khaali cells se bahut kam hoti hain.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Skyline Problem · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'The Skyline Problem', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('You see many buildings from far away. Give the points where the outline changes its height.', 'Door se bahut buildings dikhti hain. Outline kahan height badalti hai, woh points do.'),
+  idea: {
+    title: tr('Paint the tallest first', 'Sabse unchi pehle rango'),
+    story: tr('Cut the ground into strips at every start and end of a building. Within a strip the height never changes. Now paint: begin with the tallest building and paint all its strips. Then the second tallest, but only strips that are still empty, because a taller one hides the rest. Union Find helps to jump over painted strips: each painted strip points to the next empty one. In the end walk along and note every change of height.', 'Zameen ko har building ke start aur end par strips mein kaato. Strip ke andar height nahi badalti. Ab rango: sabse unchi building pehle, uski saari strips. Phir doosri unchi, par sirf khaali strips, kyunki unchi wali baaki ko chhupati hai. Union Find rangi strips ko koodne mein madad karta hai: har rangi strip agli khaali ko point karti hai. End mein chalo aur har height change note karo.'),
+    map: [[tr('Strips', 'Strips'), tr('<b class="ta">between all edges x</b>', '<b class="ta">saare x ke beech</b>')], [tr('Next empty strip', 'Agli khaali strip'), '<b class="ty">find(i)</b>'], [tr('Painted', 'Rang diya'), '<b class="tg">next[i] = i + 1</b>']],
+    trick: tr('Tallest first means: <b>never repaint</b>. Each strip is painted once.', 'Sabse unchi pehle matlab: <b>dobara rangna nahi</b>. Har strip ek baar.'),
+    when: [tr('Overlapping ranges, the largest wins', 'Overlap ranges, sabse bada jeete'), tr('Skip finished places', 'Ho chuki jagah chhodna')],
+    trap: tr('two neighbouring strips with the <b>same height</b> make no point.', '<b>same height</b> ki do paas wali strips point nahi banati.'),
+  },
+  legend: [['y', tr('Building now', 'Yeh building')], ['a', tr('Painted', 'Rangi hui')], ['g', tr('Key point', 'Key point')]],
+  badge: (i) => ['BUILDINGS', i.b.length],
+  ask: tr('How many empty strips does it paint?', 'Yeh kitni khaali strips rangti hai?'),
+  inputs: [{ key: 'buildings', label: tr('Buildings: left right height, by left (up to 7)', 'Buildings: left right height, left se sorted (7 tak)'), value: '2 9 10, 3 7 15, 5 12 12, 15 20 10, 19 24 8', wide: true }],
+  parse(r) { const b = table(r.buildings, 'Buildings', 7, 3, 0, 1000); if (b.some((x) => x.length !== 3 || x[0] >= x[1] || !x[2]) || b.some((x, i) => i && x[0] < b[i - 1][0])) throw bad('Each building is "left right height" with left before right, sorted by left.', 'Har building "left right height", left pehle, left se sorted.'); return { b }; },
+  random: () => ({ buildings: times(rand(4, 5), () => { const l = rand(0, 14); return [l, l + rand(2, 7), rand(2, 12)]; }).sort((a, b) => a[0] - b[0]).map((x) => x.join(' ')).join(', ') }),
+  cam: { yaw: -.12, pitch: .2 }, pace: 2600,
+  code: `
+int[][] getSkyline(int[][] buildings) {
+    int[] xs = Arrays.stream(buildings)          //@cut
+        .flatMapToInt(b -> IntStream.of(b[0], b[1])) //@cut
+        .distinct().sorted().toArray();          //@cut
+    int[] h = new int[xs.length], next = new int[xs.length + 1]; //@cut
+    for (int i = 0; i < next.length; i++) next[i] = i; //@cut
+    int[][] tall = buildings.clone();            //@sort
+    Arrays.sort(tall, (a, b) -> Integer.compare(b[2], a[2])); //@sort
+    for (int[] b : tall) {
+        int i = find(next, Arrays.binarySearch(xs, b[0])); //@paint
+        while (i < xs.length && xs[i] < b[1]) {  //@paint
+            h[i] = b[2];                         //@paint
+            next[i] = i + 1;                     //@paint
+            i = find(next, i);                   //@jump
+        }
+    }
+    List<int[]> out = new ArrayList<>();
+    for (int i = 0; i < xs.length; i++)          //@walk
+        if (h[i] != (i == 0 ? 0 : h[i - 1]))     //@walk
+            out.add(new int[]{xs[i], h[i]});     //@walk
+    return out.toArray(new int[0][]);            //@done
+}
+
+int find(int[] next, int i) {
+    while (next[i] != i) i = next[i] = next[next[i]]; //@jump
+    return i;
+}`,
+  run({ b }) {
+    const S = [], xs = [...new Set(b.flatMap((x) => [x[0], x[1]]))].sort((p, q) => p - q), m = xs.length, H = Array(m).fill(0), top = Math.max(...b.map((x) => x[2])), w = Math.min(1.5, 11.4 / (m - 1)), px = (i) => (i - (m - 1) / 2) * w, hy = (v) => (v / top) * 3, own = Array(m).fill(null), pts = [];
+    const ghost = (x, k, tone, z, o) => { const l = xs.indexOf(x[0]), r = xs.indexOf(x[1]); return Box(`g${k}`, (px(l) + px(r)) / 2, 0, z, '', tone, { w: (r - l) * w - .06, h: hy(x[2]), d: .35, top: false, note: true, ...o }); };
+    const scene = (k, fresh = [], walk) => [
+      ...(k === undefined ? (S.length ? [] : b.map((x, j) => ghost(x, j, 'apgbry'[j % 6], -1.2 + j * .3, { o: .75 }))) : [ghost(b[k], k, 'y', -1.1, { o: .45 })]),
+      ...(S.length ? H.slice(0, -1).map((h, i) => (h ? Box(`s${i}`, px(i) + w / 2, 0, .2, w > .75 ? h : '', walk !== undefined ? 'n' : 'a', { w: w - .04, h: hy(h), d: .7, top: false, note: true }) : fresh.includes(i) ? Box(`s${i}`, px(i) + w / 2, 0, .2, w > .75 ? b[k][2] : '', 'g', { w: w - .04, h: hy(b[k][2]), d: .7, top: false, note: true, tell: true }) : Tile(`e${i}`, px(i) + w / 2, .2, w - .08, .7, 'n'))) : []),
+      ...xs.map((x, i) => Text(`x${i}`, px(i), 0, 1.25, x, 'm', { size: Math.min(.38, w * .5), w: .7 })),
+      ...(walk === undefined ? [] : pts.slice(0, walk).map(([i, h]) => Ball(`p${i}`, px(i), hy(h) - .02, .2, '', 'g', { w: .28, h: .28, d: .28 }))), ...(walk === undefined ? [] : times(m).filter((i) => i < m).flatMap((i) => { const p = i ? H[i - 1] : 0; return [Link(`v${i}`, [px(i), hy(p), .6], [px(i), hy(H[i]) + .001, .6], 'g', { line: true }), i < m - 1 && Link(`h${i}`, [px(i), hy(H[i]), .6], [px(i + 1), hy(H[i]) + .001, .6], 'g', { line: true })]; })),
+    ];
+    S.push({ s: scene(), v: { buildings: b.length, strips: m - 1 }, l: 'cut', c: 'n', t: tr(`${m - 1} strips on the ground`, `Zameen par ${m - 1} strips`), m: tr('A strip lies between two neighbouring edges.', 'Strip do paas wale edges ke beech hai.') });
+    const order = times(b.length).sort((x, y) => b[y][2] - b[x][2]);
+    order.forEach((k, r) => { const [l, e, h] = b[k], all = times(m - 1).filter((i) => xs[i] >= l && xs[i] < e), fresh = all.filter((i) => !H[i]), c = fresh.length; S.push({ s: scene(k, fresh), v: { building: `${l}–${e}`, height: h, painted: c }, l: r ? ['sort', 'paint', 'jump'] : ['sort', 'paint'], c: c ? 'g' : 'r', ...Guess(c, all.length, c + 1), t: c ? tr(`Height ${h} paints ${c} strip${c > 1 ? 's' : ''}`, `Height ${h} ${c} strips rangti hai`) : tr(`Height ${h} is hidden completely`, `Height ${h} poori chhupi hai`), m: c === all.length ? tr('All its strips are empty.', 'Iski saari strips khaali hain.') : tr(`It covers ${all.length} strips, but taller buildings painted ${all.length - c} of them.`, `Yeh ${all.length} strips par hai, par unchi buildings ${all.length - c} rang chuki.`) }); fresh.forEach((i) => { H[i] = h; own[i] = k; }); });
+    H.forEach((h, i) => { if (h !== (i ? H[i - 1] : 0)) pts.push([i, h]); });
+    S.push({ s: scene(undefined, [], pts.length), v: { points: pts.length }, l: 'walk', c: 'g', ...Guess(pts.length, m, pts.length - 1), q: tr('How often does the height change?', 'Height kitni baar badalti hai?'), t: tr(`${pts.length} changes of height`, `${pts.length} baar height badli`), m: pts.length < m ? tr('Where two strips are equally high, there is no point.', 'Jahan do strips barabar unchi, wahan point nahi.') : tr('It changes at every edge.', 'Har edge par badalti hai.') });
+    S.push({ s: scene(undefined, [], pts.length), v: { answer: JSON.stringify(pts.map(([i, h]) => [xs[i], h])) }, l: 'done', c: 'g', t: tr('This is the skyline', 'Yahi skyline hai'), m: tr(`Points: ${pts.slice(0, 6).map(([i, h]) => `(${xs[i]}, ${h})`).join(' ')}${pts.length > 6 ? ' …' : ''}`, `Yeh points: ${pts.slice(0, 6).map(([i, h]) => `(${xs[i]}, ${h})`).join(' ')}${pts.length > 6 ? ' …' : ''}`) });
+    return S;
+  },
+  unit: tr('strips touched', 'strips chhui'),
+  slow: { name: tr('Paint every strip of every building', 'Har building ki har strip rango'), big: 'O(n²)', grow: (n) => n * n, count: ({ b }) => { const xs = [...new Set(b.flatMap((x) => [x[0], x[1]]))]; return b.reduce((s, x) => s + xs.filter((v) => v >= x[0] && v < x[1]).length, 0); } },
+  fast: { name: tr('Jump over painted strips', 'Rangi strips koodo'), big: 'O(n log n)', grow: (n) => 2 * n, count: ({ b }) => { const xs = [...new Set(b.flatMap((x) => [x[0], x[1]]))]; return xs.filter((v) => b.some((x) => v >= x[0] && v < x[1])).length + b.length; } },
+  why: tr('The well-known other way walks from left to right with a heap. It is O(n log n) too.', 'Doosra mashhoor tarika left se right heap ke saath. Woh bhi O(n log n).'),
+});
+</script>
+</body>
+</html>

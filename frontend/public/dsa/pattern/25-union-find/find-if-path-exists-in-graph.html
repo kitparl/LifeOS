@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find if Path Exists in Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find if Path Exists in Graph', time: 'O(n + e)', space: 'O(n)',
+  problem: tr('Can you get from the source to the destination along the edges?', 'Kya source se destination tak edges par ja sakte ho?'),
+  idea: {
+    title: tr('Do they have the same boss?', 'Kya dono ka boss same hai?'),
+    story: tr('You do not need the way itself, only whether there is one. So do not search at all. Build companies: each edge merges the companies of its two ends, and one boss goes under the other. When all edges are done, ask the source: who is your boss at the very top? Ask the destination the same. Same boss means same company, and then there is a way. Different bosses means no way.', 'Raasta khud nahi chahiye, sirf hai ya nahi. To search hi mat karo. Companies banao: har edge apne dono ends ki company milata hai, ek boss doosre ke neeche. Saare edges ke baad source se poocho: sabse upar boss kaun? Destination se bhi. Same boss matlab same company, to raasta hai. Alag boss matlab nahi.'),
+    map: [[tr('An edge', 'Ek edge'), '<b class="ta">join(a, b)</b>'], [tr('The boss at the top', 'Sabse upar boss'), '<b class="ty">find(x)</b>'], [tr('A way exists', 'Raasta hai'), '<b class="tg">find(s) == find(t)</b>']],
+    trick: tr('After the unions <b>any</b> pair can be asked, without a new search.', 'Unions ke baad <b>koi bhi</b> jodi pooch sakte ho, nayi search nahi.'),
+    when: [tr('Connected or not?', 'Juda hai ya nahi?'), tr('Many questions, one graph', 'Bahut sawal, ek graph')],
+    trap: tr('for the <b>shortest</b> way you need BFS. Union Find knows only yes or no.', '<b>sabse chhote</b> raaste ke liye BFS chahiye. Union Find sirf haan ya nahi jaanta.'),
+  },
+  legend: [['y', tr('This edge', 'Yeh edge')], ['a', tr('Same colour: one company', 'Same rang: ek company')], ['g', tr('Way up to the boss', 'Boss tak raasta')]],
+  badge: (i) => ['FROM → TO', `${i.s} → ${i.t}`],
+  ask: tr('Does this edge merge two companies?', 'Kya yeh edge do companies milata hai?'),
+  choices: [['Merge', tr('different bosses', 'alag boss'), 'g'], ['Nothing new', tr('same boss', 'same boss'), 'n']],
+  inputs: [{ key: 'n', label: tr('Nodes (1 to 9)', 'Nodes (1 se 9)'), value: '8' }, { key: 'edges', label: tr('Edges (up to 12)', 'Edges (12 tak)'), value: '0-1, 2-3, 1-3, 4-5, 0-2, 5-6', wide: true }, { key: 'source', label: tr('Source', 'Source'), value: '0' }, { key: 'destination', label: tr('Destination', 'Destination'), value: '3' }],
+  parse(r) { const n = int(r.n, 'Nodes', 1, 9); return { n, e: joins(r.edges, 'Edges', 0, 12, 0, n - 1), s: int(r.source, 'Source', 0, n - 1), t: int(r.destination, 'Destination', 0, n - 1) }; },
+  random() { const n = rand(6, 8), c = rand(2, 4), e = shuffle([...randNet(c), ...randNet(n - c, 1, c)]); return { n: String(n), edges: e.map((p) => p.join('-')).join(', '), source: String(rand(0, c - 1)), destination: String(Math.random() < .5 ? rand(c, n - 1) : rand(0, c - 1)) }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2300,
+  code: `
+boolean validPath(int n, int[][] edges, int source, int destination) {
+    int[] up = new int[n];                       //@init
+    for (int i = 0; i < n; i++) up[i] = i;       //@init
+    for (int[] e : edges) {
+        int a = find(up, e[0]), b = find(up, e[1]); //@edge
+        up[b] = a;                               //@merge
+    }
+    return find(up, source) == find(up, destination); //@ask
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@edge
+    return x;
+}`,
+  run({ n, e, s, t }) {
+    const S = [], U = Union(times(n));
+    const scene = (now, climb) => { const [a, b] = now || [], A = now ? U.path(a) : climb ? U.path(s) : [], Z = now ? U.path(b) : climb ? U.path(t) : [], same = (now || climb) && A.at(-1) === Z.at(-1); return [
+      ...Forest(U, (v) => [(now && (v === a || v === b)) || (climb && (v === s || v === t)) ? 'y' : U.size(v) > 1 ? U.tone(v) : 'n', (now || climb) && (v === A.at(-1) || v === Z.at(-1)) ? { told: climb ? (same ? 'g' : 'r') : same ? 'n' : 'g' } : {}], { top: 3, dy: 1.2, edge: (v) => (A.includes(v) || Z.includes(v) ? ['g', { flow: true, ...(now ? { tell: true } : {}) }] : ['m']) }),
+      now && Link('now', `f${a}`, `f${b}`, 'y', { bend: .9, line: true, dash: true }), Text('st', 0, -.2, 1.2, `${s} → ${t} ?`, 'm', { size: .5, w: 2 }),
+    ]; };
+    S.push({ s: scene(), v: { companies: n }, l: 'init', c: 'n', t: tr('Everybody is his own boss', 'Har koi khud ka boss'), m: tr('We read the edges one by one.', 'Edges ek ek karke padhte hain.') });
+    e.forEach(([a, b]) => { const x = U.find(a), y = U.find(b), same = x === y; S.push({ s: scene([a, b]), v: { edge: `${a}-${b}`, companies: U.bosses().length - (same ? 0 : 1) }, l: same ? 'edge' : ['edge', 'merge'], c: same ? 'n' : 'g', p: same ? 1 : 0, t: same ? tr(`${a} and ${b}: same boss ${x}`, `${a} aur ${b}: same boss ${x}`) : tr(`Bosses ${x} and ${y} merge`, `Boss ${x} aur ${y} milte hain`), m: same ? tr('They are in one company already.', 'Pehle se ek company mein hain.') : tr('The smaller company goes under the larger one.', 'Chhoti company badi ke neeche.') }); U.join(a, b); });
+    const x = U.find(s), y = U.find(t), ok = x === y; S.push({ s: scene(null, true), v: { source: x, destination: y }, l: 'ask', c: ok ? 'g' : 'r', q: tr(`Is there a way from ${s} to ${t}?`, `Kya ${s} se ${t} tak raasta hai?`), ch: [['Yes', '', 'g'], ['No', '', 'r']], p: ok ? 0 : 1, t: ok ? tr(`Both have the boss ${x}`, `Dono ka boss ${x}`) : tr(`Bosses ${x} and ${y} are different`, `Boss ${x} aur ${y} alag hain`), m: ok ? (s === t ? tr('Source and destination are the same place.', 'Source aur destination ek hi jagah.') : tr('Same company, so there is a way.', 'Same company, to raasta hai.')) : tr('Two companies without any edge between them.', 'Do companies, beech mein koi edge nahi.') });
+    S.push({ s: scene(null, true), v: { answer: ok }, l: 'ask', c: ok ? 'g' : 'r', t: ok ? tr('Yes, a path exists', 'Haan, raasta hai') : tr('No path', 'Raasta nahi'), m: tr('We never searched the way itself.', 'Raasta khud kabhi nahi dhoonda.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all ways without marks', 'Bina nishaan saare raaste'), big: 'O(2ⁿ)', grow: (n) => Math.min(1e9, 2 ** n), count: ({ n }) => 2 ** n },
+  fast: { name: tr('Compare the bosses', 'Boss compare karo'), big: 'O(n + e)', grow: (n) => 3 * n, count: ({ n, e }) => n + 2 * e.length + 2 },
+  why: tr('BFS with marks is O(n + e) too. For a single question both are fine.', 'Nishaan ke saath BFS bhi O(n + e). Ek sawal ke liye dono theek.'),
+});
+</script>
+</body>
+</html>

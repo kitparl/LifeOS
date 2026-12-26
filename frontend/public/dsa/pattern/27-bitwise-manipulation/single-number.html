@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Single Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Single Number', time: 'O(n)', space: 'O(1)',
+  problem: tr('Each number is there twice, only one is alone. Find it without extra memory.', 'Har number do baar hai, sirf ek akela. Bina extra memory ke dhoondo.'),
+  idea: {
+    title: tr('Press a switch twice', 'Switch do baar dabao'),
+    story: tr('In a hall there are five light switches, worth 16, 8, 4, 2 and 1. Each number walks in and presses exactly the switches it is made of: 5 presses 4 and 1. When its twin comes later, it presses the same switches again, and they are back as before. Who came in between does not matter. At the end the lights show the number that came only once.', 'Hall mein paanch light switches: 16, 8, 4, 2, 1 value ke. Har number aata hai aur wahi switches dabata hai jinse woh bana hai: 5 dabata hai 4 aur 1. Baad mein twin aaye to wahi switches phir dabte hain, sab pehle jaisa. Beech mein kaun aaya, farak nahi. End mein lights woh number dikhati hain jo ek hi baar aaya.'),
+    map: [[tr('The lights', 'Lights'), '<b class="ty">x</b>'], [tr('Press switches', 'Switches dabao'), '<b class="ta">x ^= v</b>'], [tr('Twin comes', 'Twin aata hai'), '<b class="tr">v ^ v = 0</b>']],
+    trick: tr('Pressing <b>twice</b> is like not pressing at all.', '<b>Do baar</b> dabana matlab na dabana.'),
+    when: [tr('Pairs, and one without partner', 'Jodiyan, aur ek bina partner'), tr('Constant memory', 'Constant memory')],
+    trap: tr('starting x with <b>nums[0]</b> and pressing it again in the loop. Start with 0.', 'x ko <b>nums[0]</b> se shuru karke loop mein phir dabana. 0 se shuru karo.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Light on', 'Light on')], ['g', tr('Switched just now', 'Abhi dabaya')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What do the lights show afterwards?', 'Uske baad lights kya dikhati hain?'),
+  inputs: [{ key: 'nums', label: tr('All twice, one once (0 to 63, up to 11)', 'Sab do baar, ek akela (0 se 63, 11 tak)'), value: '5, 12, 9, 5, 9, 3, 12', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 11, 0, 63), c = [...countOf(a).values()]; if (c.filter((v) => v === 1).length !== 1 || c.some((v) => v > 2)) throw bad('Exactly one number must be alone, all others there twice.', 'Exactly ek number akela, baaki sab do baar.'); return { a }; },
+  random() { const p = shuffle(times(31, (i) => i + 1)).slice(0, 4); return { nums: shuffle([...p, ...p.slice(1)]).join(', ') }; },
+  cam: { yaw: -.08, pitch: .28 }, pace: 2100,
+  code: `
+public int singleNumber(int[] nums) {
+    int x = 0;                            //@init
+    for (int v : nums) x ^= v;            //@press
+    return x;                             //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, w = Math.max(3, Math.max(...a).toString(2).length), g = 1.05, bx = (p) => X(w - 1 - p, w, g), nx = fit(n, 11, 1.2); let x = 0;
+    const scene = (i, o = {}) => [
+      ...a.map((v, j) => Box(`v${j}`, X(j, n, nx), 3.1, -.3, v, j === i ? 'y' : 'n', { w: nx - .2, h: .7, d: .6, o: j < i ? .28 : 1 })),
+      ...(i >= 0 && i < n ? Bits('p', a[i], w, { y: 1.8, tone: 'y', label: `v = ${a[i]}`, gap: g }) : []), ...(i >= 0 && i < n ? bitsOf(a[i], w).flatMap((b, k) => { const p = w - 1 - k; return b ? [Link(`d${p}`, `p${p}`, [bx(p), 1.25, .1], 'y', { flow: true })] : []; }) : []),
+      ...Bits('x', x, w, { y: .55, z: .1, tone: 'a', label: `x = ${x}`, gap: g }), ...times(w, (p) => Text(`w${p}`, bx(p), .15, .5, 2 ** p, 'm', { size: .3 })), o.done && Text('ans', 0, 1.6, 0, x, 'g', { size: .8 }),
+    ];
+    S.push({ s: scene(-1), v: { x: 0 }, l: 'init', c: 'n', t: tr('All lights are off', 'Saari lights off'), m: tr('Each number will press the switches it is made of.', 'Har number apne switches dabayega.') });
+    a.forEach((v, i) => { const y = x ^ v, twin = a.indexOf(v) < i, off = bitsOf(x & v, w).filter(Boolean).length; S.push({ s: scene(i), v: { v, x: `${x} → ${y}` }, e: `${chip(x, 'a')} ^ ${chip(v, 'y')} = ${chip(y, 'g')}`, l: 'press', c: twin ? 'r' : 'y', ...Guess(y, x + v !== y ? x + v : y + 1, x !== y ? x : y + 2), t: tr(`${v} presses: ${x} becomes ${y}`, `${v} dabata hai: ${x} se ${y}`), m: twin ? tr(`The twin of ${v} was here before. Its traces are now gone.`, `${v} ka twin pehle aaya tha. Uske nishaan ab mit gaye.`) : off ? tr(`${off} light${off > 1 ? 's' : ''} that ${off > 1 ? 'were' : 'was'} on go${off > 1 ? '' : 'es'} off, the others go on.`, `${off} light jo on thi off hui, baaki on.`) : tr('These lights were all off, so they go on.', 'Yeh lights off thi, to on hui.') }); x = y; });
+    S.push({ s: scene(n, { done: true }), v: { answer: x }, l: 'done', c: 'g', t: tr(`${x} came only once`, `${x} ek hi baar aaya`), m: tr('All twins pressed their switches twice. Only its traces are left.', 'Saare twins ne switches do baar dabaye. Sirf iske nishaan bache.') });
+    return S;
+  },
+  unit: tr('numbers read', 'numbers padhe'),
+  slow: { name: tr('Search a twin for each', 'Har ek ka twin dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => (a.length * (a.length + 1)) / 2 },
+  fast: { name: 'XOR', big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('One walk and one variable, for 30,000 numbers as well.', 'Ek walk aur ek variable, 30,000 numbers ke liye bhi.'),
+});
+</script>
+</body>
+</html>

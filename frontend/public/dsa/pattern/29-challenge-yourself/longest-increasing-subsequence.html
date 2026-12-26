@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Increasing Subsequence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Increasing Subsequence', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Leave out numbers so that the rest keeps rising. How many can stay at most?', 'Kuch numbers chhodo taaki baaki badhte rahein. Zyada se zyada kitne reh sakte hain?'),
+  idea: {
+    title: tr('Keep the lowest possible end', 'Sabse chhota end rakho'),
+    story: tr('Say you have rising rows of length 3. One ends in 9, one in 5. The one that ends in 5 is better: more numbers fit behind it. So for each length remember only the <b>smallest end</b>. These ends always stand in rising order. A new number either goes behind all of them (a longer row!), or it replaces the first end that is not smaller. Find that place with binary search.', 'Maano length 3 ki badhti rows hain. Ek 9 par khatam, ek 5 par. 5 wali behtar: uske peeche zyada numbers fit. To har length ke liye sirf <b>sabse chhota end</b> yaad rakho. Yeh ends hamesha badhte order mein. Naya number ya sabke peeche (lambi row!), ya pehle end ki jagah jo usse chhota nahi. Woh jagah binary search se.'),
+    map: [[tr('ends[k]', 'ends[k]'), tr('<b class="ta">smallest end of length k + 1</b>', '<b class="ta">length k + 1 ka sabse chhota end</b>')], [tr('Larger than all', 'Sabse bada'), tr('<b class="tg">append: longer</b>', '<b class="tg">jodo: lambi</b>')], [tr('Otherwise', 'Warna'), tr('<b class="ty">replace the first ≥ v</b>', '<b class="ty">pehla ≥ v badlo</b>')]],
+    trick: tr('ends is <b>not</b> the row itself, only its length is right.', 'ends khud row <b>nahi</b> hai, sirf uski length sahi hai.'),
+    when: [tr('Longest rising part, gaps allowed', 'Sabse lamba badhta, gaps allowed'), tr('Nested boxes, stacked cards', 'Boxes ke andar boxes, cards')],
+    trap: tr('equal numbers. <b>Strictly</b> rising: replace the equal one, do not append.', 'same numbers. <b>Strictly</b> badhna: same wale ko badlo, jodo mat.'),
+  },
+  legend: [['y', tr('This number', 'Yeh number')], ['a', tr('Smallest ends', 'Sabse chhote ends')], ['g', tr('One longest row', 'Ek sabse lambi row')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Where does this number go?', 'Yeh number kahan jayega?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10, −99 to 200)', 'Numbers (1 se 10, −99 se 200)'), value: '10, 9, 2, 5, 3, 7, 101, 18', wide: true }],
+  parse(r) { return { a: ints(r.nums, 'Numbers', 1, 10, -99, 200) }; },
+  random() { return { nums: randList(rand(7, 10), 1, 20).join(', ') }; },
+  cam: { yaw: -.08, pitch: .16 }, pace: 2400,
+  code: `
+public int lengthOfLIS(int[] nums) {
+    int[] ends = new int[nums.length];    //@start
+    int len = 0;                          //@start
+    for (int v : nums) {
+        int l = 0, r = len;               //@find
+        while (l < r) {                   //@find
+            int mid = (l + r) / 2;        //@find
+            if (ends[mid] < v) l = mid + 1; //@find
+            else r = mid;                 //@find
+        }
+        ends[l] = v;                      //@put
+        if (l == len) len++;              //@longer
+    }
+    return len;                           //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, lo = Math.min(...a), hi = Math.max(...a), g = fit(n, 11, 1.25), H = (v) => .45 + ((v - lo) / Math.max(1, hi - lo)) * 1.3, ends = [], at = [], prev = []; let total = 0;
+    a.forEach((v, i) => { let k = 0; while (k < at.length && a[at[k]] < v) k++; prev[i] = k ? at[k - 1] : -1; at[k] = i; total = at.length; });
+    const row = new Set(); for (let i = at.at(-1); i >= 0; i = prev[i]) row.add(i);
+    const scene = (i, o = {}) => [...a.map((v, j) => Box(`v${j}`, X(j, n, g), 2.1, -.4, v, o.end ? (row.has(j) ? 'g' : 'n') : j === i ? 'y' : 'n', { w: g - .16, h: H(v), d: .6, top: false, o: o.end ? (row.has(j) ? 1 : .3) : j < i ? .35 : 1 })), ...times(total, (k) => Tile(`t${k}`, X(k, total, 1.4), .9, 1.25, .9, 'n', { t: `len ${k + 1}` })), ...ends.map((v, k) => Box(`e${k}`, X(k, total, 1.4), .1, .9, o.old !== undefined && k === o.at ? o.old : v, 'a', { w: 1.15, h: .7, d: .6, top: false, ...(k === o.at ? (o.old === undefined ? { tell: true, c: 'g' } : { tell: false }) : {}) })), o.at !== undefined && Link('go', `v${i}`, [X(o.at, total, 1.4), .85, .9], o.old === undefined ? 'g' : 'y', { bend: .3, flow: true, tell: true, t: o.old === undefined ? null : `${o.old} → ${a[i]}` })];
+    const name = (k, len) => (k === len ? tr('Append', 'Peeche jodo') : k);
+    S.push({ s: scene(-1), v: { numbers: n }, l: 'start', c: 'n', t: tr('In front: the smallest end for each length', 'Aage: har length ka sabse chhota end'), m: tr('Still empty. We go through the numbers once.', 'Abhi khaali. Numbers par ek baar chalte hain.') });
+    a.forEach((v, i) => { let k = 0; while (k < ends.length && ends[k] < v) k++; const len = ends.length, old = ends[k], same = old === v; ends[k] = v; const pick = (q) => (q === len ? 'Append' : `${ends.length > q ? (q === k && old !== undefined ? old : ends[q]) : ''}`); const wrong = [k > 0 ? k - 1 : null, k < len ? len : null, k + 1 < len ? k + 1 : null].filter((q) => q !== null).map(pick); S.push({ s: scene(i, { at: k, old }), v: { v, ends: ends.join(' '), len: ends.length }, l: old === undefined ? ['find', 'put', 'longer'] : ['find', 'put'], c: old === undefined ? 'g' : 'y', ...(i ? Pick(pick(k), ...wrong) : { ch: [] }), q: tr(`${v} comes. Which end does it replace, or is it appended?`, `${v} aaya. Kaunse end ko badlega, ya Append?`), t: old === undefined ? tr(`${v} goes behind: length ${ends.length}`, `${v} peeche juda: length ${ends.length}`) : same ? tr(`${v} is there already`, `${v} pehle se wahan hai`) : tr(`${v} replaces ${old}`, `${v} ne ${old} ko badla`), m: old === undefined ? (len ? tr(`It is larger than the last end ${ends[k - 1]}.`, `Yeh last end ${ends[k - 1]} se bada.`) : tr('The first row of length 1.', 'Length 1 ki pehli row.')) : same ? tr('Equal does not count as rising.', 'Same badhna nahi ginte.') : tr(`A row of length ${k + 1} can now end in ${v}: easier to extend.`, `Length ${k + 1} ki row ab ${v} par khatam ho sakti hai: badhana aasaan.`) }); });
+    S.push({ s: scene(n, { end: true }), v: { answer: ends.length }, l: 'done', c: 'g', t: tr(`Longest rising row: ${ends.length}`, `Sabse lambi badhti row: ${ends.length}`), m: tr(`One of them: ${[...row].sort((x, y) => x - y).map((j) => a[j]).join(', ')}.`, `Unme se ek: ${[...row].sort((x, y) => x - y).map((j) => a[j]).join(', ')}.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare with all before', 'Saare pichhle se compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, (a.length * (a.length - 1)) / 2) },
+  fast: { name: tr('Smallest ends + binary search', 'Chhote ends + binary search'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ a }) => Math.ceil(a.length * Math.log2(a.length + 1) / 1.5) },
+  why: tr('Each number looks for its place among sorted ends by halving.', 'Har number sorted ends mein apni jagah halving se dhoondta hai.'),
+});
+</script>
+</body>
+</html>

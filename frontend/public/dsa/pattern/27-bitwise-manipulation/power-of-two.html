@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Power of Two · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Power of Two', time: 'O(1)', space: 'O(1)',
+  problem: tr('Is n one of the numbers 1, 2, 4, 8, 16, …? Say it without a loop.', 'Kya n inme se hai: 1, 2, 4, 8, 16, …? Bina loop ke batao.'),
+  idea: {
+    title: tr('Exactly one lamp is on', 'Exactly ek lamp on'),
+    story: tr('In binary a power of two is a single lamp: 8 is 1000. Now take one away: 7 is 0111. The lamp goes out, and all lamps behind it go on. So 8 and 7 have no lamp in common, AND gives 0. If there were a second lamp further left, it would be untouched by minus 1. It would then be on in both, and AND would not be 0.', 'Binary mein power of two ek akela lamp hai: 8 hai 1000. Ab ek ghatao: 7 hai 0111. Lamp bujh gaya, aur peeche ke saare on. To 8 aur 7 mein koi common lamp nahi, AND deta hai 0. Agar left mein doosra lamp hota to minus 1 use chhuta hi nahi. Woh dono mein on rehta, aur AND 0 nahi hota.'),
+    map: [[tr('One lamp', 'Ek lamp'), '<b class="ta">n = 1000</b>'], [tr('Minus 1', 'Minus 1'), '<b class="ty">n − 1 = 0111</b>'], [tr('Nothing in common', 'Kuch common nahi'), '<b class="tg">n &amp; (n − 1) == 0</b>']],
+    trick: tr('n &amp; (n − 1) always removes the <b>lowest lamp</b>.', 'n &amp; (n − 1) hamesha <b>sabse neeche wala lamp</b> hatata hai.'),
+    when: [tr('Exactly one bit set?', 'Exactly ek bit on?'), tr('Remove the lowest 1', 'Sabse neeche wala 1 hatana')],
+    trap: tr('<b>0 and negative</b> numbers. 0 has no lamp at all, so check n &gt; 0 first.', '<b>0 aur negative</b> numbers. 0 mein koi lamp nahi, to pehle n &gt; 0 dekho.'),
+  },
+  legend: [['a', 'n'], ['y', 'n − 1'], ['g', tr('In both', 'Dono mein')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('What comes next?', 'Aage kya hoga?'),
+  inputs: [{ key: 'n', label: tr('n (−99 to 1023)', 'n (−99 se 1023)'), value: '16' }],
+  parse(r) { return { n: int(r.n, 'n', -99, 1023) }; },
+  random() { return { n: String(Math.random() < .5 ? 2 ** rand(0, 9) : rand(3, 200)) }; },
+  cam: { yaw: -.08, pitch: .22 }, pace: 2600,
+  code: `
+public boolean isPowerOfTwo(int n) {
+    return n > 0                          //@sign
+        && (n & (n - 1)) == 0;            //@minus,and
+}`,
+  run({ n }) {
+    const S = [], ok = n > 0 && (n & (n - 1)) === 0, yes = { ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]] };
+    if (n <= 0) {
+      const line = (o) => [Tile('ax', 0, 0, 11, .6, 'n', { y: .96 }), ...[-2, -1, 0, 1, 2, 4, 8].map((v, i) => Box(`x${v}`, X(i, 7, 1.5), 1, 0, v, v > 0 ? 'a' : 'n', { w: 1.1, h: .7, d: .6 })), Text('nn', X(n < 0 ? 0 : 2, 7, 1.5), 2.4, 0, `n = ${n}`, o ? 'r' : 'y', { size: .55 })];
+      S.push({ s: line(), v: { n }, l: 'sign', c: 'n', t: tr('The powers of two are all positive', 'Powers of two sab positive hain'), m: tr('1, 2, 4, 8 and so on. We check the sign first.', '1, 2, 4, 8 aur aage. Pehle sign dekhte hain.') });
+      S.push({ s: line(), v: { n, 'n > 0': false }, l: 'sign', c: 'r', ...yes, p: 1, q: tr('Is n larger than 0?', 'Kya n 0 se bada hai?'), t: tr(`${n} is not larger than 0`, `${n} 0 se bada nahi`), m: tr('So the second part is not even looked at.', 'To doosra part dekhna hi nahi padta.') });
+      S.push({ s: line(true), v: { answer: false }, l: 'sign', c: 'r', t: tr('false', 'Jawab: false'), m: n ? tr('No power of two is negative.', 'Koi power of two negative nahi.') : tr('0 AND anything is 0, so without the first check we would say true by mistake.', '0 AND kuch bhi 0 hai, to pehle check ke bina galti se true bolte.') }); return S;
+    }
+    const w = Math.max(3, n.toString(2).length), low = Math.log2(n & -n), and = n & (n - 1), g = fit(w, 8.4, 1.05);
+    const scene = (k, o = {}) => [...Bits('n', n, w, { y: 2.6, gap: g, tone: 'a', label: 'n', worth: true, draw: (p) => (p === o.low ? { told: 'y' } : {}) }), ...(k > 0 ? Bits('m', n - 1, w, { y: 1.5, gap: g, tone: 'y', label: 'n − 1', draw: () => (k === 1 ? { tell: true } : {}) }) : []), ...(k > 1 ? Bits('r', and, w, { y: .3, gap: g, tone: 'g', label: 'AND', draw: () => (k === 2 ? { tell: true } : {}) }) : [])];
+    const ones = bitsOf(n, w).filter(Boolean).length;
+    S.push({ s: scene(0), v: { n, binary: n.toString(2) }, l: 'sign', c: 'n', t: tr(`${n} in lamps, and larger than 0`, `${n} lamps mein, aur 0 se bada`), m: tr(`${ones} lamp${ones > 1 ? 's are' : ' is'} on. The computer cannot see that at a glance, so we use a trick.`, `${ones} lamp on. Computer ek nazar mein nahi dekh sakta, to trick lagate hain.`) });
+    S.push({ s: scene(1, { low }), v: { n, 'n − 1': n - 1 }, e: `${chip(n, 'a')} − 1 = ${chip(n - 1, 'y')}`, l: 'minus', c: 'y', ch: [[tr('Lowest lamp off, all right of it on', 'Sabse neeche wala off, uske right sab on')], [tr('All lamps flip', 'Saare lamps palte')]], p: 0, q: tr('We subtract 1. What happens to the lamps?', '1 ghatate hain. Lamps ka kya hota hai?'), t: tr(`Lamp ${2 ** low} goes off, those right of it go on`, `Lamp ${2 ** low} off, uske right wale on`), m: low ? tr('Like 1000 − 1 = 999 in the decimal system. Everything further left stays.', 'Jaise decimal mein 1000 − 1 = 999. Aur left mein sab waisa hi.') : tr('There is nothing right of it. Everything further left stays.', 'Uske right mein kuch nahi. Aur left mein sab waisa hi.') });
+    S.push({ s: scene(2), v: { AND: and }, e: `${chip(n, 'a')} ${op('AND')} ${chip(n - 1, 'y')} = ${chip(and, and ? 'r' : 'g')}`, l: 'and', c: and ? 'r' : 'g', ...yes, p: and ? 0 : 1, q: tr('Is there a lamp that is on in both rows?', 'Kya koi lamp dono rows mein on hai?'), t: and ? tr(`${and} is left over`, `${and} bacha`) : tr('No lamp in common: 0', 'Koi common lamp nahi: 0'), m: and ? tr('A lamp further left was not touched by minus 1, so it is on in both.', 'Aur left ka lamp minus 1 se nahi chhua, to dono mein on hai.') : tr('So there was only this one lamp.', 'To bas yahi ek lamp tha.') });
+    S.push({ s: scene(3), v: { answer: ok }, l: 'and', c: ok ? 'g' : 'r', t: ok ? tr(`true: ${n} is 2 to the power of ${low}`, `true: ${n} hai 2 ki power ${low}`) : tr(`false: ${n} has ${ones} lamps on`, `false: ${n} mein ${ones} lamps on`), m: tr('One minus, one AND, one comparison. No loop.', 'Ek minus, ek AND, ek compare. Koi loop nahi.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Halve it again and again', 'Baar baar aadha karo'), big: 'O(log n)', grow: (n) => Math.log2(n) + 1, count: ({ n }) => Math.max(1, (n > 0 ? Math.log2(n & -n) : 0) + 1) },
+  fast: { name: 'n & (n − 1)', big: 'O(1)', grow: () => 1, count: () => 1 },
+  why: tr('Both are fast. The trick itself is what you will need again, for example to count ones.', 'Dono fast. Yeh trick phir kaam aayegi, jaise ones ginne mein.'),
+});
+</script>
+</body>
+</html>

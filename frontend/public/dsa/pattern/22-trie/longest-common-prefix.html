@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Common Prefix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Common Prefix', time: 'O(n · L)', space: 'O(1)',
+  problem: tr('Which beginning do all the words have in common?', 'Saare words ki common shuruaat kya hai?'),
+  idea: {
+    title: tr('Walking side by side', 'Saath saath chalna'),
+    story: tr('Write the words below each other and look at the columns. Everybody walks in step: column 1, column 2, column 3. As long as all show the same letter, they walk together. In the first column where one word has another letter, or where a word is already over, the group breaks up. Everything before that is the answer.', 'Words ko ek ke neeche ek likho aur columns dekho. Sab ek saath chalte hain: column 1, column 2, column 3. Jab tak sabka letter same hai, saath chalte hain. Jis column mein kisi ka letter alag ho, ya koi word khatam ho jaye, group toot jata hai. Usse pehle ka sab answer hai.'),
+    map: [[tr('One column', 'Ek column'), '<b class="ty">i</b>'], [tr('A word is over', 'Word khatam'), '<b class="tr">i == s.length()</b>'], [tr('A different letter', 'Alag letter'), '<b class="tr">s.charAt(i) != c</b>']],
+    trick: tr('Compare <b>columns</b>, not whole words. Then you stop at the very first difference.', '<b>Columns</b> compare karo, poore words nahi. Pehle farak par hi ruk jaoge.'),
+    when: [tr('Common beginning of many texts', 'Kai texts ki common shuruaat'), tr('In a trie: walk while there is just one way', 'Trie mein: jab tak ek hi raasta ho chalo')],
+    trap: tr('a very <b>short or empty</b> word. It ends the prefix, too.', 'bahut <b>chhota ya khaali</b> word. Woh bhi prefix khatam karta hai.'),
+  },
+  legend: [['y', tr('This column', 'Yeh column')], ['g', tr('Common', 'Common')], ['r', tr('Breaks the group', 'Group todta hai')]],
+  badge: (i) => ['WORDS', i.a.length],
+  ask: tr('Do all words have the same letter in this column?', 'Is column mein saare words ka letter same hai?'),
+  choices: [['Same', tr('go on', 'aage chalo'), 'g'], ['Not the same', tr('stop', 'ruko'), 'r']],
+  inputs: [{ key: 'strs', label: tr('Words (1 to 6)', 'Words (1 se 6)'), value: 'flower, flow, flight, flour', wide: true }],
+  parse(r) { const a = r.strs.split(',').map((x) => (x.trim() ? letters(x, 'Word', 1, 11) : '')); if (a.length > 6) throw bad('Use at most 6 words.', 'Zyada se zyada 6 words.'); return { a }; },
+  random() { const p = ['inter', 'pre', 'under', 'auto', 'sun'][rand(0, 4)], e = shuffle(['view', 'net', 'act', 'val', 'est', 'mat', 'set', 'day']); return { strs: times(rand(3, 5), (i) => p.slice(0, i % 3 === 2 ? Math.max(2, p.length - 1) : p.length) + e[i]).join(', ') }; },
+  cam: { yaw: -.1, pitch: .72 }, pace: 2200,
+  code: `
+String longestCommonPrefix(String[] strs) {
+    String first = strs[0];                      //@init
+    for (int i = 0; i < first.length(); i++) {   //@col
+        char c = first.charAt(i);                //@col
+        for (String s : strs)                    //@check
+            if (i == s.length() || s.charAt(i) != c) //@check
+                return first.substring(0, i);    //@stop
+    }
+    return first;                                //@all
+}`,
+  run({ a }) {
+    const S = [], n = Math.max(1, ...a.map((x) => x.length)), size = Math.min(.95, 11 / n, 5.2 / a.length), B = Board(a.length, n, { size }); let k = 0, broke = null;
+    const at = (i) => a.findIndex((s) => i === s.length || s[i] !== a[0][i]);
+    const scene = (i, end) => [...a.flatMap((s, r) => [...times(n, (c) => (s[c] === undefined ? (c === s.length && c === i && at(i) === r ? B.box(`x${r}`, r, c, 'end', 'n', { h: .08, told: 'r' }) : null) : B.box(`c${r}_${c}`, r, c, s[c], c < k ? 'g' : c === i ? 'y' : 'n', { o: end && c >= k ? .35 : c <= i || i === undefined ? 1 : .6, ...(c === i && at(i) >= 0 && s[c] !== a[0][c] ? { told: 'r' } : {}) }))), s === '' && Text(`e${r}`, ...[B.at(r, 0)[0], .1, B.at(r, 0)[1]], '""', 'm', { size: .4 })]), i !== undefined && Tile('col', B.at(0, i)[0], 0, size + .04, a.length * size + .5, 'y')];
+    S.push({ s: scene(), v: { words: a.length }, l: 'init', c: 'n', t: tr('Look at the columns', 'Columns dekho'), m: tr('The first word is the guide. All others are compared with it.', 'Pehla word guide hai. Baaki sab usse compare hote hain.') });
+    for (let i = 0; i < a[0].length; i++) {
+      const b = at(i), ok = b < 0; S.push({ s: scene(i), v: { i, letter: a[0][i] }, l: ok ? ['col', 'check'] : ['col', 'check', 'stop'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`All have "${a[0][i]}"`, `Sabka "${a[0][i]}"`) : tr('The group breaks up', 'Group toot gaya'), m: ok ? tr(`"${a[0].slice(0, i + 1)}" is common to all words so far.`, `Ab tak "${a[0].slice(0, i + 1)}" sab mein common hai.`) : i === a[b].length ? tr(`"${a[b]}" is already over.`, `"${a[b]}" pehle hi khatam ho gaya.`) : tr(`"${a[b]}" has "${a[b][i]}" here, not "${a[0][i]}".`, `"${a[b]}" mein yahan "${a[b][i]}" hai, "${a[0][i]}" nahi.`) });
+      if (!ok) { broke = b; break; } k = i + 1;
+    }
+    S.push({ s: scene(undefined, true), v: { answer: a[0].slice(0, k) }, l: broke === null ? 'all' : 'stop', c: 'g', t: k ? tr(`"${a[0].slice(0, k)}"`, `"${a[0].slice(0, k)}"`) : tr('Nothing in common: ""', 'Kuch common nahi: ""'), m: broke === null ? tr('The first word itself is the beginning of all others.', 'Pehla word khud baaki sab ki shuruaat hai.') : tr('The columns behind it are not looked at any more.', 'Uske baad ke columns dekhe hi nahi jaate.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Test every prefix from long to short', 'Lambe se chhote har prefix test karo'), big: 'O(n · L²)', grow: (n) => 5 * n, count: ({ a }) => a.length * (a[0].length * (a[0].length + 1)) / 2 },
+  fast: { name: tr('Column by column', 'Column by column'), big: 'O(n · L)', grow: (n) => 2 * n, count: ({ a }, S) => a.length * Math.max(0, S.length - 2) },
+  why: tr('It ends at the first column that differs.', 'Pehle alag column par hi khatam.'),
+});
+</script>
+</body>
+</html>

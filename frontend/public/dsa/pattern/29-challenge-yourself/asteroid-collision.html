@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Asteroid Collision · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Asteroid Collision', time: 'O(n)', space: 'O(n)',
+  problem: tr('Asteroids fly in a line at the same speed: + to the right, − to the left. When two meet, the smaller one explodes, equal ones both. Who is left?', 'Asteroids line mein same speed se: + right, − left. Do milein to chhota phat jata hai, barabar to dono. Kaun bachega?'),
+  idea: {
+    title: tr('Only → ← can crash', 'Sirf → ← takra sakte hain'),
+    story: tr('Two that fly the same way never meet, and ← → fly apart. A crash needs one flying right and, behind it in the list, one flying left. So go from left to right and keep the survivors on a stack. A new one flying right just waits. A new one flying <b>left</b> must fight its way through: against the <b>last</b> waiting right-flyer first, then the one before, until it explodes or the way is free.', 'Same direction wale kabhi nahi milte, aur ← → door jate hain. Takkar ke liye ek right wala aur list mein uske baad ek left wala. To left se right chalo, bache hue stack par. Naya right wala bas wait karta hai. Naya <b>left</b> wala ladta hua aage: pehle <b>aakhri</b> right wale se, phir usse pehle wale se, jab tak phate ya raasta khaali.'),
+    map: [[tr('New one flies right', 'Naya right jata hai'), '<b class="ta">push</b>'], [tr('Left, top is smaller', 'Left, top chhota'), tr('<b class="tr">pop</b>, go on', '<b class="tr">pop</b>, aage')], [tr('Left, top is larger', 'Left, top bada'), tr('<b class="tr">new one is gone</b>', '<b class="tr">naya gaya</b>')]],
+    trick: tr('The nearest enemy is always the <b>top</b> of the stack.', 'Sabse paas ka dushman hamesha stack ka <b>top</b>.'),
+    when: [tr('New ones destroy older ones', 'Naya purane ko hataata hai'), tr('Only neighbours matter', 'Sirf padosi matter karte')],
+    trap: tr('stopping after <b>one</b> crash. A big one can break through many.', '<b>ek</b> takkar ke baad rukna. Bada kai ko tod sakta hai.'),
+  },
+  legend: [['a', tr('Flies right', 'Right jata')], ['b', tr('Flies left', 'Left jata')], ['r', tr('Explodes', 'Phat gaya')], ['g', tr('Survives', 'Bach gaya')]],
+  badge: (i) => ['N', i.a.length],
+  ask: tr('What happens?', 'Kya hoga?'),
+  choices: [[tr('No crash, it stays', 'Takkar nahi, rukta hai'), null, 'a'], [tr('The one before explodes', 'Pehle wala phatega'), null, 'b'], [tr('The new one explodes', 'Naya wala phatega'), null, 'r'], [tr('Both explode', 'Dono phatenge'), null, 'n']],
+  inputs: [{ key: 'asteroids', label: tr('Sizes with direction (2 to 9, not 0)', 'Size direction ke saath (2 se 9, 0 nahi)'), value: '3, 9, 5, -2, -7, 4, -9, 6', wide: true }],
+  parse(r) { const a = ints(r.asteroids, 'Asteroids', 2, 9, -1000, 1000); if (a.includes(0)) throw bad('An asteroid cannot have size 0.', 'Asteroid ka size 0 nahi ho sakta.'); return { a }; },
+  random() { return { asteroids: times(rand(6, 8), (i) => rand(1, 9) * (i && rand(0, 1) ? -1 : 1)).join(', ') }; },
+  cam: { yaw: -.12, pitch: .34 }, pace: 2300,
+  code: `
+public int[] asteroidCollision(int[] asteroids) {
+    Deque<Integer> live = new ArrayDeque<>(); //@start
+    for (int x : asteroids) {
+        boolean alive = true;
+        while (alive && x < 0 && !live.isEmpty() && live.peek() > 0) {
+            alive = live.peek() < -x;     //@crash
+            if (live.peek() <= -x) live.pop(); //@pop
+        }
+        if (alive) live.push(x);          //@push
+    }
+    int[] out = new int[live.size()];
+    for (int i = out.length - 1; i >= 0; i--)
+        out[i] = live.pop();              //@done
+    return out;                           //@done
+}`,
+  run({ a }) {
+    const T = Story(24), n = a.length, g = fit(n, 11.5, 1.4), live = [], dead = new Set(), big = Math.max(...a.map(Math.abs)), size = (i) => .5 + .55 * Math.sqrt(Math.abs(a[i]) / big) * Math.min(1, g);
+    const scene = (k, o = {}) => [...a.map((v, i) => { if (dead.has(i)) return null; const on = live.includes(i), up = i === k && !on, d = size(i), y = up ? 1.5 : 0, x = up && o.foe !== undefined ? X(o.foe, n, g) + g * .75 : X(i, n, g); return Ball(`v${i}`, x, y, on || up ? 0 : -2, Math.abs(v), o.end ? 'g' : v > 0 ? 'a' : 'b', { w: d, h: d, d, o: on || up || k < 0 ? 1 : .45, ...(o.boom?.includes(i) ? { told: 'r' } : {}) }); }), ...a.map((v, i) => { if (dead.has(i)) return null; const on = live.includes(i), up = i === k && !on, d = size(i), x = up && o.foe !== undefined ? X(o.foe, n, g) + g * .75 : X(i, n, g), y = (up ? 1.5 : 0) + d / 2, s = Math.sign(v), z = on || up ? 0 : -2; return Link(`w${i}`, [x + (s * d) / 2, y, z], [x + s * (d / 2 + .34), y, z], v > 0 ? 'a' : 'b', { o: on || up ? 1 : .4 }); }), Tile('live', 0, 0, n * g + .1, 1.35, 'n'), Text('lt', -(n * g) / 2 + .2, -.1, 1.5, 'SURVIVORS SO FAR', 'm', { size: .28, w: 2 }), ...[...dead].map((i) => Box(`x${i}`, X(i, n, g), 0, 2.9, Math.abs(a[i]), 'r', { w: g * .5, h: .16, d: .5, note: true, o: .5 }))];
+    T.S.push({ s: scene(-1), v: { n }, l: 'start', c: 'n', t: tr('Large ball = large asteroid', 'Bada ball = bada asteroid'), m: tr('The arrows show where each one flies.', 'Arrows dikhate hain kaun kahan jata hai.') });
+    a.forEach((v, k) => {
+      let alive = true, fights = 0;
+      while (alive) {
+        const top = live.at(-1), hit = v < 0 && live.length && a[top] > 0, kind = !hit ? 0 : a[top] < -v ? 1 : a[top] > -v ? 2 : 3, sc = scene(k, { foe: hit ? top : undefined, boom: kind === 1 ? [top] : kind === 2 ? [k] : kind === 3 ? [top, k] : [] }), f = fights, ts = hit ? a[top] : null, was = live.length;
+        T.add(() => ({ s: sc, v: { x: v, top: was ? a[top] : '–' }, l: kind ? (kind === 2 ? 'crash' : ['crash', 'pop']) : 'push', c: ['a', 'b', 'r', 'r'][kind], p: kind, q: v > 0 ? tr(`${v} flies to the right. What happens?`, `${v} right jata hai. Kya hoga?`) : hit ? tr(`${-v} flies left, ${ts} comes towards it. What happens?`, `${-v} left jata hai, saamne se ${ts}. Kya hoga?`) : tr(`${-v} flies left. What is in front of it?`, `${-v} left jata hai. Saamne kya hai?`), t: kind === 0 ? (v > 0 ? tr(`${v} flies right and waits`, `${v} right jata hai, wait karta hai`) : tr(`${-v} has a free way to the left`, `${-v} ke liye left mein raasta khaali`)) : kind === 1 ? tr(`${ts} explodes, ${-v} flies on`, `${ts} phata, ${-v} aage`) : kind === 2 ? tr(`${-v} explodes at ${ts}`, `${-v} ${ts} se takrakar phata`) : tr(`Both have ${ts}: both explode`, `Dono ${ts}: dono phate`), m: kind === 0 ? (v > 0 ? tr('It can only crash with one that comes later.', 'Yeh sirf baad mein aane wale se takra sakta hai.') : was ? tr('The last survivor also flies left. They never meet.', 'Aakhri bacha hua bhi left jata hai. Kabhi nahi milenge.') : f ? tr('It has broken through all of them.', 'Usne sabko tod diya.') : tr('Nobody is in front of it.', 'Uske saamne koi nahi.')) : kind === 1 ? tr('It is not over: the next one could be in the way.', 'Abhi khatam nahi: agla bhi raaste mein ho sakta hai.') : kind === 2 ? tr('The larger one keeps its full size.', 'Bade wale ka size kam nahi hota.') : tr('Nothing is left of the two.', 'Dono mein se kuch nahi bacha.') }));
+        if (kind === 0) { live.push(k); break; } fights++; if (kind !== 2) dead.add(live.pop()); if (kind !== 1) { dead.add(k); alive = false; }
+      }
+    });
+    T.skip(scene(n), 'push'); const out = live.map((i) => a[i]);
+    T.S.push({ s: scene(n, { end: true }), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: out.length ? tr(`${out.length} survive${out.length > 1 ? '' : 's'}`, `${out.length} bache`) : tr('Nobody is left', 'Koi nahi bacha'), m: tr('First all that fly left, then all that fly right. They can never meet again.', 'Pehle saare left wale, phir saare right wale. Ab kabhi nahi milenge.') });
+    return T.S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Find a crash, start again', 'Takkar dhoondo, phir shuru se'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a: { length: n } }) => (n * n) / 2 + n },
+  fast: { name: tr('Stack of survivors', 'Bache huon ka stack'), big: 'O(n)', grow: (n) => 2 * n, count({ a }) { const s = []; let c = 0; for (const v of a) { let on = true; while (on && v < 0 && s.length && s.at(-1) > 0) { c++; on = s.at(-1) < -v; if (s.at(-1) <= -v) s.pop(); } if (on) { s.push(v); c++; } } return c; } },
+  why: tr('Each asteroid is pushed once and explodes at most once.', 'Har asteroid ek baar push, aur zyada se zyada ek baar phatega.'),
+});
+</script>
+</body>
+</html>

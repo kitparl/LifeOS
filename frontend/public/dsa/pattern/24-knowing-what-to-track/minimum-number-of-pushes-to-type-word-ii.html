@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of Pushes to Type Word II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Number of Pushes to Type Word II', time: 'O(n)', space: 'O(1)',
+  problem: tr('Put the letters on 8 phone keys so that typing the word needs as few pushes as possible.', 'Letters ko phone ki 8 keys par aise rakho ki word likhne mein sabse kam push lagein.'),
+  idea: {
+    title: tr('Best seats for frequent guests', 'Roz ke guests ko best seats'),
+    story: tr('On an old phone the first letter of a key costs one push, the second letter two, the third three. There are 8 keys, so there are 8 cheap places with one push, then 8 with two, and so on. Who should get the cheap places? The letters that you type most often! So count the letters, sort them by how often they come, and hand out the places from the front.', 'Purane phone par key ka pehla letter ek push, doosra do, teesra teen. 8 keys hain, to 8 saste places ek push wale, phir 8 do push wale, aise hi aage. Saste places kisko? Jo letters sabse zyada type hote hain! To letters gino, ginti se sort karo, aur aage se places baanto.'),
+    map: [[tr('How often it is typed', 'Kitni baar type hota'), '<b class="ta">count</b>, sorted'], [tr('Price of place i', 'Place i ka price'), '<b class="ty">i / 8 + 1</b>'], [tr('Cost of a letter', 'Letter ka kharcha'), '<b class="tg">count · price</b>']],
+    trick: tr('Which key does not matter, only the <b>layer</b>: first eight, second eight, …', 'Kaunsi key matter nahi, sirf <b>layer</b>: pehle aath, doosre aath, …'),
+    when: [tr('Cheap places for frequent things', 'Zyada aane walon ko saste places'), tr('Greedy after counting', 'Ginne ke baad greedy')],
+    trap: tr('the alphabet order of a real phone <b>does not count</b> here. You choose freely.', 'asli phone ka ABC order yahan <b>nahi chalta</b>. Tum khud chunte ho.'),
+  },
+  legend: [['g', '1 push'], ['y', '2 pushes'], ['b', '3 pushes']],
+  badge: (i) => ['WORD', i.w],
+  ask: tr('How many pushes does this letter cost in total?', 'Is letter par total kitne push lagte hain?'),
+  inputs: [{ key: 'word', label: tr('Word (up to 24, at most 14 kinds)', 'Word (24 tak, max 14 kinds)'), value: 'aabbccddeeffgghhiiiiii', wide: true }],
+  parse(r) { const w = letters(r.word, 'Word', 1, 24); if (new Set(w).size > 14) throw bad('Use at most 14 different letters.', 'Zyada se zyada 14 alag letters.'); return { w }; },
+  random: () => ({ word: times(rand(14, 20), () => 'aaabbcdefghijk'[rand(0, 13)]).join('') }),
+  cam: { yaw: -.1, pitch: .85 }, pace: 1900,
+  code: `
+int minimumPushes(String word) {
+    int[] count = new int[26];                   //@count
+    for (char c : word.toCharArray()) count[c - 'a']++; //@count
+    Arrays.sort(count);                          //@sort
+    int pushes = 0;
+    for (int i = 0; i < 26; i++)                 //@place
+        pushes += count[25 - i] * (i / 8 + 1);   //@place
+    return pushes;                               //@done
+}`,
+  run({ w }) {
+    const S = [], L = [...countOf(w)].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), n = L.length, g = fit(n, 11.6, 1.05), sg = 1.55; let sum = 0; const key = (i) => [X(i % 4, 4, sg), 1 + Math.floor((i % 8) / 4) * 1.35];
+    const scene = (i, end) => { const upTo = i ?? (end ? n : 0); return [
+      ...L.map(([c, k], j) => j > (i ?? (end ? n : -1)) - (i === undefined ? 0 : 1) && j !== i ? Box(`q${c}`, X(j, n, g), 0, -1.9, `${c} ${k}`, 'n', { w: g - .12, h: .5, d: .6, top: false, note: true }) : j === i ? Box(`q${c}`, X(j, n, g), 0, -1.9, `${c} ${k}`, 'y', { w: g - .12, h: .6, d: .6, top: false, note: true }) : null),
+      ...times(8).map((k) => Box(`key${k}`, key(k)[0], 0, key(k)[1], '', 'n', { w: sg - .12, d: 1.2, h: .16, note: true })), ...times(8).map((k) => Text(`kn${k}`, key(k)[0] - .52, .18, key(k)[1] + .38, k + 2, 'm', { size: .28, w: .4 })),
+      ...L.slice(0, upTo).map(([c], j) => { const [x, z] = key(j), y = Math.floor(j / 8); return Box(`l${c}`, x - .1 + y * .5, .16, z - .08, c, 'gyb'[y] ?? 'p', { w: .46, d: .72, h: .2 }); }), i !== undefined && Box(`l${L[i][0]}`, key(i)[0] - .1 + Math.floor(i / 8) * .5, .16, key(i)[1] - .08, L[i][0], 'gyb'[Math.floor(i / 8)] ?? 'p', { w: .46, d: .72, h: .2, tell: true }), i !== undefined && Go('go', `q${L[i][0]}`, `l${L[i][0]}`, 'y'),
+      Text('sum', 4.9, .1, 1.7, `Σ ${sum}`, 'g', { size: .55, w: 1.6 }),
+    ]; };
+    S.push({ s: scene(), v: { kinds: n }, l: ['count', 'sort'], c: 'n', t: tr('Most frequent letters first', 'Sabse zyada wale letters pehle'), m: tr(`${L[0][0]} comes ${L[0][1]} times, so it chooses first.`, `${L[0][0]} ${L[0][1]} baar aata hai, to pehle chunta hai.`) });
+    L.forEach(([c, k], i) => { const p = Math.floor(i / 8) + 1, cost = k * p, s = scene(i); sum += cost; S.push({ s, v: { letter: c, place: i + 1, pushes: sum }, e: `${chip(k, 'a')} × ${chip(p, 'gyb'[p - 1] ?? 'p')} = ${chip(cost, 'g')}`, l: 'place', c: 'gyb'[p - 1] ?? 'p', ...Pick(cost, k * (p === 1 ? 2 : 1), cost + 1), t: tr(`${c}: ${k} × ${p} = ${cost}`, `Letter ${c}: ${k} × ${p} = ${cost}`), m: i === 8 ? tr('All first places are taken. From now on it costs two pushes.', 'Saari pehli jagah bhar gayi. Ab do push lagte hain.') : tr(`Key ${(i % 8) + 2}, place ${p} on it.`, `Key ${(i % 8) + 2}, us par jagah ${p}.`) }); });
+    S.push({ s: scene(undefined, true), v: { answer: sum }, l: 'done', c: 'g', t: tr(`${sum} pushes for ${w.length} letters`, `${w.length} letters ke ${sum} push`), m: n > 8 ? tr('Only the rarest letters have to sit in the second row.', 'Sirf sabse kam aane wale letters doosri layer mein.') : tr('With up to 8 kinds every letter costs only one push.', '8 kinds tak har letter sirf ek push.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all ways to fill the places', 'Saare tarike try'), big: 'O(26!)', grow: (n) => Math.min(1e9, 2 ** n), count: ({ w }) => Math.min(1e9, times(new Set(w).size).reduce((p, i) => p * (i + 1), 1)) },
+  fast: { name: tr('Count and sort', 'Gino aur sort karo'), big: 'O(n)', grow: (n) => n, count: ({ w }) => w.length + 26 },
+  why: tr('Sorting 26 numbers is a fixed cost.', '26 numbers sort karna fixed kharcha.'),
+});
+</script>
+</body>
+</html>

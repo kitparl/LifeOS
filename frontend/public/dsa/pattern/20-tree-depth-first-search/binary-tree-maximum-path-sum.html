@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Maximum Path Sum · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Maximum Path Sum', time: 'O(n)', space: 'O(h)',
+  problem: tr('Find the path (from any node to any node) with the largest sum.', 'Woh path dhoondo (kisi bhi node se kisi bhi node tak) jiska sum sabse bada ho.'),
+  idea: {
+    title: tr('Offers from below', 'Neeche se offers'),
+    story: tr('Each node is a shop, its value is the profit or the loss. A path is a line of shops. Every shop gets an offer from the left and one from the right: the best line that hangs there. A bad offer below zero is thrown away. Now the shop does two things. It checks the line that bends here: left + me + right. And it makes its own offer upwards, but only with the better side.', 'Har node ek shop hai, value uska profit ya loss. Path shops ki line hai. Har shop ko left aur right se ek offer milta hai: wahan ki best line. Zero se kam offer phenk do. Ab shop do kaam karti hai. Yahan mudne wali line dekhti hai: left + main + right. Aur upar apna offer deti hai, par sirf behtar side ke saath.'),
+    map: [[tr('Bad offers count 0', 'Bura offer 0 ginta hai'), '<b class="tr">max(0, best(child))</b>'], [tr('Line that bends here', 'Yahan mudne wali line'), '<b class="tg">left + val + right</b>'], [tr('Offer to the parent', 'Parent ko offer'), '<b class="ty">val + max(left, right)</b>']],
+    trick: tr('What you <b>record</b> (both sides) is not what you <b>return</b> (one side).', 'Jo <b>record</b> karte ho (dono side) woh nahi jo <b>return</b> karte ho (ek side).'),
+    when: [tr('Best path anywhere in a tree', 'Tree mein kahin bhi best path'), tr('Values may be negative', 'Values negative ho sakti hain'), tr('Children answer before the parent', 'Children parent se pehle answer dete hain')],
+    trap: tr('starting the record with <b>0</b>. If all values are negative, the answer is negative, too.', 'record <b>0</b> se shuru karna. Sab negative hon to answer bhi negative hai.'),
+  },
+  legend: [['y', tr('This shop', 'Yeh shop')], ['a', tr('Offer from the left', 'Left ka offer')], ['b', tr('Offer from the right', 'Right ka offer')], ['g', tr('Best path', 'Best path')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('What is the sum of the best path that bends at the yellow node?', 'Peele node par mudne wale best path ka sum kya hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '-10, 9, 20, null, -4, 15, 7' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -99, 999) }),
+  random: () => ({ root: randTree(rand(5, 8), -9, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2700,
+  code: `
+int best = Integer.MIN_VALUE;                    //@init
+
+int maxPathSum(TreeNode root) {
+    offer(root);
+    return best;                                 //@done
+}
+
+int offer(TreeNode node) {
+    if (node == null) return 0;
+    int left = Math.max(0, offer(node.left));    //@ask
+    int right = Math.max(0, offer(node.right));  //@ask
+    best = Math.max(best, left + node.val + right); //@best
+    return node.val + Math.max(left, right);     //@up
+}`,
+  run({ t }) {
+    const S = [], off = new Map(), line = new Map([[null, []]]); let best = -Infinity, path = [];
+    const scene = (now, A = [], B = [], end) => [
+      ...BinaryTree(t, (n) => { const on = end && path.includes(n); return [on ? 'g' : n === now ? 'y' : 'n', { note: true, o: end ? (on ? 1 : .4) : off.has(n) || n === now ? 1 : .55, ...(A.includes(n) ? { told: 'a' } : B.includes(n) ? { told: 'b' } : {}) }, !end && off.has(n) ? `↑ ${off.get(n)}` : '']; }, (n) => { const on = end && path.includes(n) && path.includes(n.up); return on ? ['g', { flow: true }] : ['m', A.includes(n) ? { told: 'a', flow: true } : B.includes(n) ? { told: 'b', flow: true } : {}]; }, 1.5),
+      Text('b', 0, .1, 2.2, `BEST SO FAR: ${best === -Infinity ? '–' : best}`, 'g', { size: .42, w: 3.4 }),
+    ];
+    S.push({ s: scene(), v: { best: '−∞' }, l: 'init', c: 'n', t: tr('Each node is a profit or a loss', 'Har node profit ya loss hai'), m: tr('The lowest shops speak first. They have nobody below them.', 'Sabse neeche ki shops pehle bolti hain. Unke neeche koi nahi.') });
+    const visit = (n) => {
+      if (!n) return 0; const l0 = visit(n.left), r0 = visit(n.right), l = Math.max(0, l0), r = Math.max(0, r0), sum = l + n.v + r, more = sum > best, up = n.v + Math.max(l, r), A = l ? line.get(n.left) : [], B = r ? line.get(n.right) : [], lost = [n.left && l0 <= 0 ? l0 : null, n.right && r0 <= 0 ? r0 : null].filter((v) => v != null);
+      S.push({ s: scene(n, A, B), v: { node: n.v, left: l, right: r, best: Math.max(best, sum) }, e: `${chip(l, 'a')} + ${chip(n.v, 'y')} + ${chip(r, 'b')} = ${chip(sum, more ? 'g' : 'n')}`, l: ['ask', 'best', 'up'], c: more ? 'g' : 'n', ...Pick(sum, l0 + n.v + r0 === sum ? up === sum ? sum + 2 : up : l0 + n.v + r0, sum - 1), t: more ? tr(`New record: ${sum}`, `Naya record: ${sum}`) : tr(`Bend at ${n.v}: ${sum}`, `${n.v} par mud kar: ${sum}`), m: lost.length ? tr(`The offer ${lost.join(' and ')} is thrown away: it would only cost. Upwards goes ${n.v} + ${Math.max(l, r)} = ${up}.`, `Offer ${lost.join(' aur ')} phenk diya: woh sirf nuksaan hai. Upar jata hai ${n.v} + ${Math.max(l, r)} = ${up}.`) : tr(`Upwards goes only the better side: ${n.v} + ${Math.max(l, r)} = ${up}.`, `Upar sirf behtar side jati hai: ${n.v} + ${Math.max(l, r)} = ${up}.`) });
+      if (more) { best = sum; path = [n, ...A, ...B]; } off.set(n, up); line.set(n, [n, ...(l >= r ? A : B)]); return up;
+    }; visit(t[0]); path.sort((a, b) => a.pos - b.pos);
+    S.push({ s: scene(null, [], [], true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The best path is worth ${best}`, `Best path ka sum ${best}`), m: path.length > 1 ? tr(`The green nodes: ${path.map((n) => n.v).join(', ')}.`, `Hare nodes: ${path.map((n) => n.v).join(', ')}.`) : tr('Here a single node is the best path.', 'Yahan akela ek node hi best path hai.') });
+    return S;
+  },
+  unit: tr('nodes asked', 'nodes se poocha'),
+  slow: { name: tr('Try each pair of nodes', 'Nodes ki har jodi try karo'), big: 'O(n²)', grow: (n) => n * n, count: ({ t }) => t.length * t.length },
+  fast: { name: tr('One offer per node', 'Har node ka ek offer'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Each node answers once, and one number is all the parent needs.', 'Har node ek baar answer deta hai, aur parent ko bas ek number chahiye.'),
+});
+</script>
+</body>
+</html>

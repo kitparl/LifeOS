@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frog Position After T Seconds · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Frog Position After T Seconds', time: 'O(n)', space: 'O(n)',
+  problem: tr('A frog starts at 1 and jumps each second to a random neighbour it has not visited. If there is none, it stays. How likely is it on the target after t seconds?', 'Mendhak 1 se shuru, har second random naye neighbour par koodta hai. Koi na ho to wahi rukta hai. t seconds baad target par hone ka chance?'),
+  idea: {
+    title: tr('Pour water down the tree', 'Tree mein paani daalo'),
+    story: tr('Pour one full glass of water in at node 1. Each second the water flows on and splits equally between the new neighbours. With two of them each gets half, with three a third. At a leaf the water collects and stays. How much is in the target after t seconds? That amount is the chance.', 'Node 1 par ek bhara glass paani daalo. Har second paani aage behta hai aur naye neighbours mein barabar bat-ta hai. Do hon to aadha aadha, teen hon to ek tihai. Leaf par paani jama hokar rukta hai. t seconds baad target mein kitna paani hai? Wahi chance hai.'),
+    map: [[tr('Water in a node', 'Node mein paani'), '<b class="ty">chance[v]</b>'], [tr('New neighbours', 'Naye neighbours'), '<b class="ta">exits</b>'], [tr('Each one gets', 'Har ek ko milta hai'), '<b class="tg">chance[v] / exits</b>']],
+    trick: tr('In a tree there is only one way to each node. So the chances <b>multiply</b> on the way and never add up.', 'Tree mein har node tak ek hi raasta. Isliye chances raaste mein <b>multiply</b> hote hain, kabhi judte nahi.'),
+    when: [tr('Chance of ending somewhere', 'Kahin pahunchne ka chance'), tr('Steps in a tree, round by round', 'Tree mein round by round steps')],
+    trap: tr('coming <b>too early</b>. If the target has other exits, the frog jumps on and is gone.', '<b>jaldi</b> pahunchna. Target se aage raaste hon to mendhak aage kood jata hai.'),
+  },
+  legend: [['y', tr('Frog may be here', 'Mendhak yahan ho sakta')], ['a', tr('Next jump', 'Agli chhalaang')], ['p', tr('Target', 'Target')]],
+  badge: (i) => ['SECONDS', i.t],
+  ask: tr('What chance does each of the next nodes get?', 'Agle har node ko kitna chance milta hai?'),
+  inputs: [{ key: 'n', label: tr('Nodes n (1 to 10)', 'Nodes n (1 se 10)'), value: '7' }, { key: 'edges', label: tr('Edges of the tree', 'Tree ki edges'), value: '1-2, 1-3, 1-7, 2-4, 2-6, 3-5' }, { key: 't', label: tr('Seconds t', 'Seconds t'), value: '2' }, { key: 'target', label: 'Target', value: '4' }],
+  parse(r) { const n = int(r.n, 'n', 1, 10), e = joins(r.edges, 'Edges', 0, 9, 1, n); if (e.length !== n - 1 || hops(near(times(n, (i) => i + 1), e), 1).size !== n) throw bad(`A tree with ${n} nodes needs ${n - 1} edges that connect everything.`, `${n} nodes ke tree mein ${n - 1} edges chahiye jo sab jodein.`); return { n, e, t: int(r.t, 't', 1, 50), g: int(r.target, 'Target', 1, n) }; },
+  random() { const n = rand(6, 9); return { n: String(n), edges: randNet(n, 0, 1).map((p) => p.join('-')).join(', '), t: String(rand(1, 4)), target: String(rand(2, n)) }; },
+  cam: { yaw: -.08, pitch: .7 }, pace: 2600,
+  code: `
+double frogPosition(int n, int[][] edges, int t, int target) {
+    List<List<Integer>> near = new ArrayList<>(); //@init
+    for (int i = 0; i <= n; i++) near.add(new ArrayList<>()); //@init
+    for (int[] e : edges) {                      //@init
+        near.get(e[0]).add(e[1]);                //@init
+        near.get(e[1]).add(e[0]);                //@init
+    }
+    return jump(near, 1, 0, t, target);          //@init
+}
+
+double jump(List<List<Integer>> near, int v, int from,
+            int time, int target) {
+    int exits = near.get(v).size() - (from == 0 ? 0 : 1); //@exits
+    if (time == 0 || exits == 0)                 //@stop
+        return v == target ? 1 : 0;              //@stop
+    if (v == target) return 0;                   //@early
+    double sum = 0;
+    for (int u : near.get(v)) if (u != from)     //@split
+        sum += jump(near, u, v, time - 1, target); //@split
+    return sum / exits;                          //@split
+}`,
+  run({ n, e, t, g }) {
+    const S = [], ids = times(n, (i) => i + 1), adj = near(ids, e), N = Net(ids, e, { depth: 5.2 }), chance = new Map([[1, 1]]), seen = new Set([1]); let here = [1], sec = 0;
+    const f = (d) => (d === 1 ? '1' : d === 0 ? '0' : `1/${d}`), scene = (now, next = []) => [
+      ...N.items((v) => { const on = here.includes(v); return [v === now || (now === undefined && on) ? 'y' : on ? 'y' : v === g ? 'p' : 'n', { o: on || next.includes(v) || !seen.has(v) || v === g ? 1 : .45, ...(next.includes(v) ? { told: 'a' } : {}) }]; }, (a, b) => [(a === now && next.includes(b)) || (b === now && next.includes(a)) ? 'y' : 'm']),
+      ...here.map((v) => Pin(`w${v}`, N.at(v)[0], .95, N.at(v)[1], f(chance.get(v)), v === now ? 'y' : 'a')), ...next.map((v) => Pin(`w${v}`, N.at(v)[0], .95, N.at(v)[1], f(chance.get(now) * next.length), 'g', { tell: true })), ...next.map((v) => Go(`g${v}`, `n${now}`, `n${v}`, 'g')),
+      Text('goal', N.at(g)[0], 0, N.at(g)[1] + .8, 'TARGET', 'p', { size: .3 }), Text('sec', 0, .1, 3.1, `SECOND ${sec} OF ${t}`, 'y', { size: .4, w: 2.4 }),
+    ];
+    S.push({ s: scene(), v: { second: 0, target: g }, l: 'init', c: 'n', t: tr('The frog sits on 1 for sure', 'Mendhak pakka 1 par hai'), m: tr(`Chance 1. We watch where it can be after ${t} second${t > 1 ? 's' : ''}.`, `Chance 1. Dekhte hain ${t} second baad kahan ho sakta hai.`) });
+    while (sec < t) {
+      const now = here, moves = now.map((v) => [v, adj[v].filter((u) => !seen.has(u))]); if (moves.every((q) => !q[1].length)) break;
+      const born = []; sec++;
+      for (const [v, next] of moves) {
+        if (!next.length) { born.push(v); continue; }
+        const d = chance.get(v) * next.length; S.push({ s: scene(v, next), v: { second: sec, node: v, exits: next.length }, e: `${chip(f(chance.get(v)), 'y')} ÷ ${chip(next.length, 'a')} = ${chip(f(d), 'g')}`, l: v === g ? ['exits', 'early'] : ['exits', 'split'], c: v === g ? 'r' : 'a', ...Pick(f(d), f(chance.get(v)) === f(d) ? f(d * 2) : f(chance.get(v)), f(d + 1), f(next.length)), t: tr(`From ${v}: ${next.length} new neighbour${next.length > 1 ? 's' : ''}`, `${v} se: ${next.length} naye neighbours`), m: v === g ? tr('This is the target, but the frog jumps on. It came too early.', 'Yeh target hai, par mendhak aage kood jata hai. Woh jaldi aa gaya.') : next.length === 1 ? tr(`Only one way, so ${next[0]} gets everything.`, `Ek hi raasta, to ${next[0]} ko sab milta hai.`) : tr(`Each one is equally likely: ${next.join(', ')} get ${f(d)} each.`, `Sab barabar: ${next.join(', ')} har ek ko ${f(d)}.`) });
+        next.forEach((u) => { chance.set(u, d); seen.add(u); born.push(u); }); here = [...here.filter((x) => x !== v), ...next];
+      }
+      here = born;
+    }
+    const early = sec < t; sec = t; const d = here.includes(g) ? chance.get(g) : 0, ans = d ? +(1 / d).toFixed(6) : 0;
+    S.push({ s: scene(), v: { answer: ans }, l: 'stop', c: d ? 'g' : 'r', t: d ? tr(`The chance is ${f(d)}`, `Chance ${f(d)} hai`) : tr('The chance is 0', 'Chance 0 hai'), m: d ? tr(`${early ? 'All jumps are over, so the frog stays where it is' : 'Time is over'}. ${d > 1 ? `1 ÷ ${d} = ${ans}` : 'It is there for sure'}.`, `${early ? 'Saari chhalaang khatam, mendhak wahi rukta hai' : 'Time khatam'}. ${d > 1 ? `1 ÷ ${d} = ${ans}` : 'Woh pakka wahin hai'}.`) : seen.has(g) ? tr(`The frog can be on ${g}, but not at this moment. It must jump on.`, `Mendhak ${g} par ho sakta hai, par is waqt nahi. Use aage koodna padta hai.`) : tr(`${t} second${t > 1 ? 's are' : ' is'} not enough to come to ${g}.`, `${g} tak pahunchne ke liye ${t} second kam hain.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Play many random games', 'Bahut saare random games khelo'), big: tr('never exact', 'kabhi exact nahi'), grow: (n) => 40 * n, count: ({ t, n }) => 1000 * Math.min(t, n) },
+  fast: { name: tr('Split the chance', 'Chance ko baanto'), big: 'O(n)', grow: (n) => n, count: ({ n }) => n },
+  why: tr('One walk over the tree gives the exact result.', 'Tree par ek walk exact result deti hai.'),
+});
+</script>
+</body>
+</html>

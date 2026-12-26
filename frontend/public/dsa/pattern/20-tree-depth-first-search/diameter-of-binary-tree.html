@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diameter of Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Diameter of Binary Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('How many edges has the longest path between any two nodes?', 'Kinhi do nodes ke beech sabse lambe path mein kitni edges hain?'),
+  idea: {
+    title: tr('Stretch both arms', 'Dono baahein failao'),
+    story: tr('Everybody in the tree can stretch two arms down, one to the left and one to the right. The span from hand to hand is a path. So each node says: my left arm is so long, my right arm is so long, together this is my span. The widest span of all is the answer. To the parent I report only my longer arm, because he can hold me by one hand only.', 'Tree mein har koi do baahein neeche faila sakta hai, ek left ek right. Ek haath se doosre tak ek path hai. Har node kehta hai: left baah itni, right itni, dono milkar mera failaav. Sabse bada failaav answer hai. Parent ko sirf lambi baah batao, kyunki woh mujhe ek hi haath se pakad sakta hai.'),
+    map: [[tr('Length of my arms', 'Meri baahon ki lambai'), '<b class="ta">left</b>, <b class="tb">right</b>'], [tr('My span', 'Mera failaav'), '<b class="tg">left + right</b>'], [tr('For the parent', 'Parent ke liye'), '<b class="ty">1 + max(left, right)</b>']],
+    trick: tr('It is the <b>depth</b> problem with one more line: look at left + right on the way.', 'Yeh <b>depth</b> wala problem hai, bas ek line zyada: raaste mein left + right dekho.'),
+    when: [tr('Longest path in a tree', 'Tree mein sabse lamba path'), tr('Best value at any node', 'Kisi bhi node par best value'), tr('Heights are needed anyway', 'Heights waise bhi chahiye')],
+    trap: tr('looking only at the <b>root</b>. The widest span can be deep inside one side.', 'sirf <b>root</b> ko dekhna. Sabse bada failaav ek side ke andar gehra ho sakta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Left arm', 'Left baah')], ['b', tr('Right arm', 'Right baah')], ['g', tr('Widest span', 'Sabse bada failaav')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('How wide is the span of the yellow node?', 'Peele node ka failaav kitna hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '1, 2, 3, 4, 5, null, null, 6, null, null, 7' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, -100, 100) }),
+  random: () => ({ root: randTree(rand(6, 9), 1, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+int best = 0;                                    //@init
+
+int diameterOfBinaryTree(TreeNode root) {
+    arm(root);
+    return best;                                 //@done
+}
+
+int arm(TreeNode node) {
+    if (node == null) return 0;                  //@none
+    int left = arm(node.left);                   //@ask
+    int right = arm(node.right);                 //@ask
+    best = Math.max(best, left + right);         //@span
+    return 1 + Math.max(left, right);            //@up
+}`,
+  run({ t }) {
+    const S = [], h = new Map(), down = new Map([[null, []]]); let best = 0, path = [t[0]];
+    const scene = (now, A = [], B = [], end) => [
+      ...BinaryTree(t, (n) => { const on = end && path.includes(n); return [on ? 'g' : n === now ? 'y' : 'n', { note: true, o: end ? (on ? 1 : .4) : h.has(n) || n === now ? 1 : .55, ...(A.includes(n) ? { told: 'a' } : B.includes(n) ? { told: 'b' } : {}) }, !end && h.has(n) ? `↑ ${h.get(n)}` : '']; }, (n) => { const on = end && path.includes(n) && path.includes(n.up); return on ? ['g', { flow: true }] : ['m', A.includes(n) ? { told: 'a', flow: true } : B.includes(n) ? { told: 'b', flow: true } : {}]; }, t.length > 11 ? 1 : 1.2),
+      Text('b', 0, .1, 2.2, `WIDEST: ${best}`, 'g', { size: .42, w: 2.6 }),
+    ];
+    S.push({ s: scene(), v: { best: 0 }, l: 'init', c: 'n', t: tr('Which node has the widest span?', 'Kis node ka failaav sabse bada hai?'), m: tr('The lowest nodes answer first. The number with ↑ is the arm they offer to the parent.', 'Sabse neeche wale pehle. ↑ wala number woh baah hai jo parent ko dete hain.') });
+    const visit = (n) => {
+      if (!n) return 0; const l = visit(n.left), r = visit(n.right), sum = l + r, more = sum > best, A = down.get(n.left), B = down.get(n.right);
+      S.push({ s: scene(n, A, B), v: { node: n.v, left: l, right: r, best: Math.max(best, sum) }, e: `${chip(l, 'a')} + ${chip(r, 'b')} = ${chip(sum, more ? 'g' : 'n')}`, l: sum ? ['ask', 'span', 'up'] : ['none', 'span', 'up'], c: more ? 'g' : 'n', ...Guess(sum, 1 + Math.max(l, r), Math.max(l, r)), t: more ? tr(`New record: ${sum}`, `Naya record: ${sum}`) : tr(`Span of ${n.v}: ${sum}`, `${n.v} ka failaav: ${sum}`), m: sum ? tr(`Arms of ${l} and ${r}. The parent gets 1 + ${Math.max(l, r)} = ${1 + Math.max(l, r)}.`, `${l} aur ${r} ki baahein. Parent ko 1 + ${Math.max(l, r)} = ${1 + Math.max(l, r)} milta hai.`) : tr('No arms here. The parent gets 1, the edge down to this node.', 'Yahan koi baah nahi. Parent ko 1 milta hai, is node tak ki edge.') });
+      if (more) { best = sum; path = [n, ...A, ...B]; } h.set(n, 1 + Math.max(l, r)); down.set(n, [n, ...(l >= r ? A : B)]); return h.get(n);
+    }; visit(t[0]); path.sort((a, b) => a.pos - b.pos); const root = path.includes(t[0]);
+    S.push({ s: scene(null, [], [], true), v: { answer: best }, l: 'done', c: 'g', t: tr(`The diameter is ${best}`, `Diameter ${best} hai`), m: root ? tr(`${best + 1} nodes on the path. This time it goes through the root.`, `Path par ${best + 1} nodes. Is baar root se jata hai.`) : tr(`${best + 1} nodes on the path, and the root is not one of them.`, `Path par ${best + 1} nodes, aur root unme nahi hai.`) });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Measure both depths again at each node', 'Har node par dono depth dobara naapo'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => t.reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Span on the way up', 'Upar jaate hue failaav'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('The arms are measured once and reused by the parent.', 'Baahein ek baar naapte hain, parent wahi use karta hai.'),
+});
+</script>
+</body>
+</html>

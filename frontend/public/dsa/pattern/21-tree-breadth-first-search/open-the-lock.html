@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Open the Lock · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Open the Lock', time: 'O(10⁴ · 8)', space: 'O(10⁴)',
+  problem: tr('A lock with four wheels stands at 0000. One move turns one wheel by one. Some codes jam it. What is the smallest number of moves to the target?', 'Chaar wheel wala lock 0000 par hai. Ek move mein ek wheel ek kadam ghoomta hai. Kuch codes par lock jam. Target tak kam se kam kitne moves?'),
+  idea: {
+    title: tr('Each code is a room with 8 doors', 'Har code 8 darwazon wala kamra hai'),
+    story: tr('Think of a huge house: each code is a room. From each room 8 doors lead on, because every one of the 4 wheels can turn up or down. Some rooms are traps. We look for the shortest way, so spread out like water: first all rooms one door away, then two doors. When the water reaches the target, the number of rounds is the answer.', 'Ek bada ghar socho: har code ek kamra. Har kamre se 8 darwaze, kyunki 4 wheels upar ya neeche ghoom sakte hain. Kuch kamre trap hain. Sabse chhota raasta chahiye, to paani ki tarah phailo: pehle ek darwaza door ke kamre, phir do. Paani target tak pahuncha to rounds ki ginti answer hai.'),
+    map: [[tr('A room', 'Kamra'), '<b class="ty">"0201"</b>'], [tr('Its 8 doors', 'Uske 8 darwaze'), '<b class="ta">±1 on 4 wheels</b>'], [tr('Traps and visited rooms', 'Trap aur dekhe kamre'), '<b class="tr">closed</b>']],
+    trick: tr('Put the traps into the <b>visited</b> set at the start. Then they need no extra rule.', 'Trap codes ko shuru mein hi <b>visited</b> set mein daalo. Phir alag rule nahi chahiye.'),
+    when: [tr('Fewest moves between two states', 'Do states ke beech sabse kam moves'), tr('Each state has a few next states', 'Har state ke kuch agle states')],
+    trap: tr('forgetting that <b>0000</b> itself can be a trap. Then the answer is −1.', 'bhoolna ki <b>0000</b> khud trap ho sakta hai. Phir answer −1.'),
+  },
+  legend: [['y', tr('The code now', 'Abhi ka code')], ['g', tr('Turn we take', 'Yeh ghumao')], ['r', tr('Would jam', 'Jam ho jayega')]],
+  badge: (i) => ['TARGET', i.g],
+  ask: tr('How many of the 8 turns would jam the lock?', '8 mein se kitne ghumao lock jam karenge?'),
+  inputs: [{ key: 'deadends', label: tr('Codes that jam (1 to 12)', 'Jam wale codes (1 se 12)'), value: '0201, 0101, 0102, 1212, 2002', wide: true }, { key: 'target', label: 'Target', value: '0202' }],
+  parse(r) { const d = r.deadends.split(',').map((x) => letters(x, 'Code', 4, 4, /^\d{4}$/)), g = letters(r.target, 'Target', 4, 4, /^\d{4}$/); if (d.length > 12) throw bad('Use at most 12 codes.', 'Zyada se zyada 12 codes.'); if (d.includes(g)) throw bad('The target must not be a code that jams.', 'Target jam wala code nahi hona chahiye.'); return { d, g }; },
+  random() { const g = times(4, () => [0, 0, 1, 2, 9, 8][rand(0, 5)]).join(''), t = g === '0000' ? '0011' : g, near4 = (c) => times(8, (k) => [...c].map((x, i) => (i === k >> 1 ? (+x + (k % 2 ? 1 : 9)) % 10 : x)).join('')), pool = shuffle([...near4('0000'), ...near4(t), ...near4(t).flatMap(near4)]).filter((x) => x !== t && x !== '0000'); return { deadends: [...new Set(pool)].slice(0, rand(3, 8)).join(', '), target: t }; },
+  cam: { yaw: -.12, pitch: .26 }, pace: 2600,
+  code: `
+int openLock(String[] deadends, String target) {
+    Set<String> closed = new HashSet<>(Arrays.asList(deadends)); //@init
+    if (!closed.add("0000")) return -1;          //@jam
+    Queue<String> queue = new ArrayDeque<>(List.of("0000")); //@init
+    for (int moves = 0; !queue.isEmpty(); moves++) { //@round
+        for (int i = queue.size(); i > 0; i--) { //@round
+            String code = queue.poll();          //@take
+            if (code.equals(target)) return moves; //@found
+            for (int k = 0; k < 4; k++)          //@turn
+                for (int by : new int[]{1, 9}) { //@turn
+                    char[] c = code.toCharArray(); //@turn
+                    c[k] = (char) ('0' + (c[k] - '0' + by) % 10); //@turn
+                    String next = new String(c); //@turn
+                    if (closed.add(next)) queue.add(next); //@add
+                }
+        }
+    }
+    return -1;                                   //@none
+}`,
+  run({ d, g }) {
+    const S = [], dead = new Set(d), turn = (c, k, by) => [...c].map((x, i) => (i === k ? (+x + by) % 10 : x)).join(''), from = { '0000': null }, ring = [['0000']], start = !dead.has('0000');
+    if (start) while (ring.at(-1).length && !(g in from)) { const next = []; for (const c of ring.at(-1)) for (let k = 0; k < 4; k++) for (const by of [1, 9]) { const q = turn(c, k, by); if (!dead.has(q) && !(q in from)) { from[q] = c; next.push(q); } } ring.push(next); }
+    const way = []; if (start && g in from) for (let c = g; c; c = from[c]) way.unshift(c);
+    const wheels = (c, next, end) => times(4).flatMap((k) => {
+      const x = (k - 1.5) * 1.35 - 1.9, up = turn(c, k, 1), down = turn(c, k, 9), look = (q) => (dead.has(q) ? { told: 'r' } : q === next ? { told: 'g' } : {});
+      return [Box(`w${k}`, x, 1.15, 0, c[k], end || 'y', { w: 1.05, h: 1, d: 1 }), !end && Box(`u${k}`, x, 2.3, 0, up[k], 'n', { w: .8, h: .65, d: .7, top: false, note: true, o: .85, ...look(up) }), !end && Box(`d${k}`, x, .3, 0, down[k], 'n', { w: .8, h: .65, d: .7, top: false, note: true, o: .85, ...look(down) })];
+    });
+    const most = Math.max(...ring.map((r) => r.length), 1), rows4 = Math.max(4, Math.min(ring.length, 12)), dh = 3.6 / rows4;
+    const scene = (c, k, next, end) => [
+      ...wheels(c, next, end), Text('wt', -1.9, 0, 1.4, end ? '' : `▲ +1   ▼ −1   CODE ${c}`, 'y', { size: .36, w: 3.4 }),
+      ...ring.slice(0, k + 1).slice(-12).map((r, i, all) => { const n = Math.max(0, ring.slice(0, k + 1).length - 12) + i; return Box(`r${n}`, 3.9, (all.length - 1 - i) * dh, 0, `${n}: ${r.length}`, n === k ? 'a' : 'n', { w: 1.5 + (r.length / most) * 2.2, h: dh - .06, d: .8, top: false, note: true }); }), Text('rt', 3.9, 0, 1.4, 'MOVES : NEW CODES', 'a', { size: .3, w: 2.6 }),
+    ];
+    if (!start) { S.push({ s: scene('0000', 0, null), v: { code: '0000' }, l: 'init', c: 'n', t: tr('The lock stands at 0000', 'Lock 0000 par hai'), m: tr('Is this code allowed at all?', 'Kya yeh code allowed bhi hai?') }); S.push({ s: scene('0000', 0, null, 'r'), v: { answer: -1 }, l: 'jam', c: 'r', t: tr('Jammed from the start: −1', 'Shuru se hi jam: −1'), m: tr('0000 is in the list of codes that jam.', '0000 jam wali list mein hai.') }); return S; }
+    S.push({ s: scene('0000', 0, null), v: { moves: 0, codes: 1 }, l: 'init', c: 'n', t: tr('Four wheels, 8 possible turns', 'Chaar wheels, 8 ghumao'), m: tr('Above and below each wheel you see the next digit. On the right we count the new codes per round.', 'Har wheel ke upar neeche agla digit hai. Right mein har round ke naye codes ki ginti.') });
+    const T = Story(14), line = way.length ? way : ['0000'];
+    line.forEach((c, k) => { if (c === g || (!way.length && k)) return; const next = way[k + 1], bad8 = times(8, (j) => turn(c, j >> 1, j % 2 ? 1 : 9)).filter((q) => dead.has(q)), wheel = next && [...c].findIndex((x, i) => x !== next[i]); T.add(() => ({ s: scene(c, k, next), v: { code: c, moves: k, codes: ring.slice(0, k + 1).reduce((s, r) => s + r.length, 0) }, l: ['round', 'take', 'turn', 'add'], c: next ? 'g' : 'r', ...Guess(bad8.length, bad8.length ? bad8.length - 1 : 3, bad8.length + 1), t: bad8.length ? tr(`${bad8.length} turn${bad8.length > 1 ? 's' : ''} would jam: ${bad8.slice(0, 3).join(', ')}${bad8.length > 3 ? '…' : ''}`, `${bad8.length} ghumao jam karenge: ${bad8.slice(0, 3).join(', ')}${bad8.length > 3 ? '…' : ''}`) : tr('No turn would jam here', 'Yahan koi ghumao jam nahi karta'), m: next ? tr(`This round finds ${ring[k + 1].length} new codes. On the shortest way, wheel ${wheel + 1} turns from ${c[wheel]} to ${next[wheel]}.`, `Is round mein ${ring[k + 1].length} naye codes. Sabse chhote raaste par wheel ${wheel + 1}: ${c[wheel]} se ${next[wheel]}.`) : tr(`From here ${ring[1].length} codes can be reached in one move.`, `Yahan se ek move mein ${ring[1].length} codes mil sakte hain.`) })); });
+    T.skip(scene(line.at(-2) ?? g, ring.length - 1, null), 'turn'); S.push(...T.S);
+    const all = Object.keys(from).length;
+    if (!way.length) S.push({ s: scene('0000', ring.length - 1, null, 'r'), v: { moves: ring.length - 2, codes: all }, l: 'none', ch: [], c: 'r', t: tr('No new codes any more', 'Ab koi naya code nahi'), m: tr(`We reached ${all} code${all > 1 ? 's' : ''}, but ${g} is not one of them. Codes that jam stand all around.`, `Hum ${all} codes tak pahunche, par ${g} unme nahi. Charon taraf jam wale codes hain.`) });
+    S.push({ s: scene(way.length ? g : '0000', ring.length - 1, null, way.length ? 'g' : 'r'), v: { answer: way.length ? way.length - 1 : -1 }, l: way.length ? 'found' : 'none', c: way.length ? 'g' : 'r', t: way.length ? tr(`Open after ${way.length - 1} moves`, `${way.length - 1} moves mein khula`) : tr('The answer is −1', 'Answer −1 hai'), m: way.length ? (way.length > 9 ? tr(`We went round by round through ${all} codes. No shorter way exists.`, `Round by round ${all} codes dekhe. Isse chhota raasta nahi.`) : tr(`The way: ${way.join(' → ')}.`, `Raasta: ${way.join(' → ')}.`)) : tr('The target cannot be reached.', 'Target tak nahi ja sakte.') });
+    return S;
+  },
+  unit: tr('codes visited', 'codes dekhe'),
+  slow: { name: tr('Try all ways one by one', 'Saare raaste ek ek karke'), big: 'O(8ᵏ)', grow: (n) => 1.6 ** n, count: (_, S) => Math.min(1e9, 8 ** Math.max(1, S.length - 2)) },
+  fast: { name: tr('Spread out in rounds', 'Rounds mein phailo'), big: 'O(10⁴)', grow: (n) => 8 * n, count: (_, S) => Math.max(1, ...S.map((q) => q.v.codes || 0)) },
+  why: tr('There are only 10,000 codes, and each one is visited at most once.', 'Sirf 10,000 codes hain, aur har ek zyada se zyada ek baar.'),
+});
+</script>
+</body>
+</html>

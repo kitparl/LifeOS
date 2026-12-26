@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Hills and Valleys in an Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Hills and Valleys in an Array', time: 'O(n)', space: 'O(1)',
+  problem: tr('How many hills and valleys does this landscape have? A flat top counts as one hill.', 'Is landscape mein kitne pahaad aur ghaatiyan? Flat top ek hi pahaad ginta hai.'),
+  idea: {
+    title: tr('Feel it with your feet', 'Pairon se mehsoos karo'),
+    story: tr('Hike through the landscape with closed eyes. You only feel three things: up, down or flat. If you went up and now go down, you just crossed a hill. If you went down and now go up, you were in a valley. Flat parts tell you nothing, so ignore them and keep the last real direction in mind. Each change of direction is exactly one hill or one valley.', 'Aankh band karke landscape mein chalo. Sirf teen cheezein mehsoos hoti hain: upar, neeche ya flat. Upar gaye the aur ab neeche, to abhi pahaad paar kiya. Neeche gaye the aur ab upar, to ghaati thi. Flat kuch nahi batata, ignore karo aur pichli asli direction yaad rakho. Har direction change ek pahaad ya ek ghaati.'),
+    map: [[tr('Last real direction', 'Pichli asli direction'), '<b class="ta">last</b> (+1, −1, 0)'], [tr('Flat', 'Flat'), tr('<b class="tp">skip</b>', '<b class="tp">chhodo</b>')], [tr('Direction changes', 'Direction badli'), '<b class="tg">count++</b>']],
+    trick: tr('Skip <b>equal neighbours</b>. Then a wide hill is as easy as a sharp one.', '<b>Same padosi</b> chhodo. Phir chauda pahaad bhi nukeele jitna aasan.'),
+    when: [tr('Count turns, peaks, valleys', 'Mod, peaks, ghaati ginna'), tr('Equal neighbours in the way', 'Same padosi beech mein')],
+    trap: tr('the start and the end never count: they have only <b>one side</b>.', 'start aur end kabhi nahi ginte: unki sirf <b>ek side</b> hai.'),
+  },
+  legend: [['g', tr('Hill', 'Pahaad')], ['b', tr('Valley', 'Ghaati')], ['y', tr('Step now', 'Yeh step')]],
+  badge: (i) => ['PLACES', i.a.length],
+  ask: tr('What do we find at this step?', 'Is step par kya milta hai?'),
+  choices: [['Hill', tr('up, then down', 'upar, phir neeche'), 'g'], ['Valley', tr('down, then up', 'neeche, phir upar'), 'b'], ['Nothing', '', 'n']],
+  inputs: [{ key: 'nums', label: tr('Heights (3 to 14)', 'Heights (3 se 14)'), value: '2, 4, 1, 1, 6, 5, 5, 7' }],
+  parse: (r) => ({ a: ints(r.nums, 'Heights', 3, 14, 1, 100) }),
+  random: () => ({ nums: randList(rand(7, 10), 1, 6).join(', ') }),
+  cam: { yaw: -.12, pitch: .32 }, pace: 1900,
+  code: `
+int countHillValley(int[] nums) {
+    int last = 0, count = 0;                     //@init
+    for (int i = 1; i < nums.length; i++) {
+        int dir = Integer.compare(nums[i], nums[i - 1]); //@feel
+        if (dir == 0) continue;                  //@flat
+        if (last != 0 && dir != last) count++;   //@turn
+        last = dir;                              //@keep
+    }
+    return count;                                //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.2), top = Math.max(...a), H = (v) => .5 + (v / top) * 2, found = {}; let last = 0, count = 0;
+    const scene = (i, hit) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 0, 0, v, found[j] || (j === i ? 'y' : 'n'), { w: g - .06, h: H(v), d: 1, top: false, o: i !== undefined && j > i ? .5 : 1, ...(hit && hit[0].includes(j) ? { told: hit[1] } : {}) })),
+      i !== undefined && Link('st', [X(i - 1, n, g), H(a[i - 1]) + .15, 0], [X(i, n, g), H(a[i]) + .15, 0], a[i] > a[i - 1] ? 'a' : a[i] < a[i - 1] ? 'r' : 'm', { bend: .25 }), i !== undefined && Text('dir', 0, 0, 1.7, `LAST ${last > 0 ? '↗' : last < 0 ? '↘' : '–'}   NOW ${a[i] > a[i - 1] ? '↗' : a[i] < a[i - 1] ? '↘' : '→'}`, 'm', { size: .42, w: 3.5 }), Text('c', -4.6, 2.9, 0, `COUNT ${count}`, 'g', { size: .4, w: 2 }),
+    ];
+    S.push({ s: scene(), v: { count: 0 }, l: 'init', c: 'n', t: tr('We start on the left', 'Left se shuru'), m: tr('No direction yet.', 'Abhi koi direction nahi.') });
+    for (let i = 1; i < n; i++) { const d = Math.sign(a[i] - a[i - 1]), turn = d && last && d !== last; let part = [], tone = 'n'; if (turn) { let j = i - 1; while (j >= 0 && a[j] === a[i - 1]) part.push(j--); tone = last > 0 ? 'g' : 'b'; } const s = scene(i, turn ? [part, tone] : null); if (turn) { count++; part.forEach((j) => { found[j] = tone; }); } S.push({ s, v: { i, direction: d > 0 ? 'up' : d < 0 ? 'down' : 'flat', count }, l: !d ? ['feel', 'flat'] : ['feel', 'turn', 'keep'], c: turn ? tone : 'n', p: turn ? (last > 0 ? 0 : 1) : 2, t: turn ? (last > 0 ? tr(`A hill of height ${a[i - 1]}`, `Pahaad, height ${a[i - 1]}`) : tr(`A valley of height ${a[i - 1]}`, `Ghaati, height ${a[i - 1]}`)) : !d ? tr('Flat: nothing changes', 'Flat: kuch nahi badla') : tr(`${last ? 'Still' : 'First direction:'} ${d > 0 ? 'up' : 'down'}`, `${last ? 'Abhi bhi' : 'Pehli direction:'} ${d > 0 ? 'upar' : 'neeche'}`), m: turn ? tr(`${part.length > 1 ? `${part.length} equal places are one ${last > 0 ? 'hill' : 'valley'}.` : `We went ${last > 0 ? 'up, now down' : 'down, now up'}.`}`, `${part.length > 1 ? `${part.length} same jagah milkar ek ${last > 0 ? 'pahaad' : 'ghaati'}.` : `${last > 0 ? 'Upar gaye the, ab neeche' : 'Neeche gaye the, ab upar'}.`}`) : !d ? tr('We keep the last direction in mind.', 'Pichli direction yaad rakhte hain.') : tr('No turn, so neither hill nor valley.', 'Koi mod nahi, to na pahaad na ghaati.') }); if (d) last = d; }
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: count ? 'g' : 'r', t: tr(`${count} hill${count === 1 ? '' : 's'} and valleys`, `${count} pahaad aur ghaati`), m: count ? tr('Each turn was counted once.', 'Har mod ek baar gina.') : tr('It never turned.', 'Kabhi mod nahi aaya.') });
+    return S;
+  },
+  unit: tr('places looked at', 'jagah dekhi'),
+  slow: { name: tr('Search both neighbours for each', 'Har ek ke dono padosi dhoondo'), big: 'O(n²)', grow: (n) => (n * n) / 3, count: ({ a }) => a.reduce((s, v, i) => { let l = i - 1, r = i + 1; while (l >= 0 && a[l] === v) l--; while (r < a.length && a[r] === v) r++; return s + (i - l) + (r - i); }, 0) },
+  fast: { name: tr('Remember the direction', 'Direction yaad rakho'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length - 1 },
+  why: tr('Without flat parts both are the same. On a long flat part the first is slow.', 'Flat na ho to dono same. Lambe flat par pehla slow.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Implement Trie · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Implement Trie', time: 'O(L)', space: 'O(letters)',
+  problem: tr('Store words so that "is this word in it?" and "does any word start like this?" are both fast.', 'Words aise rakho ki "yeh word hai?" aur "koi word aise shuru hota hai?" dono fast hon.'),
+  idea: {
+    title: tr('Paths in the snow', 'Barf mein raaste'),
+    story: tr('Each word is a walk through fresh snow, one step per letter. "car" makes three steps. "cat" uses the same first two steps, then turns off. At the end of each word you put up a flag: a word ends here. To look for a word, follow its steps. No footprint? Then no word starts like that. Footprints but no flag? Then it is only the beginning of a longer word.', 'Har word taazi barf mein ek walk hai, har letter ek kadam. "car" teen kadam. "cat" pehle do wahi kadam leta hai, phir mudta hai. Word ke end par jhanda lagao: word yahan khatam. Word dhoondna ho to kadam follow karo. Nishaan nahi? To koi word aise shuru nahi hota. Nishaan hai par jhanda nahi? To yeh sirf lambe word ki shuruaat hai.'),
+    map: [[tr('One step per letter', 'Har letter ek kadam'), '<b class="ta">next[c - \'a\']</b>'], [tr('The flag', 'Jhanda'), '<b class="tg">end = true</b>'], [tr('Only a beginning', 'Sirf shuruaat'), '<b class="ty">startsWith</b>']],
+    trick: tr('search and startsWith do the <b>same walk</b>. They differ only in the question about the flag.', 'search aur startsWith ka <b>walk same</b> hai. Farak sirf jhande ke sawal ka.'),
+    when: [tr('Many words, many prefix questions', 'Bahut words, bahut prefix sawal'), tr('Autocomplete', 'Autocomplete'), tr('Words share their beginnings', 'Words ki shuruaat common hai')],
+    trap: tr('saying "found" because the walk worked. Without the <b>flag</b> it is only a beginning.', 'walk ho gaya to "mil gaya" bolna. <b>Jhande</b> ke bina woh sirf shuruaat hai.'),
+  },
+  legend: [['y', tr('This walk', 'Yeh walk')], ['g', tr('New step', 'Naya kadam')], ['a', tr('Cube: a word ends', 'Cube: word khatam')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('What is the answer of this call?', 'Is call ka answer kya hai?'),
+  choices: [['true', '', 'g'], ['false', '', 'r']],
+  inputs: [{ key: 'ops', label: tr('Calls: insert, search, startsWith (up to 10)', 'Calls: insert, search, startsWith (10 tak)'), value: 'insert car, insert cat, insert card, search ca, startsWith ca, search card, insert dog, search dot, startsWith do' }],
+  parse(r) { const w = [(v) => letters(v, 'Word', 1, 7)], q = calls(r.ops, 10, { insert: w, search: w, startsWith: w }); if (new Set(q.filter(([o]) => o === 'insert').map((x) => x[1])).size > 7) throw bad('Insert at most 7 words.', 'Zyada se zyada 7 words insert karo.'); return { q }; },
+  random() { const pool = shuffle('car cat card care cab dog dot door do bat bad cart'.split(' ')), out = [`insert ${pool[0]}`, `insert ${pool[1]}`], put = [pool[0], pool[1]]; times(6, (i) => { const k = Math.random(), w = put[rand(0, put.length - 1)]; if (k < .35 && put.length < 5) { put.push(pool[put.length]); out.push(`insert ${put.at(-1)}`); } else if (k < .7) out.push(`search ${Math.random() < .5 ? w : pool[rand(5, 9)]}`); else out.push(`startsWith ${Math.random() < .7 ? w.slice(0, rand(1, 2)) : pool[rand(5, 9)]}`); }); return { ops: out.join(', ') }; },
+  cam: { yaw: -.07, pitch: .34 }, pace: 2600,
+  code: `
+class Trie {
+    static class Node {
+        Node[] next = new Node[26];              //@init
+        boolean end;                             //@init
+    }
+    Node root = new Node();                      //@init
+
+    public void insert(String word) {
+        Node node = root;                        //@insert
+        for (char c : word.toCharArray()) {      //@insert
+            if (node.next[c - 'a'] == null)      //@new
+                node.next[c - 'a'] = new Node(); //@new
+            node = node.next[c - 'a'];           //@insert
+        }
+        node.end = true;                         //@flag
+    }
+    public boolean search(String word) {
+        Node node = walk(word);                  //@search
+        return node != null && node.end;         //@search
+    }
+    public boolean startsWith(String prefix) {
+        return walk(prefix) != null;             //@starts
+    }
+    private Node walk(String s) {
+        Node node = root;                        //@walk
+        for (char c : s.toCharArray()) {         //@walk
+            node = node.next[c - 'a'];           //@walk
+            if (node == null) return null;       //@walk
+        }
+        return node;                             //@walk
+    }
+}`,
+  run({ q }) {
+    const S = [], words = [...new Set(q.filter(([o]) => o === 'insert').map((x) => x[1]))], made = new Set(['']), ends = new Set(), res = [];
+    const scene = (w = null, neu = []) => { const on = w === null ? [] : times(w.length + 1, (i) => w.slice(0, i)), stop = w === null ? -1 : on.findIndex((p) => !made.has(p) && !neu.includes(p)); return [
+      ...Trie(words, (p) => { const hot = on.includes(p), fresh = neu.includes(p); return made.has(p) || fresh ? [fresh ? 'g' : hot ? 'y' : 'n', { end: ends.has(p) || (fresh && p === w), o: w !== null && !hot ? .55 : 1, ...(fresh ? { tell: true } : {}), ...(!fresh && ends.has(p) && !hot ? { c: 'a' } : {}) }, null] : null; }, { edge: (p) => [neu.includes(p) ? 'g' : on.includes(p) ? 'y' : 'm', { flow: on.includes(p), tell: neu.includes(p) }], y: .9, high: 3.9 }).map((b) => (b && b.k === 'box' && b.c === 'n' ? { ...b, c: 'a' } : b)),
+      ...(w === null ? [] : Chars('w', w, (c, i) => [stop > 0 && i >= stop - 1 ? 'n' : 'y', stop > 0 && i === stop - 1 ? { told: 'r' } : {}], { z: 1.2, gap: .8, h: .5, top: false })), ...Replies(res),
+    ]; };
+    S.push({ s: scene(), v: { words: 0 }, l: 'init', c: 'n', t: tr('Only the root, no letters yet', 'Sirf root, koi letter nahi'), m: tr('Each node stands for one beginning. A cube means that a word ends here.', 'Har node ek shuruaat hai. Cube matlab yahan word khatam hota hai.') });
+    for (const [o, w] of q) {
+      const all = times(w.length, (i) => w.slice(0, i + 1)), miss = all.filter((p) => !made.has(p)), here = !miss.length, call = `${o}("${w}")`;
+      if (o === 'insert') {
+        S.push({ s: scene(w, miss), v: { call, new: miss.length }, l: miss.length ? ['insert', 'new', 'flag'] : ['insert', 'flag'], c: 'g', ...Guess(miss.length, w.length, miss.length - 1), q: tr(`How many new nodes does "${w}" need?`, `"${w}" ko kitne naye nodes chahiye?`), t: miss.length ? tr(`"${w}" adds ${miss.length} node${miss.length > 1 ? 's' : ''}`, `"${w}" ${miss.length} node jodta hai`) : tr(`"${w}" needs no new node`, `"${w}" ko naya node nahi chahiye`), m: miss.length === w.length ? tr('No word began like this before. The last node gets the flag.', 'Aise koi word shuru nahi hua tha. Aakhri node ko jhanda.') : miss.length ? tr(`The way "${all[w.length - miss.length - 1]}" was already there. The last node gets the flag.`, `"${all[w.length - miss.length - 1]}" ka raasta pehle se tha. Aakhri node ko jhanda.`) : tr('The whole way exists. Only the flag is set.', 'Poora raasta hai. Bas jhanda lagta hai.') });
+        miss.forEach((p) => made.add(p)); ends.add(w); continue;
+      }
+      const r = here && (o === 'startsWith' || ends.has(w));
+      S.push({ s: scene(w), v: { call, result: r }, l: ['walk', o === 'search' ? 'search' : 'starts'], c: r ? 'g' : 'r', p: r ? 0 : 1, t: tr(`${call} is ${r}`, `${call} = ${r}`), m: !here ? tr(`After "${miss[0].slice(0, -1)}" there is no way with the letter "${miss[0].at(-1)}".`, `"${miss[0].slice(0, -1)}" ke baad letter "${miss[0].at(-1)}" ka raasta nahi.`) : o === 'startsWith' ? tr('The walk works to the end. That is all we need here.', 'Walk end tak chalta hai. Yahan itna hi chahiye.') : r ? tr('The walk works, and there is a flag at the end.', 'Walk chalta hai, aur end par jhanda hai.') : tr('The walk works, but no flag at the end. It is only the beginning of a word.', 'Walk chalta hai, par end par jhanda nahi. Sirf word ki shuruaat hai.') }); res.push(r);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Common beginnings are stored once', 'Common shuruaat ek baar store'), m: tr(`${ends.size} word${ends.size === 1 ? '' : 's'}, ${made.size - 1} nodes. ${[...ends].reduce((s, w) => s + w.length, 0)} letters were typed in.`, `${ends.size} words, ${made.size - 1} nodes. ${[...ends].reduce((s, w) => s + w.length, 0)} letters daale the.`) });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Go through the list of words', 'Words ki list mein dhoondo'), big: 'O(n · L)', grow: (n) => n * 5, count({ q }) { const ws = []; let k = 0; q.forEach(([o, w]) => { if (o === 'insert') { ws.push(w); k += w.length; } else k += ws.reduce((s, x) => s + Math.min(x.length, w.length), 0); }); return k; } },
+  fast: { name: tr('Follow the way in the trie', 'Trie mein raasta follow karo'), big: 'O(L)', grow: () => 5, count: ({ q }) => q.reduce((s, [, w]) => s + w.length, 0) },
+  why: tr('The cost depends only on the length of the word, not on how many words are stored.', 'Cost sirf word ki length par hai, kitne words stored hain us par nahi.'),
+});
+</script>
+</body>
+</html>

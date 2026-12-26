@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Divide Array Into Increasing Sequences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Divide Array Into Increasing Sequences', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can you split the sorted list into rows that only go up, each with at least k numbers?', 'Kya sorted list ko sirf badhti rows mein baant sakte ho, har row mein kam se kam k numbers?'),
+  idea: {
+    title: tr('Twins cannot sit in the same row', 'Twins ek row mein nahi baith sakte'),
+    story: tr('A row must go up strictly, so two equal numbers can never be in the same row. If the 6 comes three times, you need at least three rows. The number that comes most often decides: m times means m rows. And each of these rows needs k numbers. So you need at least m · k numbers. If you have so many, deal them out like cards, one row after the other, and everything fits.', 'Row strictly badhni chahiye, to do same numbers ek row mein nahi. 6 teen baar ho to kam se kam teen rows. Sabse zyada aane wala number decide karta hai: m baar matlab m rows. Aur har row ko k numbers chahiye. To kam se kam m · k numbers. Itne hain to cards ki tarah baanto, ek ke baad ek row, sab fit.'),
+    map: [[tr('Same number in a row', 'Lagataar same number'), '<b class="ty">run++</b>'], [tr('Rows needed', 'Kitni rows'), '<b class="ta">most</b>'], [tr('Enough numbers?', 'Numbers kaafi?'), '<b class="tg">most · k ≤ n</b>']],
+    trick: tr('You do not have to <b>build</b> the rows. One count answers the question.', 'Rows <b>banani</b> nahi hain. Ek ginti answer de deti hai.'),
+    when: [tr('Split into rows without repeats', 'Bina repeat ki rows mein baantna'), tr('The most frequent one is the bottleneck', 'Sabse zyada wala bottleneck')],
+    trap: tr('more rows than needed never help: each row costs <b>k more numbers</b>.', 'zaroorat se zyada rows kabhi fayda nahi: har row <b>k aur numbers</b> maangti hai.'),
+  },
+  legend: [['y', tr('Same run', 'Same run')], ['a', tr('Longest run', 'Sabse lamba run')], ['g', tr('Dealt out', 'Baant diya')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('How many equal numbers in a row now?', 'Ab lagataar kitne same numbers?'),
+  inputs: [{ key: 'nums', label: tr('Sorted numbers (up to 14)', 'Sorted numbers (14 tak)'), value: '1, 2, 2, 3, 3, 4, 4' }, { key: 'k', label: 'k', value: '3' }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 14, 1, 1000); sorted(a, 'Numbers'); return { a, k: int(r.k, 'k', 1, a.length) }; },
+  random() { const a = randList(rand(7, 11), 1, 6).sort((x, y) => x - y); return { nums: a.join(', '), k: String(rand(2, 4)) }; },
+  cam: { yaw: -.08, pitch: .5 }, pace: 1900,
+  code: `
+boolean canDivideIntoSubsequences(int[] nums, int k) {
+    int run = 1, most = 1;                       //@init
+    for (int i = 1; i < nums.length; i++) {
+        run = nums[i] == nums[i - 1] ? run + 1 : 1; //@run
+        most = Math.max(most, run);              //@most
+    }
+    return (long) most * k <= nums.length;       //@test
+}`,
+  run({ a, k }) {
+    const S = [], n = a.length, g = fit(n, 11.4, 1.1); let run = 1, most = 1, end = 0;
+    const scene = (i, r) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 0, -.6, v, i !== undefined && j <= i && j > i - r ? 'y' : 'n', { w: g - .14, h: .75, d: .8, top: false, o: i !== undefined && j > i ? .5 : 1 })),
+      ...times(most).map((q) => Tile(`m${q}`, X(q, most, 1.2), 2.1, 1.1, .8, 'a')), Text('t', X(0, most, 1.2) - 1.4, .05, 2.1, `ROWS ${most}`, 'a', { size: .36, w: 1.4 }),
+    ];
+    const dealt = (ok) => { const per = Math.ceil(n / most), dx = Math.min(1.15, 9 / per), dz = Math.min(1.15, 4.8 / most); return [...times(most).map((q) => Tile(`r${q}`, 0, X(q, most, dz), Math.max(per, k) * dx + .1, dz - .08, 'n')), ...a.map((v, j) => Box(`a${j}`, X(Math.floor(j / most), Math.max(per, k), dx), 0, X(j % most, most, dz), v, ok ? 'g' : 'a', { w: dx - .14, h: .16, d: dz - .2, top: true })), ...(ok ? [] : times(most).flatMap((q) => times(k).filter((c) => c * most + q >= n).map((c) => Text(`x${q}_${c}`, X(c, Math.max(per, k), dx), .02, X(q, most, dz), '?', 'r', { size: .5, w: .6 }))))]; };
+    S.push({ s: scene(0, 1), v: { run: 1, most: 1 }, l: 'init', c: 'n', t: tr('The first number starts a run', 'Pehla number run shuru karta hai'), m: tr('Equal numbers stand next to each other, because the list is sorted.', 'Same numbers paas paas hain, kyunki list sorted.') });
+    for (let i = 1; i < n; i++) { const same = a[i] === a[i - 1], old = run, was = most; run = same ? run + 1 : 1; const s = scene(i, run); most = Math.max(most, run); if (most > was) end = i; S.push({ s, v: { i, run, most }, l: most > was ? ['run', 'most'] : 'run', c: same ? 'y' : 'n', ...Pick(run, same ? 1 : old + 1, run + 2), t: same ? tr(`${a[i]} again: run ${run}`, `${a[i]} phir: run ${run}`) : tr(`${a[i]} is new: run 1`, `${a[i]} naya: run 1`), m: most > was ? tr(`New record: ${most} equal numbers need ${most} rows.`, `Naya record: ${most} same numbers ko ${most} rows.`) : tr(`The record stays ${most}.`, `Record ${most} hi.`) }); }
+    const ok = most * k <= n; S.push({ s: scene(end, most), v: { rows: most, needed: most * k, n }, e: `${chip(most, 'a')} × ${chip(k, 'n')} = ${chip(most * k, ok ? 'g' : 'r')} ${ok ? '≤' : '&gt;'} ${chip(n, 'n')}`, l: 'test', c: ok ? 'g' : 'r', q: tr('Do we have enough numbers for these rows?', 'Kya in rows ke liye numbers kaafi hain?'), ch: [['Enough', '', 'g'], ['Not enough', '', 'r']], p: ok ? 0 : 1, t: ok ? tr(`${most * k} needed, ${n} there`, `${most * k} chahiye, ${n} hain`) : tr(`${most * k} needed, only ${n} there`, `${most * k} chahiye, sirf ${n} hain`), m: tr(`${most} row${most > 1 ? 's' : ''} with ${k} number${k > 1 ? 's' : ''} each.`, `${most} rows, har ek mein ${k} numbers.`) });
+    S.push({ s: dealt(ok), v: { answer: ok }, l: 'test', c: ok ? 'g' : 'r', t: ok ? tr('Yes: deal them out like cards', 'Haan: cards ki tarah baanto') : tr('No, some row stays too short', 'Nahi, koi row chhoti reh jati hai'), m: ok ? tr(`Equal numbers are at most ${most} apart, so they land in different rows.`, `Same numbers max ${most} door, to alag rows mein girte hain.`) : tr('The question marks are the missing numbers.', 'Question marks matlab kam numbers.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Really build the rows', 'Sach mein rows banao'), big: 'O(n · m)', grow: (n) => (n * n) / 3, count: ({ a }) => a.length * Math.max(...countOf(a).values()) },
+  fast: { name: tr('Count the longest run', 'Sabse lamba run gino'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('Three numbers are enough: run, most and n.', 'Teen numbers kaafi: run, most aur n.'),
+});
+</script>
+</body>
+</html>

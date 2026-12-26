@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linked List Cycle II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Linked List Cycle II', time: 'O(n)', space: 'O(1)',
+  problem: tr('A list may run into a ring. At which node does the ring begin? Give its index, or −1 without a ring.', 'List ring mein ja sakti hai. Ring kis node se shuru hoti hai? Uska index do, ring na ho to −1.'),
+  idea: {
+    title: tr('Meet in the ring, then walk again', 'Ring mein milo, phir dobara chalo'),
+    story: tr('Slow walks 1 step, fast 2. They meet inside the ring. At that moment fast has walked twice as far, and its extra way is only <b>whole rounds</b>. So the way of slow is as long as some whole rounds! Now send a new walker from the head, and let slow walk on, both 1 step. When the new one reaches the entrance, slow is there too: same way, plus whole rounds.', 'Slow 1 step, fast 2. Ring mein milte hain. Tab fast double chala, aur uska extra raasta sirf <b>poore rounds</b> hai. Yaani slow ka raasta bhi poore rounds jitna! Ab head se ek naya walker bhejo, slow bhi aage, dono 1 step. Naya jab entrance par pahunche, slow bhi wahin: same raasta, plus poore rounds.'),
+    map: [[tr('Phase 1: find the ring', 'Phase 1: ring dhoondo'), tr('<b class="ta">slow</b> meets <b class="tb">fast</b>', '<b class="ta">slow</b> <b class="tb">fast</b> se mila')], [tr('Phase 2: same speed', 'Phase 2: same speed'), tr('<b class="tp">new</b> from the head', '<b class="tp">naya</b> head se')], [tr('They meet', 'Dono mile'), tr('<b class="tg">entrance</b>', '<b class="tg">entrance</b>')]],
+    trick: tr('Extra way of fast = way of slow = <b>whole rounds</b>.', 'Fast ka extra = slow ka raasta = <b>poore rounds</b>.'),
+    when: [tr('Start of a ring', 'Ring ki shuruaat'), tr('A repeated value as a jump list', 'Repeat value, jump list jaisi')],
+    trap: tr('thinking the <b>meeting point</b> is the entrance. Usually it is not.', '<b>milne ki jagah</b> ko entrance samajhna. Aksar nahi hoti.'),
+  },
+  legend: [['a', 'SLOW'], ['b', 'FAST'], ['p', tr('New walker', 'Naya walker')], ['g', tr('Entrance', 'Entrance')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('What happens next?', 'Aage kya hoga?'),
+  inputs: [{ key: 'head', label: tr('Values (0 to 9)', 'Values (0 se 9)'), value: '3, 2, 0, -4, 7, 5', wide: true }, { key: 'pos', label: tr('The last one points to index (−1: none)', 'Last wala is index par (−1: koi nahi)'), value: '2' }],
+  parse(r) { const a = ints(r.head, 'Values', 0, 9, -999, 999); return { a, c: int(r.pos, 'Index', -1, a.length - 1) }; },
+  random() { const n = rand(5, 8); return { head: randList(n, 1, 20).join(', '), pos: String(rand(0, 6) ? rand(0, n - 3) : -1) }; },
+  cam: { yaw: -.15, pitch: .72 }, pace: 2200,
+  code: `
+public int detectCycle(ListNode head) {
+    ListNode slow = head, fast = head;    //@start
+    while (fast != null && fast.next != null) { //@move
+        slow = slow.next;                 //@move
+        fast = fast.next.next;            //@move
+        if (slow == fast) {               //@meet
+            ListNode walker = head;       //@again
+            int index = 0;                //@again
+            while (walker != slow) {      //@again
+                walker = walker.next;     //@again
+                slow = slow.next;         //@again
+                index++;                  //@again
+            }
+            return index;                 //@done
+        }
+    }
+    return -1;                            //@none
+}`,
+  run({ a, c }) {
+    const S = [], n = a.length, at = LoopAt(n, c), nx = (i) => (i === null ? null : i + 1 < n ? i + 1 : c < 0 ? null : c), spot = (i) => at(i ?? n), YN = [[tr('They meet', 'Milte hain'), null, 'g'], [tr('Not yet', 'Abhi nahi'), null, 'n'], [tr('Fast finds the end', 'Fast ko end mila'), null, 'r']];
+    const pins = (list) => list.map(([k, i, t]) => Pin(k, spot(i)[0], .5, spot(i)[1], k, t));
+    const scene = (list, o = {}) => [...Chain(a, c, (i) => (o.goal === i ? 'g' : list.find((q) => q[1] === i)?.[2] || (o.ring && i >= c ? 'y' : 'n'))), ...pins(list), ...a.map((_, i) => Text(`i${i}`, at(i)[0], 0, at(i)[1] + .84, i, 'm', { size: .3 }))];
+    let s = n ? 0 : null, f = s, k = 0;
+    S.push({ s: scene([['SLOW', s, 'a'], ['FAST', f, 'b']]), v: { steps: 0 }, l: 'start', c: 'n', t: tr('Both start at the head', 'Dono head se shuru'), m: n ? tr('The small numbers are the indexes.', 'Chhote numbers index hain.') : tr('The list is empty.', 'List khaali hai.') });
+    for (;;) {
+      if (f === null || nx(f) === null) { S.push({ s: scene([['SLOW', s, 'a'], ['FAST', f, 'b']]), v: { answer: -1 }, l: 'none', c: 'r', t: tr('Fast stands at the end: −1', 'Fast end par hai: −1'), m: tr('A list with an end has no ring.', 'Jis list ka end ho usmein ring nahi.') }); return S; }
+      s = nx(s); f = nx(nx(f)); k++; const met = s === f, over = !met && (f === null || nx(f) === null);
+      S.push({ s: scene([['SLOW', s, 'a'], ['FAST', f, 'b']]), v: { 'slow walked': k, 'fast walked': 2 * k }, l: met ? ['move', 'meet'] : 'move', c: met ? 'g' : over ? 'r' : 'a', ch: YN, p: met ? 0 : over ? 2 : 1, q: tr('Look at the two pins. Which one is true?', 'Dono pins dekho. Kya sach hai?'), t: met ? tr(`They meet after ${k} step${k > 1 ? 's' : ''} of slow`, `Slow ke ${k} step ke baad mile`) : tr(`Slow has walked ${k}, fast ${2 * k}`, `Slow ${k} chala, fast ${2 * k}`), m: met ? tr(`Fast has walked ${k} more than slow, only rounds: ${k} = ${k / (n - c)} × ${n - c} (ring length).`, `Fast ${k} zyada chala, sirf rounds: ${k} = ${k / (n - c)} × ${n - c} (ring ki length).`) : over ? tr('Fast has no way to go on.', 'Fast aage nahi ja sakta.') : tr('Two different nodes, go on.', 'Do alag nodes, aage chalo.') });
+      if (met) break;
+    }
+    const meet = s; let w = 0, j = 0;
+    S.push({ s: scene([['SLOW', s, 'a'], ...(w === s ? [] : [['NEW', w, 'p']])], { ring: true }), v: { 'to the entrance': '?' }, l: 'again', c: 'p', ch: [], t: w === s ? tr('The new walker starts right here', 'Naya walker yahin se shuru') : tr('A new walker starts at the head', 'Naya walker head se shuru'), m: tr('From now on both walk one step. Fast is not needed any more.', 'Ab dono ek ek step. Fast ki zarurat nahi.') });
+    while (w !== s) { w = nx(w); s = nx(s); j++; const met = w === s; S.push({ s: scene([['SLOW', s, 'a'], ...(met ? [] : [['NEW', w, 'p']])], { ring: true }), v: { 'new walked': j, 'slow walked': `${k} + ${j}` }, l: 'again', c: met ? 'g' : 'p', ch: YN.slice(0, 2), p: met ? 0 : 1, q: tr('One step each. Do they stand on the same node?', 'Dono ek step. Kya same node par hain?'), t: met ? tr(`Same node after ${j} step${j > 1 ? 's' : ''}`, `${j} step ke baad same node`) : tr(`${j} step${j > 1 ? 's' : ''} from the head`, `Head se ${j} step`), m: met ? tr(`Slow is ${k} steps ahead of the new one, whole rounds. So in the ring they stand together.`, `Slow naye se ${k} step aage, poore rounds. To ring mein saath khade hain.`) : tr('The new walker has not reached the ring yet.', 'Naya walker abhi ring tak nahi pahuncha.') }); }
+    S.push({ s: scene([['HERE', c, 'g']], { goal: c, ring: true }), v: { answer: c }, l: 'done', c: 'g', t: tr(`The ring begins at index ${c}`, `Ring index ${c} se shuru hoti hai`), m: meet === c ? tr('This time they met right at the entrance.', 'Is baar woh entrance par hi mile the.') : tr(`They had met at index ${meet}, that was not the entrance.`, `Woh index ${meet} par mile the, woh entrance nahi tha.`) });
+    return S;
+  },
+  unit: tr('nodes remembered', 'nodes yaad rakhe'),
+  slow: { name: tr('Remember every node', 'Har node yaad rakho'), big: 'O(n) memory', grow: (n) => n, count: ({ a }) => Math.max(1, a.length) },
+  fast: { name: tr('Two walkers', 'Do walkers'), big: 'O(1) memory', grow: () => 2, count: () => 2 },
+  why: tr('Both take O(n) time. Two pointers replace a set of all nodes.', 'Dono O(n) time. Saare nodes ke set ki jagah do pointers.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Detonate the Maximum Bombs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Detonate the Maximum Bombs', time: 'O(n³)', space: 'O(n²)',
+  problem: tr('A bomb sets off all bombs whose centre lies in its circle. Light one: how many can explode at most?', 'Bomb un sab ko phodta hai jinka centre uske circle mein ho. Ek jalao: zyada se zyada kitne phatenge?'),
+  idea: {
+    title: tr('Dominoes with arrows', 'Arrows wale dominoes'),
+    story: tr('Draw an arrow from bomb A to bomb B if A reaches the centre of B. Careful: a large bomb may reach a small one, but not the other way round. So arrows have a direction. Now the circles are no longer needed. The question is only: from which start can you reach the most others along arrows? Try each start and follow the chain reaction.', 'Bomb A se bomb B tak arrow, agar A B ke centre tak pahunche. Dhyan: bada bomb chhote tak pahunch sakta hai, ulta nahi. To arrows ki direction hai. Ab circles ki zaroorat nahi. Sawal bas itna: kis start se arrows par sabse zyada tak pahunchte ho? Har start try karo aur chain reaction follow karo.'),
+    map: [[tr('A reaches B', 'A pahunche B tak'), '<b class="ta">dx² + dy² ≤ r²</b>'], [tr('Chain reaction', 'Chain reaction'), '<b class="ty">DFS / BFS</b>'], [tr('Best start', 'Best start'), '<b class="tg">max</b>']],
+    trick: tr('First turn the <b>picture into arrows</b>, then it is an ordinary graph.', 'Pehle <b>picture ko arrows</b> banao, phir yeh normal graph hai.'),
+    when: [tr('One thing triggers others', 'Ek cheez doosre ko trigger kare'), tr('Reach in one direction only', 'Pahunch sirf ek direction mein')],
+    trap: tr('Union Find. It treats arrows as <b>two-way streets</b>, that is wrong here.', 'Union Find. Woh arrows ko <b>two-way</b> maanta hai, yahan galat.'),
+  },
+  legend: [['y', tr('We light this one', 'Isko jalate hain')], ['r', tr('Explodes', 'Phatta hai')], ['a', tr('Reaches', 'Pahunchta hai')]],
+  badge: (i) => ['BOMBS', i.b.length],
+  ask: tr('How many explode in total?', 'Kul kitne phatenge?'),
+  inputs: [{ key: 'bombs', label: tr('Bombs x y r (1 to 6, 1 to 20)', 'Bombs x y r (1 se 6, 1 se 20)'), value: '3 3 3, 5 4 2, 7 4 3, 10 3 2, 9 7 1', wide: true }],
+  parse(r) { const b = table(r.bombs, 'Bombs', 6, 3, 1, 20); if (b[0].length !== 3) throw bad('Each bomb needs x, y and r.', 'Har bomb ko x, y aur r chahiye.'); return { b }; },
+  random() { return { bombs: times(rand(4, 6), () => `${rand(2, 11)} ${rand(2, 7)} ${rand(1, 4)}`).join(', ') }; },
+  cam: { yaw: -.08, pitch: .1 }, pace: 2700,
+  code: `
+public int maximumDetonation(int[][] bombs) {
+    int best = 0;
+    for (int i = 0; i < bombs.length; i++) //@start
+        best = Math.max(best, chain(bombs, i, new boolean[bombs.length])); //@start
+    return best;                          //@done
+}
+private int chain(int[][] b, int i, boolean[] gone) {
+    gone[i] = true;                       //@boom
+    int count = 1;                        //@boom
+    for (int j = 0; j < b.length; j++) {
+        long dx = b[i][0] - b[j][0], dy = b[i][1] - b[j][1]; //@reach
+        if (!gone[j] && dx * dx + dy * dy <= (long) b[i][2] * b[i][2]) //@reach
+            count += chain(b, j, gone);   //@next
+    }
+    return count;
+}`,
+  run({ b }) {
+    const S = [], n = b.length, P = Plane(b.flatMap(([x, y, r]) => [[x - Math.min(r, 5), y - Math.min(r, 3)], [x + Math.min(r, 5), y + Math.min(r, 3)]])), L = 'ABCDEF', hit = (i, j) => i !== j && (b[i][0] - b[j][0]) ** 2 + (b[i][1] - b[j][1]) ** 2 <= b[i][2] ** 2, adj = times(n, (i) => times(n, (j) => j).filter((j) => hit(i, j)));
+    const waves = (s) => { const out = [[s]], seen = new Set([s]); for (;;) { const next = [...new Set(out.at(-1).flatMap((i) => adj[i]))].filter((j) => !seen.has(j)); if (!next.length) return out; next.forEach((j) => seen.add(j)); out.push(next); } };
+    const scene = (o = {}) => { const w = o.start !== undefined ? waves(o.start) : [], all = w.flat(); return [...P.grid, ...(o.rings ? b.flatMap(([x, y, r], i) => (o.only !== undefined && o.only !== i ? [] : P.ring(`r${i}`, [x, y], r, o.only === i ? 'y' : 'a', { o: o.only === i ? 1 : .4 }))) : []),
+      ...adj.flatMap((l, i) => l.map((j) => (o.arrows > i || (o.arrows === i) ? P.line(`e${i}_${j}`, b[i], b[j], all.includes(i) ? 'r' : o.only === i ? 'y' : 'a', { line: false, ...(all.includes(i) ? { told: 'r', c: 'a', flow: true } : {}), ...(o.arrows === i && o.only === i ? { tell: true } : {}) }) : null))), ...b.map((q, i) => P.dot(`b${i}`, q, L[i], i === o.start || i === o.only ? 'y' : 'n', { w: .58, h: .58, d: .58, ...(all.includes(i) && i !== o.start ? { told: 'r' } : {}) }))]; };
+    S.push({ s: scene({ rings: true, arrows: -1 }), v: { bombs: n }, l: 'start', c: 'n', t: tr('Each bomb with its circle', 'Har bomb apne circle ke saath'), m: tr('B explodes with A only if the centre of B lies in the circle of A.', 'B tabhi A ke saath phatta hai jab B ka centre A ke circle mein ho.') });
+    times(n, (i) => S.push({ s: scene({ rings: true, only: i, arrows: i }), v: { bomb: L[i], reaches: adj[i].map((j) => L[j]).join(' ') || '–' }, l: 'reach', c: 'a', ...Pick(adj[i].length, adj[i].length + 1, adj[i].length ? adj[i].length - 1 : 2), q: tr(`How many centres lie in the circle of ${L[i]}?`, `${L[i]} ke circle mein kitne centres hain?`), t: adj[i].length ? tr(`${L[i]} reaches ${adj[i].map((j) => L[j]).join(', ')}`, `${L[i]} pahunchta hai ${adj[i].map((j) => L[j]).join(', ')} tak`) : tr(`${L[i]} reaches nobody`, `${L[i]} kisi tak nahi`), m: adj[i].some((j) => !hit(j, i)) ? tr(`${L[adj[i].find((j) => !hit(j, i))]} does not reach back, so this arrow goes one way only.`, `${L[adj[i].find((j) => !hit(j, i))]} wapas nahi pahunchta, to yeh arrow ek hi taraf.`) : tr('We draw an arrow to each of them.', 'Har ek tak arrow banate hain.') }));
+    let best = 0, who = 0; times(n, (i) => { const w = waves(i), c = w.flat().length, better = c > best; if (better) { best = c; who = i; } S.push({ s: scene({ start: i, arrows: n }), v: { start: L[i], exploded: c, best }, l: ['start', 'boom', 'next'], c: better ? 'g' : 'n', ...Pick(c, c < n ? c + 1 : null, c > 1 ? c - 1 : null, c < n - 1 ? n : null), q: tr(`We light ${L[i]}. How many explode in total?`, `${L[i]} jalate hain. Kul kitne phatenge?`), t: tr(`Light ${L[i]}: ${c} explode${c > 1 ? '' : 's'}`, `${L[i]} jalao: ${c} phatte hain`), m: w.length > 1 ? tr(`Chain: ${w.map((x) => x.map((j) => L[j]).join(' ')).join(' → ')}.${better ? ' The best so far.' : ''}`, `Chain: ${w.map((x) => x.map((j) => L[j]).join(' ')).join(' → ')}.${better ? ' Ab tak best.' : ''}`) : tr('Its circle holds no other centre.', 'Uske circle mein koi aur centre nahi.') }); });
+    S.push({ s: scene({ start: who, arrows: n }), v: { answer: best }, l: 'done', c: 'g', t: tr(`Best: light ${L[who]}, ${best} explode`, `Best: ${L[who]} jalao, ${best} phatte hain`), m: tr('Each start was tried, and each chain visits a bomb at most once.', 'Har start try kiya, aur har chain ek bomb par zyada se zyada ek baar.') });
+    return S;
+  },
+  unit: tr('looks', 'looks'),
+  slow: { name: tr('Try all chains one by one', 'Saari chains ek ek karke'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 60); i++) f *= i; return f; }, count({ b }) { let f = 1; for (let i = 2; i <= b.length; i++) f *= i; return f * b.length; } },
+  fast: { name: tr('DFS from each start', 'Har start se DFS'), big: 'O(n³)', grow: (n) => n ** 3, count: ({ b }) => b.length ** 3 },
+  why: tr('Marking exploded bombs keeps each chain short: 100 bombs, at most a million looks.', 'Phate bombs mark karne se chain chhoti: 100 bombs, zyada se zyada 10 lakh looks.'),
+});
+</script>
+</body>
+</html>

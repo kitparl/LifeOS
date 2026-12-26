@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count Primes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count Primes', time: 'O(n log log n)', space: 'O(n)',
+  problem: tr('How many prime numbers are smaller than n?', 'n se chhote kitne prime numbers hain?'),
+  idea: {
+    title: tr('Do not test, cross out', 'Test mat karo, kaato'),
+    story: tr('Write all numbers from 2 on a board. The first one, 2, is prime, so 4, 6, 8, … are not: cross them out. The next one still there is 3: cross out 9, 12, 15, … Why start at 9? 3 · 2 is gone already because of the 2. In general start at p · p. If p · p is no longer on the board, stop. Whatever is still there is prime.', 'Board par 2 se saare numbers likho. Pehla, 2, prime hai, to 4, 6, 8, … nahi: kaato. Agla bacha hua 3: 9, 12, 15, … kaato. 9 se kyun? 3 · 2 to 2 ki wajah se pehle hi kata. Yani p · p se shuru. p · p board se bahar to ruko. Jo bacha hai sab prime.'),
+    map: [[tr('Still there', 'Abhi bacha hai'), tr('<b class="tg">it is prime</b>', '<b class="tg">prime hai</b>')], [tr('Cross out', 'Kaato'), '<b class="tr">p·p, p·p + p, …</b>'], [tr('Stop at', 'Kab ruko'), '<b class="ty">p · p ≥ n</b>']],
+    trick: tr('Each number that is not prime has a divisor of at most <b>its square root</b>.', 'Har non-prime ka ek divisor uske <b>square root</b> tak hota hai.'),
+    when: [tr('Many primes at once', 'Bahut saare primes ek saath'), tr('Sieve instead of test', 'Test ki jagah sieve')],
+    trap: tr('counting n itself. The question says <b>smaller than</b> n.', 'n ko khud ginna. Sawal hai n se <b>chhote</b>.'),
+  },
+  legend: [['y', tr('This prime works now', 'Yeh prime kaam par')], ['r', tr('Crossed out now', 'Abhi kata')], ['g', tr('Prime', 'Prime')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('Which number is crossed out first?', 'Pehle kaunsa number katega?'),
+  inputs: [{ key: 'n', label: tr('n (0 to 60)', 'n (0 se 60)'), value: '40' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 60) }; },
+  random() { return { n: String(rand(20, 60)) }; },
+  cam: { yaw: -.08, pitch: .12 }, pace: 2500,
+  code: `
+public int countPrimes(int n) {
+    boolean[] out = new boolean[n];
+    int count = 0;
+    for (int p = 2; p < n; p++) {
+        if (out[p]) continue;             //@skip
+        count++;                          //@prime
+        for (long m = (long) p * p; m < n; m += p) //@cross
+            out[(int) m] = true;          //@cross
+    }
+    return count;                         //@done
+}`,
+  run({ n }) {
+    const S = [], cols = 10, rowsN = Math.max(1, Math.ceil(n / cols)), g = .98, h = Math.min(.95, 4.2 / rowsN), by = {};
+    const scene = (o = {}) => times(Math.max(0, n - 2), (i) => { const v = i + 2, x = X(v % cols, cols, g), y = .1 + (rowsN - 1 - Math.floor(v / cols)) * h, now = o.hit?.has(v), gone = by[v] !== undefined && !now; return Box(`n${v}`, x, y, 0, v, now ? 'r' : v === o.p ? 'y' : gone ? 'm' : o.end || v < o.p ? 'g' : 'n', { w: g - .1, h: h - .1, d: .4, top: false, o: gone ? .16 : 1, ...(now ? { c: 'n', told: 'r' } : {}) }); });
+    if (n < 3) { S.push({ s: [Box('n', 0, .5, 0, n, 'n')], v: { n }, l: 'prime', c: 'n', t: tr('The smallest prime is 2', 'Sabse chhota prime 2 hai'), m: tr(`Nothing below ${n} can be prime.`, `${n} se neeche kuch prime nahi.`) }, { s: [Box('n', 0, .5, 0, n, 'g')], v: { answer: 0 }, l: 'done', c: 'g', t: tr('Count: 0', 'Ginti: 0'), m: tr('The loop never starts.', 'Loop shuru hi nahi hota.') }); return S; }
+    S.push({ s: scene(), v: { n }, l: 'prime', c: 'n', t: tr(`All numbers from 2 to ${n - 1}`, `2 se ${n - 1} tak saare numbers`), m: tr('0 and 1 are not prime, so they are not on the board.', '0 aur 1 prime nahi, to board par nahi.') });
+    let p = 2; for (; p * p < n; p++) {
+      if (by[p] !== undefined) { S.push({ s: scene({ p }), v: { p }, l: 'skip', c: 'm', ch: [], t: tr(`${p} is crossed out already`, `${p} pehle se kata hai`), m: tr(`${p} = ${by[p]} × ${p / by[p]}. All its multiples are gone, too.`, `${p} = ${by[p]} × ${p / by[p]}. Iske multiples bhi kat chuke.`) }); continue; }
+      const hit = new Set(); for (let m = p * p; m < n; m += p) if (by[m] === undefined) hit.add(m); const all = Math.ceil((n - p * p) / p); for (const m of hit) by[m] = p;
+      S.push({ s: scene({ p, hit }), v: { p, 'p · p': p * p, new: hit.size }, l: ['prime', 'cross'], c: 'r', ...Pick(p * p, p === 2 ? 2 : 2 * p, p * p + p), q: tr(`${p} is prime. At which number do we start to cross out?`, `${p} prime hai. Kaunse number se kaatna shuru karein?`), t: tr(`${p} is prime: cross out from ${p * p} on`, `${p} prime hai: ${p * p} se kaato`), m: p === 2 ? tr('Every second number goes.', 'Har doosra number jata hai.') : tr(`Smaller multiples like ${2 * p} are gone already.${all > hit.size ? ` ${all - hit.size} of these, too.` : ''}`, `Chhote multiples jaise ${2 * p} kat chuke.${all > hit.size ? ` Inme se ${all - hit.size} bhi.` : ''}`) });
+    }
+    const primes = times(n - 2, (i) => i + 2).filter((v) => by[v] === undefined);
+    S.push({ s: scene({ p }), v: { p, 'p · p': p * p }, l: 'cross', c: 'y', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: 1, q: tr(`${p} · ${p} = ${p * p}. Do we still cross out anything?`, `${p} · ${p} = ${p * p}. Kya ab bhi kuch katega?`), t: tr(`${p * p} is not on the board`, `${p * p} board par nahi`), m: tr('So everything that is still there is prime.', 'To jo bhi bacha hai sab prime.') });
+    S.push({ s: scene({ end: true }), v: { answer: primes.length }, l: 'done', c: 'g', t: tr(`${primes.length} primes below ${n}`, `${n} se neeche ${primes.length} primes`), m: tr('No number was ever divided.', 'Kisi number ko divide nahi kiya.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Test each number by dividing', 'Har number ko divide karke test'), big: 'O(n · √n)', grow: (n) => n * Math.sqrt(n) * .3, count({ n }) { let c = 0; for (let v = 2; v < n; v++) for (let d = 2; d * d <= v; d++) { c++; if (v % d === 0) break; } return Math.max(1, c); } },
+  fast: { name: tr('Sieve', 'Sieve'), big: 'O(n log log n)', grow: (n) => n * Math.log2(Math.log2(n + 2) + 1), count({ n }) { let c = 0; const o = []; for (let p = 2; p * p < n; p++) if (!o[p]) for (let m = p * p; m < n; m += p) { o[m] = 1; c++; } return Math.max(1, c); } },
+  why: tr('Up to 5 million the sieve needs about 12 million small steps.', '50 lakh tak sieve ko lagbhag 1.2 crore chhote steps.'),
+});
+</script>
+</body>
+</html>

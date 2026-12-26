@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Isomorphic Strings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Isomorphic Strings', time: 'O(n)', space: 'O(k)',
+  problem: tr('Can you turn s into t by replacing each letter with one fixed other letter?', 'Kya s ke har letter ko ek fixed letter se badalkar t bana sakte hain?'),
+  idea: {
+    title: tr('Dance partners for the whole evening', 'Poori shaam ke dance partner'),
+    story: tr('The letters of s and t walk in two lines and meet pair by pair. When two meet for the first time, they become partners for the whole evening. From now on "e" may only stand opposite "a", and "a" only opposite "e". If one of them later stands opposite somebody else, the game is over. So ask both sides: who is your partner?', 's aur t ke letters do lines mein chalkar jodi jodi milte hain. Pehli baar mile to poori shaam ke partner ban gaye. Ab "e" sirf "a" ke saamne, aur "a" sirf "e" ke saamne. Baad mein koi kisi aur ke saamne khada ho to khel khatam. To dono se poocho: tumhara partner kaun hai?'),
+    map: [[tr('Partner of a letter of s', 's ke letter ka partner'), '<b class="ta">there</b>'], [tr('Partner of a letter of t', 't ke letter ka partner'), '<b class="tb">back</b>'], [tr('Somebody else', 'Koi aur'), '<b class="tr">return false</b>']],
+    trick: tr('Two maps, one in <b>each direction</b>. With only one, two letters could share a partner.', 'Do maps, <b>dono direction</b> mein. Ek hi ho to do letters ka partner ek ho sakta hai.'),
+    when: [tr('Same shape, other letters', 'Same shape, alag letters'), tr('One-to-one assignment', 'One-to-one jodi')],
+    trap: tr('"badc" and "baba": each letter of s has one partner, but <b>two</b> of them share "b".', '"badc" aur "baba": s ke har letter ka ek partner, par <b>do</b> letters "b" share karte hain.'),
+  },
+  legend: [['y', tr('This pair', 'Yeh jodi')], ['g', tr('Fits', 'Fit')], ['r', tr('Conflict', 'Conflict')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('What about this pair?', 'Is jodi ka kya?'),
+  choices: [['New pair', tr('both are free', 'dono free'), 'a'], ['Known pair', tr('it fits', 'fit hai'), 'g'], ['Conflict', tr('other partner', 'partner koi aur'), 'r']],
+  inputs: [{ key: 's', label: 's', value: 'paper' }, { key: 't', label: 't', value: 'title' }],
+  parse(r) { const s = letters(r.s, 's', 1, 12, /^[!-~]+$/), t = letters(r.t, 't', 1, 12, /^[!-~]+$/); if (s.length !== t.length) throw bad('Both words must have the same length.', 'Dono words ki length same ho.'); return { s, t }; },
+  random() { const n = rand(5, 8), s = times(n, () => 'abcd'[rand(0, 3)]), m = shuffle([...'xyzuvw']), t = s.map((c) => m['abcd'.indexOf(c)]); if (Math.random() < .5) t[n - 1] = m[rand(0, 5)]; return { s: s.join(''), t: t.join('') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2100,
+  code: `
+boolean isIsomorphic(String s, String t) {
+    Map<Character, Character> there = new HashMap<>(); //@init
+    Map<Character, Character> back = new HashMap<>(); //@init
+    for (int i = 0; i < s.length(); i++) {
+        char a = s.charAt(i), b = t.charAt(i);   //@meet
+        there.putIfAbsent(a, b);                 //@new
+        back.putIfAbsent(b, a);                  //@new
+        if (there.get(a) != b || back.get(b) != a) //@check
+            return false;                        //@bad
+    }
+    return true;                                 //@done
+}`,
+  run({ s, t }) {
+    const S = [], n = s.length, g = fit(n, 11, 1.2), there = new Map(), back = new Map(); let k = 0, broke = -1;
+    const scene = (i) => { const ok = i === undefined || ((there.get(s[i]) ?? t[i]) === t[i] && (back.get(t[i]) ?? s[i]) === s[i]), tone = (j) => (j < k ? 'g' : j === i ? 'y' : j === broke ? 'r' : 'n'); return [
+      ...[...s].map((c, j) => Box(`s${j}`, X(j, n, g), 2.1, -.6, c, tone(j), { w: g - .16, h: .62, d: .6, top: false, ...(j === i ? { told: ok ? 'g' : 'r' } : {}) })), ...[...t].map((c, j) => Box(`t${j}`, X(j, n, g), .9, -.6, c, tone(j), { w: g - .16, h: .62, d: .6, top: false, ...(j === i ? { told: ok ? 'g' : 'r' } : {}) })),
+      ...times(n).filter((j) => j < k || j === i).map((j) => Link(`l${j}`, [X(j, n, g), 2.08, -.6], [X(j, n, g), 1.56, -.6], j === i ? 'y' : 'g', { line: true })), Text('S', X(0, n, g) - g / 2 - .4, 2.3, -.6, 's', 'm', { size: .5 }), Text('T', X(0, n, g) - g / 2 - .4, 1.1, -.6, 't', 'm', { size: .5 }),
+      ...Dict('d', 'PARTNERS', [...there].map(([a, b]) => [a, b, 'a', i !== undefined && (a === s[i] || b === t[i]) ? { c: 'y' } : {}]), { z: 2, x: .8, most: 6 }),
+    ]; };
+    S.push({ s: scene(), v: { length: n }, l: 'init', c: 'n', t: tr('Two lines of letters', 'Letters ki do lines'), m: tr('Nobody has a partner yet.', 'Abhi kisi ka partner nahi.') });
+    for (let i = 0; i < n; i++) {
+      const a = s[i], b = t[i], pa = there.get(a), pb = back.get(b), kind = pa === undefined && pb === undefined ? 0 : pa === b && pb === a ? 1 : 2; S.push({ s: scene(i), v: { i, s: a, t: b }, l: kind === 0 ? ['meet', 'new', 'check'] : kind === 1 ? ['meet', 'check'] : ['meet', 'check', 'bad'], c: 'agr'[kind], p: kind, t: [tr(`${a} and ${b} become partners`, `${a} aur ${b} partner bane`), tr(`${a} and ${b} meet again`, `${a} aur ${b} phir mile`), tr(`${a} and ${b} do not fit`, `${a} aur ${b} fit nahi`)][kind], m: [tr('Both are still free. From now on they belong together.', 'Dono free the. Ab se saath hain.'), tr('Exactly the partner we noted.', 'Wahi partner jo note kiya tha.'), pa !== undefined && pa !== b ? tr(`${a} already belongs to ${pa}.`, `${a} ka partner pehle se ${pa} hai.`) : tr(`${b} already belongs to ${pb}.`, `${b} ka partner pehle se ${pb} hai.`)][kind] });
+      if (kind === 2) { broke = i; break; } there.set(a, b); back.set(b, a); k = i + 1;
+    }
+    const ok = broke < 0; S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : 'bad', c: ok ? 'g' : 'r', t: ok ? tr('Yes, the same shape', 'Haan, same shape') : tr('No, they do not match', 'Nahi, match nahi'), m: ok ? tr(`${there.size} letters are replaced, always in the same way.`, `${there.size} letters badle, hamesha ek hi tarah.`) : tr('One conflict is enough.', 'Ek conflict kaafi hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs of places', 'Saari jagah ki jodi compare'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length - 1)) / 2 },
+  fast: { name: tr('Two maps', 'Do maps'), big: 'O(n)', grow: (n) => 2 * n, count: (_, S) => 2 * (S.length - 2) },
+  why: tr('Each letter only asks its own partner.', 'Har letter sirf apne partner se poochta hai.'),
+});
+</script>
+</body>
+</html>

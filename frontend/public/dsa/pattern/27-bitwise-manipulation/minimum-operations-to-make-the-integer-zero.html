@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Operations to Make the Integer Zero · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Operations to Make the Integer Zero', time: 'O(60)', space: 'O(1)',
+  problem: tr('Each operation takes away num2 and one power of two. With how few operations does num1 become 0?', 'Har operation num2 aur ek power of two ghatata hai. Kam se kam kitne operations mein num1 0 ho?'),
+  idea: {
+    title: tr('Pay with exactly k coins', 'Exactly k coins se pay karo'),
+    story: tr('Decide first how often you do it: k times. Then num2 is gone k times for sure, and the rest must be paid with exactly k coins of value 1, 2, 4, 8, … With how many coins can you pay an amount? At least as many as it has ones in binary. At most the amount itself, all in 1-coins. And everything in between works, because a coin can always be changed into two halves.', 'Pehle tay karo kitni baar: k baar. Phir num2 pakka k baar gaya, aur rest ko exactly k coins se pay karna hai: 1, 2, 4, 8, … Kitne coins se amount de sakte ho? Kam se kam binary ke ones jitne. Zyada se zyada amount jitne, sab 1 ke coins. Beech ka sab chalta hai, kyunki coin ke hamesha do aadhe ho sakte hain.'),
+    map: [[tr('To pay with coins', 'Coins se dena'), '<b class="ty">rest = num1 − k · num2</b>'], [tr('Fewest coins', 'Sabse kam coins'), '<b class="ta">bitCount(rest)</b>'], [tr('Most coins', 'Sabse zyada coins'), '<b class="tb">rest</b>']],
+    trick: tr('Try k = 1, 2, 3, … The first with <b>ones ≤ k ≤ rest</b> wins.', 'k = 1, 2, 3, … try karo. Pehla jisme <b>ones ≤ k ≤ rest</b>.'),
+    when: [tr('Sum of exactly k powers of two', 'Exactly k powers of two ka sum'), tr('Fix the number of steps first', 'Pehle steps ki ginti fix karo')],
+    trap: tr('forgetting the upper limit. 1 cannot be paid with <b>two</b> coins.', 'upar wali limit bhoolna. 1 ko <b>do</b> coins se nahi de sakte.'),
+  },
+  legend: [['a', tr('Fewest coins', 'Sabse kam coins')], ['y', tr('Rest to pay', 'Dena baaki')], ['g', tr('k fits', 'k sahi')]],
+  badge: (i) => ['num1, num2', `${i.a}, ${i.b}`],
+  ask: tr('Can the rest be paid with exactly k coins?', 'Kya rest exactly k coins se de sakte hain?'),
+  inputs: [{ key: 'num1', label: 'num1 (1 – 200)', value: '12' }, { key: 'num2', label: 'num2 (−20 – 20)', value: '-3' }],
+  parse(r) { return { a: int(r.num1, 'num1', 1, 200), b: int(r.num2, 'num2', -20, 20) }; },
+  random() { return { num1: String(rand(5, 99)), num2: String(rand(-9, 6)) }; },
+  cam: { yaw: -.08, pitch: .26 }, pace: 2700,
+  code: `
+public int makeTheIntegerZero(int num1, int num2) {
+    for (long k = 1; k <= 60; k++) {
+        long rest = num1 - k * num2;      //@rest
+        if (rest < k) return -1;          //@small
+        if (Long.bitCount(rest) <= k)     //@count
+            return (int) k;               //@found
+    }
+    return -1;
+}`,
+  run({ a, b }) {
+    const S = [], coins = (rest, k) => { let l = bitsOf(rest, 9).flatMap((v, i) => (v ? [2 ** (8 - i)] : [])); while (l.length < k) { l.sort((p, q) => q - p); const m = l.shift(); l.push(m / 2, m / 2); } return l.sort((p, q) => q - p); };
+    const scene = (k, rest, o = {}) => { const ones = rest > 0 ? bitsOf(rest, 9).filter(Boolean).length : 0, w = Math.max(4, Math.max(1, rest).toString(2).length), l = o.pay ? coins(rest, k) : []; return [
+      ...(k ? [Text('eq', 0, 3.9, -.3, `rest = ${a} − ${k} · ${b < 0 ? `(${b})` : b} = ${rest}`, 'y', { size: .42 })] : []), ...(k && rest > 0 ? Bits('r', rest, w, { y: 2.3, z: -.2, tone: 'a', label: `${ones} one${ones === 1 ? '' : 's'}`, worth: true }) : []),
+      ...(k ? [Tile('ln', 0, .9, 11, .8, 'n', { y: .86 }), ...times(9, (i) => i + 1).map((v) => Box(`c${v}`, X(v - 1, 9, 1.2), .9, .9, v === 9 ? '…' : v, v >= ones && (v <= rest || v === 9 && rest > 8) && ones ? 'b' : 'n', { w: 1.02, h: .5, d: .55, top: false, o: v >= ones && v <= Math.max(rest, 0) ? 1 : .3 })), Pin('k', X(Math.min(k, 9) - 1, 9, 1.2), 1.4, .9, `k = ${k}`, 'g'), Text('lt', 0, .45, 1.3, 'POSSIBLE NUMBER OF COINS', 'm', { size: .28 })] : [Text('t', 0, 2.2, 0, `${a} → 0`, 'y', { size: .9 }), Text('t2', 0, 1, 0, `each time: − 2^i ${b < 0 ? '+' : '−'} ${Math.abs(b)}`, 'm', { size: .45 })]),
+      ...l.map((v, i) => Ball(`m${i}`, X(i, l.length, fit(l.length, 10.5, 1.1)), 0, 2.5, v, 'g', { w: Math.min(.85, fit(l.length, 10.5, 1.1) - .08), h: Math.min(.85, fit(l.length, 10.5, 1.1) - .08), d: .5 })),
+    ]; };
+    S.push({ s: scene(0), v: { num1: a, num2: b }, l: 'rest', c: 'n', t: tr(`Fix the number of operations first`, `Pehle operations ki ginti fix karo`), m: b < 0 ? tr(`num2 is negative, so each operation also adds ${-b}. More operations mean more to pay.`, `num2 negative hai, to har operation ${-b} jodta bhi hai. Zyada operations, zyada dena.`) : tr(`Each operation takes away ${b} and a power of two.`, `Har operation ${b} aur ek power of two ghatata hai.`) });
+    let ans = -1;
+    for (let k = 1; k <= 60; k++) {
+      const rest = a - k * b, ones = rest > 0 ? bitsOf(rest, 9).filter(Boolean).length : 0, small = rest < k, ok = !small && ones <= k;
+      S.push({ s: scene(k, rest), v: { k, rest, ones: small ? '–' : ones }, l: small ? ['rest', 'small'] : ok ? ['rest', 'count', 'found'] : ['rest', 'count'], c: ok ? 'g' : 'r', ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]], p: ok ? 0 : 1, t: ok ? tr(`${ones} ≤ ${k} ≤ ${rest}: that works`, `${ones} ≤ ${k} ≤ ${rest}: chalega`) : small ? tr(`${rest} is smaller than ${k}: impossible`, `${rest} chhota hai ${k} se: impossible`) : tr(`${ones} ones need at least ${ones} coins`, `${ones} ones ko kam se kam ${ones} coins`), m: ok ? tr(`For example with ${coins(rest, k).slice(0, 8).join(' + ')}${k > 8 ? ' + …' : ''}.`, `Jaise ${coins(rest, k).slice(0, 8).join(' + ')}${k > 8 ? ' + …' : ''} se.`) : small ? tr(`Even ${k} coins of value 1 are too much. And it gets worse with more operations.`, `1 ke ${k} coins bhi zyada hain. Aur operations badhane se aur bigdega.`) : tr(`We may use only ${k}. So try one operation more.`, `Sirf ${k} allowed. To ek operation aur try karo.`) });
+      if (ok) ans = k; if (ok || small) { S.push({ s: scene(k, rest, { pay: ok }), v: { answer: ans }, l: ok ? 'found' : 'small', c: ok ? 'g' : 'r', t: ok ? tr(`${k} operation${k > 1 ? 's' : ''}`, `${k} operations`) : tr('No way: −1', 'Koi tareeka nahi: −1'), m: ok ? tr('All smaller k failed, so this is the minimum.', 'Chhote k sab fail, to yahi minimum.') : tr('The rest has become too small for the number of coins.', 'Rest coins ki ginti ke liye bahut chhota ho gaya.') }); break; }
+    }
+    return S;
+  },
+  unit: tr('tries', 'tries'),
+  slow: { name: tr('Try all chains of operations', 'Operations ki saari chains'), big: 'O(60ᵏ)', grow: (n) => 60 ** Math.min(6, n), count: (_, S) => 9 ** Math.min(6, S.length - 2) },
+  fast: { name: tr('One check per k', 'Har k par ek check'), big: 'O(60)', grow: (n) => Math.min(60, n), count: (_, S) => Math.max(1, S.length - 2) },
+  why: tr('The order and the choice of coins never matter, only how many there are.', 'Coins ka order aur choice matter nahi karta, sirf ginti.'),
+});
+</script>
+</body>
+</html>

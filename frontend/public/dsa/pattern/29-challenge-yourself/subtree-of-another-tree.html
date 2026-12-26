@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subtree of Another Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Subtree of Another Tree', time: 'O(n · m)', space: 'O(n)',
+  problem: tr('Does the large tree contain a node from which on everything looks exactly like the small tree, down to the leaves?', 'Kya bade tree mein aisa node hai jahan se neeche sab kuch bilkul chhote tree jaisa ho, leaves tak?'),
+  idea: {
+    title: tr('Lay a stencil on each node', 'Har node par stencil rakho'),
+    story: tr('Cut the small tree out of paper. Put its root on a node of the large tree and compare: same number? Then left with left, and right with right, down to the empty places. Everything must match, also what is <b>missing</b>. If one place differs, take the paper off and try the next node. So there are two jobs: walk over all nodes, and compare two trees.', 'Chhote tree ko kaagaz se kaato. Uska root bade tree ke node par rakho aur compare: same number? Phir left se left, right se right, khaali jagah tak. Sab match hona chahiye, jo <b>nahi hai</b> woh bhi. Ek jagah alag to kaagaz uthao, agla node. To do kaam: saare nodes par walk, aur do trees compare.'),
+    map: [[tr('Try each node', 'Har node try'), '<b class="ta">isSubtree(left / right)</b>'], [tr('Compare both', 'Dono compare'), '<b class="ty">same(a, b)</b>'], [tr('Both empty', 'Dono khaali'), tr('<b class="tg">fits, too</b>', '<b class="tg">yeh bhi match</b>')]],
+    trick: tr('Two small functions, each <b>recursive</b> on its own.', 'Do chhote functions, har ek apne aap mein <b>recursive</b>.'),
+    when: [tr('Compare two trees', 'Do trees compare'), tr('Find a shape inside another', 'Ek shape doosre mein dhoondo')],
+    trap: tr('stopping when the small tree is used up. A subtree needs <b>all</b> nodes below, extra ones break it.', 'chhota tree khatam hote hi rukna. Subtree mein neeche ke <b>saare</b> nodes, extra ek bhi ho to nahi.'),
+  },
+  legend: [['y', tr('Compared now', 'Abhi compare')], ['g', tr('Equal', 'Same')], ['r', tr('Different', 'Alag')]],
+  badge: (i) => ['NODES', `${i.t.length}, ${i.u.length}`],
+  ask: tr('Do the trees match from here on?', 'Kya yahan se trees match karte hain?'),
+  choices: [[tr('Match', 'Match'), null, 'g'], [tr('No match', 'Match nahi'), null, 'r']],
+  inputs: [{ key: 'root', label: tr('Large tree (up to 9 nodes)', 'Bada tree (9 nodes tak)'), value: '3, 4, 5, 4, 2, null, null, 1, 2', wide: true }, { key: 'subRoot', label: tr('Small tree (up to 5 nodes)', 'Chhota tree (5 nodes tak)'), value: '4, 1, 2' }],
+  parse(r) { return { t: binary(r.root, 'Large tree', 9, -99, 99), u: binary(r.subRoot, 'Small tree', 5, -99, 99) }; },
+  random() { const root = randTree(rand(6, 9), 1, 4), t = binary(root, 'Tree', 9, 1, 4), ok = t.filter((n) => { const c = (x) => (x ? 1 + c(x.left) + c(x.right) : 0); return c(n) > 1 && c(n) < 6; }), n = ok[rand(0, ok.length - 1)]; let sub = levelOrder(n).slice(1, -1).replaceAll(',', ', '); if (!rand(0, 2)) sub = sub.replace(/\d+$/, String(rand(1, 4))); return { root, subRoot: sub }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public boolean isSubtree(TreeNode root, TreeNode subRoot) {
+    if (root == null) return false;       //@none
+    if (same(root, subRoot)) return true; //@try
+    return isSubtree(root.left, subRoot)  //@walk
+        || isSubtree(root.right, subRoot); //@walk
+}
+boolean same(TreeNode a, TreeNode b) {
+    if (a == null || b == null) return a == b; //@empty
+    return a.val == b.val                 //@val
+        && same(a.left, b.left)           //@val
+        && same(a.right, b.right);        //@val
+}`,
+  run({ t, u }) {
+    const S = [], T = Story(20), tried = new Set(); let calls = 0;
+    const cmp = (a, b, log) => { if (!a && !b) return true; calls++; if (!a || !b) { log.push([a, b, false, 'empty']); return false; } const ok = a.v === b.v; log.push([a, b, ok, 'val']); return ok && cmp(a.left, b.left, log) && cmp(a.right, b.right, log); };
+    const gap = Math.min(1.05, 6.6 / t.length), scene = (n, log = [], o = {}) => { const A = new Map(log.map(([a, , ok]) => [a, ok])), B = new Map(log.map(([, b, ok]) => [b, ok])), look = (m, x) => (m.has(x) ? { told: m.get(x) ? 'g' : 'r' } : {}); return [
+      ...BinaryTree(t, (x) => [x === n && !o.end ? 'y' : o.end ? (A.has(x) ? 'g' : 'n') : tried.has(x) ? 'm' : 'a', { note: true, w: .72, h: .72, d: .72, ...(o.end ? {} : look(A, x)), ...(o.end && !A.has(x) ? { o: .4 } : {}) }], () => ['m'], gap, { x: -2.6, y: 0 }),
+      ...BinaryTree(u, (x) => ['b', { note: true, w: .72, h: .72, d: .72, ...(o.end ? {} : look(B, x)) }], () => ['m'], .95, { x: 3.7, y: .6 }).filter(Boolean).map((q) => ({ ...q, id: `u${q.id}`, ...(q.k === 'link' ? { a: `u${q.a}`, b: `u${q.b}` } : {}) })), n && !o.end && Link('lay', `un${u[0].id}`, `n${n.id}`, 'y', { bend: .5, dash: true })]; };
+    S.push({ s: scene(null), v: { large: t.length, small: u.length }, l: 'try', c: 'n', t: tr('Left the large tree, right the small one', 'Left bada tree, right chhota'), m: tr('We lay the small one on node after node.', 'Chhote ko ek ek node par rakhte hain.') });
+    let hit = null, hitLog = []; const go = (n) => { if (!n || hit) return; const log = [], ok = cmp(n, u[0], log), last = log.at(-1), sc = scene(n, log); T.add(() => ({ s: sc, v: { node: n.v, compared: log.length }, l: ok ? ['try', 'val'] : ['try', last[3], 'walk'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, q: tr(`The small tree lies on node ${n.v}. Does everything match?`, `Chhota tree node ${n.v} par. Kya sab match karta hai?`), t: ok ? tr(`Everything below ${n.v} is the same`, `${n.v} se neeche sab same`) : last[3] === 'empty' ? tr(`Not the same shape below ${n.v}`, `${n.v} ke neeche shape alag`) : tr(`${last[0].v} is not ${last[1].v}`, `${last[0].v} alag hai ${last[1].v} se`), m: ok ? tr(`${log.length} pairs were compared.`, `${log.length} pairs compare kiye.`) : last[3] === 'empty' ? (last[0] ? tr(`The large tree has an extra node ${last[0].v} here.`, `Bade tree mein yahan extra node ${last[0].v} hai.`) : tr(`The node ${last[1].v} is missing in the large tree.`, `Bade tree mein node ${last[1].v} nahi hai.`)) : tr('One difference is enough. Try the next node.', 'Ek farak kaafi. Agla node try karo.') })); tried.add(n); if (ok) { hit = n; hitLog = log; return; } go(n.left); go(n.right); };
+    go(t[0]); T.skip(scene(null), 'walk'); S.push(...T.S);
+    S.push({ s: scene(hit, hitLog, { end: !!hit }), v: { answer: !!hit }, l: hit ? 'try' : 'none', c: hit ? 'g' : 'r', t: hit ? tr('Found: true', 'Mil gaya: true') : tr('It fits nowhere: false', 'Kahin fit nahi: false'), m: tr(`${calls} pairs of nodes were compared in total.`, `Kul ${calls} node pairs compare kiye.`) });
+    return S;
+  },
+  unit: tr('node pairs', 'node pairs'),
+  slow: { name: tr('Compare completely each time', 'Har baar poora compare'), big: 'O(n · m)', grow: (n) => n * n * .5, count: ({ t, u }) => t.length * u.length },
+  fast: { name: tr('Stop at the first difference', 'Pehle farak par ruko'), big: tr('mostly O(n + m)', 'aksar O(n + m)'), grow: (n) => 1.5 * n, count({ t, u }) { let c = 0; const f = (a, b) => { if (!a && !b) return true; c++; return !!a && !!b && a.v === b.v && f(a.left, b.left) && f(a.right, b.right); }; const g = (n) => !!n && (f(n, u[0]) || g(n.left) || g(n.right)); g(t[0]); return c; } },
+  why: tr('Most tries end at once, because the first numbers differ already. The worst case is still n · m.', 'Zyadatar tries turant khatam, pehla number hi alag. Worst case phir bhi n · m.'),
+});
+</script>
+</body>
+</html>

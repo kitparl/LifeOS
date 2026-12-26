@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Cycle in a Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Cycle in a Graph', time: 'O(n · (n + e))', space: 'O(n + e)',
+  problem: tr('How many lines has the shortest circle in this graph? (-1: no circle)', 'Is graph ke sabse chhote circle mein kitni lines hain? (-1: koi nahi)'),
+  idea: {
+    title: tr('Two waves meet', 'Do lehrein milti hain'),
+    story: tr('Throw a stone into a canal at one node. The wave runs along all lines at the same speed. If two parts of the wave meet on a line, there are two different ways back to the stone: a circle! Its length is the way of the one part, plus the way of the other, plus the line where they met. Try it with a stone at every node and keep the shortest.', 'Ek node par nehar mein pathar phenko. Lehar har line par same speed se chalti hai. Agar lehar ke do hisse ek line par milein, to pathar tak do alag raaste hain: circle! Lambai: ek hisse ka raasta, plus doosre ka, plus woh line jahan mile. Har node par pathar phenko aur sabse chhota rakho.'),
+    map: [[tr('Distance from the stone', 'Pathar se doori'), '<b class="ta">dist[v]</b>'], [tr('The wave meets itself', 'Lehar khud se mili'), tr('<b class="ty">u seen, not the parent</b>', '<b class="ty">u dekha hua, parent nahi</b>')], [tr('Length', 'Lambai'), '<b class="tg">dist[v] + dist[u] + 1</b>']],
+    trick: tr('Start a wave at <b>every</b> node. A start on the shortest circle finds its exact length.', '<b>Har</b> node se lehar shuru karo. Chhote circle wala start uski sahi lambai deta hai.'),
+    when: [tr('Shortest circle', 'Sabse chhota circle'), tr('All lines count the same', 'Sab lines barabar'), tr('Small graph, so n waves are fine', 'Chhota graph, n waves chalengi')],
+    trap: tr('taking the line you <b>came from</b> for a circle. Going there and back is no circle.', 'jis line se <b>aaye</b> usi ko circle samajhna. Jaana aur wapas aana circle nahi.'),
+  },
+  legend: [['p', tr('Stone', 'Pathar')], ['a', tr('Wave', 'Lehar')], ['y', tr('They meet here', 'Yahan mile')], ['g', tr('Shortest circle', 'Sabse chhota circle')]],
+  badge: (i) => ['NODES', i.n],
+  ask: tr('What does the wave from this node find?', 'Is node ki lehar ko kya milta hai?'),
+  choices: [['New record', tr('a shorter circle', 'chhota circle'), 'g'], ['Nothing better', tr('no circle, or not shorter', 'circle nahi, ya chhota nahi'), 'r']],
+  inputs: [{ key: 'n', label: tr('Number of nodes (2 to 9)', 'Kitne nodes (2 se 9)'), value: '7' }, { key: 'edges', label: tr('Lines a-b (1 to 12)', 'Lines a-b (1 se 12)'), value: '0-1, 1-2, 2-3, 3-4, 4-0, 3-5, 5-6, 6-4' }],
+  parse(r) { const n = int(r.n, 'n', 2, 9); return { n, e: joins(r.edges, 'edges', 1, 12, 0, n - 1) }; },
+  random() { const n = rand(6, 9); return { n: String(n), edges: randNet(n, rand(0, 2)).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .82 }, pace: 2800,
+  code: `
+int findShortestCycle(int n, int[][] edges) {
+    List<List<Integer>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int[] e : edges) {
+        next.get(e[0]).add(e[1]);
+        next.get(e[1]).add(e[0]);
+    }
+    int best = Integer.MAX_VALUE;
+    for (int s = 0; s < n; s++) {
+        int[] dist = new int[n], from = new int[n]; //@wave
+        Arrays.fill(dist, -1);                   //@wave
+        dist[s] = 0; from[s] = -1;               //@wave
+        Queue<Integer> queue = new ArrayDeque<>(List.of(s));
+        while (!queue.isEmpty()) {
+            int v = queue.poll();
+            for (int u : next.get(v)) {
+                if (dist[u] < 0) {               //@wave
+                    dist[u] = dist[v] + 1; from[u] = v; queue.add(u);
+                } else if (u != from[v])         //@meet
+                    best = Math.min(best, dist[v] + dist[u] + 1); //@meet
+            }
+        }
+    }
+    return best == Integer.MAX_VALUE ? -1 : best; //@done
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n), N = Net(ids, e, { depth: 5.6 }), adj = near(n, e); let best = Infinity, ring = [];
+    const wave = (s) => { const d = new Map([[s, 0]]), from = { [s]: null }; let hit = null; for (const [v, k] of d) for (const u of adj[v]) if (!d.has(u)) { d.set(u, k + 1); from[u] = v; } else if (u !== from[v] && (!hit || k + d.get(u) + 1 < hit.len)) hit = { v, u, len: k + d.get(u) + 1 }; const up = (v) => (v == null ? [] : [v, ...up(from[v])]); return { d, from, hit, way: hit ? [up(hit.v), up(hit.u)] : [] }; };
+    const scene = (s, w, end) => [
+      ...N.items((v) => [end ? (ring.includes(v) ? 'g' : 'n') : v === s ? 'p' : 'n', { o: end && best < 99 && !ring.includes(v) ? .45 : 1, ...(w && v !== s && w.d.has(v) ? { told: w.hit && (v === w.hit.u || v === w.hit.v) ? 'y' : 'a' } : {}) }, null], (a, b) => { const same = (x, y) => (x === a && y === b) || (x === b && y === a); if (end) { const k = ring.some((v, i) => same(v, ring[(i + 1) % ring.length])); return [k ? 'g' : 'm', { flow: k }]; } if (!w) return ['m']; return ['m', w.hit && same(w.hit.u, w.hit.v) ? { told: 'y', flow: true } : w.from[a] === b || w.from[b] === a ? { told: 'a', flow: true } : {}]; }),
+      ...(w ? [...w.d].map(([v, k]) => Text(`d${v}`, N.at(v)[0], .95, N.at(v)[1], k, 'a', { size: .4, tell: true })) : []), Text('b', 0, 0, 4.3, best < 99 ? `SHORTEST: ${best}` : 'NO CIRCLE YET', 'g', { size: .4, w: 3 }),
+    ];
+    S.push({ s: scene(), v: { best: '∞' }, l: 'wave', c: 'n', t: tr('Where is the shortest circle?', 'Sabse chhota circle kahan hai?'), m: tr('We send one wave from each node and watch where it meets itself.', 'Har node se ek lehar bhejte hain aur dekhte hain woh khud se kahan milti hai.') });
+    ids.forEach((s) => {
+      const w = wave(s), h = w.hit, more = h && h.len < best;
+      S.push({ s: scene(s, w), v: { start: s, best: more ? h.len : best < 99 ? best : '∞' }, e: h ? `${chip(w.d.get(h.v), 'a')} + ${chip(w.d.get(h.u), 'a')} + ${chip(1, 'y')} = ${chip(h.len, more ? 'g' : 'n')}` : undefined, l: h ? ['wave', 'meet'] : 'wave', c: more ? 'g' : 'n', p: more ? 0 : 1, t: more ? tr(`Stone at ${s}: a circle of ${h.len}`, `Pathar ${s} par: ${h.len} ka circle`) : h ? tr(`Stone at ${s}: ${h.len} is not shorter`, `Pathar ${s} par: ${h.len} chhota nahi hai`) : tr(`Stone at ${s}: no circle`, `Pathar ${s} par: koi circle nahi`), m: h ? tr(`The wave meets itself on the line ${h.v}–${h.u}. The numbers are the distances from ${s}.`, `Lehar line ${h.v}–${h.u} par khud se mili. Numbers ${s} se doori hain.`) : tr('The wave spreads and never meets itself.', 'Lehar failti hai aur khud se kabhi nahi milti.') });
+      if (more) { best = h.len; const [p, q] = w.way, common = p.find((v) => q.includes(v)); ring = [...p.slice(0, p.indexOf(common) + 1), ...q.slice(0, q.indexOf(common)).reverse()]; }
+    });
+    const ok = best < 99;
+    S.push({ s: scene(null, null, true), v: { answer: ok ? best : -1 }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr(`The shortest circle has ${best} lines`, `Sabse chhote circle mein ${best} lines hain`) : tr('There is no circle: -1', 'Koi circle nahi: -1'), m: ok ? tr(`${ring.join(' – ')} – ${ring[0]}.`, `${ring.join(' – ')} – ${ring[0]}.`) : tr('No wave ever met itself, so the graph has no circle.', 'Koi lehar khud se nahi mili, to graph mein circle nahi.') });
+    return S;
+  },
+  unit: tr('lines walked', 'lines chale'),
+  slow: { name: tr('List all circles', 'Saare circles likho'), big: 'O(2ⁿ)', grow: (n) => 2 ** Math.min(n, 60), count: ({ n, e }) => e.length * 2 ** Math.max(1, n - 3) },
+  fast: { name: tr('One wave per node', 'Har node se ek lehar'), big: 'O(n · (n + e))', grow: (n) => 3 * n * n, count: ({ n, e }) => 2 * n * e.length },
+  why: tr('A wave sees each line twice. n waves are cheap compared to listing all circles.', 'Ek lehar har line do baar dekhti hai. n waves saare circles likhne se bahut sasti hain.'),
+});
+</script>
+</body>
+</html>

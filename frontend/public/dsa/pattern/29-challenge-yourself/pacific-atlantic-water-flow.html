@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pacific Atlantic Water Flow · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Pacific Atlantic Water Flow', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Rain flows to neighbours that are not higher. Pacific: top and left edge. Atlantic: bottom and right edge. From which cells does water reach both?', 'Baarish ka paani un padosiyon par behta hai jo oonche nahi. Pacific: upar aur left. Atlantic: neeche aur right. Kin cells se paani dono tak jata hai?'),
+  idea: {
+    title: tr('Let the oceans climb up', 'Oceans ko upar chadhne do'),
+    story: tr('Following the rain from each cell is a lot of work, and you walk the same ways again and again. Turn it around: start in the Pacific and climb <b>uphill</b>, to neighbours that are at least as high. Every cell you reach could send its water down here. Mark them. Do the same from the Atlantic. The cells with both marks are the answer. Only two walks instead of one per cell.', 'Har cell se baarish follow karna bahut kaam, wahi raaste baar baar. Ulta karo: Pacific se shuru aur <b>upar</b> chadho, un padosiyon par jo kam se kam utne oonche hain. Jahan pahunche wahan ka paani yahan aa sakta hai. Mark karo. Atlantic se bhi yahi. Dono marks wale cells answer. Har cell se ek walk nahi, sirf do.'),
+    map: [[tr('From the Pacific', 'Pacific se'), '<b class="ta">uphill (≥)</b>'], [tr('From the Atlantic', 'Atlantic se'), '<b class="tb">uphill (≥)</b>'], [tr('Answer', 'Answer'), tr('<b class="tg">both marks</b>', '<b class="tg">dono marks</b>')]],
+    trick: tr('Search <b>backwards</b> from the goal if there are many starts.', 'Starts bahut hon to goal se <b>ulta</b> search karo.'),
+    when: [tr('Reach an edge or an exit', 'Edge ya exit tak pahunchna'), tr('Many starts, few goals', 'Bahut starts, kam goals')],
+    trap: tr('turning the walk but not the <b>comparison</b>. Backwards the next cell must be higher or equal.', 'walk ulta karna par <b>comparison</b> nahi. Ulte mein agla cell ooncha ya barabar hona chahiye.'),
+  },
+  legend: [['a', tr('Pacific', 'Pacific')], ['b', tr('Atlantic', 'Atlantic')], ['g', tr('Both', 'Dono')]],
+  badge: (i) => ['CELLS', i.h.length * i.h[0].length],
+  ask: tr('How many new cells does the ocean reach now?', 'Ocean ab kitne naye cells tak pahunchta hai?'),
+  inputs: [{ key: 'heights', label: tr('Heights, rows by commas (up to 5 × 5, 0 to 9)', 'Heights, rows comma se (5 × 5 tak, 0 se 9)'), value: '1 2 2 3 5, 3 2 3 4 4, 2 4 5 3 1, 6 7 1 4 5, 5 1 1 2 4', wide: true }],
+  parse(r) { return { h: table(r.heights, 'Heights', 5, 5, 0, 9) }; },
+  random() { const c = rand(4, 5); return { heights: times(rand(3, 5), () => randList(c, 1, 6).join(' ')).join(', ') }; },
+  cam: { yaw: -.3, pitch: .82 }, pace: 2300,
+  code: `
+public List<List<Integer>> pacificAtlantic(int[][] heights) {
+    int m = heights.length, n = heights[0].length;
+    boolean[][] pac = new boolean[m][n], atl = new boolean[m][n];
+    for (int r = 0; r < m; r++) {         //@start
+        climb(heights, pac, r, 0, 0);     //@start
+        climb(heights, atl, r, n - 1, 0); //@start
+    }
+    for (int c = 0; c < n; c++) {         //@start
+        climb(heights, pac, 0, c, 0);     //@start
+        climb(heights, atl, m - 1, c, 0); //@start
+    }
+    List<List<Integer>> out = new ArrayList<>();
+    for (int r = 0; r < m; r++) for (int c = 0; c < n; c++)
+        if (pac[r][c] && atl[r][c]) out.add(List.of(r, c)); //@both
+    return out;                           //@both
+}
+void climb(int[][] h, boolean[][] seen, int r, int c, int from) {
+    if (r < 0 || c < 0 || r == h.length || c == h[0].length
+            || seen[r][c] || h[r][c] < from) return; //@stop
+    seen[r][c] = true;                    //@mark
+    climb(h, seen, r + 1, c, h[r][c]);    //@go
+    climb(h, seen, r - 1, c, h[r][c]);    //@go
+    climb(h, seen, r, c + 1, h[r][c]);    //@go
+    climb(h, seen, r, c - 1, h[r][c]);    //@go
+}`,
+  run({ h }) {
+    const S = [], m = h.length, n = h[0].length, B = Board(m, n, { size: 1.05 }), key = (r, c) => r * n + c, W = (n * 1.05) / 2 + .45, D = (m * 1.05) / 2 + .45, pac = new Set(), atl = new Set();
+    const scene = (fresh, tone, o = {}) => [...B.cells((r, c) => { const k = key(r, c), a = pac.has(k), b = atl.has(k), isNew = fresh?.has(k), old = isNew ? (tone === 'b' && a ? 'a' : 'n') : a && b ? 'g' : a ? 'a' : b ? 'b' : 'n'; return [h[r][c], old, { h: .15 + h[r][c] * .13, top: true, ...(isNew ? { told: tone === 'b' && a ? 'g' : tone } : {}), ...(o.end && !(a && b) ? { o: .35, c: 'n' } : {}) }]; }),
+      Tile('p1', -.22, -D, n * 1.05 + .5, .55, 'a'), Text('pt', -.22, .15, -D - .75, 'PACIFIC', 'a'), Tile('p2', -W, .1, .5, m * 1.05 + .2, 'a'), Tile('a1', .22, D, n * 1.05 + .5, .55, 'b', { t: 'ATLANTIC' }), Tile('a2', W, -.1, .5, m * 1.05 + .2, 'b')];
+    S.push({ s: scene(), v: { rows: m, cols: n }, l: 'start', c: 'n', t: tr('Towers show the heights', 'Towers heights dikhate hain'), m: tr('Teal is the coast of the Pacific, orange that of the Atlantic.', 'Teal Pacific ka kinara, orange Atlantic ka.') });
+    const flood = (seen, first, tone, name) => { let line = [...new Set(first.map(([r, c]) => key(r, c)))], k = 0; while (line.length) { line.forEach((q) => seen.add(q)); const fresh = new Set(line), cnt = line.length; S.push({ s: scene(fresh, tone), v: { ocean: name, new: cnt, reached: seen.size }, l: k ? ['go', 'stop', 'mark'] : ['start', 'mark'], c: tone, ...(k ? Pick(cnt, cnt + 1, cnt > 1 ? cnt - 1 : cnt + 2) : { ch: [] }), t: k ? tr(`${name}: ${cnt} more cell${cnt > 1 ? 's' : ''}`, `${name}: ${cnt} aur cell`) : tr(`${name}: all cells on its coast`, `${name}: kinare ke saare cells`), m: k ? tr('Only neighbours that are at least as high as where we come from.', 'Sirf woh padosi jo kam se kam utne oonche jahan se aaye.') : tr('Water there flows straight into the ocean.', 'Wahan ka paani seedha ocean mein.') }); const next = new Set(); for (const q of line) { const r = Math.floor(q / n), c = q % n; for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < m && b < n && !seen.has(key(a, b)) && h[a][b] >= h[r][c]) next.add(key(a, b)); } line = [...next]; k++; } };
+    flood(pac, [...times(n, (c) => [0, c]), ...times(m, (r) => [r, 0])], 'a', 'Pacific'); flood(atl, [...times(n, (c) => [m - 1, c]), ...times(m, (r) => [r, n - 1])], 'b', 'Atlantic');
+    const both = times(m * n).filter((k) => pac.has(k) && atl.has(k));
+    S.push({ s: scene(null, null, { end: true }), v: { answer: JSON.stringify(both.map((k) => [Math.floor(k / n), k % n])) }, l: 'both', c: 'g', t: tr(`${both.length} cells have both marks`, `${both.length} cells par dono marks`), m: tr('From there water can run down to both oceans.', 'Wahan se paani dono oceans tak behta hai.') });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('Follow the rain from each cell', 'Har cell se baarish follow'), big: 'O((m · n)²)', grow: (n) => n * n, count: ({ h }) => (h.length * h[0].length) ** 2 },
+  fast: { name: tr('Two floods from the oceans', 'Oceans se do floods'), big: 'O(m · n)', grow: (n) => 2 * n, count: ({ h }) => 2 * h.length * h[0].length },
+  why: tr('Each ocean marks each cell at most once.', 'Har ocean har cell ko zyada se zyada ek baar mark karta hai.'),
+});
+</script>
+</body>
+</html>

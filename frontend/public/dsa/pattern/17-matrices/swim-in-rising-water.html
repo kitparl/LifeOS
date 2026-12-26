@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swim in Rising Water · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Swim in Rising Water', time: 'O(n² log n)', space: 'O(n²)',
+  problem: tr('It rains and the water rises by 1 each minute. When can you swim from the top left to the bottom right?', 'Baarish hai aur paani har minute 1 badhta hai. Top left se bottom right tak kab tair sakte ho?'),
+  idea: {
+    title: tr('Always the lowest wall', 'Hamesha sabse neechi deewar'),
+    story: tr('You float in a pool between towers of different heights. All towers under water you can cross in no time. At its shore you see towers that still stick out. Which one will the water cover first? The lowest one. So wait exactly until then, and not longer. Behind it there may be new low towers. Again take the lowest one of all that you can see. When you reach the last corner, the highest tower you had to wait for is the answer.', 'Tum towers ke beech pool mein tair rahe ho. Paani ke neeche ke towers turant paar ho jaate hain. Kinare par woh towers dikhte hain jo abhi bahar hain. Paani pehle kisko dhakega? Sabse neeche wale ko. Bas utna hi ruko. Uske peeche naye neeche towers ho sakte hain. Phir se jo dikhte hain unme sabse neecha lo. Aakhri corner par pahunche to jis sabse oonche tower ke liye ruke, wahi answer.'),
+    map: [[tr('Towers at the shore', 'Kinare ke towers'), '<b class="tb">heap</b>'], [tr('The lowest of them', 'Unme sabse neecha'), '<b class="ty">heap.poll()</b>'], [tr('Water level so far', 'Ab tak paani ka level'), '<b class="ta">time = max(time, height)</b>']],
+    trick: tr('The length of the way does not matter. Only its <b>highest tower</b> counts.', 'Raaste ki lambai se fark nahi. Sirf uska <b>sabse ooncha tower</b> ginta hai.'),
+    when: [tr('The worst point of a path should be small', 'Path ka sabse bura point chhota ho'), tr('Always take the cheapest border cell', 'Hamesha sabse sasta border cell'), tr('Like Dijkstra, but max and not sum', 'Dijkstra jaisa, par sum nahi max')],
+    trap: tr('lowering the time when a low tower follows. The water <b>never falls</b>, so take the max.', 'neecha tower aane par time kam karna. Paani <b>kabhi neeche nahi jata</b>, isliye max lo.'),
+  },
+  legend: [['a', tr('Water, reached', 'Paani, pahunche')], ['b', tr('At the shore', 'Kinare par')], ['y', tr('Lowest one', 'Sabse neecha')], ['p', tr('Goal', 'Goal')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g.length}`],
+  ask: tr('Look at the orange towers. Which one do we take?', 'Orange towers dekho. Kaunsa lenge?'),
+  inputs: [{ key: 'grid', label: tr('n × n heights 0 to n² - 1, each once (n up to 5)', 'n × n heights 0 se n² - 1, har ek ek baar (n 5 tak)'), value: '0 6 3 7, 2 9 12 5, 8 15 10 4, 14 11 1 13' }],
+  parse(r) { const g = table(r.grid, 'grid', 5, 5, 0, 24), n = g.length; if (g[0].length !== n || new Set(g.flat()).size < n * n || Math.max(...g.flat()) > n * n - 1) throw bad('Use a square grid with each number from 0 to n² - 1 exactly once.', 'Square grid do jisme 0 se n² - 1 tak har number exactly ek baar ho.'); return { g }; },
+  random() { const n = rand(3, 4), a = shuffle(times(n * n)), i = a.indexOf(rand(0, 2)); [a[0], a[i]] = [a[i], a[0]]; return { grid: times(n, (r) => a.slice(r * n, r * n + n).join(' ')).join(', ') }; },
+  cam: { yaw: -.26, pitch: .66 }, pace: 2400,
+  code: `
+int swimInWater(int[][] grid) {
+    int n = grid.length, time = 0;
+    PriorityQueue<int[]> heap = new PriorityQueue<>( //@init
+        Comparator.comparingInt(x -> x[0])); //@init
+    boolean[][] seen = new boolean[n][n];  //@init
+    heap.add(new int[]{grid[0][0], 0, 0}); //@init
+    seen[0][0] = true;                     //@init
+    int[] d = {0, 1, 0, -1, 0};
+    while (true) {
+        int[] x = heap.poll();             //@take
+        time = Math.max(time, x[0]);       //@take
+        if (x[1] == n - 1 && x[2] == n - 1)
+            return time;                   //@done
+        for (int i = 0; i < 4; i++) {      //@take
+            int r = x[1] + d[i], c = x[2] + d[i + 1];
+            if (r < 0 || r == n || c < 0 || c == n) continue;
+            if (seen[r][c]) continue;
+            seen[r][c] = true;             //@take
+            heap.add(new int[]{grid[r][c], r, c}); //@take
+        }
+    }
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(26), n = g.length, N = n * n, Z = 1.5, B = Board(n, n, { size: Z, z: -.3 }), up = 1.9 / Math.max(1, N - 1), high = (v) => .15 + v * up, wet = new Set(), heap = [[g[0][0], 0, 0]], seen = new Set(['0_0']); let time = null;
+    const scene = (now, t) => {
+      const list = heap.map((x) => x[0]).sort((a, b) => a - b), w = Math.min(1, 9 / Math.max(1, list.length + 1)), front = B.at(n - 1, 0)[1] + 1.9;
+      return [
+        ...B.cells((r, c) => { const k = `${r}_${c}`, here = now && now[1] === r && now[2] === c, edge = heap.some((x) => x[1] === r && x[2] === c), goal = r === n - 1 && c === n - 1; return [g[r][c], wet.has(k) ? 'a' : edge ? 'b' : goal ? 'p' : 'n', { h: high(g[r][c]), top: true, o: wet.has(k) || edge || goal ? 1 : .55, ...(here ? { told: 'y' } : {}) }]; }),
+        ...(time == null ? [] : [...wet].map((k) => { const [r, c] = k.split('_').map(Number); return Box(`w${k}`, B.at(r, c)[0], high(g[r][c]) + .01, B.at(r, c)[1], null, 'a', { w: Z, d: Z, h: Math.max(.02, high(time) - high(g[r][c])), o: .28, note: true }); })),
+        Tile('heap', 0, front, Math.max(2.2, list.length * w + .2), .8, 'b'), Text('ht', 0, 0, front + 1.15, 'HEAP: TOWERS AT THE SHORE', 'b', { size: .32, w: 5 }), ...list.map((v, i) => Box(`q${v}`, X(i, list.length, w), 0, front, v, 'b', { w: w - .12, d: .56, h: .24, note: true, ...(now && v === now[0] ? { told: 'y' } : {}) })),
+        time != null && Text('time', B.at(0, 0)[0] - Z * 1.7, .4, B.at(n - 1, 0)[1], `TIME ${time}`, 'a', { size: .42, w: 1.6 }), now && t > (time ?? -1) && time != null && Pin('rise', B.at(now[1], now[2])[0], high(now[0]), B.at(now[1], now[2])[1], `+${t - time}`, 'y', { tell: true }),
+      ];
+    };
+    S.push({ s: scene(), v: { heap: `[${g[0][0]}]` }, l: 'init', c: 'n', t: tr('Towers of different heights', 'Alag alag oonchai ke towers'), m: tr(`We start at the top left, on height ${g[0][0]}. The purple tower is the goal.`, `Top left se shuru, height ${g[0][0]} par. Purple tower goal hai.`) });
+    for (;;) {
+      heap.sort((a, b) => a[0] - b[0]); const x = heap[0], [v, r, c] = x, before = time ?? 0, t = Math.max(before, v), last = r === n - 1 && c === n - 1, first = time == null, choice = heap.slice(0, 3).map((q) => q[0]).sort((a, b) => a - b);
+      add(() => ({ s: scene(x, t), v: { height: v, time: t }, e: first ? undefined : `max(${chip(before, 'a')}, ${chip(v, 'y')}) = ${chip(t, 'a')}`, l: 'take', c: v > before ? 'y' : 'a', ch: choice.length > 1 ? choice.map((q, i) => [String(q), '', 'abp'[i]]) : [], ...(choice.length > 1 ? { p: choice.indexOf(v) } : {}), t: v > before || first ? tr(`Wait until ${t}: tower ${v} is covered`, `${t} tak ruko: tower ${v} doob gaya`) : tr(`Tower ${v} is under water already`, `Tower ${v} pehle se paani mein hai`), m: last ? tr('This is the goal. We have arrived.', 'Yahi goal hai. Hum pahunch gaye.') : v > before || first ? tr('It is the lowest tower at the shore. All others would need more water.', 'Yeh kinare ka sabse neecha tower hai. Baaki sabko aur paani chahiye.') : tr(`The time stays ${t}. Swimming costs nothing, and new neighbours come to the shore.`, `Time ${t} hi rehta hai. Tairna free hai, aur naye padosi kinare par aate hain.`) }));
+      heap.shift(); wet.add(`${r}_${c}`); time = t; if (last) break;
+      [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([a, b]) => { const p = r + a, q = c + b; if (g[p]?.[q] === undefined || seen.has(`${p}_${q}`)) return; seen.add(`${p}_${q}`); heap.push([g[p][q], p, q]); });
+    }
+    skip(scene(), 'take');
+    S.push({ s: scene(), v: { answer: time }, l: 'done', c: 'g', t: tr(`At time ${time} the way is open`, `Time ${time} par raasta khul gaya`), m: tr(`Tower ${time} was the highest one we had to wait for. Towers that still stick out we went around.`, `Tower ${time} sabse ooncha tha jiske liye ruke. Jo abhi bhi bahar hain unke side se nikle.`) });
+    return S;
+  },
+  unit: tr('cells visited', 'cells dekhe'),
+  slow: { name: tr('A new search for every minute', 'Har minute nayi search'), big: 'O(n⁴)', grow: (n) => n ** 4, count: ({ g }, S) => (S.at(-1).v.answer + 1) * g.length ** 2 },
+  fast: { name: tr('Heap: lowest tower first', 'Heap: sabse neecha pehle'), big: 'O(n² log n)', grow: (n) => n * n * 2 * Math.log2(n), count: ({ g }) => g.length ** 2 },
+  why: tr('Each tower comes into the heap at most once, so nothing is searched again.', 'Har tower heap mein zyada se zyada ek baar aata hai, isliye kuch dobara nahi dhoondte.'),
+});
+</script>
+</body>
+</html>

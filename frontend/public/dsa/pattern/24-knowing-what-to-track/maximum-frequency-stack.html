@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Frequency Stack · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Frequency Stack', time: 'O(1)', space: 'O(n)',
+  problem: tr('pop takes the number that is there most often. On a tie, the one that came last.', 'pop woh number nikaalta hai jo sabse zyada baar hai. Tie par jo sabse baad mein aaya.'),
+  idea: {
+    title: tr('A shelf with floors', 'Manzilon wali shelf'),
+    story: tr('Build a shelf with floors. The first 5 goes to floor 1, the second 5 to floor 2, the third 5 to floor 3. Each floor is a normal stack: what came last lies on the right. Now pop is very easy: go to the highest floor that is not empty and take the last one. It is there most often, because it reached the highest floor. And among the equals on this floor it is the newest.', 'Manzilon wali shelf banao. Pehla 5 manzil 1 par, doosra 5 manzil 2 par, teesra 5 manzil 3 par. Har manzil ek normal stack: jo baad mein aaya woh right mein. Ab pop bahut aasan: sabse upar wali bhari manzil par jao aur aakhri uthao. Woh sabse zyada baar hai, kyunki sabse upar pahuncha. Aur us manzil par sabse naya hai.'),
+    map: [[tr('Which floor?', 'Kaunsi manzil?'), '<b class="ty">freq[val]</b>'], [tr('A floor', 'Ek manzil'), '<b class="ta">floors.get(f)</b> (stack)'], [tr('Highest floor', 'Sabse upar'), '<b class="tg">floors.size() − 1</b>']],
+    trick: tr('All copies stay on their <b>own floors</b>. After a pop the older order is there again by itself.', 'Saari copies <b>apni manzil</b> par rehti hain. pop ke baad purana order khud wapas.'),
+    when: [tr('Most frequent first, newest on a tie', 'Sabse zyada pehle, tie par naya'), tr('Both change all the time', 'Dono lagataar badalte hain')],
+    trap: tr('do not forget <b>freq − 1</b> on pop. Otherwise the next push lands one floor too high.', 'pop par <b>freq − 1</b> mat bhoolo. Warna agla push ek manzil upar jayega.'),
+  },
+  legend: [['y', tr('This call', 'Yeh call')], ['a', tr('On its floor', 'Apni manzil par')], ['g', tr('Comes out', 'Bahar aata')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('On which floor does it land?', 'Kis manzil par jayega?'),
+  inputs: [{ key: 'ops', label: tr('Calls: push x, pop (up to 14)', 'Calls: push x, pop (14 tak)'), value: 'push 5, push 7, push 5, push 7, push 4, push 5, pop, pop, pop, pop', wide: true }],
+  parse(r) { const q = calls(r.ops, 14, { push: [(v) => int(v, 'x', 0, 9999)], pop: [] }); let n = 0; for (const [o] of q) { n += o === 'push' ? 1 : -1; if (n < 0) throw bad('pop needs at least one number in the stack.', 'pop ke liye stack mein kam se kam ek number chahiye.'); } return { q }; },
+  random() { const a = [rand(1, 9), rand(1, 9)]; return { ops: [...times(6, () => `push ${a[Math.random() < .5 ? 0 : 1]}`), 'pop', 'pop', `push ${a[0]}`, 'pop'].join(', ') }; },
+  cam: { yaw: -.08, pitch: .26 }, pace: 2300,
+  code: `
+class FreqStack {
+    Map<Integer, Integer> freq = new HashMap<>(); //@init
+    List<Deque<Integer>> floors = new ArrayList<>(); //@init
+
+    public void push(int val) {
+        int f = freq.merge(val, 1, Integer::sum); //@count
+        if (f > floors.size()) floors.add(new ArrayDeque<>()); //@put
+        floors.get(f - 1).push(val);             //@put
+    }
+    public int pop() {
+        Deque<Integer> top = floors.get(floors.size() - 1); //@high
+        int val = top.pop();                     //@high
+        freq.merge(val, -1, Integer::sum);       //@less
+        if (top.isEmpty()) floors.remove(floors.size() - 1); //@less
+        return val;                              //@less
+    }
+}`,
+  run({ q }) {
+    const S = [], F = [], freq = new Map(), res = []; let id = 0; const most = (() => { const f = new Map(); let m = 1, w = 1; const L = []; q.forEach(([o, x]) => { if (o === 'push') { const k = (f.get(x) || 0) + 1; f.set(x, k); (L[k - 1] ??= []).push(x); m = Math.max(m, k); w = Math.max(w, L[k - 1].length); } else { while (!L.at(-1).length) L.pop(); f.set(L.at(-1).at(-1), f.get(L.at(-1).pop()) - 1); if (!L.at(-1).length) L.pop(); } }); return [m, w]; })(), dy = Math.min(.95, 3.3 / most[0]), g = fit(Math.max(4, most[1]), 6.6, 1.25), px = (j) => -3.6 + j * g;
+    const scene = (o = {}) => [
+      ...times(most[0]).flatMap((f) => [Box(`b${f}`, -3.6 + (Math.max(4, most[1]) - 1) * g / 2, .5 + f * dy, -.6, '', 'n', { w: Math.max(4, most[1]) * g + .2, h: .07, d: .9, o: .6 }), Text(`f${f}`, -5.2, .6 + f * dy, -.6, `${f + 1}×`, 'm', { size: .42, w: .8 })]),
+      ...F.flatMap((l, f) => l.map(([v, k], j) => Box(`v${k}`, px(j), .58 + f * dy, -.6, v, k === o.out ? 'a' : 'a', { w: g - .16, h: dy - .24, d: .7, top: false, ...(k === o.out ? { told: 'g' } : {}) }))),
+      o.fresh && Box(`n${id}`, px((F[o.fresh - 1] || []).length), .58 + (o.fresh - 1) * dy, -.6, o.val, 'g', { w: g - .16, h: dy - .24, d: .7, top: false, tell: true }), o.fresh && Box('in', 4.6, .7, 1, o.val, 'y', { w: 1, h: .7, d: .7, top: false }), o.fresh && Go('go', 'in', `n${id}`, 'g'),
+      ...Replies(res, { z: 2.3 }),
+    ];
+    S.push({ s: scene(), v: { size: 0 }, l: 'init', c: 'n', t: tr('An empty shelf', 'Khaali shelf'), m: tr('The floor tells how often a number has come.', 'Manzil batati hai number kitni baar aaya.') });
+    for (const [o, x] of q) {
+      if (o === 'push') { const f = (freq.get(x) || 0) + 1; S.push({ s: scene({ fresh: f, val: x }), v: { call: `push(${x})`, floor: f }, l: ['count', 'put'], c: 'a', ...Guess(f, f + 1, f - 1 || f + 2), t: tr(`${x} goes to floor ${f}`, `${x} manzil ${f} par`), m: f === 1 ? tr(`It is the first ${x} in the stack.`, `Stack mein yeh pehla ${x}.`) : tr(`${f - 1} ${x} ${f > 2 ? 'are' : 'is'} there already.`, `${f - 1} baar ${x} pehle se hai.`) }); freq.set(x, f); (F[f - 1] ??= []).push([x, id++]); continue; }
+      const top = F.at(-1), [v, k] = top.at(-1), f = F.length, last = F.flat().sort((a, b) => b[1] - a[1])[0][0], others = [...new Set(F.flat().map((c) => c[0]))].filter((c) => c !== v); S.push({ s: scene({ out: k }), v: { call: 'pop()', result: v }, l: ['high', 'less'], c: 'g', ...Pick(v, last, ...others), q: tr('Which number comes out?', 'Kaunsa number bahar aata hai?'), t: tr(`${v} comes out`, `${v} bahar aata hai`), m: top.length > 1 ? tr(`${top.length} numbers are there ${f}×. The last one on the floor wins.`, `${top.length} numbers ${f}× hain. Manzil ka aakhri jeet-ta hai.`) : tr(`It is alone on the highest floor ${f}.`, `Sabse upar manzil ${f} par akela hai.`) }); top.pop(); if (!top.length) F.pop(); freq.set(v, freq.get(v) - 1); res.push(v);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('All calls are done', 'Saari calls ho gayi'), m: tr('Nothing was ever searched or sorted.', 'Kabhi kuch dhoonda ya sort nahi kiya.') });
+    return S;
+  },
+  unit: tr('numbers looked at', 'numbers dekhe'),
+  slow: { name: tr('Count everything at each pop', 'Har pop par sab gino'), big: 'O(n)', grow: (n) => n, count({ q }) { let n = 0, k = 0; q.forEach(([o]) => { if (o === 'push') { n++; k++; } else { k += n; n--; } }); return k; } },
+  fast: { name: tr('Shelf with floors', 'Manzilon wali shelf'), big: 'O(1)', grow: () => 1.5, count: ({ q }) => q.length },
+  why: tr('The highest floor goes up or down by at most one per call.', 'Sabse upar ki manzil har call mein max ek badalti hai.'),
+});
+</script>
+</body>
+</html>

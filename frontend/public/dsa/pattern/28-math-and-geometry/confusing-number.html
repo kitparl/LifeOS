@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Confusing Number · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Confusing Number', time: 'O(digits)', space: 'O(1)',
+  problem: tr('Turn the paper upside down. Do you read a valid number that is different from before?', 'Kaagaz ulta karo. Kya ab ek valid number dikhta hai jo pehle se alag hai?'),
+  idea: {
+    title: tr('Two things happen at once', 'Do cheezein ek saath hoti hain'),
+    story: tr('Turn a sheet by 180°. First, each digit changes its look: 6 becomes 9, 9 becomes 6, while 0, 1 and 8 stay. 2, 3, 4, 5 and 7 are no longer digits, then it is over. Second, the order is reversed: the last digit now stands first. That fits: we get the last digit first anyway with % 10. So build the new number and compare it with the old one.', 'Sheet ko 180° ghumao. Pehle, har digit ka look badalta hai: 6 banta 9, 9 banta 6, aur 0, 1, 8 waise hi. 2, 3, 4, 5, 7 digit nahi rehte, phir khatam. Doosra, order ulta: last digit ab pehla. Yeh fit hai: % 10 se last digit pehle hi milta hai. To naya number banao aur purane se compare karo.'),
+    map: [[tr('Look after turning', 'Ghumane ke baad'), '<b class="ta">0→0 1→1 6→9 8→8 9→6</b>'], [tr('Order', 'Order'), tr('<b class="tb">last digit first</b>', '<b class="tb">last digit pehle</b>')], [tr('Confusing', 'Confusing'), '<b class="tg">turned ≠ n</b>']],
+    trick: tr('Store the turned digits in a <b>small table</b>, −1 means not valid.', 'Ulte digits ek <b>chhoti table</b> mein, −1 matlab valid nahi.'),
+    when: [tr('Each digit is translated', 'Har digit translate hota hai'), tr('Turned or mirrored', 'Ghumaya ya mirror kiya')],
+    trap: tr('changing the digits but forgetting that the <b>order</b> turns, too. 16 becomes 91, not 19.', 'digits badalna par <b>order</b> bhool jana. 16 banta hai 91, 19 nahi.'),
+  },
+  legend: [['a', tr('Before', 'Pehle')], ['y', tr('This digit', 'Yeh digit')], ['g', tr('Turned', 'Ghuma hua')], ['r', tr('Not a digit', 'Digit nahi')]],
+  badge: (i) => ['n', i.n],
+  ask: tr('How does this digit look upside down?', 'Yeh digit ulta kaisa dikhta hai?'),
+  inputs: [{ key: 'n', label: tr('Number n (0 to 1,000,000,000)', 'Number n (0 se 1,000,000,000)'), value: '1896' }],
+  parse(r) { return { n: int(r.n, 'n', 0, 1e9) }; },
+  random() { const k = rand(0, 3), f = '01689', m = { 0: 0, 1: 1, 6: 9, 8: 8, 9: 6 }, h = times(rand(1, 3), (i) => f[rand(i ? 0 : 1, 4)]); return { n: k === 0 ? h.join('') + [...h].reverse().map((c) => m[c]).join('') : k === 1 ? `${h.join('')}${rand(2, 5)}${f[rand(0, 4)]}` : times(rand(3, 6), (i) => f[rand(i ? 0 : 1, 4)]).join('') }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2100,
+  code: `
+public boolean confusingNumber(int n) {
+    int[] turn = {0, 1, -1, -1, -1, -1, 9, -1, 8, 6}; //@table
+    int turned = 0;
+    for (int x = n; x > 0; x /= 10) {     //@take
+        int t = turn[x % 10];             //@take
+        if (t < 0) return false;          //@bad
+        turned = turned * 10 + t;         //@put
+    }
+    return turned != n;                   //@done
+}`,
+  run({ n: num }) {
+    const S = [], T = [0, 1, -1, -1, -1, -1, 9, -1, 8, 6], d = [...String(num)].map(Number), n = d.length, g = fit(n, 9, 1.05);
+    const scene = (k, o = {}) => [...d.map((v, i) => Box(`a${i}`, X(i, n, g), 2.6, 0, v, o.now && i === n - k ? 'y' : 'a', { w: g - .15, h: .7, d: .5, top: false, o: i > n - k ? .4 : 1, ...(o.bad && i === n - k ? { told: 'r' } : {}) })),
+      ...times(k - (o.bad ? 1 : 0), (j) => Box(`t${j}`, X(j, n, g), .6, 0, T[d[n - 1 - j]], o.end || 'g', { w: g - .15, h: .7, d: .5, top: false, ...(o.now && j === k - 1 ? { tell: true } : {}) })), o.now && !o.bad && Link('go', `a${n - k}`, `t${k - 1}`, 'y', { bend: .01, flow: true, tell: true }), Text('ta', X(0, n, g) - 1.1, 2.75, 0, 'n', 'a', { size: .4 }), Text('tt', X(0, n, g) - 1.35, .75, 0, 'turned', 'g', { size: .34 })];
+    let turned = 0, bad = false; const show = (v) => (v < 0 ? tr('Not a digit', 'Digit nahi') : v);
+    S.push({ s: scene(0), v: { n: num }, l: 'table', c: 'n', t: tr('Turn the sheet by 180°', 'Sheet ko 180° ghumao'), m: tr('The last digit comes first, and each one changes its look.', 'Last digit pehle aata hai, aur har ek ka look badalta hai.') });
+    for (let k = 1; k <= n && num; k++) { const v = d[n - k], t = T[v]; if (t < 0) { bad = true; S.push({ s: scene(k, { now: true, bad: true }), v: { digit: v, turned }, l: ['take', 'bad'], c: 'r', ...Pick(show(-1), v, v === 2 ? 5 : v === 5 ? 2 : 1), t: tr(`${v} upside down is not a digit`, `${v} ulta karo to digit nahi`), m: tr('One such digit is enough to stop.', 'Aisa ek digit kaafi hai rukne ko.') }); break; } turned = turned * 10 + t; S.push({ s: scene(k, { now: true }), v: { digit: v, turned }, e: `${chip(v, 'y')} → ${chip(t, 'g')}`, l: ['take', 'put'], c: 'g', ...Pick(t, t === 9 ? 6 : 9, show(-1)), t: t === v ? tr(`${v} stays ${v}`, `${v} waise hi ${v}`) : tr(`${v} turns into ${t}`, `${v} ban gaya ${t}`), m: tr(`Put it at the end: ${turned}.`, `End mein lagao: ${turned}.`) }); }
+    const ok = !bad && turned !== num;
+    S.push({ s: scene(bad ? S.length - 1 : num ? n : 0, bad ? { bad: true } : { end: ok ? 'g' : 'm' }), v: { n: num, turned: bad ? '–' : turned, answer: ok }, l: bad ? 'bad' : 'done', c: ok ? 'g' : 'r', t: bad ? tr('Not a valid number: false', 'Valid number nahi: false') : ok ? tr(`${num} looks like ${turned}: true`, `${num} dikhta hai ${turned} jaisa: true`) : tr('It looks the same as before: false', 'Pehle jaisa hi dikhta hai: false'), m: ok ? tr('Nobody could say which side is up. That is confusing.', 'Koi nahi bata sakta kaunsa side upar hai. Yahi confusing hai.') : tr('Confusing means valid and different.', 'Confusing matlab valid aur alag.') });
+    return S;
+  },
+  unit: tr('digit steps', 'digit steps'),
+  slow: { name: tr('Text, turn it, translate, compare', 'Text, ulta, translate, compare'), big: 'O(4d)', grow: (n) => 4 * n, count: ({ n }) => 4 * String(n).length },
+  fast: { name: tr('One walk with a table', 'Table ke saath ek walk'), big: 'O(d)', grow: (n) => n, count: ({ n }) => String(n).length },
+  why: tr('% 10 gives the digits already in the turned order.', '% 10 digits pehle se ulte order mein deta hai.'),
+});
+</script>
+</body>
+</html>

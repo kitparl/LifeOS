@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Average of Levels in Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Average of Levels in Binary Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('For each level of the tree: what is the average of its values?', 'Tree ke har level ke liye: values ka average kya hai?'),
+  idea: {
+    title: tr('One bill per table', 'Har table ka ek bill'),
+    story: tr('In a restaurant each level of the tree sits at its own table. The waiter wants to know the average per guest. So add up the whole table, then divide by the number of guests. The queue helps: at the start of a round it holds exactly one table. Note its size first, because the next guests are already lining up while you add.', 'Restaurant mein tree ka har level apni table par baitha hai. Waiter ko har guest ka average chahiye. To poori table jodo, phir guests ki ginti se divide karo. Queue madad karti hai: round ki shuruaat mein usme exactly ek table hai. Pehle size note karo, kyunki jodte jodte agle guests lagne lagte hain.'),
+    map: [[tr('Guests at this table', 'Is table ke guests'), '<b class="ta">size</b>'], [tr('The whole bill', 'Poora bill'), '<b class="ty">sum += node.val</b>'], [tr('Per guest', 'Har guest ka'), '<b class="tg">sum / size</b>']],
+    trick: tr('Use a <b>double</b> or long for the sum. Large values would overflow an int.', 'Sum ke liye <b>double</b> ya long lo. Badi values int se bahar chali jayengi.'),
+    when: [tr('One number per level', 'Har level ka ek number'), tr('Average, sum or largest of a row', 'Row ka average, sum ya max')],
+    trap: tr('dividing by the size of the queue <b>at the end</b>. By then the children are in it.', '<b>end mein</b> queue ke size se divide karna. Tab tak usme children aa chuke hain.'),
+  },
+  legend: [['y', tr('This level', 'Yeh level')], ['g', tr('Average', 'Average')]],
+  badge: (i) => ['LEVELS', i.t.at(-1).dep + 1],
+  ask: tr('What is the average of the yellow level?', 'Peele level ka average kya hai?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '3, 9, 20, 5, 6, 15, 8' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, -9999, 9999) }),
+  random: () => ({ root: randTree(rand(6, 10), 1, 20) }),
+  cam: { yaw: -.06, pitch: .26 }, pace: 2400,
+  code: `
+double[] averageOfLevels(TreeNode root) {
+    List<Double> out = new ArrayList<>();        //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    queue.add(root);                             //@init
+    while (!queue.isEmpty()) {
+        int size = queue.size();                 //@size
+        double sum = 0;                          //@size
+        for (int i = 0; i < size; i++) {         //@add
+            TreeNode node = queue.poll();        //@add
+            sum += node.val;                     //@add
+            if (node.left != null) queue.add(node.left); //@add
+            if (node.right != null) queue.add(node.right); //@add
+        }
+        out.add(sum / size);                     //@avg
+    }
+    return out.stream().mapToDouble(d -> d).toArray(); //@done
+}`,
+  run({ t }) {
+    const S = [], levels = times(t.at(-1).dep + 1, (d) => t.filter((n) => n.dep === d)), f = (v) => +v.toFixed(5), sum = (l) => l.reduce((s, n) => s + n.v, 0), avg = levels.map((l) => f(sum(l) / l.length)), deep = levels.length - 1, gap = t.length > 10 ? .8 : 1, left = -(t.length * gap) / 2;
+    const scene = (now) => [
+      ...BinaryTree(t, (n) => [n.dep === now ? 'y' : n.dep < now ? 'g' : 'n', { note: true, o: n.dep === now ? 1 : n.dep < now ? .6 : .55 }], () => ['m'], gap, { x: 1.3 }),
+      ...levels.flatMap((l, d) => { const y = (deep - d) * 1.3 + .65; return d <= now ? [Box(`a${d}`, left - .9, y - .2, 0, `Ø ${f(avg[d]).toString().slice(0, 7)}`, 'g', { w: 1.9, h: .6, d: .5, top: false, note: true, tell: d === now }), d === now && Link('to', [left + .85, y, 0], [left + .2, y, 0], 'y', { flow: true, tell: true })] : []; }),
+    ];
+    S.push({ s: scene(-1), v: { levels: levels.length }, l: 'init', c: 'n', t: tr('One result per level', 'Har level ka ek result'), m: tr('Add up the level, then divide by the number of its nodes.', 'Level ko jodo, phir uske nodes ki ginti se divide karo.') });
+    levels.forEach((l, d) => {
+      const s = sum(l), next = levels[d + 1]?.length, wrong = l.length > 1 ? [s, next && next !== l.length ? f(s / next) : f(avg[d] + 1)] : [f(avg[d] * 2), f(avg[d] + 1)];
+      S.push({ s: scene(d), v: { size: l.length, sum: s }, e: `${chip(s, 'y')} ÷ ${chip(l.length, 'a')} = ${chip(avg[d], 'g')}`, l: ['size', 'add', 'avg'], c: 'g', ...Pick(avg[d], ...wrong), t: tr(`Level ${d + 1}: ${avg[d]}`, `Level ${d + 1}: ${avg[d]}`), m: l.length > 1 ? tr(`${l.map((n) => n.v).join(' + ')} = ${s}, and ${l.length} nodes share it.`, `${l.map((n) => n.v).join(' + ')} = ${s}, ${l.length} nodes mein bata.`) : tr('Only one node, so it is its own average.', 'Ek hi node, to wahi average hai.') });
+    });
+    S.push({ s: scene(levels.length), v: { answer: `[${avg.join(', ')}]` }, l: 'done', c: 'g', t: tr('All levels are done', 'Saare levels ho gaye'), m: tr('Each node was added exactly once.', 'Har node exactly ek baar juda.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Search the tree again for each level', 'Har level ke liye tree dobara dekho'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => times(t.at(-1).dep + 1).reduce((s, d) => s + t.filter((n) => n.dep <= d).length, 0) },
+  fast: { name: tr('Queue in rounds', 'Queue rounds mein'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('Nobody starts again from the root for the next level.', 'Agle level ke liye root se dobara shuru nahi karna padta.'),
+});
+</script>
+</body>
+</html>

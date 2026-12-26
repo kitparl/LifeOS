@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Moving Average from Data Stream · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Moving Average from Data Stream', time: 'O(1) per number', space: 'O(size)',
+  problem: tr('Numbers arrive one by one. After each one give the average of the last few.', 'Numbers ek ek karke aate hain. Har ek ke baad aakhri kuch numbers ka average do.'),
+  idea: {
+    title: tr('A bench with few seats', 'Kam seats wali bench'),
+    story: tr('A bench has 3 seats. Whoever comes sits down on the right. If the bench is full, the one on the left has to get up first. How heavy are the people on the bench together? You need not weigh all of them again. Add the new one, take away the one who left. Divide by the number of people: that is the average.', 'Bench par 3 seats. Jo aaye right mein baithe. Bench full ho to pehle left wala uthta hai. Bench par sabka total weight? Sabko phir se tolna zaroori nahi. Naya jodo, jo gaya use ghatao. Logon ki ginti se divide: yahi average.'),
+    map: [[tr('The bench', 'Bench'), '<b class="ta">queue</b>'], [tr('Total weight', 'Total weight'), '<b class="ty">sum</b>'], [tr('Who gets up?', 'Kaun uthta hai?'), tr('<b class="tr">the oldest one</b>', '<b class="tr">sabse purana</b>')]],
+    trick: tr('<b>sum + new − old</b>. The people in between need no second look.', '<b>sum + naya − purana</b>. Beech walon ko dobara dekhna nahi.'),
+    when: [tr('Last k values of a stream', 'Stream ki aakhri k values'), tr('Average, sum or count of a window', 'Window ka average, sum ya count')],
+    trap: tr('dividing by <b>size</b> while the bench is not full yet.', 'bench full na ho tab bhi <b>size</b> se divide karna.'),
+  },
+  legend: [['a', tr('On the bench', 'Bench par')], ['g', tr('New', 'Naya')], ['r', tr('Gets up', 'Uthta hai')]],
+  badge: (i) => ['SIZE', i.k],
+  ask: tr('What is the average now?', 'Ab average kya hai?'),
+  inputs: [{ key: 'size', label: tr('Size (1 to 6)', 'Size (1 se 6)'), value: '3' }, { key: 'ops', label: tr('Calls: next value (up to 10)', 'Calls: next value (10 tak)'), value: 'next 1, next 10, next 4, next 7, next 13, next 1', wide: true }],
+  parse(r) { return { k: int(r.size, 'Size', 1, 6), a: calls(r.ops, 10, { next: [(v) => int(v, 'Value', -99, 99)] }).map((c) => c[1]) }; },
+  random() { return { size: String(rand(2, 4)), ops: randList(rand(6, 9), 1, 20).map((v) => `next ${v}`).join(', ') }; },
+  cam: { yaw: -.1, pitch: .32 }, pace: 2300,
+  code: `
+class MovingAverage {
+    Deque<Integer> bench = new ArrayDeque<>(); //@init
+    int size;
+    double sum = 0;                            //@init
+
+    public MovingAverage(int size) {
+        this.size = size;                      //@init
+    }
+    public double next(int val) {
+        bench.addLast(val);                    //@add
+        sum += val;                            //@add
+        if (bench.size() > size)               //@drop
+            sum -= bench.removeFirst();        //@drop
+        return sum / bench.size();             //@avg
+    }
+}`,
+  run({ k, a }) {
+    const S = [], n = a.length, g = fit(n, 11, 1.35), x = (i) => X(i, n, g), res = [], fine = (v) => Math.round(v * 1e6) / 1e6, short = (v) => String(Math.round(v * 100) / 100); let sum = 0;
+    const scene = (i, o = {}) => { const lo = Math.max(0, i - k + 1), old = i - k; return [
+      ...a.map((v, j) => Box(`v${j}`, x(j), 1.35 + (j === old && o.move ? .75 : 0), 0, v, j === i && o.move ? 'g' : j === old && o.move ? 'r' : j >= lo && j <= i ? 'a' : 'n', { w: g - .3, h: .72, o: (j >= lo && j <= i) || (j === old && o.move) ? 1 : .28 })),
+      i >= 0 && Box('bench', (x(lo) + x(i)) / 2, 1.14, 0, null, 'y', { w: (i - lo + 1) * g - .05, h: .16, d: 1.15 }),
+      ...(i >= 0 && o.move ? [Text('sum', 0, 3.15, 0, `${sum}${old >= 0 ? ` − ${a[old]}` : ''} + ${a[i]}`, 'y', { size: .42 })] : []), ...Replies(res.map(short), { z: 2.1, title: 'AVERAGE' }),
+    ]; };
+    S.push({ s: scene(-1), v: { sum: 0 }, l: 'init', c: 'n', t: tr(`A bench with ${k} seat${k > 1 ? 's' : ''}`, `${k} seat${k > 1 ? 's' : ''} wali bench`), m: tr('The numbers come one after the other, we do not know them in advance.', 'Numbers ek ke baad ek aate hain, pehle se pata nahi.') });
+    a.forEach((v, i) => {
+      const old = i - k, before = sum, next = sum + v - (old >= 0 ? a[old] : 0), c = Math.min(i + 1, k), r = next / c, wrong = [short(next), short((before + v) / (c + 1)), short(next / k)].filter((t) => t !== short(r));
+      S.push({ s: scene(i, { move: true }), v: { sum: next, count: c, average: short(r) }, e: `${chip(next, 'y')} / ${chip(c, 'a')} = ${chip(short(r), 'g')}`, l: old >= 0 ? ['add', 'drop', 'avg'] : ['add', 'avg'], c: 'g', ...Guess(short(r), ...[...new Set(wrong)].slice(0, 2)), t: old >= 0 ? tr(`${v} comes, ${a[old]} gets up`, `${v} aaya, ${a[old]} utha`) : tr(`${v} sits down`, `${v} baitha`), m: old >= 0 ? tr(`${before} + ${v} − ${a[old]} = ${next}. The others in between stay as they are.`, `${before} + ${v} − ${a[old]} = ${next}. Beech wale waise hi rehte hain.`) : tr(`The sum is ${next}, on ${c} seat${c > 1 ? 's' : ''}. So divide by ${c}.`, `Sum ${next}, ${c} seat${c > 1 ? 's' : ''} par. To ${c} se divide.`) }); sum = next; res.push(r);
+    });
+    S.push({ s: scene(n - 1), v: { answer: `[${res.map(fine).join(', ')}]` }, l: 'avg', c: 'g', t: tr('The window slid along', 'Window aage sarakti gayi'), m: tr('Per number one plus, at most one minus and one division.', 'Har number par ek plus, zyada se zyada ek minus aur ek divide.') });
+    return S;
+  },
+  unit: tr('numbers added', 'numbers jode'),
+  slow: { name: tr('Add up the last ones again', 'Aakhri walon ko phir jodo'), big: 'O(size)', grow: (n) => n, count: ({ k, a }) => a.reduce((s, _, i) => s + Math.min(k, i + 1), 0) },
+  fast: { name: tr('Plus new, minus old', 'Plus naya, minus purana'), big: 'O(1)', grow: () => 2, count: ({ k, a }) => a.length + Math.max(0, a.length - k) },
+  why: tr('A window of 1,000 costs the same as a window of 3.', '1,000 ki window utni hi sasti jitni 3 ki.'),
+});
+</script>
+</body>
+</html>

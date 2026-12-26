@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inorder Successor in BST · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Inorder Successor in BST', time: 'O(h)', space: 'O(1)',
+  problem: tr('Find the next larger value after p in a search tree (-1: none).', 'Search tree mein p ke baad agli badi value dhoondo (-1: nahi hai).'),
+  idea: {
+    title: tr('Who sits right behind me?', 'Mere theek peeche kaun?'),
+    story: tr('You look for the next larger house number. At each crossing there is a house. Is its number larger than yours? Then it could be the one. Note it, but go left, because there may be a smaller one that is still larger than you. Is it not larger? Then it is useless, and all on its left too. Go right. The last note you made is the answer.', 'Tumhe apne se agla bada ghar number chahiye. Har mod par ek ghar hai. Uska number tumse bada? To shayad yahi hai. Note karo, par left jao, shayad aur chhota mile jo phir bhi tumse bada ho. Bada nahi? To bekaar, aur uske left ka sab bhi. Right jao. Aakhri note answer hai.'),
+    map: [[tr('Larger than p', 'p se bada'), tr('<b class="tg">note it, go left</b>', '<b class="tg">note karo, left jao</b>')], [tr('Not larger', 'Bada nahi'), tr('<b class="tb">go right</b>', '<b class="tb">right jao</b>')], [tr('Last note', 'Aakhri note'), '<b class="ty">next</b>']],
+    trick: tr('You do not even need to <b>find p</b>. Just ask at each node: larger than p or not?', '<b>p ko dhoondna</b> bhi nahi hai. Har node par bas poochho: p se bada ya nahi?'),
+    when: [tr('Next larger or smaller in a search tree', 'Search tree mein agla bada ya chhota'), tr('Keep the best so far and go on', 'Ab tak ka best rakho aur aage badho')],
+    trap: tr('looking only <b>below p</b>. If p has no right side, the answer is somewhere above.', 'sirf <b>p ke neeche</b> dekhna. p ka right side nahi hai to answer upar kahin hai.'),
+  },
+  legend: [['p', 'p'], ['y', tr('Now', 'Abhi')], ['g', tr('Best so far', 'Ab tak ka best')], ['n', tr('Not needed', 'Zaroorat nahi')]],
+  badge: (i) => ['P', i.p],
+  ask: tr('Where do we go from the yellow node?', 'Peele node se kahan jaana hai?'),
+  choices: [['Left', tr('note it first', 'pehle note karo'), 'g'], ['Right', tr('it is not larger', 'bada nahi hai'), 'b']],
+  inputs: [{ key: 'root', label: tr('Search tree (1 to 13 nodes)', 'Search tree (1 se 13 nodes)'), value: '10, 5, 15, 3, 8, 12, 20, null, null, 6, 9' }, { key: 'p', label: tr('p, a value of the tree', 'p, tree ki ek value'), value: '9' }],
+  parse(r) { const t = searchTree(r.root, 'Tree', 13, 0, 9999), p = int(r.p, 'p', 0, 9999); if (!t.some((n) => n.v === p)) throw bad('p must be a value of the tree.', 'p tree ki ek value honi chahiye.'); return { t, p }; },
+  random() { const root = randSearchTree(rand(7, 11), 1, 40); return { root, p: shuffle(root.split(', ').filter((v) => v !== 'null'))[0] }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+int inorderSuccessor(TreeNode root, int p) {
+    int next = -1;                               //@init
+    TreeNode node = root;                        //@init
+    while (node != null) {
+        if (node.val > p) {                      //@left
+            next = node.val;                     //@left
+            node = node.left;                    //@left
+        } else {
+            node = node.right;                   //@right
+        }
+    }
+    return next;                                 //@done
+}`,
+  run({ t, p }) {
+    const S = [], out = new Set(), sub = (n) => (n ? [n, ...sub(n.left), ...sub(n.right)] : []); let best = null, node = t[0], k = 0;
+    const scene = (now, end) => [...BinaryTree(t, (n) => [n === now ? 'y' : n === best ? 'g' : n.v === p ? 'p' : 'n', { note: true, o: out.has(n) && n !== best && n.v !== p ? .25 : 1 }, n === best ? 'next' : n.v === p ? 'p' : ''], () => ['m'], t.length > 11 ? 1 : 1.15, { y: .4 }), Text('b', 0, .1, 2, `NEXT: ${best ? best.v : -1}`, 'g', { size: .44, w: 2.2 })];
+    S.push({ s: scene(), v: { p, next: -1 }, l: 'init', c: 'n', t: tr(`Which value follows ${p}?`, `${p} ke baad kaunsi value?`), m: tr('We start at the root and throw one side away at each step.', 'Root se shuru aur har step par ek side phenk dete hain.') });
+    while (node) {
+      const n = node, big = n.v > p; k++;
+      S.push({ s: scene(n), v: { node: n.v, next: big ? n.v : best ? best.v : -1 }, e: `${chip(n.v, 'y')} ${big ? '>' : '≤'} ${chip(p, 'p')}`, l: big ? 'left' : 'right', c: big ? 'g' : 'b', p: big ? 0 : 1, t: big ? tr(`${n.v} is larger: note it, go left`, `${n.v} bada hai: note karo, left jao`) : tr(`${n.v} is not larger: go right`, `${n.v} bada nahi: right jao`), m: big ? tr(`All on its right is even larger than ${n.v}, so we do not need it.`, `Uske right ka sab ${n.v} se bhi bada hai, zaroorat nahi.`) : tr(`All on its left is smaller, so it cannot be larger than ${p} either.`, `Uske left ka sab chhota hai, to ${p} se bada nahi ho sakta.`) });
+      if (big) best = n; sub(big ? n.right : n.left).forEach((q) => out.add(q)); out.add(n); node = big ? n.left : n.right;
+    }
+    S.push({ s: scene(null, true), v: { answer: best ? best.v : -1 }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`The next value is ${best.v}`, `Agli value ${best.v} hai`) : tr(`Nothing is larger than ${p}`, `${p} se bada kuch nahi`), m: best ? tr(`We looked at ${k} of ${t.length} nodes. The last note was the best one.`, `${t.length} mein se ${k} nodes dekhe. Aakhri note sabse achha tha.`) : tr('No note was made, so the answer is -1.', 'Koi note nahi bana, isliye answer -1.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Write the tree in order, then search', 'Tree ko order mein likho, phir dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('One way down', 'Ek raasta neeche'), big: 'O(h)', grow: (n) => Math.log2(n + 1), count: (_, S) => S.length - 2 },
+  why: tr('Each step throws a whole side away. h is the height of the tree.', 'Har step ek poori side phenk deta hai. h tree ki height hai.'),
+});
+</script>
+</body>
+</html>

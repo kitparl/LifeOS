@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Word With All Prefixes · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Word With All Prefixes', time: 'O(letters)', space: 'O(letters)',
+  problem: tr('Find the longest word that can be built letter by letter so that each step is a word of the list, too. On a tie the alphabet decides.', 'Sabse lamba word dhoondo jo letter by letter banta hai aur har step bhi list ka word ho. Tie mein alphabet decide karta hai.'),
+  idea: {
+    title: tr('Stepping stones over a river', 'Nadi mein patthar'),
+    story: tr('Every word in the list is a stone in the river. From "a" you can jump to "ap", from there to "app", but only if the stones are there. In the trie the cubes are the stones. Start at the root and walk only over cubes. If a cube is missing, nothing behind it can be reached, however long the words are. The deepest cube you reach is the answer.', 'List ka har word nadi mein ek patthar hai. "a" se "ap" par, wahan se "app" par kood sakte ho, par tabhi jab patthar ho. Trie mein cubes patthar hain. Root se shuru karke sirf cubes par chalo. Ek cube gayab to uske aage kuch nahi milega, words kitne bhi lambe hon. Jo sabse gehra cube mile wahi answer.'),
+    map: [[tr('A stone', 'Patthar'), '<b class="ta">node.end</b>'], [tr('Jump one letter further', 'Ek letter aage koodo'), '<b class="ty">word + c</b>'], [tr('Farthest so far', 'Ab tak sabse door'), '<b class="tg">best</b>']],
+    trick: tr('Go from a to z and replace the best only if the new word is <b>really longer</b>. Then ties are right.', 'a se z chalo aur best tabhi badlo jab naya word <b>sach mein lamba</b> ho. Tie apne aap sahi.'),
+    when: [tr('Words that grow letter by letter', 'Letter by letter badhte words'), tr('Every prefix must be there, too', 'Har prefix bhi hona chahiye')],
+    trap: tr('taking the longest word at once. "banana" does not count if <b>"b"</b> is missing.', 'seedha sabse lamba word lena. "banana" nahi chalega agar <b>"b"</b> nahi hai.'),
+  },
+  legend: [['a', tr('Cube: in the list', 'Cube: list mein')], ['y', tr('We are here', 'Hum yahan')], ['g', tr('Best so far', 'Ab tak best')], ['r', tr('No stone', 'Patthar nahi')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('Can we jump to the yellow node?', 'Kya peele node par kood sakte hain?'),
+  choices: [['Yes', tr('it is in the list', 'list mein hai'), 'g'], ['No', tr('the stone is missing', 'patthar gayab'), 'r']],
+  inputs: [{ key: 'words', label: tr('Words (1 to 10)', 'Words (1 se 10)'), value: 'a, banana, app, appl, ap, apply, apple', wide: true }],
+  parse(r) { const w = [...new Set(r.words.split(',').map((x) => letters(x, 'Word', 1, 8)))]; if (w.length > 10) throw bad('Use at most 10 words.', 'Zyada se zyada 10 words.'); return { w }; },
+  random() { const s = new Set(), base = shuffle(['kira', 'world', 'cats', 'king']).slice(0, 2); base.forEach((b) => times(b.length, (i) => { if (Math.random() < .8 || !i) s.add(b.slice(0, i + 1)); })); s.add('dog'); s.add('do'); return { words: shuffle([...s]).slice(0, 10).join(', ') }; },
+  cam: { yaw: -.07, pitch: .28 }, pace: 2200,
+  code: `
+static class Node { Node[] next = new Node[26]; boolean end; }
+String best = "";
+
+String longestWord(String[] words) {
+    Node root = new Node();                      //@build
+    for (String w : words) {                     //@build
+        Node node = root;                        //@build
+        for (char c : w.toCharArray()) {         //@build
+            if (node.next[c - 'a'] == null)      //@build
+                node.next[c - 'a'] = new Node(); //@build
+            node = node.next[c - 'a'];           //@build
+        }
+        node.end = true;                         //@build
+    }
+    walk(root, "");
+    return best;                                 //@done
+}
+
+void walk(Node node, String word) {
+    if (word.length() > best.length()) best = word; //@best
+    for (char c = 'a'; c <= 'z'; c++) {          //@jump
+        Node next = node.next[c - 'a'];          //@jump
+        if (next != null && next.end)            //@jump
+            walk(next, word + c);                //@jump
+    }
+}`,
+  run({ w }) {
+    const T = Story(20), have = new Set(w), ids = [...new Set(w.flatMap((x) => times(x.length, (i) => x.slice(0, i + 1))))].sort(), been = new Set(), no = new Set(); let best = '';
+    const scene = (now, end) => { const b = best, seen = new Set(been), dead = new Set(no); return [
+      ...Trie(w, (p) => { const lost = [...dead].some((d) => p.startsWith(d)); return [end && p && b.startsWith(p) ? 'g' : p === now ? 'y' : dead.has(p) ? 'r' : p && p === b ? 'g' : have.has(p) ? 'a' : 'n', { end: have.has(p), o: lost ? .4 : end && !b.startsWith(p) ? .5 : 1, ...(p === now ? { told: have.has(p) ? 'g' : 'r' } : {}) }]; }, { edge: (p) => (p === now ? ['y', { flow: true }] : seen.has(p) ? ['a'] : ['m']), y: .9, high: 4 }),
+      Text('b', 0, .1, 2, `BEST: ${b || '–'}`, 'g', { size: .42, w: 3 }),
+    ]; };
+    T.add(() => ({ s: scene(), v: { words: w.length }, l: 'build', c: 'n', t: tr('Cubes are words of the list', 'Cubes list ke words hain'), m: tr('We may only jump from cube to cube, starting at the root.', 'Sirf cube se cube par kood sakte hain, root se shuru.') }));
+    const go = (p) => { for (const q of ids.filter((x) => x.length === p.length + 1 && x.startsWith(p))) {
+      const ok = have.has(q), longer = ok && q.length > best.length, lost = w.filter((x) => x.startsWith(q) && x !== q); T.add(() => ({ s: scene(q), v: { word: q, best: longer ? q : best || '–' }, l: longer ? ['jump', 'best'] : 'jump', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`"${q}" is in the list`, `"${q}" list mein hai`) : tr(`"${q}" is not in the list`, `"${q}" list mein nahi`), m: ok ? longer ? tr('Longer than all before, so it is the new best.', 'Pehle sab se lamba, to naya best.') : tr(`Not longer than "${best}", so the best stays.`, `"${best}" se lamba nahi, to best wahi.`) : tr(`So ${lost.slice(0, 3).join(', ')} cannot be built.`, `To ${lost.slice(0, 3).join(', ')} nahi ban sakte.`) }));
+      if (!ok) { no.add(q); continue; } been.add(q); if (longer) best = q; go(q);
+    } }; go('');
+    T.skip(scene(null), 'jump'); T.S.push({ s: scene(null, true), v: { answer: best }, l: 'done', c: best ? 'g' : 'r', t: best ? tr(`"${best}"`, `"${best}"`) : tr('No word works: ""', 'Koi word nahi: ""'), m: best ? tr(`${times(best.length, (i) => best.slice(0, i + 1)).join(' → ')}.`, `Raasta: ${times(best.length, (i) => best.slice(0, i + 1)).join(' → ')}.`) : tr('No word with a single letter is in the list, so we cannot even start.', 'Ek letter wala koi word list mein nahi, to shuru hi nahi kar sakte.') });
+    return T.S;
+  },
+  unit: tr('letters handled', 'letters dekhe'),
+  slow: { name: tr('Check every prefix of every word in the list', 'Har word ka har prefix list mein dhoondo'), big: 'O(n² · L²)', grow: (n) => n * n * 3, count: ({ w }) => w.reduce((s, x) => s + x.length * w.length, 0) },
+  fast: { name: tr('Walk over the cubes', 'Cubes par chalo'), big: 'O(letters)', grow: (n) => 5 * n, count: ({ w }, S) => w.join('').length + S.length },
+  why: tr('One missing cube cuts off a whole part of the trie at once.', 'Ek gayab cube trie ka poora hissa ek saath kaat deta hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort List · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort List', time: 'O(n log n)', space: 'O(log n)',
+  problem: tr('Sort a linked list from small to large in O(n log n).', 'Linked list ko chhote se bade sort karo, O(n log n) mein.'),
+  idea: {
+    title: tr('Split into singles, then zip together', 'Ek ek mein todo, phir zip karo'),
+    story: tr('In a list you cannot jump to a place, so quick swaps do not work. But merging two sorted lists is perfect: always take the smaller head, only arrows change. So cut the list in the middle (a slow and a fast pointer find it), then cut the halves, until every piece has one node. One node is always sorted. Now merge in pairs: 1 + 1, 2 + 2, 4 + 4.', 'List mein kisi jagah jump nahi kar sakte, to swaps nahi chalte. Par do sorted lists merge karna perfect: hamesha chhota head lo, sirf arrows badalte hain. To list beech se kaato (slow aur fast pointer), phir halves, jab tak har tukda ek node. Ek node hamesha sorted. Ab pairs mein merge: 1 + 1, 2 + 2, 4 + 4.'),
+    map: [[tr('Find the middle', 'Beech dhoondo'), '<b class="ta">slow, fast</b>'], [tr('Cut', 'Kaato'), '<b class="tr">slow.next = null</b>'], [tr('Merge', 'Merge'), tr('<b class="tg">smaller head first</b>', '<b class="tg">chhota head pehle</b>')]],
+    trick: tr('Start fast <b>one node ahead</b>. Then two nodes are split 1 and 1.', 'fast ko <b>ek node aage</b> se shuru karo. Phir do nodes 1 aur 1 mein bat te hain.'),
+    when: [tr('Sort a linked list', 'Linked list sort karna'), tr('Divide, solve, combine', 'Baanto, solve, jodo')],
+    trap: tr('forgetting to <b>cut</b> at slow.next. Then the first half still runs to the end, forever.', 'slow.next par <b>kaatna</b> bhoolna. Phir pehla half end tak chalta rahega.'),
+  },
+  legend: [['r', tr('Cut here', 'Yahan kaata')], ['y', tr('Merged now', 'Abhi merge')], ['g', tr('Sorted piece', 'Sorted tukda')]],
+  badge: (i) => ['NODES', i.a.length],
+  ask: tr('Which node comes first after merging?', 'Merge ke baad pehla node kaunsa?'),
+  inputs: [{ key: 'head', label: tr('List (0 to 8 numbers)', 'List (0 se 8 numbers)'), value: '6, 2, 8, 5, 1, 7, 3', wide: true }],
+  parse(r) { return { a: ints(r.head, 'List', 0, 8, -99, 99) }; },
+  random() { return { head: randList(rand(5, 8), 1, 20).join(', ') }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2300,
+  code: `
+public ListNode sortList(ListNode head) {
+    if (head == null || head.next == null) return head; //@one
+    ListNode slow = head, fast = head.next; //@middle
+    while (fast != null && fast.next != null) { //@middle
+        slow = slow.next;                 //@middle
+        fast = fast.next.next;            //@middle
+    }
+    ListNode right = slow.next;           //@cut
+    slow.next = null;                     //@cut
+    return merge(sortList(head), sortList(right)); //@merge
+}
+ListNode merge(ListNode a, ListNode b) {
+    ListNode dummy = new ListNode(0), tail = dummy;
+    while (a != null && b != null) {
+        if (a.val <= b.val) { tail.next = a; a = a.next; } //@merge
+        else { tail.next = b; b = b.next; } //@merge
+        tail = tail.next;
+    }
+    tail.next = a != null ? a : b;        //@merge
+    return dummy.next;
+}`,
+  run({ a }) {
+    const S = [], n = a.length;
+    if (n < 2) return [{ s: n ? Chain(a, -1) : [Text('no', 0, .4, 0, 'null', 'm', { size: .6 })], v: { nodes: n }, l: 'one', c: 'n', t: tr('Nothing to sort', 'Sort karne ko kuch nahi'), m: tr('Zero or one node is always sorted.', 'Zero ya ek node hamesha sorted.') }, { s: n ? Chain(a, -1, () => 'g') : [Text('no', 0, .4, 0, 'null', 'g', { size: .6 })], v: { answer: `[${a.join(', ')}]` }, l: 'one', c: 'g', t: tr('Return it as it is', 'Waise hi return karo'), m: tr('This is also where the splitting stops.', 'Splitting bhi yahin rukti hai.') }];
+    const g = fit(n, 10, 1.35), deep = Math.ceil(Math.log2(n)), dy = 3.6 / Math.max(1, deep), pos = times(n), lvl = times(n, () => 0), link = times(n, (i) => i < n - 1), tone = times(n, () => 'n'), order = times(n), w = Math.min(.82, g - .22);
+    const xAt = (i) => X(i, n, g), scene = (o = {}) => [...times(n, (id) => Ball(`n${id}`, xAt(pos[id]), .2 + (deep - lvl[id]) * dy, 0, a[id], o.now?.includes(id) ? 'y' : tone[id], { w, h: w, d: w, ...(o.told && o.now?.includes(id) ? { told: o.told } : {}) })), ...times(n - 1, (p) => { const x = order[p], y = order[p + 1]; return link[p] && Link(`l${p}`, `n${x}`, `n${y}`, tone[x] === 'g' ? 'g' : 'm', { bend: .01 }); }), o.cut !== undefined && Link('knife', [xAt(o.cut) - g / 2, .5 + (deep - o.y) * dy + .45, .3], [xAt(o.cut) - g / 2, .5 + (deep - o.y) * dy - .5, .3], 'r', { bend: .01, line: true, dash: true })];
+    S.push({ s: scene(), v: { nodes: n }, l: 'middle', c: 'n', t: tr('First we only cut', 'Pehle sirf kaatte hain'), m: tr('Each level below holds shorter pieces.', 'Har neeche wale level par chhote tukde.') });
+    let level = [[0, n]]; const all = [level]; while (level.some(([l, r]) => r - l > 1)) { const next = level.flatMap(([l, r]) => (r - l < 2 ? [[l, r]] : [[l, l + Math.ceil((r - l) / 2)], [l + Math.ceil((r - l) / 2), r]])); all.push(next); next.forEach(([l, r]) => { for (let i = l; i < r; i++) lvl[i] = all.length - 1; link[l - 1] = false; }); S.push({ s: scene(), v: { pieces: next.length }, l: ['middle', 'cut'], c: 'r', ch: [], t: tr(`${next.length} pieces`, `${next.length} tukde`), m: next.every(([l, r]) => r - l === 1) ? tr('Every piece has one node: sorted by itself.', 'Har tukde mein ek node: apne aap sorted.') : tr('slow stands in the middle when fast reaches the end.', 'fast end par ho to slow beech mein hota hai.') }); level = next; }
+    times(n, (i) => { tone[i] = 'g'; });
+    for (let d = all.length - 2; d >= 0; d--) for (const [l, r] of all[d]) { const h = l + Math.ceil((r - l) / 2); if (r - l < 2) { lvl[order[l]] = d; continue; } const A = order.slice(l, h), B = order.slice(h, r), m = []; let i = 0, j = 0; while (i < A.length || j < B.length) m.push(j >= B.length || (i < A.length && a[A[i]] <= a[B[j]]) ? A[i++] : B[j++]); const f1 = a[A[0]], f2 = a[B[0]], first = Math.min(f1, f2), sc = scene({ now: [...A, ...B] }); m.forEach((id, k) => { order[l + k] = id; pos[id] = l + k; lvl[id] = d; if (k < m.length - 1) link[l + k] = true; }); S.push({ s: sc, v: { left: A.map((q) => a[q]).join(' '), right: B.map((q) => a[q]).join(' '), merged: m.map((q) => a[q]).join(' ') }, l: 'merge', c: 'y', ...(f1 === f2 ? { ch: [] } : Pick(first, Math.max(f1, f2), a[A.at(-1)])), q: tr(`Merge ${A.map((q) => a[q]).join(' ')} and ${B.map((q) => a[q]).join(' ')}. Which node comes first?`, `${A.map((q) => a[q]).join(' ')} aur ${B.map((q) => a[q]).join(' ')} merge karo. Pehla node?`), t: tr(`Merged: ${m.map((q) => a[q]).join(' ')}`, `Merge hua: ${m.map((q) => a[q]).join(' ')}`), m: f1 === f2 ? tr('Equal heads: the left one goes first, so the order stays.', 'Same heads: left wala pehle, to order bana rehta hai.') : tr(`${first} is the smaller head. Then the two next heads are compared again.`, `${first} chhota head hai. Phir agle do heads compare hote hain.`) }); }
+    S.push({ s: scene(), v: { answer: `[${order.map((q) => a[q]).join(', ')}]` }, l: 'merge', c: 'g', t: tr('One sorted list', 'Ek sorted list'), m: tr('No node was copied, only arrows were changed.', 'Koi node copy nahi hua, sirf arrows badle.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Insert each node into a sorted list', 'Har node sorted list mein daalo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ a: { length: n } }) => Math.max(1, (n * (n - 1)) / 2) },
+  fast: { name: 'Merge sort', big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ a: { length: n } }) => Math.max(1, Math.ceil(n * Math.log2(Math.max(2, n))) - n + 1) },
+  why: tr('There are only log n levels, and each level looks at every node once.', 'Sirf log n levels, aur har level har node ko ek baar dekhta hai.'),
+});
+</script>
+</body>
+</html>

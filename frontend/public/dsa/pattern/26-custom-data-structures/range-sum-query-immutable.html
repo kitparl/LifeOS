@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Range Sum Query - Immutable · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Range Sum Query - Immutable', time: 'O(1) per question', space: 'O(n)',
+  problem: tr('A list that never changes. Give the sum of the part from left to right, very often.', 'List kabhi nahi badalti. left se right tak ka sum do, bahut baar.'),
+  idea: {
+    title: tr('Kilometre stones on the road', 'Road ke milestones'),
+    story: tr('How far is it from town C to town F? Nobody measures the road again. At each town stands a stone with the distance from the very start. At F it says 90, at C 35. So 90 − 35 = 55. In the same way we write at each place the sum of all numbers before it. Each question is then one single subtraction.', 'Town C se town F kitna door? Road koi phir se nahi naapta. Har town par patthar hai: bilkul start se doori. F par 90, C par 35. To 90 − 35 = 55. Waise hi hum har jagah likhte hain: usse pehle ke saare numbers ka sum. Phir har sawal bas ek minus.'),
+    map: [[tr('The stones', 'Patthar'), '<b class="ta">sum[i]</b>'], [tr('Stone behind the part', 'Hisse ke baad ka patthar'), '<b class="tg">sum[right + 1]</b>'], [tr('Stone before the part', 'Hisse se pehle ka patthar'), '<b class="tr">sum[left]</b>']],
+    trick: tr('Everything up to the end <b>minus</b> everything before the start.', 'End tak ka sab <b>minus</b> start se pehle ka sab.'),
+    when: [tr('Many sums over a fixed list', 'Fixed list par bahut sums'), tr('Sum of a part in one step', 'Hisse ka sum ek step mein')],
+    trap: tr('off by one. A stone at 0 with sum 0 makes <b>left = 0</b> an ordinary case.', 'ek se galti. 0 par sum 0 ka patthar rakho to <b>left = 0</b> bhi normal case hai.'),
+  },
+  legend: [['a', tr('Numbers', 'Numbers')], ['g', tr('Stone: plus', 'Patthar: plus')], ['r', tr('Stone: minus', 'Patthar: minus')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('What is the sum of this part?', 'Is hisse ka sum kya hai?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 8)', 'Numbers (1 se 8)'), value: '4, 2, -3, 6, 1, 5', wide: true }, { key: 'ops', label: tr('Calls: sumRange left right (up to 6)', 'Calls: sumRange left right (6 tak)'), value: 'sumRange 1 3, sumRange 0 2, sumRange 2 5, sumRange 4 4', wide: true }],
+  parse(r) { const a = ints(r.nums, 'Numbers', 1, 8, -99, 99), i = (v) => int(v, 'Index', 0, a.length - 1), q = calls(r.ops, 6, { sumRange: [i, i] }); if (q.some((c) => c[1] > c[2])) throw bad('left must not be larger than right.', 'left right se bada nahi hona chahiye.'); return { a, q }; },
+  random() { const n = rand(5, 8); return { nums: randList(n, -5, 9).join(', '), ops: times(4, () => { const l = rand(0, n - 1); return `sumRange ${l} ${rand(l, n - 1)}`; }).join(', ') }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2300,
+  code: `
+class NumArray {
+    int[] sum;
+
+    public NumArray(int[] nums) {
+        sum = new int[nums.length + 1];          //@init
+        for (int i = 0; i < nums.length; i++)
+            sum[i + 1] = sum[i] + nums[i];       //@build
+    }
+    public int sumRange(int left, int right) {
+        return sum[right + 1] - sum[left];       //@query
+    }
+}`,
+  run({ a, q }) {
+    const S = [], n = a.length, g = fit(n + 1, 11.5, 1.45), P = [0], x = (i) => X(i, n, g), px = (i) => x(i) - g / 2, res = []; a.forEach((v) => P.push(P.at(-1) + v));
+    const scene = (built, o = {}) => [
+      ...a.map((v, i) => Box(`v${i}`, x(i), 2.2, 0, v, o.now === i ? 'y' : o.l !== undefined && i >= o.l && i <= o.r ? 'a' : 'n', { w: g - .35, h: .75, d: .7, o: o.l === undefined || (i >= o.l && i <= o.r) ? 1 : .3 })), ...a.map((_, i) => Text(`i${i}`, x(i), 3.2, 0, i, 'm', { size: .3 })),
+      ...P.slice(0, built + 1).map((v, i) => Box(`p${i}`, px(i), .75, .3, v, i === o.fresh || i === o.r + 1 ? 'g' : i === o.l ? 'r' : 'n', { w: g - .3, h: .6, d: .4, top: false, ...(i === o.fresh ? { tell: true } : {}), o: o.l === undefined || i === o.l || i === o.r + 1 ? 1 : .35 })), Text('st', px(0) - g * .5 - .75, .95, .3, 'SUM', 'm', { size: .3 }),
+      ...(o.now !== undefined ? [Link('u1', `p${o.now}`, `p${o.now + 1}`, 'g', { bend: .01, tell: true }), Link('u2', `v${o.now}`, `p${o.now + 1}`, 'y', { tell: true })] : []),
+      ...(o.l !== undefined ? [Box('part', (x(o.l) + x(o.r)) / 2, 1.85, 0, null, 'a', { w: (o.r - o.l + 1) * g - .1, h: .12, d: .9 }), Link('l1', [px(o.l), 1.85, 0], `p${o.l}`, 'r', { line: true }), Link('l2', [px(o.r + 1), 1.85, 0], `p${o.r + 1}`, 'g', { line: true })] : []), ...(built === n ? Replies(res, { z: 2.4 }) : []),
+    ];
+    S.push({ s: scene(0), v: { 'sum[0]': 0 }, l: 'init', c: 'n', t: tr('The first stone says 0', 'Pehle patthar par 0'), m: tr('A stone stands before each number. It shows the sum of all numbers left of it.', 'Har number se pehle ek patthar. Us par uske left ke saare numbers ka sum.') });
+    a.forEach((v, i) => S.push({ s: scene(i + 1, { now: i, fresh: i + 1 }), v: { i, [`sum[${i + 1}]`]: P[i + 1] }, e: `${chip(P[i])} + ${chip(v, 'y')} = ${chip(P[i + 1], 'g')}`, l: 'build', c: 'y', ...Guess(P[i + 1], v === P[i + 1] ? v + 1 : v, P[i] - v === P[i + 1] ? P[i + 1] + 2 : P[i] - v), q: tr('What does the next stone say?', 'Agle patthar par kya likha hai?'), t: tr(`Next stone: ${P[i]} + ${v} = ${P[i + 1]}`, `Agla patthar: ${P[i]} + ${v} = ${P[i + 1]}`), m: tr('Old stone plus the number in between.', 'Purana patthar plus beech ka number.') }));
+    for (const [, l, r] of q) { const s = P[r + 1] - P[l]; S.push({ s: scene(n, { l, r }), v: { call: `sumRange(${l}, ${r})`, result: s }, e: `${chip(P[r + 1], 'g')} − ${chip(P[l], 'r')} = ${chip(s, 'a')}`, l: 'query', c: 'g', ...Guess(s, ...[...new Set([P[r + 1], P[r] - P[l], s + 2])].filter((w) => w !== s).slice(0, 2)), t: tr(`${P[r + 1]} − ${P[l]} = ${s}`, `${P[r + 1]} − ${P[l]} = ${s}`), m: l ? tr(`Everything before place ${r + 1} is ${P[r + 1]}. What lies before place ${l} is too much: take away ${P[l]}.`, `Jagah ${r + 1} se pehle ka sab ${P[r + 1]}. Jagah ${l} se pehle ka extra hai: ${P[l]} ghatao.`) : tr('The part starts at 0, so the first stone with 0 is taken away.', 'Hissa 0 se shuru, to 0 wala pehla patthar ghatao.') }); res.push(s); }
+    S.push({ s: scene(n), v: { answer: `[${res.join(', ')}]` }, l: 'query', c: 'g', t: tr('One subtraction per question', 'Har sawal par ek minus'), m: tr('The stones were set up once. The length of a part does not matter.', 'Patthar ek baar lagaye. Hissa kitna lamba hai, farak nahi.') });
+    return S;
+  },
+  unit: tr('numbers added', 'numbers jode'),
+  slow: { name: tr('Add up each part again', 'Har hissa phir jodo'), big: 'O(n) per question', grow: (n) => 10 * n, count: ({ q }) => q.reduce((s, [, l, r]) => s + r - l + 1, 0) },
+  fast: { name: tr('Stones, then subtract', 'Patthar, phir minus'), big: 'O(n + q)', grow: (n) => n + 10, count: ({ a, q }) => a.length + q.length },
+  why: tr('With only a few questions both are similar. With 10,000 questions the stones win by far.', 'Thode sawalon mein dono barabar. 10,000 sawalon mein patthar bahut aage.'),
+});
+</script>
+</body>
+</html>

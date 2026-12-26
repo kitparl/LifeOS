@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trapping Rain Water · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Trapping Rain Water', time: 'O(n)', space: 'O(1)',
+  problem: tr('Bars of width 1 stand side by side. It rains. How much water stays between them?', '1 width ke bars saath khade hain. Baarish hoti hai. Unke beech kitna paani rukega?'),
+  idea: {
+    title: tr('The lower wall decides', 'Chhoti deewar faisla karti hai'),
+    story: tr('How high does the water stand above one bar? Look for the highest wall on its left and on its right. The water runs out over the <b>lower</b> one, so only this one counts. Now start from both ends, and remember the highest wall seen on each side. If the left wall is lower, the bar at the left finger is settled: on the right there is a higher wall for sure, whatever stands between. Then move that finger on.', 'Ek bar ke upar paani kitna uncha? Uske left aur right ki sabse unchi deewar dekho. Paani <b>chhoti</b> wali ke upar se beh jata hai, to sirf wahi matter karti hai. Dono ends se shuru karo, har side ki sabse unchi deewar yaad rakho. Left deewar chhoti hai? To left ungli wala bar final: right mein usse unchi deewar pakki hai, beech mein kuch bhi ho. Phir woh ungli aage.'),
+    map: [[tr('Left wall is lower', 'Left deewar chhoti'), tr('<b class="ta">settle the left bar</b>', '<b class="ta">left bar final</b>')], [tr('Right wall is lower', 'Right deewar chhoti'), tr('<b class="tb">settle the right bar</b>', '<b class="tb">right bar final</b>')], [tr('Water above it', 'Uske upar paani'), tr('<b class="tp">wall − height</b>', '<b class="tp">deewar − height</b>')]],
+    trick: tr('You need not know the other wall, only that it is <b>not lower</b>.', 'Doosri deewar kitni unchi, zaruri nahi. Bas woh <b>chhoti nahi</b>.'),
+    when: [tr('Highest on the left and right', 'Left aur right ka sabse uncha'), tr('Two fingers from both ends', 'Dono ends se do ungliyan')],
+    trap: tr('thinking in <b>pools</b>. Water is much easier bar by bar.', '<b>talaab</b> mein sochna. Bar by bar bahut aasaan hai.'),
+  },
+  legend: [['a', tr('Water, left finger', 'Paani, left ungli')], ['b', tr('Right finger', 'Right ungli')], ['y', tr('This bar', 'Yeh bar')], ['n', tr('Ground', 'Zameen')]],
+  badge: (i) => ['BARS', i.a.length],
+  ask: tr('How much water stands above this bar?', 'Is bar ke upar kitna paani?'),
+  inputs: [{ key: 'height', label: tr('Heights (1 to 13, each 0 to 20)', 'Heights (1 se 13, har ek 0 se 20)'), value: '0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1', wide: true }],
+  parse(r) { return { a: ints(r.height, 'Heights', 1, 13, 0, 20) }; },
+  random() { return { height: randList(rand(8, 11), 0, 6).join(', ') }; },
+  cam: { yaw: -.16, pitch: .2 }, pace: 2300,
+  code: `
+public int trap(int[] height) {
+    int l = 0, r = height.length - 1;     //@start
+    int wallL = 0, wallR = 0, water = 0;  //@start
+    while (l <= r) {
+        if (wallL <= wallR) {             //@left
+            wallL = Math.max(wallL, height[l]); //@left
+            water += wallL - height[l++]; //@left
+        } else {
+            wallR = Math.max(wallR, height[r]); //@right
+            water += wallR - height[r--]; //@right
+        }
+    }
+    return water;                         //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.5, 1.15), top = Math.max(1, ...a), u = 3.3 / top, wet = times(n, () => 0); let l = 0, r = n - 1, L = 0, R = 0, sum = 0;
+    const scene = (k, o = {}) => [...a.map((h, i) => Box(`b${i}`, X(i, n, g), 0, 0, null, i === k ? 'y' : 'n', { w: g - .06, h: Math.max(.05, h * u), d: 1, o: !o.end && k !== undefined && i !== k && i >= l && i <= r ? .55 : 1 })), ...a.map((h, i) => Text(`h${i}`, X(i, n, g), 0, .95, h, i === k ? 'y' : 'm', { size: .32 })), ...wet.map((w, i) => w > 0 && Box(`w${i}`, X(i, n, g), a[i] * u + .01, 0, w, 'a', { w: g - .06, h: w * u - .02, d: .86, o: .62, top: false, note: true, ...(i === k ? { tell: true } : {}) })), ...(o.end ? [] : [L > 0 && Link('wl', [X(0, n, g) - g * .75, L * u, .55], [X(l, n, g) + (o.side === 1 ? -g * .5 : g * .5), L * u, .55], 'a', { line: true, dash: true, ...(o.newWall === 0 ? { tell: true } : {}) }), R > 0 && Link('wr', [X(n - 1, n, g) + g * .75, R * u, .55], [X(r, n, g) + (o.side === 0 ? g * .5 : -g * .5), R * u, .55], 'b', { line: true, dash: true, ...(o.newWall === 1 ? { tell: true } : {}) }), l <= r && Pin('pl', X(l, n, g), Math.max(L, a[l]) * u + .1, 0, 'L', 'a'), l <= r && Pin('pr', X(r, n, g), (Math.max(R, a[r]) + (l === r ? .25 * top : 0)) * u + .1, 0, 'R', 'b')])];
+    S.push({ s: scene(), v: { water: 0 }, l: 'start', c: 'n', t: tr('A finger at each end, no walls yet', 'Har end par ungli, abhi deewar nahi'), m: tr('Dashed lines will show the highest wall seen from each side.', 'Dashed lines har side ki ab tak sabse unchi deewar dikhayengi.') });
+    while (l <= r) {
+      const side = L <= R ? 0 : 1, k = side ? r : l, wall = side ? R : L, h = a[k], next = Math.max(wall, h), w = next - h, oldL = L, oldR = R; if (side) R = next; else L = next; wet[k] = w; sum += w;
+      S.push({ s: scene(k, { side, newWall: next > wall ? side : null }), v: { 'left wall': L, 'right wall': R, water: sum }, e: `${chip(next, side ? 'b' : 'a')} − ${chip(h, 'y')} = ${chip(w, 'p')}`, l: side ? 'right' : 'left', c: w ? 'p' : 'a', ...Guess(w, side ? Math.max(0, oldL - h) : Math.max(0, oldR - h), h, w + 1), q: tr(`Left wall ${oldL}, right wall ${oldR}: we settle the ${side ? 'right' : 'left'} bar, height ${h}. Water above it?`, `Left deewar ${oldL}, right ${oldR}: ${side ? 'right' : 'left'} bar final, height ${h}. Upar paani?`), t: w ? tr(`${w} water above this bar`, `Is bar ke upar ${w} paani`) : next > wall ? tr(`A new ${side ? 'right' : 'left'} wall: ${h}`, `Nayi ${side ? 'right' : 'left'} deewar: ${h}`) : tr('No water here', 'Yahan paani nahi'), m: w ? tr(`On the other side stands ${side ? oldL : oldR} or more, so nothing runs out there.`, `Doosri taraf ${side ? oldL : oldR} ya zyada hai, to wahan se kuch nahi behta.`) : next > wall ? tr('Water would run off its top.', 'Paani upar se beh jayega.') : tr('It is as high as the wall itself.', 'Yeh deewar jitna hi uncha hai.') });
+      if (side) r--; else l++;
+    }
+    S.push({ s: scene(undefined, { end: true }), v: { answer: sum }, l: 'done', c: 'g', t: tr(`${sum} units of water`, `${sum} unit paani`), m: tr('Each bar was settled exactly once.', 'Har bar exactly ek baar final hua.') });
+    return S;
+  },
+  unit: tr('bars looked at', 'bars dekhe'),
+  slow: { name: tr('Search both walls for every bar', 'Har bar ke liye dono deewar dhoondo'), big: 'O(n²)', grow: (n) => n * n, count: ({ a: { length: n } }) => n * n },
+  fast: { name: tr('Two fingers', 'Do ungliyan'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.length },
+  why: tr('The walls are remembered instead of searched again.', 'Deewar yaad rakhi jati hai, dobara dhoondi nahi jati.'),
+});
+</script>
+</body>
+</html>

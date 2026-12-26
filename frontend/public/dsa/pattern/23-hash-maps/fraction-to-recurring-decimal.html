@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fraction to Recurring Decimal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Fraction to Recurring Decimal', time: 'O(d)', space: 'O(d)',
+  problem: tr('Write a fraction as a decimal number. If digits repeat for ever, put them in brackets: 1/6 = 0.1(6).', 'Fraction ko decimal mein likho. Digits hamesha repeat hon to bracket mein: 1/6 = 0.1(6).'),
+  idea: {
+    title: tr('Walking in a circle', 'Gol gol ghoomna'),
+    story: tr('Do long division like in school: rest times 10, divide, write the digit, keep the new rest. When does it repeat? Look at the rest! If you get a rest that you had before, everything from there on will happen again in just the same way. So write down for each rest at which place of the result it came. The second time you meet it, the bracket goes there.', 'School jaisa long division: remainder guna 10, divide, digit likho, naya remainder rakho. Repeat kab hoga? Remainder dekho! Agar koi remainder pehle aa chuka hai to wahan se sab kuch waise hi dobara hoga. To har remainder ke saath likho ki woh result ki kis jagah aaya. Doosri baar mile to bracket wahin lagta hai.'),
+    map: [[tr('Rest', 'Remainder'), '<b class="ty">rest</b>'], [tr('Where did it come?', 'Kahan aaya tha?'), '<b class="ta">seen.put(rest, place)</b>'], [tr('Seen before', 'Pehle dekha'), tr('<b class="tg">bracket there</b>', '<b class="tg">bracket wahan</b>')]],
+    trick: tr('Watch the <b>rest</b>, not the digits. The same digit may come twice without a circle.', '<b>Remainder</b> dekho, digits nahi. Same digit bina circle ke bhi do baar aa sakta hai.'),
+    when: [tr('Does a process repeat?', 'Process repeat hota hai?'), tr('Remember a state and its place', 'State aur uski jagah yaad rakho')],
+    trap: tr('<b>overflow</b> and minus signs: use long and work out the sign first.', '<b>overflow</b> aur minus: long lo aur sign pehle nikaalo.'),
+  },
+  legend: [['y', tr('Rest now', 'Abhi ka remainder')], ['a', tr('Seen rests', 'Dekhe remainders')], ['g', tr('Repeats', 'Repeat hota hai')]],
+  badge: (i) => ['FRACTION', `${i.a}/${i.b}`],
+  ask: tr('Which digit comes next?', 'Agla digit kaunsa hai?'),
+  inputs: [{ key: 'numerator', label: tr('Top number', 'Upar wala number'), value: '5' }, { key: 'denominator', label: tr('Bottom number (1 to 100, or minus)', 'Neeche wala number (1 se 100, ya minus)'), value: '22' }],
+  parse(r) { const b = int(r.denominator, 'Bottom', -100, 100); if (!b) throw bad('You cannot divide by 0.', '0 se divide nahi kar sakte.'); return { a: int(r.numerator, 'Top', -99999, 99999), b }; },
+  random: () => ({ numerator: String(rand(1, 40) * (Math.random() < .2 ? -1 : 1)), denominator: String([3, 6, 7, 8, 11, 12, 15, 22, 27, 37, 44][rand(0, 10)]) }),
+  cam: { yaw: -.08, pitch: .36 }, pace: 2500,
+  code: `
+String fractionToDecimal(int numerator, int denominator) {
+    if (numerator == 0) return "0";              //@whole
+    StringBuilder out = new StringBuilder();
+    if (numerator < 0 != denominator < 0) out.append("-"); //@whole
+    long a = Math.abs((long) numerator);         //@whole
+    long b = Math.abs((long) denominator);       //@whole
+    out.append(a / b);                           //@whole
+    long rest = a % b;                           //@whole
+    if (rest == 0) return out.toString();        //@end
+    out.append(".");
+    Map<Long, Integer> seen = new HashMap<>();
+    while (rest != 0) {
+        if (seen.containsKey(rest)) {            //@seen
+            out.insert(seen.get(rest), "(").append(")"); //@seen
+            break;                               //@seen
+        }
+        seen.put(rest, out.length());            //@note
+        rest *= 10;                              //@digit
+        out.append(rest / b);                    //@digit
+        rest %= b;                               //@digit
+    }
+    return out.toString();                       //@end
+}`,
+  run({ a, b }) {
+    const T = Story(16), A = Math.abs(a), B = Math.abs(b), head = `${a && (a < 0) !== (b < 0) ? '-' : ''}${Math.floor(A / B)}`, digits = [], seen = new Map(); let rest = A % B, from = -1;
+    const scene = (r, neu, end) => { const show = [head + (A % B ? '.' : ''), ...digits].slice(0, 26), n = Math.max(8, show.length + 1), g = fit(n, 12, 1), all = [...seen].slice(-9); return [
+      ...show.map((d, i) => Box(`d${i}`, X(i, n, g), 1, -.4, d, i && from >= 0 && i > from ? 'g' : i ? 'n' : 'p', { w: (i ? g : Math.max(g, .8)) - .12, h: .6, d: .8 })), neu !== undefined && Box(`d${digits.length + 1}`, X(show.length, n, g), 1, -.4, neu, 'y', { w: g - .12, h: .6, d: .8, tell: true }),
+      from >= 0 && Link('back', `d${Math.min(25, digits.length)}`, `d${Math.min(25, from + 1)}`, 'g', { bend: .7, flow: true }), r !== undefined && r > 0 && Text('r', 0, 2.75, -.4, `REST ${r}   →   ${r}0 ÷ ${B}`, 'y', { size: .48, w: 4.5 }),
+      ...Dict('s', 'REST → PLACE', all.map(([k, v]) => [k, v + 1, 'a', k === r && seen.has(r) && from >= 0 ? { c: 'g', key: { c: 'g' } } : {}]), { x: 1.2, z: 2, most: 8 }),
+    ]; };
+    T.add(() => ({ s: scene(rest || undefined), v: { whole: head, rest }, l: 'whole', c: 'n', t: tr(`The whole part is ${head}`, `Poora hissa ${head}`), m: rest ? tr(`The rest is ${rest}. Now one digit after the other, like in school.`, `Remainder ${rest}. Ab ek ek digit, school jaisa.`) : tr('Nothing is left over, so there are no decimals.', 'Kuch nahi bacha, to decimals nahi.') }));
+    while (rest && !seen.has(rest)) {
+      const r = rest, d = Math.floor((r * 10) / B), next = (r * 10) % B; T.add(() => { const s = scene(r, d); return { s, v: { rest: r, digit: d, 'new rest': next }, e: `${chip(`${r}0`, 'y')} ÷ ${chip(B, 'n')} = ${chip(d, 'g')}, ${op('rest', 'bacha')} ${chip(next, 'y')}`, l: ['note', 'digit'], c: 'y', ...Guess(d, d - 1, d + 1), t: tr(`Digit ${d}, new rest ${next}`, `Digit ${d}, naya remainder ${next}`), m: next === 0 ? tr('Rest 0: the division is finished.', 'Remainder 0: division khatam.') : seen.has(next) || next === r ? tr(`Careful: the rest ${next} was there before!`, `Dhyan do: remainder ${next} pehle aa chuka hai!`) : tr(`We note the rest ${r} with its place ${digits.length + 1}.`, `Remainder ${r} ko jagah ${digits.length + 1} ke saath note karo.`) }; }); seen.set(r, digits.length); digits.push(d); rest = next;
+    }
+    T.skip(scene(rest || undefined), 'digit');
+    if (rest) from = seen.get(rest); const txt = `${head}${digits.length ? '.' : ''}${from >= 0 ? `${digits.slice(0, from).join('')}(${digits.slice(from).join('')})` : digits.join('')}`;
+    T.S.push({ s: scene(rest || undefined, undefined, true), v: { answer: txt }, l: from >= 0 ? 'seen' : 'end', c: 'g', t: from >= 0 ? tr(`Rest ${rest} again: a circle`, `Remainder ${rest} phir: circle`) : tr('It ends', 'Yahan khatam'), m: from >= 0 ? tr(`It came first at place ${from + 1}. From there ${digits.length - from} digit${digits.length - from > 1 ? 's repeat' : ' repeats'}.`, `Pehli baar jagah ${from + 1} par aaya. Wahan se ${digits.length - from} digit repeat.`) : tr('No rest is left, so no bracket is needed.', 'Remainder nahi bacha, to bracket nahi chahiye.') });
+    return T.S;
+  },
+  unit: tr('rests compared', 'remainders compare kiye'),
+  slow: { name: tr('Search all old rests each time', 'Har baar purane remainders dhoondo'), big: 'O(d²)', grow: (n) => (n * n) / 2, count({ a, b }) { const s = []; let r = Math.abs(a) % Math.abs(b), k = 0; while (r) { const i = s.indexOf(r); k += i < 0 ? s.length + 1 : i + 1; if (i >= 0) break; s.push(r); r = (r * 10) % Math.abs(b); } return Math.max(1, k); } },
+  fast: { name: tr('Ask the map', 'Map se poocho'), big: 'O(d)', grow: (n) => n, count({ a, b }) { const s = new Set(); let r = Math.abs(a) % Math.abs(b), k = 1; while (r && !s.has(r)) { s.add(r); k++; r = (r * 10) % Math.abs(b); } return k; } },
+  why: tr('There are fewer than b different rests, so a circle comes after at most b steps.', 'b se kam hi alag remainders hain, to b steps mein circle pakka.'),
+});
+</script>
+</body>
+</html>

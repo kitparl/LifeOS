@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Winner of the Circular Game · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Winner of the Circular Game', time: 'O(n)', space: 'O(1)',
+  problem: tr('n friends sit in a circle. Count k friends, the last one counted leaves, go on with the next. Who stays?', 'n dost circle mein. k dost gino, aakhri gina hua bahar, agle se phir. Kaun bachta hai?'),
+  idea: {
+    title: tr('Play the film backwards', 'Film ulti chalao'),
+    story: tr('At the end one friend is left, at place 0 of a circle of one. Now rewind: the friend who left last sits down again. In the bigger circle the count had started k places earlier, so everybody’s place grows by k, around the circle. So the winner’s place in a circle of 2, 3, 4, … follows from the smaller circle: (place + k) % size. No list, just one number.', 'End mein ek dost bacha, ek ke circle ki jagah 0 par. Ab rewind: aakhri nikla dost wapas baithta hai. Bade circle mein ginti k jagah pehle shuru hui thi, to sabki jagah k badhti hai, circle mein. To winner ki jagah 2, 3, 4, … ke circle mein chhote circle se milti hai: (jagah + k) % size. List nahi, bas ek number.'),
+    map: [[tr('One friend', 'Ek dost'), '<b class="tg">place = 0</b>'], [tr('One more sits down', 'Ek aur baitha'), '<b class="ty">(place + k) % size</b>'], [tr('Friends start at 1', 'Dost 1 se shuru'), '<b class="ta">place + 1</b>']],
+    trick: tr('Follow only <b>the winner</b>, not all the others.', 'Sirf <b>winner</b> ko follow karo, sabko nahi.'),
+    when: [tr('A circle that shrinks', 'Circle jo ghatta hai'), tr('Small answer gives the bigger one', 'Chhota answer bada deta hai')],
+    trap: tr('mixing up places from 0 and names from 1. Add the <b>+ 1</b> only at the end.', '0 wali jagah aur 1 wale naam mila dena. <b>+ 1</b> sirf end mein.'),
+  },
+  legend: [['y', tr('Counted', 'Gine gaye')], ['r', tr('Leaves', 'Bahar')], ['g', tr('The winner', 'Winner')]],
+  badge: (i) => ['n, k', `${i.n}, ${i.k}`],
+  ask: tr('Who leaves now?', 'Ab kaun bahar?'),
+  inputs: [{ key: 'n', label: tr('Friends n (1 to 9)', 'Dost n (1 se 9)'), value: '6' }, { key: 'k', label: tr('Count k (1 to n)', 'Ginti k (1 se n)'), value: '3' }],
+  parse(r) { const n = int(r.n, 'n', 1, 9); return { n, k: int(r.k, 'k', 1, n) }; },
+  random() { const n = rand(4, 8); return { n: String(n), k: String(rand(2, Math.min(5, n))) }; },
+  cam: { yaw: -.12, pitch: .85 }, pace: 2200,
+  code: `
+// the game: k are counted, the last one leaves //@game
+public int findTheWinner(int n, int k) {
+    int place = 0;      // circle of one  //@one
+    for (int size = 2; size <= n; size++) //@back
+        place = (place + k) % size;       //@back
+    return place + 1;                     //@done
+}`,
+  run({ n, k }) {
+    const S = [], R = n > 6 ? 2.7 : 2.3, spot = (i, m, r = R) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / m; return [Math.cos(a) * r * 1.25, Math.sin(a) * r]; };
+    const game = (gone, o = {}) => times(n, (i) => { const [x, z] = spot(i, n), out = gone.includes(i), c = o.count?.indexOf(i) ?? -1; return [Ball(`f${i}`, x, 0, z, i + 1, o.win === i ? 'g' : i === o.leave ? 'y' : c >= 0 ? 'y' : 'a', { w: .95, h: .95, d: .95, o: out ? .15 : 1, ...(i === o.leave ? { told: 'r' } : {}) }), i === o.start && Text('st', ...(() => { const [a, b] = spot(i, n, R + .95); return [a, .2, b]; })(), 'from here', 'y', { size: .34 })]; }).flat();
+    const seats = (m, place, o = {}) => [...times(m, (i) => { const [x, z] = spot(i, m); return [Tile(`t${i}`, x, z, 1.1, 1.1, 'n'), Text(`p${i}`, ...(() => { const [a, b] = spot(i, m, R + .8); return [a, .1, b]; })(), i, 'm', { size: .36 })]; }).flat(), Ball('win', spot(place, m)[0], 0, spot(place, m)[1], 'W', 'g', { w: .95, h: .95, d: .95, ...(o.ask ? { tell: true } : {}) }), o.from !== undefined && Ball('old', spot(o.from, m)[0], 0, spot(o.from, m)[1], null, 'y', { w: .6, h: .6, d: .6, o: .6 }), Text('sz', 0, .2, 0, `size ${m}`, 'n', { size: .5 })];
+    let circle = times(n, (i) => i), at = 0; const gone = [];
+    S.push({ s: game([]), v: { n, k }, l: 'game', c: 'n', t: tr(`${n} friends, count ${k} each time`, `${n} dost, har baar ${k} gino`), m: tr('First we play it, then we rewind it.', 'Pehle khelte hain, phir rewind.') });
+    while (circle.length > 1) { const cnt = times(k, (i) => circle[(at + i) % circle.length]), out = cnt.at(-1), start = circle[at], idx = circle.indexOf(out), others = circle.filter((f) => f !== out); S.push({ s: game([...gone], { count: cnt, leave: out, start }), v: { from: start + 1, counted: cnt.slice(0, 6).map((f) => f + 1).join(' '), left: circle.length - 1 }, l: 'game', c: 'r', ...Pick(out + 1, others[idx % others.length] + 1, others.length > 1 ? others[(idx + 1) % others.length] + 1 : null), q: tr(`Count ${k}, beginning with ${start + 1}. Who leaves?`, `${start + 1} se shuru karke ${k} gino. Kaun bahar?`), t: tr(`Friend ${out + 1} leaves`, `Dost ${out + 1} bahar`), m: circle.length > 2 ? tr(`The next count starts with ${circle[(idx + 1) % circle.length] + 1}.`, `Agli ginti ${circle[(idx + 1) % circle.length] + 1} se.`) : tr(`Friend ${others[0] + 1} is alone and wins.`, `Dost ${others[0] + 1} akela bacha aur jeeta.`) }); gone.push(out); circle = others; at = idx % circle.length; }
+    const win = circle[0]; let place = 0;
+    S.push({ s: seats(1, 0), v: { size: 1, place: 0 }, l: 'one', c: 'g', ch: [], t: tr('Rewind: a circle of one, W sits at place 0', 'Rewind: ek ka circle, W jagah 0 par'), m: tr('Place 0 is always where the count begins.', 'Jagah 0 hamesha wahan jahan ginti shuru hoti hai.') });
+    for (let m = 2; m <= n; m++) { const old = place; place = (place + k) % m; S.push({ s: seats(m, place, { from: old, ask: true }), v: { size: m, place }, e: `(${chip(old, 'y')} + ${k}) % ${m} = ${chip(place, 'g')}`, l: 'back', c: 'g', ...Pick(place, (place + 1) % m, m > 2 ? (place + m - 1) % m : null), q: tr(`One more sits down. Where is W now? (${old} + ${k}) % ${m}`, `Ek aur baitha. W ab kahan? (${old} + ${k}) % ${m}`), t: tr(`Circle of ${m}: W at place ${place}`, `${m} ka circle: W jagah ${place} par`), m: tr(`${k} further around the circle, the count had started ${k} places earlier.`, `Circle mein ${k} aage, kyunki ginti ${k} jagah pehle shuru hui thi.`) }); }
+    S.push({ s: game(times(n, (i) => i).filter((i) => i !== win), { win }), v: { place, answer: place + 1 }, l: 'done', c: 'g', t: tr(`Place ${place} is friend ${place + 1}`, `Jagah ${place} yani dost ${place + 1}`), m: tr('The same winner as in the game, found with one number.', 'Game wala hi winner, sirf ek number se mila.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Really play it', 'Sach mein khelo'), big: 'O(n · k)', grow: (n) => (n * n) / 2, count: ({ n, k }) => Math.max(1, (n - 1) * k) },
+  fast: { name: tr('Follow the winner backwards', 'Winner ko ulta follow karo'), big: 'O(n)', grow: (n) => n, count: ({ n }) => Math.max(1, n - 1) },
+  why: tr('One small formula per friend, no list and no counting.', 'Har dost par ek chhota formula, na list na ginti.'),
+});
+</script>
+</body>
+</html>

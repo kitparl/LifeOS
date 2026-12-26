@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Width Ramp · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Width Ramp', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find two places i < j, as far apart as possible, where the number at j is not smaller.', 'Do jagah i < j dhoondo, jitni door ho sake, jahan j wala number chhota na ho.'),
+  idea: {
+    title: tr('The best places to start', 'Shuru karne ki sabse achhi jagah'),
+    story: tr('Where should a long ramp start? As far left as possible and as low as possible. If there is a number further left that is not higher than you, you are never the better start. So only numbers smaller than all before them remain, and they form steps going down. Now walk from the right end back to the left: if the last number fits the lowest start, note the width and throw that start away, because later it only gets shorter.', 'Lamba ramp kahan se shuru ho? Jitna left aur jitna neeche ho sake. Tumse left mein koi number tumse ooncha nahi hai, to tum kabhi behtar start nahi. Isliye sirf woh numbers bachte hain jo pehle walon se chhote hain, neeche jaati seedhi. Ab right end se left chalo: number sabse neeche start se fit ho to width note karo aur woh start hatao, baad mein chhota hi hoga.'),
+    map: [[tr('Good starts, going down', 'Achhe starts, neeche jaate'), '<b class="ta">stack</b>'], [tr('End, from the right', 'End, right se'), '<b class="ty">j--</b>'], [tr('It fits', 'Fit hai'), '<b class="tg">best = max(best, j - i)</b>']],
+    trick: tr('Go backwards with j. The <b>first j that fits</b> a start is the best one for it.', 'j ke saath ulta chalo. Kisi start ke liye <b>pehla fit j</b> hi sabse achha hai.'),
+    when: [tr('Farthest pair with an order', 'Sabse door ki jodi, order ke saath'), tr('Some starts are never useful', 'Kuch starts kabhi kaam ke nahi'), tr('Walk from both sides', 'Dono taraf se chalna')],
+    trap: tr('using a pile that throws away <b>old</b> starts, as for "next bigger". Here the oldest are the best.', 'aisi pile jo <b>purane</b> starts hata de, jaise "agla bada" mein. Yahan purane hi sabse achhe hain.'),
+  },
+  legend: [['a', tr('Good start', 'Achha start')], ['y', tr('End we try', 'End jo try kar rahe')], ['g', tr('Ramp', 'Ramp')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many starts does this end fit (and finish)?', 'Yeh end kitne starts ke saath fit hai (aur unhe khatam karta hai)?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (2 to 11)', 'Numbers (2 se 11)'), value: '6, 7, 3, 8, 2, 1, 5, 4, 0, 1' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 2, 11, 0, 50000) }),
+  random: () => ({ nums: randList(rand(7, 10), 0, 12).join(', ') }),
+  cam: { yaw: -.1, pitch: .4 }, pace: 2300,
+  code: `
+int maxWidthRamp(int[] nums) {
+    Deque<Integer> starts = new ArrayDeque<>(); //@init
+    for (int i = 0; i < nums.length; i++)       //@starts
+        if (starts.isEmpty()                    //@starts
+                || nums[i] < nums[starts.peek()]) //@starts
+            starts.push(i);                     //@starts
+    int best = 0;
+    for (int j = nums.length - 1; j >= 0; j--)  //@fit,no
+        while (!starts.isEmpty()                //@fit,no
+                && nums[starts.peek()] <= nums[j]) //@fit,no
+            best = Math.max(best, j - starts.pop()); //@fit
+    return best;                                //@done
+}`,
+  run({ a }) {
+    const { S, add, skip } = Story(18), n = a.length, st = [], g = fit(n, 9, 1.2), x = (i) => -1.2 + X(i, n, g), dead = new Set(); let best = 0, pair = null;
+    const scene = (now, fits = [], o = {}) => [
+      ...Bars('b', a, (_, i) => [i === now ? 'y' : st.includes(i) ? 'a' : 'n', { o: now != null && i > now ? .35 : 1, ...(fits.includes(i) ? { told: 'g' } : {}), ...(o.good?.includes(i) ? { told: 'a' } : {}), ...(o.pair?.includes(i) ? { c: 'g' } : {}) }], { x: -1.2, width: 9 }),
+      ...fits.map((i, k) => Box(`r${i}`, (x(i) + x(now)) / 2, 0, 1.6 + k * .4, `${now - i}`, 'g', { w: Math.max(.3, x(now) - x(i)), h: .12, d: .34, tell: true, note: true })), o.pair && Box('win', (x(o.pair[0]) + x(o.pair[1])) / 2, 0, 1.7, best, 'g', { w: x(o.pair[1]) - x(o.pair[0]), h: .2, d: .5, note: true }),
+      ...Pile('p', 'STARTS', st.map((i) => [`s${i}`, i, 'a', fits.includes(i) ? { told: 'g' } : {}]), { x: 5.2, z: 0, most: 6 }), Text('best', 5.2, 0, 2.2, `BEST ${best}`, 'g', { size: .4, w: 1.8 }),
+    ];
+    S.push({ s: scene(), v: { best }, l: 'init', c: 'n', t: tr('A ramp goes from low to high', 'Ramp neeche se upar jata hai'), m: tr('We want the two places as far apart as possible.', 'Hume do jagah jitni door ho sake chahiye.') });
+    const good = []; a.forEach((v, i) => { if (!good.length || v < a[good.at(-1)]) good.push(i); });
+    S.push({ s: scene(null, [], { good }), v: { starts: good.length }, l: 'starts', c: 'a', q: tr('How many numbers are smaller than all before them?', 'Kitne numbers apne pehle walon se chhote hain?'), ...Guess(good.length, good.length + 1, good.length - 1), t: tr(`${good.length} good start${good.length > 1 ? 's' : ''}`, `${good.length} achhe start`), m: tr(`Places ${good.join(', ')}. All others have somebody further left who is not higher.`, `Jagah ${good.join(', ')}. Baaki sabke left mein koi hai jo ooncha nahi.`) }); st.push(...good);
+    for (let j = n - 1; j >= 0 && st.length; j--) {
+      const fits = []; let k = st.length - 1; while (k >= 0 && a[st[k]] <= a[j]) fits.push(st[k--]); const w = fits.length ? j - fits.at(-1) : 0, nb = Math.max(best, w); if (w > best) pair = [fits.at(-1), j];
+      add(() => ({ s: scene(j, fits), v: { j, best: nb }, l: fits.length ? 'fit' : 'no', c: fits.length ? 'g' : 'r', ...Guess(fits.length, st.length, fits.length ? 0 : 1), t: fits.length ? tr(`${a[j]} fits ${fits.length} start${fits.length > 1 ? 's' : ''}, width ${w}`, `${a[j]} ${fits.length} start se fit, width ${w}`) : tr(`${a[j]} fits no start`, `${a[j]} kisi start se fit nahi`), m: fits.length ? tr(`These starts are done. An end further left would only give a shorter ramp.`, `Yeh starts khatam. Aur left ka end sirf chhota ramp dega.`) : tr(`Even the lowest start, ${a[st.at(-1)]}, is higher than ${a[j]}.`, `Sabse neecha start ${a[st.at(-1)]} bhi ${a[j]} se ooncha hai.`) }));
+      fits.forEach(() => st.pop()); best = nb;
+    }
+    skip(scene(), 'fit'); S.push({ s: scene(null, [], { pair: best ? pair : null }), v: { answer: best }, l: 'done', c: 'g', t: tr(`The widest ramp is ${best}`, `Sabse chauda ramp ${best}`), m: best ? tr(`From place ${pair[0]} (${a[pair[0]]}) to place ${pair[1]} (${a[pair[1]]}).`, `Jagah ${pair[0]} (${a[pair[0]]}) se jagah ${pair[1]} (${a[pair[1]]}) tak.`) : tr('Each number is smaller than the one before, so there is no ramp.', 'Har number pehle wale se chhota hai, isliye koi ramp nahi.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Try all pairs', 'Saari jodiyan try karo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ a: { length: n } }) => (n * (n - 1)) / 2 },
+  fast: { name: tr('Starts from the left, ends from the right', 'Left se starts, right se ends'), big: 'O(n)', grow: (n) => 3 * n, count: ({ a }) => 3 * a.length },
+  why: tr('Each start goes on the pile once and is thrown away at most once.', 'Har start ek baar pile par jata hai aur zyada se zyada ek baar hatta hai.'),
+});
+</script>
+</body>
+</html>

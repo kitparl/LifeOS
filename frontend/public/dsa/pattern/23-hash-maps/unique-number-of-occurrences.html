@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unique Number of Occurrences · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Unique Number of Occurrences', time: 'O(n)', space: 'O(n)',
+  problem: tr('Count how often each value appears. Are all these counts different?', 'Har value kitni baar aayi gino. Kya yeh saare counts alag hain?'),
+  idea: {
+    title: tr('No two teams of the same size', 'Koi do teams barabar nahi'),
+    story: tr('Everybody with the same shirt number forms a team. First count the teams: how many players has each? Now read the team sizes aloud, one by one, and write each size on a list. If a size is already on the list, two teams are equally large, and the answer is no. If you come to the end without a repeat, all sizes are different.', 'Same shirt number wale ek team banate hain. Pehle teams gino: har ek mein kitne players? Ab team sizes ek ek karke bolo aur list mein likho. Size pehle se list mein hai to do teams barabar hain, answer nahi. Bina repeat ke end tak pahunche to saare sizes alag.'),
+    map: [[tr('Size of a team', 'Team ka size'), '<b class="ta">count.merge(x, 1, sum)</b>'], [tr('Sizes read so far', 'Ab tak ke sizes'), '<b class="ty">Set seen</b>'], [tr('Already there', 'Pehle se hai'), '<b class="tr">!seen.add(size)</b>']],
+    trick: tr('Two rounds: first a <b>map</b> to count, then a <b>set</b> to spot repeats.', 'Do round: pehle ginne ka <b>map</b>, phir repeat pakadne ka <b>set</b>.'),
+    when: [tr('Counts of counts', 'Counts ke counts'), tr('Are all of them different?', 'Kya sab alag hain?')],
+    trap: tr('comparing the <b>values</b> instead of their counts.', 'counts ki jagah <b>values</b> compare karna.'),
+  },
+  legend: [['y', tr('This team', 'Yeh team')], ['g', tr('Size is new', 'Size naya')], ['r', tr('Size repeats', 'Size repeat')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Is this size already on the list?', 'Kya yeh size list mein pehle se hai?'),
+  choices: [['New', '', 'g'], ['Already there', '', 'r']],
+  inputs: [{ key: 'arr', label: tr('Numbers (1 to 16)', 'Numbers (1 se 16)'), value: '4, 7, 4, 2, 4, 7, 9, 9, 9, 9' }],
+  parse(r) { const a = ints(r.arr, 'Numbers', 1, 16, -1000, 1000); if (new Set(a).size > 8) throw bad('Use at most 8 different numbers.', 'Zyada se zyada 8 alag numbers.'); return { a }; },
+  random() { const c = Math.random() < .5 ? shuffle([1, 2, 3, 4]) : [2, 1, 3, 2]; return { arr: shuffle(shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4).flatMap((v, i) => Array(c[i]).fill(v))).join(', ') }; },
+  cam: { yaw: -.08, pitch: .36 }, pace: 2100,
+  code: `
+boolean uniqueOccurrences(int[] arr) {
+    Map<Integer, Integer> count = new HashMap<>(); //@count
+    for (int x : arr) count.merge(x, 1, Integer::sum); //@count
+    Set<Integer> seen = new HashSet<>();
+    for (int size : count.values())              //@check
+        if (!seen.add(size)) return false;       //@check
+    return true;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], ks = [...new Set(a)], cnt = ks.map((k) => a.filter((x) => x === k).length), g = fit(ks.length, 11, 1.5), h = Math.min(.5, 2.8 / Math.max(...cnt)), seen = []; let broke = -1;
+    const scene = (now) => { const rep = now !== undefined && seen.some((j) => cnt[j] === cnt[now]); return [
+      ...ks.flatMap((k, i) => [...times(cnt[i], (j) => Box(`b${i}_${j}`, X(i, ks.length, g), j * h, -.7, k, i === broke || (broke >= 0 && cnt[i] === cnt[broke] && seen.includes(i)) ? 'r' : i === now ? 'y' : seen.includes(i) ? 'g' : 'n', { w: Math.min(1.1, g - .2), h: h - .05, d: .8, top: false, note: true, ...(i === now ? { told: rep ? 'r' : 'g' } : {}) })), Text(`t${i}`, X(i, ks.length, g), 0, .1, `× ${cnt[i]}`, i === now ? 'y' : 'm', { size: .42 })]),
+      Text('sn', X(0, 6, 1.1) - 1.4, .1, 2, 'SIZES', 'm', { size: .32, w: 1.1 }), Tile('sT', 0, 2, 6.8, .95), ...seen.map((i, j) => Box(`s${i}`, X(j, Math.max(6, seen.length), Math.min(1.1, 6.6 / Math.max(6, seen.length))), 0, 2, cnt[i], 'a', { w: .8, h: .45, d: .65, top: false, note: true, ...(now !== undefined && cnt[i] === cnt[now] ? { told: 'r' } : {}) })),
+    ]; };
+    S.push({ s: scene(), v: { numbers: a.length, different: ks.length }, l: 'count', c: 'n', t: tr('Each value builds a tower', 'Har value ka ek tower'), m: tr('The height is how often it appears.', 'Height batati hai kitni baar aaya.') });
+    for (let i = 0; i < ks.length; i++) { const j = seen.find((q) => cnt[q] === cnt[i]), rep = j !== undefined; S.push({ s: scene(i), v: { value: ks[i], count: cnt[i] }, l: 'check', c: rep ? 'r' : 'g', p: rep ? 1 : 0, t: rep ? tr(`${cnt[i]} is on the list already`, `${cnt[i]} pehle se list mein`) : tr(`${cnt[i]} is new`, `${cnt[i]} naya hai`), m: rep ? tr(`${ks[j]} and ${ks[i]} both appear ${cnt[i]} times.`, `${ks[j]} aur ${ks[i]} dono ${cnt[i]} baar aate hain.`) : tr(`${ks[i]} appears ${cnt[i]} time${cnt[i] > 1 ? 's' : ''}. We write the size down.`, `${ks[i]} ${cnt[i]} baar aata hai. Size likh do.`) }); if (rep) { broke = i; break; } seen.push(i); }
+    const ok = broke < 0; S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : 'check', c: ok ? 'g' : 'r', t: ok ? tr('Yes, all counts are different', 'Haan, saare counts alag') : tr('No, a count repeats', 'Nahi, ek count repeat hai'), m: tr('Map for counting, set for spotting repeats.', 'Ginne ke liye map, repeat ke liye set.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count by searching again and again', 'Baar baar dhoondkar gino'), big: 'O(n²)', grow: (n) => n * n, count: ({ a }) => a.length * new Set(a).size },
+  fast: { name: tr('Map, then set', 'Map, phir set'), big: 'O(n)', grow: (n) => 1.5 * n, count: ({ a }) => a.length + new Set(a).size },
+  why: tr('Each number is touched once for counting.', 'Ginne ke liye har number ek baar.'),
+});
+</script>
+</body>
+</html>

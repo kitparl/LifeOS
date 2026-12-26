@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rectangle Overlap · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Rectangle Overlap', time: 'O(1)', space: 'O(1)',
+  problem: tr('Do two straight rectangles really overlap? Only touching at the edge does not count.', 'Kya do seedhe rectangles sach mein overlap karte hain? Sirf kinara chhoona nahi ginta.'),
+  idea: {
+    title: tr('Look at the shadows', 'Shadows dekho'),
+    story: tr('Hold both rectangles into light from above: each throws a shadow onto the floor. Then light from the side: two shadows on the wall. If the shadows overlap on the floor and on the wall, the rectangles overlap. If there is a gap in just one of them, you could push a sheet of paper between the two. When do two shadows overlap? The larger start must come before the smaller end.', 'Dono rectangles par upar se light daalo: floor par shadow. Phir side se light: wall par do shadows. Floor par bhi aur wall par bhi shadows overlap karein to rectangles overlap karte hain. Ek mein bhi gap ho to dono ke beech kaagaz daal sakte ho. Do shadows kab overlap? Jab bada wala start chhote wale end se pehle ho.'),
+    map: [[tr('Shadow on the floor', 'Floor ka shadow'), '<b class="ta">x1 … x2</b>'], [tr('Shadow on the wall', 'Wall ka shadow'), '<b class="tb">y1 … y2</b>'], [tr('Do shadows overlap?', 'Shadows overlap?'), '<b class="tg">max start &lt; min end</b>']],
+    trick: tr('One question in the plane becomes <b>two questions on a line</b>.', 'Plane ka ek sawal <b>line ke do sawal</b> ban jata hai.'),
+    when: [tr('Straight rectangles or time spans', 'Seedhe rectangles ya time spans'), tr('Collision in a game', 'Game mein takkar')],
+    trap: tr('using <b>&lt;=</b>. Then touching edges would count as well.', '<b>&lt;=</b> lagana. Phir chhoote kinare bhi ginte.'),
+  },
+  legend: [['a', tr('Rectangle 1', 'Rectangle 1 yeh')], ['b', tr('Rectangle 2', 'Rectangle 2 yeh')], ['g', tr('Common part', 'Common hissa')]],
+  badge: () => ['CHECKS', 2],
+  ask: tr('Do these shadows overlap?', 'Kya yeh shadows overlap karte hain?'),
+  inputs: [{ key: 'rec1', label: tr('Rectangle 1: x1, y1, x2, y2', 'Rectangle 1: x1, y1, x2, y2 likho'), value: '0, 0, 5, 3' }, { key: 'rec2', label: tr('Rectangle 2: x1, y1, x2, y2', 'Rectangle 2: x1, y1, x2, y2 likho'), value: '3, 2, 8, 5' }],
+  parse(r) { const q = ['rec1', 'rec2'].map((k) => ints(r[k], k, 4, 4, -20, 20)); if (q.some((v) => v[0] >= v[2] || v[1] >= v[3])) throw bad('x1 must be smaller than x2, and y1 smaller than y2.', 'x1 x2 se chhota ho, aur y1 y2 se chhota.'); return { a: q[0], b: q[1] }; },
+  random() { const one = () => { const x = rand(0, 6), y = rand(0, 3); return [x, y, x + rand(2, 4), y + rand(1, 3)].join(', '); }; return { rec1: one(), rec2: one() }; },
+  cam: { yaw: -.12, pitch: .12 }, pace: 2600,
+  code: `
+public boolean isRectangleOverlap(int[] rec1, int[] rec2) {
+    int left   = Math.max(rec1[0], rec2[0]); //@x
+    int right  = Math.min(rec1[2], rec2[2]); //@x
+    int bottom = Math.max(rec1[1], rec2[1]); //@y
+    int top    = Math.min(rec1[3], rec2[3]); //@y
+    return left < right && bottom < top;  //@done
+}`,
+  run({ a, b }) {
+    const S = [], P = Plane([[a[0], a[1]], [a[2], a[3]], [b[0], b[1]], [b[2], b[3]]], { width: 8, height: 3.5, y: 1.4 }), lo = Math.min(a[0], b[0]), bot = Math.min(a[1], b[1]), L = Math.max(a[0], b[0]), R = Math.min(a[2], b[2]), B = Math.max(a[1], b[1]), T = Math.min(a[3], b[3]), xo = L < R, yo = B < T, ok = xo && yo;
+    const fl = (id, s, e, k, c, o) => { const p = P.at([s, bot]), q = P.at([e, bot]); return Box(id, (p[0] + q[0]) / 2, .55 - k * .3, 0, null, c, { w: Math.max(.06, q[0] - p[0]), h: .2, d: .3, ...o }); }, wl = (id, s, e, k, c, o) => { const p = P.at([lo, s]), q = P.at([lo, e]); return Box(id, p[0] - .95 - k * .3, p[1], 0, null, c, { w: .2, h: Math.max(.06, q[1] - p[1]), d: .3, ...o }); };
+    const scene = (x, y, o = {}) => [...P.grid, P.rect('ra', ...a, 'a', { o: .35 }), P.rect('rb', ...b, 'b', { o: .35 }), ...(x ? [fl('fa', a[0], a[2], 0, 'a'), fl('fb', b[0], b[2], 1, 'b'), xo && fl('fg', L, R, 2, 'g', x === 1 ? { tell: true } : {})] : []), ...(y ? [wl('wa', a[1], a[3], 0, 'a'), wl('wb', b[1], b[3], 1, 'b'), yo && wl('wg', B, T, 2, 'g', y === 1 ? { tell: true } : {})] : []), o.end && ok && P.rect('both', L, B, R, T, 'g', { o: .7, z: .02 }), Text('na', ...P.at([(a[0] + a[2]) / 2, a[3]]).map((v, i) => v - (i ? .45 : 0)), .1, '1', 'a', { size: .5 }), Text('nb', ...P.at([(b[0] + b[2]) / 2, b[3]]).map((v, i) => v - (i ? .45 : 0)), .1, '2', 'b', { size: .5 })];
+    const yes = { ch: [[tr('Yes', 'Haan')], [tr('No', 'Nahi')]] };
+    S.push({ s: scene(0, 0), v: { rec1: a.join(' '), rec2: b.join(' ') }, l: 'x', c: 'n', t: tr('Two rectangles', 'Do rectangles'), m: tr('We do not compare corners. We look at their shadows below and on the left.', 'Corners compare nahi karte. Neeche aur left ke shadows dekhte hain.') });
+    S.push({ s: scene(1, 0), v: { left: L, right: R }, e: `max(${a[0]}, ${b[0]}) = ${chip(L, 'y')}, min(${a[2]}, ${b[2]}) = ${chip(R, 'y')}`, l: 'x', c: xo ? 'g' : 'r', ...yes, p: xo ? 0 : 1, q: tr('Do the shadows on the floor overlap?', 'Kya floor ke shadows overlap karte hain?'), t: xo ? tr(`Floor: common from ${L} to ${R}`, `Floor: ${L} se ${R} tak common`) : tr('Floor: nothing in common', 'Floor: kuch common nahi'), m: xo ? tr('The later start is before the earlier end.', 'Baad wala start pehle wale end se pehle hai.') : L === R ? tr(`One ends at ${R}, the other starts there. They only touch.`, `Ek ${R} par khatam, doosra wahin shuru. Sirf chhoote hain.`) : tr(`The gap goes from ${R} to ${L}.`, `Gap ${R} se ${L} tak hai.`) });
+    S.push({ s: scene(2, 1), v: { bottom: B, top: T }, e: `max(${a[1]}, ${b[1]}) = ${chip(B, 'y')}, min(${a[3]}, ${b[3]}) = ${chip(T, 'y')}`, l: 'y', c: yo ? 'g' : 'r', ...yes, p: yo ? 0 : 1, q: tr('Do the shadows on the wall overlap?', 'Kya wall ke shadows overlap karte hain?'), t: yo ? tr(`Wall: common from ${B} to ${T}`, `Wall: ${B} se ${T} tak common`) : tr('Wall: nothing in common', 'Wall: kuch common nahi'), m: yo ? tr('Here, too, the later start is before the earlier end.', 'Yahan bhi baad wala start pehle wale end se pehle.') : B === T ? tr(`They only touch at ${B}. That is no area.`, `Sirf ${B} par chhoote hain. Yeh area nahi.`) : tr(`The gap goes from ${T} to ${B}.`, `Gap ${T} se ${B} tak hai.`) });
+    S.push({ s: scene(2, 2, { end: true }), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr(`Overlap: ${R - L} × ${T - B}`, `Overlap: ${R - L} × ${T - B} ka`) : tr('No overlap: false', 'Overlap nahi: false'), m: ok ? tr('Both shadows overlap, so the rectangles do, too.', 'Dono shadows overlap, to rectangles bhi.') : tr('One gap is enough to separate them.', 'Ek gap hi alag karne ko kaafi hai.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Test all small squares', 'Har chhota square check'), big: 'O(area)', grow: (n) => n * n, count: ({ a }) => (a[2] - a[0]) * (a[3] - a[1]) },
+  fast: { name: tr('Compare two shadows', 'Do shadows compare'), big: 'O(1)', grow: () => 6, count: () => 6 },
+  why: tr('The size does not matter: always the same six comparisons.', 'Size se farak nahi: hamesha wahi chhe comparisons.'),
+});
+</script>
+</body>
+</html>

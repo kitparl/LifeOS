@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Palindrome Permutation · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Palindrome Permutation', time: 'O(n)', space: 'O(1)',
+  problem: tr('Can the letters be put in an order that reads the same from both sides?', 'Kya letters ko aise rakh sakte hain ki dono taraf se same padhe?'),
+  idea: {
+    title: tr('Dancing partners', 'Dance partners'),
+    story: tr('A palindrome is a mirror: each letter on the left has the same letter on the right. So each letter needs a partner of its own kind. Only the one exactly in the middle may stand alone. Let the letters come in one by one. Is a letter of the same kind waiting? The two leave as a pair. Otherwise it waits. If in the end at most one is waiting, a palindrome is possible.', 'Palindrome ek mirror hai: left ke har letter ka same letter right mein. To har letter ko apne kind ka partner chahiye. Sirf bilkul beech wala akela reh sakta hai. Letters ek ek karke aate hain. Same letter wait kar raha hai? Dono jodi bankar jaate hain. Nahi to wait karta hai. End mein max ek wait kare to palindrome ban sakta hai.'),
+    map: [[tr('Letters that wait', 'Wait karte letters'), '<b class="ta">alone</b> (Set)'], [tr('A pair', 'Ek jodi'), '<b class="tg">alone.remove(c)</b>'], [tr('Middle', 'Beech'), '<b class="ty">alone.size() ≤ 1</b>']],
+    trick: tr('You do not need the counts, only whether they are <b>even or odd</b>.', 'Ginti nahi chahiye, sirf <b>even ya odd</b>.'),
+    when: [tr('Can it become a palindrome?', 'Palindrome ban sakta hai?'), tr('Pairs cancel each other out', 'Jodi ek doosre ko cancel karti')],
+    trap: tr('no need to <b>build</b> the palindrome. The question is only if it is possible.', 'palindrome <b>banana</b> nahi hai. Sirf poocha hai ki possible hai ya nahi.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['a', tr('Waits', 'Wait karta')], ['g', tr('Pair', 'Jodi')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('Is its partner waiting already?', 'Kya iska partner pehle se wait kar raha hai?'),
+  choices: [['Pair', tr('both leave', 'dono jaate hain'), 'g'], ['Alone', tr('it waits', 'wait karta hai'), 'a']],
+  inputs: [{ key: 's', label: tr('Letters (up to 14)', 'Letters (14 tak)'), value: 'carerac' }],
+  parse: (r) => ({ s: letters(r.s, 'Letters', 1, 14) }),
+  random() { const w = [...'aabbccd', ...(Math.random() < .5 ? 'e' : 'd')]; return { s: shuffle(w).slice(0, rand(6, 8)).join('') }; },
+  cam: { yaw: -.08, pitch: .24 }, pace: 1900,
+  code: `
+boolean canPermutePalindrome(String s) {
+    Set<Character> alone = new HashSet<>();      //@init
+    for (char c : s.toCharArray())               //@next
+        if (!alone.add(c))                       //@wait
+            alone.remove(c);                     //@pair
+    return alone.size() <= 1;                    //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 11.4, 1.1), half = Math.max(3, Math.ceil(n / 2)), wait = [], done = [];
+    const mirror = (list, mid) => { const m = Math.min(1, 5.6 / (list.length + 1)); return [...list.flatMap(([a, b], k) => [Box(`s${a}`, -(list.length - k) * m, 0, 2.2, s[a], 'g', { w: m - .1, h: .6, d: .6, top: false, note: true }), Box(`s${b}`, (list.length - k) * m, 0, 2.2, s[b], 'g', { w: m - .1, h: .6, d: .6, top: false, note: true })]), mid !== undefined && Box(`s${mid}`, 0, 0, 2.2, s[mid], 'y', { w: m - .1, h: .6, d: .6, top: false })]; };
+    const scene = (i, end) => { const q = i === undefined ? -1 : wait.find((k) => s[k] === s[i]) ?? -1, ok = end && wait.length < 2; return [
+      ...[...s].map((c, j) => (i !== undefined ? j >= i : S.length === 0) && Box(`s${j}`, X(j, n, g), 2.3, -.6, c, j === i ? 'y' : 'n', { w: g - .14, h: .65, d: .6, top: false, o: j === i || i === undefined ? 1 : .6, ...(j === i ? { told: q >= 0 ? 'g' : 'a' } : {}) })),
+      ...times(half).map((k) => Box(`t${k}`, X(k, half, 1.2), 1.05, -.2, '', 'n', { w: 1.1, h: .07, d: .7, o: .5 })), Text('W', X(0, half, 1.2) - 1.3, 1.25, -.2, 'WAITING', 'a', { size: .32, w: 1.3 }), ...wait.map((k, p) => (ok ? null : Box(`s${k}`, X(p, half, 1.2), 1.13, -.2, s[k], end ? 'r' : 'a', { w: .95, h: .6, d: .65, top: false, ...(k === q ? { told: 'g' } : {}) }))),
+      ...mirror(done, ok ? wait[0] : undefined), q >= 0 && Link('pair', `s${i}`, `s${q}`, 'g', { tell: true, bend: .3, flow: true }),
+    ]; };
+    S.push({ s: scene(), v: { waiting: 0 }, l: 'init', c: 'n', t: tr('The letters come in one by one', 'Letters ek ek karke aate hain'), m: tr('Each one looks for a partner of its own kind.', 'Har ek apne kind ka partner dhoondta hai.') });
+    [...s].forEach((c, i) => { const q = wait.findIndex((k) => s[k] === c), ok = q >= 0; S.push({ s: scene(i), v: { letter: c, waiting: wait.length + (ok ? -1 : 1) }, l: ok ? ['next', 'pair'] : ['next', 'wait'], c: ok ? 'g' : 'a', p: ok ? 0 : 1, t: ok ? tr(`${c} and ${c} are a pair`, `${c} aur ${c} jodi hain`) : tr(`${c} has to wait`, `${c} ko wait karna hai`), m: ok ? tr('One goes to the left, one to the right of the mirror.', 'Ek mirror ke left, ek right.') : tr(`No other ${c} is waiting.`, `Koi aur ${c} wait nahi kar raha.`) }); if (ok) done.push([wait.splice(q, 1)[0], i]); else wait.push(i); });
+    const ok = wait.length < 2; S.push({ s: scene(undefined, true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('Yes, it is possible', 'Haan, possible hai') : tr(`No: ${wait.length} are left alone`, `Nahi: ${wait.length} akele reh gaye`), m: ok ? wait.length ? tr(`The single ${s[wait[0]]} goes into the middle.`, `Akela ${s[wait[0]]} beech mein.`) : tr('All letters have a partner.', 'Saare letters ke partner hain.') : tr('There is only one place in the middle.', 'Beech mein sirf ek jagah hai.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Try all orders', 'Saare order try'), big: 'O(n!)', grow: (n) => Math.min(1e9, times(Math.min(12, n)).reduce((p, i) => p * (i + 1), 1)), count: ({ s }) => times(Math.min(12, s.length)).reduce((p, i) => p * (i + 1), 1) },
+  fast: { name: tr('Find partners', 'Partner dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('At most 26 letters can wait at the same time.', 'Ek saath max 26 letters wait kar sakte hain.'),
+});
+</script>
+</body>
+</html>

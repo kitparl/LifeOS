@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count and Say · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Count and Say', time: 'O(L)', space: 'O(L)',
+  problem: tr('Each line describes the one before: "how many of which digit". What is line n?', 'Har line pichli ko batati hai: "kaunsa digit kitni baar". Line n kya hai?'),
+  idea: {
+    title: tr('Read it out loud', 'Zor se padho'),
+    story: tr('Look at 1 1 1 2 2 1 and read it out loud: "three ones, two twos, one one". Now write down exactly what you said: 3 1, 2 2, 1 1. That is the next line! So you do not calculate anything, you only describe. Go through the line, count as long as the digit stays the same, and when it changes write the number and the digit. Start with a single 1.', '1 1 1 2 2 1 dekho aur zor se padho: "teen ones, do twos, ek one". Ab wahi likho jo bola: 3 1, 2 2, 1 1. Yahi agli line! Kuch calculate nahi karna, sirf describe karna. Line par chalo, digit same rahe tab tak gino, badle to number aur digit likho. Shuru ek akele 1 se.'),
+    map: [[tr('A group', 'Ek group'), tr('<b class="ta">same digits in a row</b>', '<b class="ta">lagataar same digits</b>')], [tr('What you say', 'Jo bolte ho'), '<b class="ty">count, digit</b>'], [tr('Next line', 'Agli line'), '<b class="tg">all groups joined</b>']],
+    trick: tr('A group ends when the <b>next digit is different</b> or the line ends.', 'Group khatam jab <b>agla digit alag</b> ho ya line khatam.'),
+    when: [tr('Compress runs of equal things', 'Same cheezon ke run compress'), tr('Each line depends on the last', 'Har line pichli par depend')],
+    trap: tr('it is <b>number first</b>, then the digit. And it is text, not a number: it gets very long.', '<b>pehle ginti</b>, phir digit. Aur yeh text hai, number nahi: bahut lamba hota hai.'),
+  },
+  legend: [['a', tr('Group', 'Group')], ['b', tr('Next group', 'Agla group')], ['y', tr('How many', 'Kitne')]],
+  badge: (i) => ['LINE', i.n],
+  ask: tr('What does the next line say?', 'Agli line kya kehti hai?'),
+  inputs: [{ key: 'n', label: tr('Line (1 to 9)', 'Line (1 se 9)'), value: '6' }],
+  parse: (r) => ({ n: int(r.n, 'Line', 1, 9) }),
+  random: () => ({ n: String(rand(4, 8)) }),
+  cam: { yaw: -.08, pitch: .28 }, pace: 2800,
+  code: `
+String countAndSay(int n) {
+    String line = "1";                           //@init
+    for (int k = 2; k <= n; k++) {
+        StringBuilder next = new StringBuilder();
+        for (int i = 0; i < line.length(); ) {   //@group
+            int j = i;                           //@group
+            while (j < line.length()             //@group
+                && line.charAt(j) == line.charAt(i)) j++; //@group
+            next.append(j - i).append(line.charAt(i)); //@say
+            i = j;                               //@say
+        }
+        line = next.toString();                  //@say
+    }
+    return line;                                 //@done
+}`,
+  run({ n }) {
+    const S = [], runs = (s) => s.match(/(\d)\1*/g), say = (s) => runs(s).map((x) => x.length + x[0]).join(''), L = ['1'];
+    const num = ['', 'one', 'two', 'three', 'four'], ginti = ['', 'ek', 'do', 'teen', 'chaar'];
+    const scene = (from) => { const s = from === undefined ? null : L[from], G = s && runs(s), g = s ? fit(s.length, 11, 1) : 1, big = G ? G.length : 1, pg = Math.min(2.2, 11.4 / big); let at = 0; return [
+      ...(s ? G.flatMap((r, q) => { const x0 = at; at += r.length; const mid = X(x0 + (r.length - 1) / 2, s.length, g), px = X(q, big, pg); return [...[...r].map((c, j) => Box(`d${x0 + j}`, X(x0 + j, s.length, g), 2.2, -.6, c, q % 2 ? 'b' : 'a', { w: g - .1, h: .7, d: .6, top: false })), Box(`c${q}`, px - pg * .22, 0, 1, r.length, 'y', { w: pg * .42, h: .6, d: .6, top: false, tell: true }), Box(`v${q}`, px + pg * .22, 0, 1, r[0], q % 2 ? 'b' : 'a', { w: pg * .42, h: .6, d: .6, top: false, tell: true }), Link(`k${q}`, [mid, 2.15, -.6], [px, .65, 1], q % 2 ? 'b' : 'a', { bend: .01, tell: true, line: true })]; })
+        : [...L.at(-1)].map((c, j) => Box(`d${j}`, X(j, L.at(-1).length, fit(L.at(-1).length, 11, 1)), 2.2, -.6, c, 'g', { w: fit(L.at(-1).length, 11, 1) - .1, h: .7, d: .6, top: false }))),
+      ...L.slice(0, -1).slice(-4).map((x, q, A) => (s ? null : Text(`o${L.length - A.length + q}`, 0, 1.6 - (A.length - 1 - q) * .5, -.4, x, 'm', { size: .34, w: x.length * .2 }))),
+    ]; };
+    S.push({ s: scene(), v: { line: 1 }, l: 'init', c: 'n', t: tr('Line 1 is "1"', 'Line 1 hai "1"'), m: tr('From now on each line describes the one above.', 'Ab har line upar wali ko batati hai.') });
+    for (let k = 2; k <= n; k++) { const s = L.at(-1), G = runs(s), next = say(s), wrong1 = G.map((x) => x[0] + x.length).join(''), wrong2 = next + '1', wrong3 = s + '1'; S.push({ s: scene(k - 2), v: { line: k, digits: next.length }, l: ['group', 'say'], c: 'g', ...Pick(next, ...[wrong1, wrong2, wrong3].filter((x) => x !== next)), t: tr(`Line ${k}: ${next}`, `Line number ${k}: ${next}`), m: tr(`You say: ${G.slice(0, 6).map((x) => `${num[x.length]} ${x[0]}`).join(', ')}${G.length > 6 ? ', …' : ''}.`, `Tum bolte ho: ${G.slice(0, 6).map((x) => `${ginti[x.length]} ${x[0]}`).join(', ')}${G.length > 6 ? ', …' : ''}.`) }); L.push(next); }
+    S.push({ s: scene(), v: { answer: L.at(-1) }, l: 'done', c: 'g', t: tr(`Line ${n} has ${L.at(-1).length} digit${L.at(-1).length > 1 ? 's' : ''}`, `Line ${n} mein ${L.at(-1).length} digits`), m: tr('No digit larger than 3 ever appears.', '3 se bada digit kabhi nahi aata.') });
+    return S;
+  },
+  unit: tr('digits handled', 'digits likhe'),
+  slow: { name: tr('Build with + on Strings', 'String par + se banao'), big: 'O(L²)', grow: (n) => (n * n) / 4, count: (_, S) => { let s = '1', k = 1; for (let i = 2; i < S.length; i++) { s = s.match(/(\d)\1*/g).map((x) => x.length + x[0]).join(''); k += (s.length * (s.length + 2)) / 4; } return Math.round(k); } },
+  fast: { name: tr('Build with StringBuilder', 'StringBuilder se banao'), big: 'O(L)', grow: (n) => n, count: (_, S) => { let s = '1', k = 1; for (let i = 2; i < S.length; i++) { s = s.match(/(\d)\1*/g).map((x) => x.length + x[0]).join(''); k += s.length; } return k; } },
+  why: tr('L is the length of the line. It grows by about 30 percent per line: line 30 has 4,462 digits.', 'L line ki length hai. Har line karib 30 percent badhti: line 30 mein 4,462 digits.'),
+});
+</script>
+</body>
+</html>

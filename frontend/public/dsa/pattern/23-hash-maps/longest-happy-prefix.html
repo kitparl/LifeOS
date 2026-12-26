@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Happy Prefix · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Happy Prefix', time: 'O(n)', space: 'O(n)',
+  problem: tr('Find the longest beginning of the text that is also its ending, but not the whole text.', 'Text ki sabse lambi shuruaat dhoondo jo uska end bhi ho, par poora text nahi.'),
+  idea: {
+    title: tr('A shorter plan is always ready', 'Chhota plan hamesha tayyar'),
+    story: tr('Walk through the text and always know: how many letters at the end are the same as at the beginning? Say 3 match. If the next letter fits, it is 4. If not, do not start again from zero! Those 3 letters themselves have a shorter beginning that is also their end. You worked it out before. Try again with that one, and if needed with a still shorter one.', 'Text mein chalo aur hamesha yaad rakho: end ke kitne letters shuruaat jaise hain? Maan lo 3 match hain. Agla letter fit to 4. Nahi to zero se shuru mat karo! Un 3 letters ki bhi ek chhoti shuruaat hai jo unka end hai. Woh pehle nikaal chuke ho. Usse try karo, zaroorat ho to aur chhoti se.'),
+    map: [[tr('Letters that match', 'Kitne match'), '<b class="ty">k</b>'], [tr('Next letter fits', 'Agla fit hai'), '<b class="tg">k++</b>'], [tr('It does not fit', 'Fit nahi'), '<b class="tr">k = len[k - 1]</b>']],
+    trick: tr('The table tells for each place the <b>next best length</b>. This is the heart of the KMP search.', 'Table har jagah ki <b>agli best length</b> batati hai. Yahi KMP search ka dil hai.'),
+    when: [tr('Beginning equals ending', 'Shuruaat = end'), tr('Search a word in a text', 'Text mein word dhoondna')],
+    trap: tr('falling back only to <b>k − 1</b>. The right step is len[k − 1].', 'sirf <b>k − 1</b> par wapas jaana. Sahi step len[k − 1] hai.'),
+  },
+  legend: [['g', tr('Beginning', 'Shuruaat')], ['a', tr('Same at the end', 'End mein same')], ['y', tr('New letter', 'Naya letter')], ['r', tr('Does not fit', 'Fit nahi')]],
+  badge: (i) => ['LENGTH', i.s.length],
+  ask: tr('How many letters match after this step?', 'Is step ke baad kitne letters match?'),
+  inputs: [{ key: 's', label: tr('Text (1 to 14 letters)', 'Text (1 se 14 letters)'), value: 'ababcabab' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 14) }),
+  random() { const b = times(rand(2, 4), () => 'ab'[rand(0, 1)]).join(''); return { s: (b + times(rand(0, 3), () => 'abc'[rand(0, 2)]).join('') + b + (Math.random() < .3 ? 'a' : '')).slice(0, 14) }; },
+  cam: { yaw: -.08, pitch: .3 }, pace: 2500,
+  code: `
+String longestPrefix(String s) {
+    int[] len = new int[s.length()];             //@init
+    int k = 0;                                   //@init
+    for (int i = 1; i < s.length(); i++) {
+        while (k > 0 && s.charAt(i) != s.charAt(k)) //@back
+            k = len[k - 1];                      //@back
+        if (s.charAt(i) == s.charAt(k)) k++;     //@fit
+        len[i] = k;                              //@note
+    }
+    return s.substring(0, k);                    //@done
+}`,
+  run({ s }) {
+    const S = [], n = s.length, g = fit(n, 11.6, 1.1), len = Array(n).fill(null); len[0] = 0; let k = 0;
+    const scene = (i, o = {}) => [
+      ...[...s].map((c, j) => Box(`t${j}`, X(j, n, g), 2, -.4, c, i === undefined ? (o.end && j >= n - k ? 'a' : 'n') : j === i ? 'y' : j < i && j >= i - o.k ? 'a' : 'n', { w: g - .12, h: .55, d: .75, top: false, o: i !== undefined && j > i ? .45 : 1, ...(j === i ? { told: o.now ? 'a' : 'r' } : j >= i - o.now + 1 && j < i ? { told: 'a' } : {}) })),
+      ...[...s].map((c, j) => Box(`p${j}`, X(j, n, g), .95, -.4, c, i === undefined ? (o.end && j < k ? 'g' : 'n') : j < o.k ? 'g' : j === o.k ? 'y' : 'n', { w: g - .12, h: .55, d: .75, top: false, o: (o.end ? j < k : i === undefined || j <= o.k) ? 1 : .35, ...(i !== undefined ? { told: j < o.now ? 'g' : 'n' } : {}) })),
+      ...times(n).flatMap((j) => [Tile(`q${j}`, X(j, n, g), 1.9, g - .08, .75), len[j] !== null && Box(`l${j}`, X(j, n, g), 0, 1.9, len[j], 'p', { w: g - .16, h: .4, d: .55, top: false, note: true })]), i !== undefined && Box(`l${i}`, X(i, n, g), 0, 1.9, o.now, 'y', { w: g - .16, h: .4, d: .55, top: false, note: true, tell: true }),
+      Text('T', X(0, n, g) - g / 2 - .75, 2.2, -.4, 'TEXT', 'm', { size: .3, w: 1 }), Text('P', X(0, n, g) - g / 2 - .75, 1.15, -.4, 'START', 'g', { size: .3, w: 1 }), Text('L', X(0, n, g) - g / 2 - .75, .1, 1.9, 'LEN', 'p', { size: .3, w: 1 }),
+    ];
+    S.push({ s: scene(), v: { k: 0 }, l: 'init', c: 'n', t: tr('The text twice, one below the other', 'Text do baar, ek ke neeche ek'), m: tr('Above we look for an ending, below for a beginning. A single letter has length 0.', 'Upar end dhoondte hain, neeche shuruaat. Ek letter ki length 0.') });
+    for (let i = 1; i < n; i++) {
+      const from = k, hops2 = []; while (k > 0 && s[i] !== s[k]) { k = len[k - 1]; hops2.push(k); } const fit2 = s[i] === s[k]; if (fit2) k++;
+      S.push({ s: scene(i, { k: from, now: k }), v: { i, letter: s[i], k }, l: [...(hops2.length ? ['back'] : []), ...(fit2 ? ['fit'] : []), 'note'], c: fit2 ? 'g' : 'r', ...Guess(k, from + 1, from, 0), t: fit2 ? tr(`${k} letter${k > 1 ? 's' : ''} match`, `${k} letters match`) : tr('Nothing matches: 0', 'Kuch match nahi: 0'), m: hops2.length ? tr(`"${s[i]}" is not "${s[from]}". Fall back: ${from} → ${hops2.join(' → ')}${fit2 ? `, there "${s[i]}" fits.` : ', and it does not fit there either.'}`, `"${s[i]}" ≠ "${s[from]}". Wapas: ${from} → ${hops2.join(' → ')}${fit2 ? `, wahan "${s[i]}" fit hai.` : ', wahan bhi fit nahi.'}`) : fit2 ? tr(`"${s[i]}" is just the letter that comes after the ${from} matching ones.`, `"${s[i]}" wahi letter hai jo ${from} match ke baad chahiye.`) : tr(`"${s[i]}" is not the first letter "${s[0]}".`, `"${s[i]}" pehla letter "${s[0]}" nahi hai.`) }); len[i] = k;
+    }
+    S.push({ s: scene(undefined, { end: true }), v: { answer: s.slice(0, k) }, l: 'done', c: k ? 'g' : 'r', t: k ? tr(`"${s.slice(0, k)}"`, `"${s.slice(0, k)}"`) : tr('There is none: ""', 'Koi nahi: ""'), m: k ? tr(`The last entry of the table is ${k}: the first and the last ${k} letter${k > 1 ? 's' : ''} are the same.`, `Table ka aakhri number ${k}: pehle aur aakhri ${k} letters same.`) : tr('The last entry of the table is 0.', 'Table ka aakhri number 0 hai.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Try each length', 'Har length try karo'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ s }) => (s.length * (s.length - 1)) / 2 || 1 },
+  fast: { name: tr('Use what is known', 'Jo pata hai use karo'), big: 'O(n)', grow: (n) => 2 * n, count: ({ s }) => { const l = [0]; let k = 0, c = 0; for (let i = 1; i < s.length; i++) { while (k && s[i] !== s[k]) { k = l[k - 1]; c++; } c++; if (s[i] === s[k]) k++; l[i] = k; } return Math.max(1, c); } },
+  why: tr('k grows by at most 1 per letter, so it can fall back only as often as it has grown.', 'k har letter par max 1 badhta hai, to utna hi wapas gir sakta hai.'),
+});
+</script>
+</body>
+</html>

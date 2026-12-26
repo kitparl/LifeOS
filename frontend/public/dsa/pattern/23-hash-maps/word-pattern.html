@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Pattern · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Pattern', time: 'O(n)', space: 'O(n)',
+  problem: tr('Do the words follow the pattern? Each letter stands for one word, and each word for one letter.', 'Kya words pattern follow karte hain? Har letter ek word, aur har word ek letter ke liye.'),
+  idea: {
+    title: tr('A secret code book', 'Secret code book'),
+    story: tr('The pattern is a secret message: a stands for some word, b for another. Go through both at the same time and write a code book: a means dog. If a comes again, dog must stand there again. And if dog comes, it must belong to a, not to any other letter. So you need two pages: from letter to word, and from word to letter. As soon as one page says something else, it is wrong.', 'Pattern ek secret message hai: a kisi word ke liye, b kisi aur ke liye. Dono ko saath padho aur code book likho: a matlab dog. a phir aaye to wahan phir dog ho. Aur dog aaye to woh a ka ho, kisi aur letter ka nahi. To do pages: letter se word, aur word se letter. Koi page kuch aur bole to galat.'),
+    map: [[tr('Page 1', 'Page 1'), '<b class="ta">letter → word</b>'], [tr('Page 2', 'Page 2'), '<b class="tb">word → letter</b>'], [tr('Lengths differ', 'Length alag'), '<b class="tr">return false</b>']],
+    trick: tr('First compare <b>the number</b> of letters and words. That saves strange cases at the end.', 'Pehle letters aur words ki <b>ginti</b> compare karo. End ke ajeeb case bach jate hain.'),
+    when: [tr('One-to-one between two kinds', 'Do kinds ke beech one-to-one'), tr('Same as Isomorphic Strings, with words', 'Isomorphic Strings jaisa, words ke saath')],
+    trap: tr('"abba" with "dog dog dog dog": page 1 alone says <b>yes</b>, but a and b share a word.', '"abba" aur "dog dog dog dog": sirf page 1 <b>haan</b> bolega, par a aur b ka word same hai.'),
+  },
+  legend: [['y', tr('This pair', 'Yeh jodi')], ['g', tr('Fits', 'Fit')], ['r', tr('Wrong', 'Galat')]],
+  badge: (i) => ['PATTERN', i.p],
+  ask: tr('What about this pair?', 'Is jodi ka kya?'),
+  choices: [['New pair', tr('write it down', 'likh lo'), 'a'], ['Known pair', tr('it fits', 'fit hai'), 'g'], ['Conflict', tr('book says no', 'book mana karti'), 'r']],
+  inputs: [{ key: 'pattern', label: 'Pattern', value: 'abba' }, { key: 's', label: tr('Words with spaces', 'Words space ke saath'), value: 'dog cat cat dog', wide: true }],
+  parse(r) { const p = letters(r.pattern, 'Pattern', 1, 9), w = r.s.trim().split(/\s+/).map((x) => letters(x, 'Word', 1, 8)); if (w.length > 9) throw bad('Use at most 9 words.', 'Zyada se zyada 9 words.'); return { p, w }; },
+  random() { const n = rand(4, 6), p = times(n, () => 'abc'[rand(0, 2)]), m = shuffle(['dog', 'cat', 'fish', 'bird']), w = p.map((c) => m['abc'.indexOf(c)]); if (Math.random() < .5) w[n - 1] = m[rand(0, 3)]; return { pattern: p.join(''), s: w.join(' ') }; },
+  cam: { yaw: -.08, pitch: .28 }, pace: 2200,
+  code: `
+boolean wordPattern(String pattern, String s) {
+    String[] words = s.split(" ");               //@init
+    if (words.length != pattern.length()) return false; //@size
+    Map<Character, String> there = new HashMap<>(); //@init
+    Map<String, Character> back = new HashMap<>(); //@init
+    for (int i = 0; i < words.length; i++) {
+        char c = pattern.charAt(i);              //@meet
+        there.putIfAbsent(c, words[i]);          //@new
+        back.putIfAbsent(words[i], c);           //@new
+        if (!there.get(c).equals(words[i])       //@check
+            || back.get(words[i]) != c) return false; //@check
+    }
+    return true;                                 //@done
+}`,
+  run({ p, w }) {
+    const S = [], n = Math.max(p.length, w.length), g = fit(n, 11.4, 1.9), there = new Map(), back = new Map(); let k = 0, broke = -1; const same = p.length === w.length;
+    const kindOf = (i) => { const a = there.get(p[i]), b = back.get(w[i]); return a === undefined && b === undefined ? 0 : a === w[i] && b === p[i] ? 1 : 2; };
+    const scene = (i) => { const t = i === undefined ? null : 'agr'[kindOf(i)] === 'r' ? 'r' : 'g', tone = (j) => (j < k ? 'g' : j === i ? 'y' : j === broke ? 'r' : 'n'); return [
+      ...[...p].map((c, j) => Box(`p${j}`, X(j, n, g), 2.2, -.5, c, tone(j), { w: .9, h: .65, d: .6, ...(j === i ? { told: t } : {}) })), ...w.map((c, j) => Box(`w${j}`, X(j, n, g), .9, -.5, c, tone(j), { w: g - .15, h: .65, d: .6, ...(j === i ? { told: t } : {}) })),
+      ...times(Math.min(p.length, w.length)).filter((j) => j < k || j === i).map((j) => Link(`l${j}`, [X(j, n, g), 2.18, -.5], [X(j, n, g), 1.6, -.5], j === i ? 'y' : 'g', { line: true })),
+      ...Dict('d', 'CODE BOOK', [...there].map(([a, b]) => [a, b, 'a', i !== undefined && (a === p[i] || b === w[i]) ? { c: 'y' } : {}]), { z: 2.1, x: 1, most: 5, w: 1.45 }),
+    ]; };
+    S.push({ s: scene(), v: { letters: p.length, words: w.length }, l: same ? 'init' : 'size', c: 'n', t: tr('Letters above, words below', 'Upar letters, neeche words'), m: same ? tr('The code book is still empty.', 'Code book abhi khaali hai.') : tr(`${p.length} letters but ${w.length} words: that cannot fit.`, `${p.length} letters par ${w.length} words: fit nahi ho sakta.`) });
+    if (same) for (let i = 0; i < n; i++) { const c = p[i], x = w[i], kind = kindOf(i), a = there.get(c), b = back.get(x); S.push({ s: scene(i), v: { i, letter: c, word: x }, l: [['meet', 'new', 'check'], ['meet', 'check'], ['meet', 'check']][kind], c: 'agr'[kind], p: kind, t: [tr(`New: ${c} = ${x}`, `Naya: ${c} = ${x}`), tr(`${c} = ${x}, as before`, `${c} = ${x}, pehle jaisa`), tr(`${c} and ${x} do not fit`, `${c} aur ${x} fit nahi`)][kind], m: [tr('Neither the letter nor the word was in the book.', 'Na letter book mein tha, na word.'), tr('Both pages of the book agree.', 'Book ke dono pages maante hain.'), a !== undefined && a !== x ? tr(`The book says ${c} = ${a}.`, `Book kehti hai ${c} = ${a}.`) : tr(`The word ${x} already belongs to ${b}.`, `Word ${x} pehle se ${b} ka hai.`)][kind] }); if (kind === 2) { broke = i; break; } there.set(c, x); back.set(x, c); k = i + 1; }
+    const ok = same && broke < 0; S.push({ s: scene(), v: { answer: ok }, l: ok ? 'done' : same ? 'check' : 'size', c: ok ? 'g' : 'r', t: ok ? tr('Yes, the pattern fits', 'Haan, pattern fit') : tr('No, it does not fit', 'Nahi, fit nahi'), m: ok ? tr(`${there.size} letter${there.size > 1 ? 's' : ''}, ${there.size} word${there.size > 1 ? 's' : ''}, one to one.`, `${there.size} letters, ${there.size} words, one to one.`) : same ? tr('One conflict is enough.', 'Ek conflict kaafi hai.') : tr('Each letter needs exactly one word.', 'Har letter ko exactly ek word chahiye.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Compare all pairs of places', 'Saari jagah ki jodi'), big: 'O(n²)', grow: (n) => (n * n) / 2, count: ({ p }) => (p.length * (p.length - 1)) / 2 || 1 },
+  fast: { name: tr('A code book with two pages', 'Do page ki code book'), big: 'O(n)', grow: (n) => 2 * n, count: (_, S) => Math.max(1, 2 * (S.length - 2)) },
+  why: tr('Two looks into the book for each word.', 'Har word par book mein do nazar.'),
+});
+</script>
+</body>
+</html>

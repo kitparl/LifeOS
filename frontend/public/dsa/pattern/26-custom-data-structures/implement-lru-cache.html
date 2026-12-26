@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Implement LRU Cache · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Implement LRU Cache', time: 'O(1) per call', space: 'O(capacity)',
+  problem: tr('A small memory for key and value. When it is full, throw out what was not used for the longest time.', 'Key aur value ki chhoti memory. Bhar jaye to jo sabse der se use nahi hua use hatao.'),
+  idea: {
+    title: tr('The pile of clothes on the chair', 'Kursi par kapdon ka dher'),
+    story: tr('You have a rail with only 3 hangers. Whatever you wear goes back to the right end. So without any notes, the piece at the left end is the one you did not touch for the longest time. If something new comes, the left one leaves. To take a piece out of the middle quickly, two things help: a map that knows where it hangs, and neighbours that know each other.', 'Tumhari rod par sirf 3 hangers hain. Jo pehno woh wapas right end par. To bina likhe pata hai: left end wala sabse der se chhua nahi. Kuch naya aaye to left wala jata hai. Beech se jaldi nikaalne ke liye do cheezein: map jo jaanta hai kahan tanga hai, aur padosi jo ek doosre ko jaante hain.'),
+    map: [[tr('The rail', 'Rod'), tr('<b class="ta">doubly linked list</b>', '<b class="ta">doubly linked list</b>')], [tr('Where does it hang?', 'Kahan tanga hai?'), '<b class="ty">Map key → node</b>'], [tr('Left end', 'Left end'), tr('<b class="tr">leaves first</b>', '<b class="tr">pehle jata hai</b>')]],
+    trick: tr('Used? <b>Cut it out and hang it on the right.</b> Order needs no times.', 'Use hua? <b>Kaato aur right mein taango.</b> Time likhna nahi.'),
+    when: [tr('Limited memory, keep recent things', 'Kam memory, recent cheezein rakho'), tr('Remove from the middle in O(1)', 'Beech se O(1) mein hatana')],
+    trap: tr('<b>get</b> is a use, too. It must move the node to the right.', '<b>get</b> bhi use hai. Node ko right mein lana zaroori.'),
+  },
+  legend: [['a', tr('key: value', 'key: value')], ['y', tr('Used now', 'Abhi use hua')], ['r', tr('Thrown out', 'Hataya')]],
+  badge: (i) => ['CAPACITY', i.cap],
+  ask: tr('Which key hangs at the left end after this call?', 'Is call ke baad left end par kaunsi key hai?'),
+  inputs: [{ key: 'capacity', label: tr('Capacity (1 to 5)', 'Capacity (1 se 5)'), value: '3' }, { key: 'ops', label: tr('Calls: put key value, get key (up to 13)', 'Calls: put key value, get key (13 tak)'), value: 'put 1 10, put 2 20, put 3 30, get 1, put 4 40, get 2, put 3 33, get 1, put 5 50, get 4', wide: true }],
+  parse(r) { const k = (v) => int(v, 'Key', 0, 99), v = (x) => int(x, 'Value', 0, 99); return { cap: int(r.capacity, 'Capacity', 1, 5), q: calls(r.ops, 13, { put: [k, v], get: [k] }) }; },
+  random() { return { capacity: String(rand(2, 4)), ops: times(rand(9, 12), (i) => (i < 2 || Math.random() < .55 ? `put ${i < 2 ? i + 1 : rand(1, 6)} ${rand(10, 99)}` : `get ${rand(1, 5)}`)).join(', ') }; },
+  cam: { yaw: -.1, pitch: .3 }, pace: 2400,
+  code: `
+class LRUCache {
+    static class Node { int key, val; Node prev, next; }
+    Map<Integer, Node> map = new HashMap<>();
+    Node left = new Node(), right = new Node(); // ends //@init
+    int cap;
+
+    public LRUCache(int capacity) {
+        cap = capacity;                         //@init
+        left.next = right; right.prev = left;   //@init
+    }
+    private void cut(Node n) {
+        n.prev.next = n.next; n.next.prev = n.prev; //@cut
+    }
+    private void hang(Node n) {                 // right end
+        n.prev = right.prev; n.next = right;    //@hang
+        right.prev.next = n; right.prev = n;    //@hang
+    }
+    public int get(int key) {
+        Node n = map.get(key);
+        if (n == null) return -1;               //@miss
+        cut(n); hang(n);                        //@use
+        return n.val;                           //@use
+    }
+    public void put(int key, int value) {
+        Node n = map.get(key);
+        if (n != null) cut(n);                  //@old
+        else map.put(key, n = new Node());      //@new
+        n.key = key; n.val = value; hang(n);    //@put
+        if (map.size() > cap) {                 //@full
+            Node old = left.next;               //@full
+            cut(old); map.remove(old.key);      //@full
+        }
+    }
+}`,
+  run({ cap, q }) {
+    const S = [], res = []; let l = []; const n = cap + 1, g = Math.min(1.9, 9 / n), x = (i) => X(i, n, g), y = .95;
+    const scene = (key = null, o = {}) => [
+      Box('rail', 0, y + 1.15, 0, null, 'n', { w: n * g + 1.4, h: .1, d: .14 }), Text('old', -(n * g) / 2 - 1.1, y + .3, 0, 'OLDEST', 'r', { size: .3 }), Text('new', (n * g) / 2 + 1.1, y + .3, 0, 'NEWEST', 'g', { size: .3 }),
+      ...l.map(([k, v], i) => Box(`k${k}`, x(i), y, 0, `${k}: ${v}`, k === key ? 'y' : 'a', { w: g - .45, h: .85, d: .5, ...(o.out === k ? { told: 'r' } : {}) })),
+      ...l.map(([k], i) => Link(`h${k}`, [x(i), y + 1.15, 0], [x(i), y + .85, 0], 'm', { line: true })),
+      ...l.slice(1).flatMap(([k], i) => [Link(`f${k}`, [x(i) + (g - .45) / 2, y + .55, 0], [x(i + 1) - (g - .45) / 2, y + .55, 0], 'm', { bend: .01 }), Link(`b${k}`, [x(i + 1) - (g - .45) / 2, y + .25, 0], [x(i) + (g - .45) / 2, y + .25, 0], 'm', { bend: .01 })]),
+      ...times(n, (i) => Text(`p${i}`, x(i), y - .5, 0, i === cap ? '' : i + 1, 'm', { size: .3 })),
+      o.fresh && Box(`k${key}`, x(l.length), y + 1.5, .5, o.fresh, 'g', { w: g - .45, h: .7, d: .5 }), o.out != null && Pin('out', x(0), y + .85, .4, tr('OUT', 'BAHAR').en, 'r', { tell: true }),
+      o.move && Link('go', `k${key}`, [x(l.length - 1) + g * .8, y + .5, 0], 'g', { bend: 1.1, flow: true, tell: true }), ...Replies(res, { z: 2.3 }),
+    ];
+    S.push({ s: scene(), v: { size: 0 }, l: 'init', c: 'n', t: tr('An empty rail with two ends', 'Khaali rod, do ends ke saath'), m: tr('Left hangs what was used long ago, right what was used just now.', 'Left mein der pehle use hua, right mein abhi use hua.') });
+    const first = (a) => (a.length > 1 ? Guess(a[0][0], ...a.slice(1).map((c) => c[0]).reverse().slice(0, 2)) : { ch: [] });
+    for (const [o, k, v] of q) {
+      const at = l.find((c) => c[0] === k), rest = l.filter((c) => c !== at);
+      if (o === 'get') {
+        if (!at) { S.push({ s: scene(k), v: { call: `get(${k})`, result: -1 }, l: 'miss', c: 'r', ch: [], t: tr(`Key ${k} is not here: −1`, `Key ${k} yahan nahi: −1`), m: tr('The map knows it at once. Nothing moves.', 'Map ko turant pata hai. Kuch nahi hilta.') }); res.push(-1); continue; }
+        const next = [...rest, at], stay = l.at(-1) === at;
+        S.push({ s: scene(k, { move: !stay }), v: { call: `get(${k})`, result: at[1] }, l: ['use', 'cut', 'hang'], c: 'g', ...first(next), t: tr(`get(${k}) gives ${at[1]}`, `get(${k}) deta hai ${at[1]}`), m: stay ? tr('It hangs at the right end already.', 'Yeh pehle se right end par hai.') : tr(`The map finds it, its neighbours join hands, and ${k} goes to the right end.`, `Map dhoondta hai, padosi aapas mein judte hain, aur ${k} right end par.`) });
+        l = next; res.push(at[1]); continue;
+      }
+      if (at) { const next = [...rest, [k, v]]; S.push({ s: scene(k, { move: l.at(-1) !== at }), v: { call: `put(${k}, ${v})` }, l: ['old', 'cut', 'put', 'hang'], c: 'y', ...first(next), t: tr(`${k} is known: value ${at[1]} becomes ${v}`, `${k} pehle se hai: value ${at[1]} se ${v}`), m: tr('That is a use as well, so it goes to the right end. Nothing is thrown out.', 'Yeh bhi use hai, to right end par. Kuch nahi hatta.') }); l = next; continue; }
+      let next = [...l, [k, v]]; const out = next.length > cap ? next[0][0] : null; if (out != null) next = next.slice(1);
+      S.push({ s: scene(k, { fresh: `${k}: ${v}`, out: out ?? undefined }), v: { call: `put(${k}, ${v})`, ...(out != null ? { out } : {}) }, l: out != null ? ['new', 'put', 'hang', 'full'] : ['new', 'put', 'hang'], c: out != null ? 'r' : 'y', ...(out != null && l.length > 1 ? Guess(out, ...l.slice(1).map((c) => c[0]).reverse().slice(0, 2)) : { ch: [] }), q: tr('The rail is full. Which key must go?', 'Rod full hai. Kaunsi key jayegi?'), t: out != null ? tr(`${k} comes, ${out} must go`, `${k} aaya, ${out} jayega`) : tr(`${k} is new: hang it on the right`, `${k} naya hai: right mein taango`), m: out != null ? tr(`${out} hangs at the left end, so it was not used for the longest time.`, `${out} left end par hai, matlab sabse der se use nahi hua.`) : tr(`${l.length + 1} of ${cap} places are used.`, `${cap} mein se ${l.length + 1} jagah bhari.`) });
+      l = next;
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Order without a clock', 'Bina ghadi ke order'), m: tr('Each call changed only a few arrows. No searching, no sorting.', 'Har call ne bas kuch arrows badle. Na dhoondna, na sort karna.') });
+    return S;
+  },
+  unit: tr('entries touched', 'entries chhui'),
+  slow: { name: tr('List with times, search each time', 'Times ki list, har baar dhoondo'), big: 'O(n)', grow: (n) => n, count: ({ cap, q }) => q.reduce((s, _, i) => s + Math.min(cap, i + 1), 0) },
+  fast: { name: tr('Map and linked list', 'Map aur linked list'), big: 'O(1)', grow: () => 2, count: ({ q }) => q.length },
+  why: tr('The map finds, the arrows move. Both cost the same for 3 or for 3,000 keys.', 'Map dhoondta hai, arrows hilate hain. 3 ya 3,000 keys, kaam utna hi.'),
+});
+</script>
+</body>
+</html>

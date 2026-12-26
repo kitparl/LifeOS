@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daily Temperatures · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Daily Temperatures', time: 'O(n)', space: 'O(n)',
+  problem: tr('For each day: how many days until it gets warmer?', 'Har din ke liye: kitne din baad zyada garmi hogi?'),
+  idea: {
+    title: tr('The waiting room', 'Waiting room'),
+    story: tr('Each day sits down in a waiting room and waits for a warmer day. Now a new day comes in. All colder days that are waiting can go home: they have their answer. Who must be asked first? The last one who sat down, because it is always the coldest there. As soon as somebody is not colder, stop: all the others are even warmer. Then the new day sits down itself.', 'Har din waiting room mein baithta hai aur zyada garam din ka intezaar karta hai. Naya din aata hai. Jo thande din ruke hain woh ghar ja sakte hain, unhe answer mil gaya. Pehle kisse poochein? Jo aakhir mein baitha, kyunki wahi sabse thanda hai. Jaise hi koi thanda na ho, ruko: baaki aur garam hain. Phir naya din khud baithta hai.'),
+    map: [[tr('Days that wait', 'Intezaar karte din'), '<b class="ta">stack</b>'], [tr('The coldest of them', 'Unme sabse thanda'), '<b class="ty">stack.peek()</b>'], [tr('Its answer', 'Uska answer'), '<b class="tg">i - day</b>']],
+    trick: tr('Turn the question around: not "when does it get warmer for me?" but <b>"for whom am I the warmer day?"</b>', 'Sawal ulta karo: "mere liye kab garam hoga?" nahi, balki <b>"main kiske liye garam din hoon?"</b>'),
+    when: [tr('Next bigger element', 'Agla bada element'), tr('Many wait for the same event', 'Kai ek hi cheez ka intezaar'), tr('The stack is sorted by itself', 'Stack apne aap sorted rehta hai')],
+    trap: tr('putting <b>temperatures</b> on the stack. We need the distance, so store the day numbers.', 'stack mein <b>temperature</b> daalna. Hume doori chahiye, isliye din ka number rakho.'),
+  },
+  legend: [['a', tr('Waits', 'Intezaar')], ['y', tr('New day', 'Naya din')], ['g', tr('Has its answer', 'Answer mil gaya')]],
+  badge: (i) => ['DAYS', i.a.length],
+  ask: tr('How many waiting days get their answer today?', 'Aaj kitne intezaar karte dinon ko answer milega?'),
+  inputs: [{ key: 'temperatures', label: tr('Temperatures 30 to 100 (up to 10)', 'Temperatures 30 se 100 (10 tak)'), value: '73, 74, 75, 71, 69, 72, 76, 73' }],
+  parse: (r) => ({ a: ints(r.temperatures, 'temperatures', 1, 10, 30, 100) }),
+  random: () => ({ temperatures: randList(rand(7, 9), 50, 90).join(', ') }),
+  cam: { yaw: -.1, pitch: .38 }, pace: 2300,
+  code: `
+int[] dailyTemperatures(int[] temperatures) {
+    int n = temperatures.length;
+    int[] wait = new int[n];                   //@init
+    Deque<Integer> stack = new ArrayDeque<>(); //@init
+    for (int i = 0; i < n; i++) {
+        int now = temperatures[i];             //@free,sit
+        while (!stack.isEmpty()                //@free
+                && temperatures[stack.peek()] < now) { //@free
+            int day = stack.pop();             //@free
+            wait[day] = i - day;               //@free
+        }
+        stack.push(i);                         //@sit
+    }
+    return wait;                               //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, st = [], ans = Array(n).fill(null), low = Math.min(...a) - 8, g = fit(n, 9, 1.2), x = (i) => -1.2 + X(i, n, g);
+    const scene = (now, out = []) => [
+      ...Bars('b', a.map((v) => v - low), (_, i) => [i === now ? 'y' : st.includes(i) ? 'a' : ans[i] != null ? 'g' : 'n', { t: a[i], o: ans[i] != null ? .55 : now != null && i > now ? .4 : 1, ...(out.includes(i) ? { told: 'g' } : {}) }], { x: -1.2, width: 9 }),
+      ...ans.map((v, i) => v != null && Box(`w${i}`, x(i), 0, 2.2, v, 'g', { w: g - .16, h: .42, top: false, d: .6, note: true })), Text('wt', x(0) - g / 2 - .75, 0, 2.2, 'WAIT', 'g', { size: .3, w: 1 }), ...out.map((i) => Go(`f${i}`, `b${i}`, `b${now}`, 'g', { bend: .5 + (now - i) * .12 })),
+      ...Pile('p', 'WAITING DAYS', st.map((i) => [`s${i}`, i, 'a', out.includes(i) ? { told: 'g' } : {}]), { x: 5.2, z: 0, most: 6 }),
+    ];
+    S.push({ s: scene(), v: { waiting: 0 }, l: 'init', c: 'n', t: tr('The waiting room is empty', 'Waiting room khaali hai'), m: tr('A tower is the temperature of a day. The small number in front is the day.', 'Tower us din ka temperature hai. Aage chhota number din hai.') });
+    a.forEach((v, i) => {
+      const out = []; while (st.length - out.length && a[st[st.length - 1 - out.length]] < v) out.push(st[st.length - 1 - out.length]); const rest = st.length - out.length, stop = rest ? st[rest - 1] : null;
+      S.push({ s: scene(i, out), v: { i, temp: v, waiting: rest + 1 }, e: out.length ? out.map((d) => `${i} − ${chip(d, 'a')} = ${chip(i - d, 'g')}`).slice(0, 3).join(', ') : undefined, l: out.length ? ['free', 'sit'] : 'sit', c: out.length ? 'g' : 'a', ...Guess(out.length, st.length, out.length ? 0 : 1), t: out.length ? tr(`${v}° frees ${out.length} day${out.length > 1 ? 's' : ''}`, `${v}° ne ${out.length} din chhode`) : tr(`${v}° helps nobody`, `${v}° kisi ke kaam ka nahi`), m: stop != null ? tr(`We stop at day ${stop}: ${a[stop]}° is not colder than ${v}°. Then day ${i} sits down.`, `Din ${stop} par rukte hain: ${a[stop]}° ${v}° se thanda nahi. Phir din ${i} baithta hai.`) : tr(`Nobody is left in the room, and day ${i} sits down.`, `Room mein koi nahi bacha, aur din ${i} baithta hai.`) });
+      out.forEach((d) => { ans[d] = i - d; st.pop(); }); st.push(i);
+    });
+    st.forEach((d) => { ans[d] = 0; }); S.push({ s: scene(), v: { answer: `[${ans.join(', ')}]` }, l: 'done', c: 'g', t: tr('Whoever still waits gets 0', 'Jo abhi bhi ruke hain unhe 0'), m: tr(`For ${st.length} day${st.length > 1 ? 's' : ''} no warmer day has come.`, `${st.length} din ke liye koi garam din nahi aaya.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Look ahead from each day', 'Har din se aage dekho'), big: 'O(n²)', grow: (n) => n * n / 2, count({ a }) { let k = 0; a.forEach((v, i) => { for (let j = i + 1; j < a.length; j++) { k++; if (a[j] > v) break; } }); return k; } },
+  fast: { name: tr('Waiting room', 'Waiting room'), big: 'O(n)', grow: (n) => 2 * n, count({ a }) { const st = []; let k = 0; a.forEach((v) => { while (st.length) { k++; if (st.at(-1) >= v) break; st.pop(); } st.push(v); }); return k; } },
+  why: tr('Each day sits down once and goes home at most once.', 'Har din ek baar baithta hai aur zyada se zyada ek baar ghar jata hai.'),
+});
+</script>
+</body>
+</html>

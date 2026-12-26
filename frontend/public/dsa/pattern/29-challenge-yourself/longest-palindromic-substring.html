@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longest Palindromic Substring · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Longest Palindromic Substring', time: 'O(n²)', space: 'O(1)',
+  problem: tr('Find the longest part of the text that reads the same from both sides.', 'Text ka sabse lamba hissa dhoondo jo dono taraf se same padhta ho.'),
+  idea: {
+    title: tr('Grow from the middle', 'Beech se badhao'),
+    story: tr('Every palindrome has a middle. Put two fingers on it and move them apart, step by step, as long as both letters are equal. Where it stops, you have the longest one with this middle. Do that for each possible middle. There are two kinds: a letter (racecar) or the gap between two letters (abba). So 2n − 1 middles, and the longest result wins.', 'Har palindrome ka ek beech hota hai. Wahan do ungliyan rakho aur door karo, jab tak dono letters same. Jahan ruke, us beech ka sabse lamba mila. Har possible beech ke liye karo. Do tarah: ek letter (racecar) ya do letters ke beech ki jagah (abba). To 2n − 1 beech, sabse lamba jeeta.'),
+    map: [[tr('Middle is a letter', 'Beech ek letter'), '<b class="ta">grow(i, i)</b>'], [tr('Middle is a gap', 'Beech khaali jagah'), '<b class="tb">grow(i, i + 1)</b>'], [tr('Letters differ', 'Letters alag'), tr('<b class="tr">stop</b>', '<b class="tr">ruko</b>')]],
+    trick: tr('Growing outwards never looks at a letter <b>inside</b> again.', 'Bahar badhte hue <b>andar</b> ke letters dobara nahi dekhte.'),
+    when: [tr('Same from both sides', 'Dono taraf se same'), tr('Longest connected part', 'Sabse lamba lagataar hissa')],
+    trap: tr('forgetting the <b>gaps</b>. Then you miss bb or abba.', '<b>gaps</b> bhoolna. Phir bb ya abba chhoot jata hai.'),
+  },
+  legend: [['y', tr('Middle', 'Beech')], ['a', tr('Palindrome', 'Palindrome')], ['r', tr('Different', 'Alag')], ['g', tr('Best so far', 'Ab tak best')]],
+  badge: (i) => ['LETTERS', i.s.length],
+  ask: tr('How long is the palindrome with this middle?', 'Is beech wala palindrome kitna lamba?'),
+  inputs: [{ key: 's', label: tr('Text (1 to 10 letters or digits)', 'Text (1 se 10 letters ya digits)'), value: 'cabbad' }],
+  parse(r) { return { s: letters(r.s, 'Text', 1, 10, /^[a-z0-9]+$/i) }; },
+  random() { const h = times(rand(1, 3), () => 'abc'[rand(0, 2)]).join(''), p = h + (rand(0, 1) ? 'x' : '') + [...h].reverse().join(''); return { s: (times(rand(0, 2), () => 'bcd'[rand(0, 2)]).join('') + p + 'dae'.slice(0, rand(0, 2))).slice(0, 10) }; },
+  cam: { yaw: -.08, pitch: .18 }, pace: 2300,
+  code: `
+int from = 0, len = 0;
+public String longestPalindrome(String s) {
+    for (int i = 0; i < s.length(); i++) {
+        grow(s, i, i);                    //@letter
+        grow(s, i, i + 1);                //@gap
+    }
+    return s.substring(from, from + len); //@done
+}
+void grow(String s, int l, int r) {
+    while (l >= 0 && r < s.length()
+            && s.charAt(l) == s.charAt(r)) { //@out
+        l--;                              //@out
+        r++;                              //@out
+    }
+    if (r - l - 1 > len) {                //@best
+        len = r - l - 1;                  //@best
+        from = l + 1;                     //@best
+    }
+}`,
+  run({ s }) {
+    const T = Story(22), n = s.length, g = fit(n, 10.5, 1.3); let from = 0, len = 0;
+    const scene = (mid, l, r, o = {}) => { const mx = mid === undefined ? 0 : X(0, n, g) + mid * g; return [...[...s].map((c, i) => { const inside = i > l && i < r, stop = (i === l || i === r) && l >= 0 && r < n; return Box(`c${i}`, X(i, n, g), .6, 0, c, o.end ? (i >= from && i < from + len ? 'g' : 'n') : i === mid ? 'y' : 'n', { w: g - .14, h: .8, d: .6, top: false, ...(o.end ? (i >= from && i < from + len ? {} : { o: .35 }) : inside && i !== mid ? { told: 'a' } : stop ? { told: 'r' } : {}) }); }), mid !== undefined && Link('mid', [mx, 2.5, .2], [mx, 1.65, .2], 'y', { bend: .01 }), mid !== undefined && r - l - 1 > 1 && Link('span', [X(l + 1, n, g) - g * .4, .4, .3], [X(r - 1, n, g) + g * .4, .4, .3], 'a', { line: true, bend: .01, tell: true }), o.best && o.best[1] > 0 && Box('best', 0, 3, 0, `best: ${s.slice(o.best[0], o.best[0] + o.best[1])}`, 'g', { w: Math.max(2.2, .9 + o.best[1] * .32), h: .6, d: .5, top: false })]; };
+    T.S.push({ s: scene(), v: { letters: n, middles: 2 * n - 1 }, l: 'letter', c: 'n', t: tr(`${2 * n - 1} possible middles`, `${2 * n - 1} possible beech`), m: tr('Each letter, and each gap between two letters.', 'Har letter, aur har do letters ke beech ki jagah.') });
+    for (let i = 0; i < n; i++) for (const gap of [0, 1]) { if (gap && i === n - 1) continue; let l = i, r = i + gap; while (l >= 0 && r < n && s[l] === s[r]) { l--; r++; } const L = r - l - 1, before = [from, len], better = L > len; if (better) { len = L; from = l + 1; } const now = [from, len]; if (gap && !L) { T.add(() => ({ s: scene(i + .5, l, r, { best: before }), v: { gap: `${s[i]}|${s[i + 1]}`, length: 0 }, l: 'gap', c: 'r', ...Pick(0, 2), t: tr(`Gap ${s[i]}|${s[i + 1]}: not equal`, `Gap ${s[i]}|${s[i + 1]}: same nahi`), m: tr('Nothing grows here.', 'Yahan kuch nahi badhta.') })); continue; } T.add(() => ({ s: scene(i + gap / 2, l, r, { best: before }), v: { middle: gap ? `${s[i]}|${s[i + 1]}` : s[i], found: s.slice(l + 1, r), length: L, best: now[1] }, l: [gap ? 'gap' : 'letter', 'out', ...(better ? ['best'] : [])], c: better ? 'g' : 'a', ...Pick(L, L + 2, L > 2 ? L - 2 : null), t: tr(`"${s.slice(l + 1, r)}", length ${L}`, `"${s.slice(l + 1, r)}" mila, length ${L}`), m: (l < 0 || r >= n ? tr('We reached the end of the text.', 'Text ka end aa gaya.') : tr(`Then ${s[l]} and ${s[r]} differ: stop.`, `Phir ${s[l]} aur ${s[r]} alag: ruko.`)) })); }
+    T.skip(scene(undefined, 0, 0, { best: [from, len] }), 'letter');
+    T.S.push({ s: scene(undefined, 0, 0, { end: true, best: [from, len] }), v: { answer: s.slice(from, from + len) }, l: 'done', c: 'g', t: tr(`Longest: "${s.slice(from, from + len)}"`, `Sabse lamba: "${s.slice(from, from + len)}"`), m: tr('If several are equally long, any of them is right.', 'Kai barabar lambe hon to koi bhi sahi.') });
+    return T.S;
+  },
+  unit: tr('letter pairs', 'letter pairs'),
+  slow: { name: tr('Check each part completely', 'Har hissa poora check'), big: 'O(n³)', grow: (n) => n ** 3 / 6, count: ({ s: { length: n } }) => Math.max(1, Math.round((n * (n + 1) * (n + 2)) / 6)) },
+  fast: { name: tr('Grow from each middle', 'Har beech se badhao'), big: 'O(n²)', grow: (n) => (n * n) / 2, count({ s }) { let c = 0; for (let m = 0; m < 2 * s.length - 1; m++) { let l = Math.floor(m / 2), r = Math.ceil(m / 2); while (l >= 0 && r < s.length) { c++; if (s[l] !== s[r]) break; l--; r++; } } return c; } },
+  why: tr('Most middles stop after one or two steps.', 'Zyadatar beech ek do steps mein ruk jate hain.'),
+});
+</script>
+</body>
+</html>

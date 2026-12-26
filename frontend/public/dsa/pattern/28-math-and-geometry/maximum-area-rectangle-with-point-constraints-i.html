@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maximum Area Rectangle With Point Constraints I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Maximum Area Rectangle With Point Constraints I', time: 'O(n³)', space: 'O(1)',
+  problem: tr('Find the largest straight rectangle with points at all corners and no other point in it or on its edge.', 'Sabse bada seedha rectangle jiske chaaron corners par points hon, aur andar ya kinare par koi aur nahi.'),
+  idea: {
+    title: tr('A fence around an empty field', 'Khaali khet ke charon taraf baad'),
+    story: tr('Four trees shall be the posts of a fence. Again two opposite corners fix the whole rectangle. Now walk once over all trees and ask each: are you inside or on the fence? If exactly four say yes, these are the four posts, and nobody else stands in the way. More than four: something is in the field. Fewer: a post is missing.', 'Chaar ped baad ke khambe banenge. Phir se do opposite corners poora rectangle tay karte hain. Ab saare pedon par ek baar jao aur poocho: tum andar ya baad par ho? Exactly chaar haan bolein to yahi khambe hain, aur koi beech mein nahi. Chaar se zyada: khet mein kuch hai. Kam: khamba gayab.'),
+    map: [[tr('Two corners', 'Do corners'), '<b class="ty">a, b</b>'], [tr('Inside or on the edge', 'Andar ya kinare par'), '<b class="ta">count</b>'], [tr('Only the posts', 'Sirf khambe'), tr('<b class="tg">count = 4 corners</b>', '<b class="tg">count = 4 corners</b>')]],
+    trick: tr('Count two things in one walk: <b>corners</b> and <b>others inside</b>.', 'Ek walk mein do cheezein gino: <b>corners</b> aur <b>andar ke baaki</b>.'),
+    when: [tr('Few points, simple check', 'Kam points, simple check'), tr('A region must be empty', 'Area khaali hona chahiye')],
+    trap: tr('points <b>on the edge</b> are forbidden, too, not only inside.', '<b>kinare par</b> ke points bhi mana hain, sirf andar ke nahi.'),
+  },
+  legend: [['y', tr('Rectangle we test', 'Yeh rectangle')], ['r', tr('In the way', 'Beech mein')], ['g', tr('Largest so far', 'Ab tak sabse bada')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('Is this rectangle allowed?', 'Kya yeh rectangle allowed hai?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 9, up to 20)', 'Points x y (1 se 9, 20 tak)'), value: '1 1, 1 4, 4 1, 4 4, 8 1, 8 4, 6 3', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 9, 0, 20) }; },
+  random() { const x = shuffle([1, 3, 6, 8]).slice(0, 3), y = shuffle([1, 3, 5]).slice(0, 2); return { points: shuffle([...new Set([...x.flatMap((a) => y.map((b) => `${a} ${b}`)), `${rand(1, 8)} ${rand(1, 5)}`])]).join(', ') }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2300,
+  code: `
+public int maxRectangleArea(int[][] points) {
+    int best = -1;                        //@init
+    for (int[] a : points)
+        for (int[] b : points) {          // a below left of b
+            if (a[0] >= b[0] || a[1] >= b[1]) continue; //@pair
+            int corners = 0, others = 0;
+            for (int[] p : points) {
+                if (p[0] < a[0] || p[0] > b[0] //@out
+                 || p[1] < a[1] || p[1] > b[1]) continue; //@out
+                boolean x = p[0] == a[0] || p[0] == b[0]; //@count
+                boolean y = p[1] == a[1] || p[1] == b[1]; //@count
+                if (x && y) corners++; else others++; //@count
+            }
+            if (corners == 4 && others == 0) //@check
+                best = Math.max(best,     //@area
+                    (b[0] - a[0]) * (b[1] - a[1])); //@area
+        }
+    return best;                          //@done
+}`,
+  run({ p }) {
+    const T = Story(20), P = Plane([...p, [0, 0]]); let best = -1, win = null;
+    const kind = (q, a, b) => (q[0] < a[0] || q[0] > b[0] || q[1] < a[1] || q[1] > b[1] ? 'out' : (q[0] === a[0] || q[0] === b[0]) && (q[1] === a[1] || q[1] === b[1]) ? 'corner' : 'in');
+    const scene = (o = {}) => [...P.grid, win && P.rect('win', ...win[0], ...win[1], 'g', { o: .28 }), o.a && P.rect('box', ...o.a, ...o.b, 'y', { o: .2 }), ...p.map((q, i) => { const k = o.a ? kind(q, o.a, o.b) : 'out'; return P.dot(`p${i}`, q, null, q === o.a || q === o.b ? 'y' : o.done && win && kind(q, ...win) === 'corner' ? 'g' : 'n', { sub: q.join(', '), ...(k === 'in' ? { told: 'r' } : k === 'corner' ? { told: 'a' } : {}) }); })];
+    T.S.push({ s: scene(), v: { best: -1 }, l: 'init', c: 'n', t: tr('Take a lower left and an upper right corner', 'Neeche left aur upar right corner lo'), m: tr('For each such pair we ask all points where they stand.', 'Aisi har jodi ke liye saare points se poochte hain woh kahan hain.') });
+    for (const a of p) for (const b of p) {
+      if (a[0] >= b[0] || a[1] >= b[1]) continue;
+      const corners = p.filter((q) => kind(q, a, b) === 'corner').length, ins = p.filter((q) => kind(q, a, b) === 'in'), ok = corners === 4 && !ins.length, area = (b[0] - a[0]) * (b[1] - a[1]), better = ok && area > best, old = best;
+      T.add(() => ({ s: scene({ a, b }), v: { corners: `${corners} / 4`, others: ins.length, best: better ? area : old }, l: ok ? ['pair', 'count', 'check', 'area'] : ['pair', 'out', 'count', 'check'], c: better ? 'g' : ok ? 'a' : 'r', ch: [[tr('Allowed', 'Allowed hai')], [tr('Corner missing', 'Corner gayab')], [tr('Something in the way', 'Kuch beech mein')]], p: corners < 4 ? 1 : ins.length ? 2 : 0, t: ok ? tr(`Empty field: area ${area}`, `Khaali khet: area ${area}`) : corners < 4 ? tr(`Only ${corners} of 4 corners`, `4 mein se sirf ${corners} corners`) : tr(`(${ins[0].join(', ')}) is in the way`, `(${ins[0].join(', ')}) beech mein hai`), m: ok ? better ? tr('Four posts and nobody else. The largest so far.', 'Chaar khambe aur koi nahi. Ab tak sabse bada.') : tr(`Fine, but not larger than ${old}.`, `Theek, par ${old} se bada nahi.`) : corners < 4 ? tr('Without all four posts there is no fence.', 'Chaaron khambon ke bina baad nahi.') : tr('Inside or on the edge, both are forbidden.', 'Andar ho ya kinare par, dono mana.') }));
+      if (better) { best = area; win = [a, b]; }
+    }
+    T.skip(scene(), 'pair');
+    T.S.push({ s: scene({ done: true }), v: { answer: best }, l: 'done', c: best < 0 ? 'r' : 'g', t: best < 0 ? tr('No such rectangle: −1', 'Aisa rectangle nahi: −1') : tr(`Largest empty rectangle: ${best}`, `Sabse bada khaali rectangle: ${best}`), m: tr('With at most 10 points this simple check is fast enough.', '10 points tak yeh simple check kaafi fast hai.') });
+    return T.S;
+  },
+  unit: tr('groups tried', 'groups try kiye'),
+  slow: { name: tr('Four points each, then check', 'Chaar chaar points, phir check'), big: 'O(n⁵)', grow: (n) => n ** 5 / 24, count: ({ p: { length: n } }) => Math.max(1, ((n * (n - 1) * (n - 2) * (n - 3)) / 24) * n) },
+  fast: { name: tr('Two corners, one walk', 'Do corners, ek walk'), big: 'O(n³)', grow: (n) => n ** 3 / 4, count: ({ p }) => Math.max(1, p.length * p.reduce((s, a) => s + p.filter((b) => a[0] < b[0] && a[1] < b[1]).length, 0)) },
+  why: tr('The two corners already say where the other two must be.', 'Do corners hi bata dete hain baaki do kahan honge.'),
+});
+</script>
+</body>
+</html>

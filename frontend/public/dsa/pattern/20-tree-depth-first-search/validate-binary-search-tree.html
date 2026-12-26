@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Validate Binary Search Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Validate Binary Search Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Is everything left of a node smaller and everything right of it larger, at each node?', 'Kya har node par left ka sab chhota aur right ka sab bada hai?'),
+  idea: {
+    title: tr('Fences that get tighter', 'Baad jo tang hoti jati hai'),
+    story: tr('A sheep walks down the tree between two fences. At the top the fences are infinitely far apart. When it goes left at 8, the right fence moves to 8: from now on all must be smaller. When it goes right at 3, the left fence moves to 3. Each node must stand between its two fences. Deep down, the fences still remember all nodes above.', 'Ek bhed do baad ke beech tree mein neeche jati hai. Upar baad bahut door hain. 8 par left jaye to right baad 8 par aa jati hai: ab sab chhote hone chahiye. 3 par right jaye to left baad 3 par. Har node apni do baad ke beech hona chahiye. Neeche jaakar bhi baad ko upar ke saare nodes yaad hain.'),
+    map: [[tr('Left fence', 'Left baad'), '<b class="ta">low</b>'], [tr('Right fence', 'Right baad'), '<b class="tb">high</b>'], [tr('Outside', 'Bahar'), '<b class="tr">val <= low || val >= high</b>']],
+    trick: tr('Do not compare with the parent only. Carry <b>two limits</b> down, they stand for all nodes above.', 'Sirf parent se compare mat karo. <b>Do limits</b> neeche le jao, woh upar ke saare nodes hain.'),
+    when: [tr('Check a rule for whole subtrees', 'Poore subtree ka rule check'), tr('Limits come from above', 'Limits upar se aati hain'), tr('Search tree', 'Search tree')],
+    trap: tr('checking just <b>child and parent</b>. A grandchild can be on the wrong side of its grandparent.', 'sirf <b>child aur parent</b> dekhna. Pota apne dada ki galat side par ho sakta hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Between the fences', 'Baad ke beech')], ['r', tr('Outside', 'Bahar')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Does the yellow node stand between its two fences?', 'Kya peela node apni do baad ke beech hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '8, 3, 10, 1, 9, null, 14' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -2147483648, 2147483647) }),
+  random() { const s = randSearchTree(rand(6, 9), 1, 25); if (Math.random() < .45) return { root: s }; const a = s.split(', '), at = shuffle(times(a.length).filter((i) => i && a[i] !== 'null'))[0]; a[at] = String(rand(1, 25)); return { root: a.join(', ') }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2300,
+  code: `
+boolean isValidBST(TreeNode root) {
+    return inside(root, Long.MIN_VALUE, Long.MAX_VALUE); //@start,done
+}
+
+boolean inside(TreeNode node, long low, long high) {
+    if (node == null) return true;
+    if (node.val <= low || node.val >= high) return false; //@out
+    return inside(node.left, low, node.val)      //@in
+        && inside(node.right, node.val, high);   //@in
+}`,
+  run({ t }) {
+    const S = [], ok = new Set(), lim = new Map(), show = (v) => (v === Infinity ? '∞' : v === -Infinity ? '−∞' : v); let wrong = null;
+    const scene = (now) => { const [lo, hi] = lim.get(now) || []; return [
+      ...BinaryTree(t, (n) => [n === now ? 'y' : ok.has(n) ? 'g' : n === wrong ? 'r' : now && (n.v === lo || n.v === hi) && ok.has(n) ? 'a' : 'n', { note: true, o: ok.has(n) || n === now || n === wrong ? 1 : .55 }], (n) => (n === now ? ['y'] : ['m']), 1.2, { y: .5 }),
+      ...(now ? [Box('lo', -2.6, 0, 1.6, show(lo), 'a', { w: 1.5, h: .7, d: .5, top: false, note: true }), Text('lt', -2.6, 0, 2.5, 'LOW', 'a', { size: .3 }), Box('nv', 0, 0, 1.6, now.v, 'y', { w: 1.5, h: .5, d: .5, top: false, note: true }), Text('l1', -1.3, .3, 1.7, '<', 'm', { size: .5 }), Text('l2', 1.3, .3, 1.7, '<', 'm', { size: .5 }), Box('hi', 2.6, 0, 1.6, show(hi), 'b', { w: 1.5, h: .7, d: .5, top: false, note: true }), Text('ht', 2.6, 0, 2.5, 'HIGH', 'b', { size: .3 })] : []),
+    ]; };
+    S.push({ s: scene(), v: { low: '−∞', high: '∞' }, l: 'start', c: 'n', t: tr('The root may be anything', 'Root kuch bhi ho sakta hai'), m: tr('Its fences are infinitely far away. On the way down they get tighter.', 'Uski baad infinity par hain. Neeche jaate hue tang hoti hain.') });
+    const visit = (n, lo, hi) => {
+      if (!n) return true; lim.set(n, [lo, hi]); const good = lo < n.v && n.v < hi, par = n.up && (n.up.left === n ? n.v < n.up.v : n.v > n.up.v);
+      S.push({ s: scene(n), v: { node: n.v, low: show(lo), high: show(hi) }, l: good ? 'in' : 'out', c: good ? 'g' : 'r', p: good ? 0 : 1, t: good ? tr(`${n.v} is fine`, `${n.v} theek hai`) : tr(`${n.v} is outside`, `${n.v} bahar hai`), m: good ? n.left || n.right ? tr(`To the left, HIGH becomes ${n.v}. To the right, LOW becomes ${n.v}.`, `Left mein HIGH ${n.v} banega. Right mein LOW ${n.v} banega.`) : tr('It has no children. The walk goes back up.', 'Iske children nahi. Walk wapas upar jati hai.') : par ? tr(`With its parent ${n.up.v} alone it would look right. But a node further up set the limit ${n.v <= lo ? lo : hi}.`, `Sirf parent ${n.up.v} se dekho to sahi lagta hai. Par upar wale node ne limit ${n.v <= lo ? lo : hi} rakhi thi.`) : tr(`It must be larger than ${show(lo)} and smaller than ${show(hi)}. We can stop.`, `Ise ${show(lo)} se bada aur ${show(hi)} se chhota hona tha. Ruk sakte hain.`) });
+      if (!good) { wrong = n; return false; } ok.add(n); return visit(n.left, lo, n.v) && visit(n.right, n.v, hi);
+    }; const good = visit(t[0], -Infinity, Infinity);
+    S.push({ s: scene(), v: { answer: good }, l: 'done', c: good ? 'g' : 'r', t: good ? tr('A valid search tree', 'Sahi search tree') : tr('Not a search tree', 'Search tree nahi'), m: good ? tr('All nodes stood between their fences.', 'Saare nodes apni baad ke beech the.') : tr(`One wrong node is enough: ${wrong.v}.`, `Ek galat node kaafi hai: ${wrong.v}.`) });
+    return S;
+  },
+  unit: tr('nodes compared', 'nodes compare kiye'),
+  slow: { name: tr('For each node: look at all below', 'Har node par neeche sab dekho'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => t.reduce((s, n) => s + n.dep + 1, 0) },
+  fast: { name: tr('Two fences', 'Do baad'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('The fences remember everything above, so each node is checked once.', 'Baad ko upar ka sab yaad hai, isliye har node ek baar check hota hai.'),
+});
+</script>
+</body>
+</html>

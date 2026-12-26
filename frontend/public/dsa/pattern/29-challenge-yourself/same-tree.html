@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Same Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Same Tree', time: 'O(n)', space: 'O(h)',
+  problem: tr('Are two binary trees exactly equal: the same shape and the same numbers?', 'Kya do binary trees bilkul same hain: same shape aur same numbers?'),
+  idea: {
+    title: tr('Two people walk in step', 'Do log saath saath chalte hain'),
+    story: tr('One walks in the first tree, the other in the second. Both always take the same turn and call out what they see. The same number? Go on, left first, then right. Both see nothing? Fine as well. But if one sees a number and the other nothing, or the numbers differ, the trees are not equal, and they can go home at once.', 'Ek pehle tree mein chalta hai, doosra doosre mein. Dono hamesha same mod lete hain aur batate hain kya dikha. Same number? Aage, pehle left, phir right. Dono ko kuch nahi dikha? Yeh bhi theek. Par ek ko number dikhe aur doosre ko kuch nahi, ya numbers alag, to trees alag, aur turant ghar.'),
+    map: [[tr('Both empty', 'Dono khaali'), '<b class="tg">true</b>'], [tr('Only one empty', 'Sirf ek khaali'), '<b class="tr">false</b>'], [tr('Both there', 'Dono hain'), tr('<b class="ty">numbers equal, then both sides</b>', '<b class="ty">numbers same, phir dono sides</b>')]],
+    trick: tr('Check for <b>empty</b> first, then you may read the numbers safely.', 'Pehle <b>khaali</b> check karo, phir number safely padho.'),
+    when: [tr('Walk two trees together', 'Do trees par saath walk'), tr('Equal, mirrored or contained', 'Same, mirror ya andar')],
+    trap: tr('comparing only the order of the numbers. 1, 2 to the left and 1, 2 to the right are <b>different</b> trees.', 'sirf numbers ka order compare karna. 1, 2 left mein aur 1, 2 right mein <b>alag</b> trees hain.'),
+  },
+  legend: [['y', tr('Compared now', 'Abhi compare')], ['g', tr('Equal', 'Same')], ['r', tr('Different', 'Alag')]],
+  badge: (i) => ['NODES', `${i.p.length}, ${i.q.length}`],
+  ask: tr('Is this place the same in both trees?', 'Kya yeh jagah dono trees mein same hai?'),
+  choices: [[tr('Same', 'Same hai'), null, 'g'], [tr('Different', 'Alag hai'), null, 'r']],
+  inputs: [{ key: 'p', label: tr('First tree (up to 7 nodes)', 'Pehla tree (7 nodes tak)'), value: '4, 2, 6, 1, 3, null, 7', wide: true }, { key: 'q', label: tr('Second tree (up to 7 nodes)', 'Doosra tree (7 nodes tak)'), value: '4, 2, 6, 1, 3, 7', wide: true }],
+  parse(r) { const f = (s, n) => (s.trim() ? binary(s, n, 7, -99, 99) : []); return { p: f(r.p, 'First tree'), q: f(r.q, 'Second tree') }; },
+  random() { const p = randTree(rand(4, 7), 1, 9); if (rand(0, 2)) return { p, q: p }; return { p, q: rand(0, 1) ? p.replace(/\d+$/, '9') : randTree(rand(4, 7), 1, 9) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2100,
+  code: `
+public boolean isSameTree(TreeNode p, TreeNode q) {
+    if (p == null && q == null) return true;  //@both
+    if (p == null || q == null) return false; //@one
+    return p.val == q.val                 //@val
+        && isSameTree(p.left, q.left)     //@go
+        && isSameTree(p.right, q.right);  //@go
+}`,
+  run({ p, q }) {
+    const S = [], ok = new Set(), pre = (t, id) => t.filter(Boolean).map((b) => ({ ...b, id: id + b.id, ...(b.k === 'link' ? { a: id + b.a, b: id + b.b } : {}) })), gap = Math.min(1, 5.6 / Math.max(1, p.length, q.length)), key = (n) => (n.up ? key(n.up) + (n.up.left === n ? 'L' : 'R') : '');
+    const draw = (t, id, x, now, res, o) => (t.length ? pre(BinaryTree(t, (n) => { const k = key(n); return [k === now ? 'y' : o.end ? o.end : ok.has(k) ? 'g' : 'n', { note: true, w: .74, h: .74, d: .74, ...(k === now ? { told: res ? 'g' : 'r' } : {}) }]; }, () => ['m'], gap, { x, y: .2 }), id) : [Text(`${id}no`, x, 1.2, 0, 'null', now === '' ? 'y' : 'm', { size: .5 })]);
+    const scene = (now, res, o = {}) => [...draw(p, 'p', -3, now, res, o), ...draw(q, 'q', 3, now, res, o), Box('wall', 0, 0, 0, '', 'm', { w: .05, h: 3.4, d: .5, o: .5 })];
+    S.push({ s: scene(), v: { p: p.length, q: q.length }, l: 'go', c: 'n', t: tr('Two trees, walked at the same time', 'Do trees, ek saath walk'), m: tr('First the node itself, then left, then right.', 'Pehle node, phir left, phir right.') });
+    const walk = (a, b, k) => { if (!a && !b) return true; const good = !!a && !!b && a.v === b.v, name = k ? [...k].map((c) => (c === 'L' ? 'left' : 'right')).join(', ') : 'root'; S.push({ s: scene(k, good), v: { place: name, p: a ? a.v : 'null', q: b ? b.v : 'null' }, l: good ? ['val', 'go'] : !a || !b ? 'one' : 'val', c: good ? 'g' : 'r', p: good ? 0 : 1, q: tr(`Place: ${name}. Is it the same in both?`, `Jagah: ${name}. Dono mein same?`), t: good ? tr(`Both have ${a.v}`, `Dono mein ${a.v}`) : !a || !b ? tr(`${(a || b).v} on one side, nothing on the other`, `Ek taraf ${(a || b).v}, doosri taraf kuch nahi`) : tr(`${a.v} is not ${b.v}`, `${a.v} alag hai ${b.v} se`), m: good ? (a.left || a.right || b.left || b.right ? tr('Then its children, on both sides in the same order.', 'Phir bachche, dono taraf same order mein.') : tr('Below it both are empty: that is equal, too.', 'Neeche dono khaali: yeh bhi same.')) : tr('One difference decides everything.', 'Ek farak sab tay kar deta hai.') }); if (!good) return false; ok.add(k); return walk(a.left, b.left, `${k}L`) && walk(a.right, b.right, `${k}R`); };
+    const res = walk(p[0], q[0], '');
+    S.push({ s: res ? scene(undefined, true, { end: 'g' }) : scene(), v: { answer: res }, l: res ? 'both' : 'one', c: res ? 'g' : 'r', t: res ? tr('Every place is equal: true', 'Har jagah same: true') : tr('Not the same: false', 'Same nahi: false'), m: res ? tr('Also the empty places are in the same spots.', 'Khaali jagah bhi same spots par hain.') : tr('The rest was not even looked at.', 'Baaki dekha bhi nahi.') });
+    return S;
+  },
+  unit: tr('nodes read', 'nodes padhe'),
+  slow: { name: tr('Write both as text, then compare', 'Dono text banao, phir compare'), big: 'O(4n)', grow: (n) => 4 * n, count: ({ p, q }) => Math.max(1, 2 * (p.length + q.length) + 2) },
+  fast: { name: tr('Walk in step', 'Saath saath chalo'), big: 'O(n)', grow: (n) => n, count({ p, q }) { let c = 0; const f = (a, b) => { c++; return (!a && !b) || (!!a && !!b && a.v === b.v && f(a.left, b.left) && f(a.right, b.right)); }; f(p[0], q[0]); return c; } },
+  why: tr('It stops at the first difference and builds no text.', 'Pehle farak par rukta hai aur koi text nahi banata.'),
+});
+</script>
+</body>
+</html>

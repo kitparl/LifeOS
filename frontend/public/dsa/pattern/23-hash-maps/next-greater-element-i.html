@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Next Greater Element I · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Next Greater Element I', time: 'O(n + m)', space: 'O(m)',
+  problem: tr('For each number of nums1: find it in nums2 and take the first larger number on its right, or −1.', 'nums1 ke har number ke liye: use nums2 mein dhoondo aur uske right mein pehla bada number lo, ya −1.'),
+  idea: {
+    title: tr('Waiting for a taller one', 'Lambe ka wait'),
+    story: tr('Answer the question for all numbers of nums2 at once. The numbers come in from left to right, and each one waits for somebody taller. When a tall one comes, all shorter ones at the end of the waiting line get their answer: it is this one! They write it into a book, number and answer. At the end nums1 only looks into the book.', 'Sawal ka jawab nums2 ke saare numbers ke liye ek saath nikaalo. Numbers left se right aate hain, har ek apne se lambe ka wait karta hai. Lamba aaya to wait line ke end ke saare chhote ko answer mil gaya: yahi hai! Woh ise kitaab mein likhte hain, number aur answer. End mein nums1 bas kitaab dekhta hai.'),
+    map: [[tr('Who still waits', 'Kaun wait kar raha'), '<b class="ta">stack</b>'], [tr('The book', 'Kitaab'), '<b class="tg">next.put(small, tall)</b>'], [tr('Never found one', 'Koi nahi mila'), '<b class="tr">-1</b>']],
+    trick: tr('The waiting line always goes <b>down</b>. So only its end must be compared.', 'Wait line hamesha <b>ghat-ti</b> hai. To sirf uska end compare karna hai.'),
+    when: [tr('First larger one to the right', 'Right mein pehla bada'), tr('Answer once, ask often', 'Ek baar nikaalo, kai baar poocho')],
+    trap: tr('searching nums2 again <b>for each</b> number. That is O(n · m).', '<b>har</b> number ke liye nums2 phir dhoondna. Woh O(n · m) hai.'),
+  },
+  legend: [['y', tr('Comes now', 'Abhi aaya')], ['a', tr('Waits', 'Wait karta hai')], ['g', tr('Has its answer', 'Answer mil gaya')]],
+  badge: (i) => ['NUMS1', i.a.length],
+  ask: tr('How many waiting numbers get their answer now?', 'Abhi kitne wait karne walon ko answer milta hai?'),
+  inputs: [{ key: 'nums1', label: tr('nums1 (part of nums2)', 'nums1 (nums2 ka hissa)'), value: '4, 1, 2' }, { key: 'nums2', label: tr('nums2 (1 to 10 different numbers)', 'nums2 (1 se 10 alag numbers)'), value: '6, 4, 1, 3, 2, 5' }],
+  parse(r) { const a = ints(r.nums1, 'nums1', 1, 10, 0, 9999), b = ints(r.nums2, 'nums2', 1, 10, 0, 9999); if (new Set(b).size < b.length || new Set(a).size < a.length) throw bad('All numbers must be different.', 'Saare numbers alag hone chahiye.'); if (a.some((x) => !b.includes(x))) throw bad('Every number of nums1 must be in nums2, too.', 'nums1 ka har number nums2 mein bhi ho.'); return { a, b }; },
+  random() { const b = shuffle(times(15, (i) => i + 1)).slice(0, rand(6, 9)); return { nums1: shuffle(b).slice(0, 3).join(', '), nums2: b.join(', ') }; },
+  cam: { yaw: -.08, pitch: .34 }, pace: 2300,
+  code: `
+int[] nextGreaterElement(int[] nums1, int[] nums2) {
+    Map<Integer, Integer> next = new HashMap<>(); //@init
+    Deque<Integer> stack = new ArrayDeque<>();   //@init
+    for (int x : nums2) {
+        while (!stack.isEmpty() && stack.peek() < x) //@pop
+            next.put(stack.pop(), x);            //@pop
+        stack.push(x);                           //@push
+    }
+    int[] out = new int[nums1.length];
+    for (int i = 0; i < nums1.length; i++)       //@ask
+        out[i] = next.getOrDefault(nums1[i], -1); //@ask
+    return out;                                  //@ask
+}`,
+  run({ a, b }) {
+    const S = [], st = [], next = new Map(), n = b.length, g = fit(n, 11, 1.2);
+    const scene = (now, hit = [], end) => [
+      ...Bars('b', b, (v, i) => [i === now ? 'y' : next.has(v) ? 'g' : st.includes(i) ? 'a' : 'n', { o: end && !a.includes(v) ? .4 : now !== undefined && i > now ? .5 : 1, ...(hit.includes(i) ? { told: 'g' } : {}) }], { z: -.5, width: 11, high: 1.9, idx: false }),
+      ...hit.map((i) => Link(`w${i}`, `b${i}`, `b${now}`, 'g', { bend: .7, tell: true, flow: true })),
+      ...Dict('d', end ? 'NUMS1' : 'BOOK', end ? a.map((v) => [v, next.get(v) ?? -1, next.has(v) ? 'g' : 'r']) : [...next].map(([k, v]) => [k, v, 'g']), { z: 2.3, x: .5, most: Math.max(6, n - 1), w: Math.min(1.2, g + .1) }),
+    ];
+    S.push({ s: scene(), v: { numbers: n }, l: 'init', c: 'n', t: tr('Ask for all numbers at once', 'Saare numbers ka ek saath'), m: tr('The towers come in from the left. Each one waits for a taller tower.', 'Towers left se aate hain. Har ek apne se lambe ka wait karta hai.') });
+    b.forEach((x, i) => {
+      const hit = []; for (let k = st.length - 1; k >= 0 && b[st[k]] < x; k--) hit.push(st[k]);
+      S.push({ s: scene(i, hit), v: { x, waiting: st.length - hit.length + 1 }, l: hit.length ? ['pop', 'push'] : 'push', c: hit.length ? 'g' : 'a', ...Guess(hit.length, st.length, 1), t: hit.length ? tr(`${x} is the answer for ${hit.map((k) => b[k]).join(', ')}`, `${x} answer hai ${hit.map((k) => b[k]).join(', ')} ka`) : tr(`${x} helps nobody`, `${x} kisi ke kaam nahi`), m: hit.length ? st.length > hit.length ? tr(`${b[st[st.length - hit.length - 1]]} is larger and keeps waiting. ${x} joins the line.`, `${b[st[st.length - hit.length - 1]]} bada hai, wait karta rahega. ${x} line mein lagta hai.`) : tr(`Nobody is left in the line. Now ${x} waits.`, `Line mein koi nahi bacha. Ab ${x} wait karta hai.`) : st.length ? tr(`The last one waiting is ${b[st.at(-1)]}, and that is larger.`, `Line ka aakhri ${b[st.at(-1)]} hai, jo bada hai.`) : tr('Nobody is waiting yet.', 'Abhi koi wait nahi kar raha.') });
+      hit.forEach((k) => next.set(b[k], x)); st.length -= hit.length; st.push(i);
+    });
+    S.push({ s: scene(undefined, [], true), v: { answer: `[${a.map((v) => next.get(v) ?? -1).join(', ')}]` }, l: 'ask', c: 'g', t: tr('nums1 looks into the book', 'nums1 kitaab dekhta hai'), m: tr('Whoever is still waiting never finds a larger one: −1.', 'Jo abhi bhi wait mein hai use bada nahi milega: −1.') });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Search again for each number', 'Har number ke liye phir dhoondo'), big: 'O(n · m)', grow: (n) => (n * n) / 2, count: ({ a, b }) => a.reduce((s, x) => { const i = b.indexOf(x); let j = i + 1; while (j < b.length && b[j] < x) j++; return s + Math.min(b.length, j + 1); }, 0) },
+  fast: { name: tr('One walk and a book', 'Ek walk aur kitaab'), big: 'O(n + m)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  why: tr('Each number enters the line once and leaves it once.', 'Har number line mein ek baar aata aur ek baar jata hai.'),
+});
+</script>
+</body>
+</html>

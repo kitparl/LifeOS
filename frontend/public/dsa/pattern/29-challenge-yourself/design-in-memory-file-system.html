@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Design In-Memory File System · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Design In-Memory File System', time: 'O(L)', space: 'O(N)',
+  problem: tr('Build a small file system: list a folder, make folders, add text to a file and read a file.', 'Chhota file system banao: folder dikhao, folders banao, file mein text jodo, file padho.'),
+  idea: {
+    title: tr('Folders inside folders', 'Folder ke andar folder'),
+    story: tr('A path like /a/b/c is a way: start at the root, go into a, then b, then c. So each folder only needs a little table: name → next folder. A file is the same kind of thing, it just also has text. All four operations then begin the same way: <b>walk along the path</b>. If a name is missing on the way, create it. What differs is only what you do when you have arrived.', '/a/b/c jaisa path ek raasta hai: root se shuru, a mein, phir b, phir c. To har folder ko bas chhoti table chahiye: naam → agla folder. File bhi waisi hi cheez, bas text bhi hai. Chaaron operations same tarah shuru: <b>path par chalo</b>. Raaste mein naam na ho to bana do. Farak sirf pahunchne ke baad.'),
+    map: [[tr('Folder', 'Folder'), tr('<b class="ta">sorted map</b> name → node', '<b class="ta">sorted map</b> naam → node')], [tr('File', 'File'), tr('<b class="tp">node with text</b>', '<b class="tp">text wala node</b>')], [tr('Every call', 'Har call'), tr('<b class="ty">walk the path</b>', '<b class="ty">path par chalo</b>')]],
+    trick: tr('One helper <b>go(path)</b> does the work of all four.', 'Ek helper <b>go(path)</b> chaaron ka kaam karta hai.'),
+    when: [tr('Paths with common beginnings', 'Paths jinki shuruaat same'), tr('A tree with names on the edges', 'Naam wala tree')],
+    trap: tr('<b>ls</b> on a file gives the name of the file, not its text.', 'file par <b>ls</b> file ka naam deta hai, text nahi.'),
+  },
+  legend: [['y', tr('Walked now', 'Ab chale')], ['g', tr('Just created', 'Abhi bana')], ['a', tr('Folder', 'Folder')], ['p', tr('File', 'File')]],
+  badge: (i) => ['CALLS', i.ops.length],
+  ask: tr('What does this call return?', 'Yeh call kya return karti hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: mkdir path, add path text, ls path, read path (up to 9)', 'Calls: mkdir path, add path text, ls path, read path (9 tak)'), value: 'mkdir /a/b, add /a/b/x hi, ls /a/b, add /a/c yo, ls /a, add /a/b/x you, read /a/b/x, ls /a/b/x', wide: true }],
+  parse(r) {
+    const path = (v) => { if (!/^(\/|(\/[a-z]{1,5}){1,5})$/.test(v)) throw bad('A path looks like /a/bc, with small letters, or / alone.', 'Path aisa hota hai: /a/bc, chhote letters, ya sirf /.'); return v; }, ops = calls(r.ops, 9, { mkdir: [path], add: [path, (v) => letters(v, 'Text', 1, 6, /^[a-z]+$/i)], ls: [path], read: [path] }), kind = new Map([['/', 'd']]);
+    for (const [op, p] of ops) { const names = p.split('/').filter(Boolean), all = names.map((_, i) => `/${names.slice(0, i + 1).join('/')}`); if ((op === 'add' || op === 'read') && p === '/') throw bad('/ is a folder, not a file.', '/ folder hai, file nahi.'); if (all.slice(0, -1).some((q) => kind.get(q) === 'f')) throw bad(`${p}: there is a file in the middle of the path.`, `${p}: path ke beech mein file hai.`); if ((op === 'ls' && !kind.has(p)) || (op === 'read' && kind.get(p) !== 'f') || (op === 'mkdir' && kind.get(p) === 'f') || (op === 'add' && kind.get(p) === 'd')) throw bad(`${op} ${p}: this does not fit to what is there at that moment.`, `${op} ${p}: us waqt jo wahan hai usse match nahi karta.`); if (op === 'mkdir' || op === 'add') { all.forEach((q) => kind.has(q) || kind.set(q, 'd')); if (op === 'add') kind.set(p, 'f'); } }
+    if (kind.size > 14) throw bad('At most 13 different folders and files.', 'Zyada se zyada 13 alag folders aur files.'); return { ops };
+  },
+  random() { const N = shuffle([...'abcdmxy']), d = [`/${N[0]}`, `/${N[1]}`, `/${N[0]}/${N[2]}`], f = shuffle([`/${N[0]}/${N[3]}`, `/${N[1]}/${N[4]}`, `/${N[0]}/${N[2]}/${N[5]}`]), w = () => ['hi', 'yes', 'ok', 'abc', 'go'][rand(0, 4)]; return { ops: [`mkdir ${d[2]}`, `add ${f[0]} ${w()}`, `ls ${d[0]}`, `add ${f[1]} ${w()}`, 'ls /', `add ${f[0]} ${w()}`, `read ${f[0]}`, rand(0, 1) ? `ls ${f[1]}` : `ls ${d[0]}`].join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2500,
+  code: `
+class FileSystem {
+    static class Node {
+        TreeMap<String, Node> kids = new TreeMap<>();
+        StringBuilder text;               // null: a folder
+    }
+    Node root = new Node();               //@start
+
+    Node go(String path) {
+        Node at = root;                   //@go
+        for (String name : path.split("/")) //@go
+            if (!name.isEmpty())          //@go
+                at = at.kids.computeIfAbsent(name, k -> new Node()); //@go
+        return at;
+    }
+    public List<String> ls(String path) {
+        Node at = go(path);
+        if (at.text == null) return new ArrayList<>(at.kids.keySet()); //@ls
+        return List.of(path.substring(path.lastIndexOf('/') + 1)); //@lsf
+    }
+    public void mkdir(String path) {
+        go(path);                         //@mk
+    }
+    public void addContentToFile(String filePath, String content) {
+        Node at = go(filePath);
+        if (at.text == null) at.text = new StringBuilder(); //@add
+        at.text.append(content);          //@add
+    }
+    public String readContentFromFile(String filePath) {
+        return go(filePath).text.toString(); //@read
+    }
+}`,
+  run({ ops }) {
+    const S = [], all = new Set(['/']), chain = (p) => ['/', ...p.split('/').filter(Boolean).map((_, i, l) => `/${l.slice(0, i + 1).join('/')}`)], name = (p) => (p === '/' ? '/' : p.slice(p.lastIndexOf('/') + 1)), up = (p) => p.slice(0, p.lastIndexOf('/')) || '/';
+    ops.forEach(([, p]) => chain(p).forEach((q) => all.add(q))); const ids = [...all].sort(), nodes = ids.map((p) => ({ id: `d${p}`, p, from: p === '/' ? null : `d${up(p)}`, t: name(p) })), deep = Math.max(1, ...ids.map((p) => (p === '/' ? 0 : p.split('/').length - 1)));
+    const there = new Set(['/']), text = new Map(), out = [], ans = [], kids = (p) => ids.filter((q) => q !== '/' && up(q) === p && there.has(q)).map(name).sort();
+    const scene = (way = [], fresh = [], o = {}) => { const tree = Tree(nodes, (q) => (there.has(q.p) || fresh.includes(q.p) ? { c: fresh.includes(q.p) ? 'g' : way.includes(q.p) ? 'y' : text.has(q.p) ? 'p' : 'a', ...(fresh.includes(q.p) ? { tell: true } : {}), ...(o.kids === q.p ? { told: 'g' } : {}), ...(o.kids !== undefined && q.p !== '/' && up(q.p) === o.kids && !o.file ? { told: 'g' } : {}) } : null), { z: -2.9, dz: Math.min(1.45, 4.4 / deep), width: 11.5, gap: 2, edge: (q) => ({ line: true, ...(way.includes(q.p) ? { c: 'y', flow: true } : {}) }) }), pos = new Map(tree.filter((b) => b.k === 'box').map((b) => [b.id, b])); return [...tree, ...[...text].map(([p, t]) => { const b = pos.get(`d${p}`); return b && Box(`x${p}`, b.x, 0, b.z + .62, `"${t}"`, 'n', { w: Math.min(1.9, .5 + t.length * .17), h: .14, d: .42, note: true, ...(o.typed === p ? { tell: true, c: 'g' } : {}) }); }), ...Replies(ans.slice(-6).map((q) => q), { z: 2.7, top: true })]; };
+    S.push({ s: scene(), v: { calls: ops.length }, l: 'start', c: 'n', t: tr('There is only the root folder /', 'Sirf root folder / hai'), m: tr('It is empty. Folders and files appear with the calls.', 'Yeh khaali hai. Folders aur files calls ke saath aate hain.') });
+    for (const [op, p, w] of ops) {
+      const way = chain(p), fresh = way.filter((q) => !there.has(q)), file = text.has(p);
+      if (op === 'mkdir' || op === 'add') { if (op === 'add') text.set(p, (text.get(p) || '') + w); const sc = scene(way, fresh, { typed: op === 'add' ? p : null }); fresh.forEach((q) => there.add(q)); out.push(null); S.push({ s: sc, v: { call: op === 'mkdir' ? 'mkdir' : 'addContentToFile', path: p }, l: ['go', op === 'mkdir' ? 'mk' : 'add'], c: 'g', ...Guess(fresh.length, way.length - 1, fresh.length + 1), q: op === 'mkdir' ? tr(`mkdir ${p}: how many new folders?`, `mkdir ${p}: kitne naye folders?`) : tr(`Add "${w}" to ${p}: how many new things in the tree?`, `${p} mein "${w}" jodo: tree mein kitni nayi cheezein?`), t: op === 'mkdir' ? tr(`Make the folder ${p}`, `Folder ${p} banao`) : fresh.includes(p) ? tr(`New file ${p}`, `Nayi file ${p}`) : tr(`${p} exists: add at the end`, `${p} pehle se hai: end mein jodo`), m: fresh.length ? tr(`Missing on the way and created: ${fresh.map(name).join(', ')}.`, `Raaste mein nahi tha, bana diya: ${fresh.map(name).join(', ')}.`) : op === 'add' ? tr(`Its text is now "${text.get(p)}".`, `Ab text "${text.get(p)}" hai.`) : tr('Everything was there already.', 'Sab pehle se tha.') }); continue; }
+      const list = file ? [name(p)] : kids(p), got = op === 'read' ? text.get(p) : list, show = op === 'read' ? `"${got}"` : `[${list.join(', ')}]`, wrong = op === 'read' ? [`"${name(p)}"`, `[${name(p)}]`] : file ? [`"${text.get(p)}"`, '[]'] : [`[${name(p)}]`, `[${[...ids].filter((q) => q.startsWith(p === '/' ? '/' : `${p}/`) && q !== '/' && there.has(q)).map(name).sort().join(', ')}]`, `[${list.slice(1).join(', ')}]`];
+      const sc = scene(way, [], { kids: p, file: file || op === 'read' }); out.push(got); ans.push(op === 'read' ? got : list.join(' ') || '[]');
+      S.push({ s: sc, v: { call: op === 'read' ? 'readContentFromFile' : 'ls', path: p }, l: ['go', op === 'read' ? 'read' : file ? 'lsf' : 'ls'], c: 'g', ...Pick(show, ...wrong), q: op === 'read' ? tr(`read ${p}: what comes back?`, `read ${p}: kya wapas aayega?`) : tr(`ls ${p}: what comes back?`, `ls ${p}: kya wapas aayega?`), t: tr(`${op} ${p} gives ${show}`, `${op} ${p} deta hai ${show}`), m: op === 'read' ? tr('Walk to the file and hand over its text.', 'File tak chalo aur uska text do.') : file ? tr('It is a file, so ls gives only its name.', 'Yeh file hai, to ls sirf naam deta hai.') : tr('The names just below, in the order of the alphabet.', 'Theek neeche wale naam, alphabet ke order mein.') });
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(out.filter((x) => x !== null)) }, l: 'go', c: 'g', t: tr('One tree, four operations', 'Ek tree, chaar operations'), m: tr('Each call only walked along its own path.', 'Har call sirf apne path par chali.') });
+    return S;
+  },
+  unit: tr('names compared', 'naam compare kiye'),
+  slow: { name: tr('One long list of full paths', 'Poore paths ki lambi list'), big: 'O(N · L)', grow: (n) => (n * n) / 2, count: ({ ops }) => ops.reduce((s, [, p], i) => s + (i + 1) * Math.max(1, p.split('/').length - 1), 0) + ops.length },
+  fast: { name: tr('Walk down the tree', 'Tree mein neeche chalo'), big: 'O(L)', grow: () => 4, count: ({ ops }) => ops.reduce((s, [, p]) => s + Math.max(1, p.split('/').filter(Boolean).length), 0) },
+  why: tr('L is the length of the path, N the number of files. The tree never looks at other branches.', 'L path ki length, N files ki ginti. Tree doosri branches nahi dekhta.'),
+});
+</script>
+</body>
+</html>

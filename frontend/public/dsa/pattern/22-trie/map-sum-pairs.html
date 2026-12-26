@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Map Sum Pairs · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Map Sum Pairs', time: 'O(L)', space: 'O(letters)',
+  problem: tr('Store words with a value. sum(prefix) adds the values of all words with this beginning.', 'Words value ke saath rakho. sum(prefix) us shuruaat wale saare words ki values jodta hai.'),
+  idea: {
+    title: tr('A counter at each crossing', 'Har mod par ek counter'),
+    story: tr('Each word walks through the trie and carries its value. At each crossing it passes, it adds the value to the counter there. So each counter knows the sum of all words behind it, and sum(prefix) is just reading one counter. What if a word comes again with a new value? Then add only the difference: from 3 to 5 is plus 2.', 'Har word apni value lekar trie mein chalta hai. Jis mod se guzarta hai wahan counter mein value jodta hai. To har counter ko uske aage ke saare words ka sum pata hai, aur sum(prefix) bas ek counter padhna hai. Word nayi value ke saath dobara aaye? Sirf farak jodo: 3 se 5 matlab plus 2.'),
+    map: [[tr('Counter at a node', 'Node ka counter'), '<b class="ty">node.sum</b>'], [tr('Old value of the word', 'Word ki purani value'), '<b class="ta">values.get(key)</b>'], [tr('What we add', 'Kya jodte hain'), '<b class="tg">val - old</b>']],
+    trick: tr('Do the work while <b>inserting</b>, then the question costs almost nothing.', 'Kaam <b>insert</b> ke waqt karo, phir sawal lagbhag free.'),
+    when: [tr('Sum or count per prefix', 'Har prefix ka sum ya count'), tr('Values can be replaced', 'Values badal sakti hain')],
+    trap: tr('adding the <b>whole</b> new value for a known word. Then it is counted twice.', 'purane word ki <b>poori</b> nayi value jodna. Phir woh do baar ginta hai.'),
+  },
+  legend: [['y', tr('This walk', 'Yeh walk')], ['g', tr('Counter we read', 'Yeh counter padha')], ['a', tr('Cube: a word ends', 'Cube: word khatam')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('What does sum give?', 'sum kya deta hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: insert word value, sum prefix (up to 10)', 'Calls: insert word value, sum prefix (10 tak)'), value: 'insert apple 3, sum ap, insert app 2, sum ap, insert ant 4, sum a, insert apple 5, sum app, sum b', wide: true }],
+  parse(r) { const w = (v) => letters(v, 'Word', 1, 7), q = calls(r.ops, 10, { insert: [w, (v) => int(v, 'Value', 1, 1000)], sum: [w] }); if (new Set(q.filter(([o]) => o === 'insert').map((x) => x[1])).size > 6) throw bad('Insert at most 6 different words.', 'Zyada se zyada 6 alag words.'); return { q }; },
+  random() { const p = shuffle(['car', 'cat', 'card', 'dog', 'do', 'cab']).slice(0, 4), out = [`insert ${p[0]} ${rand(1, 9)}`]; times(8, (i) => out.push(i % 2 ? `insert ${p[rand(0, 3)]} ${rand(1, 9)}` : `sum ${p[rand(0, 3)].slice(0, rand(1, 2))}`)); return { ops: out.join(', ') }; },
+  cam: { yaw: -.07, pitch: .34 }, pace: 2500,
+  code: `
+class MapSum {
+    static class Node { Node[] next = new Node[26]; int sum; }
+    Node root = new Node();                      //@init
+    Map<String, Integer> values = new HashMap<>(); //@init
+
+    public void insert(String key, int val) {
+        int add = val - values.getOrDefault(key, 0); //@diff
+        values.put(key, val);                    //@diff
+        Node node = root;                        //@walk
+        for (char c : key.toCharArray()) {       //@walk
+            if (node.next[c - 'a'] == null)      //@walk
+                node.next[c - 'a'] = new Node(); //@walk
+            node = node.next[c - 'a'];           //@walk
+            node.sum += add;                     //@add
+        }
+    }
+    public int sum(String prefix) {
+        Node node = root;                        //@ask
+        for (char c : prefix.toCharArray()) {    //@ask
+            node = node.next[c - 'a'];           //@ask
+            if (node == null) return 0;          //@none
+        }
+        return node.sum;                         //@read
+    }
+}`,
+  run({ q }) {
+    const S = [], words = [...new Set(q.filter(([o]) => o === 'insert').map((x) => x[1]))], val = new Map(), sum = new Map(), res = [];
+    const scene = (w = null, mode, after) => { const on = (p) => w !== null && w.startsWith(p) && p; return [
+      ...Trie(words, (p) => { const fresh = mode === 'insert' && on(p) && !sum.has(p); return p === '' || sum.has(p) || fresh ? [on(p) ? 'y' : val.has(p) ? 'a' : 'n', { end: val.has(p) || (fresh && p === w), o: w === null || on(p) ? 1 : .5, ...(mode === 'sum' && p === w ? { told: 'g' } : {}) }, p ? (mode === 'insert' && on(p) ? after.get(p) : sum.get(p)) : null] : null; }, { edge: (p) => (on(p) ? ['y', { flow: true }] : ['m']), y: .9, high: 3.9 }),
+      ...(w ? Chars('w', w, () => ['y'], { z: 1.2, gap: .8, h: .5, top: false }) : []), ...Replies(res),
+    ]; };
+    S.push({ s: scene(), v: { words: 0 }, l: 'init', c: 'n', t: tr('Each node gets a counter', 'Har node ko ek counter'), m: tr('The small number beside a node is the sum of all words behind it.', 'Node ke paas ka chhota number uske aage ke saare words ka sum hai.') });
+    for (const [o, w, v] of q) {
+      if (o === 'insert') {
+        const old = val.get(w) || 0, add = v - old, after = new Map(times(w.length, (i) => w.slice(0, i + 1)).map((p) => [p, (sum.get(p) || 0) + add]));
+        S.push({ s: scene(w, 'insert', after), v: { call: `insert(${w}, ${v})`, add }, l: ['diff', 'walk', 'add'], c: 'y', ...Pick(add, v, -add || null, v + old || null), q: tr('Which number is added to each counter on the way?', 'Raaste ke har counter mein kaunsa number judega?'), t: old ? tr(`"${w}" was ${old}, now ${v}: add ${add}`, `"${w}" pehle ${old}, ab ${v}: ${add} jodo`) : tr(`"${w}" is new: add ${v}`, `"${w}" naya hai: ${v} jodo`), m: old ? tr('Only the difference goes to the counters, otherwise the old value would count, too.', 'Sirf farak counters mein, warna purani value bhi ginti.') : tr(`All ${w.length} counters on the way get it.`, `Raaste ke saare ${w.length} counters ko milta hai.`) });
+        after.forEach((x, p) => sum.set(p, x)); val.set(w, v); continue;
+      }
+      const s = sum.get(w) || 0, who = [...val.keys()].filter((x) => x.startsWith(w));
+      S.push({ s: scene(w, 'sum'), v: { call: `sum(${w})`, result: s }, l: sum.has(w) ? ['ask', 'read'] : ['ask', 'none'], c: s ? 'g' : 'r', ...Pick(s, s + 1, s ? 0 : 3), t: tr(`sum("${w}") = ${s}`, `sum("${w}") = ${s}`), m: who.length ? tr(`${who.map((x) => `${x} ${val.get(x)}`).join(' + ')}. The counter knows it already.`, `${who.map((x) => `${x} ${val.get(x)}`).join(' + ')}. Counter ko pehle se pata hai.`) : tr('The way does not exist, so the sum is 0.', 'Yeh raasta hai hi nahi, to sum 0.') }); res.push(s);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Reading is free', 'Padhna free hai'), m: tr('The work was done while inserting.', 'Kaam insert ke waqt ho chuka tha.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Go through all words for each sum', 'Har sum ke liye saare words'), big: 'O(n · L)', grow: (n) => 3 * n, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, w]) => { if (o === 'insert') { s.add(w); k += w.length; } else k += [...s].reduce((a, x) => a + Math.min(x.length, w.length), 0); }); return k; } },
+  fast: { name: tr('Counters in the trie', 'Trie mein counters'), big: 'O(L)', grow: () => 4, count: ({ q }) => q.reduce((s, [, w]) => s + w.length, 0) },
+  why: tr('A sum costs as many steps as the prefix has letters, no matter how many words there are.', 'sum utne hi steps leta hai jitne prefix ke letters, words kitne bhi hon.'),
+});
+</script>
+</body>
+</html>

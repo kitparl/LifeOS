@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Where Will the Ball Fall · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Where Will the Ball Fall', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('A box is full of slanted boards. Drop a ball into each column. Where does it come out, or does it get stuck?', 'Ek box tedhe boards se bhara hai. Har column mein ball giraao. Kahan nikalti hai, ya atak jati hai?'),
+  idea: {
+    title: tr('A marble run', 'Marble run'),
+    story: tr('Watch only one ball in one row. The board under it is slanted to the right, so the ball rolls to the right neighbour cell. Can it fall on from there? Only if the board in the neighbour cell is slanted the same way. If that one is slanted the other way, the two make a V, and the ball lies in it for ever. The same if there is a wall instead of a neighbour. Then do the same in the next row.', 'Sirf ek ball aur ek row dekho. Uske neeche ka board right ko jhuka hai, to ball right wale cell mein ludhakti hai. Kya wahan se neeche gir sakti hai? Tabhi jab padosi ka board bhi usi taraf jhuka ho. Ulta jhuka ho to dono V banate hain aur ball hamesha ke liye wahin. Padosi ki jagah deewar ho to bhi. Phir agli row mein wahi karo.'),
+    map: [[tr('The board under the ball', 'Ball ke neeche ka board'), '<b class="ty">grid[r][c]</b>'], [tr('The cell it rolls to', 'Jis cell mein ludhke'), '<b class="ta">c + grid[r][c]</b>'], [tr('Same slant there?', 'Wahan same jhukaav?'), tr('yes: <b class="tg">falls on</b>', 'haan: <b class="tg">aage girti hai</b>')]],
+    trick: tr('1 and -1 are not only names. They are the <b>step to the next column</b>, so just add them.', '1 aur -1 sirf naam nahi hain. Woh <b>agle column ka step</b> hain, bas jod do.'),
+    when: [tr('Follow something through a grid', 'Grid mein kisi cheez ko follow karna'), tr('Each row decides the next column', 'Har row agla column tay kare'), tr('Simulate exactly what happens', 'Jo hota hai wahi simulate karo')],
+    trap: tr('looking only at the own board. The <b>neighbour board</b> decides whether the ball gets through.', 'sirf apna board dekhna. Ball niklegi ya nahi, yeh <b>padosi board</b> tay karta hai.'),
+  },
+  legend: [['a', tr('Slanted right (1)', 'Right jhuka (1)')], ['b', tr('Slanted left (-1)', 'Left jhuka (-1)')], ['g', tr('Comes out', 'Nikal gayi')], ['r', tr('Stuck', 'Atak gayi')]],
+  badge: (i) => ['BALLS', i.g[0].length],
+  ask: tr('What happens to the ball in this row?', 'Is row mein ball ka kya hota hai?'),
+  inputs: [{ key: 'grid', label: tr('Boards 1 or -1, rows with commas (up to 5 × 6)', 'Boards 1 ya -1, rows comma se (5 × 6 tak)'), value: '1 1 1 -1 -1, 1 1 1 -1 -1, -1 -1 -1 1 1, 1 1 1 1 -1, -1 -1 -1 -1 -1' }],
+  parse(r) { const g = table(r.grid, 'grid', 5, 6, -1, 1); if (g.flat().includes(0)) throw bad('Each board is 1 or -1.', 'Har board 1 ya -1 hai.'); return { g }; },
+  random() { const m = rand(3, 4), n = rand(4, 6), row = () => { const x = []; while (x.length < n) { const v = Math.random() < .5 ? 1 : -1; for (let k = rand(2, 4); k > 0; k--) x.push(v); } return x.slice(0, n).join(' '); }; return { grid: times(m, row).join(', ') }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2300,
+  code: `
+int[] findBall(int[][] grid) {
+    int n = grid[0].length;
+    int[] out = new int[n];                  //@init
+    for (int ball = 0; ball < n; ball++) {
+        int c = ball;                        //@roll
+        for (int[] row : grid) {             //@roll
+            int next = c + row[c];           //@roll,wall,vee
+            if (next < 0 || next == n        //@wall
+                    || row[next] != row[c]) { //@vee
+                c = -1;     // stuck         //@wall,vee
+                break;                       //@wall,vee
+            }
+            c = next;                        //@roll
+        }
+        out[ball] = c;                       //@save
+    }
+    return out;                              //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, Z = Math.min(1.05, 5 / m), x = (c) => X(c, n, Z), y = (r) => (m - 1 - r) * Z + .5, res = [];
+    const path = (b) => { const p = []; let c = b; for (let r = 0; r < m; r++) { const d = g[r][c], q = c + d; if (q < 0 || q === n) return { p, end: 'wall', r, c, d }; if (g[r][q] !== d) return { p, end: 'vee', r, c, d }; p.push([r, c, q]); c = q; } return { p, end: 'out', c }; };
+    const board = (r, c, hot) => { const s = g[r][c]; return Link(`b${r}_${c}`, [x(c) - (s * Z) / 2 + s * .04, y(r) + Z / 2 - .06, 0], [x(c) + (s * Z) / 2 - s * .04, y(r) - Z / 2 + .06, 0], hot ? 'y' : s > 0 ? 'a' : 'b', { line: true }); };
+    const wire = (P, k, tone, o) => P.slice(1).map((q, i) => Link(`${k}${i}`, P[i], q, tone, { line: i < P.length - 2, ...o }));
+    const route = ({ p, end, r, c, d }) => { const start = p.length ? p[0][1] : c, P = [[x(start), y(0) + Z * .75, .12]]; p.forEach(([a, b, q]) => P.push([x(b), y(a) + .22, .12], [x(q), y(a) - .02, .12])); if (end === 'out') P.push([x(p.at(-1)[2]), y(m - 1) - Z * .8, .12]); else P.push([x(c), y(r) + .22, .12], [x(c) + d * (Z / 2 - .16), y(r) - .1, .12]); return P; };
+    const scene = (ball, o = {}) => [
+      Box('left', -(n * Z) / 2 - .05, .02, 0, null, 'n', { w: .07, h: m * Z, d: .4, note: true }), Box('right', (n * Z) / 2 + .05, .02, 0, null, 'n', { w: .07, h: m * Z, d: .4, note: true }),
+      ...g.flatMap((q, r) => q.map((_, c) => board(r, c, o.r === r && (c === o.c || c === o.c + g[r][o.c])))), ...times(n, (b) => Ball(`q${b}`, x(b), y(0) + Z * .95, 0, b, b === ball ? 'y' : res[b] == null ? 'n' : res[b] < 0 ? 'r' : 'g', { w: .5, note: true, o: b === ball && o.at ? .3 : 1 })),
+      ...(o.at ? [Ball('ball', o.at[0], o.at[1], .15, null, 'y', { w: .34, note: true })] : []), ...(o.links || []),
+      ...res.map((v, b) => Text(`r${b}`, x(b), -.5, .75, v, v < 0 ? 'r' : 'g', { size: .42, w: .9 })), ...times(n, (c) => Text(`c${c}`, x(c), 0, .75, c, 'm', { size: .3 })), Text('ans', -(n * Z) / 2 - 1.1, -.5, .75, 'answer', 'm', { size: .34, w: 1.4 }),
+    ];
+    S.push({ s: scene(null), v: { m, n }, l: 'init', c: 'n', t: tr(`${n} balls wait above ${n} columns`, `${n} balls ${n} columns ke upar`), m: tr('We follow one ball after the other. The first one we watch row by row.', 'Ek ek ball ko follow karte hain. Pehli ball ko row by row dekhte hain.') });
+    const first = path(0), say = { wall: ['It rolls against the wall and stays there.', 'Deewar se takra kar wahin ruk jati hai.'], vee: ['The next board is slanted the other way. The two make a V, and the ball lies in it.', 'Agla board ulta jhuka hai. Dono V banate hain aur ball usme atak jati hai.'] };
+    const dirs = [[tr('Rolls left', 'Left jati hai'), '', 'b'], [tr('Gets stuck', 'Atak jati hai'), '', 'r'], [tr('Rolls right', 'Right jati hai'), '', 'a']];
+    first.p.forEach(([r, c, q]) => S.push({ s: scene(0, { r, c, at: [x(c), y(r) + Z * .42], links: wire([[x(c), y(r) + .3, .12], [x(q), y(r) - .02, .12], [x(q), y(r) - Z * .5, .12]], 'm', 'y', { tell: true }) }), v: { ball: 0, r, c, next: q }, e: `${c} + ${chip(g[r][c] < 0 ? '(−1)' : 1, g[r][c] < 0 ? 'b' : 'a')} = ${chip(q, 'y')}`, l: 'roll', c: g[r][c] > 0 ? 'a' : 'b', ch: dirs, p: g[r][c] > 0 ? 2 : 0, t: tr(`Row ${r}: rolls ${g[r][c] > 0 ? 'right' : 'left'} to column ${q}`, `Row ${r}: ${g[r][c] > 0 ? 'right' : 'left'}, column ${q} mein`), m: tr('Both yellow boards are slanted the same way, so the ball gets through and falls on.', 'Dono peele boards ek hi taraf jhuke hain, isliye ball nikal kar neeche girti hai.') }));
+    if (first.end !== 'out') S.push({ s: scene(0, { r: first.r, c: first.c, at: [x(first.c), y(first.r) + Z * .42] }), v: { ball: 0, r: first.r, c: first.c }, l: first.end, c: 'r', ch: dirs, p: 1, t: tr(`Row ${first.r}: ball 0 is stuck`, `Row ${first.r}: ball 0 atak gayi`), m: tr(...say[first.end]) });
+    res[0] = first.end === 'out' ? first.c : -1;
+    if (first.end === 'out') S.push({ s: scene(0, { links: wire(route(first), 'w', 'g', {}) }), v: { ball: 0, out: first.c }, l: 'save', c: 'g', ch: [], t: tr(`Ball 0 comes out at column ${first.c}`, `Ball 0 column ${first.c} se nikli`), m: tr('This was its whole way through the box.', 'Box mein uska poora rasta yeh tha.') });
+    for (let b = 1; b < n; b++) {
+      const w = path(b), out = w.end === 'out', k = ['out', 'wall', 'vee'].indexOf(w.end);
+      S.push({ s: scene(b, { links: wire(route(w), 'w', out ? 'g' : 'r', { tell: true }) }), v: { ball: b, out: out ? w.c : -1 }, l: out ? 'save' : w.end, c: out ? 'g' : 'r', q: tr(`Follow ball ${b} with your eyes. How does it end?`, `Ball ${b} ko aankhon se follow karo. Kya hota hai?`), ch: [[tr('Comes out', 'Nikalti hai'), '', 'g'], [tr('Stuck at the wall', 'Deewar par atki'), '', 'r'], [tr('Stuck in a V', 'V mein atki'), '', 'r']], p: k, t: out ? tr(`Ball ${b} comes out at column ${w.c}`, `Ball ${b} column ${w.c} se nikli`) : tr(`Ball ${b} is stuck in row ${w.r}`, `Ball ${b} row ${w.r} mein atak gayi`), m: out ? tr('In every row the neighbour board had the same slant.', 'Har row mein padosi board same taraf jhuka tha.') : tr(...say[w.end]) });
+      res[b] = out ? w.c : -1;
+    }
+    S.push({ s: scene(null), v: { answer: `[${res.join(', ')}]` }, l: 'done', c: 'g', t: tr(`Answer: [${res.join(', ')}]`, `Answer: [${res.join(', ')}]`), m: tr('A ball that gets stuck counts as -1.', 'Atki hui ball ka answer -1 hai.') });
+    return S;
+  },
+  unit: tr('boards looked at', 'boards dekhe'),
+  slow: { name: tr('Draw each board as 3 × 3 pixels', 'Har board 3 × 3 pixels mein'), big: 'O(m · n)', grow: (n) => 9 * n * n, count: ({ g }) => 9 * g.length * g[0].length },
+  fast: { name: tr('Two boards per row', 'Har row mein do boards'), big: 'O(m · n)', grow: (n) => 2 * n * n, count: ({ g }) => 2 * g.length * g[0].length },
+  why: tr('Each ball looks at two boards in each row, at most. There is no faster way than to follow it.', 'Har ball har row mein zyada se zyada do boards dekhti hai. Follow karne se fast koi tareeka nahi.'),
+});
+</script>
+</body>
+</html>

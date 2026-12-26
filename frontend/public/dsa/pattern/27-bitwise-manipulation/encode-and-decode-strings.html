@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Encode and Decode Strings · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Encode and Decode Strings', time: 'O(total letters)', space: 'O(total letters)',
+  problem: tr('Pack a list of texts into one text, and unpack it again without any mistake.', 'Texts ki list ko ek text mein pack karo, aur bina galti ke wapas kholo.'),
+  idea: {
+    title: tr('Parcels with a length label', 'Length label wale parcels'),
+    story: tr('Several ribbons are glued into one long ribbon. Where must you cut later? A special mark between them, like #, fails as soon as # is part of a text. So write the length in front: "4#". Whoever unpacks reads the number, then cuts off exactly 4 letters without looking at them. They may be anything, even # or digits.', 'Kai ribbons chipka kar ek lamba ribbon. Baad mein kahan kaatna hai? Beech mein nishaan jaise # tab fail jab # text mein hi ho. To aage length likho: "4#". Kholne wala number padhta hai, phir exactly 4 letters kaat leta hai, bina dekhe. Unme kuch bhi ho, # ya digits bhi.'),
+    map: [[tr('Label', 'Label'), tr('<b class="ty">length and #</b>', '<b class="ty">length aur #</b>')], [tr('Contents', 'Andar ka text'), tr('<b class="ta">cut by counting</b>', '<b class="ta">ginkar kaato</b>')], [tr('Empty text', 'Khaali text'), '<b class="tg">0#</b>']],
+    trick: tr('<b>Count, do not search.</b> Then no letter can confuse you.', '<b>Gino, dhoondo mat.</b> Phir koi letter confuse nahi karega.'),
+    when: [tr('Many texts in one message', 'Ek message mein kai texts'), tr('How data travels in a network', 'Network mein data kaise jata hai')],
+    trap: tr('looking for the next <b>#</b> inside a text. Only the # right after the number counts.', 'text ke andar agla <b>#</b> dhoondna. Sirf number ke theek baad wala # ginta hai.'),
+  },
+  legend: [['y', tr('Label', 'Label')], ['a', tr('Text', 'Text')], ['g', tr('Unpacked', 'Khula hua')]],
+  badge: (i) => ['TEXTS', i.a.length],
+  ask: tr('How many letters do we cut off now?', 'Ab kitne letters kaatein?'),
+  inputs: [{ key: 'strs', label: tr('Texts with commas between, together at most 18 letters', 'Texts, beech mein comma, kul 18 letters tak'), value: 'lint, 2#, , code', wide: true }],
+  parse(r) { const a = r.strs.trim() ? r.strs.split(',').map((x) => x.trim()) : []; if (a.length > 6 || a.join('').length > 18 || a.some((x) => !/^[\x21-\x7e]*( [\x21-\x7e]+)*$/.test(x) || /[<&]/.test(x))) throw bad('At most 6 texts with 18 letters in total, ordinary letters, digits and signs.', 'Zyada se zyada 6 texts, kul 18 letters, normal letters, digits aur signs.'); return { a }; },
+  random() { return { strs: shuffle(['cat', 'a#b', '', '3#', 'you', 'love', '12', 'x']).slice(0, 4).join(', ') || 'cat' }; },
+  cam: { yaw: -.06, pitch: .26 }, pace: 2500,
+  code: `
+class Codec {
+    public String encode(String[] strs) {
+        StringBuilder out = new StringBuilder();     //@init
+        for (String s : strs)
+            out.append(s.length()).append('#').append(s); //@pack
+        return out.toString();                       //@packed
+    }
+    public List<String> decode(String s) {
+        List<String> out = new ArrayList<>();        //@open
+        int i = 0;                                   //@open
+        while (i < s.length()) {
+            int hash = s.indexOf('#', i);            //@label
+            int len = Integer.parseInt(s.substring(i, hash)); //@label
+            i = hash + 1 + len;                      //@cut
+            out.add(s.substring(hash + 1, i));       //@cut
+        }
+        return out;                                  //@done
+    }
+}`,
+  run({ a }) {
+    const S = [], enc = a.map((s) => `${s.length}#${s}`).join(''), n = Math.max(enc.length, 1), g = fit(n, 11.6, .9), starts = []; let p = 0; a.forEach((s) => { starts.push(p); p += s.length + `${s.length}#`.length; });
+    const own = [...enc].map((_, i) => { const k = starts.findLastIndex((s) => s <= i); return [k, i - starts[k] < `${a[k].length}#`.length]; }), bw = Math.min(1.9, 11.4 / Math.max(1, a.length)), bx = (k) => X(k, a.length, bw), cx = (i) => X(i, n, g);
+    const scene = (built, o = {}) => [
+      ...a.map((s, k) => (k < built ? null : Box(`w${k}`, bx(k), 2.4, 0, s || '""', k === built && !o.un ? 'y' : 'n', { w: bw - .2, h: .6, d: .5, top: false }))), Tile('tape', 0, .4, n * g + .2, .8, 'n', { y: .86 }),
+      ...[...enc].map((c, i) => { const [k, lab] = own[i]; if (k > built || (k === built && !o.now)) return null; const cut = o.un !== undefined && k < o.un, now = o.un !== undefined && k === o.un; return Box(`c${i}`, cx(i), .9 + (now && !lab && o.cut ? .55 : 0), .4, c, lab ? 'y' : 'a', { w: g - .06, h: .55, d: .45, top: false, o: cut ? .22 : 1, ...(k === built && o.now ? { tell: true } : {}), ...(now && !lab ? { told: 'g' } : {}) }); }),
+      ...(o.un !== undefined ? a.slice(0, o.un).map((s, k) => Box(`d${k}`, bx(k), 0, 2, s || '""', 'g', { w: bw - .2, h: .5, d: .5, top: false })) : []), o.un !== undefined && o.un < a.length && Pin('i', cx(starts[o.un]), 1.5, .4, 'i', 'b'),
+    ];
+    S.push({ s: scene(0), v: { texts: a.length }, l: 'init', c: 'n', t: tr('Separate texts, one long tape', 'Alag texts, ek lambi tape'), m: tr('Each text goes onto the tape with a label in front: its length and #.', 'Har text tape par jata hai, aage label ke saath: length aur #.') });
+    a.forEach((s, k) => S.push({ s: scene(k, { now: true }), v: { text: s || '""', label: `${s.length}#` }, l: 'pack', c: 'y', ...Guess(`${s.length}#`, `${s.length + 1}#`, '#'), q: tr('Which label comes in front of this text?', 'Is text ke aage kaunsa label?'), t: tr(`Glue on ${s.length}#${s}`, `Chipkao ${s.length}#${s}`), m: s.includes('#') || /^\d/.test(s) ? tr('This text looks like a label itself. That does no harm, since we will count.', 'Yeh text khud label jaisa dikhta hai. Koi dikkat nahi, kyunki hum ginenge.') : s ? tr(`It has ${s.length} letters.`, `Isme ${s.length} letters hain.`) : tr('Even an empty text gets a label: 0 letters follow.', 'Khaali text ko bhi label: aage 0 letters.') }));
+    S.push({ s: scene(a.length, { un: 0 }), v: { encoded: enc || '""' }, l: ['packed', 'open'], c: 'n', ch: [], t: tr('Packed. Now unpack', 'Pack ho gaya. Ab kholo'), m: tr('We get only the tape. A finger i starts at the very left, on a label.', 'Hamein sirf tape milti hai. Ungli i sabse left mein, label par.') });
+    a.forEach((s, k) => S.push({ s: scene(a.length, { un: k, cut: true }), v: { i: starts[k], len: s.length, text: s || '""' }, l: ['label', 'cut'], c: 'g', ...Guess(s.length, s.length + 1, s.length ? s.length - 1 : 2), t: tr(`Label ${s.length}#: cut off "${s}"`, `Label ${s.length}#: "${s}" kaato`), m: s.includes('#') ? tr(`The # inside does not stop us. We count ${s.length} letters and do not look at them.`, `Andar ka # nahi rokta. ${s.length} letters ginte hain, dekhte nahi.`) : tr(`Read the number up to #, then take ${s.length} letters. The finger lands on the next label.`, `# tak number padho, phir ${s.length} letters lo. Ungli agle label par.`) }));
+    S.push({ s: scene(a.length, { un: a.length }), v: { answer: JSON.stringify([enc, a]) }, l: 'done', c: 'g', t: tr('Exactly the same list again', 'Bilkul wahi list wapas'), m: tr('No text could break it, since we never searched inside a text.', 'Koi text ise tod nahi saka, kyunki text ke andar kabhi dhoonda nahi.') });
+    return S;
+  },
+  unit: tr('letters handled', 'letters'),
+  slow: { name: tr('Search a separator, protect it', 'Separator dhoondo, use bachao'), big: 'O(2n)', grow: (n) => 2 * n, count: ({ a }) => a.reduce((s, x) => s + 2 * x.length + 2, 1) },
+  fast: { name: tr('Read the length, cut', 'Length padho, kaato'), big: 'O(n)', grow: (n) => n, count: ({ a }) => a.reduce((s, x) => s + x.length + 2, 1) },
+  why: tr('Both are linear, but the label never has to look into a text and cannot be fooled.', 'Dono linear, par label wala text ke andar nahi dekhta aur dhokha nahi khata.'),
+});
+</script>
+</body>
+</html>

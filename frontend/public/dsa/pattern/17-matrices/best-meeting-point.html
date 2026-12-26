@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Best Meeting Point · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Best Meeting Point', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('Friends live in the cells with a 1. They only walk along rows and columns. What is the smallest total distance to meet?', 'Dost 1 wale cells mein rehte hain. Sirf rows aur columns mein chalte hain. Milne ki sabse kam total doori kya hai?'),
+  idea: {
+    title: tr('Two friends on one street', 'Ek gali mein do dost'),
+    story: tr('First forget the columns: how many rows up or down must they walk? Take the two outermost friends. Wherever they meet between them, together they walk exactly the distance between the two. So no place in between is better than another. Take the next two, further inside, and so on, until the middle is reached. So the middle friend is a perfect place. Then do the same with the columns.', 'Pehle columns bhool jao: kitni rows upar neeche chalna hai? Sabse bahar ke do dost lo. Unke beech kahin bhi milein, dono milkar exactly beech ki doori chalte hain. To beech ki koi jagah doosri se behtar nahi. Phir andar ke agle do lo, aur aise hi beech tak. Isliye beech wala dost perfect jagah hai. Phir columns ke saath yahi karo.'),
+    map: [[tr('Up and down, on its own', 'Upar neeche, alag'), '<b class="ta">rows</b>'], [tr('Left and right, on its own', 'Left right, alag'), '<b class="tb">cols</b>'], [tr('The two outermost friends', 'Sabse bahar ke do dost'), '<b class="tg">a[j] - a[i]</b>']],
+    trick: tr('Rows and columns do not disturb each other. So one hard problem becomes <b>two easy ones</b>.', 'Rows aur columns ek doosre ko nahi chhedte. Ek mushkil problem <b>do aasan</b> ban jati hai.'),
+    when: [tr('Walk along rows and columns only', 'Sirf rows aur columns mein chalna'), tr('Smallest sum of distances', 'Doori ka sabse chhota sum'), tr('The middle one of a sorted list', 'Sorted list ka beech wala')],
+    trap: tr('taking the <b>average</b>. One friend who lives far away pulls it, but the middle one stays.', '<b>average</b> lena. Ek door wala dost use kheench leta hai, par beech wala wahin rehta hai.'),
+  },
+  legend: [['y', tr('Friend', 'Dost')], ['a', tr('Row numbers', 'Row numbers')], ['b', tr('Column numbers', 'Column numbers')], ['g', tr('Meeting point', 'Milne ki jagah')]],
+  badge: (i) => ['FRIENDS', i.h.length],
+  ask: tr('How far do these two walk together?', 'Yeh do milkar kitna chalte hain?'),
+  inputs: [{ key: 'grid', label: tr('Grid with 1 to 8 friends, rows with commas (up to 5 × 6)', '1 se 8 dost wala grid, rows comma se (5 × 6 tak)'), value: '1 0 0 0 1, 0 0 0 0 0, 0 0 1 0 0, 0 1 0 0 0' }],
+  parse(r) { const g = table(r.grid, 'grid', 5, 6, 0, 1), h = g.flatMap((q, i) => q.flatMap((v, j) => (v ? [[i, j]] : []))); if (!h.length || h.length > 8) throw bad('Use 1 to 8 friends (cells with a 1).', '1 se 8 dost rakho (1 wale cells).'); return { g, h }; },
+  random() { const m = rand(3, 5), n = rand(4, 6), g = times(m, () => times(n, () => 0)); times(rand(3, 6), () => { g[rand(0, m - 1)][rand(0, n - 1)] = 1; }); return { grid: g.map((q) => q.join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .82 }, pace: 2500,
+  code: `
+int minTotalDistance(int[][] grid) {
+    int m = grid.length, n = grid[0].length;
+    List<Integer> rows = new ArrayList<>();
+    List<Integer> cols = new ArrayList<>();
+    for (int r = 0; r < m; r++)            //@rows
+        for (int c = 0; c < n; c++)        //@rows
+            if (grid[r][c] == 1) rows.add(r); //@rows
+    for (int c = 0; c < n; c++)            //@cols
+        for (int r = 0; r < m; r++)        //@cols
+            if (grid[r][c] == 1) cols.add(c); //@cols
+    return walk(rows) + walk(cols);        //@done
+}
+
+int walk(List<Integer> a) {   // a is sorted
+    int sum = 0;
+    for (int i = 0, j = a.size() - 1; i < j;)
+        sum += a.get(j--) - a.get(i++);    //@pair
+    return sum;
+}`,
+  run({ g, h }) {
+    const S = [], m = g.length, n = g[0].length, Z = 1.02, B = Board(m, n, { size: Z, x: .6, z: -.6 }), k = h.length, by = (a) => [...h.keys()].sort((p, q) => h[p][a] - h[q][a] || h[p][1 - a] - h[q][1 - a]), ord = [by(0), by(1)], mid = [0, 1].map((a) => h[ord[a][(k - 1) >> 1]][a]), T = 'ab';
+    const spot = (a, i) => { const v = h[ord[a][i]][a], same = ord[a].slice(0, i).filter((p) => h[p][a] === v).length, off = .95 + same * .62; return a ? [B.at(m - 1, v)[0], 0, B.at(m - 1, v)[1] + off] : [B.at(v, 0)[0] - off, 0, B.at(v, 0)[1]]; };
+    const tokens = (a, pair, used) => ord[a].map((_, i) => Box(`${T[a]}${i}`, ...spot(a, i), h[ord[a][i]][a], T[a], { w: .52, d: .52, h: .3, note: true, o: pair ? (pair.includes(i) ? 1 : .35) : used ? .5 : 1 }));
+    const scene = ({ show = [], pair, axis, meet, lines } = {}) => [
+      ...B.cells((r, c) => [g[r][c] ? null : null, meet && r === meet[0] && c === meet[1] ? 'g' : 'n', { h: .12 }]), ...h.map(([r, c], i) => Ball(`h${i}`, B.at(r, c)[0], .13, B.at(r, c)[1], null, 'y', { w: .52, h: .52, d: .52, note: true })),
+      ...show.flatMap((a) => tokens(a, a === axis ? pair : null, axis != null && a !== axis)),
+      pair && pair[0] !== pair[1] && Link('pair', `${T[axis]}${pair[0]}`, `${T[axis]}${pair[1]}`, 'g', { bend: 1, flow: true, line: true }),
+      meet && Pin('meet', B.at(...meet)[0], .75, B.at(...meet)[1], 'MEET', 'g'),
+      ...(lines ? h.flatMap(([r, c], i) => { const p = B.at(r, c), q = B.at(meet[0], c), e = B.at(...meet); return [r !== meet[0] && Link(`v${i}`, [p[0], .62, p[1]], [q[0], .62, q[1]], 'a', { line: c !== meet[1], bend: .01 }), c !== meet[1] && Link(`w${i}`, [q[0], .62, q[1]], [e[0], .62, e[1]], 'b', { bend: .01 })]; }) : []),
+    ];
+    S.push({ s: scene(), v: { friends: k }, l: 'rows', c: 'n', t: tr(`${k} friend${k === 1 ? '' : 's'} on a grid of streets`, `${k} dost, galiyon ke grid mein`), m: tr('A walk is some rows up or down plus some columns left or right. We look at the two parts one by one.', 'Chalna matlab kuch rows upar neeche aur kuch columns left right. Dono hisse alag alag dekhte hain.') });
+    let total = 0; const name = [['rows', 'rows'], ['columns', 'columns']];
+    [0, 1].forEach((a) => {
+      const list = ord[a].map((i) => h[i][a]), show = a ? [0, 1] : [0];
+      S.push({ s: scene({ show, axis: a }), v: { [a ? 'cols' : 'rows']: `[${list.join(', ')}]`, sum: total }, l: a ? 'cols' : 'rows', c: T[a], t: tr(`Write down only the ${name[a][0]}: ${list.join(', ')}`, `Sirf ${name[a][1]} likho: ${list.join(', ')}`), m: a ? tr('Now everybody is a point on the lower edge. We collect column by column, so the list is sorted.', 'Ab har koi neeche ke kinare par ek point hai. Column by column lete hain, isliye list sorted hai.') : tr('Everybody is a point on the left edge now. We go row by row, so the list is sorted by itself.', 'Ab har koi left kinare par ek point hai. Row by row jaate hain, isliye list apne aap sorted hai.') });
+      for (let i = 0, j = k - 1; i < j; i++, j--) {
+        const w = list[j] - list[i], before = total; total += w;
+        S.push({ s: scene({ show, axis: a, pair: [i, j] }), v: { i, j, sum: total }, e: `${before} + (${chip(list[j], T[a])} − ${chip(list[i], T[a])}) = ${chip(total, 'g')}`, l: 'pair', c: 'g', ...Guess(w, w ? w - 1 : 2, w + 1), t: tr(`${name[a][0] === 'rows' ? 'Rows' : 'Columns'} ${list[i]} and ${list[j]}: ${w} step${w === 1 ? '' : 's'} together`, `${a ? 'Columns' : 'Rows'} ${list[i]} aur ${list[j]}: milkar ${w} step`), m: w ? tr('Meet anywhere between them: what one walks less, the other walks more.', 'Beech mein kahin bhi milo: ek jitna kam chalega, doosra utna zyada.') : tr(`They live in the same ${a ? 'column' : 'row'}, so they need no steps here.`, `Dono ek hi ${a ? 'column' : 'row'} mein rehte hain, yahan step nahi chahiye.`) });
+      }
+    });
+    S.push({ s: scene({ meet: mid }), v: { row: mid[0], col: mid[1], sum: total }, l: 'done', c: 'g', t: tr(`The middle: row ${mid[0]}, column ${mid[1]}`, `Beech: row ${mid[0]}, column ${mid[1]}`), m: tr('This place lies between the two friends of every pair, for the rows and for the columns.', 'Yeh jagah har jodi ke do doston ke beech hai, rows mein bhi aur columns mein bhi.') });
+    S.push({ s: scene({ meet: mid, lines: true }), v: { answer: total }, l: 'done', c: 'g', t: tr(`Together they walk ${total}`, `Sab milkar ${total} chalte hain`), m: tr(`Count it: ${h.map(([r, c]) => Math.abs(r - mid[0]) + Math.abs(c - mid[1])).join(' + ')} = ${total}. The code never needs the place itself.`, `Gin lo: ${h.map(([r, c]) => Math.abs(r - mid[0]) + Math.abs(c - mid[1])).join(' + ')} = ${total}. Code ko jagah ki zaroorat hi nahi.`) });
+    return S;
+  },
+  unit: tr('distances added', 'dooriyan jodi'),
+  slow: { name: tr('Try every cell', 'Har cell try karo'), big: 'O(m² · n²)', grow: (n) => n ** 4, count: ({ g, h }) => g.length * g[0].length * h.length },
+  fast: { name: tr('Pairs from outside to inside', 'Bahar se andar jodiyan'), big: 'O(m · n)', grow: (n) => n * n, count: ({ h }) => 2 * Math.floor(h.length / 2) },
+  why: tr('Trying every cell adds up all friends each time. The pairs need two short walks through sorted lists.', 'Har cell try karne mein har baar sab dost jodne padte hain. Jodiyon mein sorted lists par do chhote chakkar.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sort Array by Increasing Frequency · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Sort Array by Increasing Frequency', time: 'O(n log n)', space: 'O(n)',
+  problem: tr('Rare values first. If two values are equally frequent, the larger one comes first.', 'Kam aane wali values pehle. Do barabar baar aayein to badi pehle.'),
+  idea: {
+    title: tr('Towers in a row', 'Towers ki line'),
+    story: tr('Build a tower for each value: a 2 that comes three times gives a tower with three floors. Now you do not sort the single numbers, you sort the towers. The lowest one goes first. If two towers have the same height, the one with the larger value goes first. At the end knock the towers over, one after the other, and you have the list.', 'Har value ka tower banao: 2 teen baar aaye to teen manzil ka tower. Ab single numbers sort nahi karte, towers sort karte ho. Sabse chhota pehle. Do towers barabar uncha ho to badi value wala pehle. End mein towers ko ek ke baad ek gira do, list ready.'),
+    map: [[tr('Height of the tower', 'Tower ki height'), '<b class="ta">count.get(x)</b>'], [tr('First rule', 'Pehla rule'), '<b class="tg">count a − count b</b>'], [tr('On a tie', 'Tie par'), '<b class="ty">b − a</b>']],
+    trick: tr('A comparator is just a <b>list of rules</b>: the next rule counts only on a tie.', 'Comparator bas <b>rules ki list</b> hai: agla rule sirf tie par.'),
+    when: [tr('Sort by how often', 'Kitni baar se sort'), tr('Two rules, opposite directions', 'Do rules, ulti direction')],
+    trap: tr('Java cannot sort an <b>int[]</b> with a comparator. You need Integer objects.', 'Java <b>int[]</b> ko comparator se sort nahi karta. Integer objects chahiye.'),
+  },
+  legend: [['a', tr('Waiting towers', 'Baaki towers')], ['y', tr('Next', 'Agla')], ['g', tr('Sorted', 'Sorted')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Which value comes next?', 'Agli value kaunsi?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 14)', 'Numbers (14 tak)'), value: '2, 3, 1, 3, 2, 5, 4, 4, 4' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 14, -100, 100) }),
+  random: () => ({ nums: randList(rand(8, 12), 1, 6).join(', ') }),
+  cam: { yaw: -.08, pitch: .3 }, pace: 2200,
+  code: `
+int[] frequencySort(int[] nums) {
+    Map<Integer, Integer> count = new HashMap<>(); //@count
+    for (int x : nums) count.merge(x, 1, Integer::sum); //@count
+    return Arrays.stream(nums).boxed()           //@sort
+        .sorted((a, b) -> count.get(a).equals(count.get(b)) //@sort
+            ? b - a                              //@tie
+            : count.get(a) - count.get(b))       //@sort
+        .mapToInt(x -> x).toArray();             //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, C = countOf([...a].sort((x, y) => x - y)), g = fit(n, 11.4, 1.05), out = [], gone = new Set();
+    const scene = (now) => [
+      ...Tally('t', C, (k, j) => [j < 0 ? 'n' : gone.has(k) ? 'g' : 'a', gone.has(k) ? { o: .25 } : k === now ? { told: 'y' } : {}], { y: 1.4, z: -.6, gap: fit(C.size, 10, 1.15) }),
+      ...times(n).map((j) => Tile(`s${j}`, X(j, n, g), 1.6, g - .08, .85)), ...out.map(([v, k], j) => Box(`o${v}_${k}`, X(j, n, g), 0, 1.6, v, 'g', { w: g - .16, h: .55, d: .6, top: false })),
+    ];
+    S.push({ s: scene(), v: { values: C.size }, l: 'count', c: 'n', t: tr('Each value becomes a tower', 'Har value ek tower'), m: tr('The height is how often it occurs.', 'Height matlab kitni baar aati hai.') });
+    const R = [...C].sort((x, y) => x[1] - y[1] || y[0] - x[0]);
+    R.forEach(([v, c], i) => { const riv = R[i + 1], tie = riv && riv[1] === c, others = R.slice(i + 1).map((x) => x[0]); S.push({ s: scene(v), v: { value: v, count: c }, l: tie ? ['sort', 'tie'] : 'sort', c: 'g', ...Pick(v, ...others), t: tr(`${v} comes next, ${c}×`, `Agla ${v}, ${c}×`), m: tie ? tr(`${riv[0]} is as high, but ${v} is larger.`, `${riv[0]} bhi utna uncha, par ${v} bada hai.`) : riv ? tr(`Its tower is lower than that of ${riv[0]}.`, `Iska tower ${riv[0]} wale se chhota.`) : tr('Only this one is left.', 'Sirf yeh bacha hai.') }); gone.add(v); times(c).forEach((k) => out.push([v, k])); });
+    S.push({ s: scene(), v: { answer: `[${out.map((o) => o[0]).join(', ')}]` }, l: 'done', c: 'g', t: tr('All towers are laid down', 'Saare towers bichha diye'), m: tr('Rare on the left, frequent on the right.', 'Kam wale left, zyada wale right.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Count again at each comparison', 'Har compare par dobara gino'), big: 'O(n² log n)', grow: (n) => 2 * n * n * Math.log2(n + 1), count: ({ a }) => Math.round(2 * a.length * a.length * Math.log2(a.length + 1)) },
+  fast: { name: tr('Count once, then sort', 'Ek baar gino, phir sort'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ a }) => Math.round(a.length + a.length * Math.log2(a.length + 1)) },
+  why: tr('The map answers "how often" in one step.', 'Map "kitni baar" ek step mein batata hai.'),
+});
+</script>
+</body>
+</html>

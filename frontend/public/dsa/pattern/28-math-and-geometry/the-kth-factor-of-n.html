@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The kth Factor of n · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'The kth Factor of n', time: 'O(√n)', space: 'O(1)',
+  problem: tr('List all factors of n from small to large. Which one is the k-th? If there are too few, return −1.', 'n ke saare factors chhote se bade. k-th kaunsa? Kam hon to −1.'),
+  idea: {
+    title: tr('Every rectangle has two sides', 'Har rectangle ki do sides'),
+    story: tr('Lay 12 tiles as a rectangle: 1 × 12, 2 × 6, 3 × 4. The short sides are the small factors in rising order, and each long side is a factor, too. So walk with the short side up to √n and count. If k is not reached, walk <b>back</b>: the long sides 12/3, 12/2, 12/1 also come in rising order. For a square like 4 × 4 count the side only once.', '12 tiles ka rectangle: 1 × 12, 2 × 6, 3 × 4. Chhoti sides chhote factors hain badhte order mein, aur har lambi side bhi factor. To chhoti side ke saath √n tak chalo aur gino. k na aaye to <b>wapas</b> chalo: lambi sides 12/3, 12/2, 12/1 bhi badhte order mein. 4 × 4 jaise square ki side ek hi baar gino.'),
+    map: [[tr('Walk up', 'Upar chalo'), '<b class="ta">1 … √n</b>'], [tr('Walk back', 'Wapas chalo'), '<b class="tb">n / i</b>'], [tr('Square', 'Square'), tr('<b class="ty">count once</b>', '<b class="ty">ek baar gino</b>')]],
+    trick: tr('No list needed: just lower <b>k</b> at each factor.', 'List nahi chahiye: har factor par <b>k</b> kam karo.'),
+    when: [tr('Factors or divisors', 'Factors ya divisors'), tr('They come in pairs', 'Pairs mein aate hain')],
+    trap: tr('counting <b>√n twice</b> for square numbers such as 16.', '16 jaise square numbers mein <b>√n do baar</b> ginna.'),
+  },
+  legend: [['a', tr('Short side', 'Chhoti side')], ['b', tr('Long side', 'Lambi side')], ['g', tr('Factor k', 'Factor k')]],
+  badge: (i) => ['n, k', `${i.n}, ${i.k}`],
+  ask: tr('Is this a factor of n?', 'Kya yeh n ka factor hai?'),
+  choices: [[tr('Yes', 'Haan'), null, 'g'], [tr('No', 'Nahi'), null, 'r']],
+  inputs: [{ key: 'n', label: tr('n (1 to 60)', 'n (1 se 60)'), value: '12' }, { key: 'k', label: tr('k (1 to n)', 'k (1 se n)'), value: '5' }],
+  parse(r) { const n = int(r.n, 'n', 1, 60); return { n, k: int(r.k, 'k', 1, n) }; },
+  random() { const n = [12, 16, 18, 20, 24, 28, 30, 36, 40, 48, 60, 25][rand(0, 11)]; return { n: String(n), k: String(rand(2, 9)) }; },
+  cam: { yaw: -.08, pitch: .14 }, pace: 2100,
+  code: `
+public int kthFactor(int n, int k) {
+    int i = 1;
+    for (; i * i <= n; i++)               //@up
+        if (n % i == 0 && --k == 0)       //@up
+            return i;                     //@up
+    for (i--; i > 0; i--)                 //@back
+        if (n % i == 0 && i * i != n && --k == 0) //@back
+            return n / i;                 //@back
+    return -1;                            //@none
+}`,
+  run({ n, k }) {
+    const S = [], root = Math.floor(Math.sqrt(n)), found = []; let left = k;
+    const rect = (i, side) => { const f = n % i === 0, w = Math.ceil(n / i), u = Math.min(.42, 9.5 / w, 2.2 / i); return times(n, (q) => { const c = q % w, r = Math.floor(q / w), last = !f && r === Math.ceil(n / w) - 1; return Box(`q${q}`, X(c, w, u), 1.6 + r * u, 0, '', 'n', { w: u - Math.min(.05, u * .2), h: u - Math.min(.05, u * .2), d: .3, told: !f && last ? 'r' : side === 'long' ? 'b' : 'a' }); }); };
+    const list = (o = {}) => [...found.map((v, j) => Box(`f${j}`, X(j, Math.max(6, found.length), 1.05), .3, 0, v, j === found.length - 1 && left === 0 ? 'g' : j < (o.up ?? 99) ? 'a' : 'b', { w: .9, h: .65, d: .5, top: false, ...(o.hide && j === found.length - 1 ? { tell: true } : {}) }))];
+    S.push({ s: rect(1).map((b) => ({ ...b, told: undefined })), v: { n, k }, l: 'up', c: 'n', t: tr(`${n} tiles. Which rectangles are possible?`, `${n} tiles. Kaunse rectangles ban sakte?`), m: tr('A factor is a number of rows that comes out even.', 'Factor matlab rows ki ginti jisme kuch na bache.') });
+    let i = 1, res = -1, ups = 0;
+    for (; i <= root && res < 0; i++) { const f = n % i === 0; if (f) { found.push(i); left--; ups = found.length; if (!left) res = i; } S.push({ s: [...rect(i), ...list({ hide: f, up: 99 })], v: { i, 'n % i': n % i, 'k left': left }, l: 'up', c: f ? 'g' : 'r', p: f ? 0 : 1, q: tr(`${n} tiles in ${i} rows: does it come out even?`, `${n} tiles ${i} rows mein: bilkul poora baithta hai?`), t: f ? tr(`${i} × ${n / i}: factor number ${found.length}`, `${i} × ${n / i}: factor number ${found.length} mila`) : tr(`${i} rows: the last one is not full`, `${i} rows: aakhri poori nahi`), m: f ? (left ? tr(`${left} more to go.`, `Abhi ${left} aur.`) : tr('That is the one we want.', 'Yahi chahiye tha.')) : tr('Not a factor.', 'Factor nahi.') }); }
+    if (res < 0) { S.push({ s: [...rect(root).map((b) => ({ ...b, told: undefined })), ...list()], v: { '√n': Math.sqrt(n).toFixed(2), 'k left': left }, l: 'back', c: 'y', ch: [], t: tr(`Past √${n}: now walk back`, `√${n} ke paar: ab wapas chalo`), m: tr('A longer side must have a shorter partner, and we know all of these.', 'Lambi side ka chhota partner hota hai, aur woh sab pata hain.') });
+      for (i = root; i > 0 && res < 0; i--) { if (n % i) continue; if (i * i === n) { S.push({ s: [...rect(i).map((b) => ({ ...b, told: undefined })), ...list()], v: { i, 'i · i': n }, l: 'back', c: 'm', ch: [], t: tr(`${i} × ${i} is a square: skip`, `${i} × ${i} square hai: skip`), m: tr('Its two sides are the same factor, already counted.', 'Dono sides same factor, pehle hi gina.') }); continue; } found.push(n / i); left--; if (!left) res = n / i; S.push({ s: [...rect(i, 'long'), ...list({ hide: true, up: ups })], v: { i, 'n / i': n / i, 'k left': left }, l: 'back', c: left ? 'b' : 'g', ...Pick(n / i, n / i + 1, n - i), q: tr(`The short side is ${i}. How long is the other one?`, `Chhoti side ${i}. Doosri kitni?`), t: tr(`${n} / ${i} = ${n / i}: factor number ${found.length}`, `${n} / ${i} = ${n / i}: factor number ${found.length} mila`), m: left ? tr(`${left} more to go.`, `Abhi ${left} aur.`) : tr('That is the one we want.', 'Yahi chahiye tha.') }); } }
+    S.push({ s: list(), v: { answer: res }, l: res < 0 ? 'none' : res > root ? 'back' : 'up', c: res < 0 ? 'r' : 'g', t: res < 0 ? tr(`Only ${found.length} factors: −1`, `Sirf ${found.length} factors: −1`) : tr(`Factor ${k} is ${res}`, `Factor ${k} hai ${res}`), m: tr(`We looked at rows up to ${root} only.`, `Rows sirf ${root} tak dekhi.`) });
+    return S;
+  },
+  unit: tr('numbers tried', 'numbers try'),
+  slow: { name: tr('Try all numbers up to n', 'n tak saare numbers'), big: 'O(n)', grow: (n) => n, count: ({ n }) => n },
+  fast: { name: tr('Up to √n and back', '√n tak aur wapas'), big: 'O(√n)', grow: (n) => 2 * Math.sqrt(n), count: ({ n }) => 2 * Math.floor(Math.sqrt(n)) },
+  why: tr('Each small factor gives a large one for free.', 'Har chhota factor ek bada muft mein deta hai.'),
+});
+</script>
+</body>
+</html>

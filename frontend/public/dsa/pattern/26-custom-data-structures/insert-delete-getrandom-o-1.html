@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Insert Delete GetRandom O(1) · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Insert Delete GetRandom O(1)', time: 'O(1) per call', space: 'O(n)',
+  problem: tr('A set with insert, remove and a fair random pick. Each of them in one step.', 'Ek set jisme insert, remove aur fair random pick ho. Sab ek step mein.'),
+  idea: {
+    title: tr('The hole is filled from the back', 'Khaali jagah peeche se bharo'),
+    story: tr('For a fair draw, all people sit on numbered chairs without a gap: roll a number, done. But what if someone in the middle leaves? If everyone moved up by one, that would take forever. Trick: only the person on the last chair stands up and takes the free chair. The order changes, but nobody asked for an order. A list tells us who sits where.', 'Fair draw ke liye sab number wali chairs par bina gap ke baithe hain: ek number nikaalo, ho gaya. Par beech se koi uth jaye to? Sab ek ek khiske to bahut time. Trick: sirf aakhri chair wala uthkar khaali chair par baith jata hai. Order badla, par order kisi ne maanga hi nahi. Ek map batata hai kaun kahan hai.'),
+    map: [[tr('The chairs', 'Chairs'), '<b class="ta">list</b>'], [tr('Who sits where?', 'Kaun kahan?'), '<b class="ty">Map value → index</b>'], [tr('The free chair', 'Khaali chair'), tr('<b class="tg">the last one moves in</b>', '<b class="tg">aakhri wala aata hai</b>')]],
+    trick: tr('Remove at the <b>end</b> is cheap. So first bring the last one into the hole.', '<b>End</b> se hatana sasta hai. To pehle aakhri ko khaali jagah lao.'),
+    when: [tr('Random pick and remove together', 'Random pick aur remove saath mein'), tr('Order does not matter', 'Order se farak nahi')],
+    trap: tr('forgetting to write the <b>new chair</b> of the moved value into the map.', 'hile hue value ki <b>nayi chair</b> map mein likhna bhoolna.'),
+  },
+  legend: [['r', tr('Leaves', 'Jata hai')], ['b', tr('Last one moves', 'Aakhri wala aata hai')], ['g', tr('New', 'Naya')]],
+  badge: (i) => ['CALLS', i.q.length],
+  ask: tr('Who sits down on the free chair?', 'Khaali chair par kaun baithta hai?'),
+  inputs: [{ key: 'ops', label: tr('Calls: insert x, remove x, getRandom with one value left (up to 14)', 'Calls: insert x, remove x, getRandom jab ek hi value ho (14 tak)'), value: 'insert 7, insert 4, insert 9, insert 2, remove 4, insert 9, remove 5, insert 6, remove 7, remove 6, remove 2, getRandom', wide: true }],
+  parse(r) {
+    const v = (x) => int(x, 'Value', -99, 99), q = calls(r.ops, 14, { insert: [v], remove: [v], getRandom: [] }), s = new Set(); let most = 0;
+    for (const [o, x] of q) { if (o === 'insert') s.add(x); else if (o === 'remove') s.delete(x); else if (s.size !== 1) throw bad('getRandom: here only when exactly one value is in the set, so that the answer is certain.', 'getRandom: yahan sirf jab set mein ek hi value ho, taaki jawab pakka ho.'); most = Math.max(most, s.size); }
+    if (most > 8) throw bad('At most 8 values at the same time.', 'Ek waqt mein zyada se zyada 8 values.'); return { q };
+  },
+  random() { const p = shuffle(times(30, (i) => i + 1)).slice(0, 6), out = p.slice(0, 4).map((x) => `insert ${x}`), s = new Set(p.slice(0, 4)); times(rand(3, 5), () => { const x = p[rand(0, 5)]; if (Math.random() < .6) { out.push(`remove ${x}`); s.delete(x); } else { out.push(`insert ${x}`); s.add(x); } }); shuffle([...s]).slice(1).forEach((x) => out.length < 13 && (out.push(`remove ${x}`), s.delete(x))); if (s.size === 1 && out.length < 14) out.push('getRandom'); return { ops: out.join(', ') }; },
+  cam: { yaw: -.1, pitch: .34 }, pace: 2400,
+  code: `
+class RandomizedSet {
+    List<Integer> list = new ArrayList<>();       //@init
+    Map<Integer, Integer> place = new HashMap<>(); //@init
+    Random random = new Random();
+
+    public boolean insert(int val) {
+        if (place.containsKey(val)) return false; //@has
+        place.put(val, list.size());              //@add
+        return list.add(val);                     //@add
+    }
+    public boolean remove(int val) {
+        Integer hole = place.remove(val);         //@find
+        if (hole == null) return false;           //@none
+        int last = list.remove(list.size() - 1);  //@last
+        if (last != val) {                        //@fill
+            list.set(hole, last);                 //@fill
+            place.put(last, hole);                //@fill
+        }
+        return true;
+    }
+    public int getRandom() {
+        return list.get(random.nextInt(list.size())); //@pick
+    }
+}`,
+  run({ q }) {
+    const S = [], res = [], lift = (dy, items) => items.map((b) => ({ ...b, y: b.y + dy })); let l = [], most = 5; { const s = new Set(); q.forEach(([o, x]) => { if (o === 'insert') s.add(x); if (o === 'remove') s.delete(x); most = Math.max(most, s.size); }); } const g = Math.min(1.5, 11 / most), x = (i) => X(i, most, g), y = 2;
+    const scene = (o = {}) => [
+      ...times(most, (i) => Tile(`c${i}`, x(i), 0, g - .15, 1, 'n', { y: y - .04, t: String(i) })), ...l.map((v, i) => Box(`v${v}`, x(i), y, 0, v, v === o.out ? 'r' : v === o.now ? 'y' : 'a', { w: g - .4, ...(v === o.move ? { told: 'b' } : {}) })),
+      o.fresh != null && Box(`v${o.fresh}`, x(l.length), y + 1.1, 0, o.fresh, 'g', { w: g - .4 }), o.move != null && Link('go', `v${o.move}`, `v${o.out}`, 'b', { bend: 1.1, flow: true, tell: true }),
+      ...lift(.55, Dict('m', 'MAP', l.map((v, i) => [v, i, v === o.out ? 'r' : v === o.now ? 'y' : 'n', v === o.move ? { told: 'b' } : {}]), { z: .9, w: 1.05, most })), ...Replies(res, { z: 2.7 }),
+    ];
+    S.push({ s: scene(), v: { size: 0 }, l: 'init', c: 'n', t: tr('Chairs without a gap, and a map', 'Bina gap ki chairs, aur ek map'), m: tr('The map tells for each value on which chair it sits.', 'Map har value ke liye batata hai kis chair par hai.') });
+    const yes = { ch: [['true'], ['false']], q: tr('What is returned?', 'Kya return hota hai?') };
+    for (const [o, v] of q) {
+      const i = l.indexOf(v), last = l.at(-1);
+      if (o === 'insert') { const ok = i < 0; S.push({ s: scene(ok ? { fresh: v } : { now: v }), v: { call: `insert(${v})`, result: ok }, l: ok ? 'add' : 'has', c: ok ? 'g' : 'n', ...yes, p: ok ? 0 : 1, t: ok ? tr(`${v} takes chair ${l.length}`, `${v} chair ${l.length} par`) : tr(`${v} is there already`, `${v} pehle se hai`), m: ok ? tr('New ones always sit down at the end.', 'Naya hamesha end mein baithta hai.') : tr('The map knows it. A set keeps each value once: false.', 'Map ko pata hai. Set mein har value ek baar: false.') }); if (ok) l.push(v); res.push(ok); continue; }
+      if (o === 'getRandom') { S.push({ s: scene({ now: l[0] }), v: { call: 'getRandom()', result: l[0] }, l: 'pick', c: 'g', ch: [], t: tr(`Roll a chair number: ${l[0]}`, `Chair ka number nikaalo: ${l[0]}`), m: tr('Only one value is left, so the answer is certain. With more, each chair has the same chance, as there are no gaps.', 'Ek hi value bachi, to jawab pakka. Zyada hon to har chair ka barabar chance, kyunki gap nahi.') }); res.push(l[0]); continue; }
+      if (i < 0) { S.push({ s: scene(), v: { call: `remove(${v})`, result: false }, l: ['find', 'none'], c: 'n', ...yes, p: 1, t: tr(`${v} is not there: false`, `${v} hai hi nahi: false`), m: tr('The map does not know it, so nothing happens.', 'Map ko nahi pata, to kuch nahi hota.') }); res.push(false); continue; }
+      const end = v === last;
+      S.push({ s: scene({ out: v, move: end ? null : last }), v: { call: `remove(${v})`, hole: i, last }, l: ['find', 'last', 'fill'], c: 'r', ...Guess(end ? tr('Nobody', 'Koi nahi') : last, ...(end ? [l[0] === v ? tr('A new value', 'Nayi value') : l[0]] : [l[i + 1] !== last ? l[i + 1] : tr('Nobody', 'Koi nahi')])), t: end ? tr(`${v} sits at the end: just take it off`, `${v} end mein hai: bas hatao`) : tr(`${v} leaves chair ${i}, ${last} moves in`, `${v} chair ${i} se utha, ${last} aata hai`), m: end ? tr('No hole appears, so nobody has to move.', 'Gap nahi banta, to koi nahi hilta.') : tr(`Only ${last} moves. In the map it changes from ${l.length - 1} to ${i}.`, `Sirf ${last} hilta hai. Map mein ${l.length - 1} se ${i} ho jata hai.`) });
+      l = l.slice(0, -1); if (!end) l[i] = last; res.push(true);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('Never a gap, never a long move', 'Na gap, na lamba khiskana'), m: tr('Each call changed at most two chairs.', 'Har call ne zyada se zyada do chairs badli.') });
+    return S;
+  },
+  unit: tr('values touched', 'values chhui'),
+  slow: { name: tr('Search the list, move all up', 'List mein dhoondo, sabko khiskao'), big: 'O(n)', grow: (n) => n, count({ q }) { const s = new Set(); let k = 0; q.forEach(([o, x]) => { k += Math.max(1, s.size); if (o === 'insert') s.add(x); if (o === 'remove') s.delete(x); }); return k; } },
+  fast: { name: tr('Map, and the last one moves', 'Map, aur aakhri wala aata hai'), big: 'O(1)', grow: () => 1.5, count: ({ q }) => q.length },
+  why: tr('A list alone is slow to search, a map alone cannot pick at random. Together they can do both.', 'Akeli list dhoondne mein slow, akela map random pick nahi kar sakta. Saath mein dono.'),
+});
+</script>
+</body>
+</html>

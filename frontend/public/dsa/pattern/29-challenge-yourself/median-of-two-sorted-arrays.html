@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Median of Two Sorted Arrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Median of Two Sorted Arrays', time: 'O(log(min(m, n)))', space: 'O(1)',
+  problem: tr('Two sorted lists. Find the middle value of all numbers together, without merging them.', 'Do sorted lists. Saare numbers ki beech wali value dhoondo, merge kiye bina.'),
+  idea: {
+    title: tr('One cut through both lists', 'Dono lists mein ek cut'),
+    story: tr('The median splits all numbers into a small half and a large half. So cut both lists somewhere: left of the cuts must lie exactly half of all numbers. If you cut the first list at i, the cut j in the second is fixed. When is the cut right? When everything on the left is ≤ everything on the right. Only two crosswise checks are needed. If one fails, you know in which direction to move i.', 'Median saare numbers ko chhote aur bade half mein baantta hai. To dono lists kaato: cuts ke left mein exactly aadhe numbers. Pehli list i par kaati to doosri ka cut j fixed. Cut kab sahi? Jab left ka sab ≤ right ka sab. Sirf do cross checks. Ek fail ho to pata hai i ko kidhar le jana.'),
+    map: [[tr('Cuts belong together', 'Cuts jude hain'), '<b class="ta">i + j = half</b>'], [tr('Left end too large', 'Left end zyada bada'), tr('<b class="tr">a[i−1] > b[j]: i left</b>', '<b class="tr">a[i−1] > b[j]: i left</b>')], [tr('Other one too large', 'Doosra zyada bada'), tr('<b class="tb">b[j−1] > a[i]: i right</b>', '<b class="tb">b[j−1] > a[i]: i right</b>')]],
+    trick: tr('Search the cut in the <b>shorter</b> list, the other follows.', 'Cut <b>chhoti</b> list mein dhoondo, doosra apne aap.'),
+    when: [tr('Middle of sorted lists', 'Sorted lists ka beech'), tr('O(log n) is asked for', 'O(log n) maanga ho')],
+    trap: tr('cuts at the <b>edge</b>. Nothing on a side counts as −∞ or +∞.', '<b>kinare</b> par cut. Side khaali ho to −∞ ya +∞ maano.'),
+  },
+  legend: [['a', tr('Small half', 'Chhota half')], ['b', tr('Large half', 'Bada half')], ['r', tr('Wrong side', 'Galat side')], ['g', tr('Middle', 'Beech')]],
+  badge: (i) => ['NUMBERS', i.a.length + i.b.length],
+  ask: tr('Is this cut right?', 'Kya yeh cut sahi hai?'),
+  choices: [[tr('Move left', 'Left le jao'), null, 'r'], [tr('It fits', 'Sahi hai'), null, 'g'], [tr('Move right', 'Right le jao'), null, 'b']],
+  inputs: [{ key: 'nums1', label: tr('First sorted list (0 to 8)', 'Pehli sorted list (0 se 8)'), value: '1, 3, 8, 9, 15' }, { key: 'nums2', label: tr('Second sorted list (0 to 8)', 'Doosri sorted list (0 se 8)'), value: '7, 11, 18, 19, 21, 25' }],
+  parse(r) { const f = (s, n) => sorted(ints(s, n, 0, 8, -99, 99), n), a = f(r.nums1, 'First list'), b = f(r.nums2, 'Second list'); if (!a.length && !b.length) throw bad('At least one number is needed.', 'Kam se kam ek number chahiye.'); return { a, b }; },
+  random() { const f = (n) => randList(n, 1, 40).sort((x, y) => x - y).join(', '); return { nums1: f(rand(2, 6)), nums2: f(rand(4, 8)) }; },
+  cam: { yaw: -.06, pitch: .14 }, pace: 2600,
+  code: `
+public double findMedianSortedArrays(int[] a, int[] b) {
+    if (a.length > b.length) return findMedianSortedArrays(b, a); //@swap
+    int m = a.length, n = b.length, half = (m + n + 1) / 2; //@start
+    int lo = 0, hi = m;                   //@start
+    while (true) {
+        int i = (lo + hi) / 2, j = half - i; //@cut
+        int aL = i == 0 ? Integer.MIN_VALUE : a[i - 1]; //@cut
+        int aR = i == m ? Integer.MAX_VALUE : a[i]; //@cut
+        int bL = j == 0 ? Integer.MIN_VALUE : b[j - 1]; //@cut
+        int bR = j == n ? Integer.MAX_VALUE : b[j]; //@cut
+        if (aL > bR) hi = i - 1;          //@left
+        else if (bL > aR) lo = i + 1;     //@right
+        else {                            //@fits
+            int small = Math.max(aL, bL); //@fits
+            if ((m + n) % 2 == 1) return small; //@odd
+            return (small + (double) Math.min(aR, bR)) / 2; //@even
+        }
+    }
+}`,
+  run({ a: a0, b: b0 }) {
+    const S = [], swap = a0.length > b0.length, [a, b] = swap ? [b0, a0] : [a0, b0], m = a.length, n = b.length, half = Math.floor((m + n + 1) / 2), g = fit(Math.max(m, n) + 1, 10, 1.15), w = g - .14;
+    const row = (id, l, y, cut, o) => [...l.map((v, i) => { const left = i < cut; return Box(`${id}${i}`, (i - cut) * g + (left ? -.25 : .25) + g / 2, y, 0, v, cut < 0 ? 'n' : left ? 'a' : 'b', { w, h: .75, d: .6, top: false, ...(o.bad?.includes(`${id}${i}`) ? { told: 'r' } : {}), ...(o.mid?.includes(`${id}${i}`) ? { c: 'g' } : {}) }); }), !l.length && Text(`${id}no`, 1.2, y + .2, 0, 'empty', 'm', { size: .4 })];
+    const scene = (i, j, o = {}) => [...row('a', a, 2.35, i, o), ...row('b', b, .6, j, o), Link('knife', [0, 3.65, .3], [0, .2, .3], 'y', { bend: .01, line: true, dash: true }), Text('sm', -2.6, -.05, .6, o.plain ? '' : `small half: ${half}`, 'a', { size: .36 }), Text('lg', 2.6, -.05, .6, o.plain ? '' : `large half: ${m + n - half}`, 'b', { size: .36 }), o.bad?.length === 2 && Link('x', o.bad[0], o.bad[1], 'r', { bend: .01, tell: true })];
+    const start = [Math.floor(m / 2), half - Math.floor(m / 2)];
+    S.push({ s: [...a.map((v, i) => Box(`a${i}`, X(i, m, g), 2.35, 0, v, 'n', { w, h: .75, d: .6, top: false })), ...b.map((v, i) => Box(`b${i}`, X(i, n, g), .6, 0, v, 'n', { w, h: .75, d: .6, top: false }))], v: { m, n, half }, l: swap ? ['swap', 'start'] : 'start', c: 'n', t: tr(`${half} number${half > 1 ? 's' : ''} belong to the small half`, `${half} number chhote half mein jayenge`), m: swap ? tr('The lists were swapped, so that the shorter one is on top.', 'Lists swap ki, taaki chhoti upar ho.') : tr('We look for the cut in the upper, shorter list.', 'Cut upar wali chhoti list mein dhoondte hain.') });
+    let lo = 0, hi = m, i, j;
+    for (;;) { i = Math.floor((lo + hi) / 2); j = half - i; const aL = i ? a[i - 1] : -Infinity, aR = i < m ? a[i] : Infinity, bL = j ? b[j - 1] : -Infinity, bR = j < n ? b[j] : Infinity, st = aL > bR ? 0 : bL > aR ? 2 : 1, sh = (v) => (v === Infinity ? '∞' : v === -Infinity ? '−∞' : v); S.push({ s: scene(i, j, { bad: st === 0 ? [`a${i - 1}`, `b${j}`] : st === 2 ? [`b${j - 1}`, `a${i}`] : [] }), v: { i, j, 'a: left, right': `${sh(aL)}, ${sh(aR)}`, 'b: left, right': `${sh(bL)}, ${sh(bR)}` }, l: ['cut', ['left', 'fits', 'right'][st]], c: ['r', 'g', 'b'][st], p: st, q: tr(`Upper list cut at ${i}, lower at ${j}. Is the left side smaller?`, `Upar cut ${i} par, neeche ${j} par. Left side chhoti hai?`), t: st === 1 ? tr('Left is nowhere larger than right', 'Left kahin bhi right se bada nahi') : st === 0 ? tr(`${aL} is larger than ${bR}: cut further left`, `${aL} bada hai ${bR} se: cut left`) : tr(`${bL} is larger than ${aR}: cut further right`, `${bL} bada hai ${aR} se: cut right`), m: st === 1 ? tr(`${sh(aL)} ≤ ${sh(bR)} and ${sh(bL)} ≤ ${sh(aR)}.`, `${sh(aL)} ≤ ${sh(bR)} aur ${sh(bL)} ≤ ${sh(aR)}.`) : tr('The upper list gives half of its possible cuts away.', 'Upar wali list ke aadhe possible cuts gaye.') });
+      if (st === 1) { const small = Math.max(aL, bL), large = Math.min(aR, bR), odd = (m + n) % 2 === 1, mid = [aL >= bL ? `a${i - 1}` : `b${j - 1}`, ...(odd ? [] : [aR <= bR ? `a${i}` : `b${j}`])]; const ans = odd ? small : (small + large) / 2; S.push({ s: scene(i, j, { mid }), v: { 'largest left': small, ...(odd ? {} : { 'smallest right': large }), answer: ans }, l: odd ? 'odd' : 'even', c: 'g', t: odd ? tr(`Odd count: the median is ${ans}`, `Odd ginti: median ${ans}`) : tr(`(${small} + ${large}) / 2 = ${ans}`, `(${small} + ${large}) / 2 = ${ans} hua`), m: odd ? tr('The largest number of the small half stands in the middle.', 'Chhote half ka sabse bada number beech mein hai.') : tr('With an even count the middle lies between two numbers.', 'Even ginti mein beech do numbers ke darmiyan hai.') }); return S; }
+      if (st === 0) hi = i - 1; else lo = i + 1; }
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Merge both lists', 'Dono lists merge'), big: 'O(m + n)', grow: (n) => 2 * n, count: ({ a, b }) => a.length + b.length },
+  fast: { name: tr('Halve the cut', 'Cut ko halve karo'), big: 'O(log n)', grow: (n) => Math.log2(n + 1), count: ({ a, b }) => Math.ceil(Math.log2(Math.min(a.length, b.length) + 1)) + 1 },
+  why: tr('Two lists with 1000 numbers each need about 10 cuts.', '1000-1000 numbers ki do lists mein lagbhag 10 cuts.'),
+});
+</script>
+</body>
+</html>

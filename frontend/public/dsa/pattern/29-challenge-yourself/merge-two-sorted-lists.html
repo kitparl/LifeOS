@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Merge Two Sorted Lists · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Merge Two Sorted Lists', time: 'O(m + n)', space: 'O(1)',
+  problem: tr('Two sorted linked lists become one sorted list. Use the nodes that are there, no new ones.', 'Do sorted linked lists ko ek sorted list banao. Jo nodes hain wahi use karo, naye nahi.'),
+  idea: {
+    title: tr('A zipper with two sides', 'Do side wali zip'),
+    story: tr('Two queues of people, each sorted by height, must become one. Who can be the first? Only one of the two in <b>front</b>, because everybody behind is taller. So compare just these two, and let the smaller one step over. Then again. When one queue is empty, the rest of the other can walk over in one go: it is sorted already. With linked lists "step over" means: just <b>change one arrow</b>.', 'Do lines, har ek height se sorted, ek banani hai. Pehla kaun? Sirf <b>aage</b> khade do mein se ek, peeche sab lambe hain. To bas in do ko compare karo, chhota aage aaye. Phir se. Ek line khaali to doosri ka baaki ek saath aa jaye: woh sorted hi hai. Linked list mein "aana" matlab: bas <b>ek arrow badlo</b>.'),
+    map: [[tr('Compare the two fronts', 'Do front compare karo'), '<b class="ta">a</b>, <b class="tb">b</b>'], [tr('Smaller one', 'Chhota'), '<b class="tg">tail.next = it</b>'], [tr('One list is empty', 'Ek list khaali'), tr('<b class="tp">hang on the rest</b>', '<b class="tp">baaki jod do</b>')]],
+    trick: tr('A <b>dummy</b> node in front saves the special case of the first one.', 'Aage ek <b>dummy</b> node pehle wale ka special case bachata hai.'),
+    when: [tr('Two sorted things into one', 'Do sorted ko ek'), tr('A step of merge sort', 'Merge sort ka step')],
+    trap: tr('returning <b>dummy</b> instead of dummy.next.', 'dummy.next ki jagah <b>dummy</b> return karna.'),
+  },
+  legend: [['a', tr('List 1', 'List 1')], ['b', tr('List 2', 'List 2')], ['g', tr('Merged', 'Merged')], ['m', 'dummy']],
+  badge: (i) => ['NODES', i.a.length + i.b.length],
+  ask: tr('Which node comes next?', 'Agla node kaunsa?'),
+  inputs: [{ key: 'list1', label: tr('List 1, sorted (0 to 6)', 'List 1, sorted (0 se 6)'), value: '1, 2, 4, 8' }, { key: 'list2', label: tr('List 2, sorted (0 to 6)', 'List 2, sorted (0 se 6)'), value: '1, 3, 4' }],
+  parse(r) { return { a: sorted(ints(r.list1, 'List 1', 0, 6, -100, 100), 'List 1'), b: sorted(ints(r.list2, 'List 2', 0, 6, -100, 100), 'List 2') }; },
+  random() { const f = (n) => randList(n, 1, 20).sort((x, y) => x - y).join(', '); return { list1: f(rand(3, 5)), list2: f(rand(2, 4)) }; },
+  cam: { yaw: -.12, pitch: .6 }, pace: 2300,
+  code: `
+public ListNode mergeTwoLists(ListNode list1, ListNode list2) {
+    ListNode dummy = new ListNode(0), tail = dummy; //@start
+    while (list1 != null && list2 != null) {
+        if (list1.val <= list2.val) {     //@one
+            tail.next = list1;            //@one
+            list1 = list1.next;           //@one
+        } else {
+            tail.next = list2;            //@two
+            list2 = list2.next;           //@two
+        }
+        tail = tail.next;                 //@one,two
+    }
+    tail.next = list1 != null ? list1 : list2; //@rest
+    return dummy.next;                    //@done
+}`,
+  run({ a, b }) {
+    const S = [], m = a.length, n = b.length, all = [...a.map((v, i) => ({ id: `a${i}`, v, l: 0, i })), ...b.map((v, i) => ({ id: `b${i}`, v, l: 1, i }))], out = [], N = m + n + 1, g = fit(N, 12, 1.5), D = Math.min(.84, g - .2); let i = 0, j = 0;
+    const spot = (q) => { const k = out.indexOf(q); return k >= 0 ? [X(k + 1, N, g), 2.1] : [X(q.i + 1, N, g), q.l ? -.6 : -2.4]; }, size = { w: D, h: D, d: D };
+    const scene = (o = {}) => { const link = (id, p, q, c, x) => Link(id, p, q, c, x), rest = (l, from) => all.filter((q) => q.l === l && q.i >= from && !out.includes(q)); return [Text('t1', X(0, N, g) - .2, 0, -2.4, 'LIST 1', 'a', { size: .3, w: 1.1 }), Text('t2', X(0, N, g) - .2, 0, -.6, 'LIST 2', 'b', { size: .3, w: 1.1 }), Ball('dummy', X(0, N, g), 0, 2.1, o.end ? '' : 'D', 'm', { ...size, o: o.end ? .3 : .7, note: true }), ...all.map((q) => { const [x, z] = spot(q); return Ball(q.id, x, 0, z, q.v, out.includes(q) ? 'g' : q.l ? 'b' : 'a', { ...size, o: out.includes(q) || q === o.f1 || q === o.f2 || o.start ? 1 : .55 }); }), ...out.map((q, k) => link(`o${k}`, k ? out[k - 1].id : 'dummy', q.id, k ? 'g' : 'm')), ...[[0, i], [1, j]].flatMap(([l, f]) => rest(l, f).slice(1).map((q) => link(`r${q.id}`, `${l ? 'b' : 'a'}${q.i - 1}`, q.id, 'm', { o: .6 }))), !o.end && Pin('tail', X(out.length, N, g), D, 2.1, 'TAIL', 'g'), o.pick && Go('go', out.length ? out.at(-1).id : 'dummy', o.pick.id, 'g', { bend: .3 })]; };
+    S.push({ s: scene({ start: true }), v: { nodes: m + n }, l: 'start', c: 'n', t: tr('Two sorted lists, one dummy in front', 'Do sorted lists, aage ek dummy'), m: tr('The new list will hang on the dummy D.', 'Nayi list dummy D se judegi.') });
+    while (i < m && j < n) {
+      const one = a[i] <= b[j], q = all.find((x) => x.l === (one ? 0 : 1) && x.i === (one ? i : j)), f1 = all[i], f2 = all[m + j], same = a[i] === b[j];
+      S.push({ s: scene({ f1, f2, pick: q }), v: { a: a[i], b: b[j] }, e: `${chip(a[i], 'a')} ${same ? '=' : one ? '&lt;' : '&gt;'} ${chip(b[j], 'b')}`, l: one ? 'one' : 'two', c: one ? 'a' : 'b', ch: same ? [] : [[tr(`${a[i]} of list 1`, `list 1 ka ${a[i]}`), null, 'a'], [tr(`${b[j]} of list 2`, `list 2 ka ${b[j]}`), null, 'b']], ...(same ? {} : { p: one ? 0 : 1 }), t: tr(`${q.v} from list ${one ? 1 : 2} comes next`, `List ${one ? 1 : 2} ka ${q.v} agla`), m: same ? tr('Equal: either is fine. We take list 1.', 'Barabar: koi bhi chalega. List 1 lete hain.') : tr('Only one arrow changes: tail.next. The node itself does not move in memory.', 'Sirf ek arrow badla: tail.next. Node memory mein wahin rehta hai.') });
+      out.push(q); if (one) i++; else j++;
+    }
+    const rest = all.filter((q) => !out.includes(q));
+    if (rest.length) { const l = rest[0].l; S.push({ s: scene({ f1: rest[0], f2: rest[0], pick: rest[0], start: true }), v: { 'nodes left': rest.length }, l: 'rest', c: 'p', ...(rest.length > 1 ? Guess(1, rest.length, 0) : { ch: [] }), q: tr(`${rest.length} nodes are left. How many arrows must change?`, `${rest.length} nodes bache. Kitne arrows badalne honge?`), t: tr(`List ${2 - l} is empty: hang on the rest`, `List ${2 - l} khaali: baaki jod do`), m: rest.length > 1 ? tr('One arrow is enough. The others already point to the right nodes.', 'Ek arrow kaafi. Baaki pehle se sahi nodes par hain.') : tr('One node is left, one arrow.', 'Ek node bacha, ek arrow.') }); out.push(...rest); }
+    i = m; j = n;
+    S.push({ s: scene({ end: true }), v: { answer: `[${out.map((q) => q.v).join(', ')}]` }, l: 'done', c: 'g', t: out.length ? tr('One sorted list', 'Ek sorted list') : tr('Two empty lists give an empty list', 'Do khaali lists se khaali list'), m: tr('We return the node behind the dummy.', 'Dummy ke baad wala node return karte hain.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Collect all, sort, build again', 'Sab jama, sort, phir banao'), big: 'O(n · log n)', grow: (n) => n * Math.log2(n + 1) + 2 * n, count: ({ a, b }) => { const n = a.length + b.length; return Math.ceil(n * Math.log2(n + 1)) + 2 * n + 1; } },
+  fast: { name: tr('Zip them together', 'Zip ki tarah jodo'), big: 'O(n)', grow: (n) => n, count: ({ a, b }) => a.length + b.length },
+  why: tr('n counts the nodes of both lists. Each comparison puts one node into its final place.', 'n dono lists ke nodes. Har comparison ek node ko final jagah deta hai.'),
+});
+</script>
+</body>
+</html>

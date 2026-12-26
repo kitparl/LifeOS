@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Valid Subarrays · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Valid Subarrays', time: 'O(n)', space: 'O(n)',
+  problem: tr('Count all pieces in which the first number is not bigger than any other in the piece.', 'Un sab tukdon ko gino jinme pehla number baaki kisi se bada nahi hai.'),
+  idea: {
+    title: tr('Leaders who survive', 'Leaders jo bachte hain'),
+    story: tr('Each number wants to lead a piece that begins with it. It stays a leader as long as nobody smaller comes. When a new number arrives, all bigger leaders fall at once, for ever. Then the new number becomes a leader, too. How many pieces end exactly here? One for each leader that is still standing. So at each place just add the number of leaders.', 'Har number ek tukde ka leader banna chahta hai jo usi se shuru ho. Tab tak leader hai jab tak usse chhota na aaye. Naya number aata hai to saare bade leaders ek saath girte hain, hamesha ke liye. Phir naya bhi leader ban jata hai. Kitne tukde exactly yahan khatam hote hain? Har bache leader ke liye ek. To har jagah leaders ki ginti jodo.'),
+    map: [[tr('Leaders still standing', 'Bache hue leaders'), '<b class="ta">stack</b>'], [tr('Bigger than the new one', 'Naye se bade'), tr('<b class="tr">pop: they fall</b>', '<b class="tr">pop: gir gaye</b>')], [tr('Pieces that end here', 'Yahan khatam tukde'), '<b class="tg">stack.size()</b>']],
+    trick: tr('Count the pieces by their <b>end</b>, not by their start. Then the answer is just the size of the stack.', 'Tukdon ko <b>end</b> se gino, start se nahi. Phir answer bas stack ki size hai.'),
+    when: [tr('Count pieces, not list them', 'Tukde ginna, likhna nahi'), tr('A rule about the first number', 'Pehle number ka rule'), tr('Next smaller element', 'Agla chhota element')],
+    trap: tr('popping <b>equal</b> numbers. "Not larger" allows equal ones, so they stay leaders.', '<b>barabar</b> numbers ko pop karna. "Bada nahi" mein barabar chalta hai, woh leader rehte hain.'),
+  },
+  legend: [['a', tr('Leader', 'Leader')], ['y', tr('New number', 'Naya number')], ['r', tr('Falls', 'Girta hai')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('How many leaders stand after this number (with itself)?', 'Is number ke baad kitne leaders khade hain (yeh khud bhi)?'),
+  inputs: [{ key: 'nums', label: tr('Numbers (1 to 10)', 'Numbers (1 se 10)'), value: '1, 4, 2, 5, 3, 3, 0, 2' }],
+  parse: (r) => ({ a: ints(r.nums, 'nums', 1, 10, 0, 100000) }),
+  random: () => ({ nums: randList(rand(6, 9), 0, 9).join(', ') }),
+  cam: { yaw: -.1, pitch: .38 }, pace: 2200,
+  code: `
+int validSubarrays(int[] nums) {
+    Deque<Integer> stack = new ArrayDeque<>(); //@init
+    int count = 0;                             //@init
+    for (int x : nums) {
+        while (!stack.isEmpty() && stack.peek() > x) //@fall
+            stack.pop();                       //@fall
+        stack.push(x);                         //@add
+        count += stack.size();                 //@add
+    }
+    return count;                              //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, st = [], dead = new Set(), g = fit(n, 9, 1.2), x = (i) => -1.2 + X(i, n, g), add = []; let count = 0;
+    const scene = (now, out = [], keep = []) => [
+      ...Bars('b', a, (_, i) => [i === now ? 'y' : st.includes(i) ? 'a' : 'n', { o: dead.has(i) || (now != null && i > now) ? .35 : 1, ...(out.includes(i) ? { told: 'r' } : {}) }], { x: -1.2, width: 9 }),
+      ...keep.map((i, k) => Box(`k${i}`, (x(i) + x(now)) / 2, 0, 1.6 + k * .32, null, 'g', { w: x(now) - x(i) + g - .2, h: .1, d: .2, tell: true, note: true })), ...add.map((v, i) => Text(`+${i}`, x(i), .75 + (a[i] / Math.max(1, ...a)) * 2.3, 0, `+${v}`, 'g', { size: .36 })),
+      ...Pile('p', 'LEADERS', st.map((i) => [`s${i}`, a[i], 'a', out.includes(i) ? { told: 'r' } : {}]), { x: 5.2, z: 0, most: 6 }), Text('sum', 5.2, 0, 2.3, `COUNT ${count}`, 'g', { size: .4, w: 1.8 }),
+    ];
+    S.push({ s: scene(), v: { count }, l: 'init', c: 'n', t: tr('No leaders yet', 'Abhi koi leader nahi'), m: tr('Each number will try to lead a piece that starts with it.', 'Har number ek tukde ka leader banne ki koshish karega jo usi se shuru ho.') });
+    a.forEach((v, i) => {
+      const keep = st.filter((k) => a[k] <= v), out = st.filter((k) => a[k] > v), size = keep.length + 1;
+      S.push({ s: scene(i, out, [...keep, i]), v: { x: v, leaders: size, count: count + size }, e: `${count} + ${chip(size, 'a')} = ${chip(count + size, 'g')}`, l: out.length ? ['fall', 'add'] : 'add', c: out.length ? 'r' : 'a', ...Guess(size, st.length + 1, out.length || 1), t: out.length ? tr(`${v} brings down ${out.length} leader${out.length > 1 ? 's' : ''}`, `${v} ne ${out.length} leader giraye`) : tr(`${v} brings nobody down`, `${v} ne kisi ko nahi giraya`), m: size === 1 ? tr(`Only ${v} itself stands. One piece ends here: ${v} alone.`, `Sirf ${v} khud khada hai. Yahan ek tukda khatam: akela ${v}.`) : tr(`${size} leaders stand, so ${size} pieces end at this place. The green lines show them.`, `${size} leaders khade hain, isliye ${size} tukde yahan khatam hote hain. Hari lines unhe dikhati hain.`) });
+      out.forEach((k) => { dead.add(k); st.pop(); }); st.push(i); add.push(size); count += size;
+    });
+    S.push({ s: scene(), v: { answer: count }, l: 'done', c: 'g', t: tr(`${count} pieces`, `${count} tukde`), m: tr(`${add.join(' + ')} = ${count}. Each piece was counted at its last number.`, `${add.join(' + ')} = ${count}. Har tukda apne aakhri number par gina gaya.`) });
+    return S;
+  },
+  unit: tr('comparisons', 'comparisons'),
+  slow: { name: tr('Try each start', 'Har start try karo'), big: 'O(n²)', grow: (n) => n * n / 2, count({ a }) { let k = 0; a.forEach((v, i) => { for (let j = i; j < a.length; j++) { k++; if (a[j] < v) break; } }); return k; } },
+  fast: { name: tr('Pile of leaders', 'Leaders ki pile'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('Each number becomes a leader once and falls at most once.', 'Har number ek baar leader banta hai aur zyada se zyada ek baar girta hai.'),
+});
+</script>
+</body>
+</html>

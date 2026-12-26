@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Operations to Write the Letter Y on a Grid · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Operations to Write the Letter Y on a Grid', time: 'O(n²)', space: 'O(1)',
+  problem: tr('Change as few cells as possible, so that the Y has one value and everything else has one other value.', 'Kam se kam cells badlo taaki Y ki ek value ho aur baaki sab ki ek doosri value.'),
+  idea: {
+    title: tr('Paint a Y with three colours', 'Teen rang se Y'),
+    story: tr('There are only three colours: 0, 1 and 2. The Y gets one of them, the background gets another one. That is only 3 · 2 = 6 plans! So do not think long, try them all. For that you count once: how many cells of each colour are in the Y, and how many are outside. For a plan, all cells that have the right colour already stay. The rest must be repainted.', 'Sirf teen rang: 0, 1 aur 2. Y ko ek, background ko doosra. Yaani sirf 3 · 2 = 6 plans! To zyada mat socho, sab try karo. Iske liye ek baar gino: Y mein har rang ke kitne cells, bahar kitne. Plan mein jo cells pehle se sahi rang ke hain woh rehte hain. Baaki ko rangna hai.'),
+    map: [[tr('Colours in the Y', 'Y ke rang'), '<b class="ta">in[0..2]</b>'], [tr('Colours outside', 'Bahar ke rang'), '<b class="tb">out[0..2]</b>'], [tr('Cost of a plan', 'Plan ka kharcha'), '<b class="tg">n² − in[y] − out[b]</b>']],
+    trick: tr('When there are only <b>a few plans</b>, trying all of them is the clever way.', 'Jab sirf <b>kuch hi plans</b> hon, sab try karna hi smart hai.'),
+    when: [tr('Few values, fixed areas', 'Kam values, fixed areas'), tr('Count what may stay', 'Jo reh sakta hai use gino')],
+    trap: tr('the Y and the background need <b>different</b> values.', 'Y aur background ki values <b>alag</b> honi chahiye.'),
+  },
+  legend: [['a', tr('In the Y', 'Y mein')], ['b', tr('Outside', 'Bahar')], ['r', tr('Repaint', 'Rangna')]],
+  badge: (i) => ['CELLS', i.a.length ** 2],
+  ask: tr('How many cells must be repainted?', 'Kitne cells rangne hain?'),
+  inputs: [{ key: 'grid', label: tr('Grid of 0, 1, 2 with odd size (3, 5 or 7)', '0, 1, 2 ka grid, odd size (3, 5 ya 7)'), value: '0 1 0 1 0, 2 1 0 1 2, 2 2 2 0 1, 2 2 2 2 2, 2 1 2 2 2', wide: true }],
+  parse(r) { const a = table(r.grid, 'Grid', 7, 7, 0, 2); if (a.length !== a[0].length || a.length % 2 === 0 || a.length < 3) throw bad('Use a square with 3, 5 or 7 rows.', '3, 5 ya 7 rows ka square.'); return { a }; },
+  random() { const n = [3, 5][rand(0, 1)], c = shuffle([0, 1, 2]), m = (n - 1) / 2; return { grid: times(n, (r) => times(n, (q) => (Math.random() < .25 ? rand(0, 2) : (r <= m && (q === r || q === n - 1 - r)) || (r > m && q === m) ? c[0] : c[1])).join(' ')).join(', ') }; },
+  cam: { yaw: -.1, pitch: .85 }, pace: 2500,
+  code: `
+int minimumOperationsToWriteY(int[][] grid) {
+    int n = grid.length, mid = n / 2;            //@init
+    int[] in = new int[3], out = new int[3];     //@init
+    for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++) {
+            boolean y = r <= mid                 //@shape
+                ? c == r || c == n - 1 - r       //@shape
+                : c == mid;                      //@shape
+            (y ? in : out)[grid[r][c]]++;        //@count
+        }
+    int best = n * n;                            //@plan
+    for (int y = 0; y < 3; y++)                  //@plan
+        for (int b = 0; b < 3; b++)              //@plan
+            if (y != b)                          //@plan
+                best = Math.min(best, n * n - in[y] - out[b]); //@plan
+    return best;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, mid = (n - 1) / 2, size = Math.min(1.1, 5 / n), B = Board(n, n, { size, x: -2 }), inY = (r, c) => (r <= mid ? c === r || c === n - 1 - r : c === mid), I = [0, 0, 0], O = [0, 0, 0]; a.forEach((x, r) => x.forEach((v, c) => (inY(r, c) ? I : O)[v]++)); let best = n * n, plan = null;
+    const scene = (y, b, end) => [
+      ...B.cells((r, c) => { const yy = inY(r, c), want = yy ? y : b, bad2 = y !== undefined && a[r][c] !== want; return [end ? want : a[r][c], end ? (yy ? 'a' : 'b') : yy ? 'a' : 'b', { h: yy ? .42 : .12, o: yy ? 1 : .7, ...(bad2 && !end ? { told: 'r' } : {}) }]; }),
+      ...times(3).flatMap((v) => [Box(`i${v}`, 2.9 + v * .95, 0, -.9, I[v], 'a', { w: .8, d: .8, h: .25, note: true, ...(y === v ? { h: .45 } : { o: y === undefined ? 1 : .5 }) }), Box(`o${v}`, 2.9 + v * .95, 0, .6, O[v], 'b', { w: .8, d: .8, h: .25, note: true, ...(b === v ? { h: .45 } : { o: b === undefined ? 1 : .5 }) }), Text(`h${v}`, 2.9 + v * .95, .1, -1.8, v, 'm', { size: .45, w: .5 })]), Text('ti', 3.85, .05, -.15, 'IN Y', 'a', { size: .3, w: 1 }), Text('to', 3.85, .05, 1.35, 'OUTSIDE', 'b', { size: .3, w: 1.6 }), Text('b', 3.85, .05, 2.2, best < n * n || plan ? `BEST ${best}` : 'BEST –', 'g', { size: .4, w: 1.6 }),
+    ];
+    S.push({ s: scene(), v: { inY: I.reduce((p, q) => p + q), outside: O.reduce((p, q) => p + q) }, l: ['init', 'shape'], c: 'n', t: tr('The high cells form the Y', 'Unche cells se Y banta hai'), m: tr('Two arms from the top corners to the middle, then straight down.', 'Upar ke corners se beech tak do haath, phir seedha neeche.') });
+    S.push({ s: scene(), v: { in: I.join(' '), out: O.join(' ') }, l: 'count', c: 'a', ch: [], t: tr('Count the colours once', 'Rang ek baar gino'), m: tr(`In the Y: ${I.map((k, v) => `${k}× ${v}`).join(', ')}. Outside: ${O.map((k, v) => `${k}× ${v}`).join(', ')}.`, `Y mein: ${I.map((k, v) => `${k}× ${v}`).join(', ')}. Bahar: ${O.map((k, v) => `${k}× ${v}`).join(', ')}.`) });
+    for (let y = 0; y < 3; y++) for (let b = 0; b < 3; b++) if (y !== b) { const k = n * n - I[y] - O[b], more = k < best || !plan; const s = scene(y, b); if (more) { best = k; plan = [y, b]; } S.push({ s, v: { Y: y, outside: b, best }, e: `${chip(n * n, 'n')} − ${chip(I[y], 'a')} − ${chip(O[b], 'b')} = ${chip(k, 'g')}`, l: 'plan', c: more ? 'g' : 'n', ...Pick(k, n * n - k, k + 1), t: tr(`Y = ${y}, outside = ${b}: ${k}`, `Y = ${y}, bahar = ${b}: ${k}`), m: more ? tr('That is the best plan so far.', 'Ab tak ka best plan.') : tr(`Not better than ${best}.`, `${best} se behtar nahi.`) }); }
+    S.push({ s: scene(...plan, true), v: { answer: best }, l: 'done', c: 'g', t: tr(`Repaint ${best} cell${best === 1 ? '' : 's'}`, `${best} cells rango`), m: tr(`The Y gets ${plan[0]}, everything else ${plan[1]}.`, `Y ko ${plan[0]}, baaki sab ko ${plan[1]}.`) });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Count anew for each plan', 'Har plan par dobara gino'), big: 'O(6 · n²)', grow: (n) => 6 * n * n, count: ({ a }) => 6 * a.length ** 2 },
+  fast: { name: tr('Count once', 'Ek baar gino'), big: 'O(n²)', grow: (n) => n * n + 6, count: ({ a }) => a.length ** 2 + 6 },
+  why: tr('Both are n², but the second one looks at the grid only once.', 'Dono n², par doosra grid ek hi baar dekhta hai.'),
+});
+</script>
+</body>
+</html>

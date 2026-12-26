@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Unsorted Continuous Subarray · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Unsorted Continuous Subarray', time: 'O(n)', space: 'O(1)',
+  problem: tr('Sort only one piece, so that the whole list is sorted. How short can this piece be?', 'Sirf ek tukda sort karo taaki poori list sorted ho. Tukda kitna chhota ho sakta hai?'),
+  idea: {
+    title: tr('Who stands behind someone taller?', 'Kaun kisi lambe ke peeche hai?'),
+    story: tr('People stand in a row and should be ordered by height. Walk from left to right and remember the tallest so far. Whoever is smaller than him stands wrong, he must be moved. The last such person marks the right end of the piece. Then walk from right to left and remember the smallest so far. Whoever is taller stands wrong too, and the last one you meet marks the left end.', 'Log line mein hain, height ke order mein hone chahiye. Left se right chalo aur ab tak ka sabse lamba yaad rakho. Jo usse chhota hai woh galat khada hai. Aisa aakhri insaan tukde ka right end hai. Phir right se left chalo aur sabse chhota yaad rakho. Jo usse lamba hai woh bhi galat, aur aakhri milne wala left end hai.'),
+    map: [[tr('From the left', 'Left se'), '<b class="ta">a[i] &lt; max → end = i</b>'], [tr('From the right', 'Right se'), '<b class="tb">a[i] &gt; min → start = i</b>'], [tr('Length', 'Length'), '<b class="tg">end − start + 1</b>']],
+    trick: tr('No sorting. You only need the <b>last wrong one</b> from each side.', 'Sorting nahi. Har side se sirf <b>aakhri galat</b> chahiye.'),
+    when: [tr('Which part is out of order?', 'Kaunsa hissa order mein nahi?'), tr('Max from the left, min from the right', 'Left se max, right se min')],
+    trap: tr('comparing only <b>neighbours</b>. In 1, 3, 2, 2 the last 2 is wrong too.', 'sirf <b>padosi</b> compare karna. 1, 3, 2, 2 mein aakhri 2 bhi galat hai.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['r', tr('Stands wrong', 'Galat khada')], ['g', tr('Piece to sort', 'Sort wala tukda')]],
+  badge: (i) => ['NUMBERS', i.a.length],
+  ask: tr('Does this one stand wrong?', 'Kya yeh galat khada hai?'),
+  choices: [['Fine', '', 'g'], ['Wrong', '', 'r']],
+  inputs: [{ key: 'nums', label: tr('Numbers (up to 10, −99 to 99)', 'Numbers (10 tak, −99 se 99)'), value: '2, 6, 4, 8, 10, 9, 15' }],
+  parse: (r) => ({ a: ints(r.nums, 'Numbers', 1, 10, -99, 99) }),
+  random() { const a = shuffle(times(20, (i) => i + 1)).slice(0, 8).sort((x, y) => x - y), i = rand(1, 3), j = rand(4, 6); [a[i], a[j]] = [a[j], a[i]]; return { nums: a.join(', ') }; },
+  cam: { yaw: -.1, pitch: .3 }, pace: 1900,
+  code: `
+int findUnsortedSubarray(int[] nums) {
+    int n = nums.length, start = 0, end = -1;    //@init
+    int max = nums[0], min = nums[n - 1];        //@init
+    for (int i = 0; i < n; i++) {                //@left
+        max = Math.max(max, nums[i]);            //@left
+        if (nums[i] < max) end = i;              //@end
+    }
+    for (int i = n - 1; i >= 0; i--) {           //@right
+        min = Math.min(min, nums[i]);            //@right
+        if (nums[i] > min) start = i;            //@start
+    }
+    return end - start + 1;                      //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = fit(n, 11.2, 1.25), lo = Math.min(...a), hi = Math.max(...a), H = (v) => .55 + ((v - lo) / Math.max(1, hi - lo)) * 2.2, wrong = new Set(); let start = 0, end = -1;
+    const scene = (i, ref, dir, fin) => [
+      ...a.map((v, j) => Box(`a${j}`, X(j, n, g), 0, 0, v, fin && j >= start && j <= end ? 'g' : j === i ? 'y' : wrong.has(j) ? 'r' : 'n', { w: g - .18, h: H(v), d: .85, top: false, ...(j === i ? { told: (dir > 0 ? v < ref : v > ref) ? 'r' : 'g' } : {}) })),
+      ref !== undefined && Link('line', [X(dir > 0 ? 0 : n - 1, n, g) - dir * .7, H(ref), .5], [X(i, n, g) + dir * .5, H(ref), .5], dir > 0 ? 'a' : 'b', { line: true, dash: true }), ref !== undefined && Text('lt', X(dir > 0 ? 0 : n - 1, n, g) - dir * 1.25, H(ref) - .1, .5, `${dir > 0 ? 'MAX' : 'MIN'} ${ref}`, dir > 0 ? 'a' : 'b', { size: .32, w: 1.1 }),
+      end >= 0 && Text('e', X(end, n, g), 0, 1.3, 'END', 'a', { size: .34, w: .9 }), (dir < 0 || fin) && wrong.has(start) && Text('s', X(start, n, g), 0, end === start ? 1.8 : 1.3, 'START', 'b', { size: .34, w: 1.1 }),
+    ];
+    S.push({ s: scene(), v: { numbers: n }, l: 'init', c: 'n', t: tr('The heights should only go up', 'Heights sirf badhni chahiye'), m: tr('First from left to right with the largest so far.', 'Pehle left se right, ab tak ke sabse bade ke saath.') });
+    let mx = a[0]; for (let i = 1; i < n; i++) { mx = Math.max(mx, a[i]); const w = a[i] < mx; S.push({ s: scene(i, mx, 1), v: { i, max: mx, end: w ? i : end }, l: w ? ['left', 'end'] : 'left', c: w ? 'r' : 'g', p: w ? 1 : 0, t: w ? tr(`${a[i]} is behind ${mx}: wrong`, `${a[i]} ${mx} ke peeche: galat`) : tr(`${a[i]} is fine`, `${a[i]} theek hai`), m: w ? tr(`The piece must reach at least to place ${i}.`, `Tukda kam se kam jagah ${i} tak jayega.`) : tr('Nobody before it is larger.', 'Pehle koi bada nahi.') }); if (w) { end = i; wrong.add(i); } }
+    if (end >= 0) { wrong.clear(); wrong.add(end); let mn = a[n - 1]; for (let i = n - 2; i >= 0; i--) { mn = Math.min(mn, a[i]); const w = a[i] > mn, m0 = mn; S.push({ s: scene(i, m0, -1), v: { i, min: m0, start: w ? i : '…' }, l: w ? ['right', 'start'] : 'right', c: w ? 'r' : 'g', p: w ? 1 : 0, t: w ? tr(`${a[i]} is before ${m0}: wrong`, `${a[i]} ${m0} se pehle: galat`) : tr(`${a[i]} is fine from the right`, `Right se ${a[i]} theek`), m: w ? tr(`The piece must start at place ${i} or earlier.`, `Tukda jagah ${i} ya usse pehle shuru.`) : tr('Nobody behind it is smaller.', 'Baad mein koi chhota nahi.') }); if (w) { start = i; wrong.add(i); } } }
+    const ans = end < 0 ? 0 : end - start + 1; if (end < 0) end = -1; S.push({ s: scene(undefined, undefined, 0, true), v: { answer: ans }, l: 'done', c: 'g', t: ans ? tr(`Sort places ${start} to ${end}: length ${ans}`, `Jagah ${start} se ${end} sort: length ${ans}`) : tr('It is sorted already: 0', 'Pehle se sorted hai: 0'), m: ans ? tr('Everything before and after stays where it is.', 'Pehle aur baad ka sab wahin rehta hai.') : tr('Nobody stood behind a larger one.', 'Koi bade ke peeche nahi tha.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Sort a copy and compare', 'Copy sort karke compare'), big: 'O(n log n)', grow: (n) => n * Math.log2(n + 1), count: ({ a }) => Math.round(a.length * Math.log2(a.length + 1) + a.length) },
+  fast: { name: tr('One walk from each side', 'Har side se ek walk'), big: 'O(n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.length },
+  why: tr('And no copy is needed.', 'Aur copy bhi nahi chahiye.'),
+});
+</script>
+</body>
+</html>

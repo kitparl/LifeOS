@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spiral Matrix II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Spiral Matrix II', time: 'O(n²)', space: 'O(1) extra',
+  problem: tr('Fill an n × n matrix with 1, 2, 3, … in a spiral, from the outside to the inside.', 'n × n matrix ko 1, 2, 3, … se spiral mein bharo, bahar se andar.'),
+  idea: {
+    title: tr('A snail that bumps its nose', 'Ghongha jo takrata hai'),
+    story: tr('A snail crawls over the tiles and leaves a number on each one. It knows only one rule: go straight on. If there is a wall in front of it, or a tile that already has a number, turn right. That is all. The snail has no plan of the spiral, and still it draws one, because its own trail becomes the next wall.', 'Ek ghongha tiles par chalta hai aur har tile par number chhodta hai. Use sirf ek rule pata hai: seedha chalo. Saamne deewar ho, ya aisi tile jisme number hai, to right mudo. Bas. Ghonghe ke paas spiral ka plan nahi hai, phir bhi spiral banta hai, kyunki uska apna rasta agli deewar ban jata hai.'),
+    map: [[tr('Direction of the snail', 'Ghonghe ki disha'), '<b class="ta">dr, dc</b>'], [tr('Tile in front of its nose', 'Naak ke saamne ki tile'), '<b class="ty">grid[r + dr][c + dc]</b>'], [tr('Turn right', 'Right mudo'), '<b class="tp">(dr, dc) → (dc, -dr)</b>']],
+    trick: tr('A 0 means "still empty". So the matrix itself <b>remembers where we were</b>.', '0 matlab "abhi khaali". Isliye matrix khud <b>yaad rakhti hai hum kahan the</b>.'),
+    when: [tr('A path that turns at obstacles', 'Rasta jo rukawat par mude'), tr('Fill a grid along a path', 'Raste par chalte grid bharna'), tr('One simple rule is enough', 'Ek simple rule kaafi hai')],
+    trap: tr('testing the tile before testing the <b>border</b>. Look first whether the next place exists at all.', '<b>border</b> se pehle tile check karna. Pehle dekho agli jagah hai bhi ya nahi.'),
+  },
+  legend: [['y', tr('Snail', 'Ghongha')], ['g', tr('New numbers', 'Naye numbers')], ['a', tr('Trail', 'Purana rasta')], ['r', tr('Bump', 'Takkar')]],
+  badge: (i) => ['N', i.n],
+  ask: tr('How many tiles does the snail write before it bumps?', 'Takrane se pehle ghongha kitni tiles likhta hai?'),
+  inputs: [{ key: 'n', label: tr('Size n (1 to 6)', 'Size n (1 se 6)'), value: '4' }],
+  parse: (r) => ({ n: int(r.n, 'n', 1, 6) }),
+  random: () => ({ n: String(rand(3, 6)) }),
+  cam: { yaw: -.08, pitch: .84 }, pace: 2300,
+  code: `
+int[][] generateMatrix(int n) {
+    int[][] grid = new int[n][n];          //@init
+    int r = 0, c = 0, dr = 0, dc = 1;      //@init
+    for (int x = 1; x <= n * n; x++) {
+        grid[r][c] = x;                    //@run
+        int a = r + dr, b = c + dc;        //@run,bump
+        if (a < 0 || a == n || b < 0 || b == n //@bump
+                || grid[a][b] != 0) {      //@bump
+            int t = dr;    // turn right   //@bump
+            dr = dc;                       //@bump
+            dc = -t;                       //@bump
+        }
+        r += dr;                           //@run
+        c += dc;                           //@run
+    }
+    return grid;                           //@done
+}`,
+  run({ n }) {
+    const S = [], g = times(n, () => times(n, () => 0)), Z = 1.12, B = Board(n, n, { size: Z }), D = [[0, 1], [1, 0], [0, -1], [-1, 0]], words = [['right', 'right'], ['down', 'neeche'], ['left', 'left'], ['up', 'upar']]; let r = 0, c = 0, d = 0, x = 1;
+    const free = (a, b) => g[a]?.[b] === 0;
+    const scene = (run, bump) => {
+      const [dr, dc] = D[d], h = run?.[0], e = run?.at(-1);
+      return [
+        ...B.cells((a, b) => [g[a][b] || null, g[a][b] ? 'a' : 'n', { h: g[a][b] ? .24 : .12 }]),
+        ...(run ? run.map(([a, b], i) => B.box(`n${a}_${b}`, a, b, x + i, 'g', { y: .13, h: .2, tell: true })) : []),
+        h && Ball('snail', B.at(h[0], h[1])[0] - dc * .34, .55, B.at(h[0], h[1])[1] - dr * .34, null, 'y', { w: .36, note: true }), h && Link('nose', [B.at(h[0], h[1])[0] - dc * .34, .62, B.at(h[0], h[1])[1] - dr * .34], [B.at(h[0], h[1])[0] + dc * .62, .62, B.at(h[0], h[1])[1] + dr * .62], 'y'),
+        e && bump && Box('bump', B.at(e[0], e[1])[0] + dc * Z * .5, .1, B.at(e[0], e[1])[1] + dr * Z * .5, null, 'r', { w: dc ? .1 : .9, d: dr ? .1 : .9, h: .55, tell: true, note: true }),
+      ];
+    };
+    S.push({ s: scene([[0, 0]]), v: { x: 1, dir: '→' }, l: 'init', c: 'n', t: tr('The snail starts at the top left', 'Ghongha top left se shuru karta hai'), m: tr(`It looks to the right. ${n * n} tiles are empty.`, `Woh right dekh raha hai. ${n * n} tiles khaali hain.`) });
+    while (x <= n * n) {
+      const run = [[r, c]]; for (;;) { const [a, b] = run.at(-1), p = a + D[d][0], q = b + D[d][1]; if (!free(p, q)) break; run.push([p, q]); }
+      const to = x + run.length - 1, end = to === n * n, [a, b] = run.at(-1), wall = g[a + D[d][0]]?.[b + D[d][1]] === undefined;
+      S.push({ s: scene(run, !end), v: { from: x, to, dir: '→↓←↑'[d] }, l: end ? 'run' : ['run', 'bump'], c: end ? 'g' : 'r', ...Guess(run.length, run.length + 1, n), t: end ? tr(`${to} is the last one`, `${to} aakhri hai`) : tr(`Going ${words[d][0]}: ${run.length > 1 ? `${x} to ${to}` : x}, then bump`, `${words[d][1]}: ${run.length > 1 ? `${x} se ${to}` : x}, phir takkar`), m: end ? tr('Every tile has a number now, so the loop ends.', 'Ab har tile par number hai, isliye loop khatam.') : wall ? tr('The wall is in front of it. Turn right and go on.', 'Saamne deewar hai. Right mudo aur chalo.') : tr(`The tile in front has the number ${g[a + D[d][0]][b + D[d][1]]} already. Its own trail is the wall now.`, `Saamne ki tile par pehle se ${g[a + D[d][0]][b + D[d][1]]} hai. Ab uska apna rasta hi deewar hai.`) });
+      run.forEach(([p, q]) => { g[p][q] = x++; }); d = (d + 1) % 4; r = a + D[d][0]; c = b + D[d][1];
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(g) }, l: 'done', c: 'g', t: tr('The spiral is complete', 'Spiral poora ho gaya'), m: tr(`Numbers 1 to ${n * n}, and the snail knew only one rule.`, `1 se ${n * n} tak, aur ghonghe ko sirf ek rule pata tha.`) });
+    return S;
+  },
+  unit: tr('looks at tiles', 'tiles dekhi'),
+  slow: { name: tr('Search the next empty tile', 'Agli khaali tile dhoondo'), big: 'O(n⁴)', grow: (n) => n ** 4 / 2, count: ({ n }) => (n * n * (n * n + 1)) / 2 },
+  fast: { name: tr('Straight on, turn at a bump', 'Seedha, takkar par mudo'), big: 'O(n²)', grow: (n) => n * n, count: ({ n }) => n * n },
+  why: tr('The snail looks only at the one tile in front of it.', 'Ghongha sirf saamne ki ek tile dekhta hai.'),
+});
+</script>
+</body>
+</html>

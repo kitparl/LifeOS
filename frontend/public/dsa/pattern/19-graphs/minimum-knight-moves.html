@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Knight Moves · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Knight Moves', time: 'O(x · y)', space: 'O(x · y)',
+  problem: tr('A knight stands at 0, 0 on an endless board. How many jumps at least to x, y?', 'Ghoda endless board par 0, 0 par hai. x, y tak kam se kam kitne jumps?'),
+  idea: {
+    title: tr('A knight that splits itself', 'Ghoda jo khud ko baant leta hai'),
+    story: tr('At each jump the knight splits: a copy goes to all 8 squares it can reach. After one jump there are 8 knights, after two jumps they cover many more. Squares that had a knight before get no new one. The jump in which some knight lands on the goal is the answer. The board is a mirror, so we need only one corner of it.', 'Har jump par ghoda bat jata hai: ek copy un sab 8 squares par jati hai jahan ja sakta hai. Ek jump baad 8 ghode, do baad bahut zyada. Jahan pehle ghoda tha wahan naya nahi. Jis jump mein koi ghoda goal par aaye wahi answer. Board mirror jaisa hai, isliye bas ek corner chahiye.'),
+    map: [[tr('All knights now', 'Abhi ke saare ghode'), '<b class="ta">queue</b>'], [tr('Eight jumps', 'Aath jumps'), '<b class="ty">(±1, ±2), (±2, ±1)</b>'], [tr('Mirror the goal', 'Goal ko mirror karo'), '<b class="tp">|x|, |y|</b>']],
+    trick: tr('Use <b>|x| and |y|</b>, and allow only a small border below zero. The endless board gets small.', '<b>|x| aur |y|</b> use karo, aur zero se neeche sirf chhota border. Endless board chhota ho jata hai.'),
+    when: [tr('Fewest moves on a board', 'Board par kam se kam moves'), tr('The board has no end', 'Board ka ant nahi'), tr('Left and right look the same', 'Left aur right same dikhte hain')],
+    trap: tr('cutting the board at 0. To reach 1, 1 the knight must step <b>outside</b> for a moment.', 'board ko 0 par kaatna. 1, 1 tak jaane ke liye ghode ko thodi der <b>bahar</b> jana padta hai.'),
+  },
+  legend: [['y', tr('Knights now', 'Abhi ke ghode')], ['a', tr('Was there before', 'Pehle wahan tha')], ['p', tr('Goal', 'Goal')], ['g', tr('Shortest way', 'Sabse chhota raasta')]],
+  badge: (i) => ['GOAL', `${i.x}, ${i.y}`],
+  ask: tr('Does a knight land on the goal with this jump?', 'Kya is jump mein koi ghoda goal par aata hai?'),
+  choices: [['Yes', '', 'g'], ['Not yet', '', 'a']],
+  inputs: [{ key: 'x', label: tr('x (-6 to 6)', 'x (-6 se 6)'), value: '4' }, { key: 'y', label: tr('y (-6 to 6)', 'y (-6 se 6)'), value: '5' }],
+  parse: (r) => ({ x: int(r.x, 'x', -6, 6), y: int(r.y, 'y', -6, 6) }),
+  random: () => ({ x: String(rand(-6, 6)), y: String(rand(-6, 6)) }),
+  cam: { yaw: -.08, pitch: .9 }, pace: 2600,
+  code: `
+int minKnightMoves(int x, int y) {
+    x = Math.abs(x); y = Math.abs(y);            //@mirror
+    int[][] jump = {{1, 2}, {2, 1}, {-1, 2}, {2, -1},
+                    {1, -2}, {-2, 1}, {-1, -2}, {-2, -1}};
+    boolean[][] seen = new boolean[x + 5][y + 5]; // border of 2
+    Queue<int[]> queue = new ArrayDeque<>();
+    queue.add(new int[]{0, 0}); seen[2][2] = true; //@init
+    for (int moves = 0; ; moves++)
+        for (int k = queue.size(); k > 0; k--) { //@wave
+            int[] at = queue.poll();             //@wave
+            if (at[0] == x && at[1] == y) return moves; //@goal
+            for (int[] j : jump) {               //@wave
+                int a = at[0] + j[0], b = at[1] + j[1];
+                if (a < -2 || b < -2 || a > x + 2 || b > y + 2) continue;
+                if (seen[a + 2][b + 2]) continue; //@wave
+                seen[a + 2][b + 2] = true;       //@mark
+                queue.add(new int[]{a, b});      //@mark
+            }
+        }
+}`,
+  run({ x, y }) {
+    const S = [], X2 = Math.abs(x), Y2 = Math.abs(y), m = Y2 + 5, n = X2 + 5, size = Math.min(1, 8.6 / Math.max(m, n)), B = Board(m, n, { size }), id = (a, b) => `${m - 1 - (b + 2)}_${a + 2}`, J = [[1, 2], [2, 1], [-1, 2], [2, -1], [1, -2], [-2, 1], [-1, -2], [-2, -1]], at = { [id(0, 0)]: 0 }, from = {}, goal = id(X2, Y2); let level = [[0, 0]], k = 0;
+    const scene = (fresh = [], way) => [
+      ...B.cells((r, c) => { const q = `${r}_${c}`, on = way?.includes(q), out = c < 2 || r > m - 3; return [q in at ? at[q] : null, on ? 'g' : q === goal ? 'p' : fresh.includes(q) ? 'n' : q in at ? (at[q] === k && !way ? 'y' : 'a') : 'n', { h: .16, o: way && !on ? .4 : out ? .5 : 1, ...(fresh.includes(q) && q !== goal ? { told: 'y' } : {}) }]; }),
+      ...(way || []).slice(1).map((q, i) => Link(`w${i}`, `c${way[i]}`, `c${q}`, 'g', { bend: .7, flow: true })), ...fresh.filter((q) => k < 1 || q === goal).map((q) => Link(`j${q}`, `c${from[q]}`, `c${q}`, 'y', { bend: .7, flow: true, tell: true })),
+      Text('z', B.at(m - 3, 2)[0], .3, B.at(m - 3, 2)[1] + size, k || way ? '' : 'START', 'm', { size: .26 }), Text('jt', B.at(0, 0)[0] - 2, .1, 0, `JUMP ${k}`, 'y', { size: .44, w: 1.6 }),
+    ];
+    S.push({ s: scene(), v: { x: X2, y: Y2 }, l: ['mirror', 'init'], c: 'n', t: x < 0 || y < 0 ? tr(`Mirror the goal: ${X2}, ${Y2}`, `Goal ko mirror karo: ${X2}, ${Y2}`) : tr(`From 0, 0 to ${X2}, ${Y2}`, `0, 0 se ${X2}, ${Y2} tak`), m: tr('The board looks the same on all sides. The pale border is needed for short detours.', 'Board har taraf se same dikhta hai. Halka border chhote chakkar ke liye chahiye.') });
+    while (!(goal in at)) {
+      const fresh = [], pts = []; for (const [a, b] of level) for (const [p, q] of J) { const c = a + p, d = b + q; if (c < -2 || d < -2 || c > X2 + 2 || d > Y2 + 2) continue; const t = id(c, d); if (t in at || fresh.includes(t)) continue; fresh.push(t); pts.push([c, d]); from[t] = id(a, b); }
+      const hit = fresh.includes(goal);
+      S.push({ s: scene(fresh), v: { moves: k + 1, knights: fresh.length }, l: ['wave', 'mark'], c: hit ? 'g' : 'a', p: hit ? 0 : 1, t: hit ? tr(`Jump ${k + 1} lands on the goal`, `Jump ${k + 1} goal par aaya`) : tr(`Jump ${k + 1}: ${fresh.length} new squares, but not the goal`, `Jump ${k + 1}: ${fresh.length} naye squares, par goal nahi`), m: hit ? tr('The first knight that arrives has made the fewest jumps.', 'Jo ghoda pehle pahuncha usne sabse kam jumps kiye.') : tr('Each knight jumps on: two squares straight and one to the side.', 'Har ghoda aage kudta hai: do square seedha aur ek side mein.') });
+      k++; fresh.forEach((q) => { at[q] = k; }); level = pts;
+    }
+    const way = [goal]; while (from[way[0]]) way.unshift(from[way[0]]);
+    S.push({ s: scene([], way), v: { answer: k }, l: 'goal', c: 'g', t: tr(`${k} jump${k === 1 ? '' : 's'}`, `${k} jumps`), m: k ? tr('The green squares show one shortest way. The numbers grow by one with each jump.', 'Hare squares ek sabse chhota raasta dikhate hain. Har jump par number ek badhta hai.') : tr('The knight stands on the goal already.', 'Ghoda pehle se goal par hai.') });
+    return S;
+  },
+  unit: tr('squares visited', 'squares dekhe'),
+  slow: { name: tr('Try all rows of jumps', 'Jumps ke saare orders'), big: 'O(8ᵐ)', grow: (n) => 8 ** Math.min(n / 10, 60), count: (_, S) => 8 ** (S.length - 2) },
+  fast: { name: tr('Knights on all squares, once', 'Har square par ek baar ghoda'), big: 'O(x · y)', grow: (n) => 8 * n, count: ({ x, y }) => (Math.abs(x) + 5) * (Math.abs(y) + 5) },
+  why: tr('Each square gets one knight only. m would be the number of jumps.', 'Har square ko sirf ek ghoda milta hai. m jumps ki ginti hai.'),
+});
+</script>
+</body>
+</html>

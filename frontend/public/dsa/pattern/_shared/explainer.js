@@ -14,7 +14,7 @@ const Text = (id, x, y, z, t, c = 'm', o) => ({ k: 'text', id, x, y, z, w: 0, h:
 const Tile = (id, x, z, w, d, c = 'n', o) => ({ k: 'tile', id, x, y: -.04, z, w, h: 0, d, c, ...o });
 /**
  * Arrow from item a to item b. `bend` lifts it into an arc, `flow` sends a dot along it, `line` drops the head,
- * A box shows its text in front, or on top when it is flat or has `top: true`.
+ * A box shows its text in front, or on top when it is flat. `top: true` or `top: false` decides it.
  * Any item: `tell` hides it while a quiz question is open, because it shows the answer. `told` is a tone used only after that.
  */
 const Link = (id, a, b, c = 'm', o) => ({ k: 'link', id, a, b, c, x: 0, y: 0, z: 0, w: 0, h: 0, d: 0, bend: 0, flow: false, ...o });
@@ -114,6 +114,105 @@ function Answers(first, last, l, r, m, opts = {}) {
   const sum = parts.reduce((s, p) => s + p[3], 0), k = Math.min(1, width / sum); let x = (-sum * k) / 2;
   return [Tile('Atile', 0, z, sum * k + .2, .95, 'n', { t }), ...parts.map(([id, text, c, w, o]) => { x += w * k; return Box(id, x - (w * k) / 2, 0, z, text, c, { w: w * k - .12, h: .42, d: .6, ...o }); })];
 }
+/** The width of one place when n things share a row. */
+const fit = (n, width = 12.5, most = 1) => Math.min(most, width / n);
+/** A text (or list) as a row of flat boxes that shrink to fit. draw(v, i) gives [tone, options, text], or null when the box is somewhere else now; its seat stays. */
+function Chars(id, text, draw, opts = {}) {
+  const { z = 2.1, gap = fit(text.length), idx = false, h = .5, top } = opts, n = text.length;
+  return [...text].flatMap((v, i) => {
+    const look = draw(v, i), x = X(i, n, gap);
+    return [Tile(`${id}s${i}`, x, z, gap - .08, .86), look && Box(`${id}${i}`, x, 0, z, look[2] ?? v, look[0], { w: gap - .16, h, d: .62, top, ...look[1] }), idx && Text(`${id}#${i}`, x, 0, z + .75, i, 'm', { size: .28 })];
+  });
+}
+/** A stack that stands upright. items from the bottom to the top: [id, text, tone, options]. opts: x, z, w, most: how many it ever holds (then its parts keep their height). */
+function Pile(id, title, items, opts = {}) {
+  const { x = 0, z = -.6, w = 1.3, most = 6 } = opts, h = Math.min(.56, 3.3 / Math.max(most, items.length));
+  return [Tile(`${id}T`, x, z, w + .3, 1.15, 'n', { t: title }), ...items.map(([key, t, c = 'a', o], i) => Box(key, x, i * h, z, t, c, { w, d: .8, h: h - .06, top: false, ...o }))];
+}
+/** A queue on the floor: the first one stands left, next to the title. items from the first to the last: [id, text, tone, options]. opts: x of the middle, z, w, most: how many places it shows, top: true when seen from above. */
+function Queue(id, title, items, opts = {}) {
+  const { x = 0, z = 2.1, w = .9, most = 6, top = false } = opts, n = Math.max(most, items.length), g = fit(n, most * (w + .1), w + .1);
+  return [Tile(`${id}T`, x, z, n * g + .2, .95, 'n'), Text(`${id}N`, x - (n * g) / 2 - .75, .1, z, title, 'm', { size: .3, w: 1.1 }), ...items.map(([key, t, c = 'a', o], i) => Box(key, x + X(i, n, g), 0, z, t, c, { w: g - .12, h: .42, d: .66, top, note: true, ...o }))];
+}
+/**
+ * A hash map as a row of drawers: the key on top, the value below. entries: [key, value, tone, options], options.key: more options of the key alone.
+ * opts: x of the middle, z, w of a drawer, most: how many places it shows.
+ */
+function Dict(id, title, entries, opts = {}) {
+  const { x = 0, z = 2, w = 1.1, most = 6 } = opts, n = Math.max(most, entries.length), g = fit(n, most * w, w), look = { w: g - .12, d: .6, top: false, note: true };
+  return [Tile(`${id}T`, x, z, n * g + .15, .95, 'n'), Text(`${id}N`, x - (n * g) / 2 - .3 - title.length * .1, .3, z, title, 'm', { size: .3, w: title.length * .2 }), ...entries.flatMap(([k, v, c = 'a', { key, ...o } = {}], i) => [Box(`${id}v${k}`, x + X(i, n, g), 0, z, v, c, { ...look, h: .46, ...o }), Box(`${id}k${k}`, x + X(i, n, g), .5, z, k, 'n', { ...look, h: .4, o: o.o ?? 1, tell: o.tell, ...key })])];
+}
+/** Numbers as a row of towers. draw(v, i) gives [tone, options], or null for no tower. opts: x and z of the middle, width, high: the tallest one, idx: place numbers in front. */
+function Bars(id, values, draw, opts = {}) {
+  const { x = 0, z = 0, width = 11, high = 2.3, idx = true } = opts, n = values.length, gap = fit(n, width, 1.2), top = Math.max(1, ...values);
+  return values.flatMap((v, i) => { const look = draw(v, i), px = x + X(i, n, gap); return [look && Box(`${id}${i}`, px, 0, z, v, look[0], { w: gap - .16, h: .5 + (Math.max(0, v) / top) * high, d: .8, ...look[1] }), idx && Text(`${id}#${i}`, px, 0, z + .75, i, 'm', { size: .3 })]; });
+}
+/**
+ * How often each key occurs: a labelled place per key, with one block on it for each time. counts: Map of key to number.
+ * draw(key, j) gives [tone, options] of block j, and of the label when j is -1. opts: x, y, z, gap, high: of the tallest tower, most: the largest number it ever holds.
+ */
+function Tally(id, counts, draw, opts = {}) {
+  const keys = [...counts.keys()], { x = 0, y = 0, z = 0, gap = fit(keys.length, 10.5, 1), high = 1.7, most = Math.max(1, ...counts.values()) } = opts, h = Math.min(.42, high / most);
+  return keys.flatMap((k, i) => [-1, ...times(counts.get(k))].map((j) => { const [tone, o] = draw(k, j), px = x + X(i, keys.length, gap); return j < 0 ? Box(`${id}k${k}`, px, y, z, k, tone, { w: gap - .12, h: .5, d: .6, top: false, note: true, ...o }) : Box(`${id}${k}_${j}`, px, y + .54 + j * h, z, '', tone, { w: (gap - .12) * .8, h: h - .06, d: .5, note: true, ...o }); }));
+}
+/** The bits of a number from 0 on, the highest one first. */
+const bitsOf = (v, width) => Array.from({ length: width }, (_, i) => Math.floor(v / 2 ** (width - 1 - i)) % 2);
+/**
+ * Digits as a row of small boxes that end on the right, so that rows of different length stand digit below digit. The box p places from the right has
+ * the id `${id}${p}`. opts: width: number of places, tone, draw(p, v): more options of a box, or null to hide it, x, y, z, gap, label: text on the
+ * left, worth(p): text above a place.
+ */
+function Digits(id, digits, opts = {}) {
+  const { width = digits.length, tone = 'a', draw = () => ({}), x = 0, y = 0, z = 0, gap = fit(width, 8, 1.05), label, worth } = opts, at = (p) => x + X(width - 1 - p, width, gap), n = digits.length;
+  return [
+    label != null && Text(`${id}t`, x - (width * gap) / 2 - .35 - String(label).length * .1, y + .2, z, label, tone, { size: .36, w: String(label).length * .2 }),
+    ...digits.map((v, i) => { const p = n - 1 - i, look = draw(p, v); return look && Box(`${id}${p}`, at(p), y, z, v, tone, { w: gap - .14, h: .6, d: .5, top: false, ...look }); }),
+    ...(worth ? times(width, (p) => Text(`${id}w${p}`, at(p), y + .95, z, worth(p), 'm', { size: .28 })) : []),
+  ];
+}
+/** A number as a row of switches, ones in colour. The switch worth 2^p has the id `${id}${p}`. opts as in Digits, worth: true writes 1, 2, 4… above. */
+const Bits = (id, value, width, opts = {}) => Digits(id, bitsOf(value, width), { ...opts, width, worth: opts.worth && ((p) => 2 ** p), draw: (p, b) => { const o = opts.draw ? opts.draw(p, b) : {}; return o && { ...(b ? {} : { c: 'n' }), ...o }; } });
+/**
+ * Addition as on paper: a above b, the result below a line. a, b, out: digits, highest first. now: the place being added.
+ * into: carry that arrives at this place, over: carry that leaves it (hidden while a question is open). names: labels of a and b, y: height of the result.
+ */
+function Addition(a, b, opts) {
+  const { width, now = -1, out = [], into, over, names = [], y = .5, worth } = opts, gap = fit(width, 8, 1.05), at = (p) => X(width - 1 - p, width, gap);
+  const row = (id, digits, up, tone, label) => Digits(id, digits, { width, gap, tone, label, y: y + up, draw: (p) => (p === now ? { c: 'y' } : p < now ? { o: .4 } : {}) });
+  const carry = (id, p, v, o) => v && p < width ? Box(id, at(p), y + 3, 0, v, 'p', { w: gap - .3, h: .45, d: .4, top: false, ...o }) : null;
+  return [
+    ...row('a', a, 2.1, 'a', names[0]), ...row('b', b, 1.25, 'b', names[1]), Box('line', 0, y + 1.02, 0, '', 'm', { w: width * gap + .3, h: .05, d: .3 }),
+    ...Digits('r', out, { width, gap, y, tone: 'g', draw: (p) => (p === now ? { tell: true } : {}) }),
+    carry(`c${now}`, now, into), carry(`c${now + 1}`, now + 1, over, { tell: true }), ...(worth ? times(width, (p) => Text(`w${p}`, at(p), y - .3, .5, worth(p), 'm', { size: .28 })) : []),
+  ];
+}
+/**
+ * A plane with coordinates that stands upright like a blackboard. pts: [x, y] that must fit on it. at(p): its place [x, y] in the scene, u: length of one unit.
+ * grid: lines and numbers, dot(id, p, text, tone, options), line(id, p, q, tone, options), rect(id, x1, y1, x2, y2, tone, options), ring(id, centre, radius, tone, options).
+ * opts: width, height, x of the middle, y of the lower edge.
+ */
+function Plane(pts, opts = {}) {
+  const { width = 10, height = 4.3, x = 0, y = .4 } = opts, side = (k) => { const v = pts.map((p) => p[k]); return [Math.min(...v), Math.max(...v)]; }, [x0, x1] = side(0), [y0, y1] = side(1);
+  const u = Math.min(width / Math.max(1, x1 - x0), height / Math.max(1, y1 - y0)), at = ([a, b]) => [x + (a - (x0 + x1) / 2) * u, y + (b - y0) * u], step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => s * u >= .55) || 1000;
+  const marks = (lo, hi) => { const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out; }, line = (id, p, q, c = 'a', o) => Link(id, [...at(p), 0], [...at(q), 0], c, { line: true, ...o });
+  return {
+    u, at, line,
+    grid: [
+      ...marks(x0, x1).flatMap((v) => [line(`gx${v}`, [v, y0], [v, y1], 'm', { o: v ? .22 : .6 }), Text(`tx${v}`, at([v, y0])[0], y - .42, 0, v, 'm', { size: .28 })]),
+      ...marks(y0, y1).flatMap((v) => [line(`gy${v}`, [x0, v], [x1, v], 'm', { o: v ? .22 : .6 }), Text(`ty${v}`, at([x0, v])[0] - .45, at([x0, v])[1] - .1, 0, v, 'm', { size: .28 })]),
+    ],
+    dot: (id, p, t, c = 'n', o) => Ball(id, ...at(p), .12, t, c, { w: .5, h: .5, d: .5, ...o }),
+    rect(id, a, b, c, d, tone = 'a', o) { const p = at([a, b]), q = at([c, d]); return Box(id, (p[0] + q[0]) / 2, p[1], -.06, null, tone, { w: Math.max(.05, q[0] - p[0]), h: Math.max(.05, q[1] - p[1]), d: .06, o: .3, top: false, ...o }); },
+    ring: (id, p, r, c = 'a', o) => times(24, (i) => { const g = (k) => [p[0] + r * Math.cos((k * Math.PI) / 12), p[1] + r * Math.sin((k * Math.PI) / 12)]; return line(`${id}_${i}`, g(i), g(i + 1), c, o); }),
+  };
+}
+/** How often each value occurs, as a Map in the order of their first appearance. */
+const countOf = (list) => { const m = new Map(); for (const v of list) m.set(v, (m.get(v) || 0) + 1); return m; };
+/** What the calls of a class have returned so far, as a row in front. opts: z, title, top: true when seen from above. */
+function Replies(list, opts = {}) {
+  const { z = 2.4, title = 'ANSWERS', top = false } = opts, n = Math.max(6, list.length), gap = Math.min(1.45, 10.4 / n);
+  return [Text('re', X(0, n, gap) - 1.3, 0, z, title, 'm', { size: .28, w: 1.3 }), ...list.map((v, i) => Box(`re${i}`, X(i, n, gap) + .4, 0, z, String(v), 'n', { w: gap - .12, h: top ? .16 : .42, d: .6, top, note: true }))];
+}
 /**
  * A tree of choices, the root at the back. nodes: [{ id, from: id of the parent, t }], the root first and children in their order. All of them fix the
  * places, so nothing moves when the tree grows. draw(n) gives { c: tone, o, ... } for a node, or null to hide it.
@@ -129,11 +228,30 @@ function Tree(nodes, draw, opts = {}) {
     return [Box(n.id, (x - (leaves - 1) / 2) * g, 0, z + d * dz, n.t, c, { w: Math.min(1.3, g - .1), h: .34, d: .66, note: true, ...look }), n.from != null && Link(`to${n.id}`, n.from, n.id, 'm', { fade: .7, ...edge(n) })];
   });
 }
-/** A flat board. at(r, c): floor position [x, z] of a cell. cells(draw): a low box per cell, draw(r, c) gives [text, tone, options]. opts: x, z of the middle, size of a cell. */
+/**
+ * A trie of all `words`, standing upright: one node per beginning, with its last letter in it. Every word fixes its places, so nothing moves while the trie grows.
+ * draw(p) gives [tone, options, small text beside it] for the beginning p ('' is the root), or null to hide it; a node is a cube when options.end is set: a word ends here.
+ * edge(p): [tone, options] of the line to it from above. opts: x and y of the middle of the lowest level, high and width of the whole trie.
+ */
+function Trie(words, draw, opts = {}) {
+  const { edge = () => ['m'], x = 0, y = 0, high = 4.4, width = 11, gap = 1.5 } = opts, ids = [...new Set(['', ...words.flatMap((w) => [...w].map((_, i) => w.slice(0, i + 1)))])].sort(), at = new Map(); let leaves = 0;
+  const place = (p) => { const k = ids.filter((q) => q.length === p.length + 1 && q.startsWith(p)).map(place), px = k.length ? (k[0] + k.at(-1)) / 2 : leaves++; at.set(p, px); return px; };
+  place('');
+  const deep = Math.max(1, ...ids.map((p) => p.length)), g = Math.min(gap, width / leaves), dy = Math.min(1.2, high / deep), w = Math.min(.74, g - .1, dy * .68), shown = new Map(ids.map((p) => [p, draw(p)]));
+  return ids.filter((p) => shown.get(p)).flatMap((p) => {
+    const [c, { end, ...o } = {}, side] = shown.get(p), [tone, look] = edge(p), px = x + (at.get(p) - (leaves - 1) / 2) * g, py = y + (deep - p.length) * dy, up = p.slice(0, -1), size = { w, h: w, d: w, note: true, ...o };
+    return [end ? Box(`t${p}`, px, py, 0, p.at(-1), c, { ...size, top: false }) : Ball(`t${p}`, px, py, 0, p.at(-1) ?? '', c, size), side != null && Text(`v${p}`, px + w / 2 + .08 + String(side).length * .07, py + w * .8, .1, side, 'm', { size: .28, w: .3 }), p && shown.get(up) && Link(`u${p}`, `t${up}`, `t${p}`, tone, { line: true, ...look })];
+  });
+}
+/**
+ * A flat board. at(r, c): floor position [x, z] of a cell. cells(draw): a low box per cell, draw(r, c) gives [text, tone, options].
+ * box(id, r, c, text, tone, options): one such box with its own id, so that it can move to another cell. opts: x, z of the middle, size of a cell.
+ */
 function Board(rows, cols, opts = {}) {
   const { x = 0, z = 0, size = 1.1 } = opts, at = (r, c) => [x + X(c, cols, size), z + X(r, rows, size)];
-  const cell = (draw, r, c) => { const [t, tone = 'n', o] = draw(r, c); return Box(`c${r}_${c}`, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: size - .1, d: size - .1, h: .2, note: true, ...o }); };
-  return { at, size, cells: (draw) => Array.from({ length: rows * cols }, (_, i) => cell(draw, Math.floor(i / cols), i % cols)) };
+  const box = (id, r, c, t, tone = 'n', o) => Box(id, at(r, c)[0], 0, at(r, c)[1], t, tone, { w: size - .1, d: size - .1, h: .2, note: true, ...o });
+  const cell = (draw, r, c) => box(`c${r}_${c}`, r, c, ...draw(r, c));
+  return { at, size, box, cells: (draw) => Array.from({ length: rows * cols }, (_, i) => cell(draw, Math.floor(i / cols), i % cols)) };
 }
 /**
  * Numbers that each have their own seat, for cyclic sort. cards: [{ id, v }] in their present order, first: the number of the first seat.
@@ -171,6 +289,63 @@ function Graph(ids, edges, opts = {}) {
     ],
   };
 }
+/** Neighbours of the nodes 0..n-1 (or of n names) as a list per node. With `one` an edge leads only from its first node to its second. */
+function near(ids, edges, one) {
+  const out = Object.fromEntries((typeof ids === 'number' ? times(ids) : ids).map((v) => [v, []]));
+  edges.forEach(([a, b]) => { out[a].push(b); if (!one) out[b].push(a); });
+  return out;
+}
+/** How many edges away each node is from `from` (a node or a list of them), as { node: distance }, nearest first. A node out of reach is missing. */
+function hops(adj, from) {
+  const d = new Map([].concat(from).map((v) => [v, 0]));
+  for (const [v, k] of d) for (const u of adj[v]) if (!d.has(u)) d.set(u, k + 1);
+  return d;
+}
+/**
+ * A network of nodes in any shape, laid out so that nodes few edges apart stand close together. ids: node names, edges: [[a, b], ...].
+ * opts: x and z of the middle, width, depth, w: width of a node when names are long (boxes instead of balls), id: prefix, arrow: edges have a direction.
+ * at(v): floor position. items(node, wire): node(v) gives [tone, options, small text above], wire(a, b, i) gives [tone, options]; null hides it. Edge i has the id `${id}e${i}`.
+ */
+function Net(ids, edges, opts = {}) {
+  const { x = 0, z = 0, width = 9, depth = 5, w, id = 'n', arrow = false, space = 2.4 } = opts, n = ids.length, adj = near(ids, edges), order = [], dfs = (v) => { if (!order.includes(v)) { order.push(v); adj[v].forEach(dfs); } };
+  ids.forEach(dfs);
+  const far = ids.map((v) => { const d = hops(adj, v); return ids.map((u) => d.get(u) ?? 2.4); }), p = ids.map((v) => { const a = (order.indexOf(v) / n) * 2 * Math.PI; return [Math.cos(a) * n / 4, Math.sin(a) * n / 5]; });
+  // Each node moves to the place its distances to all others ask for, again and again (stress majorization).
+  for (let k = 0; k < 150; k++) p.forEach((a, i) => {
+    let sx = 0, sz = 0, sum = 0;
+    p.forEach((b, j) => { if (i === j) return; const d = far[i][j], q = 1 / (d * d), len = Math.hypot(a[0] - b[0], a[1] - b[1]) || .01; sx += q * (b[0] + (d * (a[0] - b[0])) / len); sz += q * (b[1] + (d * (a[1] - b[1])) / len); sum += q; });
+    if (sum) p[i] = [sx / sum, sz / sum];
+  });
+  const mean = (k) => p.reduce((s, q) => s + q[k], 0) / n, mx = mean(0), mz = mean(1), cov = (f) => p.reduce((s, q) => s + f(q[0] - mx, q[1] - mz), 0), turn = Math.atan2(2 * cov((a, b) => a * b), cov((a, b) => a * a - b * b)) / 2, cos = Math.cos(turn), sin = Math.sin(turn);
+  const flat = p.map(([a, b]) => [(a - mx) * cos + (b - mz) * sin, (b - mz) * cos - (a - mx) * sin]), box = [0, 1].map((k) => { const v = flat.map((q) => q[k]), lo = Math.min(...v), hi = Math.max(...v); return [(lo + hi) / 2, Math.min(space, (k ? depth - 1 : width - 1) / Math.max(.01, hi - lo))]; });
+  const place = Object.fromEntries(ids.map((v, i) => [v, [x + (flat[i][0] - box[0][0]) * box[0][1], z + (flat[i][1] - box[1][0]) * box[1][1]]])), at = (v) => place[v], both = (a, b) => arrow && edges.some(([c, d]) => c === b && d === a);
+  return {
+    at,
+    items: (node, wire = () => ['m']) => [
+      ...ids.flatMap((v) => { const q = node(v), [px, pz] = at(v); return q ? [w ? Box(`${id}${v}`, px, 0, pz, v, q[0], { w, h: .36, d: .72, note: true, ...q[1] }) : Ball(`${id}${v}`, px, 0, pz, v, q[0], { note: true, ...q[1] }), q[2] != null && Text(`${id}s${v}`, px, w ? .5 : .95, pz, q[2], q[0] === 'n' ? 'm' : q[0], { size: .36, w: .5 })] : []; }),
+      ...edges.map(([a, b], i) => { const q = wire(a, b, i); return q && Link(`${id}e${i}`, `${id}${a}`, `${id}${b}`, q[0], { line: !arrow, bend: both(a, b) ? .5 : 0, ...q[1] }); }),
+    ],
+  };
+}
+/**
+ * Union Find for a lesson: every group has a boss, and up tells who stands above whom. find(v): the boss, path(v): the way up to him, size(v): of the whole group,
+ * bosses(): one per group, tone(v): a colour that a group keeps, join(a, b): the smaller group goes under the boss of the larger one, returns [boss, the one below him] or null when it is one group already.
+ */
+function Union(ids) {
+  const up = new Map(ids.map((v) => [v, v])), count = new Map(ids.map((v) => [v, 1])), tones = new Map();
+  const path = (v) => { const p = [v]; while (up.get(v) !== v) p.push(v = up.get(v)); return p; }, find = (v) => path(v).at(-1), bosses = () => ids.filter((v) => up.get(v) === v);
+  const tone = (v) => { const b = find(v); if (!tones.has(b)) { const used = bosses().filter((r) => r !== b).map((r) => tones.get(r)), often = (t) => used.filter((u) => u === t).length; tones.set(b, [...'apgbr'].sort((s, t) => often(s) - often(t))[0]); } return tones.get(b); };
+  const join = (a, b) => { let x = find(a), y = find(b); if (x === y) return null; if (count.get(x) < count.get(y)) [x, y] = [y, x]; up.set(y, x); count.set(x, count.get(x) + count.get(y)); return [x, y]; };
+  return { ids, up, path, find, bosses, tone, join, size: (v) => count.get(find(v)) };
+}
+/** The groups of a Union as trees, the bosses on top. draw(v) gives [tone, options], edge(v) the same for the line to the one above. opts: x, z, top: height of the bosses, width, gap, dy, w: width of a node when the names are long. */
+function Forest(U, draw, opts = {}) {
+  const { x = 0, z = 0, top = 2.6, width = 11, gap = 1.25, dy = 1.1, w, id = 'f', edge = () => ['m'] } = opts, at = new Map(); let leaves = 0;
+  const place = (v, d) => { const k = U.ids.filter((u) => u !== v && U.up.get(u) === v).map((u) => place(u, d + 1)), px = k.length ? (k[0] + k.at(-1)) / 2 : leaves++; at.set(v, [px, d]); return px; };
+  U.bosses().forEach((v) => place(v, 0));
+  const g = Math.min(gap, width / leaves), s = Math.min(.82, g - .1), spot = (v) => [x + (at.get(v)[0] - (leaves - 1) / 2) * g, top - at.get(v)[1] * dy];
+  return U.ids.flatMap((v) => { const [px, py] = spot(v), [c, o] = draw(v), [tone, look] = edge(v), p = U.up.get(v); return [w ? Box(`${id}${v}`, px, py, z, v, c, { w: Math.min(w, g - .1), h: .5, d: .6, top: false, note: true, ...o }) : Ball(`${id}${v}`, px, py, z, v, c, { w: s, h: s, d: s, note: true, ...o }), p !== v && Link(`${id}u${v}`, `${id}${v}`, `${id}${p}`, tone, { ...look })]; });
+}
 /** [f(0), f(1), ..., f(n - 1)] */
 const times = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 /**
@@ -195,10 +370,44 @@ function Guess(right, ...wrong) {
   const list = [...new Set([right, ...wrong.filter((v) => v >= 0), right + 1, right + 2])].slice(0, 3).sort((a, b) => a - b);
   return { ch: list.map((v, i) => [String(v), '', 'abp'[i]]), p: list.indexOf(right) };
 }
-/** A binary tree from `binary`, standing upright. draw(n) gives [tone, options, small text beside it] of a node, edge(n) [tone, options] of the line to it from above. */
-function BinaryTree(nodes, draw, edge = () => ['m'], gap = 1.05) {
-  const deep = Math.max(...nodes.map((n) => n.dep)), place = (n) => [X(n.pos, nodes.length, gap), (deep - n.dep) * 1.3 + .45, 0];
-  return nodes.flatMap((n) => { const [c, o, side] = draw(n), [tone, look] = edge(n), [x, y] = place(n); return [Ball(`n${n.id}`, x, y, 0, n.v, c, o), side && Text(`s${n.id}`, x + (n.up?.left === n ? -1 : 1) * (.68 + side.length * .045), y + .4, 0, side, 'm', { w: side.length * .1 }), n.up && Link(`e${n.id}`, `n${n.up.id}`, `n${n.id}`, tone, { line: true, ...look })]; });
+/** Choices from any values, the right one first. Numbers are shown from small to big. With nothing else to choose there is no question. */
+function Pick(right, ...others) {
+  const list = [...new Set([right, ...others.filter((v) => v != null)])].slice(0, 3);
+  if (list.length < 2) return { ch: [] };
+  if (list.every((v) => typeof v === 'number')) list.sort((a, b) => a - b); else list.sort((a, b) => (String(a) < String(b) ? -1 : 1));
+  return { ch: list.map((v, i) => [String(v), '', 'abp'[i]]), p: list.indexOf(right) };
+}
+/**
+ * A binary tree from `binary` or `plant`, standing upright. draw(n) gives [tone, options, small text beside it] of a node, or null to hide it.
+ * edge(n): [tone, options] of the line to it from above. opts: x and y of the middle of the lowest level.
+ */
+function BinaryTree(nodes, draw, edge = () => ['m'], gap = 1.05, opts = {}) {
+  const { x: X0 = 0, y: Y0 = 0 } = opts, deep = Math.max(...nodes.map((n) => n.dep)), place = (n) => [X0 + X(n.pos, nodes.length, gap), Y0 + (deep - n.dep) * 1.3 + .45, 0], shown = new Map(nodes.map((n) => [n, draw(n)]));
+  return nodes.filter((n) => shown.get(n)).flatMap((n) => { const [c, o, side] = shown.get(n), [tone, look] = edge(n), [x, y] = place(n), text = side == null ? '' : String(side); return [Ball(`n${n.id}`, x, y, 0, n.v, c, o), text && Text(`s${n.id}`, x + (n.up?.left === n ? -1 : 1) * (.68 + text.length * .045), y + .4, 0, text, 'm', { w: text.length * .1 }), n.up && shown.get(n.up) && Link(`e${n.id}`, `n${n.up.id}`, `n${n.id}`, tone, { line: true, ...look })]; });
+}
+/**
+ * A binary tree in columns: a left child stands one column to the left of its parent, a right child one to the right. Two nodes in one place stand side by side.
+ * col: Map from node to column, cols: all columns from left to right, x(c): the middle of a column. draw and edge as in BinaryTree.
+ */
+function Lanes(nodes, opts = {}) {
+  const { y = 0, width = 11 } = opts, col = new Map(); nodes.forEach((n) => col.set(n, n.up ? col.get(n.up) + (n.up.left === n ? -1 : 1) : 0));
+  const cols = [...new Set(col.values())].sort((a, b) => a - b), gap = fit(cols.length, width, 1.75), x = (c) => X(cols.indexOf(c), cols.length, gap), deep = Math.max(...nodes.map((n) => n.dep));
+  const place = (n) => { const same = nodes.filter((m) => m.dep === n.dep && col.get(m) === col.get(n)); return [x(col.get(n)) + X(same.indexOf(n), same.length, .74), y + (deep - n.dep) * 1.25 + .45]; };
+  return { col, cols, x, gap, items: (draw, edge = () => ['m']) => nodes.flatMap((n) => { const [c, o] = draw(n), [tone, look] = edge(n), [px, py] = place(n); return [Ball(`n${n.id}`, px, py, 0, n.v, c, { w: .72, h: .72, d: .72, note: true, ...o }), n.up && Link(`e${n.id}`, `n${n.up.id}`, `n${n.id}`, tone, { line: true, ...look })]; }) };
+}
+/** The nodes of the tree below `root`, level by level, with their places for BinaryTree. Nodes are { id, v, left, right }; call it again when the tree has changed. */
+function plant(root) {
+  const nodes = [root].filter(Boolean); let pos = 0;
+  if (root) { root.up = null; root.dep = 0; }
+  for (const n of nodes) for (const k of [n.left, n.right]) if (k) { k.up = n; k.dep = n.dep + 1; nodes.push(k); }
+  const walk = (n) => { if (n) { walk(n.left); n.pos = pos++; walk(n.right); } }; walk(root);
+  return nodes;
+}
+/** A tree as the judge writes it: level by level with null for a missing child. */
+function levelOrder(root) {
+  const out = [], line = [root]; for (const n of line) { out.push(n ? n.v : null); if (n) line.push(n.left, n.right); }
+  while (out.length && out.at(-1) === null) out.pop();
+  return JSON.stringify(out);
 }
 /**
  * A search can take hundreds of steps. add(make) builds only the first `max` of them; skip(scene, line) adds one step
@@ -263,6 +472,21 @@ function rules(s, name, min, max, lo, hi) {
   if (out.some(([a, b]) => a === b)) throw bad(`${name}: a rule needs two different numbers.`, `${name}: ek rule mein do alag numbers chahiye.`);
   return [...new Map(out.map((p) => [p.join('-'), p])).values()];
 }
+/** Like `rules`, for edges without a direction: 1-0 is the same as 0-1. */
+const joins = (s, name, min, max, lo, hi) => [...new Map(rules(s, name, min, max, lo, hi).map((e) => [[...e].sort((a, b) => a - b).join('-'), e])).values()];
+/** "1 3, 0, -" as lists of numbers, one per comma. A dash is an empty list. */
+function lists(s, name, min, max, len, lo, hi) {
+  const parts = s.trim() ? s.split(',').map((p) => (p.trim() === '-' ? [] : p.trim().split(/\s+/).filter(Boolean))) : [];
+  if (parts.length < min || parts.length > max || parts.some((p) => p.length > len)) throw bad(`${name}: ${min} to ${max} lists with at most ${len} numbers, like 1 3, 0, - (a dash is an empty list).`, `${name}: ${min} se ${max} lists, har ek mein zyada se zyada ${len} numbers, jaise 1 3, 0, - (dash matlab khaali list).`);
+  return parts.map((p) => p.map((v) => int(v, name, lo, hi)));
+}
+/** Random edges [a, b] that connect the n nodes first, first + 1, ...: a tree and `more` extra edges. */
+function randNet(n, more = 0, first = 0) {
+  const o = shuffle(times(n, (i) => i + first)), out = new Map(), add = (a, b) => a !== b && out.set([a, b].sort((p, q) => p - q).join('-'), Math.random() < .5 ? [a, b] : [b, a]);
+  for (let k = 1; k < n; k++) add(o[rand(Math.max(0, k - 3), k - 1)], o[k]);
+  for (let k = 0, all = Math.min(n - 1 + more, (n * (n - 1)) / 2); k < 60 && out.size < all; k++) add(rand(first, first + n - 1), rand(first, first + n - 1));
+  return shuffle([...out.values()]);
+}
 /** Random rules [before, after] between the n things first, first + 1, ... One in four times they contain a circle, unless circle is false. */
 function randRules(n, count, first = 0, circle = true) {
   const o = shuffle(times(n, (i) => i + first)), out = new Map(), add = (i, j) => out.set(`${o[i]}-${o[j]}`, [o[i], o[j]]);
@@ -288,6 +512,20 @@ function table(s, name, maxRows, maxCols, lo, hi) {
   if (t.length > maxRows || t[0].length > maxCols || !t[0].length || t.some((p) => p.length !== t[0].length)) throw bad(`${name}: at most ${maxRows} rows with ${maxCols} numbers, all rows equally long, like 1 0, 0 1.`, `${name}: zyada se zyada ${maxRows} rows aur ${maxCols} numbers, sab rows barabar lambi, jaise 1 0, 0 1.`);
   return t.map((p) => p.map((x) => int(x, name, lo, hi)));
 }
+/** "push 3, pop" as calls of a class: [['push', 3], ['pop']]. kinds: for each operation one reader per argument, such as (v) => int(v, 'x', 1, 9). */
+function calls(s, max, kinds) {
+  const list = s.split(',').map((p) => p.trim().split(/\s+/)).filter((p) => p[0]), names = Object.keys(kinds).join(', ');
+  if (!list.length || list.length > max || list.some(([op, ...a]) => !Object.hasOwn(kinds, op) || a.length !== kinds[op].length)) throw bad(`Use 1 to ${max} calls of ${names}, separated by commas like in the example.`, `1 se ${max} calls daalo: ${names}, comma ke saath, jaise example mein.`);
+  return list.map(([op, ...a]) => [op, ...a.map((v, i) => kinds[op][i](v))]);
+}
+/** Points of a plane: "1 1, 3 -2" as [[1, 1], [3, -2]], all different unless same is true. */
+function points(s, name, min, max, lo, hi, same) {
+  const t = s.split(',').map((p) => p.trim().split(/\s+/).filter(Boolean)).filter((p) => p.length);
+  if (t.length < min || t.length > max || t.some((p) => p.length !== 2) || (!same && new Set(t.map((p) => p.map(Number).join())).size < t.length)) throw bad(`${name}: ${min} to ${max} ${same ? '' : 'different '}points like 1 1, 3 2.`, `${name}: ${min} se ${max} ${same ? '' : 'alag '}points, jaise 1 1, 3 2.`);
+  return t.map((p) => p.map((v) => int(v, name, lo, hi)));
+}
+/** n different points with coordinates from lo to hi, as an input text. */
+function randPoints(n, lo, hi) { const l = new Set(); while (l.size < n) l.add(`${rand(lo, hi)} ${rand(lo, hi)}`); return [...l].join(', '); }
 /**
  * A binary tree written level by level: "3, 2, 5, null, 4". Returns its nodes, the root first: { id, v, dep, pos (place from left to right) }
  * and the nodes up, left, right, or null.
@@ -306,6 +544,20 @@ function randTree(n, lo, hi) {
   for (let left = n - 1; left > 0; free--) if (free === 1 || Math.random() < .7) { out.push(rand(lo, hi)); free += 2; left--; } else out.push('null');
   const text = out.join(', ');
   try { binary(text, 'Tree', n, lo, hi); return text; } catch { return randTree(n, lo, hi); }
+}
+/** A binary tree in which smaller values are on the left and larger ones on the right. */
+function searchTree(s, name, max, lo, hi) {
+  const nodes = binary(s, name, max, lo, hi), row = [...nodes].sort((a, b) => a.pos - b.pos);
+  if (row.some((n, i) => i && row[i - 1].v >= n.v)) throw bad(`${name}: smaller values must be on the left, larger ones on the right.`, `${name}: chhoti values left mein, badi right mein honi chahiye.`);
+  return nodes;
+}
+/** Text of a random search tree with n different values for `searchTree`. */
+function randSearchTree(n, lo, hi) {
+  for (;;) {
+    let root = null; const add = (at, v) => (!at ? { v, left: null, right: null } : (at[v < at.v ? 'left' : 'right'] = add(at[v < at.v ? 'left' : 'right'], v), at));
+    shuffle(times(hi - lo + 1, (i) => lo + i)).slice(0, n).forEach((v) => { root = add(root, v); });
+    if (plant(root).at(-1).dep < 5) return levelOrder(root).slice(1, -1).replaceAll(',', ', ');
+  }
 }
 function letters(s, name, min, max, re = /^[a-z]+$/) {
   s = s.trim();
@@ -332,7 +584,7 @@ function Moves(now, next, n) {
   const jumps = (g) => slid.length > 1 && jump.length === 1 && g === jump[0] && slid.every((o) => o === g || Math.abs(o.i.x - o.j.x) < 1.25);
   const spots = new Set(), moves = going.filter((g) => (row(g) && !mixed) || jumps(g) || (swapped(g) && !sorting)).filter(({ j }) => { const k = `${j.x.toFixed(1)}|${j.z.toFixed(1)}`; return !spots.has(k) && spots.add(k); });
   if (moves.length > 5) return [];
-  return moves.map((g, m) => Go(`go${n}-${m}`, g.i, g.j, g.i.c === 'n' ? 'm' : g.i.c, { bend: swapped(g) && g.j.x < g.i.x ? .95 : .55 }));
+  return moves.map((g, m) => Go(`go${n}-${m}`, g.i, g.j, g.i.c === 'n' ? 'm' : g.i.c, { bend: Math.hypot(g.i.x - g.j.x, g.i.z - g.j.z) < .3 ? 0 : swapped(g) && g.j.x < g.i.x ? .95 : .55 }));
 }
 
 function Explainer(L) {
@@ -589,7 +841,12 @@ function Explainer(L) {
   function measure() {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (const s of steps) for (const i of s.s) {
-      if (i.k === 'link') continue;
+      if (i.k === 'link') {
+        // Only a label above an arc needs room of its own.
+        const ends = i.t != null && i.bend > 0 && [i.a, i.b].map((r) => (Array.isArray(r) ? r[1] : ((q) => (q ? q.y + (q.k === 'box' ? q.h : 0) : 0))(s.s.find((q) => q.id === r))));
+        if (ends) hi[1] = Math.max(hi[1], (ends[0] + ends[1]) / 2 + i.bend + .3);
+        continue;
+      }
       const y0 = i.k === 'ball' ? i.y - i.h / 2 : i.y, y1 = y0 + i.h + (i.k === 'pin' ? .75 + .42 * (i.up || 0) : i.k === 'text' ? .2 : 0);
       [[i.x - i.w / 2, i.x + i.w / 2], [y0, y1], [i.z - i.d / 2, i.z + i.d / 2]].forEach(([a, b], k) => { lo[k] = Math.min(lo[k], a); hi[k] = Math.max(hi[k], b); });
     }
@@ -613,8 +870,11 @@ function Explainer(L) {
     ox = W / 2 - (S * (x0 + x1)) / 2; oy = top + (H - top - bottom) / 2 - (S * (y0 + y1)) / 2;
   }
   const css = (c, k = 1, a = 1) => `rgba(${c.map((v) => Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k))).join()},${a})`;
-  function write(t, x, y, size, color, weight = 750) {
-    ctx.font = `${weight} ${size}px system-ui,-apple-system,sans-serif`; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  /** `halo`: a thin rim in the colour of the background, for text that may stand in front of other things. */
+  function write(t, x, y, size, color, weight = 750, halo = false) {
+    ctx.font = `${weight} ${size}px system-ui,-apple-system,sans-serif`; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (halo) { ctx.strokeStyle = light ? 'rgba(244,248,253,.85)' : 'rgba(9,18,32,.8)'; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); }
+    ctx.fillText(t, x, y);
   }
   function shape(pts, fill, stroke, w = 1.1) {
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
@@ -638,11 +898,11 @@ function Explainer(L) {
     }
     ctx.shadowBlur = 0;
     if (i.t != null && i.t !== '') {
-      const onTop = i.top || i.h < .5, p = onTop ? Q(0, i.h + .01, 0) : Q(0, i.h / 2, d + .01);
+      const onTop = i.top ?? i.h < .5, p = onTop ? Q(0, i.h + .01, 0) : Q(0, i.h / 2, d + .01);
       const ink = i.c === 'n' ? (light ? '#1d2f4b' : '#e3eeff') : onTop && !light ? '#07131f' : '#fff';
       write(i.t, p[0], p[1], labelSize(i.t, p[3], i.w), ink, 800);
     }
-    if (i.sub != null) { const p = Q(0, -.02, d + .3); write(i.sub, p[0], p[1], Math.max(9, Math.min(13, p[3] * .2)), css(tones.m), 650); }
+    if (i.sub != null) { const p = Q(0, -.02, d + .3); write(i.sub, p[0], p[1], Math.max(9, Math.min(13, p[3] * .2)), css(tones.m), 650, true); }
     ctx.restore();
   }
   function drawBall(i) {
@@ -654,7 +914,7 @@ function Explainer(L) {
     ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(1, r), 0, 7); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
     ctx.strokeStyle = css(c, light ? .78 : 1.2); ctx.lineWidth = 1.2; ctx.stroke();
     if (i.t != null) write(i.t, p[0], p[1] + 1, labelSize(i.t, p[3], i.w), i.c === 'n' && light ? '#1d2f4b' : '#fff', 800);
-    if (i.sub != null) write(i.sub, p[0], p[1] + r + 9, Math.max(9, Math.min(13, p[3] * .23)), css(tones.m), 700);
+    if (i.sub != null) write(i.sub, p[0], p[1] + r + 9, Math.max(9, Math.min(13, p[3] * .23)), css(tones.m), 700, true);
     ctx.restore();
   }
   function end(ref, arc) {
@@ -662,7 +922,7 @@ function Explainer(L) {
     if (!i) return null;
     const y = i.k === 'box' ? i.y + (arc ? i.h : i.h / 2) : i.y;
     // An arc touches the top of a box. A flat box has its label there, so the arc stays at the edge.
-    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? (i.top || i.h < .5 ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o, ball: i.k === 'ball' };
+    return { x: i.x, y, z: i.z, r: arc && i.k === 'box' ? ((i.top ?? i.h < .5) ? .32 * i.w : .05) : (i.w / 2) * 1.12, o: i.o, ball: i.k === 'ball' };
   }
   function drawLink(i, time) {
     const a = end(i.a, i.bend > 0), b = end(i.b, i.bend > 0); if (!a || !b) return;
@@ -679,7 +939,7 @@ function Explainer(L) {
       shape([tip, [tip[0] - s * Math.cos(an - .5), tip[1] - s * Math.sin(an - .5)], [tip[0] - s * Math.cos(an + .5), tip[1] - s * Math.sin(an + .5)]], css(i.rgb));
     }
     if (i.flow && !calm.matches) { const p = at(t0 + (t1 - t0) * ((time / 1100) % 1)); ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fillStyle = light ? css(i.rgb, .7) : '#fff'; ctx.fill(); }
-    if (i.t != null) { const p = at((t0 + t1) / 2); write(i.t, p[0], p[1] - 9, Math.max(10, Math.min(14, S * .24)), css(i.rgb, light ? .8 : 1.3)); }
+    if (i.t != null) { const p = at((t0 + t1) / 2), steep = !i.bend && Math.abs(tip[0] - pts[0][0]) < .5 * Math.abs(tip[1] - pts[0][1]); write(i.t, p[0] + (steep ? 11 : 0), p[1] - (steep ? 0 : 9), Math.max(10, Math.min(14, S * .24)), css(i.rgb, light ? .8 : 1.3), 750, true); }
     ctx.restore();
   }
   function drawPin(i, time) {
@@ -693,7 +953,7 @@ function Explainer(L) {
   function drawTile(i) {
     const w = i.w / 2, d = i.d / 2, q = [[-w, d], [w, d], [w, -d], [-w, -d]].map(([u, v]) => P(i.x + u, i.y, i.z + v));
     ctx.save(); ctx.globalAlpha = i.o; shape(q, css(i.rgb, 1, i.c === 'n' ? .25 : .2), css(i.rgb, 1, .75), 1.6);
-    if (i.t != null) { const p = P(i.x, i.y, i.z + d + .28); write(i.t, p[0], p[1], Math.max(9, Math.min(13, S * .21)), css(i.rgb, light ? .75 : 1.3)); }
+    if (i.t != null) { const p = P(i.x, i.y, i.z + d + .28); write(i.t, p[0], p[1], Math.max(9, Math.min(13, S * .21)), css(i.rgb, light ? .75 : 1.3), 750, true); }
     ctx.restore();
   }
 
@@ -709,6 +969,7 @@ function Explainer(L) {
       if (!c || c.k !== t.k) { c = { ...t, o: 0, rgb: [...rgb], upNow: t.up || 0, y: t.y + (t.k === 'box' || t.k === 'ball' ? .7 : 0), hop: 0 }; live.set(t.id, c); }
       const was = {}; for (const p of MOVING) was[p] = c[p];
       const o = c.o, col = c.rgb, up = c.upNow, base = c.base || { ...was };
+      for (const p of ['dash', 'fade', 'sub']) if (!(p in t)) delete c[p]; // an option of the last step that is gone now
       Object.assign(c, t);
       const pos1 = {}; for (const p of MOVING) pos1[p] = base[p] + (t[p] - base[p]) * k;
       c.base = pos1; Object.assign(c, pos1);
@@ -737,7 +998,7 @@ function Explainer(L) {
     of('link').filter((i) => !(i.bend > 0)).forEach((i) => drawLink(i, time));
     all.filter((i) => i.k === 'box' || i.k === 'ball').map((i) => [P(i.x, i.y + (i.k === 'box' ? i.h / 2 : 0), i.z)[2], i]).sort((a, b) => a[0] - b[0]).forEach(([, i]) => (i.k === 'box' ? drawBox(i) : drawBall(i)));
     of('link').filter((i) => i.bend > 0).forEach((i) => drawLink(i, time));
-    of('text').forEach((i) => { const p = P(i.x, i.y, i.z); ctx.globalAlpha = i.o; write(i.t, p[0], p[1], Math.max(9, Math.min(19, p[3] * i.size)), css(i.rgb, i.c === 'm' ? 1 : light ? .78 : 1.25), 700); ctx.globalAlpha = 1; });
+    of('text').forEach((i) => { const p = P(i.x, i.y, i.z); ctx.globalAlpha = i.o; write(i.t, p[0], p[1], Math.max(9, Math.min(19, p[3] * i.size)), css(i.rgb, i.c === 'm' ? 1 : light ? .78 : 1.25), 700, true); ctx.globalAlpha = 1; });
     of('pin').forEach((i) => drawPin(i, time));
     ctx.restore();
   }

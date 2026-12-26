@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Game of Life · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Game of Life', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('Every cell lives or dies by its 8 neighbours, and all of them change at the same moment. Do it in place.', 'Har cell apne 8 padosiyon se jeeta ya marta hai, aur sab ek hi pal mein badalte hain. Isi board mein karo.'),
+  idea: {
+    title: tr('Two notes on one card', 'Ek card par do notes'),
+    story: tr('If you write the new state straight into the cell, the next neighbour counts wrong, because it needs the old one. A second board would help, but there is a trick: every cell is a card with two places. On the right stands "now", on the left you write "next". While you work, everybody reads only the right place. When all cards are written, everybody moves the left number to the right.', 'Naya state seedha cell mein likha to agla padosi galat ginega, kyunki use purana chahiye. Doosra board chalega, par ek trick hai: har cell ek card hai jisme do jagah hain. Right mein "abhi", left mein "next" likho. Kaam ke dauran sab sirf right wali jagah padhte hain. Saare cards likh gaye to sab left ka number right mein le aate hain.'),
+    map: [[tr('Now (right place)', 'Abhi (right jagah)'), '<b class="tg">board[a][b] & 1</b>'], [tr('Next (left place)', 'Next (left jagah)'), '<b class="tp">board[r][c] |= 2</b>'], [tr('Everybody moves on', 'Sab aage badhte hain'), '<b class="ta">board[r][c] >>= 1</b>']],
+    trick: tr('A cell is alive next if it has <b>3</b> live neighbours, or <b>2</b> and is alive now. That is the whole rule.', 'Cell next mein zinda hai agar <b>3</b> zinda padosi hon, ya <b>2</b> hon aur abhi zinda ho. Bas yahi rule hai.'),
+    when: [tr('All cells change at the same time', 'Saare cells ek saath badalte hain'), tr('Old values are still needed', 'Purani values abhi chahiye'), tr('Small values with free bits', 'Chhoti values jisme bits khaali hain')],
+    trap: tr('counting <b>the cell itself</b> as a neighbour, or reading the new state of a neighbour.', '<b>khud cell</b> ko padosi ginna, ya padosi ka naya state padh lena.'),
+  },
+  legend: [['g', tr('Alive now', 'Abhi zinda')], ['b', tr('Live neighbour', 'Zinda padosi')], ['p', tr('Alive next', 'Next mein zinda')], ['y', tr('Cell now', 'Abhi ka cell')]],
+  badge: (i) => ['ALIVE', i.g.flat().filter(Boolean).length],
+  ask: tr('Count the orange neighbours. What happens to this cell?', 'Orange padosi gino. Is cell ka kya hoga?'),
+  choices: [[tr('Alive next', 'Next mein zinda'), tr('3, or 2 if alive', '3, ya zinda ho to 2'), 'p'], [tr('Dead next', 'Next mein mara'), tr('any other number', 'koi aur number'), 'r']],
+  inputs: [{ key: 'board', label: tr('Board of 0 and 1, rows with commas (up to 5 × 5)', '0 aur 1 ka board, rows comma se (5 × 5 tak)'), value: '0 1 0, 0 0 1, 1 1 1, 0 0 0' }],
+  parse: (r) => ({ g: table(r.board, 'board', 5, 5, 0, 1) }),
+  random() { const n = rand(3, 5); return { board: times(rand(3, 4), () => times(n, () => (Math.random() < .45 ? 1 : 0)).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .84 }, pace: 2100,
+  code: `
+void gameOfLife(int[][] board) {
+    int m = board.length, n = board[0].length;
+    for (int r = 0; r < m; r++)
+        for (int c = 0; c < n; c++) {
+            int live = -(board[r][c] & 1);     //@live,dead
+            for (int a = r - 1; a <= r + 1; a++) //@live,dead
+                for (int b = c - 1; b <= c + 1; b++) //@live,dead
+                    if (a >= 0 && a < m && b >= 0 && b < n)
+                        live += board[a][b] & 1; //@live,dead
+            boolean alive = board[r][c] == 1;
+            if (live == 3 || live == 2 && alive)
+                board[r][c] |= 2;              //@live
+        }
+    for (int[] row : board)                    //@move
+        for (int c = 0; c < n; c++)            //@move
+            row[c] >>= 1;                      //@move
+}`,
+  run({ g }) {
+    const { S, add, skip } = Story(24), m = g.length, n = g[0].length, Z = Math.min(1.7, 9 / n), H = Math.min(1.15, 5.4 / m), next = g.map((q) => q.map(() => null)), at = (r, c) => [X(c, n, Z), X(r, m, H)];
+    const scene = (now, moved) => g.flatMap((q, r) => q.flatMap((v, c) => {
+      const [x, z] = at(r, c), here = now && now[0] === r && now[1] === c, near = now && !here && Math.abs(r - now[0]) < 2 && Math.abs(c - now[1]) < 2, half = Z / 2 - .1, look = { w: half, d: H - .3, h: .26, note: true }, nx = next[r][c];
+      return [
+        Tile(`t${r}_${c}`, x, z, Z - .08, H - .1, here ? 'y' : near ? 'b' : 'n'),
+        !moved && Box(`o${r}_${c}`, x + Z / 4 - .02, 0, z, v, near && v ? 'b' : v ? 'g' : 'n', { ...look, h: v ? .42 : .2, o: now && !near && !here ? .5 : 1 }),
+        nx != null && Box(`x${r}_${c}`, x + (moved ? 1 : -1) * (Z / 4 - .02), 0, z, nx, moved ? (nx ? 'g' : 'n') : nx ? 'p' : 'n', { ...look, h: nx ? .42 : .2, o: now ? .6 : 1 }),
+        here && Box(`x${r}_${c}new`, x - Z / 4 + .02, 0, z, now[2], now[2] ? 'p' : 'n', { ...look, h: now[2] ? .42 : .2, tell: true }),
+      ];
+    }));
+    S.push({ s: scene(), v: { m, n }, l: 'live', c: 'n', t: tr('Each cell is a card with two places', 'Har cell do jagah wala card hai'), m: tr('On the right is the state now. The left place is still empty, there we write the next state.', 'Right mein abhi ka state hai. Left abhi khaali hai, wahan next state likhenge.') });
+    g.forEach((q, r) => q.forEach((v, c) => {
+      const live = [-1, 0, 1].reduce((s, a) => s + [-1, 0, 1].reduce((t, b) => t + (a || b ? g[r + a]?.[c + b] || 0 : 0), 0), 0), y = live === 3 || (live === 2 && v) ? 1 : 0;
+      add(() => ({ s: scene([r, c, y]), v: { r, c, now: v, live, next: y }, e: `${op(v ? 'alive' : 'dead', v ? 'zinda' : 'mara')} + ${chip(live, 'b')} → ${chip(y, y ? 'p' : 'r')}`, l: y ? 'live' : 'dead', c: y ? 'g' : 'r', p: y ? 0 : 1,
+        t: v ? (y ? tr(`Alive with ${live} neighbours: lives on`, `Zinda, ${live} padosi: zinda rahega`) : live < 2 ? tr(`Alive with ${live} neighbour${live === 1 ? '' : 's'}: dies, too lonely`, `Zinda, ${live} padosi: akela, marega`) : tr(`Alive with ${live} neighbours: dies, too crowded`, `Zinda, ${live} padosi: bheed, marega`)) : y ? tr('Dead with 3 neighbours: a cell is born', 'Mara, 3 padosi: naya cell janma') : tr(`Dead with ${live} neighbour${live === 1 ? '' : 's'}: stays dead`, `Mara, ${live} padosi: mara hi rahega`),
+        m: y ? tr('Write 1 on the left. The right place stays, because the neighbours still need it.', 'Left mein 1 likho. Right wali jagah waisi hi rehti hai, padosiyon ko abhi chahiye.') : v ? tr('The left place stays 0. The 1 on the right is still there for the neighbours.', 'Left 0 rehta hai. Right ka 1 padosiyon ke liye abhi bhi hai.') : tr('Only exactly 3 live neighbours can wake up a dead cell.', 'Mare cell ko sirf exactly 3 zinda padosi jaga sakte hain.') }));
+      next[r][c] = y;
+    }));
+    skip(scene(), 'live');
+    S.push({ s: scene(), v: { m, n }, l: 'move', c: 'p', t: tr('All cards are written', 'Saare cards likh gaye'), m: tr('Now nobody needs the old state any more. Each left number moves to the right place.', 'Ab purana state kisi ko nahi chahiye. Har left number right jagah aa jayega.') });
+    S.push({ s: scene(null, true), v: { answer: JSON.stringify(next) }, l: 'move', c: 'g', t: tr('The next generation', 'Agli generation'), m: tr(`${g.flat().filter(Boolean).length} cells were alive, now ${next.flat().filter(Boolean).length}. All changed at the same moment.`, `${g.flat().filter(Boolean).length} cells zinda the, ab ${next.flat().filter(Boolean).length}. Sab ek hi pal mein badle.`) });
+    return S;
+  },
+  unit: tr('extra cells of memory', 'extra memory cells'),
+  slow: { name: tr('A second board', 'Doosra board'), big: 'O(m · n) space', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  fast: { name: tr('Two bits in one cell', 'Ek cell mein do bits'), big: 'O(1) space', grow: () => 1, count: () => 1 },
+  why: tr('Both look at the same neighbours. The free bit in each cell replaces the second board.', 'Dono same padosi dekhte hain. Har cell ka khaali bit doosre board ka kaam karta hai.'),
+});
+</script>
+</body>
+</html>

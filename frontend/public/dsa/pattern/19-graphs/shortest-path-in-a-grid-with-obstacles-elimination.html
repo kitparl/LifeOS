@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shortest Path in a Grid with Obstacles Elimination · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Shortest Path in a Grid with Obstacles Elimination', time: 'O(m · n · k)', space: 'O(m · n · k)',
+  problem: tr('Walk to the last cell. You may break at most k walls. How many steps?', 'Aakhri cell tak chalo. Zyada se zyada k deewarein tod sakte ho. Kitne steps?'),
+  idea: {
+    title: tr('A hammer with k hits', 'k chot wala hathoda'),
+    story: tr('You have a hammer that is good for k hits. Water spreads through the maze, one cell per step, and it carries the hammer along. You reach a cell a second time? If you have more hits left than the first visitor, that is worth a lot: later you can break a wall that the first one cannot. With the same number or fewer, forget it.', 'Tumhare paas k chot wala hathoda hai. Paani maze mein failta hai, har step ek cell, hathoda saath mein. Kisi cell par doosri baar pahunche? Agar pehle wale se zyada chot bachi hain, to kaam ki baat: aage woh deewar tod sakte ho jo pehla nahi. Barabar ya kam? Bhool jao.'),
+    map: [[tr('Place and hits left', 'Jagah aur bachi chot'), '<b class="ta">{r, c, left}</b>'], [tr('Best visitor of a cell', 'Cell ka best visitor'), '<b class="tg">most[r][c]</b>'], [tr('Not better than before', 'Pehle se behtar nahi'), tr('<b class="tr">skip</b>', '<b class="tr">chhodo</b>')]],
+    trick: tr('A cell may be entered again, but only with <b>more hits left</b> than ever before.', 'Cell mein dobara ja sakte ho, par sirf jab <b>pehle se zyada chot</b> bachi hon.'),
+    when: [tr('Shortest way with a budget', 'Budget ke saath shortest raasta'), tr('The state is more than the place', 'State sirf jagah nahi hai'), tr('Steps all cost the same', 'Har step ka cost same')],
+    trap: tr('marking a cell as seen <b>without</b> the hits. The quick visitor may have used up the hammer.', 'cell ko chot ke <b>bina</b> seen karna. Jaldi aane wala hathoda khatam kar chuka ho sakta hai.'),
+  },
+  legend: [['r', tr('Wall', 'Deewar')], ['y', tr('New in this wave', 'Is wave mein naya')], ['a', tr('Hits left', 'Bachi chot')], ['p', tr('Goal', 'Goal')]],
+  badge: (i) => ['HITS', i.k],
+  ask: tr('How many cells are entered in this wave (new or with more hits)?', 'Is wave mein kitne cells mile (naye ya zyada chot ke saath)?'),
+  inputs: [{ key: 'grid', label: tr('0 free, 1 wall (up to 6 × 6)', '0 khaali, 1 deewar (6 × 6 tak)'), value: '0 0 0 0, 1 1 1 0, 0 0 0 0, 0 1 1 1, 0 0 0 0' }, { key: 'k', label: tr('Walls you may break (1 to 36)', 'Kitni deewarein tod sakte ho (1 se 36)'), value: '1' }],
+  parse(r) { const g = table(r.grid, 'grid', 6, 6, 0, 1); if (g[0][0] || g.at(-1).at(-1)) throw bad('The first and the last cell must be 0.', 'Pehla aur aakhri cell 0 hona chahiye.'); return { g, k: int(r.k, 'k', 1, 36) }; },
+  random() { const m = rand(4, 5), g = times(m, () => times(4, () => (Math.random() < .5 ? 1 : 0))); g[0][0] = g[m - 1][3] = 0; return { grid: g.map((p) => p.join(' ')).join(', '), k: String(rand(1, 2)) }; },
+  cam: { yaw: -.12, pitch: .8 }, pace: 2300,
+  code: `
+int shortestPath(int[][] grid, int k) {
+    int m = grid.length, n = grid[0].length;
+    int[][] most = new int[m][n];                //@init
+    for (int[] row : most) Arrays.fill(row, -1); //@init
+    int[][] step = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    Queue<int[]> queue = new ArrayDeque<>();
+    queue.add(new int[]{0, 0, k}); most[0][0] = k; //@init
+    for (int steps = 0; !queue.isEmpty(); steps++) {
+        for (int size = queue.size(); size > 0; size--) { //@wave
+            int[] x = queue.poll();
+            if (x[0] == m - 1 && x[1] == n - 1) return steps; //@goal
+            for (int[] d : step) {
+                int r = x[0] + d[0], c = x[1] + d[1];
+                if (r < 0 || c < 0 || r == m || c == n) continue;
+                int left = x[2] - grid[r][c];    //@hit
+                if (left <= most[r][c]) continue; //@hit
+                most[r][c] = left;               //@wave
+                queue.add(new int[]{r, c, left}); //@wave
+            }
+        }
+    }
+    return -1;                                   //@never
+}`,
+  run({ g, k }) {
+    const S = [], m = g.length, n = g[0].length, B = Board(m, n, { size: 1.5, z: -.2 }), most = {}, D = [[0, 1], [1, 0], [0, -1], [-1, 0]], goal = `${m - 1}_${n - 1}`, first = { r: 0, c: 0, left: k, from: null }; let level = [first], end = m * n === 1 ? first : null, steps = 0; most['0_0'] = k;
+    const scene = (fresh = [], way) => [
+      ...B.cells((r, c) => { const q = `${r}_${c}`, w = g[r][c], f = fresh.find((x) => x.r === r && x.c === c), on = way?.includes(q), was = most[q] != null; return [f ? null : most[q] ?? null, on ? 'g' : q === goal ? 'p' : w ? 'r' : was ? 'a' : 'n', { h: w ? (was ? .2 : .5) : .2, top: true, o: way && !on ? .4 : 1, ...(f ? { told: 'y' } : {}) }]; }),
+      ...fresh.map((f) => { const [x, z] = B.at(f.r, f.c); return Pin(`f${f.r}_${f.c}`, x, g[f.r][f.c] ? .35 : .05, z + .4, String(f.left), 'y', { tell: true }); }),
+      Text('st', B.at(0, 0)[0] - 2, .1, 0, `STEP ${steps}`, 'a', { size: .46, w: 1.6 }),
+    ];
+    S.push({ s: scene(), v: { steps: 0, left: k }, l: 'init', c: 'n', t: tr(`We start with ${k} hit${k > 1 ? 's' : ''}`, `${k} chot ke saath shuru`), m: tr('The number on a cell tells how many hits are left when we stand there.', 'Cell par number batata hai wahan khade hokar kitni chot bachi hain.') });
+    while (level.length && !end) {
+      const next = new Map(); steps++;
+      for (const x of level) for (const [a, b] of D) { const r = x.r + a, c = x.c + b; if (g[r]?.[c] === undefined) continue; const left = x.left - g[r][c], q = `${r}_${c}`; if (left <= (next.get(q)?.left ?? most[q] ?? -1)) continue; next.set(q, { r, c, left, from: x }); }
+      const list = [...next.values()], again = list.filter((x) => most[`${x.r}_${x.c}`] != null), broke = list.filter((x) => g[x.r][x.c]); end = next.get(goal) || null; if (!list.length) { steps--; break; }
+      S.push({ s: scene(list), v: { steps, cells: list.length }, l: ['wave', 'hit'], c: again.length ? 'y' : broke.length ? 'r' : 'a', ...Guess(list.length, list.length - 1, list.length + 1), t: tr(`Step ${steps}: ${list.length} cell${list.length > 1 ? 's' : ''}`, `Step ${steps}: ${list.length} cells`), m: end ? tr(`The goal is reached with ${end.left} hit${end.left === 1 ? '' : 's'} left.`, `Goal mil gaya, ${end.left} chot bachi.`) : again.length ? tr(`A known cell is entered again: now with ${again[0].left} hits left, before it was ${most[`${again[0].r}_${again[0].c}`]}.`, `Ek jaana hua cell dobara mila: ab ${again[0].left} chot bachi hain, pehle ${most[`${again[0].r}_${again[0].c}`]} thi.`) : broke.length ? tr(`${broke.length} of them ${broke.length > 1 ? 'are walls' : 'is a wall'}, and each costs a hit.`, `Unme se ${broke.length} deewar hain, har ek mein ek chot lagi.`) : tr('Only free cells this time, so no hit is used.', 'Is baar sirf khaali cells, koi chot nahi lagi.') });
+      list.forEach((x) => { most[`${x.r}_${x.c}`] = x.left; }); level = list;
+    }
+    const way = []; for (let x = end; x; x = x.from) way.unshift(`${x.r}_${x.c}`); const hits = end ? k - end.left : 0;
+    S.push({ s: scene([], end ? way : undefined), v: { answer: end ? steps : -1 }, l: end ? 'goal' : 'never', c: end ? 'g' : 'r', t: end ? tr(`${steps} steps`, `${steps} steps`) : tr('No way: -1', 'Koi raasta nahi: -1'), m: end ? tr(`The green way breaks ${hits} wall${hits === 1 ? '' : 's'}. With the hammer it was the shortest one.`, `Hara raasta ${hits} deewar todta hai. Hathode ke saath yahi sabse chhota tha.`) : tr(`With ${k} hit${k > 1 ? 's' : ''} the water cannot get to the goal.`, `${k} chot ke saath paani goal tak nahi pahunchta.`) });
+    return S;
+  },
+  unit: tr('situations', 'situations'),
+  slow: { name: tr('Try all paths', 'Saare raaste try karo'), big: 'O(3ᵐⁿ)', grow: (n) => 3 ** Math.min(n, 60), count: ({ g }) => 2 ** Math.min(24, g.flat().length) },
+  fast: { name: tr('Waves with hits left', 'Bachi chot ke saath waves'), big: 'O(m · n · k)', grow: (n) => 8 * n, count: ({ g, k }) => g.flat().length * Math.min(k + 1, g.length + g[0].length) },
+  why: tr('A cell is entered again only with more hits, so at most k + 1 times.', 'Cell mein dobara sirf zyada chot ke saath jate hain, to zyada se zyada k + 1 baar.'),
+});
+</script>
+</body>
+</html>

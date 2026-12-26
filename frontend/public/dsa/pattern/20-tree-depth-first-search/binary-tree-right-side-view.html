@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary Tree Right Side View · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Binary Tree Right Side View', time: 'O(n)', space: 'O(h)',
+  problem: tr('You stand on the right of the tree. Which node do you see on each level?', 'Tum tree ke right mein khade ho. Har level par kaunsa node dikhta hai?'),
+  idea: {
+    title: tr('Who opens the floor first?', 'Floor par pehle kaun pahunche?'),
+    story: tr('A visitor walks down the tree and always takes the right door first. When he comes to a floor where he has never been, the node he stands on is the outermost one from the right: nothing on this floor was seen before it. So he writes it down. Later he comes to the same floor again further left, but then something is standing in front.', 'Ek visitor tree mein neeche jata hai aur hamesha pehle right darwaza leta hai. Jab aisi floor par aaye jahan kabhi nahi gaya, to woh node right se sabse bahar hai: is floor par usse pehle kuch nahi dekha. Use likh lo. Baad mein usi floor par aur left aata hai, par tab aage koi khada hai.'),
+    map: [[tr('Floors I know', 'Jaani hui floors'), '<b class="ta">seen.size()</b>'], [tr('A new floor', 'Nayi floor'), '<b class="tg">depth == seen.size()</b>'], [tr('Right door first', 'Pehle right darwaza'), '<b class="ty">right, then left</b>']],
+    trick: tr('The list of answers has one entry per level. Its <b>size</b> tells you which level is new.', 'Answers ki list mein har level ka ek entry hai. Uska <b>size</b> batata hai kaunsa level naya hai.'),
+    when: [tr('First or last node of each level', 'Har level ka pehla ya aakhri node'), tr('View from one side', 'Ek taraf se view'), tr('Depth is part of the state', 'Depth state ka hissa hai')],
+    trap: tr('following only the <b>right children</b>. If the right side is short, you see left nodes below it.', 'sirf <b>right children</b> follow karna. Right side chhoti ho to neeche left wale nodes dikhte hain.'),
+  },
+  legend: [['y', tr('Now', 'Abhi')], ['g', tr('Visible', 'Dikhta hai')], ['n', tr('Hidden', 'Chhupa hua')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('Can you see the yellow node from the right?', 'Kya peela node right se dikhta hai?'),
+  choices: [['Yes', tr('a new level', 'naya level'), 'g'], ['No', tr('somebody stands in front', 'aage koi khada hai'), 'r']],
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 11 nodes)', 'Tree, level by level (1 se 11 nodes)'), value: '1, 2, 3, 4, 5, null, 6, null, null, 7' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 11, -100, 100) }),
+  random: () => ({ root: randTree(rand(6, 9), 1, 20) }),
+  cam: { yaw: -.12, pitch: .28 }, pace: 2200,
+  code: `
+List<Integer> seen = new ArrayList<>();          //@init
+
+List<Integer> rightSideView(TreeNode root) {
+    walk(root, 0);
+    return seen;                                 //@done
+}
+
+void walk(TreeNode node, int depth) {
+    if (node == null) return;
+    if (depth == seen.size()) seen.add(node.val); //@check,add
+    walk(node.right, depth + 1);                 //@go
+    walk(node.left, depth + 1);                  //@go
+}`,
+  run({ t }) {
+    const S = [], seen = [], been = new Set(), deep = Math.max(...t.map((n) => n.dep)), g = 1.1, y = (d) => (deep - d) * 1.3 + .45, edge = X(t.length - 1, t.length, g) + 1.2;
+    const scene = (now) => [
+      ...BinaryTree(t, (n) => [n === now ? 'y' : seen.includes(n) ? 'g' : 'n', { note: true, o: been.has(n) && !seen.includes(n) ? .35 : n === now || been.has(n) ? 1 : .7 }], (n) => (n === now ? ['y'] : ['m']), g, { x: -.7 }),
+      ...seen.map((n) => Link(`s${n.id}`, [edge + 1.1, y(n.dep), 0], `n${n.id}`, 'g', { dash: true })), ...times(deep + 1).map((d) => (seen[d] ? Box(`v${d}`, edge + 1.7, y(d) - .3, 0, seen[d].v, 'g', { w: .95, h: .6, d: .4, top: false, note: true }) : Text(`l${d}`, edge + 1.7, y(d), 0, `level ${d}`, 'm', { size: .28, w: .9 }))),
+    ];
+    S.push({ s: scene(), v: { seen: '[]' }, l: 'init', c: 'n', t: tr('We look from the right side', 'Hum right side se dekhte hain'), m: tr('On each level we see only the node that stands furthest to the right.', 'Har level par sirf sabse right wala node dikhta hai.') });
+    const visit = (n) => {
+      if (!n) return; const neu = n.dep === seen.length;
+      S.push({ s: scene(n), v: { node: n.v, depth: n.dep, 'seen.size()': seen.length }, e: `${op('level', 'level')} ${chip(n.dep, 'y')} ${neu ? '=' : '<'} ${chip(seen.length, 'a')}`, l: neu ? ['check', 'add'] : ['check', 'go'], c: neu ? 'g' : 'n', p: neu ? 0 : 1, t: neu ? tr(`${n.v} is visible`, `${n.v} dikhta hai`) : tr(`${n.v} is hidden`, `${n.v} chhupa hai`), m: neu ? tr(`It is the first node we meet on level ${n.dep}, and we come from the right.`, `Level ${n.dep} par yeh pehla node hai, aur hum right se aate hain.`) : tr(`On level ${n.dep} the node ${seen[n.dep].v} stands in front of it.`, `Level ${n.dep} par ${seen[n.dep].v} iske aage khada hai.`) });
+      if (neu) seen.push(n); been.add(n); visit(n.right); visit(n.left);
+    }; visit(t[0]); const off = seen.find((n) => n.up && n.up.left === n);
+    S.push({ s: scene(), v: { answer: `[${seen.map((n) => n.v).join(', ')}]` }, l: 'done', c: 'g', t: tr(`We see ${seen.length} node${seen.length > 1 ? 's' : ''}`, `${seen.length} nodes dikhte hain`), m: off ? tr(`One per level. ${off.v} is a left child, and still visible.`, `Har level ka ek. ${off.v} left child hai, phir bhi dikhta hai.`) : tr('One per level, from top to bottom.', 'Har level ka ek, upar se neeche.') });
+    return S;
+  },
+  unit: tr('nodes in memory', 'memory mein nodes'),
+  slow: { name: tr('Write down all levels, take the last ones', 'Saare levels likho, aakhri lo'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  fast: { name: tr('Right door first', 'Pehle right darwaza'), big: 'O(h)', grow: (n) => Math.log2(n + 1), count: ({ t }) => Math.max(...t.map((n) => n.dep)) + 1 },
+  why: tr('Both visit all nodes once, but here only one node per level is remembered.', 'Dono har node ek baar dekhte hain, par yahan har level ka sirf ek node yaad rakhte hain.'),
+});
+</script>
+</body>
+</html>

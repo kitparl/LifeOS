@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Celebrity · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Celebrity', time: 'O(n)', space: 'O(1)',
+  problem: tr('Is there someone whom everybody knows, but who knows nobody? If so, who? Otherwise −1.', 'Kya koi aisa hai jise sab jaante hain, par woh kisi ko nahi jaanta? Kaun? Nahi to −1.'),
+  idea: {
+    title: tr('Each question sends one person home', 'Har sawal ek ko ghar bhejta hai'),
+    story: tr('Ask just one thing: does A know B? If yes, A cannot be the celebrity, because a celebrity knows nobody. If no, B cannot be it, because everybody knows a celebrity. So each question surely removes one person, no matter what the answer is! After n − 1 questions one candidate is left. But he is only not removed yet. So check him against all at the end.', 'Sirf ek sawal: kya A, B ko jaanta hai? Haan to A celebrity nahi, kyunki celebrity kisi ko nahi jaanta. Nahi to B celebrity nahi, kyunki celebrity ko sab jaante hain. Har sawal pakka ek ko hata deta hai, answer kuch bhi ho! n − 1 sawalon ke baad ek candidate bacha. Par woh bas hata nahi hai. To end mein use sabse check karo.'),
+    map: [[tr('Candidate', 'Candidate'), '<b class="ty">star</b>'], [tr('star knows i', 'star i ko jaanta hai'), '<b class="tr">star = i</b>'], [tr('Check at the end', 'End mein check'), '<b class="tg">known by all, knows none</b>']],
+    trick: tr('Both answers are <b>useful</b>. That turns n² questions into about 3n.', 'Dono answers <b>kaam ke</b>. Isse n² sawal karib 3n ban jaate hain.'),
+    when: [tr('Each comparison removes one', 'Har compare ek ko hataye'), tr('At most one can win', 'Max ek hi jeet sakta hai')],
+    trap: tr('skipping the check. The last candidate may be <b>nobody special</b>.', 'check chhod dena. Aakhri candidate <b>aam aadmi</b> bhi ho sakta hai.'),
+  },
+  legend: [['y', tr('Candidate', 'Candidate')], ['b', tr('Asked about', 'Jiske baare mein')], ['r', tr('Out', 'Bahar')]],
+  badge: (i) => ['PEOPLE', i.a.length],
+  ask: tr('Who cannot be the celebrity?', 'Kaun celebrity nahi ho sakta?'),
+  inputs: [{ key: 'graph', label: tr('Who knows whom, rows with commas (2 to 7)', 'Kaun kisko jaanta, rows comma se (2 se 7)'), value: '1 0 1 1, 1 1 1 0, 0 0 1 0, 0 1 1 1', wide: true }],
+  parse(r) { const a = table(r.graph, 'Rows', 7, 7, 0, 1); if (a.length < 2 || a[0].length !== a.length || a.some((x, i) => !x[i])) throw bad('Use a square of 0 and 1. Everybody knows himself, so 1 on the diagonal.', '0 aur 1 ka square. Sab khud ko jaante hain, to diagonal par 1.'); return { a }; },
+  random() { const n = rand(4, 6), s = Math.random() < .7 ? rand(0, n - 1) : -1; return { graph: times(n, (i) => times(n, (j) => (i === j || j === s ? 1 : i === s ? 0 : rand(0, 1))).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .72 }, pace: 2400,
+  code: `
+int findCelebrity(int[][] graph) {
+    int n = graph.length, star = 0;              //@init
+    for (int i = 1; i < n; i++)                  //@ask
+        if (graph[star][i] == 1) star = i;       //@ask
+    for (int i = 0; i < n; i++)                  //@check
+        if (i != star && (graph[star][i] == 1    //@check
+                || graph[i][star] == 0))         //@check
+            return -1;                           //@fail
+    return star;                                 //@done
+}`,
+  run({ a }) {
+    const S = [], n = a.length, g = Math.min(1.4, 6 / n), out = new Set(); let star = 0; const px = (i) => -2.7 + X(i, n, g), M = Math.min(.8, 4.4 / n), B = Board(n, n, { size: M, x: 3.6, z: 0 });
+    const scene = (o = {}) => [
+      ...times(n).map((i) => Ball(`p${i}`, px(i), i === star && !o.end ? .5 : 0, i === star ? -.6 : .6, i, o.end ? (i === o.win ? 'g' : 'n') : i === star ? 'y' : i === o.i ? 'b' : out.has(i) ? 'r' : 'n', { w: Math.min(.95, g - .1), h: Math.min(.95, g - .1), d: .9, o: out.has(i) && !o.check && !o.end ? .4 : 1, ...(o.off === i ? { told: 'r' } : {}), ...(o.good && o.i === i ? { told: 'g' } : {}) })),
+      ...(o.i === undefined ? [] : o.check ? [Link('k1', `p${star}`, `p${o.i}`, a[star][o.i] ? 'r' : 'm', { t: a[star][o.i] ? 'knows' : 'no', dash: !a[star][o.i], bend: .5, tell: true }), Link('k2', `p${o.i}`, `p${star}`, a[o.i][star] ? 'g' : 'r', { t: a[o.i][star] ? 'knows' : 'no', dash: !a[o.i][star], bend: 1.1, tell: true })] : [Link('k1', `p${star}`, `p${o.i}`, a[star][o.i] ? 'g' : 'r', { t: a[star][o.i] ? 'knows' : "doesn't", dash: !a[star][o.i], bend: .8 })]),
+      ...B.cells((r, c) => { const on = o.i !== undefined && ((r === star && c === o.i) || (o.check && r === o.i && c === star)); return [a[r][c], on ? 'y' : a[r][c] ? 'a' : 'n', { h: .08, o: r === c ? .3 : on || a[r][c] ? 1 : .6 }]; }),
+      ...times(n).flatMap((i) => [Text(`r${i}`, B.at(i, 0)[0] - M, .1, B.at(i, 0)[1], i, 'm', { size: .34, w: .4 }), Text(`q${i}`, B.at(0, i)[0], .1, B.at(0, 0)[1] - M, i, 'm', { size: .34, w: .4 })]),
+    ];
+    S.push({ s: scene(), v: { candidate: 0 }, l: 'init', c: 'n', t: tr('Person 0 is the first candidate', 'Person 0 pehla candidate'), m: tr('A 1 in row i, column j means: i knows j.', 'Row i, column j mein 1 matlab: i j ko jaanta hai.') });
+    for (let i = 1; i < n; i++) { const k = a[star][i], off = k ? star : i; S.push({ s: scene({ i, off }), v: { candidate: star, asked: i }, l: 'ask', c: k ? 'b' : 'y', ch: [[tr(`Person ${star}`, `Person number ${star}`), '', 'y'], [tr(`Person ${i}`, `Person number ${i}`), '', 'b']], p: k ? 0 : 1, t: k ? tr(`${star} knows ${i}: ${star} is out`, `${star} ${i} ko jaanta hai: ${star} bahar`) : tr(`${star} does not know ${i}: ${i} is out`, `${star} ${i} ko nahi jaanta: ${i} bahar`), m: k ? tr(`A celebrity knows nobody. ${i} is the new candidate.`, `Celebrity kisi ko nahi jaanta. ${i} naya candidate.`) : tr(`Everybody would know a celebrity. ${star} stays.`, `Celebrity ko sab jaante. ${star} rehta hai.`) }); out.add(off); if (k) star = i; }
+    let ok = true; for (let i = 0; i < n && ok; i++) if (i !== star) { ok = !a[star][i] && !!a[i][star]; S.push({ s: scene({ i, check: true, good: ok }), v: { candidate: star, check: i }, l: ok ? 'check' : ['check', 'fail'], c: ok ? 'g' : 'r', q: tr(`Is everything right between ${star} and ${i}?`, `Kya ${star} aur ${i} ke beech sab theek hai?`), ch: [['Yes', '', 'g'], ['No', '', 'r']], p: ok ? 0 : 1, t: ok ? tr(`Check with ${i}: fine`, `${i} ke saath check: theek`) : tr(`Check with ${i}: fails`, `${i} ke saath check: fail`), m: a[star][i] ? tr(`${star} knows ${i}. A celebrity would not.`, `${star} ${i} ko jaanta hai. Celebrity nahi jaanta.`) : ok ? tr(`${i} knows ${star}, but ${star} does not know ${i}.`, `${i} ${star} ko jaanta hai, par ${star} ${i} ko nahi.`) : tr(`${i} does not know ${star}. Everybody would know a celebrity.`, `${i} ${star} ko nahi jaanta. Celebrity ko sab jaante.`) }); }
+    S.push({ s: scene({ end: true, win: ok ? star : -1 }), v: { answer: ok ? star : -1 }, l: ok ? 'done' : 'fail', c: ok ? 'g' : 'r', t: ok ? tr(`Person ${star} is the celebrity`, `Person ${star} celebrity hai`) : tr('No celebrity here: −1', 'Koi celebrity nahi: −1'), m: ok ? tr('Known by all, knows nobody.', 'Sab jaante hain, khud kisi ko nahi.') : tr('All others were ruled out before, so nobody is left.', 'Baaki sab pehle hi bahar, to koi nahi bacha.') });
+    return S;
+  },
+  unit: tr('questions', 'sawal'),
+  slow: { name: tr('Check each person fully', 'Har person ko poora check'), big: 'O(n²)', grow: (n) => 2 * n * n, count: ({ a }) => 2 * a.length * (a.length - 1) },
+  fast: { name: tr('Remove one per question', 'Har sawal par ek bahar'), big: 'O(n)', grow: (n) => 3 * n, count: ({ a }) => 3 * (a.length - 1) },
+  why: tr('n − 1 questions to find the candidate, 2(n − 1) to check.', 'Candidate ke liye n − 1 sawal, check ke 2(n − 1).'),
+});
+</script>
+</body>
+</html>

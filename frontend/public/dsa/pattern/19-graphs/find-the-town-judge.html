@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find the Town Judge · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Find the Town Judge', time: 'O(n + t)', space: 'O(n)',
+  problem: tr('The judge trusts nobody, and everybody else trusts the judge. Who is it?', 'Judge kisi par trust nahi karta, aur baaki sab judge par karte hain. Kaun hai?'),
+  idea: {
+    title: tr('One point for trust', 'Trust ka ek point'),
+    story: tr('Everybody starts with 0 points. When somebody trusts you, you get a point. When you trust somebody, you lose one, because a judge would never do that. At the end the judge must have a point from everybody else: n - 1. Nobody else can have so many, because each other person has trusted the judge and lost a point.', 'Sab 0 points se shuru. Koi tum par trust kare to ek point milta hai. Tum kisi par trust karo to ek point jata hai, kyunki judge aisa kabhi nahi karta. End mein judge ke paas baaki sabse ek ek point hona chahiye: n - 1. Aur kisi ke itne nahi ho sakte, kyunki har doosre ne judge par trust karke ek point khoya hai.'),
+    map: [[tr('Somebody trusts b', 'Koi b par trust kare'), '<b class="tg">score[b]++</b>'], [tr('a trusts somebody', 'a kisi par trust kare'), '<b class="tr">score[a]--</b>'], [tr('The judge', 'Judge'), '<b class="ty">score == n - 1</b>']],
+    trick: tr('One number per person holds <b>both rules</b>: trusted by all and trusting nobody.', 'Har insaan ka ek number <b>dono rules</b> sambhalta hai: sab trust karein aur khud kisi par nahi.'),
+    when: [tr('Arrows in and arrows out', 'Andar aur bahar ke arrows'), tr('Find the one all point at', 'Jis par sab point karein'), tr('Counting is enough', 'Ginna kaafi hai')],
+    trap: tr('a town with <b>one person</b> and no trust: this person is the judge, because 0 = n − 1.', '<b>ek insaan</b> ka town bina trust ke: wahi judge hai, kyunki 0 = n − 1.'),
+  },
+  legend: [['r', tr('Trusts: −1', 'Trust karta: −1')], ['g', tr('Is trusted: +1', 'Trust milta: +1')], ['p', tr('Judge', 'Judge')]],
+  badge: (i) => ['NEEDED', i.n - 1],
+  ask: tr('What is the score of the person the new arrow points at?', 'Naya arrow jis par hai uska score ab kitna?'),
+  inputs: [{ key: 'n', label: tr('Number of people (1 to 7)', 'Kitne log (1 se 7)'), value: '4' }, { key: 'trust', label: tr('a-b: a trusts b (up to 12)', 'a-b: a ko b par trust (12 tak)'), value: '1-3, 1-4, 2-3, 2-4, 4-3' }],
+  parse(r) { const n = int(r.n, 'n', 1, 7); return { n, e: rules(r.trust, 'trust', 0, 12, 1, n) }; },
+  random() { const n = rand(3, 5), j = rand(1, n), o = times(n, (i) => i + 1).filter((v) => v !== j), e = o.map((v) => [v, j]); if (Math.random() < .25) e.pop(); for (let k = rand(1, 4); k; k--) { const [a, b] = shuffle(o); if (a && b && !e.some((p) => p[0] === a && p[1] === b)) e.push([a, b]); } if (Math.random() < .2) e.push([j, o[0]]); return { n: String(n), trust: shuffle(e).map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2200,
+  code: `
+int findJudge(int n, int[][] trust) {
+    int[] score = new int[n + 1];                //@init
+    for (int[] t : trust) {
+        score[t[0]]--;                           //@point
+        score[t[1]]++;                           //@point
+    }
+    for (int person = 1; person <= n; person++)  //@find
+        if (score[person] == n - 1) return person; //@find
+    return -1;                                   //@none
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n, (i) => i + 1), all = [...new Map([...e, ...ids.flatMap((v) => (v < n ? [[v, v + 1]] : []))].map((p) => [p.join('-'), p])).values()], N = Net(ids, all, { arrow: true, x: -2.6, z: -.2, width: 5.8, depth: 5 }), score = Object.fromEntries(ids.map((v) => [v, 0])), g = Math.min(.95, 5 / n);
+    const scene = (k, judge) => [
+      ...N.items((v) => [judge === v ? 'p' : k != null && v === e[k][0] ? 'r' : k != null && v === e[k][1] ? 'g' : 'n'], (a, b, i) => (i < e.length && (k == null || i <= k) && (k != null || S.length) ? [i === k ? 'y' : 'm', { flow: i === k }] : null)),
+      Text('st', 3.3, 0, 2.9, 'SCORES', 'm', { w: 2 }), ...ids.map((v) => { const x = 3.3 + X(v - 1, n, g), now = k != null && e[k].includes(v), s = score[v] + (now ? (e[k][1] === v ? 1 : -1) : 0); return Box(`s${v}`, x, 0, 1, s, judge === v ? 'p' : s < 0 ? 'r' : s > 0 ? 'g' : 'n', { w: g - .12, h: .5 + Math.max(0, s) * .5, d: .8, top: false, note: true, tell: now }); }), ...ids.map((v) => Text(`p${v}`, 3.3 + X(v - 1, n, g), 0, 1.95, v, 'm', { size: .36 })),
+    ];
+    S.push({ s: scene(), v: { needed: n - 1 }, l: 'init', c: 'n', t: tr('Everybody has 0 points', 'Sabke 0 points'), m: tr(`An arrow means "trusts". The judge needs ${n - 1} points at the end.`, `Arrow matlab "trust karta hai". Judge ko end mein ${n - 1} points chahiye.`) });
+    e.forEach(([a, b], k) => {
+      const s = score[b] + 1; S.push({ s: scene(k), v: { a, b, 'score[a]': score[a] - 1, 'score[b]': s }, l: 'point', c: 'y', ch: [s - 1, s, s + 1].map((v, i) => [String(v), '', 'abp'[i]]), p: 1, t: tr(`${a} trusts ${b}: ${b} now has ${s}`, `${a} ko ${b} par trust: ${b} ke ab ${s}`), m: tr(`${a} loses a point and now has ${score[a] - 1}. A judge trusts nobody.`, `${a} ka ek point gaya, ab ${score[a] - 1}. Judge kisi par trust nahi karta.`) });
+      score[a]--; score[b]++;
+    });
+    const judge = ids.find((v) => score[v] === n - 1), top = Math.max(...Object.values(score));
+    S.push({ s: scene(null, judge), v: { answer: judge ?? -1 }, l: judge ? 'find' : 'none', c: judge ? 'g' : 'r', t: judge ? tr(`The judge is ${judge}`, `Judge ${judge} hai`) : tr('There is no judge', 'Koi judge nahi hai'), m: judge ? tr(`Only ${judge} has ${n - 1} points: trusted by all the others and trusting nobody.`, `Sirf ${judge} ke ${n - 1} points hain: baaki sab trust karte hain aur woh kisi par nahi.`) : tr(`The best score is ${top}, but ${n - 1} points are needed. The answer is -1.`, `Sabse zyada score ${top} hai, par ${n - 1} points chahiye. Answer -1.`) });
+    return S;
+  },
+  unit: tr('arrows looked at', 'arrows dekhe'),
+  slow: { name: tr('Check each person alone', 'Har insaan ko alag check karo'), big: 'O(n · t)', grow: (n) => 5 * n * n, count: ({ n, e }) => n * Math.max(1, e.length) },
+  fast: { name: tr('One score per person', 'Har insaan ka ek score'), big: 'O(n + t)', grow: (n) => 6 * n, count: ({ n, e }) => n + e.length },
+  why: tr('Each trust changes two numbers. Then one look at the scores is enough. t is the number of trusts.', 'Har trust do numbers badalta hai. Phir scores par ek nazar kaafi. t trusts ki ginti hai.'),
+});
+</script>
+</body>
+</html>

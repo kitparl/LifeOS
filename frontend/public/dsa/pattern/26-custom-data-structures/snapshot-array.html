@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snapshot Array · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Snapshot Array', time: 'O(log s) per get', space: 'O(sets)',
+  problem: tr('An array that takes photos of itself. get(index, id) reads a value as it was in photo id.', 'Ek array jo apni photo leta hai. get(index, id) batata hai photo id mein wahan kya tha.'),
+  idea: {
+    title: tr('Write only what changed', 'Sirf jo badla woh likho'),
+    story: tr('A shop with 50,000 shelves wants to know later what stood on each shelf. A full photo every evening is far too much paper. So each shelf gets its own little notebook: only when something changes, one line is written, "from photo 3 on: 6". What was there in photo 5? Look for the last line with a number up to 5.', 'Ek shop mein 50,000 shelves hain aur baad mein jaanna hai kis par kya tha. Har shaam poori photo matlab bahut kaagaz. To har shelf ki apni chhoti copy: jab kuch badle tabhi ek line, "photo 3 se: 6". Photo 5 mein kya tha? 5 tak ke number wali aakhri line dekho.'),
+    map: [[tr('Notebook of a shelf', 'Shelf ki copy'), '<b class="ta">TreeMap: id → value</b>'], [tr('Number of the next photo', 'Agli photo ka number'), '<b class="ty">snapId</b>'], [tr('Last line up to id', 'id tak ki aakhri line'), '<b class="tg">floorEntry(id)</b>']],
+    trick: tr('snap() <b>copies nothing</b>. It only raises a counter.', 'snap() <b>kuch copy nahi</b> karta. Bas counter badhata hai.'),
+    when: [tr('Read old versions of data', 'Data ke purane versions padhna'), tr('Few changes, many versions', 'Changes kam, versions zyada')],
+    trap: tr('looking for <b>exactly</b> this id. If nothing changed then, there is no line with it.', '<b>exact</b> yahi id dhoondna. Tab kuch na badla ho to us id ki line hai hi nahi.'),
+  },
+  legend: [['a', tr('Line: id → value', 'Line: id → value')], ['y', tr('This shelf', 'Yeh shelf')], ['g', tr('The answer', 'Jawab')]],
+  badge: (i) => ['SHELVES', i.n],
+  ask: tr('Which value does get find?', 'get ko kaunsi value milti hai?'),
+  inputs: [{ key: 'length', label: tr('Length (1 to 6)', 'Length (1 se 6)'), value: '4' }, { key: 'ops', label: tr('Calls: set index value, snap, get index id (up to 14)', 'Calls: set index value, snap, get index id (14 tak)'), value: 'set 0 5, set 2 7, snap, set 0 6, snap, snap, get 0 0, get 0 2, set 0 9, snap, get 0 2, get 2 3, get 1 1', wide: true }],
+  parse(r) {
+    const n = int(r.length, 'Length', 1, 6), at = (v) => int(v, 'Index', 0, n - 1), q = calls(r.ops, 14, { set: [at, (v) => int(v, 'Value', 0, 999)], snap: [], get: [at, (v) => int(v, 'Id', 0, 99)] });
+    let k = 0; for (const [o, , id] of q) { if (o === 'snap') k++; if (o === 'get' && id >= k) throw bad(`Photo ${id} does not exist yet at that call.`, `Us call tak photo ${id} bani hi nahi.`); } return { n, q };
+  },
+  random() { const n = rand(2, 5), out = [`set 0 ${rand(1, 9)}`, 'snap']; let k = 1; times(rand(8, 11), () => { const x = Math.random(); if (x < .4) out.push(`set ${rand(0, Math.min(2, n - 1))} ${rand(1, 9)}`); else if (x < .6) { out.push('snap'); k++; } else out.push(`get ${rand(0, Math.min(2, n - 1))} ${rand(0, k - 1)}`); }); return { length: String(n), ops: out.join(', ') }; },
+  cam: { yaw: -.12, pitch: .2 }, pace: 2300,
+  code: `
+class SnapshotArray {
+    TreeMap<Integer, Integer>[] notes;       //@init
+    int snapId = 0;                          //@init
+
+    public SnapshotArray(int length) {
+        notes = new TreeMap[length];         //@init
+        for (int i = 0; i < length; i++) {
+            notes[i] = new TreeMap<>();      //@init
+            notes[i].put(0, 0);              //@init
+        }
+    }
+    public void set(int index, int val) {
+        notes[index].put(snapId, val);       //@set
+    }
+    public int snap() {
+        return snapId++;                     //@snap
+    }
+    public int get(int index, int snap_id) {
+        // last line with id <= snap_id
+        return notes[index].floorEntry(snap_id) //@get
+                           .getValue();      //@get
+    }
+}`,
+  run({ n, q }) {
+    const S = [], notes = times(n, () => [[0, 0]]), res = [], sets = q.filter(([o]) => o === 'set'), most = Math.max(2, ...times(n, (i) => sets.filter((c) => c[1] === i).length)); let id = 0; const x = (i) => X(i, n, 1.75);
+    const scene = (now = -1, o = {}) => [
+      ...notes.flatMap((l, i) => [Tile(`s${i}`, x(i), 0, 1.6, 1.2, i === now ? 'y' : 'n', { y: .86 }), Text(`i${i}`, x(i), .42, .5, i, i === now ? 'y' : 'm', { size: .4 }), ...l.map(([k, v], j) => Box(`n${i}_${k}`, x(i), .9 + j * .5, 0, `${k} → ${v}`, 'a', { w: 1.4, h: .42, d: .7, top: false, o: now < 0 || i === now ? 1 : .35, ...(i === now && k === o.hit ? { told: 'g' } : {}) }))]),
+      o.line && Box(`n${now}_${id}`, x(now), .9 + o.at * .5, 0, `${id} → ${o.line}`, 'g', { w: 1.4, h: .42, d: .7, top: false, tell: true }),
+      Text('id', 0, 1.6 + most * .5, -.2, `snapId = ${id}`, 'y', { size: .42 }), ...Replies(res, { z: 2.4 }),
+    ];
+    S.push({ s: scene(), v: { snapId: 0 }, l: 'init', c: 'n', t: tr('Each shelf starts with 0 → 0', 'Har shelf 0 → 0 se shuru'), m: tr('Read it as: from photo 0 on, the value is 0.', 'Aise padho: photo 0 se value 0 hai.') });
+    for (const [o, i, v] of q) {
+      if (o === 'snap') { S.push({ s: scene(), v: { snapId: id + 1 }, l: 'snap', c: 'n', ch: [], t: tr(`snap() returns ${id}`, `snap() deta hai ${id}`), m: tr(`No shelf is copied. From now on we write lines with ${id + 1}.`, `Koi shelf copy nahi hoti. Ab se lines ${id + 1} ke saath likhte hain.`) }); res.push(id++); continue; }
+      const l = notes[i];
+      if (o === 'set') {
+        const old = l.at(-1)[0] === id;
+        S.push({ s: scene(i, old ? {} : { line: String(v), at: l.length }), v: { call: `set(${i}, ${v})`, snapId: id }, l: 'set', c: 'y', ...Guess(old ? tr('Change a line', 'Line badlo') : tr('New line', 'Nayi line'), old ? tr('New line', 'Nayi line') : tr('Change a line', 'Line badlo')), q: tr('What happens in the notebook of this shelf?', 'Is shelf ki copy mein kya hota hai?'), t: tr(`Shelf ${i}: write ${id} → ${v}`, `Shelf ${i}: likho ${id} → ${v}`), m: old ? tr(`There is a line for ${id} already, and no photo was taken since. So it is replaced.`, `${id} ki line pehle se hai aur tab se photo nahi li. To wahi badalti hai.`) : tr(`The line for ${l.at(-1)[0]} stays, an old photo may need it.`, `${l.at(-1)[0]} wali line rehti hai, purani photo ko chahiye ho sakti hai.`) });
+        if (old) l.at(-1)[1] = v; else l.push([id, v]); continue;
+      }
+      const hit = l.filter(([k]) => k <= v).at(-1), other = l.filter((c) => c !== hit).map((c) => c[1]);
+      S.push({ s: scene(i, { hit: hit[0] }), v: { call: `get(${i}, ${v})`, result: hit[1] }, l: 'get', c: 'g', ...Guess(hit[1], ...[...new Set([...other, hit[1] + 1])].filter((c) => c !== hit[1]).slice(0, 2)), e: `${op('last line up to', 'aakhri line, tak')} ${chip(v, 'y')} : ${chip(`${hit[0]} → ${hit[1]}`, 'g')}`, t: tr(`Shelf ${i} in photo ${v}: ${hit[1]}`, `Photo ${v} mein shelf ${i}: ${hit[1]}`), m: hit[0] === v ? tr(`There is a line for exactly ${v}.`, `Exactly ${v} ki line hai.`) : tr(`No line for ${v}, so nothing changed then. The line for ${hit[0]} still counts.`, `${v} ki line nahi, matlab tab kuch nahi badla. ${hit[0]} wali line hi chalti hai.`) });
+      res.push(hit[1]);
+    }
+    S.push({ s: scene(), v: { answer: `[${res.join(', ')}]` }, l: 'init', c: 'g', t: tr('All photos, but few lines', 'Saari photos, par thodi lines'), m: tr(`${id} photos, ${notes.flat().length} lines in total. Full copies would need ${id * n} values.`, `${id} photos, kul ${notes.flat().length} lines. Poori copies mein ${id * n} values lagti.`) });
+    return S;
+  },
+  unit: tr('values stored', 'values rakhi'),
+  slow: { name: tr('Copy the whole array each time', 'Har baar poora array copy'), big: 'O(n) per snap', grow: (n) => 4 * n, count: ({ n, q }) => Math.max(1, n * q.filter(([o]) => o === 'snap').length) },
+  fast: { name: tr('Notebook per shelf', 'Har shelf ki copy'), big: 'O(1) per set', grow: (n) => n, count: ({ q }) => Math.max(1, q.filter(([o]) => o === 'set').length) },
+  why: tr('Memory grows only with real changes, not with the number of photos.', 'Memory sirf asli changes se badhti hai, photos ki ginti se nahi.'),
+});
+</script>
+</body>
+</html>

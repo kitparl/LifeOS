@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clone Graph · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Clone Graph', time: 'O(n + e)', space: 'O(n)',
+  problem: tr('Build a full copy of a graph. The copies get numbers in the order we meet them.', 'Graph ki poori copy banao. Copies ko number usi order mein milta hai jismein hum milte hain.'),
+  idea: {
+    title: tr('Copying a circle of friends', 'Doston ke group ki copy'),
+    story: tr('Everybody in a circle of friends gets a twin. You start with one person and make the twin. Then you ask for the friends. A friend without a twin gets one now, and joins the queue to be asked later. A friend who has one already gets no second twin: you look the name up in your notebook. So a circle never traps you.', 'Dosto ke group mein sabka ek judwa banega. Ek insaan se shuru, uska judwa banao. Phir dost poochho. Jis dost ka judwa nahi, uska abhi banao aur use queue mein daalo. Jiska pehle se hai, uska doosra nahi banta: notebook mein naam dekho. Isliye circle mein kabhi nahi phanste.'),
+    map: [[tr('The notebook: old → twin', 'Notebook: purana → judwa'), '<b class="tg">name[old]</b>'], [tr('People to ask later', 'Jinse baad mein poochna hai'), '<b class="ta">queue</b>'], [tr('No twin yet', 'Abhi judwa nahi'), '<b class="ty">name[old] == 0</b>']],
+    trick: tr('Write the twin down <b>before</b> you visit its friends. Then every circle ends at the notebook.', 'Judwa <b>pehle</b> likho, dost baad mein dekho. Phir har circle notebook par ruk jata hai.'),
+    when: [tr('Copy something with circles', 'Circle wali cheez copy karna'), tr('Old thing → new thing', 'Purani cheez → nayi cheez'), tr('Walk through all nodes once', 'Har node par ek baar jana')],
+    trap: tr('making a new copy at <b>each edge</b>. A node with three friends would get three twins.', '<b>har edge</b> par nayi copy banana. Teen doston wale node ke teen judwa ban jayenge.'),
+  },
+  legend: [['y', tr('We ask this one', 'Isse poochte hain')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('Copy', 'Copy')]],
+  badge: (i) => ['NODES', i.adj.length],
+  ask: tr('How many new copies are made at this node?', 'Is node par kitni nayi copies banti hain?'),
+  inputs: [{ key: 'adjList', label: tr('Friends of node 1, 2, ... (up to 7 nodes)', 'Node 1, 2, ... ke dost (7 nodes tak)'), value: '2 4, 1 3 5, 2 4, 1 3, 2' }],
+  parse(r) {
+    const adj = lists(r.adjList, 'adjList', 0, 7, 6, 1, 7), n = adj.length;
+    if (adj.some((p, i) => p.some((v) => v > n || v === i + 1 || !adj[v - 1].includes(i + 1)) || new Set(p).size < p.length)) throw bad('Friendship goes both ways: if 1 lists 2, then 2 must list 1.', 'Dosti dono taraf hoti hai: 1 mein 2 hai to 2 mein 1 bhi likho.');
+    if (n && hops(Object.fromEntries(adj.map((p, i) => [i + 1, p])), 1).size < n) throw bad('All nodes must be connected.', 'Saare nodes jude hone chahiye.');
+    return { adj };
+  },
+  random() { const n = rand(4, 7), adj = near(times(n, (i) => i + 1), randNet(n, 2, 1)); return { adjList: Object.values(adj).map((p) => p.join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .74 }, pace: 2600,
+  code: `
+int[][] cloneGraph(int[][] adjList) {
+    int n = adjList.length, count = 0;
+    int[][] copy = new int[n][];
+    int[] name = new int[n + 1];     // old -> twin
+    Queue<Integer> queue = new ArrayDeque<>();
+    if (n > 0) { name[1] = ++count; queue.add(1); } //@init
+    while (!queue.isEmpty()) {
+        int old = queue.poll();                 //@ask
+        int[] friends = adjList[old - 1].clone(); //@ask
+        for (int i = 0; i < friends.length; i++) {
+            int f = friends[i];
+            if (name[f] == 0) {                 //@new
+                name[f] = ++count;              //@new
+                queue.add(f);                   //@new
+            }
+            friends[i] = name[f];               //@link
+        }
+        copy[name[old] - 1] = friends;          //@link
+    }
+    return copy;                                //@done
+}`,
+  run({ adj }) {
+    const n = adj.length, S = [], ids = times(n, (i) => i + 1), E = ids.flatMap((v) => adj[v - 1].filter((u) => u > v).map((u) => [v, u])), name = {}, queue = [], done = new Set(), copy = [];
+    if (!n) return [{ s: [Text('none', 0, 0, 0, 'empty graph', 'm', { size: .5, w: 3 })], v: { count: 0 }, l: 'init', c: 'n', ch: [], t: tr('Nothing to copy', 'Copy karne ko kuch nahi'), m: tr('The graph has no nodes.', 'Graph mein koi node nahi.') }, { s: [Text('none', 0, 0, 0, '[]', 'g', { size: .5, w: 3 })], v: { answer: '[]' }, l: 'done', c: 'g', t: tr('The copy is empty, too', 'Copy bhi khaali hai'), m: tr('An empty graph gives an empty list.', 'Khaali graph se khaali list milti hai.') }];
+    const A = Net(ids, E, { x: -3.1, width: 5.4, depth: 4.6 }), B = Net(ids, E, { x: 3.1, width: 5.4, depth: 4.6, id: 'k' }), linked = (a, b) => done.has(a) || done.has(b);
+    const scene = (now, fresh = []) => [
+      Tile('T1', -3.1, 0, 5.8, 5.2, 'n', { t: 'ORIGINAL' }), Tile('T2', 3.1, 0, 5.8, 5.2, 'g', { t: 'COPY' }),
+      ...A.items((v) => [v === now ? 'y' : queue.includes(v) ? 'a' : 'n', { o: done.has(v) && v !== now ? .5 : 1 }]),
+      ...B.items((v) => name[v] && [fresh.includes(v) ? 'y' : 'g', { t: name[v] }], (a, b) => (linked(a, b) ? ['g'] : null)),
+      ...(now ? adj[now - 1].filter((u) => !name[u]).map((u) => Link(`w${u}`, `n${now}`, `n${u}`, 'y', { flow: true, bend: .4, tell: true })) : []),
+      Text('qt', -4.9, 0, 3.9, 'QUEUE', 'a', { w: 1.4 }), ...queue.map((v, i) => Box(`q${v}`, -3.4 + i * .95, 0, 3.9, v, 'a', { w: .8, d: .6, h: .42, note: true })),
+    ];
+    name[1] = 1; queue.push(1);
+    S.push({ s: scene(), v: { count: 1, queue: '[1]' }, l: 'init', c: 'n', t: tr('Node 1 gets twin number 1', 'Node 1 ko judwa number 1 mila'), m: tr('On the left is the original. The copy grows on the right.', 'Left mein original hai. Right mein copy banti jayegi.') });
+    while (queue.length) {
+      const v = queue[0], friends = adj[v - 1], fresh = friends.filter((u) => !name[u]), before = scene(v); let count = Object.keys(name).length; queue.shift(); fresh.forEach((u) => { name[u] = ++count; queue.push(u); }); done.add(v); copy[name[v] - 1] = friends.map((u) => name[u]);
+      S.push({ s: before, v: { old: v, twin: name[v], count }, e: `${chip(v, 'y')} ${op('has the friends', 'ke dost')} ${friends.join(', ') || '–'} → ${chip(copy[name[v] - 1].join(', ') || '–', 'g')}`, l: fresh.length ? ['ask', 'new', 'link'] : ['ask', 'link'], c: fresh.length ? 'g' : 'a', ...Guess(fresh.length, friends.length, 1), t: fresh.length ? tr(`${fresh.length} friend${fresh.length > 1 ? 's' : ''} of ${v} need a twin`, `${v} ke ${fresh.length} dost ko judwa chahiye`) : tr(`All friends of ${v} have a twin`, `${v} ke sab doston ka judwa hai`), m: fresh.length ? tr(`${fresh.map((u) => `${u} becomes ${name[u]}`).join(', ')}. Then we connect twin ${name[v]} with the twins of its friends.`, `${fresh.map((u) => `${u} bana ${name[u]}`).join(', ')}. Phir judwa ${name[v]} ko uske doston ke judwa se jodo.`) : tr(`Nothing new is made. We only connect twin ${name[v]} with the names in the notebook.`, `Naya kuch nahi banta. Bas judwa ${name[v]} ko notebook ke naamon se jodte hain.`) });
+    }
+    S.push({ s: scene(), v: { answer: JSON.stringify(copy) }, l: 'done', c: 'g', t: tr('Same shape, new nodes', 'Wahi shape, naye nodes'), m: tr('Each node was copied once, and each line was copied, too.', 'Har node ek baar copy hua, aur har line bhi.') });
+    return S;
+  },
+  unit: tr('looks at a friend', 'dost dekhe'),
+  slow: { name: tr('Search the copy list each time', 'Har baar copy list mein dhoondo'), big: 'O(n · e)', grow: (n) => 2 * n * n, count: ({ adj }) => adj.flat().length * adj.length },
+  fast: { name: tr('Notebook old → twin', 'Notebook purana → judwa'), big: 'O(n + e)', grow: (n) => 5 * n, count: ({ adj }) => adj.length + adj.flat().length },
+  why: tr('The notebook answers "do you have a twin?" at once, so each line is looked at only twice.', 'Notebook turant batata hai "judwa hai?", isliye har line sirf do baar dekhi jati hai.'),
+});
+</script>
+</body>
+</html>

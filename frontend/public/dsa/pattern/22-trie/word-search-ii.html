@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Word Search II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Word Search II', time: 'O(m · n · 4 · 3ᴸ)', space: 'O(letters)',
+  problem: tr('Which words can be traced on the letter board? Go up, down, left or right, each cell only once per word.', 'Letter board par kaunse words ban sakte hain? Upar, neeche, left, right jao, har cell ek word mein ek hi baar.'),
+  idea: {
+    title: tr('Walk with a shopping list', 'Shopping list ke saath chalo'),
+    story: tr('Nobody runs through the whole supermarket once for each item. You take the list along and look for everything at once. The trie is such a list for words. Start at a cell and walk. At each letter ask the trie: does any word go on like this? If not, turn around at once. If you reach the end of a word, tick it off and walk on.', 'Koi har item ke liye poora supermarket alag se nahi ghoomta. List saath lo aur sab ek saath dhoondo. Trie words ki aisi hi list hai. Kisi cell se chalo. Har letter par trie se poocho: koi word aise aage jata hai? Nahi to turant wapas. Word ka end mila to tick karo aur aage chalo.'),
+    map: [[tr('The list', 'List'), tr('<b class="ta">trie of all words</b>', '<b class="ta">saare words ka trie</b>')], [tr('Does it go on?', 'Aage jata hai?'), '<b class="ty">node.next[c] != null</b>'], [tr('Tick it off', 'Tick karo'), '<b class="tg">node.word = null</b>']],
+    trick: tr('Store the <b>whole word</b> in its last node, and delete it when found. Then it is reported once.', 'Aakhri node mein <b>poora word</b> rakho, milte hi hatao. Phir ek hi baar aata hai.'),
+    when: [tr('Many words on one board', 'Ek board, bahut words'), tr('Stop as soon as no word fits', 'Koi word fit na ho to turant ruko')],
+    trap: tr('a search of its own <b>for each word</b>. With 30,000 words that is far too slow.', '<b>har word</b> ki alag search. 30,000 words mein bahut slow.'),
+  },
+  legend: [['y', tr('Start cell', 'Start cell')], ['g', tr('Word found', 'Word mila')], ['a', tr('Still wanted', 'Ab bhi chahiye')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('How many new words begin at the yellow cell?', 'Peele cell se kitne naye words shuru hote hain?'),
+  inputs: [{ key: 'board', label: tr('Board: rows with /', 'Board: rows / ke saath'), value: 'oaan / etae / ihkr / iflv' }, { key: 'words', label: tr('Words (1 to 7)', 'Words (1 se 7)'), value: 'oath, pea, eat, rain, oat, ear' }],
+  parse(r) { const b = r.board.split('/').map((x) => [...x.trim()]); if (b.length > 4 || b[0].length > 5 || !b[0].length || b.some((x) => x.length !== b[0].length || x.some((c) => !/^[a-z]$/.test(c)))) throw bad('The board has at most 4 rows with 5 letters, like ab / cd.', 'Board mein zyada se zyada 4 rows, 5 letters, jaise ab / cd.'); const w = r.words.split(',').map((x) => letters(x, 'Word', 1, 6)); if (w.length > 7 || new Set(w).size < w.length) throw bad('Use 1 to 7 different words.', '1 se 7 alag words daalo.'); return { b, w }; },
+  random() { const b = times(3, () => times(4, () => 'aeiotrsndl'[rand(0, 9)])), w = new Set(); times(30, () => { if (w.size > 3) return; let r = rand(0, 2), c = rand(0, 3), s = b[r][c]; const used = [`${r}${c}`]; times(rand(2, 3), () => { const n = shuffle([[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]).find(([x, y]) => b[x]?.[y] && !used.includes(`${x}${y}`)); if (n) { [r, c] = n; used.push(`${r}${c}`); s += b[r][c]; } }); if (s.length > 2) w.add(s); }); return { board: b.map((x) => x.join('')).join(' / '), words: shuffle([...w, 'rain', 'dose']).filter((x, i, a) => a.indexOf(x) === i).join(', ') }; },
+  cam: { yaw: -.12, pitch: .5 }, pace: 2800,
+  code: `
+static class Node { Node[] next = new Node[26]; String word; }
+
+List<String> findWords(char[][] board, String[] words) {
+    Node root = new Node();                      //@build
+    for (String w : words) {                     //@build
+        Node node = root;                        //@build
+        for (char c : w.toCharArray()) {         //@build
+            if (node.next[c - 'a'] == null)      //@build
+                node.next[c - 'a'] = new Node(); //@build
+            node = node.next[c - 'a'];           //@build
+        }
+        node.word = w;                           //@build
+    }
+    List<String> out = new ArrayList<>();
+    for (int r = 0; r < board.length; r++)       //@start
+        for (int c = 0; c < board[0].length; c++) //@start
+            walk(board, r, c, root, out);        //@start
+    return out;                                  //@done
+}
+
+void walk(char[][] b, int r, int c, Node node, List<String> out) {
+    if (r < 0 || c < 0 || r == b.length || c == b[0].length) return;
+    char ch = b[r][c];
+    if (ch == '#' || node.next[ch - 'a'] == null) return; //@stop
+    node = node.next[ch - 'a'];                  //@step
+    if (node.word != null) {                     //@found
+        out.add(node.word);                      //@found
+        node.word = null;                        //@found
+    }
+    b[r][c] = '#';                               //@step
+    walk(b, r + 1, c, node, out);                //@step
+    walk(b, r - 1, c, node, out);                //@step
+    walk(b, r, c + 1, node, out);                //@step
+    walk(b, r, c - 1, node, out);                //@step
+    b[r][c] = ch;                                //@step
+}`,
+  run({ b, w }) {
+    const T = Story(17), m = b.length, n = b[0].length, found = [], size = Math.min(1.1, 4.8 / n), B = Board(m, n, { x: -3.2, z: .1, size }), begins = new Set(w.flatMap((x) => times(x.length + 1, (i) => x.slice(0, i))));
+    const scene = (o = {}) => [
+      ...B.cells((r, c) => [b[r][c], o.at && o.at[0] === r && o.at[1] === c ? 'y' : 'n', { ...(o.ways || []).some((p) => p.some(([x, y]) => x === r && y === c)) ? { told: 'g' } : {}, o: o.skip && !o.skip(r, c) ? .4 : 1 }]),
+      ...(o.ways || []).flatMap((p, k) => p.slice(1).map((q, i) => Link(`p${k}_${i}`, `c${p[i][0]}_${p[i][1]}`, `c${q[0]}_${q[1]}`, 'gab'[k % 3], { bend: .25 + k * .12, flow: true, tell: true }))),
+      ...Trie(w, (p) => { const left = w.filter((x) => x.startsWith(p) && !found.includes(x)), mine = (o.neu || []).some((x) => x.startsWith(p)); return [!left.length ? 'g' : w.includes(p) && !found.includes(p) ? 'a' : p && o.first === p ? 'y' : 'n', { end: w.includes(p), o: left.length || !p ? 1 : .35, ...(mine && p ? { told: 'g' } : {}) }]; }, { x: 3.1, y: .3, width: 5, high: 3.4, gap: 1 }),
+      Text('f', -3.2, .05, B.at(m - 1, 0)[1] + size / 2 + .55, `FOUND: ${found.length} OF ${w.length}`, 'g', { size: .34, w: 2.6 }),
+    ];
+    T.add(() => ({ s: scene(), v: { words: w.length }, l: 'build', c: 'n', t: tr('All words go into one trie', 'Saare words ek trie mein'), m: tr('Now we walk over the board only once, with all words in hand.', 'Ab board par sirf ek baar chalte hain, saare words haath mein lekar.') }));
+    const none = b.flat().filter((c) => !begins.has(c)).length; if (none) T.add(() => ({ s: scene({ skip: (r, c) => begins.has(b[r][c]) }), v: { skipped: none }, l: ['start', 'stop'], ch: [], c: 'n', t: tr(`${none} cells are out at once`, `${none} cells turant bahar`), m: tr('No word begins with their letter. The trie tells us that in one look.', 'Unke letter se koi word shuru nahi hota. Trie ek nazar mein bata deta hai.') }));
+    for (let r = 0; r < m; r++) for (let c = 0; c < n; c++) {
+      if (!begins.has(b[r][c])) continue; const neu = [], ways = []; let far = 0;
+      const go = (x, y, s, path) => { const ch = b[x]?.[y]; if (!ch || path.some(([p, q]) => p === x && q === y) || !begins.has(s + ch)) return; s += ch; path = [...path, [x, y]]; far++; if (w.includes(s) && !found.includes(s) && !neu.includes(s)) { neu.push(s); ways.push(path); } [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([d, e]) => go(x + d, y + e, s, path)); };
+      go(r, c, '', []); T.add(() => ({ s: scene({ at: [r, c], ways, neu, first: b[r][c] }), v: { cell: `${r},${c}`, letter: b[r][c], steps: far }, l: neu.length ? ['start', 'step', 'found'] : ['start', 'step', 'stop'], c: neu.length ? 'g' : 'n', ...Guess(neu.length, 1, 2), t: neu.length ? tr(`Found: ${neu.join(', ')}`, `Mila: ${neu.join(', ')}`) : tr(`No new word from this "${b[r][c]}"`, `Is "${b[r][c]}" se naya word nahi`), m: neu.length ? tr('The words are ticked off in the trie, so they are reported only once.', 'Words trie mein tick ho gaye, to ek hi baar report honge.') : tr(`${far} letter${far > 1 ? 's' : ''} fitted, then no word went on.`, `${far} letter fit hue, phir koi word aage nahi gaya.`) })); found.push(...neu);
+    }
+    T.skip(scene(), 'step');
+    T.S.push({ s: scene(), v: { answer: JSON.stringify(found) }, l: 'done', c: 'g', t: tr(`${found.length} of ${w.length} words are on the board`, `${w.length} mein se ${found.length} words board par hain`), m: found.length < w.length ? tr(`Not found: ${w.filter((x) => !found.includes(x)).join(', ')}.`, `Nahi mile: ${w.filter((x) => !found.includes(x)).join(', ')}.`) : tr('Every word was found.', 'Har word mil gaya.') });
+    return T.S;
+  },
+  unit: tr('letters checked', 'letters check kiye'),
+  slow: { name: tr('Search the board for each word', 'Har word ke liye board dhoondo'), big: 'O(w · m · n · 3ᴸ)', grow: (n) => n * 12, count({ b, w }) { let k = 0; const go = (x, i, r, c, u) => { k++; if (b[r]?.[c] !== x[i] || u.includes(r * 9 + c)) return; if (i + 1 < x.length) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([d, e]) => go(x, i + 1, r + d, c + e, [...u, r * 9 + c])); }; w.forEach((x) => b.forEach((row, r) => row.forEach((_, c) => go(x, 0, r, c, [])))); return k; } },
+  fast: { name: tr('All words in one walk', 'Ek walk mein saare words'), big: 'O(m · n · 3ᴸ)', grow: (n) => 12 + n, count({ b, w }) { let k = 0; const g = new Set(w.flatMap((x) => times(x.length, (i) => x.slice(0, i + 1)))), go = (s, r, c, u) => { k++; if (!b[r]?.[c] || u.includes(r * 9 + c) || !g.has(s + b[r][c])) return; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([d, e]) => go(s + b[r][c], r + d, c + e, [...u, r * 9 + c])); }; b.forEach((row, r) => row.forEach((_, c) => go('', r, c, []))); return k; } },
+  why: tr('The number of words hardly matters: they are all looked for at the same time.', 'Words ki ginti se farak nahi: sab ek saath dhoonde jate hain.'),
+});
+</script>
+</body>
+</html>

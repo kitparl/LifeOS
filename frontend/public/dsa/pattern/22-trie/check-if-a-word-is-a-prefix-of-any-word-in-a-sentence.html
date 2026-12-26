@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Check If a Word Is a Prefix of Any Word in a Sentence · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Check If a Word Is a Prefix of Any Word in a Sentence', time: 'O(n)', space: 'O(1)',
+  problem: tr('Which word of the sentence is the first that begins with the search word? Count from 1, or say −1.', 'Sentence ka kaunsa pehla word search word se shuru hota hai? 1 se gino, nahi to −1.'),
+  idea: {
+    title: tr('Hold the card against each word', 'Card ko har word ke saath lagao'),
+    story: tr('Write the search word on a card. Now go through the sentence and hold the card at the beginning of each word. Only the beginning matters: in "hamburger" the card "burg" does not count, because it stands in the middle. The first word where all letters of the card fit is the answer. A word shorter than the card can never fit.', 'Search word ek card par likho. Sentence mein chalo aur card ko har word ki shuruaat par lagao. Sirf shuruaat ginti hai: "hamburger" mein "burg" nahi chalega, kyunki woh beech mein hai. Jis pehle word mein card ke saare letters fit hon wahi answer. Card se chhota word kabhi fit nahi hoga.'),
+    map: [[tr('The card', 'Card'), '<b class="ty">searchWord</b>'], [tr('Fits at the beginning?', 'Shuruaat mein fit?'), '<b class="tg">w.startsWith(card)</b>'], [tr('Place in the sentence', 'Sentence mein jagah'), tr('<b class="ta">counted from 1</b>', '<b class="ta">1 se ginti</b>')]],
+    trick: tr('Stop at the <b>first</b> hit. For many search words you would build a trie instead.', '<b>Pehle</b> hit par ruko. Bahut saare search words hon to trie banate.'),
+    when: [tr('Prefix test on a few words', 'Thode words par prefix test')],
+    trap: tr('using <b>contains</b> instead of startsWith, or counting from 0.', 'startsWith ki jagah <b>contains</b> lagana, ya 0 se ginna.'),
+  },
+  legend: [['y', tr('This word', 'Yeh word')], ['g', tr('Letter fits', 'Letter fit')], ['r', tr('Does not fit', 'Fit nahi')]],
+  badge: (i) => ['CARD', i.c],
+  ask: tr('Does this word begin with the card?', 'Kya yeh word card se shuru hota hai?'),
+  choices: [['Yes', '', 'g'], ['No', '', 'r']],
+  inputs: [{ key: 'sentence', label: tr('Sentence (1 to 9 words)', 'Sentence (1 se 9 words)'), value: 'i love a hamburger or burger', wide: true }, { key: 'searchWord', label: tr('Search word', 'Search word'), value: 'burg' }],
+  parse(r) { const w = r.sentence.trim().split(/\s+/).map((x) => letters(x, 'Word', 1, 12)); if (w.length > 9) throw bad('Use at most 9 words.', 'Zyada se zyada 9 words.'); return { w, c: letters(r.searchWord, 'Search word', 1, 10) }; },
+  random() { const w = shuffle('this problem is easy to profile and prove in practice'.split(' ')).slice(0, 7), t = w[rand(3, 6)]; return { sentence: w.join(' '), searchWord: Math.random() < .8 ? t.slice(0, Math.min(3, t.length)) : 'xyz' }; },
+  cam: { yaw: -.08, pitch: .45 }, pace: 2100,
+  code: `
+int isPrefixOfWord(String sentence, String searchWord) {
+    String[] words = sentence.split(" ");        //@init
+    for (int i = 0; i < words.length; i++)       //@each
+        if (words[i].startsWith(searchWord))     //@test
+            return i + 1;                        //@found
+    return -1;                                   //@none
+}`,
+  run({ w, c }) {
+    const S = [], g = fit(w.length, 12.5, 2.2); let hit = -1;
+    const scene = (i) => { const x = w[i], n = Math.max(c.length, x ? x.length : 0), s = fit(Math.max(8, n), 11, 1), px = (k) => X(k, n, s); return [
+      ...w.map((v, k) => Box(`w${k}`, X(k, w.length, g), 0, 2.6, v, k === i ? 'y' : 'n', { w: g - .14, h: .4, d: .6, top: false, note: true, o: i === undefined || k === i ? 1 : .55, ...(k === hit && i === undefined ? { c: 'g' } : {}) })), ...w.map((_, k) => Text(`i${k}`, X(k, w.length, g), 0, 3.2, k + 1, 'm', { size: .28 })),
+      ...(x ? [...x].map((ch, k) => Box(`x${k}`, px(k), 0, .9, ch, 'n', { w: s - .1, h: .4, d: .75, ...(k < c.length ? { told: ch === c[k] ? 'g' : 'r' } : {}) })) : []),
+      ...[...c].map((ch, k) => Box(`c${k}`, x ? px(k) : X(k, c.length, 1), x ? .75 : .4, x ? -.1 : .4, ch, 'p', { w: (x ? s : 1) - .1, h: .5, d: .6 })), Text('ct', (x ? px(0) : X(0, c.length, 1)) - 1.2, x ? .9 : .5, x ? -.1 : .4, 'CARD', 'p', { size: .3, w: 1 }),
+    ]; };
+    S.push({ s: scene(), v: { words: w.length }, l: 'init', c: 'n', t: tr(`The card says "${c}"`, `Card par "${c}" hai`), m: tr('We hold it at the beginning of each word.', 'Ise har word ki shuruaat par lagate hain.') });
+    for (let i = 0; i < w.length; i++) {
+      const x = w[i], ok = x.startsWith(c), k = [...c].findIndex((ch, j) => x[j] !== ch); S.push({ s: scene(i), v: { word: x, place: i + 1 }, l: ok ? ['each', 'test', 'found'] : ['each', 'test'], c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`"${x}" begins with "${c}"`, `"${x}" "${c}" se shuru`) : tr(`"${x}" does not fit`, `"${x}" fit nahi`), m: ok ? tr('All letters of the card fit. We stop here.', 'Card ke saare letters fit. Yahin ruko.') : k >= x.length ? tr('The word is shorter than the card.', 'Word card se chhota hai.') : x.includes(c) ? tr(`"${c}" is in there, but not at the beginning.`, `"${c}" andar hai, par shuruaat mein nahi.`) : tr(`Letter ${k + 1} is "${x[k]}", the card has "${c[k]}".`, `Letter ${k + 1} "${x[k]}" hai, card par "${c[k]}".`) }); if (ok) { hit = i; break; }
+    }
+    S.push({ s: scene(), v: { answer: hit < 0 ? -1 : hit + 1 }, l: hit < 0 ? 'none' : 'found', c: hit < 0 ? 'r' : 'g', t: hit < 0 ? tr('No word fits: −1', 'Koi word fit nahi: −1') : tr(`It is word number ${hit + 1}`, `Word number ${hit + 1} hai`), m: hit < 0 ? tr('We tried the whole sentence.', 'Poora sentence dekh liya.') : tr('The words behind it are not looked at.', 'Uske baad ke words nahi dekhte.') });
+    return S;
+  },
+  unit: tr('letters compared', 'letters compare kiye'),
+  slow: { name: tr('Search the card everywhere in the text', 'Card poore text mein dhoondo'), big: 'O(n · L)', grow: (n) => 4 * n, count: ({ w, c }) => w.join(' ').length * c.length },
+  fast: { name: tr('Only at the beginnings', 'Sirf shuruaat par'), big: 'O(n)', grow: (n) => n, count: ({ w, c }) => { let k = 0; for (const x of w) { let i = 0; while (i < c.length && x[i] === c[i]) i++; k += Math.min(c.length, i + 1); if (i === c.length) break; } return k; } },
+  why: tr('Most words are out after their first letter.', 'Zyada-tar words pehle letter par hi bahar ho jate hain.'),
+});
+</script>
+</body>
+</html>

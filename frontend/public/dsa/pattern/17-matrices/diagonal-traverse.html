@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diagonal Traverse · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Diagonal Traverse', time: 'O(m · n)', space: 'O(1) extra',
+  problem: tr('Read the matrix diagonal by diagonal, in zigzag: one goes up, the next one goes down.', 'Matrix ko diagonal by diagonal padho, zigzag mein: ek upar jati hai, agli neeche.'),
+  idea: {
+    title: tr('Skiing in zigzag', 'Zigzag skiing'),
+    story: tr('A skier crosses a slope: up to the right, then down to the left, then up again. How do we know which cells belong to one track? Add row and column. On one track you go one row up and one column right, so the sum stays the same. Track 0 has the sum 0, track 1 has the sum 1, and so on. Even tracks go up, odd ones go down. Now only one thing is missing: where does a track start?', 'Ek skier slope paar karta hai: upar right, phir neeche left, phir upar. Kaise pata kaunse cells ek track ke hain? Row aur column jodo. Track par ek row upar aur ek column right jaate ho, to sum same rehta hai. Track 0 ka sum 0, track 1 ka sum 1, aise hi. Even tracks upar, odd neeche. Bas yeh pata karna hai ki track shuru kahan se hota hai.'),
+    map: [[tr('Number of the track', 'Track ka number'), '<b class="ty">d = r + c</b>'], [tr('Up or down', 'Upar ya neeche'), '<b class="ta">d % 2 == 0</b>'], [tr('Column of a cell', 'Cell ka column'), '<b class="tb">c = d - r</b>']],
+    trick: tr('Do not steer around the corners. Take each track <b>on its own</b> and calculate its first row.', 'Corner par mudne ka jhanjhat mat lo. Har track <b>alag</b> lo aur uski pehli row calculate karo.'),
+    when: [tr('Cells with the same r + c', 'Same r + c wale cells'), tr('Zigzag order', 'Zigzag order'), tr('Diagonals of a grid that is no square', 'Grid square na ho to bhi diagonals')],
+    trap: tr('starting every upward track in row d. If d is bigger than the last row, it starts in the <b>last row</b>.', 'har upar wale track ko row d se shuru karna. d last row se bada ho to <b>last row</b> se shuru.'),
+  },
+  legend: [['a', tr('Goes up', 'Upar jati')], ['b', tr('Goes down', 'Neeche jati')], ['g', tr('Read already', 'Padh liya')]],
+  badge: (i) => ['SIZE', `${i.g.length} × ${i.g[0].length}`],
+  ask: tr('With which number does this track start?', 'Yeh track kis number se shuru hota hai?'),
+  inputs: [{ key: 'mat', label: tr('Matrix, rows with commas (up to 5 × 5)', 'Matrix, rows comma se (5 × 5 tak)'), value: '1 2 3 4, 5 6 7 8, 9 10 11 12' }],
+  parse: (r) => ({ g: table(r.mat, 'mat', 5, 5, -999, 999) }),
+  random() { const m = rand(2, 4), n = rand(3, 5); return { mat: times(m, (r) => times(n, (c) => r * n + c + 1).join(' ')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .86 }, pace: 2300,
+  code: `
+int[] findDiagonalOrder(int[][] mat) {
+    int m = mat.length, n = mat[0].length, k = 0;
+    int[] out = new int[m * n];                //@init
+    for (int d = 0; d < m + n - 1; d++) {
+        boolean up = d % 2 == 0;               //@up,down
+        int r = up ? Math.min(d, m - 1)        //@up
+                   : Math.max(0, d - n + 1);   //@down
+        while (r >= 0 && r < m && d - r >= 0 && d - r < n) {
+            out[k++] = mat[r][d - r];          //@up,down
+            r += up ? -1 : 1;                  //@up,down
+        }
+    }
+    return out;                                //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, N = m * n, B = Board(m, n, { size: 1.05, z: -.7 }), out = [], gap = Math.min(.8, 12.5 / N), front = B.at(m - 1, 0)[1] + 1.7;
+    const scene = (d, way, up) => [
+      ...B.cells((r, c) => [g[r][c], r + c === d ? (up ? 'a' : 'b') : d == null ? (out.length ? 'g' : 'n') : r + c < d ? 'g' : 'n', { o: d != null && r + c < d ? .4 : 1, h: r + c === d ? .36 : .2 }]),
+      ...times(n, (c) => Text(`h${c}`, B.at(0, c)[0], .1, B.at(0, 0)[1] - .85, c, 'm', { size: .34 })), ...times(m, (r) => Text(`v${r}`, B.at(r, 0)[0] - .85, .1, B.at(r, 0)[1], r, 'm', { size: .34 })),
+      way && way.length > 1 && Link('way', `c${way[0].join('_')}`, `c${way.at(-1).join('_')}`, up ? 'a' : 'b', { bend: .8, flow: true, tell: true }),
+      Tile('strip', 0, front, N * gap + .15, .85, 'g', { t: 'READ SO FAR' }), ...out.map((v, i) => Box(`o${i}`, X(i, N, gap), 0, front, v, 'g', { w: gap - .06, h: .25, d: .6, note: true })),
+    ];
+    S.push({ s: scene(null), v: { m, n, tracks: m + n - 1 }, l: 'init', c: 'n', t: tr(`${m + n - 1} tracks, numbered by row + column`, `${m + n - 1} tracks, number = row + column`), m: tr('The small numbers are rows and columns. All cells with the same sum lie on one track.', 'Chhote numbers rows aur columns hain. Same sum wale saare cells ek track par hain.') });
+    for (let d = 0; d < m + n - 1; d++) {
+      const up = d % 2 === 0, cells = times(m).filter((r) => d - r >= 0 && d - r < n).map((r) => [r, d - r]); if (up) cells.reverse(); const v = cells.map(([r, c]) => g[r][c]), first = v[0], last = v.at(-1), ask = v.length > 1 && first !== last, ch = [first, last].sort((p, q) => p - q);
+      S.push({ s: scene(d, cells, up), v: { d, up, r: cells[0][0], c: cells[0][1] }, e: `${cells[0][0]} + ${cells[0][1]} = ${chip(d, up ? 'a' : 'b')}`, l: up ? 'up' : 'down', c: up ? 'a' : 'b', ch: ask ? ch.map((x, i) => [String(x), '', 'yp'[i]]) : [], ...(ask ? { p: ch.indexOf(first) } : {}), t: tr(`Track ${d} goes ${up ? 'up' : 'down'}: ${v.join(', ')}`, `Track ${d} ${up ? 'upar' : 'neeche'}: ${v.join(', ')}`), m: v.length < 2 ? tr('This track has only one cell.', 'Is track mein sirf ek cell hai.') : up ? tr(`${d} is even, so start at the bottom, in row ${cells[0][0]}, and go up to the right.`, `${d} even hai, isliye neeche row ${cells[0][0]} se shuru, aur upar right jao.`) : tr(`${d} is odd, so start at the top, in row ${cells[0][0]}, and go down to the left.`, `${d} odd hai, isliye upar row ${cells[0][0]} se shuru, aur neeche left jao.`) });
+      out.push(...v);
+    }
+    S.push({ s: scene(null), v: { answer: `[${out.join(', ')}]` }, l: 'done', c: 'g', t: tr('All tracks are read', 'Saare tracks padh liye'), m: tr('Each cell has exactly one sum, so nothing is read twice.', 'Har cell ka ek hi sum hai, isliye kuch do baar nahi padha.') });
+    return S;
+  },
+  unit: tr('looks at cells', 'cells dekhe'),
+  slow: { name: tr('Search the grid for each track', 'Har track ke liye poora grid'), big: 'O((m + n) · m · n)', grow: (n) => 2 * n ** 3, count: ({ g }) => (g.length + g[0].length - 1) * g.length * g[0].length },
+  fast: { name: tr('Calculate the start', 'Start calculate karo'), big: 'O(m · n)', grow: (n) => n * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('We go straight to the cells of a track and never look at others.', 'Hum seedha track ke cells par jaate hain, baaki dekhte hi nahi.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kth Smallest Number in Multiplication Table · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Kth Smallest Number in Multiplication Table', time: 'O(m · log(m · n))', space: 'O(1)',
+  problem: tr('Write all products of the m × n times table from small to big. Which one is at place k?', 'm × n pahade ke saare numbers chhote se bade likho. k number par kaunsa hai?'),
+  idea: {
+    title: tr('Guess, then count row by row', 'Guess karo, phir row by row gino'),
+    story: tr('The table can have 900 million numbers, so nobody writes it down. Turn the question around: guess a number, say 6, and ask how many products are at most 6. In row 2 they are 2, 4, 6, so 6 / 2 = 3 of them. One division per row, and no row is longer than n. Fewer than k? Then the answer is bigger. k or more? Then it is 6 or smaller.', 'Table mein 90 crore numbers ho sakte hain, koi nahi likhega. Sawal ulta karo: ek number guess karo, jaise 6, aur poochho kitne products zyada se zyada 6 hain. Row 2 mein 2, 4, 6, yaani 6 / 2 = 3. Har row mein ek division, aur row n se lambi nahi. k se kam? To answer bada hai. k ya zyada? To 6 ya chhota.'),
+    map: [[tr('The number we guess', 'Jo number guess kiya'), '<b class="ty">mid</b>'], [tr('Green cells in row i', 'Row i ke hare cells'), '<b class="tg">min(mid / i, n)</b>'], [tr('Enough numbers?', 'Kaafi numbers?'), '<b class="tp">count ≥ k</b>']],
+    trick: tr('The table is never built. A row is only a <b>division</b>.', 'Table kabhi banti hi nahi. Har row bas ek <b>division</b> hai.'),
+    when: [tr('"k-th smallest" of very many values', 'Bahut saari values ka "k-th smallest"'), tr('Counting is easier than listing', 'List banane se ginna aasan'), tr('A bigger guess never counts fewer', 'Bade guess se ginti kabhi kam nahi hoti')],
+    trap: tr('fearing that the result is <b>not in the table</b>, like 7 in a 3 × 3 table. The smallest number with enough below always is.', 'darna ki result <b>table mein nahi</b> hoga, jaise 3 × 3 mein 7. Sabse chhota kaafi wala number hamesha hota hai.'),
+  },
+  legend: [['y', tr('Number we try', 'Number jo try kar rahe')], ['g', tr('At most that big', 'Zyada se zyada itna')], ['r', tr('Too small', 'Bahut chhota')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Count the green cells. Are there k or more?', 'Hare cells gino. k ya zyada hain?'),
+  choices: [[tr('Enough: go smaller', 'Kaafi: chhota dekho'), 'r = mid', 'g'], [tr('Too few: go bigger', 'Kam: bada dekho'), 'l = mid + 1', 'r']],
+  inputs: [{ key: 'm', label: tr('Rows m (1 to 5)', 'Rows m (1 se 5)'), value: '4' }, { key: 'n', label: tr('Columns n (1 to 8)', 'Columns n (1 se 8)'), value: '6' }, { key: 'k', label: tr('Place k', 'Place k'), value: '14' }],
+  parse(r) { const m = int(r.m, 'm', 1, 5), n = int(r.n, 'n', 1, 8); return { m, n, k: int(r.k, 'k', 1, m * n) }; },
+  random() { const m = rand(3, 5), n = rand(4, 8); return { m: String(m), n: String(n), k: String(rand(3, m * n - 1)) }; },
+  cam: { yaw: -.05, pitch: .86 }, pace: 2700,
+  code: `
+int findKthNumber(int m, int n, int k) {
+    int l = 1, r = m * n;                  //@init
+    while (l < r) {
+        int mid = (l + r) / 2, count = 0;  //@ok,few
+        for (int i = 1; i <= m; i++)       //@ok,few
+            count += Math.min(mid / i, n); //@ok,few
+        if (count >= k) r = mid;           //@ok
+        else l = mid + 1;                  //@few
+    }
+    return l;                              //@done
+}`,
+  run({ m, n, k }) {
+    const S = [], Z = Math.min(1.05, 8 / n), d = Math.min(.92, 4.2 / m), per = (v) => times(m, (i) => Math.min(Math.floor(v / (i + 1)), n)), sum = (a) => a.reduce((s, x) => s + x, 0); let l = 1, r = m * n;
+    const scene = (mid, done) => [
+      ...Memo(times(m, (i) => i + 1), times(n, (j) => j + 1), (i, j) => { const v = (i + 1) * (j + 1); return [v, done === v ? 'y' : (mid != null && v <= mid) || (done != null && v < done) ? 'g' : 'n', { o: done != null && v > done ? .5 : 1 }]; }, { z: -1, w: Z, d }),
+      ...(mid != null ? per(mid).map((v, i) => Text(`c${i}`, X(n, n, Z) + .25, .1, -1 + X(i, m, d), v, 'g', { size: .44 })) : []),
+      ...Answers(1, m * n, l, r, mid, { t: 'NUMBER', done, z: 2.7 }),
+    ].flat();
+    S.push({ s: scene(), v: { l, r, k }, l: 'init', c: 'n', t: tr(`The answer is between 1 and ${m * n}`, `Answer 1 aur ${m * n} ke beech hai`), m: tr(`We want number ${k} from below. The table is drawn only for you, the code never builds it.`, `Chhote se ${k} number wala chahiye. Table sirf tumhare liye hai, code ise banata nahi.`) });
+    while (l < r) {
+      const mid = (l + r) >> 1, a = per(mid), c = sum(a), ok = c >= k;
+      S.push({ s: scene(mid), v: { l, mid, r, count: c }, e: `${a.join(' + ')} = ${chip(c, 'g')}${op(ok ? '≥' : '&lt;')}${chip(k, 'p')}`, l: ok ? 'ok' : 'few', c: ok ? 'g' : 'r', p: ok ? 0 : 1, t: ok ? tr(`${c} number${c === 1 ? ' is' : 's are'} at most ${mid}: enough`, `${c} number ${mid} tak: kaafi`) : tr(`Only ${c} number${c === 1 ? ' is' : 's are'} at most ${mid}`, `Sirf ${c} number ${mid} tak`), m: ok ? tr(`Place ${k} is among the green ones. So the answer is ${mid} or smaller.`, `${k} number wala hare walon mein hai. Isliye answer ${mid} ya chhota.`) : tr(`Place ${k} is not green yet. So the answer is bigger than ${mid}.`, `${k} number wala abhi hara nahi. Isliye answer ${mid} se bada.`) });
+      if (ok) r = mid; else l = mid + 1;
+    }
+    const less = sum(per(l - 1)), upTo = sum(per(l));
+    S.push({ s: scene(null, l), v: { answer: l }, l: 'done', c: 'g', t: tr(`The number at place ${k} is ${l}`, `${k} number par ${l} hai`), m: tr(`${less} number${less === 1 ? ' is' : 's are'} smaller than ${l}, and ${upTo} are at most ${l}. So place ${k} is a ${l}.`, `${less} number ${l} se chhote hain, aur ${upTo} zyada se zyada ${l}. Isliye ${k} number par ${l} hai.`) });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Build and sort the table', 'Table banao, sort karo'), big: 'O(m · n · log(m · n))', grow: (n) => n * n * 2 * Math.log2(n), count: ({ m, n }) => Math.round(m * n * (1 + Math.log2(m * n))) },
+  fast: { name: tr('Guess and count', 'Guess karo aur gino'), big: 'O(m · log(m · n))', grow: (n) => n * 2 * Math.log2(n), count: ({ m }, S) => (S.length - 2) * m },
+  why: tr('With 30,000 rows and columns there are 900 million numbers, but only about 30 guesses.', '30,000 rows aur columns se 90 crore numbers bante hain, par sirf lagbhag 30 guesses.'),
+});
+</script>
+</body>
+</html>

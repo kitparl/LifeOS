@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Graph Valid Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Graph Valid Tree', time: 'O(n + e)', space: 'O(n + e)',
+  problem: tr('Do these lines form a tree: everything connected and no circle?', 'Kya yeh lines ek tree banati hain: sab jude hue aur koi circle nahi?'),
+  idea: {
+    title: tr('Islands and bridges', 'Islands aur bridges'),
+    story: tr('You want to connect n islands with as few bridges as possible. Each bridge can bring in one more island, so you need exactly n - 1. With fewer, somebody is left alone. With more, one bridge was not needed: it closes a circle. So first count the bridges. If the number is right, just walk from island 0 and see if you reach all.', 'n islands ko kam se kam bridges se jodna hai. Har bridge ek naya island jodta hai, to exactly n - 1 chahiye. Kam ho to koi akela rahega. Zyada ho to ek bridge faltu hai: circle banta hai. Pehle bridges gino. Number sahi hai to island 0 se chalo aur dekho sab tak pahunche ya nahi.'),
+    map: [[tr('The right number of bridges', 'Bridges ka sahi number'), '<b class="ta">n - 1</b>'], [tr('Islands we can reach', 'Jahan pahunch sakte hain'), '<b class="tg">seen</b>'], [tr('All reached?', 'Sab mil gaye?'), '<b class="ty">reached == n</b>']],
+    trick: tr('With exactly <b>n − 1</b> edges, "connected" and "no circle" are the same thing. One check is enough.', 'Exactly <b>n − 1</b> edges hon to "juda hua" aur "circle nahi" ek hi baat hai. Ek check kaafi.'),
+    when: [tr('Is it a tree?', 'Kya yeh tree hai?'), tr('Connected without circles', 'Juda hua, bina circle'), tr('Too many or too few edges', 'Edges zyada ya kam')],
+    trap: tr('checking only the number of edges. A circle plus a lonely node <b>also has n − 1 edges</b>.', 'sirf edges ginna. Ek circle aur ek akela node, <b>isme bhi n − 1 edges</b> hote hain.'),
+  },
+  legend: [['y', tr('We are here', 'Hum yahan')], ['a', tr('In the queue', 'Queue mein')], ['g', tr('Done', 'Ho gaya')], ['r', tr('Out of reach', 'Pahunch se bahar')]],
+  badge: (i) => ['EDGES', i.e.length],
+  ask: tr('How many new islands do we reach from here?', 'Yahan se kitne naye islands milte hain?'),
+  inputs: [{ key: 'n', label: tr('Number of nodes (1 to 9)', 'Kitne nodes (1 se 9)'), value: '7' }, { key: 'edges', label: tr('Lines a-b (up to 12)', 'Lines a-b (12 tak)'), value: '0-1, 0-2, 0-3, 1-4, 3-5, 3-6' }],
+  parse(r) { const n = int(r.n, 'n', 1, 9); return { n, e: joins(r.edges, 'edges', 0, 12, 0, n - 1) }; },
+  random() { const n = rand(5, 9), k = rand(1, 4), e = k === 1 ? randNet(n, 1) : k === 2 ? [...randNet(n - 1, 1)] : randNet(n); return { n: String(n), edges: e.map((p) => p.join('-')).join(', ') }; },
+  cam: { yaw: -.08, pitch: .76 }, pace: 2300,
+  code: `
+boolean validTree(int n, int[][] edges) {
+    if (edges.length != n - 1) return false; //@count
+    List<List<Integer>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    for (int[] e : edges) {
+        next.get(e[0]).add(e[1]);
+        next.get(e[1]).add(e[0]);
+    }
+    boolean[] seen = new boolean[n];
+    Queue<Integer> queue = new ArrayDeque<>(List.of(0)); //@start
+    seen[0] = true;                          //@start
+    int reached = 0;
+    while (!queue.isEmpty()) {
+        int v = queue.poll();                //@walk
+        reached++;                           //@walk
+        for (int u : next.get(v))            //@walk
+            if (!seen[u]) { seen[u] = true; queue.add(u); } //@walk
+    }
+    return reached == n;                     //@done
+}`,
+  run({ n, e }) {
+    const S = [], ids = times(n), N = Net(ids, e, { depth: 5.4 }), adj = near(n, e), seen = new Set([0]), queue = [0], done = new Set(), used = new Set();
+    const scene = (now, end) => [
+      ...N.items((v) => { const k = v === now ? 'y' : done.has(v) ? 'g' : queue.includes(v) ? 'a' : end ? 'r' : 'n'; return [k, now != null && !seen.has(v) && adj[now].includes(v) ? { told: 'a' } : {}]; }, (a, b, i) => (now != null && ((a === now && !seen.has(b)) || (b === now && !seen.has(a))) ? ['m', { told: 'y', flow: true }] : [used.has(i) ? 'g' : 'm'])),
+      Text('qt', -5.2, 0, 4, 'QUEUE', 'a', { w: 1.4 }), ...queue.map((v, i) => Box(`q${v}`, -3.8 + i * .95, 0, 4, v, 'a', { w: .8, d: .6, h: .42, note: true })), Text('cnt', 4.4, 0, 4, `REACHED ${done.size} OF ${n}`, 'g', { size: .36, w: 2.6 }),
+    ];
+    const right = e.length === n - 1;
+    S.push({ s: scene(), v: { n, edges: e.length }, e: `${op('needed', 'chahiye')} ${chip(n - 1, 'a')}, ${op('there are', 'hain')} ${chip(e.length, right ? 'g' : 'r')}`, l: 'count', c: right ? 'n' : 'r', t: right ? tr(`${e.length} bridges for ${n} islands: the number is right`, `${n} islands ke liye ${e.length} bridges: number sahi hai`) : tr(`${e.length} bridges for ${n} islands`, `${n} islands ke liye ${e.length} bridges`), m: right ? tr('It can be a tree. Now walk from island 0 and see if we reach everybody.', 'Tree ho sakta hai. Ab island 0 se chalkar dekho sab tak pahunchte hain ya nahi.') : tr(`A tree needs exactly ${n - 1}.`, `Tree ko exactly ${n - 1} chahiye.`) });
+    if (!right) { S.push({ s: scene(), v: { answer: false }, l: 'count', c: 'r', t: tr('Not a tree', 'Tree nahi hai'), m: e.length > n - 1 ? tr(`${e.length} is more than ${n - 1}, so there must be a circle somewhere.`, `${e.length}, ${n - 1} se zyada hai, to kahin circle zaroor hai.`) : tr(`${e.length} bridges are fewer than ${n - 1}, so somebody is not connected.`, `${e.length} bridges ${n - 1} se kam hain, to koi na koi juda nahi hai.`) }); return S; }
+    while (queue.length) {
+      const v = queue.shift(), fresh = adj[v].filter((u) => !seen.has(u));
+      S.push({ s: scene(v), v: { v, reached: done.size + 1 }, l: done.size ? 'walk' : ['start', 'walk'], c: fresh.length ? 'a' : 'n', ...Guess(fresh.length, adj[v].length, 0), t: fresh.length ? tr(`From ${v} we reach ${fresh.join(' and ')}`, `${v} se ${fresh.join(' aur ')} mile`) : tr(`Nothing new from ${v}`, `${v} se kuch naya nahi`), m: tr(`${done.size + 1} of ${n} islands are visited now. New ones wait in the queue.`, `${n} mein se ${done.size + 1} islands dekh liye. Naye queue mein rukte hain.`) });
+      fresh.forEach((u) => { seen.add(u); queue.push(u); used.add(e.findIndex(([a, b]) => (a === v && b === u) || (a === u && b === v))); }); done.add(v);
+    }
+    const ok = done.size === n;
+    S.push({ s: scene(null, true), v: { answer: ok }, l: 'done', c: ok ? 'g' : 'r', t: ok ? tr('All reached: it is a tree', 'Sab mil gaye: yeh tree hai') : tr('Not a tree', 'Tree nahi hai'), m: ok ? tr(`${n} islands, ${n - 1} bridges, all connected. No bridge is left for a circle.`, `${n} islands, ${n - 1} bridges, sab jude. Circle ke liye koi bridge bacha hi nahi.`) : tr(`We reached only ${done.size} of ${n}. The number of bridges was right, but one of them closes a circle.`, `${n} mein se sirf ${done.size} mile. Bridges ka number sahi tha, par ek ne circle bana diya.`) });
+    return S;
+  },
+  unit: tr('edges looked at', 'edges dekhe'),
+  slow: { name: tr('For each edge: search for a circle', 'Har edge par circle dhoondo'), big: 'O(n · e)', grow: (n) => n * n, count: ({ n, e }) => n * e.length },
+  fast: { name: tr('Count, then one walk', 'Gino, phir ek walk'), big: 'O(n + e)', grow: (n) => 3 * n, count: ({ n, e }) => (e.length === n - 1 ? n + 2 * e.length : 1) },
+  why: tr('The count removes most of the work. Then one walk sees each line only twice.', 'Ginti se zyada kaam khatam. Phir ek walk har line ko sirf do baar dekhti hai.'),
+});
+</script>
+</body>
+</html>

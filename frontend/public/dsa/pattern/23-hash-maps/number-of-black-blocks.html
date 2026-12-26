@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Number of Black Blocks · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Number of Black Blocks', time: 'O(c)', space: 'O(c)',
+  problem: tr('A grid is white, some cells are black. How many 2 × 2 blocks have 0, 1, 2, 3 or 4 black cells?', 'Grid white hai, kuch cells black. Kitne 2 × 2 blocks mein 0, 1, 2, 3 ya 4 black cells hain?'),
+  idea: {
+    title: tr('Let the black cells vote', 'Black cells ko vote karne do'),
+    story: tr('The grid may be huge, but there are only a few black cells. So do not walk over the blocks, let the black cells speak. Each black cell lies in at most four blocks: the ones that start at the cell itself, one to the left, one above, and one above left. It gives each of them one vote. In the end each block with votes knows its number, and all blocks without a vote have 0.', 'Grid bahut bada ho sakta hai, par black cells kam hain. To blocks par mat chalo, black cells ko bolne do. Har black cell max chaar blocks mein hai: jo khud se, ek left se, ek upar se, aur ek upar-left se shuru hote hain. Har ek ko ek vote do. End mein vote wale blocks ko apna number pata hai, bina vote wale sab 0.'),
+    map: [[tr('A block', 'Ek block'), '<b class="ta">its top left cell</b>'], [tr('One vote', 'Ek vote'), '<b class="tg">votes.merge(block, 1)</b>'], [tr('Blocks without votes', 'Bina vote ke blocks'), '<b class="ty">(m−1)(n−1) − voted</b>']],
+    trick: tr('Name a block by its <b>top left</b> cell. Then a cell knows its four blocks at once.', 'Block ko uske <b>top left</b> cell se bulao. Phir cell apne chaar blocks turant jaanta hai.'),
+    when: [tr('Huge grid, few marks', 'Bada grid, kam nishaan'), tr('Count small windows', 'Chhote windows ginna')],
+    trap: tr('cells at the <b>edge</b> lie in fewer blocks. Leave out blocks that stick out.', '<b>kinare</b> ke cells kam blocks mein hote hain. Bahar nikalte blocks chhodo.'),
+  },
+  legend: [['y', tr('Black cell now', 'Yeh black cell')], ['a', tr('Its blocks', 'Uske blocks')], ['n', tr('White', 'White')]],
+  badge: (i) => ['BLOCKS', (i.m - 1) * (i.n - 1)],
+  ask: tr('How many blocks get a vote from this cell?', 'Is cell se kitne blocks ko vote milta hai?'),
+  inputs: [{ key: 'm', label: tr('Rows (2 to 7)', 'Rows (2 se 7)'), value: '4' }, { key: 'n', label: tr('Columns (2 to 9)', 'Columns (2 se 9)'), value: '6' }, { key: 'coordinates', label: tr('Black cells: row column', 'Black cells: row column'), value: '0 0, 1 1, 1 2, 2 2, 3 5' }],
+  parse(r) { const m = int(r.m, 'Rows', 2, 7), n = int(r.n, 'Columns', 2, 9), c = r.coordinates.trim() ? r.coordinates.split(',').map((x) => x.trim().split(/\s+/).map(Number)) : []; if (c.length > 14 || c.some((x) => x.length !== 2 || !(x[0] >= 0 && x[0] < m && x[1] >= 0 && x[1] < n) || x.some((v) => v % 1))) throw bad('Write up to 14 cells as "row column", inside the grid.', '14 tak cells "row column" likho, grid ke andar.'); if (new Set(c.map(String)).size < c.length) throw bad('Each black cell only once.', 'Har black cell ek hi baar.'); return { m, n, c }; },
+  random() { const m = rand(3, 5), n = rand(4, 7); return { m: String(m), n: String(n), coordinates: shuffle(times(m * n)).slice(0, rand(4, 7)).map((x) => `${Math.floor(x / n)} ${x % n}`).join(', ') }; },
+  cam: { yaw: -.1, pitch: .8 }, pace: 2400,
+  code: `
+long[] countBlackBlocks(int m, int n, int[][] coordinates) {
+    Map<Long, Integer> votes = new HashMap<>();  //@init
+    for (int[] cell : coordinates)               //@cell
+        for (int r = cell[0] - 1; r <= cell[0]; r++) //@four
+            for (int c = cell[1] - 1; c <= cell[1]; c++) //@four
+                if (r >= 0 && c >= 0 && r < m - 1 && c < n - 1) //@edge
+                    votes.merge((long) r * n + c, 1, Integer::sum); //@vote
+    long[] out = new long[5];                    //@sum
+    out[0] = (long) (m - 1) * (n - 1) - votes.size(); //@sum
+    for (int v : votes.values()) out[v]++;       //@sum
+    return out;                                  //@done
+}`,
+  run({ m, n, c }) {
+    const S = [], size = Math.min(.85, 3.9 / m, 5.6 / n), B = Board(m, n, { size, x: -2.6, z: 0 }), C = Board(m - 1, n - 1, { size, x: 3.6, z: 0 }), votes = new Map(), done = []; const isB = (r, q) => c.some(([x, y]) => x === r && y === q);
+    const scene = (i, blocks = []) => [
+      ...B.cells((r, q) => { const now = i !== undefined && c[i][0] === r && c[i][1] === q; return ['', now ? 'y' : isB(r, q) ? 'n' : 'n', { h: isB(r, q) ? .34 : .06, o: isB(r, q) ? 1 : .35, note: true }]; }), ...c.map(([r, q], j) => { const [x, z] = B.at(r, q); return Text(`k${j}`, x, .36, z, '■', j === i ? 'y' : 'm', { size: size * .6, w: size }); }),
+      ...blocks.map(([r, q], j) => { const [x1, z1] = B.at(r, q), [x2, z2] = B.at(r + 1, q + 1); return Tile(`w${j}`, (x1 + x2) / 2, (z1 + z2) / 2, size * 2 - .12, size * 2 - .12, 'agpb'[j], { o: .55, tell: true }); }),
+      ...times((m - 1) * (n - 1)).map((j) => { const r = Math.floor(j / (n - 1)), q = j % (n - 1), [x, z] = C.at(r, q), v = votes.get(`${r},${q}`) || 0, hit = blocks.findIndex((b) => b[0] === r && b[1] === q); return Box(`v${j}`, x, 0, z, v, v ? 'a' : 'n', { w: size - .08, d: size - .08, h: .1 + v * .07, o: v ? 1 : .6, note: true, ...(hit >= 0 ? { told: 'agpb'[hit] } : {}) }); }),
+      Text('L', -2.6, .05, B.at(m - 1, 0)[1] + .85, 'GRID', 'm', { size: .32, w: 1.2 }), Text('R', 3.6, .05, B.at(m - 1, 0)[1] + .85, 'VOTES', 'a', { size: .32, w: 1.4 }),
+    ];
+    S.push({ s: scene(), v: { black: c.length, blocks: (m - 1) * (n - 1) }, l: 'init', c: 'n', t: tr('Grid on the left, votes on the right', 'Left mein grid, right mein votes'), m: tr('Each block is named by its top left cell.', 'Har block ka naam uska top left cell.') });
+    c.forEach(([x, y], i) => { const bl = [[x - 1, y - 1], [x - 1, y], [x, y - 1], [x, y]].filter(([r, q]) => r >= 0 && q >= 0 && r < m - 1 && q < n - 1), k = bl.length; S.push({ s: scene(i, bl), v: { cell: `(${x}, ${y})`, votes: k }, l: ['cell', 'four', 'edge', 'vote'], c: k === 4 ? 'g' : 'y', ...Pick(k, ...[1, 2, 4].filter((q) => q !== k)), t: tr(`Cell (${x}, ${y}) votes for ${k} block${k > 1 ? 's' : ''}`, `Cell (${x}, ${y}) ${k} blocks ko vote`), m: k === 4 ? tr('It lies inside, so all four blocks exist.', 'Andar hai, to chaaron blocks hain.') : k === 2 ? tr('At the edge: two of the four would stick out.', 'Kinare par: chaar mein se do bahar nikalte.') : tr('In the corner only one block is left.', 'Corner mein sirf ek block bachta hai.') }); bl.forEach((b) => votes.set(String(b), (votes.get(String(b)) || 0) + 1)); done.push(i); });
+    const out = [0, 0, 0, 0, 0]; out[0] = (m - 1) * (n - 1) - votes.size; votes.forEach((v) => out[v]++); S.push({ s: scene(), v: { voted: votes.size, zero: out[0] }, l: 'sum', c: 'a', ...Guess(out[0], out[0] + 1, votes.size), q: tr('How many blocks have no black cell?', 'Kitne blocks mein koi black cell nahi?'), t: tr(`${out[0]} blocks without a vote`, `${out[0]} blocks bina vote`), m: tr(`${(m - 1) * (n - 1)} blocks in all, ${votes.size} have votes.`, `Total ${(m - 1) * (n - 1)} blocks, ${votes.size} ko vote mila.`) });
+    S.push({ s: scene(), v: { answer: `[${out.join(', ')}]` }, l: ['sum', 'done'], c: 'g', t: tr(`Result: ${out.join(', ')}`, `Result yeh: ${out.join(', ')}`), m: tr('Blocks with 0, 1, 2, 3 and 4 black cells.', '0, 1, 2, 3 aur 4 black cells wale blocks.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Look into every block', 'Har block mein dekho'), big: 'O(m · n)', grow: (n) => n * n, count: ({ m, n }) => 4 * (m - 1) * (n - 1) },
+  fast: { name: tr('The black cells vote', 'Black cells vote karein'), big: 'O(c)', grow: (n) => 4 * n, count: ({ c }) => Math.max(1, 4 * c.length) },
+  why: tr('In the task the grid may have 10¹⁰ cells, but at most 10⁴ are black.', 'Sawal mein grid 10¹⁰ cells ka ho sakta hai, par black max 10⁴.'),
+});
+</script>
+</body>
+</html>

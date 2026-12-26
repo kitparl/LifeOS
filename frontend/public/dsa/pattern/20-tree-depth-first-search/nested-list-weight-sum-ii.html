@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nested List Weight Sum II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Nested List Weight Sum II', time: 'O(n)', space: 'O(d)',
+  problem: tr('Numbers lie in lists inside lists. The deeper a number, the smaller its weight. Add all up.', 'Numbers list ke andar list mein hain. Jitna gehra, utna kam weight. Sabka sum.'),
+  idea: {
+    title: tr('Stairs into the cellar', 'Tehkhane ki seedhiyan'),
+    story: tr('Each opening bracket is a step down, each closing one a step up. Numbers are left on the step where you stand. The lowest used step is worth 1, the one above 2, and so on. But who knows the lowest step before the end? So do not multiply yet. Collect one sum per step. At the end you know the depth, and each sum gets its weight.', 'Har khulta bracket ek seedhi neeche, har band hota ek upar. Numbers usi seedhi par rakho jahan khade ho. Sabse neeche wali used seedhi ka weight 1, upar wali 2, aise hi. Par end se pehle sabse neeche kaunsi hai, kaun jaane? To abhi multiply mat karo. Har seedhi ka ek sum rakho. End mein depth pata, tab weight do.'),
+    map: [[tr('One step down or up', 'Ek seedhi neeche ya upar'), '<b class="ta">depth++ / depth--</b>'], [tr('Sum of a step', 'Seedhi ka sum'), '<b class="tb">sum[depth] += x</b>'], [tr('Weight at the end', 'End mein weight'), '<b class="tg">max - d + 1</b>']],
+    trick: tr('Put off what you cannot know yet. <b>Sums per depth</b> are enough to finish later.', 'Jo abhi pata nahi use baad ke liye chhodo. <b>Har depth ka sum</b> baad mein kaafi hai.'),
+    when: [tr('Lists inside lists', 'List ke andar list'), tr('The weight depends on the deepest one', 'Weight sabse gehre par depend karta hai'), tr('Group by depth', 'Depth ke hisaab se group')],
+    trap: tr('letting an <b>empty list</b> decide the depth. Only numbers count for the deepest level.', '<b>khaali list</b> se depth lena. Sabse gehra level sirf numbers se tay hota hai.'),
+  },
+  legend: [['y', tr('Read now', 'Abhi padha')], ['b', tr('On its step', 'Apni seedhi par')], ['g', tr('Weight', 'Weight')]],
+  badge: (i) => ['WORDS', i.w.length],
+  ask: tr('On which step (depth) does the yellow number lie?', 'Peela number kis seedhi (depth) par hai?'),
+  inputs: [{ key: 'tokens', label: tr('Nested list (up to 18 signs)', 'Nested list (18 nishaan tak)'), value: '[[1, 1], 2, [1, [6]]]' }],
+  parse(r) {
+    const s = r.tokens.trim(), w = s.match(/\[|\]|-?\d+/g) || []; let d = 0;
+    if (w.length > 18 || w[0] !== '[' || s.replace(/\[|\]|-?\d+|[\s,]/g, '') || w.some((x, i) => { d += x === '[' ? 1 : x === ']' ? -1 : 0; return d < 0 || d > 5 || (d === 0 && i < w.length - 1) || (/\d/.test(x) && Math.abs(+x) > 100); }) || d) throw bad('Write one list like [1, [4, [6]]] with at most 18 signs and 5 levels.', 'Ek list likho jaise [1, [4, [6]]], zyada se zyada 18 nishaan aur 5 levels.');
+    return { w };
+  },
+  random() { let left = 5; const make = (d) => { const out = []; for (let k = rand(1, 3); k && left > 0; k--) if (d < 4 && Math.random() < .5) { left--; out.push(make(d + 1)); } else { left--; out.push(rand(1, 9)); } return `[${out.join(', ')}]`; }; return { tokens: make(1) }; },
+  cam: { yaw: -.14, pitch: .36 }, pace: 2200,
+  code: `
+int depthSumInverse(String[] tokens) {
+    int[] sum = new int[tokens.length + 2];      //@init
+    int depth = 0, max = 0;                      //@init
+    for (String t : tokens) {
+        if (t.equals("[")) depth++;              //@move
+        else if (t.equals("]")) depth--;         //@move
+        else {
+            sum[depth] += Integer.parseInt(t);   //@put
+            max = Math.max(max, depth);          //@put
+        }
+    }
+    int total = 0;
+    for (int d = 1; d <= max; d++)               //@weigh
+        total += sum[d] * (max - d + 1);         //@weigh
+    return total;                                //@done
+}`,
+  run({ w }) {
+    const S = [], n = w.length, g = fit(n, 12, .95), num = (x) => /\d/.test(x); let d = 0; const items = w.flatMap((x, i) => { if (x === '[') d++; else if (x === ']') d--; else return [{ i, v: +x, d }]; return []; }), max = Math.max(0, ...items.map((q) => q.d)), deep = Math.max(1, max), cnt = {}; items.forEach((q) => { q.at = cnt[q.d] = (cnt[q.d] ?? -1) + 1; });
+    const y = (k) => (deep - k) * .75, z = (k) => -1.8 + (k - 1) * .75, W = 1.05, wide = Math.max(3, ...Object.values(cnt).map((c) => c + 1)) * W;
+    const scene = (k, now, fin) => [
+      ...times(deep, (i) => i + 1).map((q) => Box(`st${q}`, 0, 0, z(q), null, 'n', { w: wide + .6, h: y(q) + .16, d: .72, o: .55, note: true })), ...times(deep, (i) => i + 1).map((q) => Text(`dt${q}`, -wide / 2 - 1.1, y(q) + .3, z(q), `depth ${q}`, now && now.d === q ? 'y' : 'm', { size: .3, w: 1.1 })),
+      ...items.filter((q) => q.i < k || (now === q)).map((q) => Box(`x${q.i}`, X(q.at, cnt[q.d] + 1, W), y(q.d) + .16, z(q.d), q.v, q === now ? 'y' : 'b', { w: W - .16, h: .5, d: .5, top: false, note: true, tell: q === now })),
+      ...(fin ? times(deep, (i) => i + 1).map((q) => Text(`wt${q}`, wide / 2 + 1.5, y(q) + .3, z(q), `${items.filter((o) => o.d === q).reduce((s, o) => s + o.v, 0)} × ${max - q + 1}`, 'g', { size: .42, w: 1.4 })) : []),
+      ...Chars('w', w, (x, i) => [i === now?.i ? 'y' : num(x) ? 'b' : 'n', { o: fin ? .5 : now && i > now.i ? 1 : i === now?.i ? 1 : .4, top: false }], { z: 2.6, gap: g, h: .46 }),
+    ];
+    S.push({ s: scene(-1), v: { depth: 0 }, l: 'init', c: 'n', t: tr('[ goes one step down, ] one step up', '[ ek seedhi neeche, ] ek seedhi upar'), m: tr('We read the signs from left to right and leave each number on its step.', 'Nishaan left se right padhte hain aur har number apni seedhi par rakhte hain.') });
+    let from = 0; items.forEach((q) => { const way = w.slice(from, q.i).join(' '), sum = items.filter((o) => o.d === q.d && o.i <= q.i).reduce((s, o) => s + o.v, 0); S.push({ s: scene(q.i, q), v: { depth: q.d, x: q.v, [`sum[${q.d}]`]: sum }, l: way ? ['move', 'put'] : 'put', c: 'b', ...Guess(q.d, q.d - 1 || 3, q.d + 1), t: tr(`${q.v} lies on step ${q.d}`, `${q.v} seedhi ${q.d} par hai`), m: way ? tr(`On the way: ${way}. The sum of step ${q.d} is now ${sum}.`, `Raaste mein: ${way}. Seedhi ${q.d} ka sum ab ${sum}.`) : tr(`No bracket in between, so the step stays. Its sum is now ${sum}.`, `Beech mein koi bracket nahi, seedhi wahi. Uska sum ab ${sum}.`) }); from = q.i + 1; });
+    const parts = times(max, (i) => i + 1).map((k) => [items.filter((o) => o.d === k).reduce((s, o) => s + o.v, 0), max - k + 1]), total = parts.reduce((s, [a, b]) => s + a * b, 0);
+    if (max) S.push({ s: scene(n, null, true), v: { max }, l: 'weigh', c: 'g', q: tr('Which weight does the top step (depth 1) get?', 'Sabse upar wali seedhi (depth 1) ka weight kya hai?'), ...Guess(max, 1, max + 1), t: tr(`The deepest number is on step ${max}`, `Sabse gehra number seedhi ${max} par`), m: tr(`Step ${max} gets weight 1, and step 1 gets weight ${max}. Only now can we multiply.`, `Seedhi ${max} ka weight 1, aur seedhi 1 ka weight ${max}. Ab jaakar multiply kar sakte hain.`) });
+    S.push({ s: scene(n, null, max > 0), v: { answer: total }, l: 'done', c: 'g', t: tr(`The sum is ${total}`, `Sum ${total} hai`), m: max ? tr(`${parts.map(([a, b]) => `${a} × ${b}`).join(' + ')} = ${total}.`, `${parts.map(([a, b]) => `${a} × ${b}`).join(' + ')} = ${total}.`) : tr('There are no numbers at all.', 'Koi number hai hi nahi.') });
+    return S;
+  },
+  unit: tr('signs read', 'nishaan padhe'),
+  slow: { name: tr('Read twice: depth first, then the sum', 'Do baar padho: pehle depth, phir sum'), big: 'O(2n)', grow: (n) => 2 * n, count: ({ w }) => 2 * w.length },
+  fast: { name: tr('One sum per step', 'Har seedhi ka ek sum'), big: 'O(n)', grow: (n) => n, count: ({ w }) => w.length },
+  why: tr('One reading is enough, even when the list comes as a stream. d is the largest depth.', 'Ek baar padhna kaafi, chahe list stream mein aaye. d sabse badi depth hai.'),
+});
+</script>
+</body>
+</html>

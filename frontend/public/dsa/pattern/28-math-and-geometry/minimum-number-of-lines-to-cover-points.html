@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Minimum Number of Lines to Cover Points · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Minimum Number of Lines to Cover Points', time: 'O(2ⁿ · n²)', space: 'O(2ⁿ)',
+  problem: tr('With how few straight lines can you go through all points?', 'Kam se kam kitni seedhi lines saare points se guzarti hain?'),
+  idea: {
+    title: tr('The first nail must be covered', 'Pehli keel dhakni hi hai'),
+    story: tr('Nails stick in a board and you stretch strings over them. Take the first nail without a string. Some string must go over it, that is certain. Which one? It goes to one of the other free nails and takes along all nails that lie on the way. Try each of these few, and ask the same question for the rest. If the same rest shows up again, look up the answer.', 'Board mein keelein hain, un par dhaage kheenchne hain. Pehli keel lo jis par dhaaga nahi. Koi dhaaga us par aayega hi, yeh pakka hai. Kaunsa? Kisi aur free keel tak jata hai aur raaste ki saari keelein saath leta hai. In kuch options ko try karo, aur rest ke liye wahi sawal. Wahi rest phir aaye to jawab dekh lo.'),
+    map: [[tr('First free nail', 'Pehli free keel'), '<b class="ty">i</b>'], [tr('String to nail j', 'Keel j tak dhaaga'), '<b class="ta">line(i, j)</b>'], [tr('Known rests', 'Pata wale rest'), '<b class="tg">memo[mask]</b>']],
+    trick: tr('Do not ask "which lines?", but <b>"what covers this nail?"</b>', '"Kaunsi lines?" nahi, <b>"is keel ko kya dhakta hai?"</b>'),
+    when: [tr('Cover everything, n up to 10', 'Sab dhakna, n 10 tak'), tr('A set as a bit mask', 'Set ko bit mask banana')],
+    trap: tr('always taking the line with the <b>most</b> points. That can end with more lines.', 'hamesha <b>sabse zyada</b> points wali line lena. Isse lines zyada ho sakti hain.'),
+  },
+  legend: [['y', tr('Must be covered', 'Dhakna hai')], ['a', tr('On this line', 'Is line par')], ['g', tr('Covered', 'Dhaka hua')]],
+  badge: (i) => ['POINTS', i.p.length],
+  ask: tr('How many lines in total with this choice?', 'Is choice se kul kitni lines?'),
+  inputs: [{ key: 'points', label: tr('Points x y (1 to 7, −10 to 10)', 'Points x y (1 se 7, −10 se 10)'), value: '0 1, 2 3, 4 5, 4 3, 6 1, 1 5', wide: true }],
+  parse(r) { return { p: points(r.points, 'Points', 1, 7, -10, 10) }; },
+  random() { return { points: randPoints(rand(5, 7), 0, 5) }; },
+  cam: { yaw: -.1, pitch: .1 }, pace: 2500,
+  code: `
+int[][] p; int[] memo;
+
+public int minimumLines(int[][] points) {
+    p = points; memo = new int[1 << p.length];
+    return cover(0);                      //@start
+}
+private int cover(int done) {
+    if (done == memo.length - 1) return 0; //@empty
+    if (memo[done] > 0) return memo[done]; //@empty
+    int i = Integer.numberOfTrailingZeros(~done); //@first
+    int best = 1 + cover(done | 1 << i);  // line for i alone //@first
+    for (int j = i + 1; j < p.length; j++) {
+        int next = done | 1 << i;
+        for (int k = 0; k < p.length; k++) //@line
+            if (onLine(p[i], p[j], p[k])) next |= 1 << k; //@line
+        best = Math.min(best, 1 + cover(next)); //@best
+    }
+    return memo[done] = best;             //@pick
+}
+private boolean onLine(int[] a, int[] b, int[] c) {
+    return (b[0] - a[0]) * (c[1] - a[1]) == (b[1] - a[1]) * (c[0] - a[0]);
+}`,
+  run({ p }) {
+    const T = Story(18), n = p.length, P = Plane(p), full = 2 ** n - 1, memo = new Map(), on = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) === (b[1] - a[1]) * (c[0] - a[0]), cols = ['g', 'b', 'p', 'a'];
+    const mask = (i, j, d) => times(n, (k) => k).reduce((m, k) => (k === i || on(p[i], p[j], p[k]) ? m | (1 << k) : m), d);
+    const cover = (d) => { if (d === full) return 0; if (memo.has(d)) return memo.get(d); const i = times(n, (k) => k).find((k) => !((d >> k) & 1)); let b = 1 + cover(d | (1 << i)); for (let j = i + 1; j < n; j++) b = Math.min(b, 1 + cover(mask(i, j, d))); memo.set(d, b); return b; };
+    const ends = (m) => { const l = times(n, (k) => k).filter((k) => (m >> k) & 1).map((k) => p[k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return [l[0], l.at(-1)]; }, lines = [];
+    const scene = (d, i, m) => [...P.grid, ...lines.map((q, k) => (q[0] === q[1] ? null : P.line(`L${k}`, ...q, cols[k % 4]))), m && P.line('try', ...ends(m), 'y', { dash: true }), ...p.map((q, k) => P.dot(`p${k}`, q, 'ABCDEFG'[k], k === i ? 'y' : m && (m >> k) & 1 ? 'a' : (d >> k) & 1 ? 'g' : 'n', {}))];
+    T.S.push({ s: scene(0), v: { points: n }, l: 'start', c: 'n', t: tr('No nail has a string yet', 'Abhi kisi keel par dhaaga nahi'), m: tr('Two points always lie on a line. It gets interesting when a line catches three or more.', 'Do points hamesha ek line par hote hain. Mazaa tab jab line teen ya zyada pakde.') });
+    let d = 0;
+    while (d !== full) {
+      const i = times(n, (k) => k).find((k) => !((d >> k) & 1)), seen = new Set(), opts = []; for (let j = i + 1; j < n; j++) { const m = mask(i, j, 0); if (!seen.has(m) && ((m | d) !== (d | (1 << i)))) { seen.add(m); opts.push([m, 1 + cover(m | d)]); } }
+      const alone = 1 + cover(d | (1 << i)), used = lines.length, names = (m) => times(n, (k) => k).filter((k) => (m >> k) & 1).map((k) => 'ABCDEFG'[k]).join(' ');
+      if (!opts.length) { opts.push([1 << i, alone]); }
+      let best = opts[0]; for (const o of opts) if (o[1] < best[1]) best = o;
+      for (const [m, c] of opts) { const now = d; T.add(() => ({ s: scene(now, i, m), v: { nail: 'ABCDEFG'[i], line: names(m), total: used + c }, l: ['first', 'line', 'best'], c: c === best[1] ? 'g' : 'n', ...Pick(used + c, used + c + 1, used + c > 1 ? used + c - 1 : null), t: m === 1 << i ? tr(`Only ${names(m)} is left: a line of its own`, `Sirf ${names(m)} bacha: apni alag line`) : tr(`Line over ${names(m)}: ${used + c} in total`, `Line ${names(m)} par: kul ${used + c}`), m: tr(`${used ? `${used} already there, this` : 'This'} is one line, and the rest needs ${c - 1} more. ${opts.length > 1 ? 'We compare all choices for this nail.' : ''}`, `${used ? `${used} pehle se, yeh` : 'Yeh'} ek line, aur rest ko ${c - 1} aur chahiye. ${opts.length > 1 ? 'Is keel ki saari choices compare karte hain.' : ''}`) })); }
+      lines.push(ends(best[0])); d |= best[0]; const now = d, left = n - names(d).split(' ').filter(Boolean).length;
+      T.add(() => ({ s: scene(now), v: { lines: lines.length, free: left }, l: 'pick', c: 'g', ch: [], t: tr(`Keep the line over ${names(best[0])}`, `${names(best[0])} wali line rakho`), m: left ? tr(`${left} nail${left > 1 ? 's' : ''} still free. The same question again.`, `${left} keel abhi free. Phir wahi sawal.`) : tr('No nail is free any more.', 'Ab koi keel free nahi.') }));
+    }
+    T.skip(scene(full), 'pick');
+    T.S.push({ s: scene(full), v: { answer: cover(0) }, l: 'empty', c: 'g', t: tr(`${cover(0)} line${cover(0) > 1 ? 's' : ''}`, `${cover(0)} line${cover(0) > 1 ? 's' : ''} kaafi`), m: tr(`Only ${memo.size} different rests were solved, each one once.`, `Sirf ${memo.size} alag rest solve hue, har ek ek baar.`) });
+    return T.S;
+  },
+  unit: tr('situations', 'situations'),
+  slow: { name: tr('Try all without notes', 'Bina notes sab try'), big: 'O(n!)', grow: (n) => { let f = 1; for (let i = 2; i <= Math.min(n, 60); i++) f *= i; return f; }, count({ p }) { let f = 1; for (let i = 2; i <= p.length; i++) f *= i; return f; } },
+  fast: { name: tr('One answer per rest', 'Har rest ka ek jawab'), big: 'O(2ⁿ · n²)', grow: (n) => 2 ** Math.min(n, 60), count: ({ p }) => 2 ** p.length },
+  why: tr('10 points have only 1,024 different rests.', '10 points ke sirf 1,024 alag rests.'),
+});
+</script>
+</body>
+</html>

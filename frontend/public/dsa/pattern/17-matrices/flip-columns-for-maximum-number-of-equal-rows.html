@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flip Columns For Maximum Number of Equal Rows · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Flip Columns For Maximum Number of Equal Rows', time: 'O(m · n)', space: 'O(m · n)',
+  problem: tr('You may flip whole columns (0 becomes 1). At most how many rows can be all equal, only 0s or only 1s?', 'Poore columns flip kar sakte ho (0 ban jata 1). Zyada se zyada kitni rows ek jaisi ho sakti hain, sirf 0 ya sirf 1?'),
+  idea: {
+    title: tr('Light switches', 'Light ke switch'),
+    story: tr('Each row is a house with lamps, and a switch flips the same lamp in all houses. A house gets all on or all off if you flip exactly the lamps that differ from its first one. So write down which lamps differ. Houses with the same note get ready together. The biggest group of equal notes is the answer.', 'Har row ek ghar hai jisme lamps hain, aur ek switch har ghar ka wahi lamp flip karta hai. Ghar poora on ya off tab hota hai jab wahi lamps flip karo jo pehle se alag hain. To har ghar ka note likho: kaunse alag hain. Same note wale gharon ko same switch chahiye, isliye saath ready hote hain. Same notes ka sabse bada group answer hai.'),
+    map: [[tr('A house with lamps', 'Lamps wala ghar'), tr('<b class="ty">one row</b>', '<b class="ty">ek row</b>')], [tr('Different from lamp 0?', 'Lamp 0 se alag?'), '<b class="tp">v ^ row[0]</b>'], [tr('Houses with this note', 'Is note wale ghar'), '<b class="tg">count.get(key)</b>']],
+    trick: tr('Do not try out switches at all. Rows with the same note <b>always</b> get ready together.', 'Switch try hi mat karo. Same note wali rows <b>hamesha</b> saath ready hoti hain.'),
+    when: [tr('Which rows behave the same?', 'Kaunsi rows ek jaisi hain?'), tr('Same up to flipping everything', 'Poora flip karne par same'), tr('Group by a key in a map', 'Map mein key se group karna')],
+    trap: tr('missing that 0 0 1 and <b>1 1 0</b> belong together. One becomes all 0, the other all 1, and both count.', 'yeh bhoolna ki 0 0 1 aur <b>1 1 0</b> saath hain. Ek poora 0 banta hai, doosra poora 1, dono gine jaate hain.'),
+  },
+  legend: [['y', tr('Lamp on (1)', 'Lamp on (1)')], ['p', tr('Different from the first', 'Pehle se alag')], ['g', tr('Biggest group', 'Sabse bada group')]],
+  badge: (i) => ['ROWS', i.g.length],
+  ask: tr('Look at the note of this row. Have we seen it before?', 'Is row ka note dekho. Kya pehle dekha hai?'),
+  choices: [[tr('A new note', 'Naya note'), 'count = 1', 'b'], [tr('Seen before', 'Pehle dekha'), 'count + 1', 'g']],
+  inputs: [{ key: 'matrix', label: tr('Matrix of 0 and 1, rows with commas (up to 5 × 5)', '0 aur 1 ka matrix, rows comma se (5 × 5 tak)'), value: '0 0 1 0, 1 1 0 1, 0 1 1 0, 0 0 1 0, 1 0 0 1' }],
+  parse: (r) => ({ g: table(r.matrix, 'matrix', 5, 5, 0, 1) }),
+  random() { const n = rand(3, 5), base = times(2, () => times(n, () => rand(0, 1))); return { matrix: times(rand(4, 5), () => { const f = rand(0, 1); return base[rand(0, 1)].map((v) => v ^ f).join(' '); }).join(', ') }; },
+  cam: { yaw: -.08, pitch: .8 }, pace: 2500,
+  code: `
+int maxEqualRowsAfterFlips(int[][] matrix) {
+    Map<String, Integer> count = new HashMap<>(); //@init
+    int best = 0;                          //@init
+    for (int[] row : matrix) {
+        StringBuilder key = new StringBuilder(); //@fresh,seen
+        for (int v : row)                  //@fresh,seen
+            key.append(v ^ row[0]);        //@fresh,seen
+        String k = key.toString();         //@fresh,seen
+        int now = count.merge(k, 1, Integer::sum); //@fresh,seen
+        best = Math.max(best, now);        //@fresh,seen
+    }
+    return best;                           //@done
+}`,
+  run({ g }) {
+    const S = [], m = g.length, n = g[0].length, Z = Math.min(1.02, 5.2 / n), L = Board(m, n, { size: Z, x: -(n * Z) / 2 - .7 }), R = Board(m, n, { size: Z, x: (n * Z) / 2 + .7 }), key = g.map((q) => q.map((v) => v ^ q[0])), id = (i) => key[i].join(''), cnt = new Map(); let best = 0;
+    const scene = (upTo, now, { flip, group, twin } = {}) => [
+      ...L.cells((i, j) => { const v = g[i][j] ^ (flip ? key[flip][j] : 0), on = group?.includes(i); return [v, on ? 'g' : v ? 'y' : 'n', { h: v ? .42 : .2, o: now != null && i !== now || (group && !on) ? .45 : 1 }]; }),
+      ...times(upTo).flatMap((i) => key[i].map((v, j) => R.box(`k${i}_${j}`, i, j, v, group?.includes(i) ? 'g' : v ? 'p' : 'n', { o: now != null && i !== now && i !== twin || (group && !group.includes(i)) ? .5 : 1, ...(i === twin ? { told: 'g' } : {}) }))),
+      flip == null && Text('tl', L.at(0, 0)[0] + ((n - 1) * Z) / 2, .1, L.at(0, 0)[1] - Z * .95, 'LAMPS', 'm', { size: .36, w: 1.4 }), Text('tr', R.at(0, 0)[0] + ((n - 1) * Z) / 2, .1, R.at(0, 0)[1] - Z * .95, 'NOTE: DIFFERENT FROM FIRST?', 'p', { size: .34, w: 4 }),
+      now != null && Link('make', `c${now}_${n - 1}`, `k${now}_0`, 'p', { flow: true }), twin != null && Link('twin', `k${now}_${n - 1}`, `k${twin}_${n - 1}`, 'g', { bend: .8, flow: true, tell: true }),
+      ...(flip != null ? key[flip].flatMap((v, j) => (v ? [Pin(`sw${j}`, L.at(0, j)[0], .5, L.at(0, j)[1], 'FLIP', 'p')] : [])) : []),
+      flip == null && Text('best', 0, .1, L.at(m - 1, 0)[1] + 1.25, `BEST ${best}`, 'g', { size: .46, w: 2 }),
+    ];
+    S.push({ s: scene(0), v: { best }, l: 'init', c: 'n', t: tr(`${m} house${m > 1 ? 's' : ''} with ${n} lamp${n > 1 ? 's' : ''} each`, `${m} ghar, har ek mein ${n} lamp`), m: tr('A switch flips one whole column. For each house we write a note: which lamps differ from its first one?', 'Ek switch poora column flip karta hai. Har ghar ka note likhte hain: kaunse lamps pehle lamp se alag hain?') });
+    g.forEach((_, i) => {
+      const k = id(i), c = (cnt.get(k) || 0) + 1, twin = c > 1 ? times(i).reverse().find((j) => id(j) === k) : null, diff = key[i].filter(Boolean).length; cnt.set(k, c);
+      const mirror = twin != null && g[i][0] !== g[twin][0], nb = Math.max(best, c);
+      S.push({ s: scene(i + 1, i, { twin }), v: { row: i, key: k, count: c, best: nb }, e: `${chip(g[i].join(' '), 'y')} → ${chip(k, 'p')}`, l: c > 1 ? 'seen' : 'fresh', c: c > 1 ? 'g' : 'b', ...(i ? { p: c > 1 ? 1 : 0 } : { ch: [] }), t: c > 1 ? tr(`Note ${k}: now ${c} houses have it`, `Note ${k}: ab ${c} gharon ka hai`) : tr(`Note ${k} is new`, `Note ${k} naya hai`), m: c > 1 ? (mirror ? tr(`Row ${i} is the exact opposite of row ${twin}, but it needs the same switches.`, `Row ${i} row ${twin} ka bilkul ulta hai, par use same switches chahiye.`) : tr(`Same as row ${twin}, so the same switches make both ready.`, `Row ${twin} jaisa hi, isliye same switches dono ko ready karte hain.`)) : diff ? tr(`${diff} lamp${diff > 1 ? 's differ' : ' differs'} from the first one. Exactly ${diff > 1 ? 'those' : 'that one'} would have to be flipped.`, `${diff} lamp pehle se alag. Bas ${diff > 1 ? 'wahi' : 'usi ko'} flip karna padega.`) : tr('All lamps are equal already. No switch is needed.', 'Saare lamps pehle se same hain. Koi switch nahi chahiye.') });
+      best = nb;
+    });
+    const w = times(m).find((i) => cnt.get(id(i)) === best), group = times(m).filter((i) => id(i) === id(w)), sw = key[w].flatMap((v, j) => (v ? [j] : []));
+    S.push({ s: scene(m, null, { flip: w, group }), v: { best, flip: sw.length ? sw.join(', ') : '-' }, l: 'done', c: 'g', t: sw.length ? tr(`Test: flip column ${sw.join(', ')}`, `Test: column ${sw.join(', ')} flip karo`) : tr('Test: no flip is needed', 'Test: flip ki zaroorat nahi'), m: tr(`Every green row is now all 0 or all 1. The code never does this, it only counts notes.`, `Har hari row ab poori 0 ya poori 1 hai. Code yeh karta nahi, sirf notes ginta hai.`) });
+    S.push({ s: scene(m, null, { flip: w, group }), v: { answer: best }, l: 'done', c: 'g', t: tr(`At most ${best} equal row${best === 1 ? '' : 's'}`, `Zyada se zyada ${best} row`), m: tr('Rows with another note need other switches, so they cannot join.', 'Alag note wali rows ko alag switches chahiye, isliye woh saath nahi aa sakti.') });
+    return S;
+  },
+  unit: tr('cells looked at', 'cells dekhe'),
+  slow: { name: tr('Try all switch settings', 'Saari switch settings try karo'), big: 'O(2ⁿ · m · n)', grow: (n) => 2 ** n * n, count: ({ g }) => 2 ** g[0].length * g.length * g[0].length },
+  fast: { name: tr('Count equal notes', 'Same notes gino'), big: 'O(m · n)', grow: (n) => 5 * n, count: ({ g }) => g.length * g[0].length },
+  why: tr('With 300 columns there are 2³⁰⁰ switch settings. The notes need one look at each cell.', '300 columns se 2³⁰⁰ switch settings banti hain. Notes mein har cell ek baar dekhna hai.'),
+});
+</script>
+</body>
+</html>

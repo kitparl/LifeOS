@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Accounts Merge · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Accounts Merge', time: 'O(n · log n)', space: 'O(n)',
+  problem: tr('Accounts that share an e-mail belong to the same person. Merge them and sort the e-mails.', 'Jo accounts ek e-mail share karte hain woh ek hi insaan ke. Unhe milao aur e-mails sort karo.'),
+  idea: {
+    title: tr('Detective with red string', 'Laal dhaage wala detective'),
+    story: tr('A detective pins all accounts on a wall. Whenever the same e-mail is on two of them, he ties a red string: it is the same person. The name proves nothing, there are many people called John. After all strings are tied, everything that hangs together is one person, even if two of the accounts share nothing directly. Then he collects the e-mails of each bundle.', 'Detective saare accounts deewar par lagata hai. Jab bhi ek e-mail do par ho, laal dhaaga baandhta hai: same insaan. Naam kuch saabit nahi karta, John bahut hain. Saare dhaage ke baad jo juda hai woh ek insaan, chahe do accounts mein seedha kuch common na ho. Phir har bundle ke e-mails jama karta hai.'),
+    map: [[tr('Who had this e-mail first?', 'Yeh e-mail pehle kiske paas?'), '<b class="ta">owner.get(mail)</b>'], [tr('Red string', 'Laal dhaaga'), '<b class="tr">join(i, owner)</b>'], [tr('A bundle', 'Ek bundle'), '<b class="tg">same find(i)</b>']],
+    trick: tr('Unite the <b>numbers of the accounts</b>, not the texts. The map leads from e-mail to number.', '<b>Accounts ke number</b> jodo, texts nahi. Map e-mail se number deta hai.'),
+    when: [tr('Same thing under different entries', 'Ek cheez kai entries mein'), tr('Connected through others', 'Doosron ke zariye juda')],
+    trap: tr('merging by <b>name</b>. Two different people can have the same one.', '<b>naam</b> se milana. Do alag logon ka naam same ho sakta hai.'),
+  },
+  legend: [['y', tr('This account', 'Yeh account')], ['r', tr('E-mail known already', 'E-mail pehle se')], ['a', tr('Same colour: one person', 'Same rang: ek insaan')]],
+  badge: (i) => ['ACCOUNTS', i.a.length],
+  ask: tr('How many different people are there now?', 'Ab kitne alag log hain?'),
+  inputs: [{ key: 'accounts', label: tr('Accounts: name and e-mails (up to 6, at most 9 different)', 'Accounts: naam aur e-mails (6 tak, max 9 alag)'), value: 'John j1 j2, Mary m1, John j3 j4, John j5, John j2 j3', wide: true }],
+  parse(r) { const a = r.accounts.split(',').map((x) => x.trim().split(/\s+/)), M = new Set(a.flatMap((x) => x.slice(1))); if (a.length > 6 || M.size > 9 || a.some((x) => x.length < 2 || x.length > 5 || x.some((w) => !/^[\w@.]{1,12}$/.test(w)))) throw bad('Up to 6 accounts like John j1 j2: a name and 1 to 4 e-mails, at most 9 different ones.', '6 accounts tak jaise John j1 j2: naam aur 1 se 4 e-mails, max 9 alag.'); return { a }; },
+  random() { const m = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'd1']; return { accounts: times(rand(4, 5), () => `Alex ${shuffle(m).slice(0, rand(1, 3)).join(' ')}`).join(', ') }; },
+  cam: { yaw: -.06, pitch: .18 }, pace: 2700,
+  code: `
+List<List<String>> accountsMerge(String[][] accounts) {
+    int n = accounts.length;
+    int[] up = new int[n];                       //@init
+    for (int i = 0; i < n; i++) up[i] = i;       //@init
+    Map<String, Integer> owner = new HashMap<>(); //@init
+    for (int i = 0; i < n; i++)
+        for (int j = 1; j < accounts[i].length; j++) { //@mail
+            Integer o = owner.putIfAbsent(accounts[i][j], i); //@mail
+            if (o != null) up[find(up, i)] = find(up, o); //@tie
+        }
+    Map<Integer, TreeSet<String>> bundle = new HashMap<>(); //@pack
+    owner.forEach((mail, i) -> bundle            //@pack
+        .computeIfAbsent(find(up, i), k -> new TreeSet<>()).add(mail));
+    List<List<String>> out = new ArrayList<>();
+    bundle.forEach((i, mails) -> {               //@pack
+        List<String> one = new ArrayList<>(mails); //@pack
+        one.add(0, accounts[i][0]);              //@pack
+        out.add(one);                            //@pack
+    });
+    return out;                                  //@done
+}
+
+int find(int[] up, int x) {
+    while (up[x] != x) x = up[x] = up[up[x]];    //@tie
+    return x;
+}`,
+  run({ a }) {
+    const S = [], n = a.length, U = Union(times(n)), owner = new Map(), mails = [...new Set(a.flatMap((x) => x.slice(1)))], k = mails.length, g = Math.min(1.9, 11.4 / n), mg = Math.min(1.5, 11.6 / k), seen = new Set(); let people = 0;
+    const scene = (i, hits = []) => [
+      ...a.map((x, j) => Box(`a${j}`, X(j, n, g), 2.5, -.5, x[0], j === i ? 'y' : seen.has(j) ? U.tone(j) : 'n', { w: g - .2, h: .7, d: .6, top: false, note: true, o: seen.has(j) || j === i ? 1 : .55 })), ...a.map((_, j) => Text(`n${j}`, X(j, n, g), 3.35, -.5, `#${j}`, 'm', { size: .3, w: .6 })),
+      ...mails.map((m, j) => { const o = owner.get(m), now = i !== undefined && a[i].slice(1).includes(m); return Box(`m${m}`, X(j, k, mg), 0, 1.2, m, now ? 'y' : o !== undefined ? U.tone(o) : 'n', { w: mg - .14, h: .55, d: .6, top: false, note: true, o: now || o !== undefined ? 1 : .5, ...(hits.includes(m) ? { told: 'r' } : {}) }); }),
+      ...a.flatMap((x, j) => (seen.has(j) || j === i ? [...new Set(x.slice(1))].map((m) => Link(`l${j}_${m}`, [X(j, n, g), 2.45, -.5], [X(mails.indexOf(m), k, mg), .6, 1.2], j === i ? (hits.includes(m) ? 'y' : 'y') : U.tone(j), { line: true, bend: .01, ...(j === i && hits.includes(m) ? { told: 'r' } : {}) })) : [])),
+    ];
+    S.push({ s: scene(), v: { accounts: n, mails: k }, l: 'init', c: 'n', t: tr('Accounts above, e-mails below', 'Upar accounts, neeche e-mails'), m: tr('The name alone never ties two accounts.', 'Sirf naam do accounts ko nahi jodta.') });
+    a.forEach((x, i) => { const own = [...new Set(x.slice(1))], hits = own.filter((m) => owner.has(m)), gang = new Set(hits.map((m) => U.find(owner.get(m)))), old = people, s = scene(i, hits); people += 1 - gang.size; seen.add(i); hits.forEach((m) => U.join(owner.get(m), i)); own.forEach((m) => { if (!owner.has(m)) owner.set(m, i); }); S.push({ s, v: { account: `#${i}`, known: hits.length, people }, l: hits.length ? ['mail', 'tie'] : 'mail', c: gang.size > 1 ? 'r' : gang.size ? 'g' : 'a', ...Guess(people, ...[old + 1, old, old - 1].filter((v) => v !== people && v > 0)), t: !gang.size ? tr(`#${i} is a new person: ${people}`, `#${i} naya insaan: ${people}`) : gang.size === 1 ? tr(`#${i} is known already: still ${people}`, `#${i} pehle se jaana: abhi bhi ${people}`) : tr(`#${i} ties ${gang.size} bundles together: ${people}`, `#${i} ${gang.size} bundles jodta hai: ${people}`), m: hits.length ? tr(`${hits.slice(0, 2).map((m) => `${m} was on #${owner.get(m)}`).join(', ')}.`, `${hits.slice(0, 2).map((m) => `${m} pehle #${owner.get(m)} par tha`).join(', ')}.`) : tr('None of its e-mails was seen before.', 'Iska koi e-mail pehle nahi dekha.') }); });
+    const out = U.bosses().map((b) => [a[b][0], ...[...owner].filter(([, i]) => U.find(i) === b).map(([m]) => m).sort((p, q) => (p < q ? -1 : 1))]);
+    S.push({ s: scene(), v: { answer: JSON.stringify(out) }, l: ['pack', 'done'], c: 'g', t: tr(`${out.length} ${out.length === 1 ? 'person' : 'people'}`, `${out.length} insaan`), m: tr('Each colour is one person. The e-mails are sorted at the end.', 'Har rang ek insaan. E-mails end mein sort hote hain.') });
+    return S;
+  },
+  unit: tr('steps', 'steps'),
+  slow: { name: tr('Compare each account with each', 'Har account ko har account se'), big: 'O(n² · k)', grow: (n) => (n * n) / 2, count: ({ a }) => Math.max(1, a.reduce((s, x, i) => s + a.slice(0, i).reduce((t, y) => t + (x.length - 1) * (y.length - 1), 0), 0)) },
+  fast: { name: tr('Owner map and Union Find', 'Owner map aur Union Find'), big: 'O(n log n)', grow: (n) => 2 * n, count: ({ a }) => 2 * a.reduce((s, x) => s + x.length - 1, 0) },
+  why: tr('n counts all e-mails. The log comes only from sorting.', 'n saare e-mails hain. log sirf sorting se aata hai.'),
+});
+</script>
+</body>
+</html>

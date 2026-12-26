@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recover a Tree From Preorder Traversal · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Recover a Tree From Preorder Traversal', time: 'O(n)', space: 'O(h)',
+  problem: tr('The dashes before a number tell its depth. Rebuild the tree.', 'Number ke pehle ke dashes uski depth hain. Tree dobara banao.'),
+  idea: {
+    title: tr('A folder list with indents', 'Indent wali folder list'),
+    story: tr('Think of a list of folders: the further a line is moved in, the deeper the folder. Where does the next line belong? Its depth says how many folders are above it. So keep the way from the top to the last folder. If the new one is not deeper, close folders until the way is as long as the new depth. The last one still open is the parent.', 'Folders ki list socho: line jitni andar, folder utna gehra. Agli line kahan jayegi? Depth batati hai upar kitne folders hain. To upar se aakhri folder tak ka raasta rakho. Naya gehra nahi hai? To folders band karo jab tak raasta nayi depth jitna lamba ho. Jo aakhri khula hai wahi parent.'),
+    map: [[tr('Open folders', 'Khule folders'), '<b class="ta">stack</b>'], [tr('Close some', 'Kuch band karo'), '<b class="tr">while (size &gt; depth) pop</b>'], [tr('First left, then right', 'Pehle left, phir right'), '<b class="tg">parent.left / right</b>']],
+    trick: tr('On the way there are always exactly <b>depth</b> nodes above the new one.', 'Naye node ke upar raaste mein hamesha exactly <b>depth</b> nodes hote hain.'),
+    when: [tr('Indents or levels in a text', 'Text mein indent ya levels'), tr('Rebuild from pre-order', 'Pre-order se banana'), tr('The parent is on the current way', 'Parent abhi ke raaste par hai')],
+    trap: tr('reading only <b>one digit</b> of a number. 401 is one node, not three.', 'number ka sirf <b>ek digit</b> padhna. 401 ek node hai, teen nahi.'),
+  },
+  legend: [['y', tr('New node', 'Naya node')], ['a', tr('On the way (open)', 'Raaste par (khula)')], ['r', tr('Closed now', 'Abhi band')], ['g', tr('Built', 'Ban gaya')]],
+  badge: (i) => ['NODES', i.list.length],
+  ask: tr('Who is the parent of the new node?', 'Naye node ka parent kaun hai?'),
+  inputs: [{ key: 'traversal', label: tr('Like 1-2--3 (up to 9 nodes)', 'Jaise 1-2--3 (9 nodes tak)'), value: '1-2--3---4-5--6---7' }],
+  parse(r) {
+    const s = r.traversal.trim(), list = [...s.matchAll(/(-*)(\d+)/g)].map((m) => ({ d: m[1].length, v: +m[2] })), kids = [];
+    if (!/^\d+(-+\d+)*$/.test(s) || list.length > 9 || list.some((q) => q.v < 1 || q.d > 4 || q.v > 1e9)) throw bad('Write 1 to 9 numbers with 1 to 4 dashes between them, like 1-2--3.', '1 se 9 numbers likho, beech mein 1 se 4 dashes, jaise 1-2--3.');
+    if (list.some((q, i) => { if (!i) return q.d; if (!q.d || q.d > list[i - 1].d + 1) return true; kids.length = q.d; kids[q.d - 1] = (kids[q.d - 1] || 0) + 1; return kids[q.d - 1] > 2; })) throw bad('A node can only be one level deeper than the one before, and has at most two children.', 'Node pichle se sirf ek level gehra ho sakta hai, aur zyada se zyada do children.');
+    return { s, list };
+  },
+  random() { const t = binary(randTree(rand(5, 8), 1, 20), 'Tree', 9, 1, 20), out = [], go = (n) => { if (!n) return; out.push('-'.repeat(n.dep) + n.v); const k = n.left || n.right; go(k); if (n.left && n.right) go(n.right); }; go(t[0]); return { traversal: out.join('') }; },
+  cam: { yaw: -.06, pitch: .3 }, pace: 2400,
+  code: `
+TreeNode recoverFromPreorder(String traversal) {
+    Deque<TreeNode> stack = new ArrayDeque<>();  //@init
+    int i = 0, n = traversal.length();           //@init
+    while (i < n) {
+        int depth = 0, val = 0;
+        while (traversal.charAt(i) == '-') { depth++; i++; } //@read
+        while (i < n && traversal.charAt(i) != '-') //@read
+            val = val * 10 + traversal.charAt(i++) - '0'; //@read
+        TreeNode node = new TreeNode(val);
+        while (stack.size() > depth) stack.pop(); //@close
+        if (!stack.isEmpty()) {
+            TreeNode parent = stack.peek();      //@hang
+            if (parent.left == null) parent.left = node; //@hang
+            else parent.right = node;            //@hang
+        }
+        stack.push(node);                        //@hang,root
+    }
+    return stack.peekLast();                     //@done
+}`,
+  run({ list }) {
+    const S = [], st = [], nodes = list.map((q, i) => ({ id: i, v: q.v, left: null, right: null })); list.forEach((q, i) => { st.length = q.d; const p = st.at(-1); if (p) p[p.left ? 'right' : 'left'] = nodes[i]; st.push(nodes[i]); }); const root = nodes[0], T = plant(root), words = list.map((q) => '-'.repeat(q.d) + q.v), g = fit(list.length, 12, 1.5); st.length = 0;
+    const scene = (k, end) => { const d = list[k]?.d, shut = k == null ? [] : st.slice(d); return [
+      ...BinaryTree(T, (n) => (end || n.id < k ? [end ? 'g' : st.includes(n) ? 'a' : 'g', { note: true, o: end || st.includes(n) ? 1 : .55, ...(shut.includes(n) ? { told: 'r' } : {}) }] : n.id === k ? ['y', { note: true, tell: true }] : null), (n) => [n.id === k ? 'y' : 'm', n.id === k ? { tell: true, flow: true } : {}], 1.1, { x: -.8, y: .5 }),
+      ...Pile('p', 'OPEN', st.map((n) => [`p${n.id}`, n.v, 'a', shut.includes(n) ? { told: 'r' } : {}]), { x: 5.3, z: -1.2, w: 1.2, most: 5 }),
+      ...Chars('w', words, (_, i) => [i === k ? 'y' : i < k || end ? 'g' : 'n', { o: end || i < k ? .4 : 1, top: false }], { z: 2.1, gap: g }),
+    ]; };
+    S.push({ s: scene(-1), v: { nodes: list.length }, l: 'init', c: 'n', t: tr('Count the dashes: that is the depth', 'Dashes gino: wahi depth hai'), m: tr('A child that is alone is always the left one.', 'Akela child hamesha left wala hota hai.') });
+    list.forEach((q, k) => {
+      const n = nodes[k], p = n.up, shut = st.slice(q.d), s = scene(k), others = st.filter((x) => x !== p).map((x) => x.v).reverse(); st.length = q.d; st.push(n);
+      S.push({ s, v: { val: q.v, depth: q.d, open: st.map((x) => x.v).join(' ') }, l: !p ? ['read', 'root'] : shut.length ? ['read', 'close', 'hang'] : ['read', 'hang'], c: shut.length ? 'r' : 'a', ...(p ? Pick(p.v, ...others) : { ch: [] }), t: p ? tr(`${q.v} hangs ${p.left === n ? 'left' : 'right'} below ${p.v}`, `${q.v}, ${p.v} ke neeche ${p.left === n ? 'left' : 'right'} mein`) : tr(`${q.v} is the root`, `${q.v} root hai`), m: !p ? tr('No dashes: depth 0.', 'Koi dash nahi: depth 0.') : shut.length ? tr(`Depth ${q.d}, so only ${q.d} node${q.d > 1 ? 's' : ''} may stay open. We close ${shut.map((x) => x.v).reverse().join(', ')}.`, `Depth ${q.d}, to sirf ${q.d} node khule rahenge. ${shut.map((x) => x.v).reverse().join(', ')} band karo.`) : tr(`Depth ${q.d}: exactly ${q.d} node${q.d > 1 ? 's are' : ' is'} open, so nothing is closed.`, `Depth ${q.d}: exactly ${q.d} node khule hain, kuch band nahi karna.`) });
+    });
+    S.push({ s: scene(null, true), v: { answer: levelOrder(root) }, l: 'done', c: 'g', t: tr('The tree is back', 'Tree wapas ban gaya'), m: tr('The bottom of the stack is the root. It was never closed.', 'Stack ka sabse neeche wala root hai. Woh kabhi band nahi hua.') });
+    return S;
+  },
+  unit: tr('folders looked at', 'folders dekhe'),
+  slow: { name: tr('Search the parent among all nodes before', 'Pichle saare nodes mein parent dhoondo'), big: 'O(n²)', grow: (n) => n * n / 2, count: ({ list }) => (list.length * (list.length + 1)) / 2 },
+  fast: { name: tr('Stack of open folders', 'Khule folders ka stack'), big: 'O(n)', grow: (n) => 2 * n, count: ({ list }) => 2 * list.length },
+  why: tr('Each node is opened once and closed at most once.', 'Har node ek baar khulta hai aur zyada se zyada ek baar band hota hai.'),
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lowest Common Ancestor of a Binary Search Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Lowest Common Ancestor of a BST', time: 'O(h)', space: 'O(1)',
+  problem: tr('A search tree: smaller on the left, larger on the right. Find the deepest node that has both p and q below it (or is one of them).', 'Search tree: chhote left, bade right. Sabse neeche wala node dhoondo jiske neeche p aur q dono hon (ya khud ek ho).'),
+  idea: {
+    title: tr('Where do the ways split?', 'Raaste kahan alag hote hain?'),
+    story: tr('Two friends start together at the root. One wants to go to p, the other to q. At each node there is a sign: smaller to the left, larger to the right. As long as both numbers are smaller, both go left <b>together</b>. Both larger? Both go right. Sooner or later one has to go left and the other right, or one has arrived. This node is the last one they share: the answer.', 'Do dost root se saath chalte hain. Ek ko p jana hai, doosre ko q. Har node par board: chhota left, bada right. Jab tak dono numbers chhote, dono <b>saath</b> left. Dono bade? Dono right. Kabhi na kabhi ek left aur doosra right, ya ek pahunch gaya. Yahi aakhri saath wala node: answer.'),
+    map: [[tr('Both smaller', 'Dono chhote'), tr('<b class="ta">go left</b>', '<b class="ta">left jao</b>')], [tr('Both larger', 'Dono bade'), tr('<b class="tb">go right</b>', '<b class="tb">right jao</b>')], [tr('Otherwise', 'Warna'), tr('<b class="tg">here they split</b>', '<b class="tg">yahan alag</b>')]],
+    trick: tr('No search for p or q is needed. The <b>order</b> tells the way.', 'p ya q dhoondna nahi. <b>Order</b> hi raasta batata hai.'),
+    when: [tr('Search tree, two values', 'Search tree, do values'), tr('Where two paths part', 'Do raaste kahan alag')],
+    trap: tr('writing the solution for any tree. It works, but visits <b>all</b> nodes.', 'normal tree wala solution likhna. Chalta hai, par <b>saare</b> nodes dekhta hai.'),
+  },
+  legend: [['y', tr('Both are here', 'Dono yahan')], ['p', 'p, q'], ['g', tr('They split here', 'Yahan alag')], ['m', tr('Out of question', 'Baahar')]],
+  badge: (i) => ['p, q', `${i.p}, ${i.q}`],
+  ask: tr('Where do the two friends go?', 'Dono dost kahan jayenge?'),
+  choices: [[tr('Both left', 'Dono left'), null, 'a'], [tr('They split here', 'Yahan alag'), null, 'g'], [tr('Both right', 'Dono right'), null, 'b']],
+  inputs: [{ key: 'root', label: tr('Search tree, level by level (2 to 15)', 'Search tree, level by level (2 se 15)'), value: '20, 10, 30, 5, 15, 25, 35, null, null, 12, 18', wide: true }, { key: 'p', label: 'p', value: '12' }, { key: 'q', label: 'q', value: '18' }],
+  parse(r) { const nodes = searchTree(r.root, 'Tree', 15, -999, 999), p = int(r.p, 'p', -999, 999), q = int(r.q, 'q', -999, 999); if (p === q || [p, q].some((v) => !nodes.some((n) => n.v === v))) throw bad('p and q must be two different values in the tree.', 'p aur q tree mein do alag values hon.'); return { nodes, p, q }; },
+  random() { const t = randSearchTree(rand(8, 12), 1, 40), [p, q] = shuffle(t.split(', ').filter((x) => x !== 'null')); return { root: t, p, q }; },
+  cam: { yaw: -.12, pitch: .14 }, pace: 2300,
+  code: `
+public int lowestCommonAncestor(TreeNode root, int p, int q) {
+    TreeNode at = root;                   //@start
+    while (true) {
+        if (p < at.val && q < at.val)     //@left
+            at = at.left;                 //@left
+        else if (p > at.val && q > at.val) //@right
+            at = at.right;                //@right
+        else return at.val;               //@split
+    }
+}`,
+  run({ nodes, p, q }) {
+    const S = [], P = nodes.find((n) => n.v === p), Q = nodes.find((n) => n.v === q), under = (n, top) => { for (; n; n = n.up) if (n === top) return true; return false; }, gap = Math.min(1.1, 12 / nodes.length), walked = [];
+    const scene = (at, o = {}) => { const way = (n, t) => under(t, n) && under(n, at); return BinaryTree(nodes, (n) => { const c = n === at ? (o.end ? 'g' : 'y') : n === P || n === Q ? 'p' : walked.includes(n) ? 'a' : under(n, at) ? 'n' : 'm'; return [c, { o: under(n, at) || walked.includes(n) ? 1 : .35, ...(n === at && !o.end ? { told: o.split ? 'g' : 'y' } : {}) }, n === P ? 'p' : n === Q ? 'q' : null]; }, (n) => (walked.includes(n.up) && (walked.includes(n) || n === at) ? ['a', { o: 1 }] : o.end && (way(n, P) || way(n, Q)) && n !== at ? ['p', { flow: true }] : ['m', { o: under(n, at) && n !== at ? 1 : .3 }]), gap); };
+    let at = nodes[0]; S.push({ s: scene(at), v: { p, q }, l: 'start', c: 'n', t: tr('Both start at the root', 'Dono root se shuru'), m: tr(`One wants to go to ${p}, the other to ${q}.`, `Ek ko ${p} jana hai, doosre ko ${q}.`) });
+    for (;;) {
+      const v = at.v, k = p < v && q < v ? 0 : p > v && q > v ? 2 : 1;
+      S.push({ s: scene(at, { split: k === 1 }), v: { at: v, p, q }, e: `${chip(p, 'p')} ${p < v ? '&lt;' : p > v ? '&gt;' : '='} ${chip(v, 'y')} &nbsp; ${chip(q, 'p')} ${q < v ? '&lt;' : q > v ? '&gt;' : '='} ${chip(v, 'y')}`, l: ['left', 'split', 'right'][k], c: 'agb'[k], p: k, q: tr(`At ${v}: one looks for ${p}, one for ${q}. Where to?`, `${v} par: ek ${p} dhoondta hai, ek ${q}. Kahan?`), t: k === 0 ? tr(`Both are smaller than ${v}: go left`, `Dono ${v} se chhote: left jao`) : k === 2 ? tr(`Both are larger than ${v}: go right`, `Dono ${v} se bade: right jao`) : p === v || q === v ? tr(`One has arrived at ${v}`, `Ek ${v} par pahunch gaya`) : tr(`${v} lies between ${Math.min(p, q)} and ${Math.max(p, q)}`, `${v} hai ${Math.min(p, q)} aur ${Math.max(p, q)} ke beech`), m: k === 1 ? (p === v || q === v ? tr('A node counts as its own ancestor. The other one is below it.', 'Node khud ka bhi ancestor hota hai. Doosra uske neeche hai.') : tr('One goes left, the other right. They will not meet again further down.', 'Ek left, doosra right. Neeche phir nahi milenge.')) : tr('The whole other side can be forgotten.', 'Doosri poori side bhool jao.') });
+      if (k === 1) break; walked.push(at); at = k ? at.right : at.left;
+    }
+    S.push({ s: scene(at, { end: true }), v: { answer: at.v }, l: 'split', c: 'g', t: tr(`The lowest common ancestor is ${at.v}`, `Lowest common ancestor ${at.v} hai`), m: tr(`Only ${walked.length + 1} of ${nodes.length} nodes were looked at.`, `${nodes.length} mein se sirf ${walked.length + 1} nodes dekhe.`) });
+    return S;
+  },
+  unit: tr('nodes looked at', 'nodes dekhe'),
+  slow: { name: tr('Search both sides, as in any tree', 'Dono sides dhoondo, normal tree jaisa'), big: 'O(n)', grow: (n) => n, count: ({ nodes }) => nodes.length },
+  fast: { name: tr('Follow the order', 'Order ke peeche'), big: 'O(h)', grow: (n) => Math.log2(n + 1), count: (_, S) => S.length - 2 },
+  why: tr('h is the height of the tree: about log n in a balanced one.', 'h tree ki height hai: balanced mein lagbhag log n.'),
+});
+</script>
+</body>
+</html>

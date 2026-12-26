@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Remove All Adjacent Duplicates in String II · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Remove All Adjacent Duplicates in String II', time: 'O(n)', space: 'O(n)',
+  problem: tr('k equal letters in a row disappear. Go on until this never happens again.', 'k same letters saath hon to gayab. Tab tak karo jab tak aisa na ho.'),
+  idea: {
+    title: tr('Pop with a counter', 'Counter wala pop'),
+    story: tr('Now two equal letters are not enough, you need k of them. So stack groups, not letters: "3 times d". The next letter looks at the top group. Same letter? The counter goes up. When it reaches k, the whole group pops. Then the group below is on top again, and it still knows its own counter. That is why b b, then d d d, then b makes three b.', 'Ab do same letters kaafi nahi, k chahiye. To letters nahi, groups ki pile banao: "3 baar d". Agla letter top group dekhta hai. Same? Counter badhao. k par pahunche to poora group pop. Phir neeche wala group upar hai, aur use apna counter yaad hai. Isliye b b, phir d d d, phir b se teen b bante hain.'),
+    map: [[tr('A group of equal letters', 'Same letters ka group'), tr('<b class="ta">letter + counter</b>', '<b class="ta">letter + counter</b>')], [tr('One more of them', 'Ek aur aaya'), '<b class="ty">count++</b>'], [tr('Group is full', 'Group poora'), '<b class="tr">count == k: pop</b>']],
+    trick: tr('Keep the <b>counter in the stack</b>. Then you never count backwards.', '<b>Counter stack mein</b> rakho. Phir kabhi peeche ginna nahi padta.'),
+    when: [tr('k equal neighbours vanish', 'k same padosi gayab'), tr('An old count must live on', 'Purani ginti zinda rahe'), tr('Groups instead of letters', 'Letters ki jagah groups')],
+    trap: tr('starting the counter at 1 again after a pop. The group below <b>goes on with its old count</b>.', 'pop ke baad counter phir 1 se shuru karna. Neeche ka group <b>apni purani ginti</b> se aage chalta hai.'),
+  },
+  legend: [['a', tr('Group', 'Group')], ['y', tr('New letter', 'Naya letter')], ['r', tr('Full: pop', 'Poora: pop')]],
+  badge: (i) => ['K', i.k],
+  ask: tr('Look at the top group. What happens?', 'Top group dekho. Kya hoga?'),
+  choices: [[tr('New group', 'Naya group'), 'count = 1', 'b'], [tr('Counter goes up', 'Counter badhta hai'), 'count++', 'a'], [tr('Full: pop', 'Poora: pop'), 'count == k', 'r']],
+  inputs: [{ key: 's', label: tr('Small letters (1 to 16)', 'Chhote letters (1 se 16)'), value: 'deeedbbcccbdaa' }, { key: 'k', label: 'k', value: '3' }],
+  parse: (r) => ({ s: letters(r.s, 's', 1, 16), k: int(r.k, 'k', 2, 10000) }),
+  random() { let s = ''; const n = rand(9, 13), k = rand(2, 3); while (s.length < n) s += 'abcd'[rand(0, 3)].repeat(rand(1, k)); return { s: s.slice(0, 16), k: String(k) }; },
+  cam: { yaw: -.12, pitch: .4 }, pace: 1900,
+  code: `
+String removeDuplicates(String s, int k) {
+    StringBuilder letter = new StringBuilder(); //@init
+    Deque<Integer> count = new ArrayDeque<>();  //@init
+    for (char c : s.toCharArray()) {
+        int top = letter.length() - 1;         //@fresh,more,full
+        if (top < 0 || letter.charAt(top) != c) { //@fresh,more,full
+            letter.append(c);                  //@fresh
+            count.push(1);                     //@fresh
+        } else if (count.peek() + 1 < k) {     //@more,full
+            count.push(count.pop() + 1);       //@more
+        } else {
+            letter.setLength(top);             //@full
+            count.pop();                       //@full
+        }
+    }
+    StringBuilder out = new StringBuilder();   //@done
+    for (int i = 0; i < letter.length(); i++)  //@done
+        for (int n = count.pollLast(); n > 0; n--) //@done
+            out.append(letter.charAt(i));      //@done
+    return out.toString();                     //@done
+}`,
+  run({ s, k }) {
+    const S = [], st = [], used = new Set(), text = () => st.map(([c, n]) => c.repeat(n)).join(''); let id = 0;
+    const scene = (now, look) => [...Chars('c', s, (v, i) => (used.has(i) ? null : [i === now ? 'y' : 'n', { o: i > now ? .6 : 1 }])), ...Pile('p', 'GROUPS', st.map(([c, n, g], q) => [`g${g}`, `${c} × ${n}`, 'a', look && q === st.length - 1 ? { told: look } : {}]), { most: 6, w: 1.9 }), look && Go('in', `c${now}`, `g${st.at(-1)[2]}`, look)];
+    S.push({ s: scene(), v: { k }, l: 'init', c: 'n', t: tr(`${k} equal neighbours pop`, `${k} same padosi pop`), m: tr('The pile holds groups: a letter and how many of it stand together.', 'Pile mein groups hain: ek letter aur woh kitni baar saath hai.') });
+    [...s].forEach((c, i) => {
+      const top = st.at(-1), same = top?.[0] === c, full = same && top[1] + 1 === k, p = !same ? 0 : full ? 2 : 1, below = st.at(-2);
+      S.push({ s: scene(i, same ? (full ? 'r' : 'g') : null), v: { c, count: same ? top[1] + 1 : 1 }, e: same ? `${chip(top[1], 'a')} + 1 = ${chip(top[1] + 1, full ? 'r' : 'g')}` : undefined, l: ['fresh', 'more', 'full'][p], c: ['b', 'a', 'r'][p], p, t: [tr(`${c} starts a new group`, `${c} naya group shuru`), tr(`${c} again: now ${same ? top[1] + 1 : ''}`, `${c} phir se: ab ${same ? top[1] + 1 : ''}`), tr(`${k} times ${c}: pop!`, `${k} baar ${c}: pop!`)][p], m: p === 0 ? (top ? tr(`On top is a group of ${top[0]}, so ${c} cannot join.`, `Upar ${top[0]} ka group hai, ${c} usme nahi aa sakta.`) : tr('The pile is empty.', 'Pile khaali hai.')) : p === 1 ? tr(`${k - top[1] - 1} more and the group is full.`, `${k - top[1] - 1} aur, phir group poora.`) : below ? tr(`Now ${below[0]} × ${below[1]} is on top again and goes on counting from ${below[1]}.`, `Ab ${below[0]} × ${below[1]} phir upar hai aur ${below[1]} se aage ginega.`) : tr('The whole group is gone, and the pile is empty.', 'Poora group gaya, aur pile khaali.') });
+      used.add(i); if (!same) st.push([c, 1, id++]); else if (full) st.pop(); else top[1]++;
+    });
+    S.push({ s: scene(), v: { answer: text() }, l: 'done', c: 'g', t: text() ? tr(`"${text()}" is left`, `"${text()}" bacha`) : tr('Nothing is left', 'Kuch nahi bacha'), m: tr('Write each group out, from the bottom to the top.', 'Har group ko likh do, neeche se upar.') });
+    return S;
+  },
+  unit: tr('letters looked at', 'letters dekhe'),
+  slow: { name: tr('Search from the start each time', 'Har baar shuru se dhoondo'), big: 'O(n² / k)', grow: (n) => n * n / 3, count({ s, k }) { let c = 0; for (;;) { let r = 0, i = 0; for (; i < s.length; i++) { c++; r = i && s[i] === s[i - 1] ? r + 1 : 1; if (r === k) break; } if (i === s.length) return c; s = s.slice(0, i - k + 1) + s.slice(i + 1); } } },
+  fast: { name: tr('Groups with counters', 'Counter wale groups'), big: 'O(n)', grow: (n) => n, count: ({ s }) => s.length },
+  why: tr('Each letter changes only one counter.', 'Har letter sirf ek counter badalta hai.'),
+});
+</script>
+</body>
+</html>

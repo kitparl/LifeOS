@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Level Order Traversal of Binary Tree · Explained</title>
+<link rel="stylesheet" href="../_shared/explainer.css">
+<script src="../_shared/explainer.js"></script>
+</head>
+<body>
+<script>
+Explainer({
+  name: 'Level Order Traversal of Binary Tree', time: 'O(n)', space: 'O(n)',
+  problem: tr('List the values level by level, each level from left to right.', 'Values level by level likho, har level left se right.'),
+  idea: {
+    title: tr('Serve the queue in rounds', 'Queue ko rounds mein serve karo'),
+    story: tr('Nodes stand in a queue. Whoever is served sends their children to the end of the queue. The problem: soon the queue holds a mix of this level and the next. The way out: before each round, count how many stand there. They are exactly one level! Serve just that many. Whoever joined meanwhile belongs to the next round.', 'Nodes queue mein khade hain. Jo serve hota hai woh apne children ko queue ke end mein bhejta hai. Dikkat: jaldi hi queue mein yeh level aur agla level mix ho jate hain. Hal: har round se pehle gino kitne khade hain. Woh exactly ek level hai! Bas utne hi serve karo. Beech mein jo aaye woh agle round ke hain.'),
+    map: [[tr('Who waits', 'Kaun wait karta hai'), '<b class="ta">queue</b>'], [tr('Count before the round', 'Round se pehle gino'), '<b class="ty">size = queue.size()</b>'], [tr('One finished level', 'Ek poora level'), '<b class="tg">out.add(level)</b>']],
+    trick: tr('Read the size <b>once</b> before the loop. It grows while you serve.', 'Size loop se pehle <b>ek baar</b> padho. Serve karte hue woh badhta hai.'),
+    when: [tr('Something per level', 'Har level ka kuch chahiye'), tr('Nearest first', 'Sabse paas wala pehle'), tr('Breadth-first search', 'Breadth-first search')],
+    trap: tr('writing <b>i &lt; queue.size()</b> in the loop. Then the levels run into each other.', 'loop mein <b>i &lt; queue.size()</b> likhna. Phir levels aapas mein mil jate hain.'),
+  },
+  legend: [['a', tr('In the queue', 'Queue mein')], ['y', tr('This round', 'Yeh round')], ['g', tr('Finished', 'Ho gaya')]],
+  badge: (i) => ['NODES', i.t.length],
+  ask: tr('How many nodes do we take out in this round?', 'Is round mein kitne nodes nikaalenge?'),
+  inputs: [{ key: 'root', label: tr('Tree, level by level (1 to 13 nodes)', 'Tree, level by level (1 se 13 nodes)'), value: '3, 9, 20, 5, null, 15, 7, 1, 2' }],
+  parse: (r) => ({ t: binary(r.root, 'Tree', 13, -1000, 1000) }),
+  random: () => ({ root: randTree(rand(6, 11), 1, 40) }),
+  cam: { yaw: -.06, pitch: .3 }, pace: 2400,
+  code: `
+List<List<Integer>> levelOrder(TreeNode root) {
+    List<List<Integer>> out = new ArrayList<>(); //@init
+    Queue<TreeNode> queue = new ArrayDeque<>();  //@init
+    if (root != null) queue.add(root);           //@init
+    while (!queue.isEmpty()) {
+        int size = queue.size();                 //@size
+        List<Integer> level = new ArrayList<>(); //@size
+        for (int i = 0; i < size; i++) {         //@take
+            TreeNode node = queue.poll();        //@take
+            level.add(node.val);                 //@take
+            if (node.left != null) queue.add(node.left); //@kids
+            if (node.right != null) queue.add(node.right); //@kids
+        }
+        out.add(level);                          //@out
+    }
+    return out;                                  //@done
+}`,
+  run({ t }) {
+    const S = [], levels = times(t.at(-1).dep + 1, (d) => t.filter((n) => n.dep === d)), done = new Set(), most = Math.max(...levels.map((l) => l.length)), big = t.length > 10;
+    const scene = (queue, now = []) => [
+      ...BinaryTree(t, (n) => [done.has(n) ? 'g' : now.includes(n) ? 'y' : queue.includes(n) ? 'a' : 'n', { note: true, o: done.has(n) ? .7 : now.includes(n) || queue.includes(n) ? 1 : .55 }], (n) => (now.includes(n.up) ? ['a', { flow: true }] : ['m']), big ? .85 : 1, { x: -1.6, y: .8 }),
+      ...Queue('q', 'QUEUE', queue.map((n) => [`q${n.id}`, n.v, now.includes(n) ? 'y' : 'a']), { x: -1, z: 2.2, most: Math.max(5, most) }),
+      ...levels.map((l, d) => Box(`o${d}`, 4.9, (levels.length - 1 - d) * .62 + .3, .4, done.has(l[0]) ? l.map((n) => n.v).join(' ') : null, done.has(l[0]) ? 'g' : 'n', { w: Math.max(1.7, most * .52), h: .5, d: .5, top: false, note: true, o: done.has(l[0]) ? 1 : .35 })),
+    ];
+    S.push({ s: scene([t[0]]), v: { levels: 0 }, l: 'init', c: 'n', t: tr('The root stands in the queue', 'Root queue mein khada hai'), m: tr('Whoever is served sends their children to the end of the queue.', 'Jo serve hota hai woh apne children ko queue ke end mein bhejta hai.') });
+    levels.forEach((l, d) => {
+      const next = levels[d + 1] || [];
+      S.push({ s: scene(l), v: { size: l.length, level: d + 1 }, l: 'size', c: 'y', ...Guess(l.length, l.length + next.length, l.length - 1 || 2), t: tr(`Round ${d + 1}: exactly ${l.length}`, `Round ${d + 1}: exactly ${l.length}`), m: tr(`${l.length === 1 ? 'One node stands' : `${l.length} nodes stand`} in the queue now. That is the whole level ${d + 1}.`, `Abhi queue mein ${l.length} node${l.length > 1 ? 's' : ''} hain. Yahi poora level ${d + 1} hai.`) });
+      S.push({ s: scene([...l, ...next], l), v: { size: l.length, joined: next.length }, l: next.length ? ['take', 'kids', 'out'] : ['take', 'out'], ch: [], c: 'g', t: tr(`Serve them: ${l.map((n) => n.v).join(', ')}`, `Serve karo: ${l.map((n) => n.v).join(', ')}`), m: next.length ? tr(`Meanwhile ${next.length} ${next.length > 1 ? 'children join' : 'child joins'} at the end. They must wait for the next round.`, `Is beech ${next.length} ${next.length > 1 ? 'children' : 'child'} end mein lagte hain. Unki baari agle round mein.`) : tr('Nobody has children, so nobody joins.', 'Kisi ke children nahi, to koi nahi lagta.') });
+      l.forEach((n) => done.add(n));
+    });
+    S.push({ s: scene([]), v: { answer: JSON.stringify(levels.map((l) => l.map((n) => n.v))) }, l: 'done', c: 'g', t: tr(`${levels.length} levels`, `${levels.length} levels`), m: tr('Each node was in the queue exactly once.', 'Har node queue mein exactly ek baar tha.') });
+    return S;
+  },
+  unit: tr('nodes visited', 'nodes dekhe'),
+  slow: { name: tr('Search the tree again for each level', 'Har level ke liye tree dobara dekho'), big: 'O(n · h)', grow: (n) => n * Math.log2(n + 1), count: ({ t }) => times(t.at(-1).dep + 1).reduce((s, d) => s + t.filter((n) => n.dep <= d).length, 0) },
+  fast: { name: tr('Queue in rounds', 'Queue rounds mein'), big: 'O(n)', grow: (n) => n, count: ({ t }) => t.length },
+  why: tr('The queue remembers the next level, so nobody walks down from the root again.', 'Queue agla level yaad rakhti hai, to root se dobara nahi chalna padta.'),
+});
+</script>
+</body>
+</html>
